@@ -20,11 +20,20 @@ def create(user, classroom_id, body):
         scope.classroom_in_scope(user, classroom_id, connection=connection)
         child = scope.child_in_scope(user, body.child_id, connection=connection)
         scope._checked(user, child, child["classroom_id"] == classroom_id, "child", body.child_id)
+        values = {**body.model_dump(), "org": user.org_id, "class": classroom_id, "author": user.id}
+        if getattr(body, "once", False):
+            # 같은 카드를 동시에 두 번 눌러도 한 줄만 남게 선생님마다 차례로 봐요.
+            connection.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"), {"key": f"daily_record:{user.id}"})
+            if same := connection.execute(text("""
+                SELECT * FROM daily_records WHERE org_id=:org AND classroom_id=:class AND child_id=:child_id
+                  AND note_date=:note_date AND author_id=:author AND body=:body AND deleted_at IS NULL
+                ORDER BY created_at,id LIMIT 1
+            """), values).mappings().one_or_none():
+                return dict(same)
         return dict(connection.execute(text("""
             INSERT INTO daily_records(org_id,classroom_id,child_id,note_date,body,author_id)
             VALUES (:org,:class,:child_id,:note_date,:body,:author) RETURNING *
-        """), {**body.model_dump(), "org": user.org_id, "class": classroom_id,
-               "author": user.id}).mappings().one())
+        """), values).mappings().one())
 
 
 def delete(user, record_id):

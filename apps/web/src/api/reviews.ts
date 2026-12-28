@@ -157,3 +157,42 @@ export function useStaffReviews() {
   });
   return { list, decide };
 }
+
+export type PlacedCard = CardItem & { filter: string };
+/** 요청 번호로 받은함의 글을 찾는다. 지금 할 일부터 끝난 글까지 차례로 읽고, 모두 찾으면 멈춘다. 글이 없는 요청은 결과에 없다 */
+export function useCardsOf(requestIds: string[]) {
+  const ids = [...new Set(requestIds)].sort();
+  return useQuery({
+    queryKey: ["v2-inbox", "cards-of", ...ids],
+    enabled: ids.length > 0,
+    refetchInterval: 30_000,
+    queryFn: async ({ signal }) => {
+      const found = new Map<string, PlacedCard>();
+      for (const filter of ["needs_review", "uncertain", "in_progress", "on_hold", "done"]) {
+        if (found.size === ids.length) break;
+        const cards = await readAll<CardItem>(`/api/v1/cards?filter=${filter}&`, signal);
+        for (const id of ids) {
+          if (found.has(id)) continue;
+          const mine = cards.filter((c) => c.request_id === id);
+          const card = mine.find((c) => c.kind !== "director_report") ?? mine[0];
+          if (card) found.set(id, { ...card, filter });
+        }
+      }
+      return found;
+    },
+  });
+}
+
+/** 한 글에 다른 부탁(문의에 상담, 상담에 문의)이 섞인 확인. 받은함의 그 글에서 끝낸다(12/28 성주) */
+export function useFollowups(on = true) {
+  const list = useReviewList(on ? undefined : false);
+  const mixed = (list.data ?? []).filter((r) => r.target.source_kind === "request" && r.allowed_actions.includes("create_followup"));
+  const cards = useCardsOf(mixed.map((r) => r.target.source_id));
+  const cardOf = (r: StaffReview) => cards.data?.get(r.target.source_id);
+  const byCard = new Map<string, StaffReview[]>();
+  for (const r of mixed) { const c = cardOf(r); if (c) byCard.set(c.id, [...(byCard.get(c.id) ?? []), r]); }
+  /* 답장은 끝났거나 기다리는 중이라 '선생님 차례'에 없는 글. 이어 갈 일이 남아 있으니 선생님 차례에 함께 보인다 */
+  const left = [...new Map(mixed.flatMap((r) => { const c = cardOf(r); return c && !["needs_review", "uncertain"].includes(c.filter) ? [[c.id, c] as const] : []; })).values()];
+  return { mixed, cardOf, byCard, left, loading: list.isLoading || (mixed.length > 0 && cards.isLoading), failed: list.isError || cards.isError,
+    refetch: () => { void list.refetch(); if (mixed.length) void cards.refetch(); } };
+}

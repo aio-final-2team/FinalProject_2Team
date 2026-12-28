@@ -5593,7 +5593,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/BusyBlockIn'
+              $ref: '#/components/schemas/BusyBlockCreate'
       responses:
         '201':
           description: Successful Response
@@ -5741,7 +5741,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/DailyRecordIn'
+              $ref: '#/components/schemas/DailyRecordCreate'
       responses:
         '201':
           description: Successful Response
@@ -5975,7 +5975,9 @@ paths:
       tags:
       - '[제안] 원 일정'
       summary: Confirm Event
-      description: 선생님·원장이 자료를 보고 일정을 확인해요. 같은 자료·날짜·이름이면 끝날·쉬는 날만 고쳐요.
+      description: '선생님·원장이 자료를 보고 일정을 확인해요. 같은 자료·날짜·이름이면 끝날·쉬는 날만 고쳐요.
+
+        replaces를 보내면 그 일정을 새 값으로 한 번에 옮겨요. 이미 옮겼으면 같은 결과를, 그사이 바뀌었으면 409를 줘요.'
       operationId: confirm_event_api_v1_calendar_events_post
       requestBody:
         content:
@@ -6008,6 +6010,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '422':
           description: Unprocessable Entity
           content:
@@ -6021,6 +6029,7 @@ paths:
       tags:
       - '[제안] 원 일정'
       summary: Remove Event
+      description: if_date를 보내면 세 값이 지금과 같을 때만 지워요. 다르면 409와 지금 값을 줘요.
       operationId: remove_event_api_v1_calendar_events__event_id__delete
       security:
       - HTTPBearer: []
@@ -6032,6 +6041,31 @@ paths:
           type: string
           format: uuid
           title: Event Id
+      - name: if_date
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: If Date
+      - name: if_end_date
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: If End Date
+      - name: if_closed
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+          title: If Closed
       responses:
         '204':
           description: Successful Response
@@ -6053,6 +6087,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
         '422':
           description: Validation Error
           content:
@@ -8417,6 +8457,96 @@ components:
       - who
       - when
       title: Action
+    ActionCard:
+      properties:
+        kind:
+          type: string
+          enum:
+          - event_move
+          - event_add
+          - event_closed
+          - record_add
+          - busy_add
+          title: Kind
+        title:
+          type: string
+          title: Title
+        before:
+          anyOf:
+          - items:
+              $ref: '#/components/schemas/ActionField'
+            type: array
+          - type: 'null'
+          title: Before
+        after:
+          items:
+            $ref: '#/components/schemas/ActionField'
+          type: array
+          title: After
+        steps:
+          items:
+            $ref: '#/components/schemas/ActionStep'
+          type: array
+          title: Steps
+        note:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Note
+      type: object
+      required:
+      - kind
+      - title
+      - before
+      - after
+      - steps
+      - note
+      title: ActionCard
+      description: 말로 시킨 일의 확인 카드예요. 서버는 아직 바꾸지 않았고, 화면이 누른 사람 권한으로 steps를 불러요.
+    ActionField:
+      properties:
+        key:
+          type: string
+          title: Key
+        label:
+          type: string
+          title: Label
+        text:
+          type: string
+          title: Text
+        value:
+          type: string
+          title: Value
+      type: object
+      required:
+      - key
+      - label
+      - text
+      - value
+      title: ActionField
+    ActionStep:
+      properties:
+        method:
+          type: string
+          enum:
+          - POST
+          - DELETE
+          title: Method
+        path:
+          type: string
+          title: Path
+        body:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Body
+      type: object
+      required:
+      - method
+      - path
+      - body
+      title: ActionStep
     ActivityItem:
       properties:
         title:
@@ -9028,7 +9158,7 @@ components:
       - mine
       title: BusWaitingStop
       description: 운행 전에 보여 주는 정류장 하나. 시각·좌표·정류장 ID·누가 타는지는 주지 않아요.
-    BusyBlockIn:
+    BusyBlockCreate:
       properties:
         start_at:
           type: string
@@ -9047,13 +9177,17 @@ components:
           - 'off'
           - other
           title: Kind
+        once:
+          type: boolean
+          title: Once
+          default: false
       additionalProperties: false
       type: object
       required:
       - start_at
       - end_at
       - kind
-      title: BusyBlockIn
+      title: BusyBlockCreate
     BusyBlockOut:
       properties:
         start_at:
@@ -10948,7 +11082,7 @@ components:
       required:
       - slots
       title: ConsultationOut
-    DailyRecordIn:
+    DailyRecordCreate:
       properties:
         child_id:
           type: string
@@ -10963,12 +11097,16 @@ components:
           type: string
           format: date
           title: Note Date
+        once:
+          type: boolean
+          title: Once
+          default: false
       additionalProperties: false
       type: object
       required:
       - child_id
       - body
-      title: DailyRecordIn
+      title: DailyRecordCreate
     DailyRecordOut:
       properties:
         child_id:
@@ -11602,6 +11740,32 @@ components:
       - total
       - started_at
       title: EvalView
+    EventBefore:
+      properties:
+        event_id:
+          type: string
+          format: uuid
+          title: Event Id
+        date:
+          type: string
+          format: date
+          title: Date
+        end_date:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: End Date
+        closed:
+          type: boolean
+          title: Closed
+          default: false
+      type: object
+      required:
+      - event_id
+      - date
+      title: EventBefore
+      description: 화면이 보여 준 '바꾸기 전' 일정이에요. 지금 값과 다르면 바꾸지 않고 409를 줘요.
     EventIn:
       properties:
         document_id:
@@ -11627,6 +11791,10 @@ components:
           type: boolean
           title: Closed
           default: false
+        replaces:
+          anyOf:
+          - $ref: '#/components/schemas/EventBefore'
+          - type: 'null'
       type: object
       required:
       - document_id
@@ -13887,6 +14055,7 @@ components:
           - class_photo_published
           - join_approved
           - care_handled
+          - care_undone
           title: Kind
         title:
           type: string
@@ -16146,6 +16315,12 @@ components:
           type: boolean
           title: Conflict
           default: false
+        actions:
+          items:
+            $ref: '#/components/schemas/ActionCard'
+          type: array
+          title: Actions
+          default: []
       type: object
       required:
       - answer

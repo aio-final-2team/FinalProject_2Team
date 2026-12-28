@@ -9,6 +9,7 @@ from app.core.schedule import KST, working_day
 from app.mock import seed
 from app.modules.consultations import slots
 from app.modules.requests import commands
+from tests import fake_supervisor
 from tests.integration.db.test_a_reply import run
 from tests.integration.db.test_a_sources import ORG
 from tests.integration.db.test_consultations import at
@@ -52,7 +53,7 @@ def test_korean_date_reaches_schedule_and_saved_proposal(seeded_db, monkeypatch,
         proposal = split(first, second, kind="consultation")
     elif mode == "no_model":
         proposal = None
-    monkeypatch.setattr(slots, "read_preference", lambda *_: None)
+    monkeypatch.setattr(slots, "read_preference", fake_supervisor.rule_preference)
     rid = request(seeded_db, body, kind="consultation")
     run(seeded_db, rid, proposal)
     assert [c.args[-2] for c in schedule.call_args_list] == [day]
@@ -75,7 +76,7 @@ def test_only_requested_day_then_new_parent_choice(seeded_db, monkeypatch, sched
         day = datetime.now(KST).date() + timedelta(days=15)
     first = f"[TEST] {label(day)} 하루만 면담할 수 있을까요?"
     rid = request(seeded_db, first, kind="consultation")
-    monkeypatch.setattr(slots, "read_preference", slots.fallback_preference)
+    monkeypatch.setattr(slots, "read_preference", fake_supervisor.rule_preference)
     result, = run(seeded_db, rid, split(first, kind="consultation"))
     assert result.needs_info and not result.holds and not result.reports
     assert [c.args[-2] for c in schedule.call_args_list] == ([] if mode == "outside" else [day])
@@ -97,7 +98,7 @@ def test_handoff_rechecks_same_day_after_teacher_confirmation(seeded_db, monkeyp
     day = future()
     body = f"[TEST] {label(day)}에만 선생님과 면담하고 싶어요."
     rid = request(seeded_db, body)
-    monkeypatch.setattr(slots, "read_preference", slots.fallback_preference)
+    monkeypatch.setattr(slots, "read_preference", fake_supervisor.rule_preference)
     _, internal = run(seeded_db, rid, split(body, handoff=dict(needed="consultation", quote=body)))
     assert schedule.call_args.args[-2] == day
     proposed = internal.cards[0].payload["slots"]
@@ -112,3 +113,21 @@ def test_handoff_rechecks_same_day_after_teacher_confirmation(seeded_db, monkeyp
     assert [c.args[-2:] for c in schedule.call_args_list] == [(day, rid), (day, linked)]
     with seeded_db.connect() as conn:
         check_slots(conn, linked, day)
+
+
+@pytest.mark.parametrize("mode", ["weekday", "date", "none"])
+def test_first_offer_leaves_out_what_the_parent_ruled_out(seeded_db, monkeypatch, schedule, mode):
+    """안 된다고 한 요일·날짜는 첫 후보에 없어요. 글에 먼저 나온 날짜도 AI가 희망이 아니라고 하면 안 써요."""
+    day = future(1)
+    wish = dict(weekday={"weekdays": [n for n in range(7) if n != day.weekday()]},
+                date={"except_dates": [str(day)]}, none={})[mode]
+    monkeypatch.setattr(slots, "read_preference", lambda *_, **__: wish)
+    body = f"[TEST] {label(day)}은 안 되고 다른 날은 다 괜찮아요. 상담 부탁드려요."
+    rid = request(seeded_db, body, kind="consultation")
+    run(seeded_db, rid, split(dict(quote=body, work_type="consultation", slot_quote=f"{label(day)}은 안 되고")))
+    with seeded_db.connect() as conn:
+        card, = [row for row in links(conn, rid) if row.kind == "consult_slots"]
+        starts = conn.scalars(text("SELECT lower(period) FROM consultation_slots WHERE card_id=:id AND status='proposed'"),
+                              dict(id=card.card_id)).all()
+    days = {start.astimezone(KST).date() for start in starts}
+    assert len(starts) == 3 and (days == {day} if mode == "none" else day not in days)

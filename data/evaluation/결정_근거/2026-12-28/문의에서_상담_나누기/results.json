@@ -1,0 +1,3107 @@
+[
+ {
+  "id": "01",
+  "rep": 1,
+  "classified": true,
+  "before": [
+   [
+    "consultation",
+    "우리 애가 낮잠을 잘 안 자요. 한번 뵙고 의논드리고 싶어요."
+   ],
+   [
+    "inquiry",
+    "우리 애가 낮잠을 잘 안 자요. 한번 뵙고 의논드리고 싶어요."
+   ]
+  ],
+  "after": [
+   [
+    "consultation",
+    "우리 애가 낮잠을 잘 안 자요. 한번 뵙고 의논드리고 싶어요."
+   ],
+   [
+    "inquiry",
+    "우리 애가 낮잠을 잘 안 자요. 한번 뵙고 의논드리고 싶어요."
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "우리 애가 낮잠을 잘 안 자요. 한번 뵙고 의논드리고 싶어요."
+  }
+ },
+ {
+  "id": "02",
+  "rep": 1,
+  "classified": true,
+  "before": [
+   [
+    "consultation",
+    "요즘 등원을 싫어해서요. 통화 가능하실까요?"
+   ],
+   [
+    "inquiry",
+    "요즘 등원을 싫어해서요. 통화 가능하실까요?"
+   ]
+  ],
+  "after": [
+   [
+    "consultation",
+    "요즘 등원을 싫어해서요. 통화 가능하실까요?"
+   ],
+   [
+    "inquiry",
+    "요즘 등원을 싫어해서요. 통화 가능하실까요?"
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "요즘 등원을 싫어해서요. 통화 가능하실까요?"
+  }
+ },
+ {
+  "id": "03",
+  "rep": 1,
+  "classified": true,
+  "before": [
+   [
+    "consultation",
+    "아이 문제로 시간 좀 내주실 수 있을까요?"
+   ],
+   [
+    "inquiry",
+    "아이 문제로 시간 좀 내주실 수 있을까요?"
+   ]
+  ],
+  "after": [
+   [
+    "consultation",
+    "아이 문제로 시간 좀 내주실 수 있을까요?"
+   ],
+   [
+    "inquiry",
+    "아이 문제로 시간 좀 내주실 수 있을까요?"
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "아이 문제로 시간 좀 내주실 수 있을까요?"
+  }
+ },
+ {
+  "id": "04",
+  "rep": 1,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "낮잠 시간이 궁금해요."
+   ],
+   [
+    "consultation",
+    "직접 만든 이야기책을 아이들에게 읽어 주고 싶어요."
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "낮잠 시간이 궁금해요. 직접 만든 이야기책을 아이들에게 읽어 주고 싶어요."
+   ]
+  ],
+  "handoff": null
+ },
+ {
+  "id": "05",
+  "rep": 1,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "식단표 보내 주세요. "
+   ],
+   [
+    "consultation",
+    "다음 상담 잘 부탁드립니다."
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "식단표 보내 주세요. 다음 상담 잘 부탁드립니다."
+   ]
+  ],
+  "handoff": null
+ },
+ {
+  "id": "06",
+  "rep": 1,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "준비물이 뭔가요?"
+   ],
+   [
+    "consultation",
+    "상담하고 싶어요."
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "준비물이 뭔가요?"
+   ],
+   [
+    "consultation",
+    "상담하고 싶어요."
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "상담하고 싶어요."
+  }
+ },
+ {
+  "id": "07",
+  "rep": 1,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "급식이 궁금해요."
+   ],
+   [
+    "consultation",
+    "선생님 뵙고 말씀 나누고 싶습니다."
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "급식이 궁금해요."
+   ],
+   [
+    "consultation",
+    "선생님 뵙고 말씀 나누고 싶습니다."
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "선생님 뵙고 말씀 나누고 싶습니다."
+  }
+ },
+ {
+  "id": "08",
+  "rep": 1,
+  "classified": true,
+  "before": [
+   [
+    "consultation",
+    "언어 상담 센터 추천 부탁드려요."
+   ],
+   [
+    "inquiry",
+    "그리고 준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "언어 상담 센터 추천 부탁드려요. 그리고 준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": null
+ },
+ {
+  "id": "09",
+  "rep": 1,
+  "classified": true,
+  "before": [
+   [
+    "consultation",
+    "낮잠 이야기예요. 상담 신청하고 싶은데 언제 되세요?"
+   ],
+   [
+    "inquiry",
+    "낮잠 이야기예요. 상담 신청하고 싶은데 언제 되세요?"
+   ]
+  ],
+  "after": [
+   [
+    "consultation",
+    "낮잠 이야기예요. 상담 신청하고 싶은데 언제 되세요?"
+   ],
+   [
+    "inquiry",
+    "낮잠 이야기예요. 상담 신청하고 싶은데 언제 되세요?"
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "낮잠 이야기예요. 상담 신청하고 싶은데 언제 되세요?"
+  }
+ },
+ {
+  "id": "10",
+  "rep": 1,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "낮잠 이불은 언제 가져가면 되나요?"
+   ],
+   [
+    "consultation",
+    "그리고 아이 말이 늦는 것 같아서 한번 찾아뵙고 이야기 나누고 싶은데 다음 주에 시간 되실까요?"
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "낮잠 이불은 언제 가져가면 되나요?"
+   ],
+   [
+    "consultation",
+    "그리고 아이 말이 늦는 것 같아서 한번 찾아뵙고 이야기 나누고 싶은데 다음 주에 시간 되실까요?"
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "아이 말이 늦는 것 같아서 한번 찾아뵙고 이야기 나누고 싶은데 다음 주에 시간 되실까요?"
+  }
+ },
+ {
+  "id": "11",
+  "rep": 1,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "방과후 신청서는 어디에 내면 되죠?"
+   ],
+   [
+    "consultation",
+    "친구 관계 문제로 전화 상담도 한번 부탁드려요."
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "방과후 신청서는 어디에 내면 되죠?"
+   ],
+   [
+    "consultation",
+    "친구 관계 문제로 전화 상담도 한번 부탁드려요."
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "친구 관계 문제로 전화 상담도 한번 부탁드려요."
+  }
+ },
+ {
+  "id": "12",
+  "rep": 1,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "지난달 상담 때 말씀하신 그림책 제목이 뭐였죠? 집에서도 읽어 주려고요."
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "지난달 상담 때 말씀하신 그림책 제목이 뭐였죠? 집에서도 읽어 주려고요."
+   ]
+  ],
+  "handoff": null
+ },
+ {
+  "id": "13",
+  "rep": 1,
+  "classified": true,
+  "before": [
+   [
+    "consultation",
+    "요즘 유치원 가기 싫다고 울어서요. 선생님 뵙고 이야기 나눌 시간 있을까요?"
+   ],
+   [
+    "inquiry",
+    "요즘 유치원 가기 싫다고 울어서요. 선생님 뵙고 이야기 나눌 시간 있을까요?"
+   ]
+  ],
+  "after": [
+   [
+    "consultation",
+    "요즘 유치원 가기 싫다고 울어서요. 선생님 뵙고 이야기 나눌 시간 있을까요?"
+   ],
+   [
+    "inquiry",
+    "요즘 유치원 가기 싫다고 울어서요. 선생님 뵙고 이야기 나눌 시간 있을까요?"
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "요즘 유치원 가기 싫다고 울어서요. 선생님 뵙고 이야기 나눌 시간 있을까요?"
+  }
+ },
+ {
+  "id": "14",
+  "rep": 1,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "상담 주간은 언제부터예요? 신청은 앱으로 하나요?"
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "상담 주간은 언제부터예요? 신청은 앱으로 하나요?"
+   ]
+  ],
+  "handoff": null
+ },
+ {
+  "id": "15",
+  "rep": 1,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "아이가 선생님께 맞았다고 해서 손이 떨려요. 오늘 바로 만나 뵙고 이야기하고 싶습니다."
+   ],
+   [
+    "consultation",
+    "아이가 선생님께 맞았다고 해서 손이 떨려요. 오늘 바로 만나 뵙고 이야기하고 싶습니다."
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "아이가 선생님께 맞았다고 해서 손이 떨려요. 오늘 바로 만나 뵙고 이야기하고 싶습니다."
+   ],
+   [
+    "consultation",
+    "아이가 선생님께 맞았다고 해서 손이 떨려요. 오늘 바로 만나 뵙고 이야기하고 싶습니다."
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "아이가 선생님께 맞았다고 해서 손이 떨려요. 오늘 바로 만나 뵙고 이야기하고 싶습니다."
+  }
+ },
+ {
+  "id": "16",
+  "rep": 1,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "어제 친구가 밀어서 무릎을 다쳤는데 연락이 없어서 속상했어요. 상담도 하고 싶어요"
+   ],
+   [
+    "complaint",
+    "어제 친구가 밀어서 무릎을 다쳤는데 연락이 없어서 속상했어요."
+   ],
+   [
+    "consultation",
+    "상담도 하고 싶어요"
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "어제 친구가 밀어서 무릎을 다쳤는데 연락이 없어서 속상했어요. 상담도 하고 싶어요"
+   ],
+   [
+    "complaint",
+    "어제 친구가 밀어서 무릎을 다쳤는데 연락이 없어서 속상했어요."
+   ],
+   [
+    "consultation",
+    "상담도 하고 싶어요"
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "상담도 하고 싶어요"
+  }
+ },
+ {
+  "id": "17",
+  "rep": 1,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "무릎을 다쳐서 속상한데 상담도 하고 싶어요"
+   ],
+   [
+    "consultation",
+    "무릎을 다쳐서 속상한데 상담도 하고 싶어요"
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "무릎을 다쳐서 속상한데 상담도 하고 싶어요"
+   ],
+   [
+    "consultation",
+    "무릎을 다쳐서 속상한데 상담도 하고 싶어요"
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "무릎을 다쳐서 속상한데 상담도 하고 싶어요"
+  }
+ },
+ {
+  "id": "18",
+  "rep": 1,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "다음 주 일정이 궁금해요."
+   ],
+   [
+    "consultation",
+    "상담도 하고 싶어요"
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "다음 주 일정이 궁금해요."
+   ],
+   [
+    "consultation",
+    "상담도 하고 싶어요"
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "상담도 하고 싶어요"
+  }
+ },
+ {
+  "id": "19",
+  "rep": 1,
+  "classified": true,
+  "before": [
+   [
+    "consultation",
+    "상담하고 싶어요."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "consultation",
+    "상담하고 싶어요."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "상담하고 싶어요."
+  }
+ },
+ {
+  "id": "20",
+  "rep": 1,
+  "classified": true,
+  "before": [
+   [
+    "consultation",
+    "선생님과 상담 받고 싶어요."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "consultation",
+    "선생님과 상담 받고 싶어요."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "선생님과 상담 받고 싶어요."
+  }
+ },
+ {
+  "id": "21",
+  "rep": 1,
+  "classified": true,
+  "before": [
+   [
+    "consultation",
+    "상담 부탁드립니다."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "consultation",
+    "상담 부탁드립니다."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "상담 부탁드립니다."
+  }
+ },
+ {
+  "id": "22",
+  "rep": 1,
+  "classified": true,
+  "before": [
+   [
+    "consultation",
+    "면담 신청합니다."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "consultation",
+    "면담 신청합니다."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "면담 신청합니다."
+  }
+ },
+ {
+  "id": "23",
+  "rep": 1,
+  "classified": true,
+  "before": [
+   [
+    "consultation",
+    "다음 주에 상담 잡아주세요."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "consultation",
+    "다음 주에 상담 잡아주세요."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "다음 주에 상담 잡아주세요."
+  }
+ },
+ {
+  "id": "24",
+  "rep": 1,
+  "classified": true,
+  "before": [
+   [
+    "consultation",
+    "한번 만나서 얘기 나누고 싶어요."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "consultation",
+    "한번 만나서 얘기 나누고 싶어요."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "한번 만나서 얘기 나누고 싶어요."
+  }
+ },
+ {
+  "id": "25",
+  "rep": 1,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "상담은 하고 싶지 않습니다. 준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "상담은 하고 싶지 않습니다. 준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": null
+ },
+ {
+  "id": "26",
+  "rep": 1,
+  "classified": true,
+  "before": [
+   [
+    "consultation",
+    "상담 신청 취소할게요."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "consultation",
+    "상담 신청 취소할게요."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "상담 신청 취소할게요."
+  }
+ },
+ {
+  "id": "27",
+  "rep": 1,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "지난주에 상담 신청했어요. 준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "지난주에 상담 신청했어요. 준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": null
+ },
+ {
+  "id": "28",
+  "rep": 1,
+  "classified": true,
+  "before": [
+   [
+    "consultation",
+    "친구 엄마가 상담 받고 싶대요."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "consultation",
+    "친구 엄마가 상담 받고 싶대요."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "친구 엄마가 상담 받고 싶대요."
+  }
+ },
+ {
+  "id": "29",
+  "rep": 1,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "상담 말고 답장 부탁드려요. 준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "상담 말고 답장 부탁드려요. 준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": null
+ },
+ {
+  "id": "30",
+  "rep": 1,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "상담 신청하고 싶은데 어떻게 해요?. 준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "상담 신청하고 싶은데 어떻게 해요?. 준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": null
+ },
+ {
+  "id": "31",
+  "rep": 1,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "지난번 상담 때 말씀하신 대로 해 주세요. 준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "지난번 상담 때 말씀하신 대로 해 주세요. 준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": null
+ },
+ {
+  "id": "32",
+  "rep": 1,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "상담 내용 정리해 주세요. 준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "상담 내용 정리해 주세요. 준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": null
+ },
+ {
+  "id": "33",
+  "rep": 1,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "면담에서 말씀하신 대로 부탁드려요. 준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "면담에서 말씀하신 대로 부탁드려요. 준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": null
+ },
+ {
+  "id": "34",
+  "rep": 1,
+  "classified": true,
+  "before": [
+   [
+    "consultation",
+    "지난주 일로 상담하고 싶어요."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "consultation",
+    "지난주 일로 상담하고 싶어요."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "지난주 일로 상담하고 싶어요."
+  }
+ },
+ {
+  "id": "35",
+  "rep": 1,
+  "classified": true,
+  "before": [
+   [
+    "consultation",
+    "상담 좀 해 주세요."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "consultation",
+    "상담 좀 해 주세요."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "상담 좀 해 주세요."
+  }
+ },
+ {
+  "id": "36",
+  "rep": 1,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "상담 일정 안내해 주세요. 준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "상담 일정 안내해 주세요. 준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": null
+ },
+ {
+  "id": "37",
+  "rep": 1,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "상담하고 싶었는데 이제 괜찮아졌어요. 준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "상담하고 싶었는데 이제 괜찮아졌어요. 준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": null
+ },
+ {
+  "id": "38",
+  "rep": 1,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "예전엔 상담 받고 싶었는데 지금은 됐어요. 준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "예전엔 상담 받고 싶었는데 지금은 됐어요. 준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": null
+ },
+ {
+  "id": "39",
+  "rep": 1,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "상담하고 싶었지만 이제 괜찮습니다. 준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "상담하고 싶었지만 이제 괜찮습니다. 준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": null
+ },
+ {
+  "id": "40",
+  "rep": 1,
+  "classified": true,
+  "before": [
+   [
+    "consultation",
+    "시간 괜찮으시면 상담하고 싶어요."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "consultation",
+    "시간 괜찮으시면 상담하고 싶어요."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "시간 괜찮으시면 상담하고 싶어요."
+  }
+ },
+ {
+  "id": "41",
+  "rep": 1,
+  "classified": true,
+  "before": [
+   [
+    "consultation",
+    "괜찮으시면 상담 부탁드려요."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "consultation",
+    "괜찮으시면 상담 부탁드려요."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "괜찮으시면 상담 부탁드려요."
+  }
+ },
+ {
+  "id": "01",
+  "rep": 2,
+  "classified": true,
+  "before": [
+   [
+    "consultation",
+    "우리 애가 낮잠을 잘 안 자요. 한번 뵙고 의논드리고 싶어요."
+   ],
+   [
+    "inquiry",
+    "우리 애가 낮잠을 잘 안 자요. 한번 뵙고 의논드리고 싶어요."
+   ]
+  ],
+  "after": [
+   [
+    "consultation",
+    "우리 애가 낮잠을 잘 안 자요. 한번 뵙고 의논드리고 싶어요."
+   ],
+   [
+    "inquiry",
+    "우리 애가 낮잠을 잘 안 자요. 한번 뵙고 의논드리고 싶어요."
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "우리 애가 낮잠을 잘 안 자요. 한번 뵙고 의논드리고 싶어요."
+  }
+ },
+ {
+  "id": "02",
+  "rep": 2,
+  "classified": true,
+  "before": [
+   [
+    "consultation",
+    "요즘 등원을 싫어해서요. 통화 가능하실까요?"
+   ],
+   [
+    "inquiry",
+    "요즘 등원을 싫어해서요. 통화 가능하실까요?"
+   ]
+  ],
+  "after": [
+   [
+    "consultation",
+    "요즘 등원을 싫어해서요. 통화 가능하실까요?"
+   ],
+   [
+    "inquiry",
+    "요즘 등원을 싫어해서요. 통화 가능하실까요?"
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "요즘 등원을 싫어해서요. 통화 가능하실까요?"
+  }
+ },
+ {
+  "id": "03",
+  "rep": 2,
+  "classified": true,
+  "before": [
+   [
+    "consultation",
+    "아이 문제로 시간 좀 내주실 수 있을까요?"
+   ],
+   [
+    "inquiry",
+    "아이 문제로 시간 좀 내주실 수 있을까요?"
+   ]
+  ],
+  "after": [
+   [
+    "consultation",
+    "아이 문제로 시간 좀 내주실 수 있을까요?"
+   ],
+   [
+    "inquiry",
+    "아이 문제로 시간 좀 내주실 수 있을까요?"
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "아이 문제로 시간 좀 내주실 수 있을까요?"
+  }
+ },
+ {
+  "id": "04",
+  "rep": 2,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "낮잠 시간이 궁금해요."
+   ],
+   [
+    "consultation",
+    "직접 만든 이야기책을 아이들에게 읽어 주고 싶어요."
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "낮잠 시간이 궁금해요. 직접 만든 이야기책을 아이들에게 읽어 주고 싶어요."
+   ]
+  ],
+  "handoff": null
+ },
+ {
+  "id": "05",
+  "rep": 2,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "식단표 보내 주세요."
+   ],
+   [
+    "consultation",
+    "다음 상담 잘 부탁드립니다."
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "식단표 보내 주세요."
+   ],
+   [
+    "consultation",
+    "다음 상담 잘 부탁드립니다."
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "다음 상담 잘 부탁드립니다."
+  }
+ },
+ {
+  "id": "06",
+  "rep": 2,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "준비물이 뭔가요?"
+   ],
+   [
+    "consultation",
+    "상담하고 싶어요."
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "준비물이 뭔가요?"
+   ],
+   [
+    "consultation",
+    "상담하고 싶어요."
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "상담하고 싶어요."
+  }
+ },
+ {
+  "id": "07",
+  "rep": 2,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "급식이 궁금해요."
+   ],
+   [
+    "consultation",
+    "선생님 뵙고 말씀 나누고 싶습니다."
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "급식이 궁금해요."
+   ],
+   [
+    "consultation",
+    "선생님 뵙고 말씀 나누고 싶습니다."
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "선생님 뵙고 말씀 나누고 싶습니다."
+  }
+ },
+ {
+  "id": "08",
+  "rep": 2,
+  "classified": true,
+  "before": [
+   [
+    "consultation",
+    "언어 상담 센터 추천 부탁드려요."
+   ],
+   [
+    "inquiry",
+    "그리고 준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "언어 상담 센터 추천 부탁드려요. 그리고 준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": null
+ },
+ {
+  "id": "09",
+  "rep": 2,
+  "classified": true,
+  "before": [
+   [
+    "consultation",
+    "낮잠 이야기예요. 상담 신청하고 싶은데 언제 되세요?"
+   ],
+   [
+    "inquiry",
+    "낮잠 이야기예요. 상담 신청하고 싶은데 언제 되세요?"
+   ]
+  ],
+  "after": [
+   [
+    "consultation",
+    "낮잠 이야기예요. 상담 신청하고 싶은데 언제 되세요?"
+   ],
+   [
+    "inquiry",
+    "낮잠 이야기예요. 상담 신청하고 싶은데 언제 되세요?"
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "낮잠 이야기예요. 상담 신청하고 싶은데 언제 되세요?"
+  }
+ },
+ {
+  "id": "10",
+  "rep": 2,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "낮잠 이불은 언제 가져가면 되나요?"
+   ],
+   [
+    "consultation",
+    "그리고 아이 말이 늦는 것 같아서 한번 찾아뵙고 이야기 나누고 싶은데 다음 주에 시간 되실까요?"
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "낮잠 이불은 언제 가져가면 되나요?"
+   ],
+   [
+    "consultation",
+    "그리고 아이 말이 늦는 것 같아서 한번 찾아뵙고 이야기 나누고 싶은데 다음 주에 시간 되실까요?"
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": " 그리고 아이 말이 늦는 것 같아서 한번 찾아뵙고 이야기 나누고 싶은데 다음 주에 시간 되실까요?"
+  }
+ },
+ {
+  "id": "11",
+  "rep": 2,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "방과후 신청서는 어디에 내면 되죠?"
+   ],
+   [
+    "consultation",
+    "친구 관계 문제로 전화 상담도 한번 부탁드려요."
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "방과후 신청서는 어디에 내면 되죠?"
+   ],
+   [
+    "consultation",
+    "친구 관계 문제로 전화 상담도 한번 부탁드려요."
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "친구 관계 문제로 전화 상담도 한번 부탁드려요."
+  }
+ },
+ {
+  "id": "12",
+  "rep": 2,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "지난달 상담 때 말씀하신 그림책 제목이 뭐였죠? 집에서도 읽어 주려고요."
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "지난달 상담 때 말씀하신 그림책 제목이 뭐였죠? 집에서도 읽어 주려고요."
+   ]
+  ],
+  "handoff": null
+ },
+ {
+  "id": "13",
+  "rep": 2,
+  "classified": true,
+  "before": [
+   [
+    "consultation",
+    "요즘 유치원 가기 싫다고 울어서요. 선생님 뵙고 이야기 나눌 시간 있을까요?"
+   ],
+   [
+    "inquiry",
+    "요즘 유치원 가기 싫다고 울어서요. 선생님 뵙고 이야기 나눌 시간 있을까요?"
+   ]
+  ],
+  "after": [
+   [
+    "consultation",
+    "요즘 유치원 가기 싫다고 울어서요. 선생님 뵙고 이야기 나눌 시간 있을까요?"
+   ],
+   [
+    "inquiry",
+    "요즘 유치원 가기 싫다고 울어서요. 선생님 뵙고 이야기 나눌 시간 있을까요?"
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "요즘 유치원 가기 싫다고 울어서요. 선생님 뵙고 이야기 나눌 시간 있을까요?"
+  }
+ },
+ {
+  "id": "14",
+  "rep": 2,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "상담 주간은 언제부터예요? 신청은 앱으로 하나요?"
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "상담 주간은 언제부터예요? 신청은 앱으로 하나요?"
+   ]
+  ],
+  "handoff": null
+ },
+ {
+  "id": "15",
+  "rep": 2,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "아이가 선생님께 맞았다고 해서 손이 떨려요. 오늘 바로 만나 뵙고 이야기하고 싶습니다."
+   ],
+   [
+    "consultation",
+    "아이가 선생님께 맞았다고 해서 손이 떨려요. 오늘 바로 만나 뵙고 이야기하고 싶습니다."
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "아이가 선생님께 맞았다고 해서 손이 떨려요. 오늘 바로 만나 뵙고 이야기하고 싶습니다."
+   ],
+   [
+    "consultation",
+    "아이가 선생님께 맞았다고 해서 손이 떨려요. 오늘 바로 만나 뵙고 이야기하고 싶습니다."
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "아이가 선생님께 맞았다고 해서 손이 떨려요. 오늘 바로 만나 뵙고 이야기하고 싶습니다."
+  }
+ },
+ {
+  "id": "16",
+  "rep": 2,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "어제 친구가 밀어서 무릎을 다쳤는데 연락이 없어서 속상했어요. 상담도 하고 싶어요"
+   ],
+   [
+    "consultation",
+    "어제 친구가 밀어서 무릎을 다쳤는데 연락이 없어서 속상했어요. 상담도 하고 싶어요"
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "어제 친구가 밀어서 무릎을 다쳤는데 연락이 없어서 속상했어요. 상담도 하고 싶어요"
+   ],
+   [
+    "consultation",
+    "어제 친구가 밀어서 무릎을 다쳤는데 연락이 없어서 속상했어요. 상담도 하고 싶어요"
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "어제 친구가 밀어서 무릎을 다쳤는데 연락이 없어서 속상했어요. 상담도 하고 싶어요"
+  }
+ },
+ {
+  "id": "17",
+  "rep": 2,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "무릎을 다쳐서 속상한데 상담도 하고 싶어요"
+   ],
+   [
+    "consultation",
+    "무릎을 다쳐서 속상한데 상담도 하고 싶어요"
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "무릎을 다쳐서 속상한데 상담도 하고 싶어요"
+   ],
+   [
+    "consultation",
+    "무릎을 다쳐서 속상한데 상담도 하고 싶어요"
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "무릎을 다쳐서 속상한데 상담도 하고 싶어요"
+  }
+ },
+ {
+  "id": "18",
+  "rep": 2,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "다음 주 일정이 궁금해요."
+   ],
+   [
+    "consultation",
+    "상담도 하고 싶어요"
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "다음 주 일정이 궁금해요."
+   ],
+   [
+    "consultation",
+    "상담도 하고 싶어요"
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "상담도 하고 싶어요"
+  }
+ },
+ {
+  "id": "19",
+  "rep": 2,
+  "classified": true,
+  "before": [
+   [
+    "consultation",
+    "상담하고 싶어요."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "consultation",
+    "상담하고 싶어요."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "상담하고 싶어요."
+  }
+ },
+ {
+  "id": "20",
+  "rep": 2,
+  "classified": true,
+  "before": [
+   [
+    "consultation",
+    "선생님과 상담 받고 싶어요."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "consultation",
+    "선생님과 상담 받고 싶어요."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "선생님과 상담 받고 싶어요."
+  }
+ },
+ {
+  "id": "21",
+  "rep": 2,
+  "classified": true,
+  "before": [
+   [
+    "consultation",
+    "상담 부탁드립니다."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "consultation",
+    "상담 부탁드립니다."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "상담 부탁드립니다."
+  }
+ },
+ {
+  "id": "22",
+  "rep": 2,
+  "classified": true,
+  "before": [
+   [
+    "consultation",
+    "면담 신청합니다."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "consultation",
+    "면담 신청합니다."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "면담 신청합니다."
+  }
+ },
+ {
+  "id": "23",
+  "rep": 2,
+  "classified": true,
+  "before": [
+   [
+    "consultation",
+    "다음 주에 상담 잡아주세요."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "consultation",
+    "다음 주에 상담 잡아주세요."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "다음 주에 상담 잡아주세요."
+  }
+ },
+ {
+  "id": "24",
+  "rep": 2,
+  "classified": true,
+  "before": [
+   [
+    "consultation",
+    "한번 만나서 얘기 나누고 싶어요."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "consultation",
+    "한번 만나서 얘기 나누고 싶어요."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "한번 만나서 얘기 나누고 싶어요."
+  }
+ },
+ {
+  "id": "25",
+  "rep": 2,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "상담은 하고 싶지 않습니다. 준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "상담은 하고 싶지 않습니다. 준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": null
+ },
+ {
+  "id": "26",
+  "rep": 2,
+  "classified": true,
+  "before": [
+   [
+    "consultation",
+    "상담 신청 취소할게요."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "consultation",
+    "상담 신청 취소할게요."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "상담 신청 취소할게요."
+  }
+ },
+ {
+  "id": "27",
+  "rep": 2,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "지난주에 상담 신청했어요. 준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "지난주에 상담 신청했어요. 준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": null
+ },
+ {
+  "id": "28",
+  "rep": 2,
+  "classified": true,
+  "before": [
+   [
+    "consultation",
+    "친구 엄마가 상담 받고 싶대요."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "consultation",
+    "친구 엄마가 상담 받고 싶대요."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "친구 엄마가 상담 받고 싶대요."
+  }
+ },
+ {
+  "id": "29",
+  "rep": 2,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "상담 말고 답장 부탁드려요. 준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "상담 말고 답장 부탁드려요. 준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": null
+ },
+ {
+  "id": "30",
+  "rep": 2,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "상담 신청하고 싶은데 어떻게 해요?. 준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "상담 신청하고 싶은데 어떻게 해요?. 준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": null
+ },
+ {
+  "id": "31",
+  "rep": 2,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "지난번 상담 때 말씀하신 대로 해 주세요. 준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "지난번 상담 때 말씀하신 대로 해 주세요. 준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": null
+ },
+ {
+  "id": "32",
+  "rep": 2,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "상담 내용 정리해 주세요. 준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "상담 내용 정리해 주세요. 준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": null
+ },
+ {
+  "id": "33",
+  "rep": 2,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "면담에서 말씀하신 대로 부탁드려요. 준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "면담에서 말씀하신 대로 부탁드려요. 준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": null
+ },
+ {
+  "id": "34",
+  "rep": 2,
+  "classified": true,
+  "before": [
+   [
+    "consultation",
+    "지난주 일로 상담하고 싶어요."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "consultation",
+    "지난주 일로 상담하고 싶어요."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "지난주 일로 상담하고 싶어요."
+  }
+ },
+ {
+  "id": "35",
+  "rep": 2,
+  "classified": true,
+  "before": [
+   [
+    "consultation",
+    "상담 좀 해 주세요."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "consultation",
+    "상담 좀 해 주세요."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "상담 좀 해 주세요."
+  }
+ },
+ {
+  "id": "36",
+  "rep": 2,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "상담 일정 안내해 주세요. 준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "상담 일정 안내해 주세요. 준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": null
+ },
+ {
+  "id": "37",
+  "rep": 2,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "상담하고 싶었는데 이제 괜찮아졌어요. 준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "상담하고 싶었는데 이제 괜찮아졌어요. 준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": null
+ },
+ {
+  "id": "38",
+  "rep": 2,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "예전엔 상담 받고 싶었는데 지금은 됐어요. 준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "예전엔 상담 받고 싶었는데 지금은 됐어요. 준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": null
+ },
+ {
+  "id": "39",
+  "rep": 2,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "상담하고 싶었지만 이제 괜찮습니다. 준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "상담하고 싶었지만 이제 괜찮습니다. 준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": null
+ },
+ {
+  "id": "40",
+  "rep": 2,
+  "classified": true,
+  "before": [
+   [
+    "consultation",
+    "시간 괜찮으시면 상담하고 싶어요."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "consultation",
+    "시간 괜찮으시면 상담하고 싶어요."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "시간 괜찮으시면 상담하고 싶어요."
+  }
+ },
+ {
+  "id": "41",
+  "rep": 2,
+  "classified": true,
+  "before": [
+   [
+    "consultation",
+    "괜찮으시면 상담 부탁드려요."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "consultation",
+    "괜찮으시면 상담 부탁드려요."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "괜찮으시면 상담 부탁드려요."
+  }
+ },
+ {
+  "id": "01",
+  "rep": 3,
+  "classified": true,
+  "before": [
+   [
+    "consultation",
+    "우리 애가 낮잠을 잘 안 자요. 한번 뵙고 의논드리고 싶어요."
+   ],
+   [
+    "inquiry",
+    "우리 애가 낮잠을 잘 안 자요. 한번 뵙고 의논드리고 싶어요."
+   ]
+  ],
+  "after": [
+   [
+    "consultation",
+    "우리 애가 낮잠을 잘 안 자요. 한번 뵙고 의논드리고 싶어요."
+   ],
+   [
+    "inquiry",
+    "우리 애가 낮잠을 잘 안 자요. 한번 뵙고 의논드리고 싶어요."
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "우리 애가 낮잠을 잘 안 자요. 한번 뵙고 의논드리고 싶어요."
+  }
+ },
+ {
+  "id": "02",
+  "rep": 3,
+  "classified": true,
+  "before": [
+   [
+    "consultation",
+    "요즘 등원을 싫어해서요. 통화 가능하실까요?"
+   ],
+   [
+    "inquiry",
+    "요즘 등원을 싫어해서요. 통화 가능하실까요?"
+   ]
+  ],
+  "after": [
+   [
+    "consultation",
+    "요즘 등원을 싫어해서요. 통화 가능하실까요?"
+   ],
+   [
+    "inquiry",
+    "요즘 등원을 싫어해서요. 통화 가능하실까요?"
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "요즘 등원을 싫어해서요. 통화 가능하실까요?"
+  }
+ },
+ {
+  "id": "03",
+  "rep": 3,
+  "classified": true,
+  "before": [
+   [
+    "consultation",
+    "아이 문제로 시간 좀 내주실 수 있을까요?"
+   ],
+   [
+    "inquiry",
+    "아이 문제로 시간 좀 내주실 수 있을까요?"
+   ]
+  ],
+  "after": [
+   [
+    "consultation",
+    "아이 문제로 시간 좀 내주실 수 있을까요?"
+   ],
+   [
+    "inquiry",
+    "아이 문제로 시간 좀 내주실 수 있을까요?"
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "아이 문제로 시간 좀 내주실 수 있을까요?"
+  }
+ },
+ {
+  "id": "04",
+  "rep": 3,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "낮잠 시간이 궁금해요."
+   ],
+   [
+    "consultation",
+    "직접 만든 이야기책을 아이들에게 읽어 주고 싶어요."
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "낮잠 시간이 궁금해요. 직접 만든 이야기책을 아이들에게 읽어 주고 싶어요."
+   ]
+  ],
+  "handoff": null
+ },
+ {
+  "id": "05",
+  "rep": 3,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "식단표 보내 주세요."
+   ],
+   [
+    "consultation",
+    "다음 상담 잘 부탁드립니다."
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "식단표 보내 주세요."
+   ],
+   [
+    "consultation",
+    "다음 상담 잘 부탁드립니다."
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "다음 상담 잘 부탁드립니다."
+  }
+ },
+ {
+  "id": "06",
+  "rep": 3,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "준비물이 뭔가요?"
+   ],
+   [
+    "consultation",
+    "상담하고 싶어요."
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "준비물이 뭔가요?"
+   ],
+   [
+    "consultation",
+    "상담하고 싶어요."
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "상담하고 싶어요."
+  }
+ },
+ {
+  "id": "07",
+  "rep": 3,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "급식이 궁금해요."
+   ],
+   [
+    "consultation",
+    "선생님 뵙고 말씀 나누고 싶습니다."
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "급식이 궁금해요."
+   ],
+   [
+    "consultation",
+    "선생님 뵙고 말씀 나누고 싶습니다."
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "선생님 뵙고 말씀 나누고 싶습니다."
+  }
+ },
+ {
+  "id": "08",
+  "rep": 3,
+  "classified": true,
+  "before": [
+   [
+    "consultation",
+    "언어 상담 센터 추천 부탁드려요."
+   ],
+   [
+    "inquiry",
+    "그리고 준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "언어 상담 센터 추천 부탁드려요. 그리고 준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": null
+ },
+ {
+  "id": "09",
+  "rep": 3,
+  "classified": true,
+  "before": [
+   [
+    "consultation",
+    "낮잠 이야기예요. 상담 신청하고 싶은데 언제 되세요?"
+   ],
+   [
+    "inquiry",
+    "낮잠 이야기예요. 상담 신청하고 싶은데 언제 되세요?"
+   ]
+  ],
+  "after": [
+   [
+    "consultation",
+    "낮잠 이야기예요. 상담 신청하고 싶은데 언제 되세요?"
+   ],
+   [
+    "inquiry",
+    "낮잠 이야기예요. 상담 신청하고 싶은데 언제 되세요?"
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "낮잠 이야기예요. 상담 신청하고 싶은데 언제 되세요?"
+  }
+ },
+ {
+  "id": "10",
+  "rep": 3,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "낮잠 이불은 언제 가져가면 되나요?"
+   ],
+   [
+    "consultation",
+    "그리고 아이 말이 늦는 것 같아서 한번 찾아뵙고 이야기 나누고 싶은데 다음 주에 시간 되실까요?"
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "낮잠 이불은 언제 가져가면 되나요?"
+   ],
+   [
+    "consultation",
+    "그리고 아이 말이 늦는 것 같아서 한번 찾아뵙고 이야기 나누고 싶은데 다음 주에 시간 되실까요?"
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "아이 말이 늦는 것 같아서 한번 찾아뵙고 이야기 나누고 싶은데 다음 주에 시간 되실까요?"
+  }
+ },
+ {
+  "id": "11",
+  "rep": 3,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "방과후 신청서는 어디에 내면 되죠?"
+   ],
+   [
+    "consultation",
+    "친구 관계 문제로 전화 상담도 한번 부탁드려요."
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "방과후 신청서는 어디에 내면 되죠?"
+   ],
+   [
+    "consultation",
+    "친구 관계 문제로 전화 상담도 한번 부탁드려요."
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "친구 관계 문제로 전화 상담도 한번 부탁드려요."
+  }
+ },
+ {
+  "id": "12",
+  "rep": 3,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "지난달 상담 때 말씀하신 그림책 제목이 뭐였죠? 집에서도 읽어 주려고요."
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "지난달 상담 때 말씀하신 그림책 제목이 뭐였죠? 집에서도 읽어 주려고요."
+   ]
+  ],
+  "handoff": null
+ },
+ {
+  "id": "13",
+  "rep": 3,
+  "classified": true,
+  "before": [
+   [
+    "consultation",
+    "요즘 유치원 가기 싫다고 울어서요. 선생님 뵙고 이야기 나눌 시간 있을까요?"
+   ],
+   [
+    "inquiry",
+    "요즘 유치원 가기 싫다고 울어서요. 선생님 뵙고 이야기 나눌 시간 있을까요?"
+   ]
+  ],
+  "after": [
+   [
+    "consultation",
+    "요즘 유치원 가기 싫다고 울어서요. 선생님 뵙고 이야기 나눌 시간 있을까요?"
+   ],
+   [
+    "inquiry",
+    "요즘 유치원 가기 싫다고 울어서요. 선생님 뵙고 이야기 나눌 시간 있을까요?"
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "요즘 유치원 가기 싫다고 울어서요. 선생님 뵙고 이야기 나눌 시간 있을까요?"
+  }
+ },
+ {
+  "id": "14",
+  "rep": 3,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "상담 주간은 언제부터예요? 신청은 앱으로 하나요?"
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "상담 주간은 언제부터예요? 신청은 앱으로 하나요?"
+   ]
+  ],
+  "handoff": null
+ },
+ {
+  "id": "15",
+  "rep": 3,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "아이가 선생님께 맞았다고 해서 손이 떨려요. 오늘 바로 만나 뵙고 이야기하고 싶습니다."
+   ],
+   [
+    "consultation",
+    "아이가 선생님께 맞았다고 해서 손이 떨려요. 오늘 바로 만나 뵙고 이야기하고 싶습니다."
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "아이가 선생님께 맞았다고 해서 손이 떨려요. 오늘 바로 만나 뵙고 이야기하고 싶습니다."
+   ],
+   [
+    "consultation",
+    "아이가 선생님께 맞았다고 해서 손이 떨려요. 오늘 바로 만나 뵙고 이야기하고 싶습니다."
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "아이가 선생님께 맞았다고 해서 손이 떨려요. 오늘 바로 만나 뵙고 이야기하고 싶습니다."
+  }
+ },
+ {
+  "id": "16",
+  "rep": 3,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "어제 친구가 밀어서 무릎을 다쳤는데 연락이 없어서 속상했어요. 상담도 하고 싶어요"
+   ],
+   [
+    "complaint",
+    "어제 친구가 밀어서 무릎을 다쳤는데 연락이 없어서 속상했어요"
+   ],
+   [
+    "consultation",
+    ". 상담도 하고 싶어요"
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "어제 친구가 밀어서 무릎을 다쳤는데 연락이 없어서 속상했어요. 상담도 하고 싶어요"
+   ],
+   [
+    "complaint",
+    "어제 친구가 밀어서 무릎을 다쳤는데 연락이 없어서 속상했어요"
+   ],
+   [
+    "consultation",
+    ". 상담도 하고 싶어요"
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "상담도 하고 싶어요"
+  }
+ },
+ {
+  "id": "17",
+  "rep": 3,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "무릎을 다쳐서 속상한데 상담도 하고 싶어요"
+   ],
+   [
+    "consultation",
+    "무릎을 다쳐서 속상한데 상담도 하고 싶어요"
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "무릎을 다쳐서 속상한데 상담도 하고 싶어요"
+   ],
+   [
+    "consultation",
+    "무릎을 다쳐서 속상한데 상담도 하고 싶어요"
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "무릎을 다쳐서 속상한데 상담도 하고 싶어요"
+  }
+ },
+ {
+  "id": "18",
+  "rep": 3,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "다음 주 일정이 궁금해요."
+   ],
+   [
+    "consultation",
+    "상담도 하고 싶어요"
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "다음 주 일정이 궁금해요."
+   ],
+   [
+    "consultation",
+    "상담도 하고 싶어요"
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "상담도 하고 싶어요"
+  }
+ },
+ {
+  "id": "19",
+  "rep": 3,
+  "classified": true,
+  "before": [
+   [
+    "consultation",
+    "상담하고 싶어요."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "consultation",
+    "상담하고 싶어요."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "상담하고 싶어요."
+  }
+ },
+ {
+  "id": "20",
+  "rep": 3,
+  "classified": true,
+  "before": [
+   [
+    "consultation",
+    "선생님과 상담 받고 싶어요."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "consultation",
+    "선생님과 상담 받고 싶어요."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "선생님과 상담 받고 싶어요."
+  }
+ },
+ {
+  "id": "21",
+  "rep": 3,
+  "classified": true,
+  "before": [
+   [
+    "consultation",
+    "상담 부탁드립니다."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "consultation",
+    "상담 부탁드립니다."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "상담 부탁드립니다."
+  }
+ },
+ {
+  "id": "22",
+  "rep": 3,
+  "classified": true,
+  "before": [
+   [
+    "consultation",
+    "면담 신청합니다."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "consultation",
+    "면담 신청합니다."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "면담 신청합니다."
+  }
+ },
+ {
+  "id": "23",
+  "rep": 3,
+  "classified": true,
+  "before": [
+   [
+    "consultation",
+    "다음 주에 상담 잡아주세요."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "consultation",
+    "다음 주에 상담 잡아주세요."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "다음 주에 상담 잡아주세요."
+  }
+ },
+ {
+  "id": "24",
+  "rep": 3,
+  "classified": true,
+  "before": [
+   [
+    "consultation",
+    "한번 만나서 얘기 나누고 싶어요."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "consultation",
+    "한번 만나서 얘기 나누고 싶어요."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "한번 만나서 얘기 나누고 싶어요."
+  }
+ },
+ {
+  "id": "25",
+  "rep": 3,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "상담은 하고 싶지 않습니다. 준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "상담은 하고 싶지 않습니다. 준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": null
+ },
+ {
+  "id": "26",
+  "rep": 3,
+  "classified": true,
+  "before": [
+   [
+    "consultation",
+    "상담 신청 취소할게요."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "consultation",
+    "상담 신청 취소할게요."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "상담 신청 취소할게요."
+  }
+ },
+ {
+  "id": "27",
+  "rep": 3,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "지난주에 상담 신청했어요. 준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "지난주에 상담 신청했어요. 준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": null
+ },
+ {
+  "id": "28",
+  "rep": 3,
+  "classified": true,
+  "before": [
+   [
+    "consultation",
+    "친구 엄마가 상담 받고 싶대요."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "consultation",
+    "친구 엄마가 상담 받고 싶대요."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "친구 엄마가 상담 받고 싶대요."
+  }
+ },
+ {
+  "id": "29",
+  "rep": 3,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "상담 말고 답장 부탁드려요. 준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "상담 말고 답장 부탁드려요. 준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": null
+ },
+ {
+  "id": "30",
+  "rep": 3,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "상담 신청하고 싶은데 어떻게 해요?. 준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "상담 신청하고 싶은데 어떻게 해요?. 준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": null
+ },
+ {
+  "id": "31",
+  "rep": 3,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "지난번 상담 때 말씀하신 대로 해 주세요. 준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "지난번 상담 때 말씀하신 대로 해 주세요. 준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": null
+ },
+ {
+  "id": "32",
+  "rep": 3,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "상담 내용 정리해 주세요. 준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "상담 내용 정리해 주세요. 준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": null
+ },
+ {
+  "id": "33",
+  "rep": 3,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "면담에서 말씀하신 대로 부탁드려요. 준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "면담에서 말씀하신 대로 부탁드려요. 준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": null
+ },
+ {
+  "id": "34",
+  "rep": 3,
+  "classified": true,
+  "before": [
+   [
+    "consultation",
+    "지난주 일로 상담하고 싶어요."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "consultation",
+    "지난주 일로 상담하고 싶어요."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "지난주 일로 상담하고 싶어요."
+  }
+ },
+ {
+  "id": "35",
+  "rep": 3,
+  "classified": true,
+  "before": [
+   [
+    "consultation",
+    "상담 좀 해 주세요."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "consultation",
+    "상담 좀 해 주세요."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "상담 좀 해 주세요."
+  }
+ },
+ {
+  "id": "36",
+  "rep": 3,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "상담 일정 안내해 주세요. 준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "상담 일정 안내해 주세요. 준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": null
+ },
+ {
+  "id": "37",
+  "rep": 3,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "상담하고 싶었는데 이제 괜찮아졌어요. 준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "상담하고 싶었는데 이제 괜찮아졌어요. 준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": null
+ },
+ {
+  "id": "38",
+  "rep": 3,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "예전엔 상담 받고 싶었는데 지금은 됐어요. 준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "예전엔 상담 받고 싶었는데 지금은 됐어요. 준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": null
+ },
+ {
+  "id": "39",
+  "rep": 3,
+  "classified": true,
+  "before": [
+   [
+    "inquiry",
+    "상담하고 싶었지만 이제 괜찮습니다. 준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "inquiry",
+    "상담하고 싶었지만 이제 괜찮습니다. 준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": null
+ },
+ {
+  "id": "40",
+  "rep": 3,
+  "classified": true,
+  "before": [
+   [
+    "consultation",
+    "시간 괜찮으시면 상담하고 싶어요."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "consultation",
+    "시간 괜찮으시면 상담하고 싶어요."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "시간 괜찮으시면 상담하고 싶어요."
+  }
+ },
+ {
+  "id": "41",
+  "rep": 3,
+  "classified": true,
+  "before": [
+   [
+    "consultation",
+    "괜찮으시면 상담 부탁드려요."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "after": [
+   [
+    "consultation",
+    "괜찮으시면 상담 부탁드려요."
+   ],
+   [
+    "inquiry",
+    "준비물도 알려 주세요."
+   ]
+  ],
+  "handoff": {
+   "needed": "consultation",
+   "quote": "괜찮으시면 상담 부탁드려요."
+  }
+ }
+]

@@ -1010,3 +1010,17 @@ def test_words_never_make_a_registered_guardian(client, parent, teacher, care_ba
         assert care(pickup_guardian_id=None, pickup_relation=relation)["unregistered_pickup"] is True, relation
     chosen = care(pickup_guardian_id=str(seed.PARENT))
     assert chosen["unregistered_pickup"] is False and chosen["pickup_guardian_id"] == str(seed.PARENT), chosen
+
+
+@pytest.mark.parametrize("kind,word", [("medication", "투약"), ("pickup", "하원")])
+def test_undo_tells_the_requesting_parent_with_the_reason(client, parent, teacher, care_backend, kind, word):
+    """[TEST] 완료 알림을 받은 보호자가 약을 먹었거나 인계된 줄 알지 않게, 되돌리면 요청한 보호자에게 이유와 함께 알려요."""
+    rid = create(client, parent, kind).json()["request"]["id"]
+    who = {"pickup_guardian_id": str(seed.PARENT)} if kind == "pickup" else {}
+    assert decide(client, teacher, rid, **who).status_code == 200
+    assert decide(client, teacher, rid, "complete", **who).status_code == 200
+    assert not [n for n in notices(care_backend, rid) if n["kind"] == "care_undone"]
+    assert decide(client, teacher, rid, "undo", reason_text="[TEST] 다른 아이 것을 눌렀어요").status_code == 200
+    undone = [(str(n["recipient_id"]), n["title"], n["body"]) for n in notices(care_backend, rid) if n["kind"] == "care_undone"]
+    assert undone == [(str(seed.PARENT), "선생님이 완료를 되돌렸어요",
+                       f"선생님이 {word} 완료를 되돌렸어요. 아직 {word} 전이에요. 이유: [TEST] 다른 아이 것을 눌렀어요")]

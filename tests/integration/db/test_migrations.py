@@ -23,8 +23,8 @@ from db.seeds.demo import seed_demo
 ROOT = Path(__file__).resolve().parents[3]
 CATALOG_0037 = {"tables": 61, "views": 2, "triggers": 2, "foreign_keys": 137, "columns": 582}
 CATALOG_0038 = CATALOG_0037 | {"foreign_keys": 138, "columns": 583}
-HEAD_REVISION = "0070"
-# 0063: 안내문 문장별 대상 1표·10열·2FK, 0044: 정정 후보 1표·5열·2FK, 0039: 기록 4표·58열·8FK, 0046: 2열·1FK, 0050: 2열, 0064: 재발급 토큰 1표·10열·3FK, 0065: 휴대폰 기기 1표·6열·2FK와 알림 1열, 0068: 버스 시간표 1표·8열·2FK와 운행 3열·1FK, 0069: 보낸 사진의 받는 아이 1열, 0070: 원 일정 1표·9열·3FK.
+HEAD_REVISION = "0071"
+# 0063: 안내문 문장별 대상 1표·10열·2FK, 0044: 정정 후보 1표·5열·2FK, 0039: 기록 4표·58열·8FK, 0046: 2열·1FK, 0050: 2열, 0064: 재발급 토큰 1표·10열·3FK, 0065: 휴대폰 기기 1표·6열·2FK와 알림 1열, 0068: 버스 시간표 1표·8열·2FK와 운행 3열·1FK, 0069: 보낸 사진의 받는 아이 1열, 0070: 원 일정 1표·9열·3FK, 0071: 알림 종류 하나(표·열 그대로).
 HEAD_CATALOG = CATALOG_0038 | {"tables": 71, "triggers": 4, "foreign_keys": 162, "columns": 699}
 BEFORE_0064 = {"tables": 66, "foreign_keys": 149}
 
@@ -1323,3 +1323,21 @@ def test_0034_erases_previously_deleted_content_and_photo_training(seeded_db, al
                                  ("feed_photos", "id=:photo"), ("class_photo_faces", "id=:face"),
                                  ("face_gallery", "source_face_id=:face")):
             assert c.scalar(text(f"SELECT count(*) FROM {table} WHERE {condition}"), ids) == 0
+
+
+def test_0071_care_undone_notice_and_downgrade_removes_only_that_kind(seeded_db, alembic_config):
+    """[TEST] 완료를 되돌렸다는 알림 종류를 받아요. 되돌리면 그 알림만 지우고 종류 목록을 앞 판으로 돌려요."""
+    insert = text("""INSERT INTO notifications(org_id,recipient_id,kind,title,dedupe_key)
+        VALUES (:org,:user,:kind,'[TEST]',:key)""")
+    with seeded_db.begin() as c:
+        c.execute(insert, {"org": seed.ORG, "user": seed.PARENT, "kind": "care_undone", "key": "[TEST] 0071"})
+        c.execute(insert, {"org": seed.ORG, "user": seed.PARENT, "kind": "care_handled", "key": "[TEST] 0071 keep"})
+    command.downgrade(alembic_config, "0070")
+    with seeded_db.connect() as c:
+        assert c.scalar(text("SELECT count(*) FROM notifications WHERE kind='care_undone'")) == 0
+        assert c.scalar(text("SELECT count(*) FROM notifications WHERE dedupe_key='[TEST] 0071 keep'")) == 1
+    with pytest.raises(IntegrityError), seeded_db.begin() as c:
+        c.execute(insert, {"org": seed.ORG, "user": seed.PARENT, "kind": "care_undone", "key": "[TEST] 0071 again"})
+    command.upgrade(alembic_config, "head")
+    with seeded_db.connect() as c:
+        assert dict(catalog(c)) == HEAD_CATALOG

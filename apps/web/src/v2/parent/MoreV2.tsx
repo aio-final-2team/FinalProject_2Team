@@ -3,11 +3,12 @@ import { setTheme, useTheme } from "@/app/theme";
    전체에는 내 정보 시트에 있던 것(내 AI 기억·동의·계정·로그아웃)이 들어온다(12/22 성주). */
 import { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { useDocument } from "@/api/documents";
 import { Markdown } from "@/components/Markdown";
 import { useSession } from "@/app/session";
 import { useNotifications, useReadNotification, type Notification } from "@/api/notifications";
+import { groupParentAlerts, type AlertLine } from "./alertLines";
 import { usePushOpen } from "@/app/usePushOpen";
 import { kstDate, kstDay, useCalendar } from "@/api/staff";
 import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
@@ -41,6 +42,7 @@ export function AllV2() {
       { name: "원", rows: [
         { to: "/parent/schedule", ic: "tConsult", t: "원 일정", d: next ? `${md(next.date)} ${next.title}` : "선생님이 확인한 원 일정" },
         { to: "/parent/feed?tab=org", ic: "news", t: "원 소식", d: "원에서 올린 소식" },
+        { to: "/parent/all/docs", ic: "news", t: "가정통신문·식단표", d: "원에서 보낸 안내문과 식단" },
       ] },
       { name: "설정", rows: [
         { to: "/parent/memory", ic: "spark", tone: "blue", t: "유치온이 기억한 내용", d: "돌봄 메모, 상담과 연락" },
@@ -89,24 +91,7 @@ const alertIcon = (n: Notification): keyof typeof Ic =>
 /* 12/23 알림(벤치마킹: iOS 알림 묶음·토스 알림함). 학부모 알림은 모두 바로 오고(기획서 F2), 화면에서만 날짜별로 묶는다.
    - 같은 날 버스 도착 알림은 한 줄로 합쳐 시각만 나열한다.
    - 투약·귀가·요청 처리 알림은 합치지 않고 한 건씩(진행 상황은 홈 두 칸, 알림은 '선생님이 처리했어요' 결과). */
-type Line = { n: Notification; unread: boolean; times?: string[] };
-function lines(items: Notification[]): Line[] {
-  const out: Line[] = [];
-  let busLine: Line | undefined;
-  for (const n of items) {
-    if (n.kind === "bus_arriving") {
-      if (!busLine) { busLine = { n, unread: !n.read_at, times: [] }; out.push(busLine); }
-      busLine.times!.push(hm(n.deliver_after));
-      if (!n.read_at) busLine.unread = true;
-      continue;
-    }
-    const last = out[out.length - 1];
-    /* 요청에 매인 알림은 대화의 한 걸음이라 합치지 않는다(같은 글에 답이 세 번 오면 세 줄) */
-    if (last && !last.times && !n.request_id && last.n.kind === n.kind && last.n.title === n.title && (last.n.body ?? "") === (n.body ?? "") && last.n.child_name === n.child_name) { if (!n.read_at) last.unread = true; continue; }
-    out.push({ n, unread: !n.read_at });
-  }
-  return out;
-}
+type Line = AlertLine;
 const dayTitle = (d: string) => d === kstDate(0) ? "오늘" : d === kstDate(-1) ? "어제" : `${md(d)} (${"일월화수목금토"[new Date(`${d}T12:00:00Z`).getUTCDay()]})`;
 
 export function AlertsV2() {
@@ -159,7 +144,7 @@ export function AlertsV2() {
           <section key={g.d} className="pweek">
             <p className="pweek-t">{dayTitle(g.d)}</p>
             <div className="card rlist">
-              {lines(g.items).map((l) => {
+              {groupParentAlerts(g.items).map((l) => {
                 const Row = where(l.n) ? "button" : "div"; /* 갈 곳이 없는 알림은 버튼이 아니라 칸 */
                 return (
                   <Row key={l.n.id} {...(Row === "button" ? { type: "button" as const } : { style: { cursor: "default" } })} className={`rrow nline2${l.unread ? " unread" : ""}`} onClick={() => go(l)}>
@@ -222,15 +207,16 @@ export function ScheduleV2() {
 export function NoticeV2() {
   const { id } = useParams();
   const q = useDocument(id);
+  const back = useSearchParams()[0].get("from") === "docs" ? { to: "/parent/all/docs", label: "목록" } : { to: "/parent/schedule", label: "원 일정" };
   const d = q.data;
   return (
     <>
-      <BackTop to="/parent/schedule" label="원 일정" title={d?.title ?? "통신문"} />
+      <BackTop {...back} title={d?.title ?? "통신문"} />
       <main className="body">
         {q.isPending ? <div className="skel" /> : q.isError || !d ? (
           <BState face="sorry"><h3>통신문을 열지 못했어요</h3></BState>
         ) : (
-          <section className="card" style={{ display: "grid", gap: 12, padding: 16 }}>
+          <section className="card" style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr)", gap: 12, padding: 16 }}>
             <h2 className="sec" style={{ margin: 0 }}>{d.title}</h2>
             {(d.chunks ?? []).filter((c) => !c.suspicious && c.content.trim()).map((c) => <Markdown key={c.index} text={c.content} />)}
           </section>

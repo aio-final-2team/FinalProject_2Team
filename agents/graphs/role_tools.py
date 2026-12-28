@@ -22,7 +22,7 @@ class CareReview(RoleResult):
     updated_at: datetime
 
 
-# prompt: supervisor-items · version: v0.2 · 2026-12-20 · 상담 희망 조건 전체 인용
+# prompt: supervisor-items · version: v0.3 · 2026-12-28 · 상담이 안 되는 날·때도 인용
 class SourceClassifier:
     """기존 분류 한 번에서 투약 누락 구절과 회신 항목별 근거 조회를 제안받는다."""
 
@@ -56,7 +56,7 @@ consultation은 직접 만나거나 통화할 시간을 잡아 달라는 요청�
 inquiry는 상담 주제나 가능 시각과 별개로 지금 답을 요구한 질문이다. 인계할 문의도 care_sources에 포함한다.
 배경까지 한 업무뿐이면 그 글 전체를 인용한다. 독립된 질문은 items에서 나누고 인계 구절에 섞지 않는다.
 같은 상담의 신청·희망 시간·대체 시간 질문은 한 항목에 둔다. 독립 상담은 따로 둔다.
-상담 항목의 slot_quote에는 인계할 때도 희망 날짜·시간 구절을 연도까지 원문 그대로 전부 넣는다(배경 이야기의 날짜·시각은 넣지 않는다).
+상담 항목의 slot_quote에는 인계할 때도 희망 날짜·시간과 안 된다는 날·때의 구절을 연도까지 원문 그대로 전부 넣는다(배경 이야기의 날짜·시각은 넣지 않는다).
 날짜를 변경하면 새로 원하는 날짜만 인용한다.
 귀가 시각 등 다른 업무의 시각은 제외하고, 상담 희망 시간 없이 배경만 있으면 null로 둔다.
 문의에서 기상청 단기예보가 필요하면 forecast를 쓴다. args는 {{"date":"YYYY-MM-DD"}}로 오늘부터 {FORECAST_DAYS}일 뒤까지다.
@@ -180,6 +180,7 @@ class Toolbox:
         self.ports, self.incident, self.item, self.inputs = ports, incident, item, inputs
         self.sources, self.candidates, self.seen = [], [], set()
         self.empty_reads, self.missed = [], []
+        self.wish = None
         self.result = RoleResult(item)
 
     def reply_reads(self, body):
@@ -269,6 +270,15 @@ class Toolbox:
             self.sources.extend(value if isinstance(value, list) else [value])
         return value
 
+    def read_wish(self, fallback):
+        """상담 희망은 AI가 한 번 읽는다. AI가 없거나 실패했을 때만 정규식으로 읽은 fallback을 쓴다."""
+        if self.wish is None:
+            event = self.incident
+            # 접수 때 뽑은 희망 시간 구절이 있으면 상담 사연이 든 글 전체 대신 그 구절만 넘긴다.
+            self.wish = self.ports.schedule.read_wish(event.org_id, event.scope, event.scope.today, event.source_id,
+                                                      self.inputs.get("slot_wanted", {}).get(self.item), fallback)
+        return self.wish
+
     def _invoke(self, name, args):
         p, event, item, data = self.ports, self.incident, self.item, self.inputs
         s, org, job = event.scope, event.org_id, item.work_type
@@ -341,9 +351,6 @@ class Toolbox:
         elif name == "consult_slots":
             if not in_slot_window(s.today, day):
                 raise ValueError("상담 범위 밖")
-            if read_wish := getattr(p.schedule, "read_wish", None):  # 교직원 지시는 희망을 이미 읽어 두었다.
-                # 접수 때 뽑은 희망 시간 구절이 있으면 상담 사연이 든 글 전체 대신 그 구절만 넘긴다.
-                prepared = read_wish(org, s, day, event.source_id, data.get("slot_wanted", {}).get(item))
         with p.transaction() as conn:
             scope = conn, org, s
             if name == "photo_results":
@@ -353,7 +360,7 @@ class Toolbox:
                 return _care_review(p, conn, event, claimed, data.get("care_gaps"), prepared)
             if name == "consult_slots":
                 rows = _response(p.schedule.consult_slots(*scope, day, event.source_id,
-                                                          **({} if prepared is None else {"wish": prepared})), list)
+                                                          **({} if self.wish is None else {"wish": self.wish})), list)
                 if args.get("date"):
                     from app.core.schedule import KST
 

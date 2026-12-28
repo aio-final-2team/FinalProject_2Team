@@ -7,7 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { useCards } from "@/api/cards";
 import { useNotes } from "@/api/notes";
-import { useReviewList } from "@/api/reviews";
+import { useFollowups, useReviewList } from "@/api/reviews";
 import { todayKST } from "@/domain/notes";
 import { useSession } from "@/app/session";
 import { OfflineBar } from "@/components/OfflineBar";
@@ -53,9 +53,10 @@ export function StaffLayout({ role }: { role: Exclude<Role, "parent"> }) {
     enabled: role === "teacher", queryKey: ["v2-inbox", "note-batches", "needs_review"], refetchInterval: 30_000,
     queryFn: () => api<{ total: number }>("/api/v1/cards?filter=needs_review&kind=daily_note&size=1"),
   }).data?.total ?? 0;
-  const review = (data?.counts.review ?? 0) - batches + (judge.data?.items.filter((c) => c.kind !== "director_report").length ?? 0);
+  const mixed = useFollowups(role === "teacher");
+  const review = (data?.counts.review ?? 0) - batches + mixed.left.length + (judge.data?.items.filter((c) => c.kind !== "director_report").length ?? 0);
   /* 12/22 받은함 숫자 = 보호자 글 확인 필요, 홈 숫자 = AI가 확인을 기다리는 일(검토함) */
-  const aiCheck = useReviewList(role === "teacher" ? undefined : false).data?.filter((r) => r.allowed_actions.length && r.target.source_kind !== "daily_note_revision" && !r.target.card_id).length ?? 0; /* 숨긴 알림장 정정 후보와, 받은함·알림장 숫자가 이미 세는 것은 뺀다 */
+  const aiCheck = useReviewList(role === "teacher" ? undefined : false).data?.filter((r) => r.allowed_actions.length && r.target.source_kind !== "daily_note_revision" && !r.target.card_id && !mixed.cardOf(r)).length ?? 0; /* 숨긴 알림장 정정 후보와, 받은함·알림장 숫자가 이미 세는 것은 뺀다 */
   const unsent = notes.data?.filter((n) => n.status !== "sent") ?? [];
   const toCheck = unsent.filter((n) => n.status !== "ready").length;
   const noteLeft = (toCheck || (unsent.length ? 1 : 0)) + Math.max(0, batches - (unsent.length ? 1 : 0)); /* 모두 확인했으면 보내기 한 건 */
@@ -104,12 +105,10 @@ export function StaffLayout({ role }: { role: Exclude<Role, "parent"> }) {
             </Link>
           ))}
         </nav>
-        {role === "teacher" && (
-          <Link to={`${base}/ask`} aria-current={tabOn(pathname, { to: `${base}/ask` }) ? "page" : undefined} className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-body font-semibold transition-colors ${tabOn(pathname, { to: `${base}/ask` }) ? "bg-tint text-accent-ink" : "text-ink hover:bg-fill"}`}>
-            <SymbolMark motion="curious" className="size-5" />
-            {ASK_TITLE}
-          </Link>
-        )}
+        <Link to={`${base}/ask`} aria-current={tabOn(pathname, { to: `${base}/ask` }) ? "page" : undefined} className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-body font-semibold transition-colors ${tabOn(pathname, { to: `${base}/ask` }) ? "bg-tint text-accent-ink" : "text-ink hover:bg-fill"}`}>
+          <SymbolMark motion="curious" className="size-5" />
+          {ASK_TITLE}
+        </Link>
         {/* 원장은 아래 탭 바의 '내 정보'가 웹 폭에서는 숨는다. 원 준비·초대·연결 요청·동의 내역이 거기 들어 있어서 왼쪽 메뉴에도 둔다 */}
         {role === "director" && (
           <button type="button" className="mt-auto flex items-center gap-3 rounded-xl px-3 py-2.5 text-body font-semibold text-ink hover:bg-fill" onClick={() => setMe(true)}>

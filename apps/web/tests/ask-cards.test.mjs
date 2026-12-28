@@ -9,11 +9,13 @@ import { fixture } from './render.mjs';
 const { default: AskV2, cardsIn, noteBefore } = await fixture(`export { default, cardsIn, noteBefore } from '@/v2/live/AskV2';`, {
   '@/api/client': 'export class ApiError extends Error {}; export const api = () => new Promise(() => {});',
   '@/api/staff': 'export const useStaffAsk = () => ({});',
+  '@/api/reviews': 'export const useFollowups = () => ({ mixed: [], cardOf: () => undefined, loading: false });',
   '@/app/session': 'export const useSession = () => ({ user: { id: "t" } });',
   '@/components/useSheetBack': 'export const useSheetBack = () => {};',
+  '@/v2/live/ActionCards': 'export const ActionCards = () => null;',
   '@/v2/live/AskV2.css': '',
   '@/v2/live/Icons': 'export const Chev = () => null; export const Send = Chev;',
-  '@/v2/live/OnState': 'export const Fail = () => null; export const LoadFailLine = Fail;',
+  '@/v2/live/OnState': 'export const Fail = () => null; export const LoadFailLine = Fail; export const Facts = Fail;',
   '@/v2/live/media': 'export const useClassId = () => "c"; export const useKids = () => ({}); export const thisWeek = () => ({ today: "2026-12-23" }); export const EditField = () => null; export const EvidenceChips = EditField;',
 });
 
