@@ -98,12 +98,13 @@ def dispatch(job, object_id, background_tasks):
     if settings.run_in == "worker" and not (job == "growth_video" and settings.data_backend == "mock"):
         background_tasks.add_task(publish, job, object_id)
     else:
+        from app.modules.orchestration.entry import run_dispatch
         from app.modules.daily_notes.runner import run_daily_note_drafts
         from app.modules.requests.redraft import redraft_request
         from app.modules.requests.runner import run_request
         from app.modules.photos.class_photos import run as run_class_photo
         from app.core.growth_videos import run as run_growth_video
-        run = {"daily_note": run_daily_note_drafts, "request": run_request, "redraft": redraft_request,
+        run = {"agent_dispatch": run_dispatch, "daily_note": run_daily_note_drafts, "request": run_request, "redraft": redraft_request,
                "class_photo": run_class_photo, "growth_video": run_growth_video,
                "consultation_note": run_consultation_note}[job]
         sent = time()

@@ -388,6 +388,8 @@ def run_ingest(document_id, data: bytes, replaces, *, prior_type=None):
                 {"document_id": str(document_id), "chunk_count": len(parsed.chunks), "conflicts": conflicts,
                  "suspicious_chunk_indexes": suspicious_indexes},
                 ensure_ascii=False)})
+            from .menu_jobs import enqueue
+            enqueue(connection, row["org_id"], document_id)
             if config.settings.agent_design == "a" and affects_calendar(row["doc_type"]):
                 _enqueue_checks(connection, row, version)
     except Exception as error:  # noqa: BLE001 - 어떤 실패든 화면에 failed로 보이게 한다

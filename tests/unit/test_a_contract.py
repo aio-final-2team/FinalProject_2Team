@@ -23,7 +23,7 @@ from app.modules.orchestration.scope import build_scope
 
 
 def test_routes_match_design_a():
-    assert len(ROUTES) == 11 and ROUTES == Design.routes
+    assert len(ROUTES) == 12 and ROUTES == Design.routes
     assert set(get_args(WorkType)) == ROUTES.keys() == WRITE_KINDS.keys()
     assert set(get_args(Role)) == set(ROUTES.values()) == ROLE_TOOLS.keys()
 

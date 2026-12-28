@@ -162,7 +162,7 @@ def send_notes(body: NoteBatchIn, user: CurrentUser = Depends(note_roles("teache
 @router.post("/documents", status_code=202, response_model=DocumentResponse,
              responses={200: {"model": DocumentResponse}, **errors(401, 403, 404, 409, 413, 422)},
              description="적재 실패는 202 응답의 error로 알리고 자료 행은 지워요. 실패한 ID의 상세 조회는 404예요.")
-def upload_document(response: Response, file: UploadFile = File(...),
+def upload_document(response: Response, background_tasks: BackgroundTasks, file: UploadFile = File(...),
                     doc_type: Literal["notice", "schedule", "menu", "policy", "consult_timetable", "law", "public_data"] = Form(...),
                     visibility: Literal["staff", "parents", "all"] = Form(...), effective_from: Date = Form(...),
                     classroom_ids: list[UUID] = Form([], alias="classroom_ids[]"),
@@ -178,6 +178,11 @@ def upload_document(response: Response, file: UploadFile = File(...),
     if not created:
         response.status_code = 200
     document = backend.documents.view(doc)
+    if created and config.settings.data_backend == "db" and doc["ingest_status"] == "succeeded":
+        from app.core.jobs import dispatch
+        from app.modules.documents.menu_jobs import pending
+        if job := pending(user.org_id, doc["id"]):
+            dispatch("agent_dispatch", job, background_tasks)
     if document["ingest_status"] == "failed":
         backend.documents.discard_failed(user, document["id"])
     return {"document": document}
