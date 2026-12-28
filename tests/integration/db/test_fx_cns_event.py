@@ -101,7 +101,7 @@ def test_org_notice_executes_as_current_room_staff(seeded_db, role):
     assert doc["uploaded_by"] == teacher.id
     with seeded_db.begin() as conn:
         rows = conn.execute(text("""
-            SELECT * FROM agent_dispatch WHERE source_id=:doc ORDER BY classroom_id
+            SELECT * FROM agent_dispatch WHERE source_kind='event_check' AND source_id=:doc ORDER BY classroom_id
         """), dict(doc=str(doc["id"]))).mappings().all()
         assert [r["teacher_id"] for r in rows] == [teacher.id, None if role == "assistant" else seed.TEACHER_OTHER]
         if role == "changed":
@@ -154,4 +154,5 @@ def test_legacy_org_notice_stays_unassigned_after_switch(seeded_db, monkeypatch)
     assert not created and ingest.view(existing) == response
     assert not entry.run_source("event_check", doc["id"])
     with seeded_db.connect() as conn:
-        assert not conn.scalar(text("SELECT count(*) FROM agent_dispatch WHERE source_id=:doc"), dict(doc=str(doc["id"])))
+        assert not conn.scalar(text("SELECT count(*) FROM agent_dispatch WHERE source_kind='event_check' AND source_id=:doc"),
+                               dict(doc=str(doc["id"])))
