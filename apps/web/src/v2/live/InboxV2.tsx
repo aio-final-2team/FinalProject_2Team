@@ -4,7 +4,7 @@ import { OnState, type OnMood, LoadFail, Fail } from "./OnState";
 import { SymbolMark } from "@/components/Brand";
 import { useAiAnswered, TYPE_LABEL } from "@/api/requests";
 import { Link, Navigate, useParams, useSearchParams } from "react-router";
-import { keepPreviousData, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, api } from "@/api/client";
 import { Chev } from "./Icons";
 import { ListRow } from "./ListRow";
@@ -62,7 +62,7 @@ export default function InboxV2() {
   const { user } = useSession();
   const [tab, setTab] = useState<Tab>("needs_review");
   const [size, setSize] = useState(PAGE);
-  const q = useQuery({ queryKey: ["v2-inbox", tab, size], queryFn: () => api<CardList>(`/api/v1/cards?filter=${tab}&size=${size}`), placeholderData: keepPreviousData, enabled: !ai });
+  const q = useQuery({ queryKey: ["v2-inbox", tab, size], queryFn: () => api<CardList>(`/api/v1/cards?filter=${tab}&size=${size}`), enabled: !ai });
   /* 12/22 성주: AI가 권한 밖 문의에 정해진 안내를 바로 보낸 글도 보여야 한다(서버 out_of_scope_answered, request_rules.direct_notice_kind). 끝남 탭에 모은다 */
   const answered = useAiAnswered(!ai).data ?? [];
   const [openAns, setOpenAns] = useState(false); /* 할 일이 없는 글이라 접어 두고 숫자만 보인다 */
@@ -126,7 +126,9 @@ export default function InboxV2() {
         ))}
       </div>
       <main className="main" style={{ paddingTop: 12 }}>
-        {q.isError ? (
+        {q.isPending ? (
+          <OnState mood="working" title="받은 글을 불러오는 중이에요" status />
+        ) : q.isError ? (
           <LoadFail title="받은함을 불러오지 못했어요" onRetry={() => void q.refetch()} />
         ) : !q.isLoading && !items.length && !judges.length && !holds.length ? (
           <Empty title={EMPTY[tab][0]} sub={EMPTY[tab][1]} />
