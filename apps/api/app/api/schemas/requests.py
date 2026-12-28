@@ -180,6 +180,7 @@ class MessageOut(BaseModel):
 
 
 class TimelineItem(BaseModel):
+    stage: Literal["received", "review", "answered", "closed"] | None = None
     label: str
     at: datetime
 

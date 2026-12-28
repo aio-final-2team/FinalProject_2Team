@@ -62,6 +62,7 @@ def test_inquiry_from_parent_to_teacher_approval_and_back_to_parent(db_client, m
     mine = db_client.get(f"{BASE}/requests/{request_id}", headers=parent).json()
     assert (mine["request"]["status"], mine["request"]["status_label"]) == ("sent_or_booked", "답변 도착")
     assert [(m["sender_type"], m["body"]) for m in mine["messages"]] == [("user", BODY), ("user", EDITED)]
+    assert [t["stage"] for t in mine["timeline"]] == ["received", "review", "review", "review", "answered"]
     assert [t["label"] for t in mine["timeline"]] == [
         "접수됨", "선생님께 전달됨", "선생님 확인 중", "선생님 확인 완료", "답변 도착"]
     alerts = [n for n in db_client.get(BASE + "/notifications", headers=parent).json()["items"]

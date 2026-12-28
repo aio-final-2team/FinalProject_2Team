@@ -7,7 +7,7 @@ from app.core.errors import ApiError
 from app.core.consents import require_complete
 from app.core.care import request_intent
 from app.core.constants import CARE_REQUEST_TYPES
-from app.api.labels import notice_kinds, parent_label, resolution, staff_label
+from app.api.labels import notice_kinds, parent_label, resolution, staff_label, timeline_stage
 from app.api.schemas.common import Period
 from app.api.schemas.requests import (ConsultationOut, MessageOut, RequestDetailOut,
                                       RequestView, SlotOut, TimelineItem)
@@ -39,8 +39,9 @@ def detail(user, request_id):
             text = label(e.to_status, req.type, req.assignee_id, req.parent_confirmed_at,
                          cancelled_by_parent=e.detail.get("cancelled_by_parent", False),
                          consult_cancelled=e.action == "cancelled")
-            if not timeline or timeline[-1].label != text:
-                timeline.append(TimelineItem(label=text, at=e.created_at))
+            stage = timeline_stage(e.to_status)
+            if not timeline or timeline[-1].label != text or timeline[-1].stage != stage:
+                timeline.append(TimelineItem(label=text, at=e.created_at, stage=stage))
         consultation = None
         if req.type == "consultation":
             consultation = ConsultationOut(slots=[

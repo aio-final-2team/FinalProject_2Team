@@ -5,7 +5,7 @@ from typing import get_args
 from sqlalchemy import text
 
 from app.modules.consultations import bookings, slot_audit
-from app.api.labels import notice_kinds, parent_label, resolution, staff_label
+from app.api.labels import notice_kinds, parent_label, resolution, staff_label, timeline_stage
 from app.api.schemas.requests import RequestType
 from app.core import config, scope
 from app.core.constants import CARE_REQUEST_TYPES, MEDICATION_FIELDS
@@ -499,8 +499,9 @@ def detail(user, request_id):
                          consult_cancelled=event["action"] == "cancelled",
                          # 상담 카드의 글을 보낸 기록은 시간 후보가 아니라 되묻기다.
                          **(dict(consult_question=event["action"] == "sent") if parent else {}))
-            if not timeline or timeline[-1]["label"] != name:
-                timeline.append({"label": name, "at": event["created_at"]})
+            stage = timeline_stage(event["to_status"])
+            if not timeline or timeline[-1]["label"] != name or timeline[-1]["stage"] != stage:
+                timeline.append({"label": name, "at": event["created_at"], "stage": stage})
         consultation = None
         if req["type"] == "consultation":
             slots = connection.execute(text("""

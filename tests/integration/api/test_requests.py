@@ -279,7 +279,8 @@ def test_additional_message_is_stored_with_trace_without_leaking_draft(client, p
     assert (msg["sender_type"], msg["sender_role"]) == ("user", "parent")
     data = client.get(f"/api/v1/requests/{rid}", headers=parent).json()
     assert data["messages"][-1] == msg
-    assert set(data["timeline"][-1]) == {"label", "at"}
+    assert set(data["timeline"][-1]) == {"label", "at", "stage"}
+    assert data["timeline"][-1]["stage"] == "review"
     assert data["timeline"][-1]["label"] == "선생님 확인 중"
     assert "모의 초안" not in json.dumps(data, ensure_ascii=False)
     events = [e for e in audit(request_backend, rid, "message_added") if e["detail"].get("message_id") == msg["id"]]

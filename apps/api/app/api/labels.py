@@ -94,3 +94,15 @@ def resolution(status, cancelled_by_parent, consult_cancelled):
     if status == "rejected":
         return "cancelled" if cancelled_by_parent or consult_cancelled else "rejected"
     return None
+
+
+def timeline_stage(status):
+    if status in ("received", "classified"):
+        return "received"
+    if status in ("assigned", "needs_info", "awaiting_review", "approved", "on_hold", "escalated"):
+        return "review"
+    if status == "sent_or_booked":
+        return "answered"
+    if status in ("completed", "rejected"):
+        return "closed"
+    return None
