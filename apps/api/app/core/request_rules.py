@@ -102,3 +102,15 @@ def direct_notice_kind(request_type, body, fields):
 def my_turn(user, assignee_id):
     """받은함 목록·글 상세·결정이 같이 쓰는 담당 판정. 교사는 지금 담당이거나 아직 담당이 없는 글만 처리해요."""
     return user.role == "director" or assignee_id in (None, user.id)
+
+
+def finished_at(card_status, card_closed_at, request_status=None, request_closed_at=None):
+    """받은함 '끝남'에 들어간 시각. 카드를 끝냈으면 카드가 닫힌 때, 아니면 요청이 끝난 때(받은함 뷰의 done 판정과 같은 두 길)."""
+    if card_status in ("done", "rejected") and card_closed_at:
+        return card_closed_at
+    return request_closed_at if request_status in ("completed", "rejected") else None
+
+
+def done_first(rows):
+    """'끝남'은 최근에 끝난 것부터. 끝난 시각이 없는 줄은 맨 뒤, 같으면 카드 번호 순서."""
+    return sorted(rows, key=lambda row: (row["finished_at"] is None, -(row["finished_at"].timestamp() if row["finished_at"] else 0), str(row["id"])))

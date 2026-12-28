@@ -3,12 +3,14 @@
 import json
 import logging
 from dataclasses import replace
+from datetime import datetime
 from uuid import uuid4
 
 import pytest
 from sqlalchemy import text
 
 from app.core import access_log, config, log_policy, users
+from app.core.schedule import KST
 from app.mock import seed
 from app.modules.consultations import preparation
 from tests.integration.db.test_a_schedule import booked as booked, run
@@ -206,3 +208,28 @@ def test_screen_and_rollback_isolation(db_client, seeded_db, caplog):
         assert log_policy.row_counts(c, dict(n="test_absent_resource"), dict(body=SECRET)) is None
         assert c.scalar(text("SELECT 1")) == 1
     assert SECRET not in caplog.text and "기록 실패" in caplog.text
+
+
+def test_removal_candidates_are_counted(db_client, seeded_db, monkeypatch):
+    """[TEST] 지울 후보 API는 누가 불러도, 막혀도 'call' 한 줄씩 남는다. 원래 남던 기록은 그대로 남는다."""
+    monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="a"))
+    face = f"/photos/{uuid4()}/faces/{uuid4()}"
+    calls = [
+        (seed.TEACHER, "post", "/daily-notes/close", dict(classroom_id=str(uuid4()), note_date=str(datetime.now(KST).date()))),
+        (seed.TEACHER, "patch", face, dict(confirmed=True)),
+        (seed.PARENT, "post", "/staff/instructions", dict(classroom_id=str(seed.CLASS_STAR), body=SECRET)),
+        (seed.DIRECTOR, "patch", face, dict(confirmed=True)),
+        (seed.TEACHER, "get", face.rsplit("/", 1)[0], None),
+    ]
+    codes = [db_client.request(verb.upper(), BASE + path, headers=auth(user), json=body).status_code
+             for user, verb, path, body in calls]
+    assert codes[2] == 403 and all(code < 500 for code in codes), codes
+    rows = audit(seeded_db)
+    assert [(r.user_id, r.role, r.action, r.resource_type, r.result) for r in rows] == [
+        (seed.TEACHER, "teacher", "call", "resources.close_notes", rows[0].result),
+        (seed.TEACHER, "teacher", "call", "feed.face_confirm", "missing"),
+        (seed.PARENT, "parent", "call", "staff_instructions.submit", "denied"),
+        (seed.DIRECTOR, "director", "admin", "feed_photo", "missing"),
+        (seed.DIRECTOR, "director", "call", "feed.face_confirm", "missing"),
+        (seed.TEACHER, "teacher", "view", "feed_photo", "missing"),
+        (seed.TEACHER, "teacher", "call", "feed.face_review", "missing")], codes

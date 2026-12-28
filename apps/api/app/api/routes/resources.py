@@ -192,7 +192,8 @@ def document_list(page: int = Query(1, ge=1), size: int = Query(20, ge=1, le=100
 @router.get("/documents/{document_id}", response_model=DocumentDetailResponse, responses=errors(401, 403, 404, 422))
 def document_detail(document_id: UUID, user: CurrentUser = Depends(require_roles("teacher", "director", "parent"))):
     # 학부모는 원 일정의 출처 통신문을 열 때 와요. 보호자용 사용 중 자료 중 원 전체·아이 반 것만 봐요(in_scope).
-    document = backend.documents.view(backend.documents.in_scope(user, document_id), include_chunks=True)
+    document = backend.documents.view(backend.documents.in_scope(user, document_id), include_chunks=True,
+                                      parent=user.role == "parent")
     if user.role == "parent":
         # 충돌 목록은 올릴 때 원의 모든 자료와 견준 것이라 교직원 전용 자료의 제목·값·위치가 들어 있을 수 있어요.
         # 적재 오류도 교직원이 다시 올릴 때 보는 칸이에요. 학부모에게는 칸 모양만 두고 비워요.

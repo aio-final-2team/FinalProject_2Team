@@ -6,11 +6,13 @@ import { useClassPhotos } from "@/api/classPhotos";
 import { useCareRequests, type CareItem } from "@/api/care";
 import { usePhotoUrl } from "@/api/feed";
 import { Back, Chev } from "./Icons";
-import { CARE_TYPE, CareSheet, careWhen, useCareAct } from "./CareV2";
+import { CARE_TYPE, CareSheet, careWhat, careWhen, useCareAct } from "./CareV2";
 import PhotoViewer, { type ViewFace } from "./PhotoViewer";
-import { Face, thisWeek, useClassId, useKids } from "./media";
+import { Face, thisWeek, useClassId, useKids, type CareNote } from "./media";
 import { useTodayNotes } from "./NotesFlowV2";
 import RecordSheet from "./RecordSheet";
+import { hm, mdText } from "./when";
+import { Fail } from "./OnState";
 
 /**
  * 아이 한 명(v2) · 캔버스 V2T02Child. 홈 '아이들'에서 ?id=로 들어온다.
@@ -19,7 +21,6 @@ import RecordSheet from "./RecordSheet";
  */
 type Rec = { id: string; child_id: string; body: string; created_at: string };
 type Ph = { id: string; file_url: string; faces?: ViewFace[] };
-const hm = (iso: string) => new Date(Date.parse(iso) + 9 * 3600_000).toISOString().slice(11, 16);
 
 function Thumb({ p, onClick }: { p: Ph; onClick: () => void }) {
   const u = usePhotoUrl(p.file_url);
@@ -30,6 +31,28 @@ function Thumb({ p, onClick }: { p: Ph; onClick: () => void }) {
   );
 }
 
+/** 보호자가 확인한 돌봄 메모(#740 F8). 읽기만 한다. 보호자가 쓴 말 그대로 보이고, 없으면 카드도 없다 */
+function CareNotes({ notes }: { notes: CareNote[] }) {
+  const [all, setAll] = useState(false);
+  if (!notes.length) return null;
+  const more = notes.length - 3;
+  return (
+    <section className="card">
+      <div><div className="sh"><h2>돌봄 메모 {notes.length}</h2></div><p className="cap" style={{ marginTop: 2 }}>보호자가 확인한 내용이에요</p></div>
+      <div className="list">
+        {(all ? notes : notes.slice(0, 3)).map((n) => (
+          <div key={n.id} className="li" style={{ flexDirection: "column", alignItems: "flex-start", gap: 2 }}>
+            {n.category && <p className="cap" style={{ color: "var(--blue-ink)", fontWeight: 700 }}>{n.category}</p>}
+            <p style={{ fontSize: 15, lineHeight: 1.5, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{n.content}</p>
+            {n.confirmed_at && <p className="cap num">{mdText(n.confirmed_at)} 확인</p>}
+          </div>
+        ))}
+      </div>
+      {more > 0 && <button type="button" className="btn gray sm" style={{ alignSelf: "flex-start" }} aria-expanded={all} onClick={() => setAll(!all)}>{all ? "접기" : `${more}개 더 보기`}</button>}
+    </section>
+  );
+}
+
 export default function ChildV2() {
   const [q] = useSearchParams();
   const id = q.get("id") ?? "";
@@ -37,7 +60,7 @@ export default function ChildV2() {
   const { today } = thisWeek();
   const kids = useKids();
   const care = useCareRequests(cls);
-  const { act, busy } = useCareAct();
+  const { act, busy, fail, clear } = useCareAct();
   const { day } = useClassPhotos(cls, today);
   const notes = useTodayNotes();
   const recs = useQuery({ queryKey: ["v2-day-records", cls, today], queryFn: () => api<{ items: Rec[] }>(`/api/v1/classrooms/${cls}/records?date=${today}`).then((r) => r.items) });
@@ -80,10 +103,12 @@ export default function ChildV2() {
         {open.map((c) => (
           <section key={c.id} className="card" style={{ background: "var(--blue-fill)", color: "#fff", gap: 10 }}>
             <p style={{ fontWeight: 700, fontSize: 14 }}>{`${careWhen(c)} ${CARE_TYPE[c.type]}`}</p>
-            <p className="dp" style={{ fontSize: 20, lineHeight: "28px", wordBreak: "keep-all" }}>{c.title}</p>
-            <button type="button" className="btn" style={{ background: "#fff", color: "var(--blue-ink)", height: 48 }} onClick={() => setSheet(c)}>{c.next_action === "confirm" ? "내용 확인하기" : c.type === "medication" ? "투약 완료 기록" : "인계 기록"}</button>
+            <p className="dp" style={{ fontSize: 20, lineHeight: "28px", wordBreak: "keep-all", overflowWrap: "anywhere" }}>{careWhat(c)}</p>
+            <button type="button" className="btn" style={{ background: "#fff", color: "var(--on-white)", height: 48 }} onClick={() => setSheet(c)}>{c.next_action === "confirm" ? "내용 확인하기" : c.type === "medication" ? "투약 완료 기록" : "인계 기록"}</button>
           </section>
         ))}
+
+        <CareNotes key={id} notes={kid?.care_notes ?? []} />
 
         <section className="card">
           <div className="sh"><h2>오늘 기록 {mine.length}</h2><button type="button" className="btn gray sm" onClick={() => setWriting(true)}>+ 기록</button></div>
@@ -96,7 +121,7 @@ export default function ChildV2() {
                     <p className="cap num">{hm(r.created_at)}</p>
                     {askDel === r.id ? (
                       <>
-                        <button type="button" className="cap" style={{ color: "#B42318", fontWeight: 700 }} disabled={del.isPending} onClick={() => del.mutate(r.id)}>{del.isPending ? "지우는 중" : "지우기 확인"}</button>
+                        <button type="button" className="cap" style={{ color: "var(--danger)", fontWeight: 700 }} disabled={del.isPending} onClick={() => del.mutate(r.id)}>{del.isPending ? "지우는 중" : "지우기 확인"}</button>
                         <button type="button" className="cap" onClick={() => setAskDel(null)}>취소</button>
                       </>
                     ) : (
@@ -104,7 +129,7 @@ export default function ChildV2() {
                     )}
                   </div>
                   {askDel === r.id && <p className="cap">이미 만든 알림장 초안은 그대로예요. 초안을 다시 만들면 빠져요.</p>}
-                  {askDel === r.id && del.isError && <p className="cap" role="alert" style={{ color: "#B42318", fontWeight: 700 }}>지우지 못했어요. 잠시 뒤 다시 눌러 주세요.</p>}
+                  {askDel === r.id && del.isError && <Fail>지우지 못했어요. 다시 눌러 주세요.</Fail>}
                 </div>
               ))}
             </div>
@@ -123,7 +148,7 @@ export default function ChildV2() {
         </Link>
       </main>
 
-      {sheet && <CareSheet c={sheet} busy={busy} onClose={() => setSheet(null)} onAct={(d, why) => act(sheet, d, why, { stale: () => setSheet(null), done: () => { if (d !== "confirm") setDone((v) => ({ ...v, [sheet.id]: d })); setSheet(null); } })} />}
+      {sheet && <CareSheet c={sheet} busy={busy} fail={fail} onClose={() => { clear(); setSheet(null); }} onAct={(d, why) => act(sheet, d, why, { stale: () => setSheet(null), done: () => { if (d !== "confirm") setDone((v) => ({ ...v, [sheet.id]: d })); setSheet(null); } })} />}
       {writing && <RecordSheet preset={[id]} onClose={() => setWriting(false)} />}
       {view !== null && <PhotoViewer photos={photos} start={view} onClose={() => setView(null)} name={name} />}
     </>

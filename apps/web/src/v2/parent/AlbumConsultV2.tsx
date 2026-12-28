@@ -9,15 +9,17 @@ import { nameI, noMd } from "@/domain/notes";
 import { GrowthVideoCard } from "@/features/feed/GrowthVideoCard";
 import { useSession } from "@/app/session";
 import { BackTop, Ic } from "./ParentV2Layout";
-import { hm, md, useChild, useTodayBooking, useTodayRequests } from "./data";
+import { hm, md, useChild, useBookedConsults, useTodayBooking, useTodayRequests } from "./data";
 import { untilLine } from "./consultTime";
-import { ReqLine } from "./Todo";
+import PhotoZoom from "./PhotoZoom";
+import { ConsultLine } from "./Todo";
 import { BState } from "./BState";
 
 type Tab = "mine" | "class" | "video";
 
 /** 날짜별 사진 칸(원본 비율 그대로). 앨범 화면과 피드 '아이 사진' 탭이 같이 쓴다 */
 export function PhotoDays({ photos, note }: { photos: Photo[]; note?: string }) {
+  const [view, setView] = useState<string | null>(null);
   const days = new Map<string, Photo[]>();
   for (const p of photos) { const d = kstDay(p.created_at); days.set(d, [...(days.get(d) ?? []), p]); }
   const label = (d: string) => (d === kstDate(0) ? `오늘 · ${md(d)}` : d === kstDate(-1) ? `어제 · ${md(d)}` : md(d));
@@ -27,9 +29,10 @@ export function PhotoDays({ photos, note }: { photos: Photo[]; note?: string }) 
       {[...days].map(([d, ps]) => (
         <section key={d} className="grp">
           <p className="sec">{label(d)}</p>
-          <div className="g3">{ps.map((p) => <AuthPhoto key={p.id} photo={p} alt={`${md(d)} 사진`} className="photo sq whole" fit="contain" />)}</div>
+          <div className="g3">{ps.map((p) => <button key={p.id} type="button" className="gcell" aria-label={`${md(d)} 사진 크게 보기`} onClick={() => setView(p.id)}><AuthPhoto photo={p} alt="" className="photo sq whole" fit="contain" /></button>)}</div>
         </section>
       ))}
+      {view && <PhotoZoom photos={[...days.values()].flat()} start={[...days.values()].flat().findIndex((p) => p.id === view)} onClose={() => setView(null)} />}
       {note && <p className="small" style={{ margin: "0 4px" }}>{note}</p>}
     </>
   );
@@ -44,6 +47,7 @@ export function AlbumV2() {
   const all = useAlbum(tab === "class" ? lane : undefined);
   const q = tab === "class" ? all : mine;
   const name = child ? nameI(child.display_name) : "우리 아이";
+  const [view, setView] = useState<string | null>(null);
   const days = new Map<string, Photo[]>();
   for (const p of q.data ?? []) { const d = kstDay(p.created_at); days.set(d, [...(days.get(d) ?? []), p]); }
   const label = (d: string) => (d === kstDate(0) ? `오늘 · ${md(d)}` : d === kstDate(-1) ? `어제 · ${md(d)}` : md(d));
@@ -52,7 +56,7 @@ export function AlbumV2() {
     <>
       <header className="top" style={{ flexDirection: "column", alignItems: "stretch", gap: 10 }}>
         <Link className="back" to="/parent/feed">{Ic.back}피드</Link>
-        <h1 className="ttl">{name} 앨범</h1>
+        <h1 className="ttl">{name} 사진</h1>
         <div className="seg" role="group" aria-label="앨범 보기">
           <button type="button" className={tab === "mine" ? "on" : ""} aria-pressed={tab === "mine"} onClick={() => setTab("mine")}>{name} 사진</button>
           <button type="button" className={tab === "class" ? "on" : ""} aria-pressed={tab === "class"} onClick={() => setTab("class")}>우리 반</button>
@@ -69,9 +73,10 @@ export function AlbumV2() {
             {[...days].map(([d, ps]) => (
               <section key={d} className="grp">
                 <p className="sec">{label(d)}</p>
-                <div className="g3">{ps.map((p) => <AuthPhoto key={p.id} photo={p} alt={`${md(d)} 사진`} className="photo sq whole" fit="contain" />)}</div>
+                <div className="g3">{ps.map((p) => <button key={p.id} type="button" className="gcell" aria-label={`${md(d)} 사진 크게 보기`} onClick={() => setView(p.id)}><AuthPhoto photo={p} alt="" className="photo sq whole" fit="contain" /></button>)}</div>
               </section>
             ))}
+            {view && <PhotoZoom photos={[...days.values()].flat()} start={[...days.values()].flat().findIndex((p) => p.id === view)} onClose={() => setView(null)} />}
             {tab === "mine" && <p className="small" style={{ margin: "0 4px" }}>선생님이 {name} 얼굴을 확인한 사진만 여기에 모여요.</p>}
           </>
         )}
@@ -87,11 +92,12 @@ export function ConsultV2() {
   const list = items.filter((r) => r.type === "consultation" && r.id !== today?.requestId);
   const done = (r: (typeof list)[number]) => r.status === "completed" || r.status === "rejected" || r.status === "cancelled";
   const todo = list.filter((r) => !done(r) && !!r.next_action);
-  const booked = list.filter((r) => !done(r) && !r.next_action && r.status === "sent_or_booked");
+  /* 12/24 #740: 가까운 시각이 먼저, 시각이 지난 상담은 지난 상담으로 */
+  const { coming: booked, isOver, start } = useBookedConsults(list);
   const waiting = list.filter((r) => !done(r) && !r.next_action && r.status !== "sent_or_booked");
-  const past = list.filter(done);
+  const past = list.filter((r) => done(r) || isOver(r.id));
   /* 12/22 점검: 다른 화면과 같은 상태 칩 한 줄 */
-  const rows = (rs: typeof list, to: (r: (typeof list)[number]) => string, showWhen = false) => <div className="card rlist">{rs.map((r) => <ReqLine key={r.id} r={r} to={to(r)} showWhen={showWhen} />)}</div>;
+  const rows = (rs: typeof list, to: (r: (typeof list)[number]) => string, showWhen = false) => <div className="card rlist">{rs.map((r) => <ConsultLine key={r.id} r={r} to={to(r)} showWhen={showWhen} start={start(r.id)} over={isOver(r.id)} calm />)}</div>;
   const toReq = (r: (typeof list)[number]) => `/parent/requests/${r.id}`;
   return (
     <>
@@ -110,14 +116,14 @@ export function ConsultV2() {
           <BState face="sorry"><h3>상담을 불러오지 못했어요</h3><button type="button" className="btn ghost" onClick={() => reqs.refetch()}>다시 불러오기</button></BState>
         ) : (
           <>
-            {todo.length > 0 && <section className="grp" aria-labelledby="cs-todo"><h2 className="sec" id="cs-todo">할 일</h2>{rows(todo, toReq)}</section>}
+            {todo.length > 0 && <section className="grp" aria-labelledby="cs-todo"><h2 className="sec" id="cs-todo">할 일</h2>{rows(todo, toReq, true)}</section>}
             {booked.length > 0 && <section className="grp" aria-labelledby="cs-booked"><h2 className="sec" id="cs-booked">예정</h2>{rows(booked, (r) => `/parent/consultations/${r.id}/room`)}</section>}
             {waiting.length > 0 && <section className="grp" aria-labelledby="cs-wait"><h2 className="sec" id="cs-wait">선생님 확인 중</h2>{rows(waiting, toReq, true)}</section>}
-            {!today && !todo.length && !booked.length && !waiting.length && <BState face="guide"><h3>진행 중인 상담이 없어요</h3><p className="muted">상담이 필요하면 묻고 전하기에서 말해 주세요. 선생님이 시간을 골라 보내 드려요.</p></BState>}
+            {!today && !todo.length && !booked.length && !waiting.length && <BState face="guide"><h3>진행 중인 상담이 없어요</h3><p className="muted">상담하고 싶은 내용을 보내 주세요. 고를 수 있는 시간이 나오면 알려 드려요.</p></BState>}
             {past.length > 0 && (more
               ? <section className="grp" aria-labelledby="cs-past"><h2 className="sec" id="cs-past">지난 상담</h2>{rows(past, toReq, true)}</section>
               : <button type="button" className="fold" onClick={() => setMore(true)}><span>지난 상담 {past.length}건</span>{Ic.chev}</button>)}
-            <p className="cnote">상담 신청은 가운데 묻고 전하기에서 할 수 있어요</p>
+            <Link className="fold" to="/parent/buddy?type=consultation"><span>묻고 전하기에서 상담 신청</span>{Ic.chev}</Link>
           </>
         )}
       </main>

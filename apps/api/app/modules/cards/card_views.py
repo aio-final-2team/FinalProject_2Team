@@ -12,7 +12,7 @@ from app.core.care import request_intent
 from app.core.constants import CARE_REQUEST_TYPES
 from app.core.db import transaction
 from app.core.log_policy import visible_events
-from app.core.request_rules import my_turn, wrap_up_left
+from app.core.request_rules import done_first, finished_at, my_turn, wrap_up_left
 from app.core.schedule import KST
 from app.modules.cards import commands
 from app.modules.consultations.cancellation import is_cancelled
@@ -174,6 +174,8 @@ def _item(connection, card, req, batches, choices):
         if card["assignee_name"] is not None else None,
         "is_delayed": bool(card["due_at"] and card["due_at"] < datetime.now(KST)),
         "note_batch": note_batch,
+        "received_at": card["created_at"],
+        "finished_at": finished_at(card["status"], card["closed_at"], req and req["status"], req and req["closed_at"]),
     }
 
 
@@ -203,7 +205,8 @@ def listing(user, filter, request_type, risk_level, kind, assignee, page, size):
         choices = _choice_counts(connection, user.org_id, cards)
         candidates = [(_item(connection, card, requests.get(card["request_id"]), batches, choices), _bucket(connection, user, card, requests.get(card["request_id"])))
                       for card in cards]
-        candidates = [(row, bucket) for row, bucket in candidates if not risk_level or row["risk_level"] == risk_level]
+        candidates = [(row if bucket == "done" else row | {"finished_at": None}, bucket)
+                      for row, bucket in candidates if not risk_level or row["risk_level"] == risk_level]
         type_selected = (
             [(row, bucket) for row, bucket in candidates if bucket == filter]
             if filter
@@ -226,6 +229,8 @@ def listing(user, filter, request_type, risk_level, kind, assignee, page, size):
         selected.sort(
             key=lambda row: (not row["is_urgent"], row["due_at"] is None, row["due_at"] or now, str(row["id"]))
         )
+        if filter == "done":
+            selected = done_first(selected)
         return {
             "items": selected[(page - 1) * size : page * size],
             "total": len(selected),

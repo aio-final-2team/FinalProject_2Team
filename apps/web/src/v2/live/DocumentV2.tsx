@@ -1,3 +1,4 @@
+import { LoadFail } from "./OnState";
 import { useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router";
 import { DOC_TYPE_LABEL, useDocument, type Chunk } from "@/api/documents";
@@ -38,7 +39,7 @@ export default function DocumentV2() {
       <main className="main">
         {held && (
           <section className="card" role="alert" style={{ gap: 6 }}>
-            <p className="t" style={{ fontWeight: 700, color: "#D14343" }}>게시 보류 · 다른 자료와 날짜가 달라요</p>
+            <p className="t" style={{ fontWeight: 700, color: "var(--danger)" }}>게시 보류 · 다른 자료와 날짜가 달라요</p>
             {d.conflicts?.map((c, i) => (
               <p key={i} className="m" style={{ color: "var(--ink)", wordBreak: "keep-all" }}>
                 {c.label && <b style={{ display: "block" }}>{c.label}</b>}
@@ -49,9 +50,9 @@ export default function DocumentV2() {
             <p className="cap">고친 파일을 가정통신문에서 다시 올려 주세요.</p>
           </section>
         )}
-        {q.isError && <Empty title="자료를 불러오지 못했어요" sub="잠시 뒤 다시 열어 주세요." />}
+        {q.isError && <LoadFail title="자료를 불러오지 못했어요" onRetry={() => void q.refetch()} />}
         {d && !chunks.length && <Empty title="본문이 아직 없어요" sub="파일을 읽는 중이면 잠시 뒤 다시 열어 주세요." />}
-        {d && d.ingest_status === "succeeded" && <AudienceCard id={d.id} />}
+        {d && d.ingest_status === "succeeded" && <AudienceCard id={d.id} classroomIds={d.classroom_ids} />}
         {chunks.length > 0 && (
           <section className="card" style={{ gap: 14 }}>
             {chunks.map((c) => <Part key={c.index} c={c} />)}
@@ -75,7 +76,7 @@ function Part({ c }: { c: Chunk }) {
     <div style={{ display: "grid", gap: 6 }}>
       {c.suspicious && (
         <div style={{ display: "grid", gap: 4, padding: 12, borderRadius: 12, background: "transparent", boxShadow: "inset 0 0 0 1px var(--line)" }}>
-          <p className="t" style={{ fontWeight: 700, color: "#D14343" }}>확인이 필요한 부분이에요</p>
+          <p className="t" style={{ fontWeight: 700, color: "var(--danger)" }}>확인이 필요한 부분이에요</p>
           <p className="cap">AI 보안 검사에서 걸러져서 검색과 답변에는 쓰지 않아요.</p>
           <button type="button" className="btn gray sm" style={{ justifySelf: "start" }} aria-expanded={open} onClick={() => setOpen((v) => !v)}>{open ? "내용 접기" : "내용 보기"}</button>
         </div>

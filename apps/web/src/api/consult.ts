@@ -2,7 +2,7 @@
    상담: 목록 전용 API가 없어서 교직원 요청 목록(type=consultation)과 요청 상세의 예약(booking)을 모은다.
    방식 바꾸기 PATCH mode, 화상 입장 POST join, 녹음 POST recordings, 상담 기록 GET·PATCH note는 모두 예약 담임 본인만.
    얼굴 등록 현황: GET /classrooms/{id}/face-enrollments (태웅님 12/22 답, #570에 같이 들어감). 사진은 안 나오고 상태만. */
-import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "./client";
 import type { RequestDetail, StaffRequest } from "./requests";
 
@@ -20,18 +20,33 @@ export type ConsultNote = {
 };
 
 /** 상담 요청 목록 + 각 요청의 예약. 예약이 없으면 아직 시간을 정하는 중이다 */
-export const useConsultRequests = () => useQuery({
-  queryKey: ["consult-requests"],
-  queryFn: () => api<{ items: StaffRequest[] }>("/api/v1/requests?type=consultation&size=50&sort=-updated_at").then((r) => r.items),
-});
-
-export function useConsults() {
-  const list = useConsultRequests();
-  const details = useQueries({
-    queries: (list.data ?? []).map((r) => ({ queryKey: ["request", r.id], queryFn: () => api<RequestDetail>(`/api/v1/requests/${r.id}`), staleTime: 60_000 })),
+export const useConsultRequests = (pages = 1) => {
+  const qc = useQueryClient();
+  return useQuery({
+    queryKey: ["consult-requests", pages],
+    placeholderData: keepPreviousData,
+    queryFn: async () => {
+    const path = "/api/v1/requests?type=consultation&size=50&sort=-updated_at";
+    const load = (page: number) => qc.fetchQuery({ queryKey: ["consult-requests", "page", page], queryFn: () => api<{ items: StaffRequest[]; total: number }>(`${path}&page=${page}`), staleTime: 30_000 });
+    const first = await load(1);
+    const items = [...first.items];
+    for (let page = 2; page <= pages && items.length < first.total; page++) {
+      const next = await load(page);
+      if (!next.items.length) throw new Error("상담 목록을 모두 불러오지 못했어요.");
+      items.push(...next.items);
+    }
+    return { items, total: first.total };
+    },
   });
-  const items = (list.data ?? []).map((r, i) => ({ req: r, booking: (details[i]?.data?.consultation?.booking ?? null) as Booking | null, slots: details[i]?.data?.consultation?.slots ?? [], loading: details[i]?.isLoading ?? true }));
-  return { ...list, items };
+};
+
+export function useConsults(pages = 1) {
+  const list = useConsultRequests(pages);
+  const details = useQueries({
+    queries: (list.data?.items ?? []).map((r) => ({ queryKey: ["request", r.id], queryFn: () => api<RequestDetail>(`/api/v1/requests/${r.id}`), staleTime: 60_000, enabled: !["rejected", "cancelled"].includes(r.status) })),
+  });
+  const items = (list.data?.items ?? []).map((r, i) => ({ req: r, booking: (details[i]?.data?.consultation?.booking ?? null) as Booking | null, slots: details[i]?.data?.consultation?.slots ?? [], loading: details[i]?.isLoading ?? true, failed: details[i]?.isError ?? false }));
+  return { ...list, items, total: list.data?.total ?? 0, retryDetails: () => Promise.all(details.filter((q, i) => q.isError && !["rejected", "cancelled"].includes(list.data?.items[i]?.status ?? "")).map((q) => q.refetch())) };
 }
 
 export function useConsult(requestId?: string) {

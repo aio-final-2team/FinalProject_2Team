@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router";
 import { TYPE_LABEL, useAiAnswered, useRequest } from "@/api/requests";
 import { Back } from "./Icons";
 import { EvidenceChips } from "./media";
-import { AiNote, OnState, Who } from "./OnState";
+import { AiNote, Who, LoadFail } from "./OnState";
 
 /* 12/22: 왜 바로 안내했는지. 서버 고정 안내 문장(core/constants.py OUT_OF_SCOPE_MESSAGES)으로 종류를 알아본다 */
 const WHY: [string, string][] = [
@@ -42,7 +42,7 @@ export default function AiAnsweredV2() {
         </div>
       </header>
       <main className="main" style={{ gap: 10 }}>
-        {q.isError && <OnState mood="error" title="글을 불러오지 못했어요" sub="잠시 뒤 다시 열어 주세요." />}
+        {q.isError && <LoadFail title="글을 불러오지 못했어요" onRetry={() => void q.refetch()} />}
         {d && (
           <>
             {d.messages.map((m) => {

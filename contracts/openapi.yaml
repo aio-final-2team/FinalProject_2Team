@@ -9638,6 +9638,20 @@ components:
           anyOf:
           - $ref: '#/components/schemas/NoteBatchView'
           - type: 'null'
+        received_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Received At
+          description: 이 글이 받은함에 들어온 시각(카드를 만든 때)
+        finished_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Finished At
+          description: '''끝남''에 들어간 시각. ''끝남'' 칸의 글만 채우고, 목록도 이 시각의 최근 순서예요'
       type: object
       required:
       - id

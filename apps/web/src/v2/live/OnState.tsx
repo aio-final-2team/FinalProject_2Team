@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Link } from "react-router";
 import { SymbolMark } from "@/components/Brand";
 import { Chev } from "./Icons";
@@ -20,6 +20,23 @@ export function OnState({ mood = "empty", title, sub, children, status }: { mood
       {children}
     </section>
   );
+}
+
+/** 불러오지 못한 화면은 어디서나 같은 모습: 눈 감은 온 + 한 문장 + 다시 불러오기(12/24 두 화면 통일) */
+export function LoadFail({ title, onRetry }: { title: string; onRetry: () => void }) {
+  return <OnState mood="error" title={title}><button type="button" className="btn line" style={{ marginTop: 4 }} onClick={onRetry}>다시 불러오기</button></OnState>;
+}
+
+/** 화면 일부만 못 불러왔을 때: 한 줄 + 다시 불러오기(12/25) */
+export function LoadFailLine({ text, onRetry }: { text: string; onRetry: () => void }) {
+  return <div className="failrow" role="alert"><p className="fn f1">{text}</p><button type="button" onClick={onRetry}>다시 불러오기</button></div>;
+}
+
+/** 저장·보내기가 안 됐을 때: 누른 단추 바로 아래 빨간 한 줄(12/25). 창이 길어 아래가 가려져 있으면 보이는 곳까지 올린다 */
+export function Fail({ children }: { children: ReactNode }) {
+  const at = useRef<HTMLParagraphElement>(null);
+  useEffect(() => { at.current?.scrollIntoView?.({ block: "nearest" }); }, []);
+  return <p ref={at} role="alert" className="fail">{children}</p>;
 }
 
 /** 대화 속 AI 말(12/22 성주 B안 · AI도 대화 참여자). 왼쪽 온 얼굴 + "OO AI · 선생님께" + 말풍선 안에 한 일·근거·확인할 것·할 일(고르기 포함) */

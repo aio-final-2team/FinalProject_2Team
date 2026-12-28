@@ -48,6 +48,8 @@ export type CareItem = {
 
 /** 이 요청을 할 날. 서버가 care_date를 주기 전 판은 접수 날로 센다 */
 export const careDay = (c: Pick<CareItem, "care_date" | "created_at" | "updated_at">) => c.care_date ?? new Date(Date.parse(c.created_at ?? c.updated_at) + 9 * 3600_000).toISOString().slice(0, 10);
+/** 오늘 할 요청 가운데 선생님이 아직 확인하지 않은 것 */
+export const careToCheck = (c: CareItem, today: string) => c.status === "received" && careDay(c) === today;
 export const CHECK_LABEL: Record<string, string> = { date: "날짜를 못 정해 보낸 날에 뒀어요. 보호자 글을 보고 날짜를 확인해 주세요.", sibling: "형제 요청 글에 함께 적혀 이 아이 칸에도 올렸어요. 맞는지 확인해 주세요.", other_child: "다른 집 아이 이름이 함께 적혀 있어요. 그 아이 칸에는 올리지 않았으니 확인해 주세요." };
 
 export const MISSING_LABEL: Record<string, string> = { medication_name: "약 이름", medication_dose: "용량", medication_time: "먹일 시간" };
@@ -56,7 +58,17 @@ export const MISSING_LABEL: Record<string, string> = { medication_name: "약 이
 export function useCareRequests(classroomId?: string, all = false, refresh = false) {
   return useQuery({
     queryKey: ["care-requests", classroomId],
-    queryFn: () => api<{ items: CareItem[]; total: number }>(`/api/v1/care-requests?size=100&sort=-created_at${classroomId ? `&classroom_id=${classroomId}` : ""}`).then((r) => r.items),
+    queryFn: async () => {
+      const path = `/api/v1/care-requests?size=100&sort=-created_at${classroomId ? `&classroom_id=${classroomId}` : ""}`;
+      const first = await api<{ items: CareItem[]; total: number }>(`${path}&page=1`);
+      const items = [...first.items];
+      for (let page = 2; items.length < first.total; page++) {
+        const next = await api<{ items: CareItem[]; total: number }>(`${path}&page=${page}`);
+        if (!next.items.length) throw new Error("투약·하원 요청 목록을 모두 불러오지 못했어요.");
+        items.push(...next.items);
+      }
+      return [...new Map(items.map((item) => [item.id, item])).values()];
+    },
     enabled: all || !!classroomId,
     refetchInterval: refresh ? 15_000 : false,
   });

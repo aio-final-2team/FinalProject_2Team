@@ -24,7 +24,8 @@ def events(org):
     for e in state.org_events.values():
         doc = state.documents.get(e["document_id"])
         if e["org_id"] == org and doc is not None and doc.status == "active":
-            rows.append(e | {"document_title": doc.title, "visibility": doc.visibility,
+            rows.append(e | {"document_title": doc.title, "doc_type": doc.doc_type,
+                             "effective_from": doc.effective_from, "visibility": doc.visibility,
                              "classroom_ids": state.document_classrooms.get(doc.id, [])})
     return sorted(rows, key=lambda e: (e["date"], str(e["id"])))
 

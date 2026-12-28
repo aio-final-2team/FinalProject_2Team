@@ -166,32 +166,31 @@ function HomeLink({ to, icon, title, sub }: { to: string; icon: string; title: s
   </Link>;
 }
 
-/** 하원 버스 카드: 운행 전에도 자리를 지킨다(12/03 버스 B). 남은 정류장 수만 오므로 점은 '지금 위치 → 우리 정류장'까지만 그린다 */
+/** 운행 중인 하원 버스만 홈에 보인다. 막대는 서버의 정류장 번호 기준이며 도착 전에는 끝까지 채우지 않는다. */
 function BusCard({ childId }: { childId: string }) {
   const bus = useQuery({ queryKey: ["parent-bus", childId], queryFn: () => api<BusState>(`/api/v1/children/${childId}/bus`), refetchInterval: 30_000, retry: false });
-  if (bus.isError || !bus.data) return null;
+  if (bus.isError || !bus.data?.running) return null;
   const b = bus.data;
   const hm = (v: string | null) => (v ? new Date(v).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false }) : null);
-  const state = !b.running ? { t: "운행 전", c: "text-ink2" } : b.status === "arrived" ? { t: "도착", c: "text-ok" } : b.status === "stale" ? { t: "위치 확인 중", c: "text-ink2" } : { t: "운행 중", c: "text-lav" };
-  const left = b.running ? Math.min(b.remaining_stop_count, 5) : 0;
+  const heading = b.direction === "inbound" ? "등원 버스" : "하원 버스";
+  const state = b.status === "arrived" ? { t: "도착", c: "text-ok" } : b.status === "stale" || b.status === "awaiting_position" ? { t: "위치 확인 중", c: "text-ink2" } : { t: "운행 중", c: "text-lav" };
+  const mine = b.stops.findIndex((stop) => stop.mine);
+  const share = b.status === "arrived" ? 1 : b.status === "running" && mine > 0 && b.progress !== null ? Math.min(Math.max(b.progress / mine, 0), 0.92) : 0;
   return (
-    <Link to="/parent/bus" aria-label={`하원 버스 ${state.t}`} className="mb-3 block rounded-2xl bg-card px-4 py-3.5 shadow-card active:scale-[.99]">
+    <Link to="/parent/bus" aria-label={`${heading} ${state.t}`} className="mb-3 block rounded-2xl bg-card px-4 py-3.5 shadow-card active:scale-[.99]">
       <div className="flex items-center gap-2.5">
         <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-md bg-fill text-ink"><Icon name="bus" className="size-[18px]" /></span>
-        <b className="font-display text-callout">하원 버스</b>
+        <b className="font-display text-callout">{heading}</b>
         <span className={`ml-auto text-footnote font-bold ${state.c}`}>{state.t}</span>
       </div>
-      {/* 운행 전에도 같은 바를 회색으로 둔다. 가운데 점은 운행 중에만 그린다 */}
       <div aria-hidden className="mt-3 flex items-center">
-        <span className={`size-2.5 shrink-0 rounded-full ${b.running ? `bg-accent ${b.status === "arrived" ? "" : "shadow-[0_0_0_4px_var(--tint)]"}` : "bg-fill2"}`} />
-        {b.running && left > 0
-          ? Array.from({ length: left }).flatMap((_, i) => [<span key={`l${i}`} className="h-[3px] flex-1 bg-fill2" />, i < left - 1 ? <span key={`d${i}`} className="size-2 shrink-0 rounded-full bg-fill2" /> : null])
-          : <span className={`h-[3px] flex-1 ${b.running ? "bg-accent" : "bg-fill2"}`} />}
-        <span className={`size-3 shrink-0 rounded-full border-2 bg-card ${b.running ? "border-accent" : "border-fill2"}`} />
+        <span className="size-2.5 shrink-0 rounded-full bg-accent" />
+        <span className="relative h-[3px] flex-1 bg-fill2"><span className="absolute inset-y-0 left-0 bg-accent" style={{ width: `${share * 100}%` }} /></span>
+        <span className="size-3 shrink-0 rounded-full border-2 border-accent bg-card" />
       </div>
       <p className="mt-2 flex justify-between gap-3 text-footnote text-ink2">
-        <span>{!b.running ? "운행이 시작되면 위치를 보여 드려요" : b.status === "arrived" ? "우리 정류장에 도착했어요" : b.status === "awaiting_position" ? "버스 위치를 확인하고 있어요" : `우리 정류장까지 ${b.remaining_stop_count}곳`}</span>
-        <span className="shrink-0"><b className="text-ink">우리 정류장</b>{b.running && b.status !== "arrived" && hm(b.estimated_arrival_at) ? ` · ${hm(b.estimated_arrival_at)}쯤` : ""}</span>
+        <span>{b.status === "arrived" ? "우리 정류장에 도착했어요" : b.status === "awaiting_position" || b.status === "stale" ? "버스 위치를 확인하고 있어요" : `우리 정류장까지 ${b.remaining_stop_count}곳`}</span>
+        <span className="shrink-0"><b className="text-ink">우리 정류장</b>{b.status === "running" && hm(b.estimated_arrival_at) ? ` · ${hm(b.estimated_arrival_at)}쯤` : ""}</span>
       </p>
     </Link>
   );
