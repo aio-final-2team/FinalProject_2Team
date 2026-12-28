@@ -13,10 +13,10 @@ import { useQueries } from "@tanstack/react-query";
 import { api, ApiError } from "@/api/client";
 import { useConsultDelay, type Cancellation, type Slot } from "@/api/requests";
 import { useNotifications } from "@/api/notifications";
-import { useConsult, useConsultCancel, useConsultJoin, useConsultMode, useConsultNote, useConsultRequests, useConsults, useEditNote, useRecordingStatus, useUploadRecording, askMedia, jitsiRoomUrl, type Booking, type ConsultNote, type Join, type NoteAction, type NoteContent, type SensitiveMention } from "@/api/consult";
+import { useConsult, useConsultCancel, useConsultJoin, useConsultMode, useConsultNote, useConsults, useEditNote, useRecordingStatus, useUploadRecording, askMedia, jitsiRoomUrl, type Booking, type ConsultNote, type Join, type NoteAction, type NoteContent, type SensitiveMention } from "@/api/consult";
 import { SymbolMark } from "@/components/Brand";
 import { Back, Chev } from "./Icons";
-import { AiNote, Fail, LoadFail, OnLine, OnState } from "./OnState";
+import { AiNote, Fail, LoadFail, LoadFailLine, OnLine, OnState } from "./OnState";
 import { ListRow } from "./ListRow";
 import { dayWord, hm, ymd } from "./when";
 import { useSheetBack } from "@/components/useSheetBack";
@@ -83,7 +83,8 @@ type Item = ReturnType<typeof useConsults>["items"][number];
 
 /* ── 상담 목록 ── */
 export function ConsultsV2() {
-  const q = useConsults();
+  const [pages, setPages] = useState(1);
+  const q = useConsults(pages);
   const now = useNow();
   const [showPast, setShowPast] = useState(false);
   const live = q.items.filter((i) => !["rejected", "cancelled"].includes(i.req.status));
@@ -95,7 +96,7 @@ export function ConsultsV2() {
   const hero = open.find((i) => !ended(i) && day(i.booking!.period.start) === "오늘");
   const justEnded = open.filter(ended);
   const upcoming = open.filter((i) => i !== hero && !ended(i));
-  const planning = live.filter((i) => !i.booking && !i.loading && i.req.status !== "completed");
+  const planning = live.filter((i) => !i.booking && !i.loading && !i.failed && i.req.status !== "completed");
   /* 지난 2주 상담은 기록 상태를 보고 할 일로 올린다 */
   const recent = past.filter((i) => span(i.booking!).e > now - 14 * DAY);
   const notes = useQueries({
@@ -124,6 +125,7 @@ export function ConsultsV2() {
       <main className="main">
         {q.isLoading && <div className="card" style={{ height: 160 }} />}
         {q.isError && <LoadFail title="상담을 불러오지 못했어요" onRetry={() => void q.refetch()} />}
+        {live.some((i) => i.failed) && <LoadFailLine text="상담 일부를 불러오지 못했어요" onRetry={() => void q.retryDetails()} />}
         {q.isSuccess && live.length === 0 && <OnState title="예정된 상담이 없어요" sub="보호자가 상담을 신청하면 받은함에 먼저 와요." />}
 
         {drafts.length > 0
@@ -173,7 +175,7 @@ export function ConsultsV2() {
             </div></div></div>
           </>
         )}
-        {q.isSuccess && live.length > 0 && <p className="fn" style={{ textAlign: "center" }}>보호자가 상담을 신청하면 받은함에 먼저 와요</p>}
+        {q.items.length < q.total && <button type="button" className="btn gray" style={{ height: 48 }} disabled={q.isFetching} onClick={() => setPages((n) => n + 1)}>{q.isFetching ? "더 불러오는 중" : `${Math.min(50, q.total - q.items.length)}건 더 보기`}</button>}
       </main>
     </>
   );
@@ -210,7 +212,7 @@ export function ConsultV2() {
   const preferred = usePreferred();
   const back = { back: "상담", to: "/teacher/consults" };
   const d = q.data;
-  const child = useConsultRequests().data?.find((r) => r.id === requestId)?.child_name ?? null;
+  const child = d?.request.child_name ?? null;
   const b = (d?.consultation?.booking ?? null) as Booking | null;
   const title = d?.request.title || "상담";
 

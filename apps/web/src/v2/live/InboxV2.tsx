@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { useSession } from "@/app/session";
-import { OnState, type OnMood, LoadFail, Fail } from "./OnState";
+import { OnState, type OnMood, LoadFail, LoadFailLine, Fail } from "./OnState";
 import { SymbolMark } from "@/components/Brand";
 import { useAiAnswered, TYPE_LABEL } from "@/api/requests";
 import { Link, Navigate, useParams, useSearchParams } from "react-router";
-import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQueries, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { ApiError, api } from "@/api/client";
 import { Chev } from "./Icons";
 import { ListRow } from "./ListRow";
@@ -35,6 +35,18 @@ const cardTimes = (i: CardItem, done = false) => [
   done && i.finished_at ? `끝남 ${mdText(i.finished_at)} ${hm(i.finished_at)}` : "",
 ].filter(Boolean).join(" · ");
 type CardList = { items: CardItem[]; total: number; counts?: Record<string, number> };
+const cardPages = async (client: QueryClient, filter: string, pages: number, size: number): Promise<CardList> => {
+  const path = `/api/v1/cards?filter=${filter}&size=${size}`;
+  const load = (page: number) => client.fetchQuery({ queryKey: ["v2-inbox", filter, "page", size, page], queryFn: () => api<CardList>(`${path}&page=${page}`), staleTime: 30_000 });
+  const first = await load(1);
+  const items = [...first.items];
+  for (let page = 2; page <= pages && items.length < first.total; page++) {
+    const next = await load(page);
+    if (!next.items.length) throw new Error("받은 글을 모두 불러오지 못했어요.");
+    items.push(...next.items);
+  }
+  return { ...first, items };
+};
 const RECLASS = ["inquiry", "complaint"];
 const KIND: Record<string, string> = { inquiry: "문의", consult: "상담", consultation: "상담", complaint: "민원", medication: "투약", pickup: "하원" };
 const TABS = [
@@ -61,21 +73,27 @@ export default function InboxV2() {
   const ai = sp.get("tab") === "ai";
   const { user } = useSession();
   const [tab, setTab] = useState<Tab>("needs_review");
-  const [size, setSize] = useState(PAGE);
-  const q = useQuery({ queryKey: ["v2-inbox", tab, size], queryFn: () => api<CardList>(`/api/v1/cards?filter=${tab}&size=${size}`), enabled: !ai });
+  const [pages, setPages] = useState(1);
+  const [judgePages, setJudgePages] = useState(1);
+  const [holdPages, setHoldPages] = useState(1);
+  const q = useQuery({ queryKey: ["v2-inbox", tab, pages], queryFn: () => cardPages(qc, tab, pages, PAGE), placeholderData: (previous, query) => query?.queryKey[1] === tab ? previous : undefined, enabled: !ai });
   /* 12/22 성주: AI가 권한 밖 문의에 정해진 안내를 바로 보낸 글도 보여야 한다(서버 out_of_scope_answered, request_rules.direct_notice_kind). 끝남 탭에 모은다 */
   const answered = useAiAnswered(!ai).data ?? [];
   const [openAns, setOpenAns] = useState(false); /* 할 일이 없는 글이라 접어 두고 숫자만 보인다 */
   /* 12/23 성주: 긴급인지 정할 글(filter=uncertain)은 선생님 차례 맨 위 "먼저 정할 글"에서 바로 고른다. 보류(filter=on_hold)는 대기 중 맨 위에 묶고, 날짜가 되면 서버가 풀어 선생님 차례로 돌려보낸다 */
   const side = useQueries({ queries: [
-    { queryKey: ["v2-inbox", "uncertain"], queryFn: () => api<CardList>("/api/v1/cards?filter=uncertain&size=50"), enabled: !ai },
-    { queryKey: ["v2-inbox", "on_hold"], queryFn: () => api<CardList>("/api/v1/cards?filter=on_hold&size=50"), enabled: !ai },
+    { queryKey: ["v2-inbox", "uncertain", judgePages], queryFn: () => cardPages(qc, "uncertain", judgePages, 50), placeholderData: keepPreviousData, enabled: !ai },
+    { queryKey: ["v2-inbox", "on_hold", holdPages], queryFn: () => cardPages(qc, "on_hold", holdPages, 50), placeholderData: keepPreviousData, enabled: !ai },
   ] });
   /* 원장님께 올린 글(director_report)은 원장님이 정한다 — 글 화면(ThreadV2 judge)과 같은 기준. 서버도 선생님의 재분류를 막는다(403).
      같은 글이 대기 중 탭에 "원장 확인 중"으로 이미 있으므로 선생님 차례(먼저 정할 글·숫자)에서는 뺀다 */
   const asked = (side[0].data?.items ?? []).filter((i) => i.kind === "director_report").length;
   const judges = tab === "needs_review" ? (side[0].data?.items ?? []).filter((i) => i.kind !== "director_report") : [];
   const holds = tab === "in_progress" ? side[1].data?.items ?? [] : [];
+  const moreJudges = tab === "needs_review" && (side[0].data?.items.length ?? 0) < (side[0].data?.total ?? 0);
+  const moreHolds = tab === "in_progress" && (side[1].data?.items.length ?? 0) < (side[1].data?.total ?? 0);
+  const sideLoading = tab === "needs_review" ? side[0].isPending : tab === "in_progress" ? side[1].isPending : false;
+  const sideError = tab === "needs_review" ? side[0].isError : tab === "in_progress" ? side[1].isError : false;
   /* 왜 정하지 못했는지(유치온 AI 한 줄)는 카드 상세의 draft.risk_reason. 상세는 글 화면과 같은 캐시를 쓴다 */
   const why = useQueries({ queries: judges.map((j) => ({ queryKey: ["v2-card", j.id], queryFn: () => api<{ card: { draft: { risk_reason?: string } } }>(`/api/v1/cards/${j.id}`), staleTime: 15_000 })) });
   const [leaving, setLeaving] = useState<string[]>([]);
@@ -116,7 +134,7 @@ export default function InboxV2() {
       <header className="hd"><div className="f1"><h1>받은함</h1><p className="sub">보호자 글</p></div></header>
       <div className="under" role="tablist" aria-label="받은함 상태">
         {TABS.map((t) => (
-          <button key={t.k} type="button" role="tab" aria-selected={tab === t.k} className={tab === t.k ? "on" : ""} onClick={() => { setTab(t.k); setSize(PAGE); }}>
+          <button key={t.k} type="button" role="tab" aria-selected={tab === t.k} className={tab === t.k ? "on" : ""} onClick={() => { if (tab !== t.k) { setTab(t.k); setPages(1); } }}>
             {t.label}{(() => {
               const sc = (side[t.k === "needs_review" ? 0 : 1].data?.total ?? 0) - (t.k === "needs_review" ? asked : 0);
               const n = t.k === "done" ? 0 : (counts?.[t.k] ?? 0) + sc;
@@ -126,11 +144,15 @@ export default function InboxV2() {
         ))}
       </div>
       <main className="main" style={{ paddingTop: 12 }}>
+        {tab === "needs_review" && side[0].isError && <LoadFailLine text="먼저 정할 글을 불러오지 못했어요" onRetry={() => void side[0].refetch()} />}
+        {tab === "in_progress" && side[1].isError && <LoadFailLine text="보류한 글을 불러오지 못했어요" onRetry={() => void side[1].refetch()} />}
         {q.isPending ? (
           <OnState mood="working" title="받은 글을 불러오는 중이에요" status />
         ) : q.isError ? (
           <LoadFail title="받은함을 불러오지 못했어요" onRetry={() => void q.refetch()} />
-        ) : !q.isLoading && !items.length && !judges.length && !holds.length ? (
+        ) : sideLoading && !items.length ? (
+          <OnState mood="working" title="받은 글을 불러오는 중이에요" status />
+        ) : !q.isLoading && !sideError && !items.length && !judges.length && !holds.length && !moreJudges && !moreHolds ? (
           <Empty title={EMPTY[tab][0]} sub={EMPTY[tab][1]} />
         ) : (
           <>
@@ -167,6 +189,7 @@ export default function InboxV2() {
                 {rest.length > 0 && <p className="ihead">나머지 할 일 {rest.length}</p>}
               </>
             )}
+            {moreJudges && <button type="button" className="btn gray" style={{ height: 48 }} disabled={side[0].isFetching} onClick={() => setJudgePages((n) => n + 1)}>{side[0].isFetching ? "더 불러오는 중" : "먼저 정할 글 더 보기"}</button>}
             {holds.length > 0 && (
               <>
                 <p className="ihead">보류한 글 {holds.length}</p>
@@ -180,6 +203,7 @@ export default function InboxV2() {
                 {rest.length > 0 && <p className="ihead">기다리는 글 {rest.length}</p>}
               </>
             )}
+            {moreHolds && <button type="button" className="btn gray" style={{ height: 48 }} disabled={side[1].isFetching} onClick={() => setHoldPages((n) => n + 1)}>{side[1].isFetching ? "더 불러오는 중" : "보류한 글 더 보기"}</button>}
             {rest.length > 0 && (
               <section className="card rlist">
                 {rest.map((i) => (
@@ -189,9 +213,9 @@ export default function InboxV2() {
                 ))}
               </section>
             )}
-            {total > items.length && (
-              <button type="button" className="btn gray" style={{ height: 48 }} onClick={() => setSize((v) => v + PAGE)}>
-                {Math.min(PAGE, total - items.length)}건 더 보기
+            {total > (q.data?.items.length ?? 0) && (
+              <button type="button" className="btn gray" style={{ height: 48 }} disabled={q.isFetching} onClick={() => setPages((v) => v + 1)}>
+                {q.isFetching ? "더 불러오는 중" : `${Math.min(PAGE, total - (q.data?.items.length ?? 0))}건 더 보기`}
               </button>
             )}
           </>

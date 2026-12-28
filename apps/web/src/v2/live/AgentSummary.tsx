@@ -6,6 +6,18 @@ import { monthRange, thisWeek, useClassId } from "./media";
 import { useReviewList, type StaffReview } from "@/api/reviews";
 import { useAiAnswered } from "@/api/requests";
 import { fetchNotes } from "@/api/notes";
+import { LoadFailLine } from "./OnState";
+
+const allCards = async <T extends { id: string }>(path: string) => {
+  const first = await api<{ items: T[]; total: number }>(`${path}&page=1`);
+  const items = [...first.items];
+  for (let page = 2; items.length < first.total; page++) {
+    const next = await api<{ items: T[]; total: number }>(`${path}&page=${page}`);
+    if (!next.items.length) throw new Error("받은 글을 모두 불러오지 못했어요.");
+    items.push(...next.items);
+  }
+  return { ...first, items: [...new Map(items.map((item) => [item.id, item])).values()] };
+};
 
 /**
  * 홈 AI 현황(12/24 팀 투표 뒤 성주: B 큰 숫자 + C 세 칸 섞기, 색은 파랑 하나로 톤온톤).
@@ -58,11 +70,11 @@ export function AgentSummary() {
   const qs = useQueries({
     queries: [
       { enabled: !!cls, refetchInterval: 30_000, queryKey: ["v2-sum-notes", cls, today], queryFn: () => fetchNotes(cls, today).then((items) => { const of = (f: (n: typeof items[number]) => boolean) => items.filter(f).length; return { check: of((n) => n.status !== "ready" && n.status !== "sent"), left: of((n) => n.status !== "sent"), sent: of((n) => n.status === "sent") }; }) },
-      { refetchInterval: 30_000, queryKey: ["v2-sum-cards"], queryFn: () => api<{ items: { id: string; is_urgent?: boolean }[] }>("/api/v1/cards?filter=needs_review&kind=reply_draft&size=100").then((r) => r.items.filter((c) => !c.is_urgent).map((c) => c.id)) }, // 긴급은 홈 카드로 따로 세지 않음. 답장 초안(reply_draft)만 센다: 상담 시간·규칙 제안·원장 보고 카드는 답장이 아니다
+      { refetchInterval: 30_000, queryKey: ["v2-sum-cards"], queryFn: () => allCards<{ id: string; is_urgent?: boolean }>("/api/v1/cards?filter=needs_review&kind=reply_draft&size=100").then((r) => r.items.filter((c) => !c.is_urgent).map((c) => c.id)) }, // 긴급은 홈 카드로 따로 세지 않음. 답장 초안(reply_draft)만 센다
       { enabled: !!cls, refetchInterval: 30_000, queryKey: ["v2-sum-photos", cls, today], queryFn: () => api<{ items: { status: string }[]; review: { decision: string }[] }>(`/api/v1/classrooms/${cls}/class-photos?taken_on=${today}`).then((r) => ({ faces: r.review.filter((x) => x.decision === "ambiguous").length, working: r.items.some((p) => p.status === "processing"), sorted: r.items.filter((p) => p.status === "ready" || p.status === "published").length })) },
       { refetchInterval: 30_000, queryKey: ["v2-sum-cal", month.from], queryFn: () => api<{ items: { conflict?: boolean; title: string }[] }>(`/api/v1/calendar?from=${month.from}&to=${month.to}`).then((r) => new Set(r.items.filter((e) => e.conflict).map((e) => e.title)).size) },
       /* 12/23: 긴급인지 정할 글(서버 filter=uncertain)은 슈퍼바이저가 선생님께 묻는 일 */
-      { refetchInterval: 30_000, queryKey: ["v2-inbox", "uncertain"], queryFn: () => api<{ total: number; items: { kind: string; request_type: string | null }[] }>("/api/v1/cards?filter=uncertain&size=50") },
+      { refetchInterval: 30_000, queryKey: ["v2-inbox", "uncertain"], queryFn: () => allCards<{ id: string; kind: string; request_type: string | null }>("/api/v1/cards?filter=uncertain&size=100") },
     ],
   });
   const [notes, cards, photos, cal, judge] = qs;
@@ -141,8 +153,9 @@ export function AgentSummary() {
  * 받은함 확인 필요 중 is_urgent만 한 줄씩. 내용은 받은함 글에 있고 여기는 입구만.
  */
 export function UrgentCard() {
-  const q = useQueries({ queries: [{ queryKey: ["v2-urgent"], queryFn: () => api<{ items: { id: string; is_urgent?: boolean; child_name: string | null; title: string }[] }>("/api/v1/cards?filter=needs_review&size=100").then((r) => r.items.filter((c) => c.is_urgent)) }] })[0];
+  const q = useQueries({ queries: [{ queryKey: ["v2-urgent"], queryFn: () => allCards<{ id: string; is_urgent?: boolean; child_name: string | null; title: string }>("/api/v1/cards?filter=needs_review&risk_level=urgent&size=100").then((r) => r.items.filter((c) => c.is_urgent)) }] })[0];
   const items = q.data ?? [];
+  if (q.isError && !q.data) return <section className="card"><LoadFailLine text="긴급 글을 불러오지 못했어요" onRetry={() => void q.refetch()} /></section>;
   if (!items.length) return null;
   return (
     <section aria-label="긴급" style={{ background: "var(--navy)", color: "#fff", borderRadius: 18, padding: 12, display: "flex", flexDirection: "column", gap: 8 }}>

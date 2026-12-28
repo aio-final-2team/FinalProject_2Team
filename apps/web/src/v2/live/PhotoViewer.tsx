@@ -11,13 +11,12 @@ import { useSheetBack } from "@/components/useSheetBack";
 export type ViewFace = { id: string; box: number[]; child_id: string | null; decision: string; decided_by?: string | null };
 export type ViewPhoto = { id: string; file_url: string; faces?: ViewFace[] };
 
-function FaceTaggedPhoto({ p, name, dateQuery }: { p: ViewPhoto; name: (id: string) => string; dateQuery: string }) {
-  const url = usePhotoUrl(p.file_url);
+function FaceTaggedPhoto({ p, url, zoom, name, dateQuery }: { p: ViewPhoto; url?: string; zoom: boolean; name: (id: string) => string; dateQuery: string }) {
   const [size, setSize] = useState<[number, number] | null>(null);
-  if (!url.data) return <span style={{ width: 120, height: 120 }} aria-busy />;
+  if (!url) return <span style={{ width: 120, height: 120 }} aria-busy />;
   return (
-    <div style={{ position: "relative", display: "inline-block", lineHeight: 0, maxWidth: "100%" }}>
-      <img src={url.data} alt="" onLoad={(e) => setSize([e.currentTarget.naturalWidth, e.currentTarget.naturalHeight])} style={{ display: "block", maxWidth: "100%", maxHeight: "62vh", width: "auto", height: "auto" }} />
+    <div style={{ position: "relative", display: "inline-block", lineHeight: 0, maxWidth: zoom ? "none" : "100%" }}>
+      <img src={url} alt="" onLoad={(e) => setSize([e.currentTarget.naturalWidth, e.currentTarget.naturalHeight])} style={{ display: "block", maxWidth: zoom ? "none" : "100%", maxHeight: zoom ? "none" : "62vh", width: zoom ? "160vw" : "auto", height: "auto" }} />
       {size && (p.faces ?? []).filter((f) => f.box[2] > f.box[0]).map((f) => { /* 상자 0 = 얼굴 없는 사진에 선생님이 고른 아이라 그릴 자리가 없다 */
         const [x1, y1, x2, y2] = f.box; const [w, h] = size;
         /* 확인할 얼굴만 '누구?'로 얼굴 확인에 보낸다. 12/24 QA: '반 아이 아님'으로 정한 얼굴도 '누구?'로 남았다 */
@@ -36,22 +35,29 @@ export default function PhotoViewer({ photos, start, onClose, name, caption, dat
   const [ask, setAsk] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [zoom, setZoom] = useState(false);
   useSheetBack(true, onClose);
   const [i, setI] = useState(start);
   const [x0, setX0] = useState<number | null>(null);
+  const p = photos[i];
+  const file = usePhotoUrl(p?.file_url ?? "");
+  useEffect(() => setZoom(false), [i]);
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); if (e.key === "ArrowRight") setI((v) => Math.min(v + 1, photos.length - 1)); if (e.key === "ArrowLeft") setI((v) => Math.max(v - 1, 0)); };
     window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
   }, [onClose, photos.length]);
-  const p = photos[i];
   if (!p) return null;
   return (
     <div role="dialog" aria-label="사진 크게 보기" style={{ position: "fixed", inset: 0, zIndex: 80, background: "#000", color: "#fff", display: "flex", flexDirection: "column" }}
-      onPointerDown={(e) => setX0(e.clientX)} onPointerUp={(e) => { if (x0 !== null && Math.abs(e.clientX - x0) > 40) setI((v) => Math.max(0, Math.min(photos.length - 1, v + (e.clientX < x0 ? 1 : -1)))); setX0(null); }}>
+      onPointerDown={(e) => setX0(e.clientX)} onPointerUp={(e) => { if (!zoom && x0 !== null && Math.abs(e.clientX - x0) > 40) setI((v) => Math.max(0, Math.min(photos.length - 1, v + (e.clientX < x0 ? 1 : -1)))); setX0(null); }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 16px" }}>
-        <button type="button" onClick={onClose} aria-label="닫기" style={{ fontSize: 24, lineHeight: 1, color: "#fff", width: 36 }}>×</button>
+        <button type="button" onClick={onClose} aria-label="닫기" style={{ fontSize: 24, lineHeight: 1, color: "#fff", width: 44, height: 44 }}>×</button>
         <span className="num" style={{ fontWeight: 700 }}>{i + 1} / {photos.length}</span>
-        {remove ? <button type="button" aria-label="이 사진 지우기" onClick={(e) => { e.stopPropagation(); setFailed(false); setAsk(true); }} onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()} style={{ color: "#fff", fontSize: 14, fontWeight: 700, padding: "0 4px" }}>지우기</button> : <span style={{ width: 36 }} />}
+        <div className="row" style={{ gap: 10 }}>
+          <button type="button" aria-pressed={zoom} onClick={() => setZoom((v) => !v)} style={{ color: "#fff", fontSize: 14, fontWeight: 700, minHeight: 44 }}>{zoom ? "축소" : "확대"}</button>
+          {file.data && <a href={file.data} download={`사진-${date ?? "오늘"}-${i + 1}`} style={{ display: "inline-flex", alignItems: "center", color: "#fff", fontSize: 14, fontWeight: 700, minHeight: 44 }}>사진 저장</a>}
+          {remove && <button type="button" aria-label="이 사진 지우기" onClick={(e) => { e.stopPropagation(); setFailed(false); setAsk(true); }} onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()} style={{ color: "#fff", fontSize: 14, fontWeight: 700, minHeight: 44 }}>지우기</button>}
+        </div>
       </div>
       {ask && p && (
         <div role="alertdialog" aria-label="사진 지우기 확인" onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()} style={{ margin: "0 16px 8px", padding: 12, borderRadius: 12, background: "rgba(255,255,255,.14)", display: "grid", gap: 8 }}>
@@ -63,8 +69,8 @@ export default function PhotoViewer({ photos, start, onClose, name, caption, dat
           </div>
         </div>
       )}
-      <div style={{ flex: 1, display: "grid", placeItems: "center", padding: "0 12px 28px", position: "relative" }}>
-        <FaceTaggedPhoto key={p.id} p={p} name={name} dateQuery={date ? `?date=${date}` : ""} />
+      <div style={{ flex: 1, display: "grid", placeItems: zoom ? "start" : "center", overflow: "auto", padding: "0 12px 28px", position: "relative" }}>
+        <FaceTaggedPhoto key={p.id} p={p} url={file.data} zoom={zoom} name={name} dateQuery={date ? `?date=${date}` : ""} />
         {i > 0 && <button type="button" aria-label="이전 사진" onClick={() => setI(i - 1)} style={{ position: "absolute", left: 4, top: "45%", fontSize: 28, color: "#fff", opacity: 0.8 }}>‹</button>}
         {i < photos.length - 1 && <button type="button" aria-label="다음 사진" onClick={() => setI(i + 1)} style={{ position: "absolute", right: 4, top: "45%", fontSize: 28, color: "#fff", opacity: 0.8 }}>›</button>}
       </div>

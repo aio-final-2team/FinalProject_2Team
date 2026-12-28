@@ -134,7 +134,7 @@ export default function PhotosV2() {
   /* 12/24 #767: 고를 수 있는 아이는 보호자가 얼굴 찾기에 동의한 아이(동의 현황의 complete)만. 나머지는 흐리게 */
   const consents = useClassroomConsents(tagging ? cls : undefined);
   const noConsent = (id: string) => !!consents.data && !consents.data.some((c) => c.child_id === id && c.complete);
-  const notes = useTodayNotes();
+  const notes = useTodayNotes(false); /* 반 피드 올리기는 꺼져 있어 알림장을 새로 읽을 필요가 없다 */
   const post = useCreatePost({ kind: "class", id: cls });
   /* 12/22 올리기는 기록 시트의 사진 고르기(번호 격자)와 같은 흐름 하나로 */
   const [pickOpen, setPickOpen] = useState(false);
@@ -152,7 +152,6 @@ export default function PhotosV2() {
   const fromFeed = false; /* 12/23 반 피드 올리기를 숨겨서 ?feed=1로 시트를 열지 않는다 */
   const destinationStep = sp.get("step") === "destination";
   const destinationRef = useRef<HTMLElement>(null);
-  useEffect(() => { void day.refetch(); }, []); // eslint-disable-line react-hooks/exhaustive-deps -- 얼굴 확인에서 돌아오면 새로 받는다
   useEffect(() => { if (destinationStep) destinationRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }); }, [destinationStep]);
 
   const d = day.data;
@@ -351,23 +350,11 @@ export default function PhotosV2() {
             </div>
           )}
           <div style={{ height: 1, background: "var(--sep)" }} />
-          <Step n={2} title={isToday ? "보내기" : "가정에 보내기"} state={currentStep === 3 ? "now" : "wait"} note={currentStep < 3 ? (isToday ? "이름 확인을 마치면 보낼 곳을 고를 수 있어요" : "이름 확인을 마치면 보낼 사진을 고를 수 있어요") : "고른 곳에 맞는 사진만 보여 드려요"} />
+          <Step n={2} title="가정에 보낼 사진 고르기" state={currentStep === 3 ? "now" : "wait"} note={currentStep < 3 ? "이름 확인을 마치면 사진을 고를 수 있어요" : "사진과 받는 가정을 확인한 뒤 보내요"} />
           {currentStep === 3 && (
-            <div role="group" aria-label="보낼 곳" style={{ display: "grid", gap: 8, paddingBottom: 12 }}>
-              {([
-                { k: "home" as const, t: "가정에 보내기", who: "사진 속 아이 가정만 봐요. 못 알아본 얼굴이 있으면 반 모든 가정이 봐요", n: sendable.length ? `${sendable.length}장` : "사진 없음", ok: sendable.length > 0 },
-                /* 12/23 반 피드는 보호자끼리만 보는 서버 규칙이라 선생님은 올릴 수 없다(403). 올리기 칸은 숨긴다 */
-              ]).filter((o) => isToday || o.k === "home").map((o) => (
-                <button key={o.k} type="button" disabled={!o.ok} onClick={() => openSheet(o.k)} style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", textAlign: "left", padding: "12px 14px", borderRadius: 14, background: "var(--card)", boxShadow: "inset 0 0 0 1.5px var(--btn2)", ...dimIf(o.ok) }}>
-                  <div className="f1" style={{ minWidth: 0 }}>
-                    <p style={{ fontSize: 16, fontWeight: 700 }}>{o.t}</p>
-                    <p className="cap">{o.who}</p>
-                  </div>
-                  <span className="cap num" style={{ color: "var(--blue-ink)", fontWeight: 700 }}>{o.n}</span>
-                  <span aria-hidden style={{ color: "var(--ink3)", fontSize: 18 }}>›</span>
-                </button>
-              ))}
-            </div>
+            <button type="button" disabled={!sendable.length} onClick={() => openSheet("home")} className="btn pri" style={{ width: "100%", minHeight: 52, marginBottom: 12 }}>
+              가정에 보낼 사진 고르기 · {sendable.length}장
+            </button>
           )}
         </section>
         <section aria-label={`${selLabel} 사진`} style={{ display: "grid", gap: 8 }}>

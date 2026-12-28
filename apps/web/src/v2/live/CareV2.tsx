@@ -136,7 +136,7 @@ export default function CareV2() {
       <main className="main">
         {q.isError && <LoadFail title="오늘 케어를 불러오지 못했어요" onRetry={() => void q.refetch()} />}
         {!q.isLoading && (!q.isError || q.data) && <>{careGroup("medication")}{careGroup("pickup")}</>}
-        <Link to="/teacher/inbox" className="cap" style={{ textAlign: "center" }}>상담 일정은 받은함에서 봐요 ›</Link>
+        <Link to="/teacher/consults" className="cap" style={{ textAlign: "center" }}>상담 일정 보기 ›</Link>
         {finished.length > 0 && (
           <details className="card">
             <summary className="sh" style={{ listStyle: "none", cursor: "pointer" }}><h2 style={{ fontSize: 16, color: "var(--ink2)" }}>마친 일 {finished.length}건</h2><span className="chev"><Chev /></span></summary>
@@ -243,7 +243,7 @@ function UndoBox({ kind, busy, why, setWhy, onCancel, onDone }: Parameters<typeo
     <>
       <p className="hl">{what}를 되돌릴까요?</p>
       <p className="fn" style={{ whiteSpace: "pre-line", overflowWrap: "anywhere" }}>이유: {why.trim()}</p>
-      <p className="cap">다시 할 일로 돌아가요. 되돌린 이유가 보호자에게 알림으로 가고, 이미 보낸 알림장은 바뀌지 않아요.</p>
+      <p className="cap">다시 할 일로 돌아가요. 되돌린 이유는 보호자에게 보이고, 이미 보낸 알림장은 바뀌지 않아요.</p>
       <div className="row" style={{ gap: 8 }}><button type="button" className="btn gray" style={{ height: 52, flex: 1 }} disabled={busy} onClick={() => setAsk(false)}>이유 고치기</button><button type="button" className="b1" style={{ flex: 2 }} disabled={busy} onClick={() => onDone(why.trim())}>{busy ? "되돌리는 중" : "되돌리기"}</button></div>
     </>
   ) : (

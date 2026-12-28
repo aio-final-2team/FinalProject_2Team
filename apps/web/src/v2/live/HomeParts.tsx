@@ -51,10 +51,21 @@ export function HomeCare() {
 }
 
 type CardItem = { child_id: string | null; request_type: string | null; is_urgent: boolean };
+const homeCards = async (filter: string) => {
+  const path = `/api/v1/cards?filter=${filter}&size=100`;
+  const first = await api<{ items: CardItem[]; total: number }>(`${path}&page=1`);
+  const items = [...first.items];
+  for (let page = 2; items.length < first.total; page++) {
+    const next = await api<{ items: CardItem[]; total: number }>(`${path}&page=${page}`);
+    if (!next.items.length) throw new Error("아이별 할 일을 모두 불러오지 못했어요.");
+    items.push(...next.items);
+  }
+  return items;
+};
 export function HomeKids() {
   const kids = useKids();
   const care = useCareRequests(useClassId());
-  const cards = useQuery({ queryKey: ["v2-home-cards"], queryFn: () => Promise.all(["needs_review", "in_progress"].map((f) => api<{ items: CardItem[] }>(`/api/v1/cards?filter=${f}&size=100`).then((r) => r.items))).then((x) => x.flat()) });
+  const cards = useQuery({ queryKey: ["v2-home-cards"], queryFn: () => Promise.all(["needs_review", "in_progress"].map(homeCards)).then((x) => x.flat()) });
   const notes = useTodayNotes();
   const [all, setAll] = useState(false);
   /* 12/21: 챙길 일이 있는 아이를 앞으로. 한 아이에 여러 일이 있으면 더 급한 것(rank 작은 것) 하나만 표시
@@ -70,6 +81,7 @@ export function HomeKids() {
   }
   const list = [...(kids.data ?? [])].sort((a, b) => (tag.get(a.id)?.rank ?? 9) - (tag.get(b.id)?.rank ?? 9));
   const shown = all ? list : list.slice(0, 10);
+  if (kids.isError && !kids.data) return <section className="card"><div className="sh"><h2>아이들</h2></div><LoadFailLine text="아이 목록을 불러오지 못했어요" onRetry={() => void kids.refetch()} /></section>;
   if (!shown.length) return kids.isSuccess ? <section className="card"><div className="sh"><h2>아이들</h2></div><p className="fn">원장님이 아이를 등록하면 여기에 보여요.</p></section> : null;
 
   return (
@@ -90,6 +102,7 @@ export function HomeKids() {
           );
         })}
       </div>
+      {(cards.isError || care.isError || notes.isError) && <LoadFailLine text="아이별 할 일 일부를 불러오지 못했어요" onRetry={() => { if (cards.isError) void cards.refetch(); if (care.isError) void care.refetch(); if (notes.isError) void notes.refetch(); }} />}
     </section>
   );
 }

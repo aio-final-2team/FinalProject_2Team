@@ -56,7 +56,17 @@ export const MISSING_LABEL: Record<string, string> = { medication_name: "약 이
 export function useCareRequests(classroomId?: string, all = false, refresh = false) {
   return useQuery({
     queryKey: ["care-requests", classroomId],
-    queryFn: () => api<{ items: CareItem[]; total: number }>(`/api/v1/care-requests?size=100&sort=-created_at${classroomId ? `&classroom_id=${classroomId}` : ""}`).then((r) => r.items),
+    queryFn: async () => {
+      const path = `/api/v1/care-requests?size=100&sort=-created_at${classroomId ? `&classroom_id=${classroomId}` : ""}`;
+      const first = await api<{ items: CareItem[]; total: number }>(`${path}&page=1`);
+      const items = [...first.items];
+      for (let page = 2; items.length < first.total; page++) {
+        const next = await api<{ items: CareItem[]; total: number }>(`${path}&page=${page}`);
+        if (!next.items.length) throw new Error("투약·하원 요청 목록을 모두 불러오지 못했어요.");
+        items.push(...next.items);
+      }
+      return [...new Map(items.map((item) => [item.id, item])).values()];
+    },
     enabled: all || !!classroomId,
     refetchInterval: refresh ? 15_000 : false,
   });

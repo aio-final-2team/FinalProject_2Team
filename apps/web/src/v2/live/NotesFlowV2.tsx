@@ -42,10 +42,10 @@ export function NoteSteps({ at, onStep }: { at: number; onStep?: (i: number) => 
   );
 }
 
-export const useTodayNotes = () => {
+export const useTodayNotes = (enabled = true) => {
   const cls = useClassId();
   const { today } = thisWeek();
-  return useQuery(notesQueryOptions(cls, today));
+  return useQuery({ ...notesQueryOptions(cls, today), enabled: enabled && !!cls });
 };
 
 export function NotesHeader({ sub, back }: { sub?: string; back?: { to: string; label: string } }) {

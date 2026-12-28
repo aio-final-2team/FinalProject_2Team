@@ -82,7 +82,17 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, still() ? 0 : ms))
 function useToday(tasks: Task[]) {
   const cls = useClassId();
   const { today } = thisWeek();
-  const cards = useQuery({ enabled: tasks.some((t) => t === "left" || t === "consult"), queryKey: ["ask-cards"], queryFn: () => api<{ items: CardItem[] }>("/api/v1/cards?filter=needs_review&size=100").then((r) => r.items) });
+  const cards = useQuery({ enabled: tasks.some((t) => t === "left" || t === "consult"), queryKey: ["ask-cards"], queryFn: async () => {
+    const path = "/api/v1/cards?filter=needs_review&size=100";
+    const first = await api<{ items: CardItem[]; total: number }>(`${path}&page=1`);
+    const items = [...first.items];
+    for (let page = 2; items.length < first.total; page++) {
+      const next = await api<{ items: CardItem[]; total: number }>(`${path}&page=${page}`);
+      if (!next.items.length) throw new Error("받은 글을 모두 불러오지 못했어요.");
+      items.push(...next.items);
+    }
+    return items;
+  } });
   const notes = useQuery({ enabled: tasks.includes("notes"), queryKey: ["ask-notes", cls, today], queryFn: () => loadNotes(cls, today) });
   const cal = useQuery({ enabled: tasks.includes("today"), queryKey: ["ask-cal", today], queryFn: () => api<{ items: Cal[] }>(`/api/v1/calendar?from=${today}&to=${today}`).then((r) => r.items) });
   return { cards, notes, cal };
@@ -247,7 +257,7 @@ export default function AskV2() {
             </div>
             <details className="card" style={{ padding: "10px 12px", gap: 8 }}>
               <summary style={{ cursor: "pointer", fontSize: 13, fontWeight: 700 }}>AI와 무엇을 함께할 수 있나요?</summary>
-              <p className="fn">원 자료를 찾아보고, 준비된 알림장 초안과 받은 글 답장을 대화 안에서 함께 확인·수정할 수 있어요.</p>
+              <p className="fn">질문에 필요한 자료를 찾아 답해요. 아래 알림장·받은 글 예시를 보내면 초안과 답장을 대화 안에서 함께 확인하고 고칠 수 있어요.</p>
               <p className="fn">발송은 선생님이 직접 눌러요. 상담 시간 확정과 투약·하원 완료는 해당 화면에서 처리해 주세요.</p>
             </details>
           </section>
