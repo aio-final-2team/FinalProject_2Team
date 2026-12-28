@@ -7,8 +7,12 @@ from app.core.errors import ApiError
 from app.core.schedule import KST
 
 
+def now():
+    return datetime.now(KST)
+
+
 def candidates(body, dismissal_times, events):
-    now = datetime.now(KST)
+    now_at = now()
     slots, day = [], body.date_from
     while day <= body.date_to and len(slots) < 3:
         weekend = day.weekday() >= 5
@@ -19,7 +23,7 @@ def candidates(body, dismissal_times, events):
             limit = datetime.combine(day, time(17 if weekend else 21), KST)
             while start + timedelta(minutes=body.duration_minutes) <= limit and len(slots) < 3:
                 end = start + timedelta(minutes=body.duration_minutes)
-                if start > now and (weekend or all(end <= datetime.combine(day, t, KST) - timedelta(minutes=30)
+                if start > now_at and (weekend or all(end <= datetime.combine(day, t, KST) - timedelta(minutes=30)
                                   or start >= datetime.combine(day, t, KST) + timedelta(minutes=30)
                                   for t in dismissal_times)):
                     slots.append({"id": uuid4(), "start_at": start, "end_at": end})
@@ -58,4 +62,24 @@ def change(meetup, user, action, value):
         return False
     if meetup["status"] == "cancelled" or (action == "fix" and meetup["status"] != "open"):
         raise ApiError(409, "INVALID_TRANSITION")
+    if action in ("rsvp", "fix") and passed(meetup, value if action == "fix" else None):
+        raise ApiError(409, "INVALID_TRANSITION", message=PASSED_MESSAGE)
     return True
+
+
+PASSED_MESSAGE = "이미 지난 모임이라 참석 응답이나 시간 정하기를 할 수 없어요."
+
+
+def passed(meetup, slot_id=None):
+    """정한 시간이 지났거나(정해진 모임), 후보 시간이 모두 지났으면(열린 모임) 지난 모임이에요.
+    slot_id를 주면 그 후보가 지났는지만 봐요(지난 후보로 시간을 정하지 않게)."""
+    starts = {s["id"]: _at(s["start_at"]) for s in meetup["slots"]}
+    if slot_id is not None:
+        return starts[slot_id] <= now()
+    if meetup["status"] == "fixed" and meetup["fixed_slot_id"] in starts:
+        return starts[meetup["fixed_slot_id"]] <= now()
+    return bool(starts) and all(start <= now() for start in starts.values())
+
+
+def _at(value):
+    return datetime.fromisoformat(value) if isinstance(value, str) else value

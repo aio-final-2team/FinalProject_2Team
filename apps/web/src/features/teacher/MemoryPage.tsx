@@ -40,6 +40,8 @@ const ruleHead = (m: { title?: string; content: string }) => {
 };
 
 export function MemoryPage({ role = "teacher" }: { role?: Role }) {
+  /* 12/24 #740: 보호자의 '선호'에는 상담·연락에 대한 말만 담겨 이름을 풀어 쓴다. 선생님·원장 화면은 그대로 */
+  const kindName = (k: MemoryKind) => (role === "parent" && k === "preference" ? "상담과 연락" : KIND_LABEL[k]);
   const q = useMemories();
   const del = useDeleteMemory();
   const confirm = useConfirmMemory();
@@ -98,8 +100,8 @@ export function MemoryPage({ role = "teacher" }: { role?: Role }) {
             </div>
           ) : (
             groups.map((g) => (
-              <section key={g.kind} className="mt-5" aria-label={KIND_LABEL[g.kind]}>
-                <h2 className="mb-2 px-1 text-footnote font-semibold text-ink2">{KIND_LABEL[g.kind]} {g.rows.length}</h2>
+              <section key={g.kind} className="mt-5" aria-label={kindName(g.kind)}>
+                <h2 className="mb-2 px-1 text-footnote font-semibold text-ink2">{kindName(g.kind)} {g.rows.length}</h2>
                 <ul className="overflow-hidden rounded-lg bg-card shadow-card [&>li+li]:border-t [&>li+li]:border-sep">
                   {(more[g.kind] ? g.rows : g.rows.slice(0, SHOW)).map((m) => {
                     const pending = m.kind === "care_note" && m.confirm_status === "pending";

@@ -650,3 +650,24 @@ def test_card_requester_without_child_and_bulk_list_query(client, parent, teache
     response = client.get(BASE + "/requests?size=100", headers=director)
     assert response.status_code == 200, response.text
     assert next(r for r in response.json()["items"] if r["id"] == rid)["classroom_id"] is None
+
+
+def test_done_lists_latest_finished_first_with_received_and_finished_times(client, parent, teacher):
+    """[TEST] 방금 끝낸 글이 '끝남' 맨 위에 와야 잘 갔는지 바로 확인해요. 다른 칸 순서는 그대로예요."""
+    first, first_card = create(client, parent, teacher, body="[TEST] 먼저 끝낼 민원")
+    later, later_card = create(client, parent, teacher, body="[TEST] 나중에 끝낼 민원")
+    for cid in (first_card, later_card):
+        assert decision(client, teacher, cid).status_code == 200
+    progress = client.get(BASE + "/cards?filter=in_progress&size=100", headers=teacher).json()["items"]
+    assert {row["id"] for row in progress} >= {first_card, later_card}
+    assert all(row["received_at"] and row["finished_at"] is None for row in progress)
+    for cid in (first_card, later_card):
+        result = decision(client, teacher, cid, "complete", version=2, reason_text="[TEST] 전화로 설명함")
+        assert result.status_code == 200, result.text
+    done = client.get(BASE + "/cards?filter=done&size=100", headers=teacher).json()["items"]
+    ids = [row["id"] for row in done]
+    assert ids.index(later_card) < ids.index(first_card)
+    finished = [datetime.fromisoformat(row["finished_at"]) for row in done]
+    assert all(finished) and finished == sorted(finished, reverse=True)
+    mine = {row["id"]: row for row in done}
+    assert mine[later_card]["received_at"] <= mine[later_card]["finished_at"]

@@ -1,8 +1,8 @@
 /* 학부모 v2 화면이 같이 쓰는 데이터. 새 API 없이 지금 팀 API만 묶는다(12/22). */
-import { useQuery, type QueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useQueries, useQuery, type QueryClient } from "@tanstack/react-query";
+import { useSyncExternalStore } from "react";
 import { api } from "@/api/client";
-import { useMyRequests, useRequest, type RequestSummary } from "@/api/requests";
+import { useMyRequests, useRequest, type RequestDetail, type RequestSummary } from "@/api/requests";
 import { kstDate, kstDay } from "@/api/staff";
 import type { DailyNote, Child } from "@/domain/notes";
 import { childBus } from "@/api/bus";
@@ -36,15 +36,21 @@ export async function findNote(qc: QueryClient, id: string, from: string): Promi
 
 /** 다자녀: 고른 아이 → 오늘 알림장이 온 아이 → 첫째. 고른 아이는 화면을 옮겨도 남는다 */
 const PICK = "yuchion.p2.child";
+/* 고른 아이는 한 곳에 두고 같이 본다(12/25). 화면 조각마다 따로 기억하면 홈에서 아이를 바꿔도 하원·투약 칸은 앞 아이 것으로 남는다 */
+let pickedMem: string | null = null; /* 저장소를 못 쓰는 브라우저 */
+const pickSubs = new Set<() => void>();
+const readPick = () => { try { return sessionStorage.getItem(PICK); } catch { return pickedMem; } };
+const savePick = (id: string) => { pickedMem = id; try { sessionStorage.setItem(PICK, id); } catch { /* 무시 */ } pickSubs.forEach((f) => f()); };
+const subPick = (f: () => void) => { pickSubs.add(f); return () => { pickSubs.delete(f); }; };
+
 export function useChild() {
   const me = useMe();
   const today = useNotesOn(kstDate(0));
-  const [picked, setPicked] = useState<string | null>(() => { try { return sessionStorage.getItem(PICK); } catch { return null; } });
+  const picked = useSyncExternalStore(subPick, readPick);
   const kids = me.data?.children ?? [];
   const child = kids.find((k) => k.id === picked) ?? kids.find((k) => today.data?.some((n) => n.child_id === k.id)) ?? kids[0];
   const note = today.data?.find((n) => n.child_id === child?.id);
-  const pick = (id: string) => { setPicked(id); try { sessionStorage.setItem(PICK, id); } catch { /* 무시 */ } };
-  return { me, today, kids, child, note, pick };
+  return { me, today, kids, child, note, pick: savePick };
 }
 
 /** 버스는 운행 중일 때만 쓴다. 기능이 꺼진 빌드에서는 묻지 않는다 */
@@ -58,7 +64,7 @@ export function useBus(childId?: string) {
   });
 }
 
-export const hm = (iso?: string | null) => (iso ? new Date(iso).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false }) : "");
+export const hm = (iso?: string | null) => (iso ? new Date(iso).toLocaleTimeString("ko-KR", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", hour12: false }) : "");
 export const md = (date: string) => { const [, m, d] = date.split("-").map(Number); return `${m}월 ${d}일`; };
 /** 받침이 있으면 '으로', 없거나 ㄹ이면 '로'. 끝의 괄호는 빼고 본다 */
 export const ro = (w: string) => { const s = w.replace(/\s*\([^)]*\)$/, ""); const c = s.charCodeAt(s.length - 1) - 0xac00; return c >= 0 && c % 28 !== 0 && c % 28 !== 8 ? "으로" : "로"; };
@@ -70,6 +76,7 @@ export function useTodayRequests() {
   const reqs = useMyRequests();
   const items = reqs.data?.items ?? [];
   const today = kstDate(0);
+  const booked = items.filter((r) => r.type === "consultation" && r.status === "sent_or_booked").sort((a, b) => (a.consult_start ?? "9").localeCompare(b.consult_start ?? "9"));
   return {
     reqs,
     items,
@@ -77,7 +84,8 @@ export function useTodayRequests() {
     actNow: items.filter((r) => isOpen(r) && !!r.next_action),
     open: items.filter(isOpen),
     doneToday: items.filter((r) => !isOpen(r) && kstDay(r.updated_at) === today),
-    consult: items.find((r) => r.type === "consultation" && r.status === "sent_or_booked"),
+    /* 확정된 상담이 여럿이면 오늘 것부터(서버 consult_start). 가장 최근에 신청한 것이 오늘 상담을 가리지 않게(12/28 서버값 대조) */
+    consult: booked.find((r) => r.consult_start && kstDay(r.consult_start) === today && Date.parse(r.consult_start) > Date.now()) ?? booked.find((r) => r.consult_start && kstDay(r.consult_start) === today) ?? booked[0],
   };
 }
 
@@ -85,8 +93,25 @@ export function useTodayRequests() {
 export function useTodayBooking(id?: string, grace = false) {
   const d = useRequest(id);
   const b = d.data?.consultation?.booking;
-  if (!b || kstDay(b.period.start) !== kstDate(0) || (grace ? homeCardUntil(b) : new Date(b.period.end).getTime()) < Date.now()) return null;
+  if (!b || kstDay(b.period.start) !== kstDate(0) || (grace ? homeCardUntil(b) : endOf(b)) < Date.now()) return null;
   return { booking: b, left: Math.round((new Date(b.period.start).getTime() - Date.now()) / 60000), ended: grace && endOf(b) < Date.now(), requestId: id!, title: d.data?.request.title ?? null };
+}
+
+/** 확정된 상담의 시각(12/25). 목록의 updated_at은 처리한 때라 상담 날짜로 쓰지 않는다.
+    서버 목록이 consult_start를 주면 그것을 쓰고, 없거나 이미 시작한 상담만 상세를 읽는다(끝났는지는 상세의 끝 시각으로 안다). */
+export const consultStart = (r: RequestSummary) => (r as RequestSummary & { consult_start?: string | null }).consult_start ?? null;
+export function useBookedConsults(items: RequestSummary[]) {
+  const sent = items.filter((r) => r.type === "consultation" && r.status === "sent_or_booked" && !r.next_action);
+  const det = useQueries({ queries: sent.map((r) => { const at = consultStart(r); return { queryKey: ["request", r.id], queryFn: () => api<RequestDetail>(`/api/v1/requests/${r.id}`), staleTime: 30_000, enabled: !at || Date.parse(at) <= Date.now() }; }) });
+  const m = new Map(sent.map((r, i) => { const b = det[i]?.data?.consultation?.booking; return [r.id, { start: b?.period.start ?? consultStart(r), over: !!b && homeCardUntil(b) < Date.now() }] as const; }));
+  const start = (id: string) => m.get(id)?.start ?? null;
+  return {
+    start,
+    /** 확정됐고 아직 끝나지 않은 상담, 가까운 순. 시각을 못 읽었으면 맨 뒤 */
+    coming: sent.filter((r) => !m.get(r.id)?.over).sort((a, b) => (start(a.id) ?? "9").localeCompare(start(b.id) ?? "9")),
+    isOver: (id: string) => !!m.get(id)?.over,
+    loading: det.some((d) => d.isLoading),
+  };
 }
 
 export const noteItem = (note: DailyNote | undefined, key: string) => note?.content.items.find((i) => i.key === key)?.value?.trim() || "";

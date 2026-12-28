@@ -1261,6 +1261,29 @@ def test_meetup_only_yes_names_and_no_or_unanswered_counts_are_private(client, p
                                      {"id": UUID(row["id"])}) == 1
 
 
+def test_past_meetup_refuses_rsvp_and_past_slot_cannot_be_fixed(client, parent, parent_other, meetup_backend, monkeypatch):
+    # 화면을 오래 열어 둔 채 시간이 지나도 지난 모임에는 참석 응답이 들어가지 않고, 지난 후보로 시간을 정하지 못해요.
+    from datetime import datetime, timedelta
+    from app.core import meetups as rules
+    row = meetup(client, parent).json()
+    first, last = (datetime.fromisoformat(row["slots"][i]["start_at"]) for i in (0, -1))
+    rsvp, fix = meetup_url(row, "rsvp"), meetup_url(row, "fix")
+    monkeypatch.setattr(rules, "now", lambda: first + timedelta(minutes=1))  # 첫 후보만 지남
+    err(client.post(fix, headers=parent, json={"slot_id": row["slots"][0]["id"]}), 409, "INVALID_TRANSITION")
+    assert client.put(rsvp, headers=parent_other, json={"attendance": "yes"}).status_code == 200  # 남은 후보가 있어요
+    monkeypatch.setattr(rules, "now", lambda: last + timedelta(minutes=1))  # 후보가 모두 지남
+    late = client.put(rsvp, headers=parent_other, json={"attendance": "no"})
+    err(late, 409, "INVALID_TRANSITION")
+    assert "지난 모임" in late.json()["error"]["message"]
+    err(client.post(fix, headers=parent, json={"slot_id": row["slots"][-1]["id"]}), 409, "INVALID_TRANSITION")
+    monkeypatch.setattr(rules, "now", lambda: first - timedelta(minutes=1))
+    fixed = client.post(fix, headers=parent, json={"slot_id": row["slots"][-1]["id"]})
+    assert fixed.status_code == 200, fixed.text
+    monkeypatch.setattr(rules, "now", lambda: last + timedelta(minutes=1))  # 정한 시간이 지남
+    err(client.put(rsvp, headers=parent_other, json={"attendance": "no"}), 409, "INVALID_TRANSITION")
+    assert client.get(CLASS + "/meetups", headers=parent).json()["items"][0]["attendance_count"] == 1
+
+
 def test_meetup_class_permissions_all_endpoints_and_unknown_org(client, parent, parent_other, teacher, director, meetup_backend):
     row = meetup(client, parent).json()
     unlink(meetup_backend, seed.demo_id("503"), seed.PARENT_OTHER)
