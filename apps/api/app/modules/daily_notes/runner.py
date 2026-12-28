@@ -30,7 +30,7 @@ from app.core.note_activities import activity_evidence
 from app.core.schedule import KST, next_school_day
 from app.modules.cards import commands as card_commands
 from app.modules.daily_notes import audit, menu_allergy, review
-from app.modules.documents.menu_book import note_menu
+from app.modules.documents.ports import note_menu
 from app.modules.daily_notes.care_service import close_inputs
 from app.modules.daily_notes.events import edited_child_ids, record, run_state
 from app.modules.daily_notes.note_toolbox import NoteToolbox
@@ -551,6 +551,15 @@ def run_daily_note_drafts(input_id):
                                                               exclude_protected=True))
 
 
+def _put_meal(items, meal):
+    """식사 줄을 그날 장부의 것 하나로 바꾼다. 다른 줄의 차례는 그대로 둔다."""
+    at = next((i for i, line in enumerate(items) if line["key"] == "meal"),
+              sum(line["key"] in ("day", "supplies") for line in items))
+    items[:] = [line for line in items if line["key"] != "meal"]
+    if meal:
+        items.insert(at, meal)
+
+
 def _save_rows(connection, entry, payload, latest, rows, counts, metadata, trigger, hold, allergy_checks,
                prepared=None, polished=None):
     input_id = entry["id"]
@@ -605,10 +614,13 @@ def _save_rows(connection, entry, payload, latest, rows, counts, metadata, trigg
                 checks.append(dict(id=str(uuid4()), item_key="supplies", kind="date_check",
                                    problem=hold.reason, sentence=entry["supplies"], request_id=None))
         # 작성 도중 식단을 바꾼 경우에도 저장 직전 장부에서 고른 식사만 내보낸다.
-        items = row["content"]["items"]
-        items[:] = [line for line in items if line["key"] != "meal"]
-        if meal := common_lines(latest).get("meal"):
-            items.append(meal)
+        meal, items = common_lines(latest).get("meal"), row["content"]["items"]
+        if [line for line in items if line["key"] == "meal"] != ([meal] if meal else []):
+            # 선생님이 고친 게 아니라서 원본도 같이 바꾼다. 그래야 수정량이 0이다.
+            kept = json.loads(original)
+            for lines in (items, kept.setdefault("items", [])):
+                _put_meal(lines, meal)
+            original = json.dumps(kept, default=str)
         checks += [allergy_checks[row["child_id"]]] if row["child_id"] in allergy_checks else []
         closed_day_guard(latest, {"content": row["content"], "open_checks": checks})
         if entry.get("target"):

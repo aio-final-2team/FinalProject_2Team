@@ -19,9 +19,11 @@ from tests.integration.api.test_resources import draft, note_list
 @pytest.fixture(autouse=True, params=["mock", "db"])
 def note_backend(request, monkeypatch):
     if request.param == "db":
-        request.getfixturevalue("seeded_db")
         from app.core import users
         from app.modules.daily_notes import notes
+        from tests.integration.db.test_daily_notes_runner import booked_lunch
+        with request.getfixturevalue("seeded_db").begin() as conn:
+            booked_lunch(conn, seed.MENU, store.now().date(), "카레라이스")
         monkeypatch.setattr(backend, "users", users)
         monkeypatch.setattr(backend, "notes", notes)
     else:

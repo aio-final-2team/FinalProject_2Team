@@ -2,6 +2,7 @@
 
 import argparse
 from collections import Counter, defaultdict
+from dataclasses import replace
 from datetime import date
 from hashlib import sha256
 import importlib.util
@@ -79,13 +80,20 @@ def new_read(c, stats, offline):
 
     v = c["input"]
     if c["type"] == "allergy":
-        pairs = [(item, name, [v["legend"].get(str(n), menu_book.DEFAULT_NAMES.get(n)) for n in nums])
+        known = menu_book.listed(dict(legend=v["legend"], evidence={}))
+        pairs = [menu_allergy.to_pair(item, name, tuple(
+                     v["legend"].get(str(n), menu_book.DEFAULT_NAMES.get(n)) for n in nums), known)
                  for item in v["items"] for name, nums in v["foods"]]
         if offline:
             return dict(alert=False, manual=True, hits=[], offline=True)
-        answers = menu_allergy.judge(pairs)
-        hits = sorted({p[1] for p, hit in zip(pairs, answers, strict=True) if hit})
-        return dict(alert=bool(hits), manual=False, hits=hits, decisions=list(zip(pairs, answers, strict=True)))
+        # 앱이 알림장을 만들 때 부르는 함수 그대로다. 아니라고 한 짝을 다시 묻는 것까지 들어 있다.
+        menu_allergy.settings, kept = replace(menu_allergy.settings, daily_note_writer="graph"), {}
+        found = menu_allergy.compare({"문항": (tuple(("점심", *p) for p in pairs), "")}, stats=kept)
+        stats["rechecked"] = kept["rechecked"]
+        if kept["errors"]:
+            raise kept["errors"][0]
+        hits = sorted({p[1] for p in pairs if found[p]})
+        return dict(alert=bool(hits), manual=False, hits=hits, decisions=[(p, found[p]) for p in pairs])
     start = date.fromisoformat(v["from"])
     if offline:
         data, _, left = menu_check.source(v["title"], start, [(0, v["body"])])
@@ -95,8 +103,11 @@ def new_read(c, stats, offline):
     from agents import menu_book as reader
     readings, call = [], reader.read
 
-    def keep(data, *, model=None):  # AI가 준 그대로도 남긴다. 서버 검사만 바꿨을 때 다시 부르지 않고 견줄 수 있다.
-        readings.append(call(data, model=model))
+    stats["problems"] = []  # 다시 물은 까닭(어긋난 칸)
+
+    def keep(data, **options):  # AI가 준 그대로도 남긴다. 서버 검사만 바꿨을 때 다시 부르지 않고 견줄 수 있다.
+        stats["problems"] += options.get("problems", ())
+        readings.append(call(data, **options))
         return readings[-1]
 
     reader.read = keep
@@ -174,6 +185,17 @@ def score(c, result):
 CAUSES = ("no_response", "bad_format", "http_400", "timeout", "other")
 
 
+def failure_detail(error):
+    """꼴이 어긋난 칸이나 실패 문구. 시험 자료만 다루므로 원문을 가리지 않는다."""
+    chain = []
+    while error is not None and len(chain) < 4:
+        cells = [dict(loc=".".join(map(str, e["loc"])), msg=e["msg"], got=str(e.get("input"))[:200])
+                 for e in error.errors()][:10] if hasattr(error, "errors") else []
+        chain.append(dict(type=type(error).__name__, message=str(error)[:300], cells=cells))
+        error = error.__cause__ or error.__context__
+    return chain
+
+
 def failure_reason(error):
     """외부 응답 내용은 남기지 않고 원인만 기록한다."""
     nested = error.__cause__ or error
@@ -215,7 +237,8 @@ def main():
             parser.error("문항 번호 확인")
     from app.core import ai_runs
     from agents.llm import model_name
-    ai_runs.record = lambda **kwargs: None
+    calls = []  # 관찰 하나에서 AI를 부른 기록. 실패하거나 두 번 이상 불렀을 때만 원답 앞 2,000자를 남긴다.
+    ai_runs.record = lambda **kwargs: calls.append(kwargs)
     old = module(args.old / "old_allergy.py")
     note = module(args.old / "old_note.py")
     web = json.loads((args.old / "old_web.json").read_text())
@@ -231,6 +254,7 @@ def main():
             for repeat in range(args.rounds):
                 for version in (("old","new") if (i+repeat)%2==0 else ("new","old")):
                     stats, started = {}, monotonic()
+                    calls.clear()
                     site = "allergy_recheck" if c["type"] == "allergy" else "menu_read"
                     failure = None
                     try:
@@ -241,8 +265,13 @@ def main():
                         failure = failure_reason(error)
                         failures[site][failure] += 1
                         result = dict(rows=[], missing=[["None",""]], legend={}, hits=[], manual=True,
-                                      error=type(error).__name__, failure=failure)
+                                      error=type(error).__name__, failure=failure, failure_detail=failure_detail(error))
                     stats["elapsed"] = round(monotonic()-started,3)
+                    stats["calls"] = [dict(ms=c["latency_ms"], retries=c["retries"], retried=c["retry_stats"],
+                                           outcome=c["outcome"], error=c["error_type"], refusal=c["refusal"],
+                                           tokens=[c["prompt_tokens"], c["completion_tokens"]],
+                                           **({"answer": (c["output_text"] or "")[:2000]}
+                                              if failure or len(calls) > 1 else {})) for c in calls]
                     stats["limit"] = int(stats.get("chars",0)>48000 or stats.get("lines",0)>1500
                                          or any(t>=45 for t in stats.get("seconds",[])))
                     metrics = {} if args.offline else score(c, result)
@@ -251,7 +280,10 @@ def main():
                     metrics["recheck_failed"] = stats["recheck_failed"]
                     for group in ("all",c["type"],c["type"]+"/"+c["group"]):
                         summary[version+"/"+group].update(dict(metrics, observations=1, limit=stats["limit"], skipped_chunks=stats.get("skipped", 0),
-                                                               errors=int("error" in result)))
+                                                               errors=int("error" in result),
+                                                               reasked=stats.get("reasked", 0),
+                                                               rechecked=len(stats.get("rechecked", ())),
+                                                               retried=sum(c["retries"] for c in stats["calls"])))
                     variants[version,c["id"]].add(dumps([result.get(k) for k in ("rows","legend","missing","hits","error")]))
                     item = dict(id=c["id"], group=c["group"], version=version, repeat=repeat+1,
                                 stats=stats, metrics=metrics, output=result)

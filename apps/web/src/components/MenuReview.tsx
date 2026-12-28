@@ -2,8 +2,10 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "@/api/client";
 import { useDocument, type Doc, type MenuReview as Review, type MenuRow } from "@/api/documents";
+import { fmtDate } from "@/domain/datetime";
 
 const meals = ["아침", "오전 간식", "점심", "오후 간식", "저녁"];
+const when = (r: { day?: string | null; meal?: string | null }) => [r.day && fmtDate(r.day), r.meal].filter(Boolean).join(" ");
 const field = "min-w-0 rounded-md border border-sep bg-card p-2 text-callout";
 type Pair = [string, string];
 function editable(row?: MenuRow) {
@@ -50,13 +52,13 @@ function Editor({ doc, review }: {doc: Doc; review: Review}) {
     <section className="grid gap-3 rounded-lg bg-card p-3 text-callout text-ink" style={{padding: 16, gap: 12}} aria-label="식단 확인">
       <b className="text-headline">식단 {done ? "확인함" : "확인 전"}</b>
       {review.rows.filter(r=>r.status==="unread").map(r =>
-        <p role="alert" key={r.id}>못 읽음 · {r.day} {r.meal} {r.evidence.reason} {r.evidence.unused?.map(t=>t.token).join(", ")}</p>)}
-      {other.map(r => <p key={r.id}>다른 자료와 달라요 · {r.title} · {r.day} {r.meal} · {r.dishes.map(d=>d.name+d.marks).join(", ")}</p>)}
+        <p role="alert" key={r.id}>못 읽음 · {when(r)} {r.evidence.reason} {r.evidence.unused?.map(t=>t.token).join(", ")}</p>)}
+      {other.map(r => <p key={r.id}>다른 자료와 달라요 · {r.title} · {when(r)} · {r.dishes.map(d=>d.name+d.marks).join(", ")}</p>)}
       {rows.map((r,i) => {
         const original = dated.find(o => o.id === r.id);
         return (
           <details key={r.id ?? i} className="rounded-md bg-fill p-2">
-            <summary style={{padding: 10}}>{r.day} {r.meal} · {r.foods.map(([name,mark]) => name+mark).join(", ") || "채우기"}</summary>
+            <summary style={{padding: 10}}>{when(r)} · {r.foods.map(([name,mark]) => name+mark).join(", ") || "채우기"}</summary>
             <div className="mt-2 grid gap-2">
               {original?.evidence.lines?.map((line,j) => <p className="break-words text-footnote" key={j}>{line.quote}</p>)}
               {review.editable && <>

@@ -8,8 +8,8 @@ from uuid import UUID
 from sqlalchemy import text
 
 from app.core.db import transaction
-from app.modules.documents import menu_jobs
 from app.modules.orchestration.entry import run_dispatch
+from app.modules.orchestration.store import enqueue_document
 
 
 def backfill(org=None, document=None, *, apply=False):
@@ -28,7 +28,7 @@ def backfill(org=None, document=None, *, apply=False):
             counts["existing" if done else "new"] += 1
             continue
         with transaction() as conn:
-            job = menu_jobs.enqueue(conn, owner, key)
+            job = enqueue_document(conn, owner, key, "menu_read")
         if not job:
             counts["already_queued"] += 1
             continue

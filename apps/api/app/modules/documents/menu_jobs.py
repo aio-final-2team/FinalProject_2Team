@@ -2,29 +2,17 @@
 
 import json
 import logging
-from uuid import UUID, uuid5
+from uuid import UUID
 
 from sqlalchemy import text
 
-from agents.graphs.work_types import ROUTES
 from app.core.db import transaction
-from app.core.request_id import active_trace_id
 from app.modules.documents import calendar, menu_check
 from app.modules.orchestration import store
 from app.modules.orchestration.interfaces import RoleResult, WorkItem
 
 log = logging.getLogger(__name__)
 JOB = "menu_read"
-
-
-def enqueue(conn, org, doc):
-    # 불변 판의 ID가 입력이다. 감독의 분류 단계와 아이·담임 문맥이 없다.
-    key = uuid5(doc, JOB)
-    return conn.scalar(text("""
-        INSERT INTO agent_dispatch(org_id,incident_id,input_version,seq,work_type,role,source_kind,source_id,trace_id)
-        VALUES (:org,:key,1,1,:kind,:role,:kind,:doc,:trace)
-        ON CONFLICT (org_id,incident_id,input_version,seq,work_type) DO NOTHING RETURNING id
-    """), dict(org=org, key=key, kind=JOB, role=ROUTES[JOB], doc=str(doc), trace=active_trace_id.get() or str(key)))
 
 
 def materials(conn, org, doc):

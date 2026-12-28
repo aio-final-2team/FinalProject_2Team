@@ -5,9 +5,12 @@ from collections import defaultdict
 from datetime import date, timedelta
 from time import monotonic
 
+from pydantic import ValidationError
+
 from agents import menu_book
 from agents.guardrails.injection import suspicious_chunk
 from agents.guardrails.sensitive import mask_sensitive
+from agents.llm import ModelError
 from app.core.memory_rules import mask_child_names
 from app.core.schedule import school_day
 
@@ -104,15 +107,55 @@ def _aligned(line, pos, lines, token):
                for s in lines)
 
 
-def dish(name, marks, line, *, when="", label="", lines=()):
-    if "○○" in name or not name.strip() or "|" in name or "\n" in name:
-        raise ValueError("음식 이름")
+# '상추/쌈장 (5.6)'처럼 빗금으로 이은 뒤 한 칸 띄운 번호는 묶음 전체의 것이다. '쌀밥/김치⑨'처럼 바로 붙은 번호는 아니다.
+# '쌀밥/미역국 불고기 (5.6)'의 번호는 불고기의 것이라, 빗금 뒤에서는 띄어 쓴 말까지 묶지 않는다.
+SHARED = re.compile(r"[^\s|,/()①-⑳\d][^|,/()①-⑳]*(?:/[^\s|,/()①-⑳]+)+(?=[ \t]+\(\s*\d)")
+
+
+def _splits(line, start, end):
+    """번호를 같이 쓰는 묶음에서 빗금 한쪽만 떼어 낸 자리인지."""
+    return any(g.start() < start and end <= g.end() and line[start - 1] == "/"
+               or g.start() <= start and end < g.end() and line[end] == "/" for g in SHARED.finditer(line))
+
+
+def _misshapen(name):
+    """음식 하나의 이름으로 볼 수 없는 꼴. 짝이 안 맞거나 통째로 감싼 괄호, 괄호 밖의 쉼표다."""
+    return (any(name.count(a) != name.count(b) for a, b in ("[]", "()", "【】"))
+            or "," in re.sub(r"[\[(【].*?[\])】]", "", name)
+            or re.fullmatch(r"\[[^\[\]]*\]|\([^()]*\)|【[^【】]*】", name) is not None)
+
+
+def dish(name, marks, line, *, when="", label="", lines=(), person=False):
+    """person은 사람이 적은 칸이다. 원문에 있는 글자면 나누는 방식은 사람을 따른다."""
+    if "○○" in name or not any(c.isalpha() for c in name) or "|" in name or "\n" in name:
+        raise ValueError("음식 이름이 아니다")
+    if not person and _misshapen(name):
+        raise ValueError("음식마다 이름만 하나씩 적는다. 감싼 괄호와 쉼표는 이름이 아니다")
     # 번호가 바로 이 음식에 붙어 있는지 확인한다. 다른 칸의 번호를 빌려올 수 없다.
-    pattern = re.escape(name) + r"[ \t,]*" + re.escape(marks) + r"(?![①-⑳\d]|\s*\(\d)"
-    if not any(_aligned(line, m.start(), lines, when) and _aligned(line, m.start(), lines, label)
-               for m in re.finditer(pattern, line)):
-        raise ValueError("음식 원문 확인")
+    # 표시를 덜 옮겼으면 막는다. '스파게티, ②⑤'에서 ②⑤를 빼고 이름만 적은 것도 걸린다.
+    pattern = re.escape(name) + r"[ \t,]*" + re.escape(marks) + r"(?!\d|[ \t,]*[①-⑳]|\s*\(\d)"
+    spots = [m.start() for m in re.finditer(pattern, line)
+             if _aligned(line, m.start(), lines, when) and _aligned(line, m.start(), lines, label)]
+    if not spots:
+        raise ValueError("그 날짜·끼니 칸에 이 이름과 표시가 그대로 없다")
+    if not person and all(_splits(line, at, at + len(name)) for at in spots):
+        raise ValueError("빗금으로 이은 음식 전체에 붙은 번호다. 빗금까지 넣어 이름 하나로 적는다")
     return dict(name=name, marks=marks, numbers=numbers(marks))
+
+
+def _misquoted(reading, lines):
+    """원문에 그 글자 그대로 없는 음식 칸. AI에 돌려주고 다시 옮기게 한다."""
+    for i, row in enumerate(reading.rows):
+        for j, (name, marks) in enumerate(row.foods):
+            try:
+                dish(name, marks, lines.get(row.line, ""), when=row.when, label=row.label, lines=lines.values())
+            except ValueError as error:
+                yield [f"rows.{i}.foods.{j}", f"{row.line}번 줄 · {error}", name + marks]
+
+
+def _carried(reading):
+    """옮긴 음식 수. 빗금으로 이은 이름은 이은 만큼 세고, 글자 없이 번호만 적은 칸은 음식으로 세지 않는다."""
+    return sum(name.count("/") + 1 for row in reading.rows for name, _ in row.foods if any(c.isalpha() for c in name))
 
 
 def _foods(row, line, lines):
@@ -156,11 +199,12 @@ def check(data, positions, reading, closed=(), left=()):
         sources.append(positions[n])
     results, covered = {}, set()
     periods = []
-    for first, last, meals in reading.periods:
+    for period in reading.periods:
+        first, last = period.first, period.last
         if abs((first - start).days) > 366 or not 0 <= (last - first).days <= 62:
             issues.append("적용일·기간 확인")
             continue
-        periods.append((list(days(first, last, closed)), meals))
+        periods.append((list(days(first, last, closed)), period.meals))
         covered.update((first, last))
     for r in reading.rows:
         line = lines.get(r.line, "")
@@ -191,6 +235,9 @@ def check(data, positions, reading, closed=(), left=()):
             for meal in meals:
                 results.setdefault((day, meal), dict(day=day, meal=meal, status="unread", legend=legend,
                                                      dishes=[], evidence=dict(reason="등원일 빈칸")))
+    if not legend and (left or "legend" in reading.kinds):
+        for item in results.values():  # 풀이를 못 읽은 자료는 번호가 없는 것을 근거로 쓰지 않는다
+            item["evidence"]["legend_unread"] = True
     # (5.6.13)처럼 날짜 꼴인 알레르기 번호는 그 음식에 옮겨 적었으면 다룬 글자다.
     marks = defaultdict(str)
     for r in reading.rows:
@@ -212,7 +259,8 @@ def check(data, positions, reading, closed=(), left=()):
     return rows or [marker("unread", "식단 확인")]
 
 
-MAX_LINES, MAX_CHARS = 1500, 48000
+# 한 번에 읽는 양. 길게 보내면 수백 줄 안내에 섞인 한 끼를 건너뛴다.
+MAX_LINES, MAX_CHARS, MAX_LINE = 300, 12000, 48000
 
 
 def batches(data):
@@ -224,14 +272,15 @@ def batches(data):
     batch, header, cells, length = title.copy(), [], 0, 0
     for pair in lines[len(title):]:
         _, line = pair
-        if len(line) > MAX_CHARS:
+        if len(line) > MAX_LINE:
             raise ValueError("한 줄이 너무 길어요")
         tabular = line.strip().startswith("|")
         if not tabular:
             header, cells = [], 0
         if tabular and cells < 2:
             header.append(pair)
-        if len(batch) >= MAX_LINES or length + len(line) > MAX_CHARS or (tabular and cells >= 12):
+        if len(batch) > len(title) and (len(batch) >= MAX_LINES or length + len(line) > MAX_CHARS
+                                        or (tabular and cells >= 12)):
             yield _part(data, batch)
             batch = title + [p for p in header if p != pair]
             cells, length = len(header), sum(len(s) for _, s in batch)
@@ -247,24 +296,49 @@ def _part(data, lines):
     return dict(data, lines=lines, date_refs=[ref for ref in data["date_refs"] if ref[1] in indices])
 
 
+def _reading(part, lines, model, stats, until):
+    """칸 하나 때문에 자료 한 판이나 한 끼를 버리지 않는다. 어긋난 칸을 알려 주고 한 번만 더 묻는다."""
+    def ask(problems=()):
+        before = monotonic()
+        if before > until:
+            raise TimeoutError("식단 읽기 시간 초과")
+        try:
+            return menu_book.read(part, model=model, problems=problems)
+        finally:
+            stats["seconds"].append(round(monotonic() - before, 3))
+
+    try:
+        first = ask()
+        wrong = list(_misquoted(first, lines))[:20]
+    except (ValidationError, ModelError) as error:
+        first, wrong = None, menu_book.misshapen(error)
+        if not wrong:
+            raise
+    if not wrong:
+        return first
+    stats["reasked"] += 1
+    try:
+        again = ask(wrong)
+    except (ValidationError, ModelError, TimeoutError):
+        if first is None:
+            raise
+        return first  # 읽은 끼니는 살리고 어긋난 끼니만 사람이 확인한다
+    # 어긋난 음식을 고치지 않고 지운 답은 쓰지 않는다. 빠진 음식은 원문 대조로 알아챌 수 없다.
+    return again if first is None or _carried(again) >= _carried(first) else first
+
+
 def extract(title, start, chunks, closed=(), names=(), *, model=None, stats=None):
     data, positions, left = source(title, start, chunks, names)
     parts = list(batches(data))
     if len(parts) > 32 or not (parts or left):  # 문단이 모두 빠졌으면 그 날짜라도 사람에게 남긴다
         raise ValueError("자료 확인 필요")
-    if stats is not None:
-        stats.update(chars=sum(len(v) for _, v in data["lines"]), lines=len(data["lines"]),
-                     parts=len(parts), skipped=len(left), seconds=[])
-    readings, started = [], monotonic()
-    for part in parts:
-        if monotonic() - started > 220:
-            raise TimeoutError("식단 읽기 시간 초과")
-        before = monotonic()
-        try:
-            readings.append(menu_book.read(part, model=model))
-        finally:
-            if stats is not None:
-                stats["seconds"].append(round(monotonic() - before, 3))
+    stats = {} if stats is None else stats
+    stats.update(chars=sum(len(v) for _, v in data["lines"]), lines=len(data["lines"]),
+                 parts=len(parts), skipped=len(left), seconds=[], reasked=0)
+    # 배정을 쥔 5분 안에 끝낸다. 부르기 하나는 끊겨서 다시 하는 것까지 길어야 138초다.
+    until = monotonic() + 160
+    lines = dict(data["lines"])
+    readings = [_reading(part, lines, model, stats, until) for part in parts]
     # 날짜 누락·반복 기간과 아래쪽 번호 풀이는 모든 조각을 읽은 뒤 한 번만 대조한다.
     combined = menu_book.Reading.model_construct(
         **{field: [value for reading in readings for value in getattr(reading, field)]

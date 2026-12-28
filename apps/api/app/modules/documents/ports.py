@@ -69,6 +69,20 @@ def closed_spans(conn: Connection, org_id: UUID) -> list[tuple]:
     return spans(conn, org_id)
 
 
+def day_meals(conn: Connection, org_id: UUID, classroom_id: UUID, day: date) -> tuple[list[dict], list[str]]:
+    """반 한 곳의 그날 식단 장부. 끼니마다 음식과 번호 풀이를 주고, 못 읽었거나 엇갈린 끼니는 이름만 따로 준다."""
+    from app.modules.documents.menu_book import fetch, select_day
+
+    return select_day(fetch(conn, org_id, classroom_id, day, day), day)
+
+
+def note_menu(conn: Connection, org_id: UUID, classroom_id: UUID, day: date) -> dict | None:
+    """알림장 식사 줄에 쓸 그날 식단과 출처."""
+    from app.modules.documents.menu_book import note_menu as menu
+
+    return menu(conn, org_id, classroom_id, day)
+
+
 def note_materials(conn: Connection, org_id: UUID, scope: Scope, day: date, *, lock=False) -> list[dict]:
     """마감 안내와 일정 대조는 적용 반·기간에 맞는 학부모 공개 확정 원문만 읽는다."""
     from dataclasses import replace

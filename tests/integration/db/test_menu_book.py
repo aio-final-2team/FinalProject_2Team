@@ -11,6 +11,7 @@ from app.core.auth import issue_token
 from app.maintenance.menu_book import backfill
 from app.mock import seed
 from app.modules.documents import answer, menu_book, menu_jobs, menu_check
+from app.modules.orchestration import store
 from app.modules.orchestration.entry import run_dispatch
 
 BASE = "/api/v1"
@@ -90,7 +91,7 @@ def test_backfill_ignores_non_menu_and_never_repeats(db_client, seeded_db, sched
     with seeded_db.begin() as conn:
         assert not menu_book.overview(conn, seed.ORG, MON)["documents"]
         assert menu_book.overview(conn, seed.ORG, date(2026, 12, 11))["missing"]
-        assert not menu_jobs.enqueue(conn, seed.ORG, seed.NOTICE)
+        assert not store.enqueue_document(conn, seed.ORG, seed.NOTICE, "menu_read")
 
 
 def test_timeout_becomes_one_unread_task(db_client, seeded_db, scheduled, monkeypatch):
@@ -98,12 +99,35 @@ def test_timeout_becomes_one_unread_task(db_client, seeded_db, scheduled, monkey
         raise TimeoutError()
     monkeypatch.setattr(menu_check, "extract", timeout)
     with seeded_db.begin() as conn:
-        key = menu_jobs.enqueue(conn, seed.ORG, seed.MENU)
+        key = store.enqueue_document(conn, seed.ORG, seed.MENU, "menu_read")
     run_dispatch(key)
     run_dispatch(key)
     with seeded_db.begin() as conn:
         tasks = menu_book.overview(conn, seed.ORG, MON)["documents"]
         assert [x["id"] for x in tasks] == [seed.MENU]
+
+
+def test_misshapen_answers_leave_a_check_for_teacher_and_director(db_client, seeded_db, monkeypatch):
+    """[TEST] AI 답의 꼴이 두 번 다 어긋나도 자료는 남고, 담임과 원장 화면에 확인할 일로 떠요."""
+    from agents import menu_book as reader
+
+    asked = []
+
+    def ask(site, system, data, about, **options):
+        asked.append(data)
+        return dict(kinds=["menu"], rows=[], legend=[], periods=["],"], other_dates=[])
+
+    monkeypatch.setattr(answer, "graph_enabled", lambda: True)
+    monkeypatch.setattr(reader, "ask", ask)
+    doc = upload(db_client).json()["document"]["id"]
+    assert len(asked) == 2 and asked[1]["wrong_cells"][0][0] == "periods.0"
+    tasks = db_client.get(BASE + "/overview", headers=headers(seed.DIRECTOR)).json()["menu_tasks"]["documents"]
+    assert [task["id"] for task in tasks] == [doc]
+    for key, scope in ((seed.TEACHER, {"classroom_id": str(seed.CLASS_STAR)}), (seed.PARENT, {"child_id": str(seed.CHILD)})):
+        day = db_client.get(BASE + "/meals", headers=headers(key), params={"from": MON, "to": MON, **scope}).json()["items"][0]
+        assert day["missing"] == ["점심"] and not day["meals"]
+    detail = db_client.get(BASE + "/documents/" + doc, headers=headers(seed.DIRECTOR)).json()["document"]["menu_review"]
+    assert [row["status"] for row in detail["rows"]] == ["unread"] and detail["editable"]
 
 
 def lunch(day, name):
