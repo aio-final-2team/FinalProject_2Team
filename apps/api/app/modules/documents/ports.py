@@ -56,11 +56,11 @@ def calendar(conn: Connection, org_id: UUID, scope: Scope, work_type: WorkType, 
             for row in _chunks(conn, org_id, scope, types) if all(w in row["content"] for w in words)]
 
 
-def calendar_items(user, start: date, end: date) -> list[dict]:
-    """모임 후보에서 제외할 일정은 사용자 달력과 같은 범위로 읽는다."""
-    from app.modules.documents.calendar import listing
+def meeting_events(user, start: date, end: date) -> list[dict]:
+    """모임 후보가 피할 원 행사. 사용자 달력과 같은 범위에서 그날 모이는 일만 읽는다."""
+    from app.modules.documents.calendar import meeting_events as events
 
-    return listing(user, start, end)["items"]
+    return events(user, start, end)
 
 
 def closed_spans(conn: Connection, org_id: UUID, *, unconfirmed: bool = False) -> list[tuple]:

@@ -37,9 +37,9 @@ def conflicts(user, meetups, read_at, calendar):
              for s in m["slots"] if m["status"] == "open" or s["id"] == m["fixed_slot_id"]]
     if not slots:
         return []
-    events = calendar.listing(user, min(s["start_at"].astimezone(KST).date() for _, s in slots),
-                              max(s["end_at"].astimezone(KST).date() for _, s in slots))["items"]
-    # 원 일정에 시각 근거가 없어서 반 모임 후보와 같이 행사 날짜 전체를 비교해요.
+    events = [e for e in calendar.listing(user, min(s["start_at"].astimezone(KST).date() for _, s in slots),
+                              max(s["end_at"].astimezone(KST).date() for _, s in slots))["items"] if e["kind"] == "event"]
+    # 원 일정에 시각 근거가 없어서 반 모임 후보와 같이 행사 날짜 전체를 비교해요. 신청 기간·방학처럼 걸쳐 있는 일은 모임과 겹치는 것이 아니에요.
     return [{"meetup_id": m["id"], "title": m["title"], "slot_id": s["id"], "start_at": s["start_at"],
              "end_at": s["end_at"], "events": hits} for m, s in slots if (hits := [e for e in events
              if e["date"] <= (s["end_at"].astimezone(KST) - timedelta(microseconds=1)).date()

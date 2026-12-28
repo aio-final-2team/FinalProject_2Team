@@ -136,6 +136,13 @@ def items(user, events, start, end, checks=()):
     return {"items": rows, "closed_days": closed_days(events, start, end), "checking": checking}
 
 
+def meeting_days(user, events, checks=()):
+    """보호자 모임이 피할 원 행사예요. 신청 기간·방학처럼 걸쳐 있는 일은 빼요. 날짜가 엇갈려 확인 중인 행사는 두 날을 다 담아요."""
+    classes, open_checks = _classes(user), disputed(events, checks)
+    return [e for e in events if e["kind"] == "event" and _sees(user, e, classes)
+            and (e["status"] == "confirmed" or e["id"] in open_checks)]
+
+
 def _times(day):
     opening, closing = schedule.settings.work_hours
     previous = day - timedelta(days=1)

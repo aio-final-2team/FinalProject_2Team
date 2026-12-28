@@ -6,7 +6,8 @@ from app.core import config
 from app.core.errors import ApiError
 from app.mock import notification_settings, store
 from app.mock.records import Notification
-from app.core.calendar import (check_closed_day, check_replaced, confirmed_item, event_changed, items, reminders)
+from app.core.calendar import (check_closed_day, check_replaced, confirmed_item, event_changed, items, meeting_days,
+                               reminders)
 
 READ = ("pending", "confirmed")
 
@@ -47,6 +48,12 @@ def closed_spans(org, connection=None, *, unconfirmed=False):
 def listing(user, start, end):
     with store._lock:
         return items(user, events(user.org_id, READ), start, end)
+
+
+def meeting_events(user, start, end):
+    with store._lock:
+        return [e for e in meeting_days(user, events(user.org_id, READ))
+                if e["date"] <= end and (e["end_date"] or e["date"]) >= start]
 
 
 def confirm(user, body):

@@ -8,7 +8,7 @@ from sqlalchemy import text
 
 from app.core import config, scope
 from app.core.calendar import (check_closed_day, check_replaced, confirmed_item, disputed, event_changed, items,
-                               reminders)
+                               meeting_days, reminders)
 from app.core.db import transaction
 from app.core.errors import ApiError
 from app.core.schedule import KST
@@ -119,6 +119,12 @@ def listing(user, start, end):
     with transaction() as connection:
         rows, checks = ledger(connection, user.org_id)
         return items(user, rows, start, end, checks)
+
+
+def meeting_events(user, start, end):
+    with transaction() as connection:
+        rows, checks = ledger(connection, user.org_id)
+    return [e for e in meeting_days(user, rows, checks) if e["date"] <= end and (e["end_date"] or e["date"]) >= start]
 
 
 def _choose_first(connection, user, row, checks):
