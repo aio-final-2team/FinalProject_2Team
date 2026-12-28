@@ -529,7 +529,7 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
 
       <Sheet open={sheet === "reclassify"} onClose={() => setSheet(null)} title="긴급 사유를 골라 주세요">
         <ReasonChips<RiskCategory> options={RISK_REASONS} value={riskCode} onChange={setRiskCode} />
-        <Button variant="danger" loading={act.isPending} lockedReason={riskCode ? undefined : "긴급 사유를 골라 주세요"} onClick={() => {
+        <Button loading={act.isPending} lockedReason={riskCode ? undefined : "긴급 사유를 골라 주세요"} onClick={() => {
           if (riskCode) run({ action: "reclassify", risk: "urgent", riskCategory: riskCode, reason: `담임 판단 · ${RISK_REASONS[riskCode]}` }, { title: "긴급으로 분류했어요", sub: "원장님께도 알렸어요" });
         }}>긴급으로 분류</Button>
         <Button variant="plain" size="sm" onClick={() => setSheet(null)}>취소</Button>
