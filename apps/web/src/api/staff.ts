@@ -94,7 +94,7 @@ export type ActionCard = {
   note: string | null;
 };
 export type StaffTask = "today" | "left" | "notes" | "consult";
-export type StaffAnswer = { task_keys?: StaffTask[]; display_answer?: string; answer: string; evidence: StaffEvidence[]; conflict?: boolean; actions?: ActionCard[] };
+export type StaffAnswer = { task_keys?: StaffTask[]; show_care_link?: boolean; display_answer?: string; answer: string; evidence: StaffEvidence[]; conflict?: boolean; actions?: ActionCard[] };
 /** 카드의 걸음을 차례로 부르고, 바뀐 화면(원 일정·바쁜 시간·관찰 기록)을 새로 고친다 */
 export function useRunAction() {
   const qc = useQueryClient();

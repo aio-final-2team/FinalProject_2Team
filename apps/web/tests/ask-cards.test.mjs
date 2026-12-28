@@ -57,3 +57,8 @@ test('되묻기가 저장된 옛 대화는 다시 시도할 수 있게 열고, �
   assert.match(html, /href="\/teacher\/inbox"[^>]*>받은함 열기/);
   assert.doesNotMatch(html, /확인할 글 \d+건|받은 글 같이 확인해 줘|role="dialog"/);
 });
+
+test('[TEST] W-7 문구와 무관하게 허용된 케어 이동만 보여 준다', () => {
+  assert.equal(answerTurn({answer:'오늘 돌봄 목록을 열어 보세요', show_care_link:true}).showCare, true);
+  assert.equal(answerTurn({answer:'‘오늘 케어’ 화면은 누가 봐요?'}).showCare, false);
+});
