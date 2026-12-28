@@ -365,10 +365,6 @@ def _verified_evidence(items, by_id, *, strict=False):
     return evidence, valid if strict else True
 
 
-def _single_sentence(text):
-    return len([part for part in re.split(r"[.!?。！？\n]+", text) if part.strip()]) == 1
-
-
 def _verify(answer, candidates, trace, question=None, tell_rest=False):
     by_id = {_evidence_key(chunk): chunk for chunk in candidates}
     evidence, _ = _verified_evidence(answer["evidence"], by_id)
@@ -386,7 +382,7 @@ def _verify(answer, candidates, trace, question=None, tell_rest=False):
     if facts_valid:
         for fact in raw_facts:
             if (not isinstance(fact, dict) or not isinstance(fact.get("text"), str)
-                    or not fact["text"].strip() or not _single_sentence(fact["text"])
+                    or not fact["text"].strip()
                     or not isinstance(fact.get("evidence"), list)
                     or not fact["evidence"]):
                 facts_valid = False
