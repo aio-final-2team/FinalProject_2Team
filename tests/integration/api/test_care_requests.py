@@ -101,6 +101,8 @@ def test_care_list_medication_time_matches_detail(client, parent, teacher, direc
             assert response.status_code == 200, response.text
             item = next(r for r in response.json()["items"] if r["id"] == rid)
             assert item["medication_time"] == detail["medication_time"] == value
+            if kind == "medication":
+                assert item["sort_minute"] == {"11:30": 690, "14:00": 840, None: None}[value]
 
 
 def test_care_list_includes_current_child_identity(client, parent, teacher, director, care_backend):

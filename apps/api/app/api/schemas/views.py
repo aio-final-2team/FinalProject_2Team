@@ -52,6 +52,7 @@ class StaffRequestList(Page):
 
 
 class CareRequestItem(RequestItem):
+    sort_minute: int | None = Field(default=None, ge=0, lt=1440, description="정렬용 한국 시각. 자정부터 분, 미정이면 null")
     child_id: UUID
     child_name: str
     created_at: datetime = Field(description="보호자가 요청을 접수한 시각. 알림장에는 이 날짜(KST)의 요청만 들어가요")

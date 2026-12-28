@@ -3,7 +3,7 @@
 from sqlalchemy import text
 
 from app.core import scope
-from app.core.care import LIST_KEYS, care_view, check_decision, check_parent_change, request_intent, result_line, updated_detail
+from app.core.care import LIST_KEYS, sort_minute, care_view, check_decision, check_parent_change, request_intent, result_line, updated_detail
 from app.core.constants import UNREGISTERED_PICKUP_CHECK
 from app.core.db import transaction
 from app.core.schedule import KST
@@ -164,6 +164,7 @@ def listing(user, classroom_id, status, page, size, sort):
                                                        cancelled_by_parent=current["cancelled_by_parent"]),
                            **{k: v for k, v in current.items()
                               if k in LIST_KEYS},
+                           "sort_minute": sort_minute(current.get("pickup_time" if r["type"] == "pickup" else "medication_time")),
                            "intent": request_intent(r["type"], r["intent"]),
                            "next_action": "confirm" if r["status"] == "received" else "complete" if r["status"] == "assigned" else None}
                           for r in rows[(page-1)*size:page*size] for current in (view(connection, r),)],
