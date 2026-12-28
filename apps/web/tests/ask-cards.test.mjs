@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router';
 import { fixture } from './render.mjs';
 
-const { default: AskV2, cardsIn, noteBefore } = await fixture(`export { default, cardsIn, noteBefore } from '@/v2/live/AskV2';`, {
+const mocks = {
   '@/api/client': 'export class ApiError extends Error {}; export const api = () => new Promise(() => {});',
   '@/api/staff': 'export const useStaffAsk = () => ({});',
   '@/api/reviews': 'export const useFollowups = () => ({ mixed: [], cardOf: () => undefined, loading: false });',
@@ -17,6 +17,24 @@ const { default: AskV2, cardsIn, noteBefore } = await fixture(`export { default,
   '@/v2/live/Icons': 'export const Chev = () => null; export const Send = Chev;',
   '@/v2/live/OnState': 'export const Fail = () => null; export const LoadFailLine = Fail; export const Facts = Fail;',
   '@/v2/live/media': 'export const useClassId = () => "c"; export const useKids = () => ({}); export const thisWeek = () => ({ today: "2026-12-23" }); export const EditField = () => null; export const EvidenceChips = EditField;',
+};
+const { default: AskV2, cardsIn, noteBefore } = await fixture(`export { default, cardsIn, noteBefore } from '@/v2/live/AskV2';`, mocks);
+
+test('[TEST] W-22 입력한 업무 질문은 예시와 같아도 서버로 보낸다', async () => {
+  const { default: Form } = await fixture(`export { default } from '@/v2/live/AskV2';`, {
+    ...mocks,
+    react: `export const useRef = current => ({ current }), useEffect = () => {},
+      useState = v => [typeof v === 'function' ? [] : v === '' ? globalThis.question : v, () => {}];`,
+    '@/api/staff': `export const useStaffAsk = () => ({ mutateAsync: q => globalThis.sent.push(q) });`,
+  });
+  globalThis.sent = [];
+  for (const q of ['상담 요청 확인해 줘', '남은 업무']) {
+    globalThis.question = q;
+    Form().props.children.find(x => x.type === 'form').props.onSubmit({preventDefault() {}});
+  }
+  assert.deepEqual(globalThis.sent, ['상담 요청 확인해 줘', '남은 업무']);
+  delete globalThis.sent;
+  delete globalThis.question;
 });
 
 test('서버의 정해진 문장만 카드로 바꾸고 다른 답은 글로 둬요', () => {

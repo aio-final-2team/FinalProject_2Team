@@ -64,9 +64,9 @@ const TASKS: { key: Task; label: string }[] = [
   { key: "notes", label: "알림장 준비" },
   { key: "consult", label: "상담 준비" },
 ];
-const EXAMPLE_QUESTIONS: { text: string; task?: Task }[] = [
-  { text: "알림장 초안 확인해 줘", task: "notes" },
-  { text: "상담 요청 확인해 줘", task: "consult" },
+const EXAMPLE_QUESTIONS: { text: string; teacherOnly?: boolean }[] = [
+  { text: "알림장 초안 확인해 줘", teacherOnly: true },
+  { text: "상담 요청 확인해 줘", teacherOnly: true },
   { text: "오늘 우리 반 투약·하원 요청은?" },
   { text: "이번 주 행사 준비물은?" },
 ];
@@ -149,8 +149,7 @@ export default function AskV2() {
   const { user, role } = useSession();
   const call = role === "director" ? "원장님" : "선생님";
   /* 원장님은 반 화면(알림장·상담)이 없어서 원 일정과 묻는 말 예시만 둔다. 서버도 원장님께는 나머지 카드를 고르지 않는다 */
-  const known = role === "director" ? TASKS.filter((x) => x.key === "today") : TASKS;
-  const examples = role === "director" ? EXAMPLE_QUESTIONS.filter((x) => !x.task) : EXAMPLE_QUESTIONS;
+  const examples = role === "director" ? EXAMPLE_QUESTIONS.filter((x) => !x.teacherOnly) : EXAMPLE_QUESTIONS;
   const storeKey = historyKey(user?.id);
   const [turns, setTurns] = useState<Turn[]>(() => readHistory(storeKey));
   const [text, setText] = useState("");
@@ -254,8 +253,6 @@ export default function AskV2() {
     setText("");
     setAgain(false);
     const id = nextId();
-    const task = known.find((x) => x.label === t)?.key ?? examples.find((x) => x.text === t)?.task;
-    if (task) return addTurn({ id, q: t, tasks: [task] });
     addTurn({ id, q: t, pending: true });
     const put = (x: Partial<Turn>) => setTurns((v) => v.map((o) => (o.id === id ? { ...o, ...x, pending: false } : o)));
     await fetchAnswer(t, put);
