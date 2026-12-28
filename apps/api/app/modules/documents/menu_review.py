@@ -64,7 +64,8 @@ def _manual(item, lines, positions, start, legend):
             if n == 0:
                 continue
             try:
-                value = menu_check.dish(name, marks, line, when=item.when, label=item.label, lines=[s for _, s in lines])
+                value = menu_check.dish(name, marks, line, when=item.when, label=item.label, lines=[s for _, s in lines],
+                                        person=True)
             except ValueError:
                 continue
             dishes.append(value)

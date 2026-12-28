@@ -36,8 +36,8 @@ def open_day(monkeypatch):
 
     def ask(site, system, data, about, **kwargs):
         assert not db.holding() and site == "음식 확인"
-        assert set(data) == {"pairs"} and "알레르기" not in str(data)
-        return {"answers": [name in ("달걀말이", "복숭아", "해물파전") for _, name, _ in data["pairs"]]}
+        assert set(data) <= {"pairs", "no_number", "same_letters"} and "알레르기" not in str(data)
+        return {"answers": [name in ("달걀말이", "복숭아", "해물파전") for _, name, *_ in data["pairs"]]}
 
     monkeypatch.setattr(menu_allergy, "ask", ask)
     monkeypatch.setattr(menu_allergy, "settings", replace(config.settings, daily_note_writer="graph"))
@@ -98,7 +98,7 @@ def test_check_blocks_until_teacher_confirms_and_never_reaches_guardian_or_ai(
     (dict(content="달걀 알레르기가 있어요."), "쌀밥, 미역국"),
     (dict(content="달걀 알레르기가 있어요.", status="pending"), "달걀말이①"),
     (dict(content="달걀 알레르기가 있어요.", extra={"superseded_by": 1}), "달걀말이①"),
-    (dict(content="달걀을 좋아해요.", category=None), "달걀말이①"),
+    (dict(content="달걀을 좋아해요.", category=None, extra={"category_checked": True}), "달걀말이①"),
     (dict(content="달걀 먹고 약을 먹어요.", category="투약"), "달걀말이①")])
 def test_other_days_and_other_memos_stay_quiet(db_client, teacher, seeded_db, caplog, memo, lunch):
     put_menu(seeded_db, lunch)
@@ -106,6 +106,26 @@ def test_other_days_and_other_memos_stay_quiet(db_client, teacher, seeded_db, ca
     draft(db_client, teacher)
     assert not flagged(notes(db_client, teacher))
     assert "식단 알레르기 확인" not in caplog.text  # 오류로 못 본 것과 안 걸린 것을 가려요.
+
+
+def test_uncategorized_memo_waits_for_its_items(db_client, teacher, seeded_db, monkeypatch):
+    """종류가 비어 있던 옛 메모는 품목을 읽기 전엔 담임이 확인하고, 읽고 나면 그 품목으로 대조해요."""
+    from app.maintenance.classify_care_notes import run
+
+    put_menu(seeded_db, "복숭아", meal="오전 간식")
+    put_menu(seeded_db, "미역국")
+    remember(seeded_db, "복숭아 알레르기가 있어요.", category=None, items=None)
+    draft(db_client, teacher)
+    assert "품목 확인 필요" in flagged(notes(db_client, teacher))[CHILD]["problem"]
+    monkeypatch.setenv("LLM_MODEL_MEMORY", "test")
+    monkeypatch.setattr("app.modules.memories.memories.ask", lambda *args: dict(category="알레르기", items=["복숭아"]))
+    assert run(apply=True)["updated"] == 1
+    with seeded_db.begin() as conn:
+        entry = conn.execute(text("SELECT * FROM daily_note_inputs ORDER BY created_at DESC LIMIT 1")).mappings().one()
+        pairs, issue = menu_allergy.snapshot(conn, entry, [seed.CHILD])[seed.CHILD]
+    # 복숭아는 기본 19가지에 있지만, 번호가 하나도 없는 음식이라 표시를 근거로 쓰지 않아요.
+    assert not issue and {(meal, item, dish, listed) for meal, item, dish, _, listed in pairs} == {
+        ("오전 간식", "복숭아", "복숭아", "없음"), ("점심", "복숭아", "미역국", "없음")}
 
 
 def test_other_meals_and_possible_ingredients(db_client, teacher, seeded_db):
@@ -151,7 +171,7 @@ def test_closed_day_skips_allergy_call(db_client, teacher, seeded_db):
 
 
 def test_lookup_error_keeps_drafting_and_logs_without_memos(db_client, teacher, seeded_db, monkeypatch, caplog):
-    monkeypatch.setattr(menu_allergy, "_items", lambda conn, *_: conn.execute(text("SELECT '달걀 알레르기'::int")))
+    monkeypatch.setattr(menu_allergy, "load_allergy_items", lambda conn, *_: conn.execute(text("SELECT '달걀 알레르기'::int")))
     draft(db_client, teacher)
     listed = notes(db_client, teacher)
     assert len(listed) == 20 and all(any("직접 확인" in c["problem"] for c in r["open_checks"]) for r in listed)
