@@ -93,13 +93,12 @@ def test_checked_rule_keeps_ai_text_and_time_contract():
 @pytest.mark.parametrize("rule", [
     {"rule_text": "[TEST] 하늘이 상담은 오후로", "rule_json": {}},
     {"rule_text": "[TEST] 010-1234-5678로 연락", "rule_json": {}},
-    {"rule_text": "[TEST] 천식이 있는 아이는 따로", "rule_json": {}},
     {"rule_text": "[TEST] " + "가" * 80, "rule_json": {}},
     {"rule_text": "[TEST] 오후만", "rule_json": {"after": "16:00", "before": "15:00"}},
     {"rule_text": "[TEST] 요일", "rule_json": {"weekdays": [7]}},
     {"rule_text": "[TEST] 모양", "rule_json": []},
 ])
-def test_checked_rule_rejects_names_sensitive_private_long_and_bad_json(rule):
+def test_checked_rule_rejects_names_sensitive_long_and_bad_json(rule):
     from app.core.errors import ApiError
     from app.core.memory_rules import checked_rule
     with pytest.raises((ValueError, ApiError)):
@@ -189,3 +188,26 @@ def test_tone_with_health_words_waits_for_the_second_look():
     assert found == ["약 이야기는 두 문장으로 써요", "짧게 써요"]
     assert asked == [("tone", items[0]["content"]), ("tone", items[1]["content"])]
     assert list(tone_contents(items, [])) == ["짧게 써요"]
+
+
+def test_rule_about_a_health_procedure_is_kept_only_after_the_second_look():
+    from app.core.memory_rules import checked_rule
+    rule_text = "투약 전에 처방전을 먼저 확인해 달라고 쓴다"
+    reply, asked = {"rule": {"rule_text": rule_text, "rule_json": {}}}, []
+    for allowed in (True, False):
+        found = checked_rule(reply, "policy", [], review=lambda kind, content: asked.append((kind, content)) or allowed)
+        assert found == ((rule_text, {"reason_code": "policy"}) if allowed else None)
+    assert asked == [("rule", rule_text)] * 2
+    assert checked_rule(reply, "policy", []) is None  # 물을 AI가 없으면 제안하지 않아요
+
+
+@pytest.mark.parametrize("reason, kept, checked", [
+    ("하늘이 답은 짧게 써 주세요 010-1234-5678", "○○이 답은 짧게 써 주세요 [전화번호]", []),
+    ("천식 약을 먹어요. 답은 짧게 써 주세요!\n치료 이야기는 전화로 안내해요",
+     "답은 짧게 써 주세요!\n치료 이야기는 전화로 안내해요", ["천식 약을 먹어요.", "치료 이야기는 전화로 안내해요"]),
+    ("천식 약을 먹어요", "", ["천식 약을 먹어요"]), (None, "거절 이유: tone", [])])
+def test_rejection_reason_drops_only_unsafe_sentences(reason, kept, checked):
+    from app.core.memory_rules import rejection_content
+    asked = []
+    found = rejection_content("tone", reason, ["하늘"], review=lambda kind, line: asked.append(line) or "전화로" in line)
+    assert found == kept and asked == checked

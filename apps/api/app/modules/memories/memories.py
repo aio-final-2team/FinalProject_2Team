@@ -10,14 +10,15 @@ from sqlalchemy import text
 
 from app.core import scope
 from app.core.consents import memory_kinds
-from app.core.constants import (CONSENT_VERSION, REJECTION_RULE_TEXTS, REJECTION_RULE_THRESHOLD, REJECTION_RULE_WINDOW_DAYS,
+from app.core.constants import (CONSENT_VERSION, REJECTION_RULE_THRESHOLD, REJECTION_RULE_WINDOW_DAYS,
                                 CARE_CANDIDATE_KEEP_DAYS, TONE_LIMIT, TONE_READ_LIMIT, ACTIVE_RULE_READ_LIMIT,
                                 MEMORY_REPLACEMENT_READ_LIMIT, CARE_NOTE_CATEGORIES)
 from app.core.db import transaction
 from app.core.schedule import KST
 from app.core.errors import ApiError
 from app.core.memory_rules import (allergy_items, care_fields, mask_child_names, validate_rule_json, tone_contents, parent_candidates, memory_page,
-                                    fallback_parent_candidates, checked_rule, masked_parent, PRIVATE_DETAILS)
+                                    fallback_parent_candidates, checked_rule, has_private_words, masked_parent, rejection_content,
+                                    PRIVATE_DETAILS)
 from app.core.memory_selection import related_first
 from agents.ask import MASKED, ask
 from agents.llm import feature
@@ -415,7 +416,7 @@ def suggest_rule(reason_code, texts, names):
     reply = ask("거절 규칙", PROMPT.read_text(), {
         "rejections": {"reason_code": reason_code, "texts": [mask_sensitive(t) for t in texts[:RULE_INPUT_LIMIT]]},
         "untrusted_data_fields": ["rejections"]}, MASKED)
-    return checked_rule(reply, reason_code, names)
+    return checked_rule(reply, reason_code, names, review=safe_candidate)
 
 
 def propose_rule(connection, owner_id, reason_code, rule_text, rule_json, *, org_id):
@@ -447,26 +448,48 @@ def propose_rule(connection, owner_id, reason_code, rule_text, rule_json, *, org
 
 
 def remember_rejection(connection, user, card, decision, reason_code, reason_text):
-    """거절 이유를 기억으로 남겨요. 같은 이유가 세 건 쌓였고 기억 AI가 켜져 있으면, 커밋 뒤 부를 일을 돌려줘요.
-    AI 호출을 거절 트랜잭션(카드·요청 잠금) 안에서 하지 않으려는 거예요. 모델이 꺼져 있으면 고정 문장 대역을 바로 저장해요."""
+    """거절 이유를 기억으로 남겨요. AI에 물을 것이 있으면 커밋 뒤 부를 일을 돌려줘요.
+    건강·가정사 단서가 있는 글은 저장 전에, 같은 이유가 세 건 쌓이면 규칙 제안을 물어요.
+    거절 트랜잭션(카드·요청 잠금) 안에서는 AI를 부르지 않아요. 모델이 꺼져 있으면 묻지 못한 문장과 제안은 남기지 않아요."""
     if user.role != "teacher":
         return None
+    names, card = _rejection_names(connection, user), dict(card)  # 커밋 뒤에는 판이 올라가 있어 지금 카드를 떠 둬요
+    use_model = bool(os.getenv("LLM_MODEL_MEMORY", "").strip())
+    if use_model and has_private_words(reason_text or ""):
+        return lambda: learn_rejection(user, card, decision, reason_code, reason_text, names)
+    _save_rejection(connection, user, card, decision, reason_code, rejection_content(reason_code, reason_text, names))
+    if use_model and _rule_texts(connection, user, reason_code) is not None:
+        return lambda: suggest_rule_after_commit(user, card, reason_code)
+    return None
+
+
+@feature("거절 이유 기억")
+def learn_rejection(user, card, decision, reason_code, reason_text, names):
+    """커밋 뒤: 단서가 있는 문장을 확인하고 남은 글만 저장해요. 거절 결정은 이미 끝나 실패해도 바뀌지 않아요."""
+    try:
+        content = rejection_content(reason_code, reason_text, names, review=safe_candidate)
+        if not content:
+            return
+        with transaction() as connection:
+            _save_rejection(connection, user, card, decision, reason_code, content)
+    except Exception as error:
+        memory_failed(card, "remember_rejection", error=error)
+        return
+    suggest_rule_after_commit(user, card, reason_code)
+
+
+def _save_rejection(connection, user, card, decision, reason_code, content):
+    if not content:
+        return
+    # 같은 이유의 규칙 결정·동시 거절과 순서를 맞춰, 세 번째 거절을 빠뜨리지 않아요.
     connection.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"),
                        {"key": f"memory-rule:{user.org_id}:{user.id}:{reason_code}"})
-    names = _rejection_names(connection, user)
-    content = mask_child_names(reason_text or "거절 이유: " + reason_code, names)
     connection.execute(text("""
         INSERT INTO memories (org_id,owner_id,kind,reason_code,content,structured,source_card_id,created_at)
         VALUES (:org,:owner,'rejection_reason',:code,:content,CAST(:structured AS jsonb),:card,clock_timestamp())
     """), {"org": user.org_id, "owner": user.id, "code": reason_code,
            "content": content,
            "structured": json.dumps({"decision": decision, "card_version": card["version"]}), "card": card["id"]})
-    if _rule_texts(connection, user, reason_code) is None:
-        return None
-    if os.getenv("LLM_MODEL_MEMORY", "").strip():
-        return lambda: suggest_rule_after_commit(user, dict(card), reason_code)
-    _save_proposal(connection, user, card, reason_code, _fallback_rule(reason_code))
-    return None
 
 
 def suggest_rule_after_commit(user, card, reason_code):
@@ -476,15 +499,14 @@ def suggest_rule_after_commit(user, card, reason_code):
         names = _rejection_names(connection, user)
     if texts is None:
         return
-    failed = False
     try:
-        proposal = suggest_rule(reason_code, texts, names)  # AI가 공통 규칙이 없다고 하면 None으로 제안하지 않아요.
-    except Exception:
-        proposal, failed = _fallback_rule(reason_code), True
+        proposal = suggest_rule(reason_code, texts, names)
+    except Exception as error:
+        memory_failed(card, "suggest_rule", error=error)
+        return
+    if proposal is None:  # 공통 규칙이 없다고 했어요
+        return
     with transaction() as connection:
-        if failed:
-            events.record(connection, None, "tool_failed", card=card, actor_type="agent", agent_name="memory",
-                          tool="suggest_rule", **records.failure_detail("suggest_rule"))
         _save_proposal(connection, user, card, reason_code, proposal)
 
 
@@ -501,16 +523,7 @@ def _rule_texts(connection, user, reason_code):
     return texts
 
 
-def _fallback_rule(reason_code):
-    """대역은 other 자유 글을 같은 이유로 단정하지 않고, 민감한 글을 규칙에 옮기지 않아요."""
-    if reason_code not in REJECTION_RULE_TEXTS:
-        return None
-    return REJECTION_RULE_TEXTS[reason_code], {"reason_code": reason_code}
-
-
 def _save_proposal(connection, user, card, reason_code, proposal):
-    if proposal is None:
-        return
     for attempt in range(2):
         try:
             with connection.begin_nested():

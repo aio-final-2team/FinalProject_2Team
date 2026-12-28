@@ -173,8 +173,17 @@ def fallback_parent_candidates(body):
     return found[:2]
 
 
-def checked_rule(reply, reason_code, names):
-    """기억 AI의 규칙 제안에서 선만 지켜요. 공통 규칙이 없다고 하면 None, 모양이 틀리면 ValueError예요."""
+def rejection_content(reason_code, reason_text, names, *, review=None):
+    """거절 이유에서 남길 글이에요. 건강·가정사 단서가 있는 문장만 물어 통과한 문장을 남기고, 못 물으면 빼요."""
+    content = mask_sensitive(mask_child_names(reason_text or "거절 이유: " + reason_code, names))
+    if not has_private_words(content):
+        return content
+    return "".join(line for line in re.findall(r"[^.!?。！？\r\n]+[.!?。！？\r\n]*", content)
+                   if not has_private_words(line) or (review is not None and review("rejection_reason", line.strip()))).strip()
+
+
+def checked_rule(reply, reason_code, names, *, review=None):
+    """기억 AI의 규칙 제안에서 선만 지켜요. 공통 규칙이 없거나 개인 사실이 남았으면 None, 모양이 틀리면 ValueError예요."""
     if not isinstance(reply, dict) or "rule" not in reply:
         raise ValueError("규칙 제안 형식 오류")
     rule = reply["rule"]
@@ -183,12 +192,15 @@ def checked_rule(reply, reason_code, names):
     rule_text = rule.get("rule_text") if isinstance(rule, dict) else None
     data = rule.get("rule_json", {}) if isinstance(rule, dict) else None
     if (not isinstance(rule_text, str) or not rule_text.strip() or len(rule_text.strip()) > RULE_TEXT_MAX_LENGTH
-            or re.search(r"[\r\n]", rule_text) or SENSITIVE.search(rule_text) or has_private_words(rule_text)
+            or re.search(r"[\r\n]", rule_text) or SENSITIVE.search(rule_text)
             or mask_child_names(rule_text, names) != rule_text or not isinstance(data, dict)):
         raise ValueError("규칙 제안 형식 오류")
     data = {key: data[key] for key in RULE_KEYS if key in data}
     validate_rule_json(data)
-    return rule_text.strip(), {"reason_code": reason_code, **data}
+    rule_text = rule_text.strip()
+    if has_private_words(rule_text) and (review is None or not review("rule", rule_text)):
+        return None
+    return rule_text, {"reason_code": reason_code, **data}
 
 
 def mask_child_names(content, names, *, replacement="○○", protected=()):

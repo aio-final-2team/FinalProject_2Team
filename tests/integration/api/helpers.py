@@ -5,6 +5,26 @@ from uuid import UUID, uuid4
 from app.mock import seed, store
 
 BASE = "/api/v1"
+RULE_TEXT = "[TEST] 답을 더 짧게 써요"
+
+
+def fake_rule_ai(monkeypatch):
+    """[TEST] 기억 AI 대신 답해요. '일회성' 글이 있으면 공통 규칙이 없다고 하고, 나머지는 한 문장을 제안해요."""
+    import json
+
+    class Model:
+        def __init__(self, role, **options):
+            assert role == "MEMORY"
+
+        def json(self, system, user):
+            data = json.loads(user)
+            if "rejections" not in data:
+                return {"unsafe": False} if "candidate" in data else {"candidates": [], "tones": []}
+            one_off = any("일회성" in t for t in data["rejections"]["texts"])
+            return {"rule": None if one_off else {"rule_text": RULE_TEXT, "rule_json": {}}}
+
+    monkeypatch.setenv("LLM_MODEL_MEMORY", "fake-memory")
+    monkeypatch.setattr("agents.ask.OpenAIModel", Model)
 
 
 def create(client, parent, type="complaint", body="버스가 늦었어요"):
