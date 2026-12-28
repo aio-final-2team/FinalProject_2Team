@@ -196,20 +196,25 @@ def test_next_week_consultation_found_by_booked_time(tour, planner):
     assert not seen["console"] and not seen["http"], (seen["console"], seen["http"])
 
 
-def test_consultation_card_sends_the_mode_the_parent_wrote(tour, planner):
-    """화상으로 신청해도 대면으로 잡히던 것: 상담 카드가 방식 칸을 보이고, 글에 '화상'이 있으면 화상으로 골라 보낸다"""
+def test_consultation_card_sends_only_the_mode_the_parent_picked(tour, planner):
+    """상담 방식은 보호자가 누른 것만 보낸다. 글에 '화상'이 있어도("화상 말고") 미리 고르지 않고, 안 고르면 대면이라고 알린다"""
     page, seen = tour
     planner.plans["상담"] = {"look": [], "send": {"type": "consultation", "date": None}, "risk_level": "normal"}
     bodies = []
     page.on("request", lambda r: bodies.append(json.loads(r.post_data)) if r.method == "POST" and r.url.endswith("/api/v1/requests") else None)
-    page.goto("http://localhost/parent/buddy")
-    say(page, "[TEST] 화상으로 담임 선생님과 상담하고 싶어요")
-    card = page.get_by_role("region", name="보내기 전에 확인")
-    card.wait_for()
-    assert card.get_by_role("button", name="화상").get_attribute("aria-pressed") == "true"
-    card.get_by_role("button", name="선생님께 보내기").click()
-    page.wait_for_function("() => !document.querySelector('[aria-label=\"보내기 전에 확인\"]') || document.querySelector('.err')")
-    assert bodies and bodies[0]["consult_mode"] == "video" and bodies[0]["type"] == "consultation", bodies
+    for text, pick in (("화상 말고 뵙고 상담하고 싶어요", None), ("화상으로 담임 선생님과 상담하고 싶어요", "화상")):
+        page.goto("http://localhost/parent/buddy")
+        say(page, f"[TEST] {text}")
+        card = page.get_by_role("region", name="보내기 전에 확인")
+        card.get_by_text("고르지 않으면 대면으로 신청해요").wait_for()
+        modes = card.get_by_role("group", name="상담 방식 고르기").get_by_role("button")
+        assert [modes.nth(i).get_attribute("aria-pressed") for i in range(modes.count())] == ["false", "false"]
+        if pick:
+            modes.filter(has_text=pick).click()
+            card.get_by_text("고르지 않으면 대면으로 신청해요").wait_for(state="detached")
+        card.get_by_role("button", name="선생님께 보내기").click()
+        card.wait_for(state="detached")
+    assert [(b["type"], b.get("consult_mode")) for b in bodies] == [("consultation", None), ("consultation", "video")], bodies
 
 
 @pytest.mark.parametrize("text,send,want", [
