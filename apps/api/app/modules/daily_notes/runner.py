@@ -18,7 +18,7 @@ from uuid import UUID, uuid4
 
 from sqlalchemy import text
 
-from agents.graphs.daily_note import closed_day_guard, common_lines
+from agents.graphs.daily_note import CLOSED_DAY_ID, closed_day_unread, common_lines
 from app.api.schemas.actions import NoteContent
 from app.api.schemas.views import OpenCheck
 from app.core import scope, users
@@ -174,7 +174,7 @@ def _payload(connection, entry):
 def _validated(result, payload):
     if not isinstance(result, list):
         raise ValueError("writer 결과는 목록이어야 한다")
-    by_child = {}
+    by_child, sibling = {}, next((row for row in result if isinstance(row, dict) and row.get("day_read")), None)
     expected = {child["child_id"] for child in payload["children"]}
     for row in result:
         child_id = str(UUID(str(row["child_id"])))
@@ -212,10 +212,18 @@ def _validated(result, payload):
             if not child["memo"].strip():
                 content.items = [line for line in content.items if line.key != "child"]
             rows.append({"child_id": child["child_id"], "content": content.model_dump(mode="json", exclude_none=True),
-                         "open_checks": checks})
+                         "open_checks": checks, "day_read": row.get("day_read")})
         except (ValueError, KeyError, TypeError):
-            rows.append(failed_child(payload, child))
+            rows.append(_common_only(payload, child, sibling))
     return rows
+
+
+def _common_only(payload, child, read):
+    """아이 줄을 못 쓴 초안. 반 공통 글의 쉬는 날 확인은 이미 읽은 것(read)을 그대로 가져온다."""
+    row, read = failed_child(payload, child), read or {}
+    common = common_lines(payload)
+    return {**row, "day_read": read.get("day_read"), "open_checks": row["open_checks"] + [
+        check for check in read.get("open_checks", ()) if check["id"].startswith(CLOSED_DAY_ID) and check["item_key"] in common]}
 
 
 def batch_event(connection, input_id, action, actor_type, *, actor_id=None, **detail):
@@ -544,11 +552,13 @@ def _save_rows(connection, entry, payload, latest, rows, counts, metadata, trigg
         known = {r["request_id"]: r for r in child["requests"]}
         if entry.get("target") and current and child["memo"] != current["memo"]:
             # 지운 관찰이 원본이나 확인 문구에도 남지 않도록 이 아이만 공통 초안으로 돌린다.
-            row = failed_child(payload, current)
+            row = _common_only(payload, current, row)
             known = {}
         # c1 같은 writer 내부 ID는 저장 전에 바꾼다. 아이별 실패 확인에도 같은 규칙을 쓴다.
-        checks = [{**check, "id": str(uuid4()), "request_id": check.get("request_id")}
-                  for check in row["open_checks"] if not settled or check["item_key"] != "supplies"]
+        # 준비물 확인은 반에서 정한 것으로 바꾸고, 보낼 줄에 있는 문장의 쉬는 날 확인만 이어받는다.
+        checks = [{**check, "id": str(uuid4()), "request_id": check.get("request_id")} for check in row["open_checks"]
+                  if not settled or check["item_key"] != "supplies" or check["id"].startswith(CLOSED_DAY_ID)
+                  and any(check["sentence"] in line["value"] for line in decided["lines"])]
         # 모델이 읽은 뒤 접수·수정·취소된 요청도 최신 줄과 확인으로 맞춘다. AI 원본은 보존한다.
         original = json.dumps(row["content"], default=str)
         for request in current["requests"] if current else ():
@@ -570,7 +580,9 @@ def _save_rows(connection, entry, payload, latest, rows, counts, metadata, trigg
                 _put_meal(lines, meal)
             original = json.dumps(kept, default=str)
         checks += [allergy_checks[row["child_id"]]] if row["child_id"] in allergy_checks else []
-        closed_day_guard(latest, {"content": row["content"], "open_checks": checks})
+        # 읽은 뒤에 바뀐 글과 대역이 쓴 글은 여기서 다시 묻지 않고 선생님 확인으로 남긴다. 대역은 휴원·방학이 낀 날만 본다.
+        closed_day_unread(latest, {"content": row["content"], "open_checks": checks}, row.get("day_read"),
+                          weekends=settings.daily_note_writer == "graph")
         if entry.get("target"):
             data = dict(content=row["content"], open_checks=checks, original=original)
             draft = CardDraft("daily_note", "daily_note", data, UUID(row["child_id"]))

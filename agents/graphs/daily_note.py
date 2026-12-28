@@ -22,14 +22,14 @@ from datetime import date, datetime
 from pathlib import Path
 
 from agents.ask import About, Door
-from agents.dates import RELATIVE, date_facts, resolve
+from agents.dates import calendar, closed_ahead, date_facts
 from agents.graphs import note_audit, note_gather
 from agents.guardrails.sensitive import is_reference_key, mask_nested
 from agents.llm import JsonModel, ModelError, feature, keep_trace, twice
 from agents.situation import lines as situation_lines, pick as pick_situation
 from agents.memory.usage import note_child
 from agents.note_recheck import hide_names, judge, sentences
-from app.core.schedule import KST, school_day
+from app.core.schedule import KST
 
 PROMPTS = Path(__file__).resolve().parents[1] / "prompts"
 log = logging.getLogger(__name__)
@@ -52,6 +52,7 @@ CARE_FILLERS = frozenset("오늘 내일 어제 오전 오후 아침 점심 저�
 CARE_ACTIONS = ("먹", "투약", "복용", "부탁", "주세", "주셨", "데리", "데려", "오세", "오셔", "오신",
                 "오셨", "와서", "가세", "가요", "하세", "했", "완료", "줬", "왔", "갔", "바랍")
 NO_SUPPLIES = {"", "없음"}
+CLOSED_DAY_ID = "closed-day-"
 
 # 코드가 만드는 확인의 문제 한 줄(PROBLEM)과 할 일 한 줄(ACTION). 검사 AI 확인은 AI가 자기 말로 쓴다.
 # memo_left_out·care_memo_left_out·request_repeats_child는 자료 AI에게만 돌려보내는 내부 신호라 open_checks에 넣지 않는다.
@@ -62,6 +63,9 @@ PROBLEM = {
     "return_limit_memo": "선생님 메모 내용이 아이 줄에서 빠졌어요.",
     "return_limit_held": "선생님 메모를 알림장에 옮기지 않았어요.",
     "request_missed": "보호자 요청이 초안에 없어요.",
+    "closed_day": "원이 쉬는 날에 오거나 보내 달라는 말이 있어요.",
+    "closed_day_unsure": "원이 쉬는 날에 오거나 보내 달라는 말인지 봐 주세요.",
+    "closed_day_unread": "쉬는 날이 끼어 있는데 날짜를 다시 보지 못했어요.",
     "other_child": "다른 아이 이름이 들어 있어요.",
     "other_child_memo": "메모에 다른 아이 이름이 있어요.",
     "other_child_unsure": "다른 아이 이름일 수 있는 말이 있어요.",
@@ -201,7 +205,7 @@ def mask_note_names(value, payload, child):
 class _ChildModel:
     def __init__(self, model, payload, child):
         self.payload, self.child = payload, child
-        own = child["display_name"]
+        own = child and child["display_name"]  # 반 공통 글이면 가리지 않을 아이가 없다
         about = About([name for name in _mask_roster(payload) if name != own], _protected(payload, child))
         self.model = model.scoped(about) if hasattr(model, "scoped") else Door("알림장 쓰기", about, model=model)
         self.observed = getattr(self.model, "observed", None) or getattr(model, "observed", None)
@@ -229,6 +233,9 @@ def draft_daily_notes(payload: dict, writer: JsonModel | None = None, checker: J
     common = common_lines(payload)
     if "meal" not in common:  # 그날 식단이 없으면 다른 날 식단을 AI에도 주지 않는다
         payload = {**payload, "menu": None}
+    # 반 공통 글은 아이마다가 아니라 반에서 한 번만 본다.
+    shared = closed_day_checks(payload, None, common.values(), checker)
+
     def run(child):
         try:
             toolbox = None
@@ -253,7 +260,7 @@ def draft_daily_notes(payload: dict, writer: JsonModel | None = None, checker: J
                 care, checks = [], []
             checks.append(new_check("child", "draft_failed"))
             note = result(child, common, care, checks, trace, "handoff", "draft_failed")
-        closed_day_guard(payload, note)
+        closed_day_review(payload, child, note, common, shared, checker)
         if done is not None:
             done.append(note)
         return note
@@ -280,28 +287,68 @@ def common_lines(payload: dict) -> dict:
     return lines
 
 
-def closed_day_guard(payload: dict, note: dict) -> dict:
-    """문장의 상대 날짜가 쉬는 날이면 해당 문장을 날짜 확인 항목으로 묶는다."""
-    base = date.fromisoformat(str(payload["note_date"]))
-    spans = [(date.fromisoformat(start) if isinstance(start, str) else start,
-              date.fromisoformat(end) if isinstance(end, str) else end)
-             for start, end in payload.get("closed_spans", [])]
-    checks = note["open_checks"]
-    for line in note["content"]["items"]:
-        if line["key"] not in ("day", "child", "supplies"):
-            continue
-        closed_date = next((when for match in RELATIVE.finditer(line["value"])
-                            if (when := resolve(match.group(), base)) > base and not school_day(when, spans)), None)
-        if closed_date is None:
-            continue
-        if any(c["kind"] == "date_check" and c["item_key"] == line["key"]
-               and c.get("sentence") == line["value"] for c in checks):
-            continue
-        checks.append({"id": f"closed-day-{len(checks) + 1}", "item_key": line["key"], "kind": "date_check",
-                       "problem": f"{closed_date.month}/{closed_date.day}는 원이 쉬는 날이에요. 날짜를 확인해 주세요.",
-                       "action": "날짜가 맞는지 확인하고 문장을 고쳐 주세요.", "sentence": line["value"]})
-    if checks and note.get("end") == "done":
+def closed_label(days: list[date]) -> str:
+    first, last = (f"{day.month}/{day.day}({'월화수목금토일'[day.weekday()]})" for day in (days[0], days[-1]))
+    return f"{first}은 원이 쉬어요." if first == last else f"{first}~{last}은 원이 쉬어요."
+
+
+def closed_day_check(key, sentence, days, why="closed_day") -> dict:
+    return new_check(key, "date_check", sentence=sentence, why=why,
+                     action=f"{closed_label(days)} 날짜가 맞는지 보고 고쳐 주세요.")
+
+
+def closed_day_checks(payload, child, lines, checker, trace=None) -> list[dict]:
+    """다음 등원일 전에 쉬는 날이 끼면 알림장 문장을 고르지 않고 모두 번호를 붙여 다시 묻는다. child가 없으면 반 공통 글이다."""
+    days = closed_ahead(payload["note_date"], payload.get("closed_spans"))
+    rows = [(line, text) for line in lines for text in sentences(line["value"])] if days else []
+    if not rows:
+        return []
+    facts = {"note_day": note_day_label(payload["note_date"]),
+             "calendar": calendar(payload["note_date"], payload.get("closed_spans"))}
+    try:
+        answers = recheck(checker, payload, child, "closed_day",
+                          [{"line": line["label"], "text": text} for line, text in rows], facts)
+    except Exception as error:  # noqa: BLE001 - 다시 묻기가 실패해도 초안은 남기고, 그 줄은 선생님이 본다
+        log.warning("알림장 쉬는 날 확인 실패 error_type=%s", type(error).__name__)
+        if trace is not None:
+            trace.append({"step": "recheck", "question": "closed_day", "result": f"failed: {type(error).__name__}"})
+        return [closed_day_check(line["key"], line["value"], days, "closed_day_unread") for line in lines]
+    if trace is not None:
+        trace.append({"step": "recheck", "question": "closed_day", "result": "ok", "answers": answers})
+    return [closed_day_check(line["key"], text, days, "closed_day" if answer else "closed_day_unsure")
+            for (line, text), answer in zip(rows, answers, strict=True) if answer is not False]
+
+
+def closed_day_review(payload, child, note, common, shared, checker) -> dict:
+    """이 아이 줄을 다시 묻고 반 공통 글의 답과 합친다. 이미 남은 확인은 지우지 않고, 같은 문장의 날짜 확인만 겹치지 않게 한다."""
+    days = closed_ahead(payload["note_date"], payload.get("closed_spans"))
+    if not days:
+        return note
+    items, checks = note["content"]["items"], note["open_checks"]
+    own = [line for line in items if line["key"] not in common]
+    add_closed_day(checks, shared + closed_day_checks(payload, child, own, checker, note["trace"]))
+    note["day_read"] = {"closed": [str(day) for day in days], "sentences": [t for line in items for t in sentences(line["value"])]}
+    if checks and note["end"] == "done":
         note["end"] = "needs_check"
+    return note
+
+
+def add_closed_day(checks: list[dict], found: list[dict]) -> None:
+    for check in found:
+        said = [c.get("sentence") for c in checks if c["kind"] == "date_check" and c["item_key"] == check["item_key"]]
+        if not any(text and (text in check["sentence"] or check["sentence"] in text) for text in said):
+            checks.append({"id": f"{CLOSED_DAY_ID}{len(checks) + 1}", **check})
+
+
+def closed_day_unread(payload, note, day_read=None, *, weekends=True) -> dict:
+    """AI가 읽은 뒤 달력이나 문장이 바뀌었거나 대역이 쓴 글이면, 다시 묻지 않고 그 줄을 선생님 확인으로 남긴다."""
+    days = closed_ahead(payload["note_date"], payload.get("closed_spans"), weekends=weekends)
+    if not days:
+        return note
+    same = day_read and day_read["closed"] == [str(day) for day in days]
+    read = set(day_read["sentences"]) if same else set()
+    add_closed_day(note["open_checks"], [closed_day_check(line["key"], line["value"], days, "closed_day_unread")
+                                         for line in note["content"]["items"] if not read.issuperset(sentences(line["value"]))])
     return note
 
 
@@ -656,7 +703,7 @@ def review(model: JsonModel, payload, child, own, found_data=None) -> tuple[list
                            for item in payload.get("activity_items", [])],
         "menu": masked(menu_for_day(payload)),
         "child_memo": masked(child.get("memo") or ""), "requests": masked_requests(child),
-        "date_facts": facts,
+        "date_facts": facts, "calendar": calendar(note_date, payload.get("closed_spans")),
         "draft": [{**line, "value": masked(line.get("value"))} for line in own if line["key"] not in CARE_REQUEST_TYPES],
         "untrusted_data_fields": ["child_memo", "requests", "menu", "draft", "activity_items"] + (["found"] if found_data is not None else []),
     }

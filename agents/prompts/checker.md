@@ -37,7 +37,7 @@
 
 ## 알림장: 메모와 대조한다
 
-입력: 아이별 알림장 `content.items[]`, 알림장 날짜 {note_date}, 그 아이 메모 {child_memo}, 그날 보호자 요청 {requests}, 반 공통 {activities}·{supplies}, 식단 {menu}.
+입력: 아이별 알림장 `content.items[]`, 알림장 날짜 {note_date}, 그 아이 메모 {child_memo}, 그날 보호자 요청 {requests}, 반 공통 {activities}·{supplies}, 식단 {menu}, 알림장 다음 날부터 원이 여는지 적은 {calendar}.
 활동 묶음 `activity_items[] {title, text, sources, confirmed}`과 문장의 근거도 대조한다. 사진만으로 확인되지 않은 활동·감정을 쓰지 않는다.
 `memo_has_other`는 아이 메모에 오늘 투약·귀가 처리 외 내용이 있으면 true, 그것뿐이거나 메모가 비면 false로 판단한다. 애매하면 true다.
 
