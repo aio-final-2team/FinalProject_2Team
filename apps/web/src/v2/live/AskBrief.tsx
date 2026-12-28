@@ -83,7 +83,7 @@ function ReplyBody({ id, onDone }: { id: string; onDone: () => void }) {
   const q = useQuery({ queryKey: ["v2-card", id], queryFn: () => api<{ card: { version: number; draft: { text?: string } }; evidence: Evidence[] }>(`/api/v1/cards/${id}`) });
   const [edit, setEdit] = useState<string | null>(null);
   const d = q.data;
-  if (!d) return <p className="fn">초안을 불러오는 중이에요…</p>;
+  if (!d) return <p className="fn">초안을 불러오고 있어요</p>;
   const send = async () => {
     await api(`/api/v1/cards/${id}/decisions`, { method: "POST", body: JSON.stringify({ version: d.card.version, decision: edit !== null ? "edit_approve" : "approve", ...(edit !== null ? { edited_content: { text: edit } } : {}) }) });
     onDone();

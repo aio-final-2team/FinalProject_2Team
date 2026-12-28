@@ -1,8 +1,10 @@
-import { LoadFail } from "./OnState";
+import { LoadFail, LoadFailLine, Fail, OnState } from "./OnState";
+import { useToast } from "@/components/Toast";
+import { dayWord, mdText, range } from "./when";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { useSession } from "@/app/session";
-import { Back, Check, Chev } from "./Icons";
+import { Back, Chev, Pill } from "./Icons";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { DOC_TYPE_LABEL, useDocuments } from "@/api/documents";
@@ -39,7 +41,6 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
 }
 /* 주 단위 고르기(지난주·이번주·다음주). 식단표·가정통신문이 같은 모양을 쓴다(12/21 성주: 정렬이 확실히 보이게) */
 const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86400_000).toISOString().slice(0, 10);
-const md = (iso: string) => `${Number(iso.slice(5, 7))}/${Number(iso.slice(8))}`;
 function WeekTabs({ items, value, onPick }: { items: { k: string; label: string; sub?: string }[]; value: string; onPick: (k: string) => void }) {
   return (
     <div role="tablist" aria-label="기간" style={{ display: "grid", gridTemplateColumns: `repeat(${items.length}, 1fr)`, gap: 4, padding: 4, borderRadius: 14, background: "transparent", boxShadow: "inset 0 0 0 1px var(--line)" }}>
@@ -52,15 +53,6 @@ function WeekTabs({ items, value, onPick }: { items: { k: string; label: string;
       ))}
     </div>
   );
-}
-function useToast() {
-  const [msg, setMsg] = useState<string | null>(null);
-  useEffect(() => {
-    if (!msg) return;
-    const t = setTimeout(() => setMsg(null), 2200);
-    return () => clearTimeout(t);
-  }, [msg]);
-  return [msg ? <div className="toast" role="status"><Check />{msg}</div> : null, setMsg] as const;
 }
 const Row = ({ t, m, to, right }: { t: React.ReactNode; m?: React.ReactNode; to?: string; right?: React.ReactNode }) => {
   const inner = (<><div className="f1"><p className="t">{t}</p>{m && <p className="m num">{m}</p>}</div>{right}{to && <span className="chev"><Chev /></span>}</>);
@@ -80,7 +72,7 @@ export function MealsV2() {
   const photos = useMealPhotos(from, to);
   const allergy = useAllergyNames();
   const [pick, setPick] = useState<string | null>(null);
-  const weeks = [["-1", "지난주"], ["0", "이번 주"], ["1", "다음 주"]].map(([k, label]) => ({ k, label, sub: `${md(addDays(mon, Number(k) * 7))}~${md(addDays(mon, Number(k) * 7 + 4))}` }));
+  const weeks = [["-1", "지난주"], ["0", "이번 주"], ["1", "다음 주"]].map(([k, label]) => ({ k, label, sub: range(addDays(mon, Number(k) * 7), addDays(mon, Number(k) * 7 + 4)) }));
   const day = menu.data.find((m) => m.date === (pick ?? today)) ?? menu.data.find((m) => m.date > today) ?? menu.data[0];
   const photo = day && photos.data?.find((p) => p.meal_date === day.date);
   const dishes = day ? day.lunch.split(/,\s*/).map((d) => ({ name: d.replace(ALLERGY_RE, "").trim(), nums: d.match(ALLERGY_RE) ?? [] })) : [];
@@ -90,7 +82,7 @@ export function MealsV2() {
       <Head title="식단표" />
       <main className="main">
         <WeekTabs items={weeks} value={wk} onPick={(k) => { setWk(k); setPick(null); }} />
-        {menu.isError && <div className="row" role="alert"><p className="cap">최신 식단을 모두 불러오지 못했어요.</p><button type="button" className="lk" onClick={() => void menu.refetch()}>다시 불러오기</button></div>}
+        {menu.isError && <LoadFailLine text="최신 식단을 모두 불러오지 못했어요" onRetry={() => void menu.refetch()} />}
         {menu.data.length > 0 && (
           <div role="tablist" aria-label="요일" style={{ display: "grid", gridTemplateColumns: `repeat(${menu.data.length}, 1fr)`, gap: 6 }}>
             {menu.data.map((m) => {
@@ -237,7 +229,7 @@ export function CalendarV2() {
                 <div key={e.date + e.title + e.document_title} className="li" style={{ alignItems: "flex-start" }}>
                   <div className="f1">
                     <p className="t" style={{ fontSize: 15, fontWeight: 600 }}>
-                      {e.title}{e.end_date && <span className="cap num"> · {md(e.date)}~{md(e.end_date)}</span>}
+                      {e.title}{e.end_date && <span className="cap num"> · {range(e.date, e.end_date)}</span>}
                     </p>
                     <p className="m" style={{ fontSize: 13, color: "var(--ink2)" }}>
                       {[e.location, ...(e.sources ?? [e]).map((source) => source.document_title)].filter(Boolean).join(" · ")}
@@ -280,6 +272,8 @@ export function ConsentsV2() {
             <p className="cap">{rows.length - done > 0 ? `${rows.length - done}명은 보호자 동의가 아직 다 오지 않았어요.` : "모든 보호자가 동의했어요"}</p>
           </section>
         )}
+        {q.isSuccess && !rows.length && <OnState title="반에 등록된 아이가 없어요" />}
+        {rows.length > 0 && <>
         <div className="chips"><button type="button" className={`pill${only ? "" : " on"}`} onClick={() => setOnly(false)}>전체 {rows.length}</button><button type="button" className={`pill${only ? " on" : ""}`} onClick={() => setOnly(true)}>미동의 {rows.length - done}</button></div>
         <section className="card flush"><div className="list">
           {shown.map((r) => (
@@ -290,6 +284,7 @@ export function ConsentsV2() {
             </div>
           ))}
         </div></section>
+        </>}
         {q.isError && <LoadFail title="동의 현황을 불러오지 못했어요" onRetry={() => void q.refetch()} />}
       </main>
     </>
@@ -297,13 +292,15 @@ export function ConsentsV2() {
 }
 
 /* ── 내 AI 기억 = 말투 기억 (기존 MemoryPage). GET /memories, 지우기 DELETE /memories/{id} ── */
-const mdKst = (iso: string) => { const k = new Date(Date.parse(iso) + 9 * 3600_000); return `${k.getUTCMonth() + 1}월 ${k.getUTCDate()}일`; };
 export function MemoryV2() {
   const q = useMemories();
   const del = useDeleteMemory();
   const savedAnswer = useSavedAnswerStatus();
   const rule = useRuleDecision();
-  const [toast, say] = useToast();
+  const toast = useToast();
+  const [fail, setFail] = useState({ at: "", text: "" }); /* 어느 단추에서 안 됐는지 */
+  const no = (at: string, text: string) => () => setFail({ at, text: `${text} 다시 눌러 주세요.` });
+  const ok = (title: string) => () => { setFail({ at: "", text: "" }); toast({ kind: "ok", title }); };
   const items = (q.data ?? []).filter((m) => m.confirm_status !== "discarded"); /* 기억하지 않기로 한 것은 보이지 않는다 */
   const kinds = [...new Set(items.map((i) => KIND_LABEL[i.kind] ?? "기억"))];
   return (
@@ -316,15 +313,16 @@ export function MemoryV2() {
           <Group key={k} title={`${k} ${items.filter((i) => (KIND_LABEL[i.kind] ?? "기억") === k).length}`}>
             <section className="card flush"><div className="list">
               {items.filter((i) => (KIND_LABEL[i.kind] ?? "기억") === k).map((i) => (
-                <div key={String(i.id)} className="li">
-                  <div className="f1">{i.reason_code && <p className="cap" style={{ color: "var(--lav)", fontWeight: 700 }}>{REASON_LABEL[i.reason_code] ?? ""}</p>}<p className="t" style={{ fontWeight: 500, fontSize: 15 }}>{i.title ?? i.content}</p><p className="m num">{mdKst(i.created_at)}{i.kind === "saved_answer" && statusOf(i) ? ` · ${statusOf(i) === "off" ? "꺼짐" : "쓰는 중"}` : i.kind === "rule" && statusOf(i) ? ` · ${statusOf(i) === "active" ? "켜짐" : "꺼짐"}` : ""}</p></div>
+                <div key={String(i.id)} className="li" style={{ flexWrap: "wrap" }}>
+                  <div className="f1">{i.reason_code && <p className="cap" style={{ color: "var(--lav)", fontWeight: 700 }}>{REASON_LABEL[i.reason_code] ?? ""}</p>}<p className="t" style={{ fontWeight: 500, fontSize: 15 }}>{i.title ?? i.content}</p><p className="m num">{mdText(i.created_at)}{i.kind === "saved_answer" && statusOf(i) ? ` · ${statusOf(i) === "off" ? "꺼짐" : "쓰는 중"}` : i.kind === "rule" && statusOf(i) ? ` · ${statusOf(i) === "active" ? "켜짐" : "꺼짐"}` : ""}</p></div>
                   {i.kind === "saved_answer" && (
-                    <button type="button" className="btn gray sm" disabled={savedAnswer.isPending} onClick={() => { const next = statusOf(i) === "off" ? "active" : "off"; savedAnswer.mutate({ id: String(i.id), status: next }, { onSuccess: () => say(next === "off" ? "껐어요" : "켰어요"), onError: () => say("바꾸지 못했어요") }); }}>{statusOf(i) === "off" ? "켜기" : "끄기"}</button>
+                    <button type="button" className="btn gray sm" disabled={savedAnswer.isPending} onClick={() => { const next = statusOf(i) === "off" ? "active" : "off"; savedAnswer.mutate({ id: String(i.id), status: next }, { onSuccess: ok(next === "off" ? "껐어요" : "켰어요"), onError: no(String(i.id), "바꾸지 못했어요.") }); }}>{statusOf(i) === "off" ? "켜기" : "끄기"}</button>
                   )}
                   {i.kind === "rule" && statusOf(i) === "active" && (
-                    <button type="button" className="btn gray sm" disabled={rule.isPending} onClick={() => rule.mutate({ ruleId: String(i.id), decision: "off" }, { onSuccess: () => say("규칙을 껐어요"), onError: () => say("규칙을 끄지 못했어요") })}>끄기</button>
+                    <button type="button" className="btn gray sm" disabled={rule.isPending} onClick={() => rule.mutate({ ruleId: String(i.id), decision: "off" }, { onSuccess: ok("규칙을 껐어요"), onError: no(String(i.id), "규칙을 끄지 못했어요.") })}>끄기</button>
                   )}
-                  {isDeletable(i) && <button type="button" className="btn gray sm" disabled={del.isPending} onClick={() => del.mutate(i.id as number, { onSuccess: () => say("기억을 지웠어요"), onError: () => say("지우지 못했어요") })}>지우기</button>}
+                  {isDeletable(i) && <button type="button" className="btn gray sm" disabled={del.isPending} onClick={() => del.mutate(i.id as number, { onSuccess: ok("기억을 지웠어요"), onError: no(String(i.id), "지우지 못했어요.") })}>지우기</button>}
+                  {fail.at === String(i.id) && <Fail>{fail.text}</Fail>}
                 </div>
               ))}
             </div></section>
@@ -332,7 +330,6 @@ export function MemoryV2() {
         ))}
         {items.length > 0 && <p className="cap">지우면 AI가 참고하지 않아요.</p>}
       </main>
-      {toast}
     </>
   );
 }
@@ -341,7 +338,10 @@ export function MemoryV2() {
 export function JoinV2() {
   const q = useJoinRequests();
   const decide = useDecideJoinRequest();
-  const [toast, say] = useToast();
+  const toast = useToast();
+  const [fail, setFail] = useState({ at: "", text: "" }); /* 어느 단추에서 안 됐는지 */
+  const no = (at: string, text: string) => () => setFail({ at, text: `${text} 다시 눌러 주세요.` });
+  const ok = (title: string) => () => { setFail({ at: "", text: "" }); toast({ kind: "ok", title }); };
   const list = (q.data ?? []).filter((r) => r.status === "pending");
   return (
     <>
@@ -351,15 +351,15 @@ export function JoinV2() {
         {q.isSuccess && !list.length && <p className="cap">확인할 요청이 없어요.</p>}
         {list.map((r) => (
           <section key={r.id} className="card">
-            <div className="row" style={{ gap: 12 }}><span className="av">{r.child_name[0]}</span><div className="f1"><p className="hl">{r.child_name} {RELATION_LABEL[r.relation]} · {r.display_name}</p><p className="fn num">{r.child_name} 보호자로 요청했어요 · {kstHm(r.created_at)}</p></div></div>
+            <div className="row" style={{ gap: 12 }}><span className="av">{r.child_name[0]}</span><div className="f1"><p className="hl">{r.child_name} {RELATION_LABEL[r.relation]} · {r.display_name}</p><p className="fn num">{r.child_name} 보호자로 요청했어요 · {dayWord(r.created_at)} {kstHm(r.created_at)}</p></div></div>
             <div className="row" style={{ gap: 8 }}>
-              <button type="button" className="btn gray f1" disabled={decide.isPending} onClick={() => decide.mutate({ id: r.id, approve: false }, { onSuccess: () => say("연결을 거절했어요"), onError: () => say("처리하지 못했어요") })}>거절</button>
-              <button type="button" className="btn pri f1" disabled={decide.isPending} onClick={() => decide.mutate({ id: r.id, approve: true }, { onSuccess: () => say("보호자로 연결했어요"), onError: () => say("처리하지 못했어요") })}>연결하기</button>
+              <button type="button" className="btn gray f1" disabled={decide.isPending} onClick={() => decide.mutate({ id: r.id, approve: false }, { onSuccess: ok("연결을 거절했어요"), onError: no(r.id, "처리하지 못했어요.") })}>거절</button>
+              <button type="button" className="btn pri f1" disabled={decide.isPending} onClick={() => decide.mutate({ id: r.id, approve: true }, { onSuccess: ok("보호자로 연결했어요"), onError: no(r.id, "처리하지 못했어요.") })}>연결하기</button>
             </div>
+            {fail.at === r.id && <Fail>{fail.text}</Fail>}
           </section>
         ))}
       </main>
-      {toast}
     </>
   );
 }
@@ -375,7 +375,10 @@ export function BusyV2() {
   const [s, setS] = useState("15:00");
   const [e, setE] = useState("16:00");
   const [k, setK] = useState<BusyKind>("meeting");
-  const [toast, say] = useToast();
+  const toast = useToast();
+  const [fail, setFail] = useState({ at: "", text: "" }); /* 어느 단추에서 안 됐는지 */
+  const no = (at: string, text: string) => () => setFail({ at, text: `${text} 다시 눌러 주세요.` });
+  const ok = (title: string) => () => { setFail({ at: "", text: "" }); toast({ kind: "ok", title }); };
   const bad = e <= s || !d;
   const list = q.data ?? [];
   const days = [...new Set(list.map((b) => kstDay(b.start_at)))].sort();
@@ -391,21 +394,21 @@ export function BusyV2() {
             <label className="f1"><span className="cap">끝</span><input type="time" className="field" style={{ width: "100%", marginTop: 4 }} value={e} onChange={(x) => setE(x.target.value)} /></label>
           </div>
           <div className="chips">{BUSY_KINDS.map((x) => <button key={x} type="button" className={`pill${x === k ? " on" : ""}`} onClick={() => setK(x)}>{BUSY_LABEL[x]}</button>)}</div>
-          {e <= s && <p className="cap" style={{ color: "var(--red, #D93A3A)" }}>끝나는 시간이 시작 시간보다 늦어야 해요</p>}
-          <button type="button" className={`b1${bad || add.isPending ? " off" : ""}`} disabled={bad || add.isPending} onClick={() => add.mutate({ date: d, start: s, end: e, kind: k }, { onSuccess: () => say("바쁜 시간을 등록했어요"), onError: () => say("등록하지 못했어요") })}>등록</button>
+          {e <= s && <p className="cap" style={{ color: "var(--danger)" }}>끝나는 시간이 시작 시간보다 늦어야 해요</p>}
+          <button type="button" className={`b1${bad || add.isPending ? " off" : ""}`} disabled={bad || add.isPending} onClick={() => add.mutate({ date: d, start: s, end: e, kind: k }, { onSuccess: ok("바쁜 시간을 등록했어요"), onError: no("add", "등록하지 못했어요.") })}>등록</button>
+          {fail.at === "add" && <Fail>{fail.text}</Fail>}
         </section>
         {q.isError && <LoadFail title="바쁜 시간을 불러오지 못했어요" onRetry={() => void q.refetch()} />}
         {days.map((day) => (
           <Group key={day} title={dayLong(day)}>
             <section className="card flush"><div className="list">
               {list.filter((b) => kstDay(b.start_at) === day).sort((a, b) => a.start_at.localeCompare(b.start_at)).map((b) => (
-                <div key={b.id} className="li"><div className="f1"><p className="t num">{kstHm(b.start_at)} ~ {kstHm(b.end_at)}</p><p className="m">{BUSY_LABEL[b.kind]}</p></div><button type="button" className="btn gray sm" disabled={del.isPending} aria-label={`${kstHm(b.start_at)} 바쁜 시간 지우기`} onClick={() => del.mutate(b.id, { onError: () => say("지우지 못했어요") })}>지우기</button></div>
+                <div key={b.id} className="li" style={{ flexWrap: "wrap" }}><div className="f1"><p className="t num">{kstHm(b.start_at)} ~ {kstHm(b.end_at)}</p><p className="m">{BUSY_LABEL[b.kind]}</p></div><button type="button" className="btn gray sm" disabled={del.isPending} aria-label={`${kstHm(b.start_at)} 바쁜 시간 지우기`} onClick={() => del.mutate(b.id, { onSuccess: ok("바쁜 시간을 지웠어요"), onError: no(String(b.id), "지우지 못했어요.") })}>지우기</button>{fail.at === String(b.id) && <Fail>{fail.text}</Fail>}</div>
               ))}
             </div></section>
           </Group>
         ))}
       </main>
-      {toast}
     </>
   );
 }
@@ -422,12 +425,20 @@ export function notificationPath(n: Notification) {
   if (n.subject_type === "card" && n.subject_id) return `/teacher/inbox/${n.subject_id}`;
   return "/teacher/inbox";
 }
+/** 알림 아이콘은 눌러서 갈 화면에 맞춘다 */
+const nic = (d: React.ReactNode) => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>;
+const noteIcon = (to: string) => to.startsWith("/teacher/care") ? <Pill />
+  : to.startsWith("/teacher/consults") ? nic(<><rect width="18" height="18" x="3" y="4" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></>)
+  : to.startsWith("/teacher/photos") ? nic(<><rect width="18" height="18" x="3" y="3" rx="2" /><circle cx="9" cy="9" r="2" /><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21" /></>)
+  : to.startsWith("/teacher/notes") ? nic(<><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6M8 13h8M8 17h5" /></>)
+  : nic(<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />);
 export function NotificationsV2() {
   const q = useNotifications();
   const read = useReadNotification();
   const nav = useNavigate();
   const items = q.data?.items ?? [];
   const unread = items.filter((i) => !i.read_at).length;
+  const days = [...new Set(items.map((i) => kstDay(i.deliver_after)))].sort().reverse();
   const open = (n: Notification) => {
     if (!n.read_at) read.mutate(n.id);
     nav(notificationPath(n));
@@ -435,20 +446,27 @@ export function NotificationsV2() {
   usePushOpen(q, open);
   return (
     <>
-      <Head title="알림" sub={q.isSuccess ? (unread ? `${unread}개 안 읽음` : "새 알림이 없어요") : undefined} back="홈" to="/teacher/home" right={<Link to="/teacher/notify-settings" className="txtbtn" style={{ color: "var(--blue)", fontWeight: 600, fontSize: 14 }}>알림 받는 시간</Link>} />
+      <Head title="알림" sub={q.isSuccess ? (unread ? `${unread}개 안 읽음` : items.length ? "모두 읽었어요" : undefined) : undefined} back="홈" to="/teacher/home" right={<Link to="/teacher/notify-settings" className="txtbtn" style={{ color: "var(--blue)", fontWeight: 600, fontSize: 14 }}>알림 받는 시간</Link>} />
       <main className="main">
         {q.isError && <LoadFail title="알림을 불러오지 못했어요" onRetry={() => void q.refetch()} />}
-        {items.length > 0 && (
-          <section className="card flush"><div className="list">
-            {items.map((i) => (
-              <button key={i.id} type="button" className="li" style={{ width: "100%", textAlign: "left" }} onClick={() => open(i)}>
-                <span style={{ width: 8, height: 8, borderRadius: 4, background: i.read_at ? "transparent" : "var(--blue-fill)", flex: "none" }} />
-                <div className="f1"><p className="t" style={{ fontWeight: i.read_at ? 500 : 700 }}>{i.title}</p>{i.body && <p className="m">{i.body}</p>}</div>
-                <span className="cap num">{kstHm(i.deliver_after)}</span>
-              </button>
-            ))}
-          </div></section>
-        )}
+        {q.isSuccess && !items.length && <OnState title="아직 받은 알림이 없어요" />}
+        {/* 날짜별로 묶고, 안 읽은 것은 굵은 제목과 오른쪽 파란 점으로(12/25 두 화면 통일) */}
+        {days.map((d) => (
+          <Group key={d} title={dayWord(`${d}T00:00:00+09:00`)}>
+            <section className="card rlist">
+              {items.filter((i) => kstDay(i.deliver_after) === d).map((i) => {
+                const who = i.child_name && !`${i.title} ${i.body ?? ""}`.includes(i.child_name) ? i.child_name : "";
+                return (
+                  <button key={i.id} type="button" className="rrow" onClick={() => open(i)}>
+                    <span className="nic">{noteIcon(notificationPath(i))}</span>
+                    <span className="rmain"><b className={`wrap${i.read_at ? " light" : ""}`}>{i.title}</b><span className="rst wrap num">{[who, kstHm(i.deliver_after), i.body].filter(Boolean).join(" · ")}</span></span>
+                    {!i.read_at && <span className="ndot" role="img" aria-label="안 읽음" />}
+                  </button>
+                );
+              })}
+            </section>
+          </Group>
+        ))}
         <p className="cap">퇴근 뒤에는 아이 안전 알림만 바로 와요.</p>
       </main>
     </>
@@ -462,7 +480,10 @@ export function NotifySettingsV2() {
   const [s, setS] = useState("");
   const [e, setE] = useState("");
   useEffect(() => { if (q.data) { setS(q.data.quiet_start ?? ""); setE(q.data.quiet_end ?? ""); } }, [q.data]);
-  const [toast, say] = useToast();
+  const toast = useToast();
+  const [fail, setFail] = useState({ at: "", text: "" }); /* 어느 단추에서 안 됐는지 */
+  const no = (at: string, text: string) => () => setFail({ at, text: `${text} 다시 눌러 주세요.` });
+  const ok = (title: string) => () => { setFail({ at: "", text: "" }); toast({ kind: "ok", title }); };
   const same = s !== "" && s === e;
   const half = (s === "") !== (e === "");
   return (
@@ -478,11 +499,11 @@ export function NotifySettingsV2() {
           <p className="cap">{same ? "시작과 끝이 같을 수 없어요" : half ? "시작과 끝을 모두 정해 주세요" : "이 시간 알림은 끝날 때 한 번에 와요. 아이 안전 알림은 바로 와요."}</p>
           <div className="row" style={{ gap: 8 }}>
             <button type="button" className="btn gray f1" onClick={() => { setS(""); setE(""); }}>비우기</button>
-            <button type="button" className="btn pri f1" disabled={same || half || save.isPending} onClick={() => save.mutate({ quiet_start: s || null, quiet_end: e || null }, { onSuccess: () => say("저장했어요"), onError: () => say("저장하지 못했어요") })}>저장</button>
+            <button type="button" className="btn pri f1" disabled={same || half || save.isPending} onClick={() => save.mutate({ quiet_start: s || null, quiet_end: e || null }, { onSuccess: ok("저장했어요"), onError: no("save", "저장하지 못했어요.") })}>저장</button>
           </div>
+          {fail.at === "save" && <Fail>{fail.text}</Fail>}
         </section>
       </main>
-      {toast}
     </>
   );
 }
@@ -514,11 +535,11 @@ export function NoticesV2() {
   const { user } = useSession();
   const docs = useDocuments(true);
   const [up, setUp] = useState(false);
-  const [toastEl, toast] = useToast();
+  const toast = useToast();
   const [more, setMore] = useState<string[]>([]);
   const [kind, setKind] = useState("all");
   const { from: mon } = thisWeek();
-  const SPANS = [["next", "앞으로 적용"], ["this", `이번 주 (${md(mon)}~${md(addDays(mon, 6))})`], ["last", `지난주 (${md(addDays(mon, -7))}~${md(addDays(mon, -1))})`], ["older", "그 전"]] as const;
+  const SPANS = [["next", "앞으로 적용"], ["this", `이번 주 (${range(mon, addDays(mon, 6))})`], ["last", `지난주 (${range(addDays(mon, -7), addDays(mon, -1))})`], ["older", "그 전"]] as const;
   const spanOf = (d: string) => (d > addDays(mon, 6) ? "next" : d >= mon ? "this" : d >= addDays(mon, -7) ? "last" : "older");
   const list = (docs.data ?? []).filter((d) => (DOC_ORDER as readonly string[]).includes(d.doc_type) && (d.status === "active" || d.status === "conflict_pending"))
     .sort((a, b) => b.effective_from.localeCompare(a.effective_from));
@@ -529,7 +550,6 @@ export function NoticesV2() {
     <>
       <Head title="가정통신문" right={<button type="button" className="btn sm" onClick={() => setUp(true)}>자료 올리기</button>} />
       <main className="main">
-        {docs.isError && <div className="row" role="alert"><p className="cap">자료를 불러오지 못했어요.</p><button type="button" className="lk" onClick={() => void docs.refetch()}>다시 불러오기</button></div>}
         {held.length > 0 && (
           <Group title="게시 보류">
             <section className="card flush"><div className="list">
@@ -555,8 +575,7 @@ export function NoticesV2() {
         {docs.isSuccess && list.length === 0 && <p className="cap">올린 자료가 없어요</p>}
         {docs.isError && <LoadFail title="자료를 불러오지 못했어요" onRetry={() => void docs.refetch()} />}
       </main>
-      {up && <DocUploadSheet classroomId={user?.classroom_ids[0]} onClose={() => setUp(false)} onDone={(m) => { setUp(false); toast(m); }} />}
-      {toastEl}
+      {up && <DocUploadSheet classroomId={user?.classroom_ids[0]} onClose={() => setUp(false)} onDone={(m) => { setUp(false); toast({ kind: "ok", title: m }); }} />}
     </>
   );
 }
