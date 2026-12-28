@@ -1,16 +1,19 @@
 """마감 사건은 입력 ID와 교사 재생성 순번으로 식별한다. 검토에는 알림장 참조만 남긴다."""
 
 import json
-from dataclasses import replace
+import logging
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from uuid import UUID, uuid5
 
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
+from agents import note_recheck
+from agents.ask import About, Door
+from agents.llm import ModelError
 from app.core import users
 from app.core.errors import ApiError
-from app.core.memory_rules import mask_child_names
 from app.core.request_id import active_trace_id
 from app.core.schedule import KST, next_school_day
 from app.modules.accounts.onboarding import _roster_classroom
@@ -20,6 +23,35 @@ from app.modules.documents import ports as documents
 from app.modules.orchestration import store
 from app.modules.orchestration.interfaces import CardDraft, Hold, HoldCode, Incident, RoleResult, WorkItem
 from app.modules.orchestration.scope import build_scope
+
+
+log = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class NameQuestion:
+    """정정 글에서 다른 아이 이름과 글자가 겹치는 문장. 이름은 가려 뒀고, 물은 뒤 발송판·명부가 그대로인지 이 값으로 대조한다."""
+
+    notes: tuple
+    names: frozenset
+    sentences: tuple
+    child: str | None
+
+    def ask(self, *, model=None):
+        """연결을 돌려준 뒤 부른다. 다른 아이 이야기이거나 확인하지 못하면 정정안을 만들지 않는다."""
+        door = Door("알림장 검사", About(self.names, (self.child,)), model=model, retry=False)
+        facts = {"child": self.child} if self.child else {"audience": "반 전체에 보내는 활동 글"}
+        try:
+            answers = note_recheck.judge("other_child", self.sentences, facts,
+                                         lambda system, data: door.json(system, json.dumps(data, ensure_ascii=False)))
+        except ModelError as error:
+            log.warning("정정 글 이름 확인 실패 error_type=%s", type(error).__name__)
+            answers = [None]
+        if True in answers:
+            raise ApiError(422, "VALIDATION_FAILED", "다른 아이 이야기가 들어 있어요. 그 부분을 빼고 다시 적어 주세요.")
+        if None in answers:
+            raise ApiError(422, "VALIDATION_FAILED",
+                           "다른 아이 이름일 수 있는 말이 있는데 확인하지 못했어요. 그 말을 바꿔 적거나 잠시 뒤 다시 눌러 주세요.")
 
 
 def active(conn, input_id):
@@ -186,8 +218,11 @@ def failed(conn, entry, reason):
     NoteReview(conn, entry, None, Hold(HoldCode.TOOL_FAILURE, reason)).finish(version, None)
 
 
-def propose(conn, target, key, body):
-    """입력 잠금 안에서 같은 발송판·활동을 건너뛰고 새 정정만 반 배정에 추가한다."""
+def propose(conn, target, key, body, cleared=None):
+    """입력 잠금 안에서 같은 발송판·활동을 건너뛰고 새 정정만 반 배정에 추가한다.
+
+    다른 아이 이름일 수 있는 문장이 있으면 저장하지 않고 NameQuestion을 돌려준다. 밖에서 물은 뒤 cleared로 다시 부른다.
+    """
     org, teacher, kind = target.org_id, target.teacher_id, "daily_note_revision"
     previous = conn.execute(text("""
         SELECT input_version,teacher_id FROM agent_dispatch WHERE org_id=:org AND source_kind=:kind
@@ -210,18 +245,14 @@ def propose(conn, target, key, body):
     if body.child_memos or body.supplies.strip():
         raise ApiError(422, "VALIDATION_FAILED")
     names = documents.other_child_names(conn, dict(org_id=org, child_id=target.child_id))
-    own_name = notes[0].display_name if target.child_id else ""
-    matched = []
-
-    def collect(match):
-        if match[0] not in matched:
-            matched.append(match[0])
-        return "○○"
-
-    masked = mask_child_names(body.activities, names, protected=(own_name,) if own_name else (), replacement=collect)
-    if masked != body.activities:
-        quoted = ", ".join(f"'{name}'" for name in matched)
-        raise ApiError(422, "VALIDATION_FAILED", f"다른 아이 이름과 같은 말이 있어요: {quoted}. 다른 말로 바꿔 적어 주세요.")
+    child = notes[0].display_name if target.child_id else None
+    hidden = [text for text in note_recheck.hide_names(note_recheck.sentences(body.activities), names, (child,)) if text]
+    if hidden:
+        question = NameQuestion(tuple((note.id, note.version) for note in notes), frozenset(names), tuple(hidden), child)
+        if cleared is None:
+            return question
+        if cleared != question:
+            raise ApiError(422, "VALIDATION_FAILED", "그사이 알림장이나 반 명단이 바뀌었어요. 다시 눌러 주세요.")
     event = Incident(org, uuid5(key, kind), kind, key, version, None, replace(target, child_id=None), str(key))
     root = store.enqueue(conn, org, event)
     if previous and previous.teacher_id == teacher:
