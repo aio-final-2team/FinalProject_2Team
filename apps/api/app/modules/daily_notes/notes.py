@@ -286,8 +286,13 @@ def photos_by_note(connection, org_id, notes):
         active = len(finished) != len(photos) and review.active(connection, entry["id"])
         for note in notes:
             if note["input_id"] == entry["id"]:
+                activities = entry["activity_items"]
+                if note.get("corrected_at"):
+                    day_text = "\n".join(item.get("value", "") for item in note["content"]["items"]
+                                          if item.get("key") == "day")
+                    activities = [item for item in activities if item["text"] in day_text]
                 result[note["id"]] = note_activities.note_photos(
-                    entry["activity_items"], finished if active else photos, org_id,
+                    activities, finished if active else photos, org_id,
                     entry["classroom_id"], entry["note_date"], note["child_id"])
     return result
 
