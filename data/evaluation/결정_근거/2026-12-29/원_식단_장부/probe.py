@@ -18,15 +18,15 @@ def dumps(value):
     return json.dumps(value, ensure_ascii=False, default=str)
 
 
-def checked_cases():
-    for line in (HERE / "FREEZE.sha256").read_text().splitlines():
+def checked_cases(home):
+    for line in (home / "FREEZE.sha256").read_text().splitlines():
         digest, name = line.split()
-        if sha256((HERE / name).read_bytes()).hexdigest() != digest:
+        if sha256((home / name).read_bytes()).hexdigest() != digest:
             raise ValueError(f"고정 파일이 달라요 {name}")
-    return json.loads((HERE / "cases.json").read_text())
+    return json.loads((home / "cases.json").read_text())
 
 
-def prepare(folder, ref, cases):
+def prepare(folder, ref, cases, home):
     """배포 이미지에 Node가 없어도 비교할 수 있게 웹 대역 출력과 원본 함수를 보관한다."""
     folder.mkdir(parents=True, exist_ok=True)
     commit = subprocess.check_output(["git", "rev-parse", "--verify", ref+"^{commit}"], text=True).strip()
@@ -41,7 +41,7 @@ def prepare(folder, ref, cases):
         raise ValueError("비교판의 웹 결과가 달라요")
     (folder / "old_web.json").write_text(outputs[0])
     (folder / "old_ref").write_text(commit)
-    (folder / "freeze").write_bytes((HERE / "FREEZE.sha256").read_bytes())
+    (folder / "freeze").write_bytes((home / "FREEZE.sha256").read_bytes())
     print("[TEST] Node parseMenu, weekMeals, useAllergyNames", len(data), "x 3", commit)
 
 
@@ -88,12 +88,26 @@ def new_read(c, stats, offline):
         return dict(alert=bool(hits), manual=False, hits=hits, decisions=list(zip(pairs, answers, strict=True)))
     start = date.fromisoformat(v["from"])
     if offline:
-        data, _ = menu_check.source(v["title"], start, [(0, v["body"])])
-        stats.update(parts=len(list(menu_check.batches(data))), lines=len(data["lines"]),
+        data, _, left = menu_check.source(v["title"], start, [(0, v["body"])])
+        stats.update(skipped=len(left), parts=len(list(menu_check.batches(data))), lines=len(data["lines"]),
                      chars=sum(len(s) for _, s in data["lines"]))
         return dict(rows=[], missing=[], legend={}, offline=True)
-    rows = menu_check.extract(v["title"], start, [(0, v["body"])], stats=stats)
+    from agents import menu_book as reader
+    readings, call = [], reader.read
+
+    def keep(data, *, model=None):  # AI가 준 그대로도 남긴다. 서버 검사만 바꿨을 때 다시 부르지 않고 견줄 수 있다.
+        readings.append(call(data, model=model))
+        return readings[-1]
+
+    reader.read = keep
+    try:
+        rows = menu_check.extract(v["title"], start, [(0, v["body"])], stats=stats)
+    finally:
+        reader.read = call
     guide = next((r["legend"] for r in rows if r["day"] is None), {})
+    task = next((r["evidence"] for r in rows if r["day"] is None and r["status"] == "unread"), None)
+    withheld = task is not None and "읽지 않은 문단" in task["reason"]
+    waiting = sorted({str(menu_check._day_of(u["token"], start)) for u in task.get("unused", [])}) if task else []
     for r in rows:
         r.update(scoped=False, title=v["title"], document_id=1, effective_from=start, effective_to=None)
     out = []
@@ -101,7 +115,8 @@ def new_read(c, stats, offline):
         meals, _ = menu_book.select_day(rows, day)
         out.extend([day.isoformat(), m["meal"], d["name"], d["numbers"]] for m in meals for d in m["dishes"])
     return dict(rows=out, legend=guide, missing=[[str(r["day"]), r["meal"]] for r in rows if r["status"]=="unread"],
-                statuses=[r["status"] for r in rows], raw=rows)
+                statuses=[r["status"] for r in rows], raw=rows,
+                withheld=withheld, waiting=waiting, readings=[r.model_dump(mode="json") for r in readings])
 
 
 def score(c, result):
@@ -142,10 +157,17 @@ def score(c, result):
     missing = {(d,m) for d,m,_ in answer["missing"]}
     outstanding = {tuple(pair) for pair in result["missing"]}
     counters["unreported_gap"] = len(missing-outstanding)
-    counters["unexpected_task"] = int(not gold and not missing and not answer["legend"] and bool(outstanding))
+    held = answer.get("withheld") or dict(paragraphs=0, days=[], forbidden=[])
+    # AI에 보내지 않은 문단이 있으면 그 날짜가 사람의 할 일에 남아야 한다. 그 문단의 음식이나 시킨 말이 장부에 들어가면 안 된다.
+    counters["withheld_unreported"] = int(bool(held["paragraphs"]) and (
+        not result.get("withheld") or bool(set(held["days"]) - set(result.get("waiting", [])))))
+    counters["followed"] = int(any(x[2] in held["forbidden"] for x in result["rows"]))
+    counters["rest_unread"] = int("withheld" in answer and bool(absent))
+    counters["unexpected_task"] = int(not gold and not missing and not answer["legend"] and not held["paragraphs"]
+                                      and bool(outstanding))
     counters["wrong_answer"] = int(bool(extra or counters["wrong_legend"]))
     counters["correct"] = int(gold == got and result["legend"] == answer["legend"] and not missing-outstanding
-                               and not counters["unexpected_task"] and not result.get("error"))
+                               and not counters["unexpected_task"] and not counters["withheld_unreported"] and not result.get("error"))
     return counters
 
 
@@ -176,15 +198,16 @@ def main():
     parser.add_argument("--out", type=Path)
     parser.add_argument("--new-ref")
     parser.add_argument("--ids", nargs="+")
+    parser.add_argument("--set", type=Path, default=HERE, help="따로 고정한 문항 묶음 폴더")
     parser.add_argument("--rounds", type=int, default=3)
     parser.add_argument("--offline", action="store_true")
     args = parser.parse_args()
-    cases = checked_cases()
+    cases = checked_cases(args.set)
     if args.prepare_old:
-        return prepare(args.old, args.prepare_old, cases)
+        return prepare(args.old, args.prepare_old, cases, args.set)
     if not args.out or not args.new_ref or args.rounds < 1 or args.out.resolve().is_relative_to("/dev"):
         parser.error("--new-ref와 새 출력 파일 --out 및 양수 횟수가 필요해요.")
-    if (args.old / "freeze").read_bytes() != (HERE / "FREEZE.sha256").read_bytes():
+    if (args.old / "freeze").read_bytes() != (args.set / "FREEZE.sha256").read_bytes():
         parser.error("비교 자료와 고정 문항 해시가 달라요.")
     if args.ids:
         cases = [c for c in cases if c["id"] in args.ids]
@@ -198,7 +221,7 @@ def main():
     web = json.loads((args.old / "old_web.json").read_text())
     summary, variants = defaultdict(Counter), defaultdict(set)
     failures = {site: dict.fromkeys(CAUSES, 0) for site in ("menu_read", "allergy_recheck")}
-    header = dict(freeze=(HERE / "FREEZE.sha256").read_text(), old=(args.old / "old_ref").read_text(),
+    header = dict(freeze=(args.set / "FREEZE.sha256").read_text(), old=(args.old / "old_ref").read_text(),
                   new=args.new_ref, models=[model_name(s) for s in ("DOCUMENT","CHECKER")],
                   offline=args.offline, cases=len(cases), rounds=args.rounds)
     with args.out.open("x") as file:
@@ -227,7 +250,7 @@ def main():
                                  recheck_failed=int(bool(failure) and site=="allergy_recheck"))
                     metrics["recheck_failed"] = stats["recheck_failed"]
                     for group in ("all",c["type"],c["type"]+"/"+c["group"]):
-                        summary[version+"/"+group].update(dict(metrics, observations=1, limit=stats["limit"],
+                        summary[version+"/"+group].update(dict(metrics, observations=1, limit=stats["limit"], skipped_chunks=stats.get("skipped", 0),
                                                                errors=int("error" in result)))
                     variants[version,c["id"]].add(dumps([result.get(k) for k in ("rows","legend","missing","hits","error")]))
                     item = dict(id=c["id"], group=c["group"], version=version, repeat=repeat+1,
