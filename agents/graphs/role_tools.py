@@ -46,6 +46,7 @@ class SourceClassifier:
             instruction = f"""
 처리일은 {day_label(self.today)}, 글이 온 날은 {day_label(self.received)}이다. 상대 날짜는 글이 온 날 기준으로 읽는다. items의 문의·민원만 항목별로 필요한 조회를 최상위 care_sources 배열에 넣는다.
 형식은 {{"tool":"도구 이름","quote":"현재 항목의 질문 구절 그대로","args":{{...}}}}다.
+child_info가 null이 아닌 항목도 빠뜨리지 않는다. 서버는 어느 날의 기록을 물었는지 모르므로 도구와 날짜를 여기서 정해 준다.
 원 자료와 법적 근거는 구별하고 둘 다 물으면 함께 찾는다. 문서 검색어는 앞 대화에서 이어진 대상과 해당 항목이 묻는 용건으로 만든다. 인사와 배경 설명은 제외한다. 허용 도구는 다음과 같다.
 {documents_spec(allowed_doc_types(self.kind))}
 {law_spec()}"""
