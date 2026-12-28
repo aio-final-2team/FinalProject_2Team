@@ -36,8 +36,8 @@ def open_day(monkeypatch):
 
     def ask(site, system, data, about, **kwargs):
         assert not db.holding() and site == "음식 확인"
-        assert set(data) == {"pairs"} and "알레르기" not in str(data)
-        return {"answers": [name in ("달걀말이", "복숭아", "해물파전") for _, name, _ in data["pairs"]]}
+        assert set(data) <= {"pairs", "same_letters"} and "알레르기" not in str(data)
+        return {"answers": [name in ("달걀말이", "복숭아", "해물파전") for _, name, *_ in data["pairs"]]}
 
     monkeypatch.setattr(menu_allergy, "ask", ask)
     monkeypatch.setattr(menu_allergy, "settings", replace(config.settings, daily_note_writer="graph"))

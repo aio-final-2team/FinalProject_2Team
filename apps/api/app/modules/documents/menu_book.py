@@ -52,6 +52,14 @@ def _resolve(dish, legend, guides):
     return dict(dish, names=names, uncertain=uncertain)
 
 
+def listed(row, guides=()):
+    """그 끼니에 쓰는 번호 풀이에 이름이 오른 식품. 여기 없는 식품은 번호가 안 붙어도 안 들었다는 뜻이 아니다."""
+    numbers = {key for source in (row, *guides) for key in source["legend"]}
+    if numbers:
+        return set(_resolve(dict(numbers=numbers), row["legend"], guides)["names"].values()) - {None}
+    return set() if row["evidence"].get("legend_unread") else set(DEFAULT_NAMES.values())
+
+
 def _differ(rows, guides=()):
     """한 끼에 겹친 줄들이 서로 다른 식단이거나 못 읽은 줄이 섞였는지. 번호를 적은 모양(②·(2))은 달라도 같아요."""
     if any(r["status"] not in USABLE or not r["dishes"] for r in rows):
@@ -98,7 +106,7 @@ def select_day(rows, day):
             missing.append(meal)
             continue
         dishes = [_resolve(d, first["legend"], guides) for d in first["dishes"]]
-        result.append(dict(meal=meal, dishes=dishes, status=first["status"],
+        result.append(dict(meal=meal, dishes=dishes, listed=listed(first, guides), status=first["status"],
                            document_id=first["document_id"], title=first["title"]))
     if "점심" not in groups:
         missing.append("점심")
