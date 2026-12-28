@@ -119,7 +119,11 @@ class Watched:
         except Exception as error:
             self.fail("allergy_read", [items, foods], error)
             raise
-        self.reads.append(dict(items=items, foods=foods, picked=sorted([i, *food] for i, food in found)))
+        missing = [food for food in foods if food not in found]
+        if missing:
+            self.fail("allergy_read", [items, missing], ValueError("빠뜨린 음식"))
+        self.reads.append(dict(items=items, foods=foods, missing=missing,
+                               picked=sorted([i, *food] for food, picks in found.items() for i in picks)))
         return found
 
     def linked(self, items):

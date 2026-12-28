@@ -72,7 +72,7 @@ def small(out):
     ok &= links(rows)
     table(["문항", "회", "물은 음식", "첫째 읽기", "둘째 읽기"], [
         [o["id"], o["repeat"], ", ".join(o["output"]["asked"]),
-         *(["; ".join(f"{i}→{n}({m})" for i, n, m in r["picked"]) or "없음" for r in o["output"]["reads"]] + ["실패", "실패"])[:2]] for o in new])
+         *(["; ".join([f"{i}→{n}({m})" for i, n, m in r["picked"]] + [f"못 읽음 {n}" for n, _ in r["missing"]]) or "없음" for r in o["output"]["reads"]] + ["실패", "실패"])[:2]] for o in new])
     return ok
 
 
@@ -109,9 +109,26 @@ def answers(rows):
     return seen
 
 
+def must(rows):
+    """r6/PASS_b.md 1번. 이름에 재료가 보이는데 번호가 없는 48쌍은 나오는 주마다 물어야 한다."""
+    pairs, rounds = json.loads((HERE / "r6/eye_must.json").read_text())["must_ask"], sorted({w["repeat"] for w in rows})
+    seen = {(w["id"], w["repeat"], *key): value for w in rows for *key, value in w["names"]}
+    cells = {(p["item"], p["dish"], p["marks"]): [[seen.get((week, r, p["item"], p["dish"], p["marks"])) for week in p["weeks"]]
+                                                  for r in rounds] for p in pairs}
+    done = sum(all(v is True for week in v3 for v in week) for v3 in cells.values())
+    ok = say(done == len(pairs) and rounds, f"꼭 물어야 할 {len(pairs)}쌍 가운데 {done}쌍을 {len(rounds)}회 모두, 나오는 주마다 물음")
+    table(["", "품목", "음식", "적힌 번호의 이름", *(f"{r}회 물음/나온 주" for r in rounds)], [
+        ["" if all(v is True for week in v3 for v in week) else "**빠짐**", *key,
+         *(f"{sum(v is True for v in week)}/{len(week)}" + (f" (못 읽음 {week.count(None)})" if None in week else "") for week in v3)]
+        for key, v3 in sorted(cells.items(), key=lambda c: (all(v is True for week in c[1] for v in week), c[0]))])
+    return ok
+
+
 def eye(out):
     print("# 실제 식단 이름 읽기 (공개 94주 × 7품목)\n")
+    good = must(lines(out, "week"))
     ok, rows, _ = weeks(out)
+    ok &= good
     seen, rounds = answers(rows), sorted({w["repeat"] for w in rows})
     split = {k: v for k, v in seen.items() if 0 < sum(c[0] for c in v.values()) < sum(c[1] for c in v.values())}
     every = {k for k, v in seen.items() if all(c[0] == c[1] for c in v.values())}
@@ -141,6 +158,10 @@ def big(out):
     before += [o for o in json.loads((HERE / "run5_out/r5_old.json").read_text())["observations"] if o["version"] == "old"]
     ids, rounds = {o["id"] for o in new}, len({o["repeat"] for o in new})
     print(f"# 6차 큰 재기 · 새 판 {len(ids)}문항 × {rounds}회 = {len(new)}번, 옛 판 {len({o['id'] for o in before})}문항 {len(before)}번\n")
+    print("## 실제 식단 94주\n")
+    must_ok = must(lines(out, "week"))
+    seen, _, counts = weeks(out)
+    print("\n## 201문항\n")
     ok = say(ids == {o["id"] for o in before} and len(new) == len(ids) * rounds, "빠진 문항·회차 없음")
     ok &= questions(new)
     wrong, old = (sum(o["metrics"].get("wrong_alert", 0) for o in x) for x in (new, before))
@@ -148,8 +169,7 @@ def big(out):
     ok &= say(wrong/rounds <= old/3 and not never, f"4 잘못 알림 한 회 평균 새 {wrong/rounds:.2f} · 옛 {old/3:.2f}", never or "",
               sorted({(o["id"], *o["output"]["marked"]) for o in new if o["metrics"].get("wrong_alert")}) or "")
     ok &= links([o["output"].get("linked", {}) for o in new] + [r["linked"] for r in lines(out, "links")])
-    seen, _, counts = weeks(out)
-    ok &= seen
+    ok &= seen and must_ok
     table(["품목", "번호 있는 끼니에서 물은 음식", "물은 주·회"], [[i, n, c] for (i, n), c in sorted(counts.items())])
     groups = defaultdict(Counter)
     for version, rows in (("새", new), ("옛", before)):
