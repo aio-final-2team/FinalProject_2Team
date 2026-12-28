@@ -1,4 +1,6 @@
-"""[TEST] AI가 한 항목만 낸 문의에서도 분명한 상담 부탁을 배정한다."""
+"""[TEST] AI가 문의에서 나눈 상담 부탁은 긴급한 글에서도 담임에게 한 건 남고, AI가 나누지 않은 글은 코드가 쪼개지 않는다."""
+
+import pytest
 
 from app.modules.cards import commands as cards
 from app.modules.orchestration import entry
@@ -7,19 +9,21 @@ from tests.integration.db.test_a_intake import dispatches
 from tests.integration.db.test_a_reply import ORG, run_all, start
 
 
-BODY = "어제 친구가 밀어서 무릎을 다쳤는데 연락이 없어서 속상했어요. 상담도 하고 싶어요"
+HURT, ASK = "어제 친구가 밀어서 무릎을 다쳤는데 연락이 없어서 속상했어요.", "상담도 하고 싶어요"
+BODY = f"{HURT} {ASK}"
 
 
-class OneInquiryItem:
+class UrgentWithConsultation:
     def json(self, system, user):
         return {"topic_key": "peer_conflict", "urgency": "urgent", "risk_level": "urgent",
                 "risk_category": "child_safety", "intent": "ask", "items": [
-                    {"work_type": "inquiry", "quote": BODY, "urgency": "urgent",
+                    {"work_type": "inquiry", "quote": HURT, "urgency": "urgent",
                      "risk_level": "urgent", "risk_category": "child_safety"},
+                    {"work_type": "consultation", "quote": ASK},
                 ]}
 
 
-def test_one_ai_item_keeps_urgent_report_and_restores_teacher_consultation(seeded_db, monkeypatch):
+def test_urgent_report_and_teacher_consultation_both_remain(seeded_db, monkeypatch):
     monkeypatch.setattr(entry, "run_worker", lambda ports, event, items, *_args: [
         RoleResult(item, needs_info=("상담 요청을 확인해 주세요.",)) for item, _, _ in items
     ])
@@ -27,7 +31,7 @@ def test_one_ai_item_keeps_urgent_report_and_restores_teacher_consultation(seede
         rid = start(conn, body=BODY)
         root_id = next(row["id"] for row in dispatches(conn, rid) if row["seq"] is None)
 
-    run_all(seeded_db, rid, OneInquiryItem())
+    run_all(seeded_db, rid, UrgentWithConsultation())
 
     with seeded_db.connect() as conn:
         rows = sorted((row for row in dispatches(conn, rid) if row["seq"] is not None), key=lambda row: row["seq"])
@@ -46,13 +50,18 @@ def test_one_ai_item_keeps_urgent_report_and_restores_teacher_consultation(seede
         assert sum(review["kind"] == "needs_info" for row in rows for review in cards.reviews(conn, ORG, row["id"])) == 1
 
 
-def test_ordinary_inquiry_with_consultation_also_creates_one_teacher_task(seeded_db, monkeypatch):
-    body = "다음 주 일정이 궁금해요. 상담도 하고 싶어요"
+@pytest.mark.parametrize("parts", [
+    [("inquiry", "다음 주 일정이 궁금해요."), ("consultation", "상담도 하고 싶어요")],
+    [("inquiry", "준비물 알려 주세요."), ("inquiry", "언어 상담 센터 추천 부탁드려요")],
+    [("inquiry", "낮잠 시간이 궁금해요."), ("inquiry", "직접 만든 이야기책을 아이들에게 읽어 주고 싶어요")],
+])
+def test_only_the_consultation_the_ai_found_becomes_a_teacher_task(seeded_db, monkeypatch, parts):
+    body, jobs = " ".join(quote for _, quote in parts), [job for job, _ in parts]
 
-    class OrdinaryOneItem:
+    class Items:
         def json(self, system, user):
             return {"topic_key": "other", "urgency": "normal", "intent": "ask", "items": [
-                {"work_type": "inquiry", "quote": body},
+                {"work_type": job, "quote": quote} for job, quote in parts
             ]}
 
     def worker(ports, event, items, *_args):
@@ -63,10 +72,10 @@ def test_ordinary_inquiry_with_consultation_also_creates_one_teacher_task(seeded
     with seeded_db.begin() as conn:
         rid = start(conn, body=body)
 
-    run_all(seeded_db, rid, OrdinaryOneItem())
+    run_all(seeded_db, rid, Items())
 
     with seeded_db.connect() as conn:
         rows = sorted((row for row in dispatches(conn, rid) if row["seq"] is not None), key=lambda row: row["seq"])
-        assert [row["work_type"] for row in rows] == ["inquiry", "consultation"]
-        consult = next(row for row in rows if row["work_type"] == "consultation")
-        assert sum(review["kind"] == "needs_info" for review in cards.reviews(conn, ORG, consult["id"])) == 1
+        assert [row["work_type"] for row in rows] == jobs
+        asked = [review for row in rows if row["work_type"] == "consultation" for review in cards.reviews(conn, ORG, row["id"])]
+        assert [review["kind"] for review in asked] == ["needs_info"] * jobs.count("consultation")
