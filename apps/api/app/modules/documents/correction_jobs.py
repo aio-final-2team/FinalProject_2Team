@@ -63,7 +63,7 @@ def run(row, claim, *, handoff=False):
     notice = check["conflicts"][0].get("notice") if check else None
     if data and not notice:  # 모델을 기다리는 동안 DB 연결을 놓는다
         if handoff:
-            notice = f"'{data['name']}' 안내를 바로잡아요. {data['before']}이 아니라 {data['after']}이에요."
+            notice = reply_service.correction_fallback(**data)
         else:
             notice = reply_service.correction_text(**data)
     with transaction() as conn:

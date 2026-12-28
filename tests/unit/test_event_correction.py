@@ -13,7 +13,7 @@ from app.modules.documents import correction_jobs as jobs, reply_service as repl
 
 NAME, BEFORE, AFTER = "재롱잔치", "12월 17일(목)", "12월 18일(금)"
 GOOD = f"{NAME}는 {BEFORE}이 아니라 {AFTER}로 바로잡아요."
-FALLBACK = f"'{NAME}' 안내를 바로잡아요. {BEFORE}이 아니라 {AFTER}이에요."
+FALLBACK = f"'{NAME}' 안내를 바로잡아요. 앞서 안내한 내용: {BEFORE} / 맞는 내용: {AFTER}"
 
 
 class Model:
@@ -30,6 +30,10 @@ class Model:
 
 def write(writer, checker, **kwargs):
     return reply.correction_text(NAME, BEFORE, AFTER, writer=writer, checker=checker, **kwargs)
+
+
+def test_correction_fallback_needs_no_particles():
+    assert reply.correction_fallback("하원 시각", "오후 3시", "오후 4시") == "'하원 시각' 안내를 바로잡아요. 앞서 안내한 내용: 오후 3시 / 맞는 내용: 오후 4시"
 
 
 def test_true_checker_accepts_and_receives_exact_values():

@@ -278,11 +278,15 @@ def _verify(conn, scope, job, evidence):
     return verified
 
 
+def correction_fallback(name, before, after):
+    return f"'{name}' 안내를 바로잡아요. 앞서 안내한 내용: {before} / 맞는 내용: {after}"
+
+
 def correction_text(name, before, after, *, writer=None, checker=None, stats=None):
     """확정한 값만 쓰고 뜻은 답 검사 자리에서 확인한다. DB 밖에서 부른다."""
     prompt = (writing.PROMPTS / "correction.md").read_text(encoding="utf-8")
     data = dict(name=name, before=before, after=after)
-    fallback = f"'{name}' 안내를 바로잡아요. {before}이 아니라 {after}이에요."
+    fallback = correction_fallback(name, before, after)
     stats = stats if stats is not None else {}
     stats.setdefault("failures", [])
 
