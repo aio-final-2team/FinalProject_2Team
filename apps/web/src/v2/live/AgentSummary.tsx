@@ -80,7 +80,7 @@ export function AgentSummary() {
   const [notes, cards, photos, cal, judge] = qs;
   const review = useReviewList();
   const answered = useAiAnswered(true);
-  const reviews = review.data?.filter((r) => r.allowed_actions.length) ?? [];
+  const reviews = review.data?.filter((r) => r.allowed_actions.length && r.target.source_kind !== "daily_note_revision") ?? [];
   const wait = (p: string) => reviews.filter((r) => placeOf(r) === p).length;
   const held = new Set(reviews.map((r) => r.target.card_id)); /* AI가 확인을 부탁한 글은 '정해 주세요'에서만 센다 */
   /* 긴급인지 정하는 일은 문의·민원만(서버 RECLASSIFY_TYPES). 판단 필요 상담은 일정 줄의 확인으로 세고, 원장님께 올린 글은 원장님이 정한다 */
@@ -90,7 +90,7 @@ export function AgentSummary() {
     { key: "judge", tab: "ask", place: "긴급 확인", n: judges, to: "/teacher/inbox", line: "긴급인지 정해 주실 글이 있어요" },
     { key: "care", tab: "ask", place: "케어", n: wait("care"), to: "/teacher/care", line: "확인할 하원·투약 요청이 있어요" },
     { key: "reply", tab: "ask", place: "답장", n: wait("reply"), to: "/teacher/checks", line: "판단할 답장이 있어요" },
-    { key: "note", tab: "ask", place: "알림장", n: Math.max(note?.check ?? 0, wait("note")), to: note?.check ? "/teacher/notes/check" : "/teacher/checks", line: note?.sent && !note.left ? "보낸 알림장 정정 후보를 확인해 주세요" : "확인할 알림장이 있어요" },
+    { key: "note", tab: "ask", place: "알림장", n: Math.max(note?.check ?? 0, wait("note")), to: note?.check ? "/teacher/notes/check" : "/teacher/checks", line: "확인할 알림장이 있어요" },
     { key: "photo", tab: "ask", place: "사진", n: Math.max(faces, wait("photo")), to: faces ? "/teacher/photos/faces" : "/teacher/checks", line: "이름 확인할 얼굴이 있어요" },
     { key: "consult", tab: "ask", place: "상담", n: wait("cal"), to: "/teacher/checks", line: "판단할 상담 시간이 있어요" },
     { key: "cal", tab: "ask", place: "일정", n: clash, to: "/teacher/calendar", line: "날짜 확인할 일정이 있어요" },

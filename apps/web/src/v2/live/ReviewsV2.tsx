@@ -20,7 +20,8 @@ export default function ReviewsV2() {
   const [done, setDone] = useState<string>();
   const [last, setLast] = useState<string>();
   const [consult, setConsult] = useState<string>(); // 방금 확인한 상담. 시간 확정은 그 글에서 이어서 한다
-  const rows = [...(list.data ?? [])].sort((a, b) => Number(!!b.allowed_actions.length) - Number(!!a.allowed_actions.length));
+  const rows = (list.data ?? []).filter((r) => r.target.source_kind !== "daily_note_revision")
+    .sort((a, b) => Number(!!b.allowed_actions.length) - Number(!!a.allowed_actions.length));
 
   /* 보류가 남은 검토는 확인을 남겨도 목록에서 빠지지 않는다(서버 규칙). 눌리지 않은 것처럼 보이지 않게 알린다 */
   const stays = rows.some((r) => r.id === last);

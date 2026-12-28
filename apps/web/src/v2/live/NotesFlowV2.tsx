@@ -528,7 +528,7 @@ function SendAsk({ notes, busy, onClose, onSend }: { notes: TodayNote[]; busy: b
   return (
     <Sheet label="알림장 보내기 확인" onClose={onClose}>
       <p className="hl dp num" style={{ fontSize: 19, lineHeight: "26px" }}>확인한 아이 {count}명의 알림장을 반 전체에 보낼까요?</p>
-      <p className="fn">보낸 알림장은 거둘 수 없어요. 고칠 내용이 있으면 보낸 뒤에 정정할 수 있어요.</p>
+      <p className="fn">모든 아이의 내용을 확인해 주세요. 발송한 알림장은 거둘 수 없어요.</p>
       <div className="row" style={{ gap: 8 }}><button type="button" className="btn gray" style={{ height: 52, flex: 1 }} disabled={busy} onClick={onClose}>취소</button><button type="button" className="b1" style={{ flex: 2 }} disabled={busy} onClick={onSend}>{busy ? "보내는 중" : "보내기"}</button></div>
     </Sheet>
   );
