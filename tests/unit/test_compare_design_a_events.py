@@ -18,7 +18,7 @@ PACKAGE = Path(events.__file__).parent
 SEED = env.DEFAULT_FOLDER.with_name("2026-12-16-150")
 IDENTITY = {"organizations", "classrooms", "users", "classroom_staff", "children", "child_guardians", "user_consents"}
 SAME = """face_gallery growth_videos daily_records daily_notes daily_note_inputs rooms saved_answers saved_answer_sources
-          documents document_chunks document_classrooms memories memory_rules cards card_evidence approvals""".split()
+          documents menu_book document_chunks document_classrooms memories memory_rules cards card_evidence approvals""".split()
 COPIES = dict({name: name for name in SAME}, photos="class_photos", photo_faces="class_photo_faces",
               staff_busy="staff_busy_blocks", consult_slots="consultation_slots", consult_bookings="consultation_bookings",
               consult_notes="consultation_notes", meetups="class_meetups", meetup_slots="class_meetup_slots",

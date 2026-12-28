@@ -149,6 +149,8 @@ def listing(user, first, last, child, room):
 
 
 def overview(conn, org, today=None):
+    from app.modules.documents.menu_questions import waiting
+
     today = today or datetime.now(KST).date()
     # 이미 지난 날의 빈칸은 할 일로 남기지 않는다. 날짜를 하나도 모르면 사람이 볼 때까지 남긴다.
     tasks = dict(conn.execute(text("""
@@ -171,4 +173,8 @@ def overview(conn, org, today=None):
                 if school_day(day, closed) and select_day(rows, day)[1]:
                     missing.add(day)
     documents = [dict(id=key, title=title) for key, title in sorted(tasks.items(), key=lambda t: (t[1], str(t[0])))]
-    return {"documents": documents[:50], "missing": sorted(missing)}
+    asks = waiting(conn, org)
+    titles = conn.execute(text("SELECT id,coalesce(display_title,title) FROM documents WHERE id=ANY(CAST(:ids AS uuid[]))"),
+                          dict(ids=[str(key) for key in asks])).all()
+    return {"documents": documents[:50], "missing": sorted(missing),
+            "questions": [dict(id=key, title=title, count=asks[key]) for key, title in sorted(titles, key=lambda t: (t[1], str(t[0])))]}

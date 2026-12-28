@@ -92,8 +92,9 @@ CREATE TABLE design_a.document_classrooms (LIKE public.document_classrooms INCLU
     PRIMARY KEY (document_id,classroom_id));
 CREATE TABLE design_a.memories (LIKE public.memories INCLUDING DEFAULTS, PRIMARY KEY (id));
 CREATE TABLE design_a.memory_rules (LIKE public.memory_rules INCLUDING DEFAULTS, PRIMARY KEY (id));
+CREATE TABLE design_a.menu_book (LIKE public.menu_book INCLUDING DEFAULTS, PRIMARY KEY (id));
 INSERT INTO design_a.documents SELECT * FROM public.documents;
-CREATE TABLE design_a.menu_book AS SELECT * FROM public.menu_book;
+INSERT INTO design_a.menu_book SELECT * FROM public.menu_book;
 INSERT INTO design_a.document_chunks SELECT * FROM public.document_chunks;
 INSERT INTO design_a.document_classrooms SELECT * FROM public.document_classrooms;
 INSERT INTO design_a.memories SELECT * FROM public.memories;

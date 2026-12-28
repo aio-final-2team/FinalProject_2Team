@@ -13,7 +13,7 @@ from app.api.schemas.auth import ChildList
 from app.api.schemas.views import (NotificationList, NotificationResponse, DraftResponse, NoteList, NoteResponse,
                                   SendResponse, DocumentResponse, DocumentDetailResponse, DocumentList,
                                   MemoryKind, MemoryList, RegenerateResponse, MemoryConfirmation, SavedAnswerResponse,
-                                  MealDays, MenuConfirmation, MenuReviewResponse)
+                                  MealDays, MenuAnswers, MenuConfirmation, MenuReviewResponse)
 from app.api.schemas.base import NulFreeString
 from app.api.schemas.common import errors
 from app.core.auth import CurrentUser, current_user as note_user, require_roles as note_roles
@@ -263,3 +263,10 @@ def meals(date_from: Date = Query(alias="from"), date_to: Date = Query(alias="to
 def confirm_menu(document_id: UUID, body: MenuConfirmation,
                  user: CurrentUser = Depends(require_roles("teacher", "director"))):
     return {"menu_review": backend.documents.confirm_menu(user, document_id, body)}
+
+
+@router.put("/documents/{document_id}/menu/allergies", response_model=MenuReviewResponse,
+            responses=errors(401, 403, 404, 409, 422), summary="식단 번호로 가릴 수 없는 알레르기 물음에 답하기")
+def answer_menu(document_id: UUID, body: MenuAnswers,
+                user: CurrentUser = Depends(require_roles("teacher", "director"))):
+    return {"menu_review": backend.documents.answer_menu(user, document_id, body)}

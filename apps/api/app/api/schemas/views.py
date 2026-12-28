@@ -329,9 +329,14 @@ class MenuTask(BaseModel):
     title: str
 
 
+class MenuQuestionTask(MenuTask):
+    count: int
+
+
 class MenuTasks(BaseModel):
     documents: list[MenuTask]
     missing: list[date]
+    questions: list[MenuQuestionTask] = []
 
 
 class DocumentTask(BaseModel):
@@ -545,11 +550,29 @@ class MenuRow(BaseModel):
     confirmed_at: datetime | None
 
 
+class AskedFood(BaseModel):
+    day: str = Field(min_length=1, max_length=10)
+    meal: str = Field(min_length=1, max_length=10)
+    name: str = Field(min_length=1, max_length=100)
+    answer: Literal["yes", "no", "unknown"]
+
+
+class AskedFoodView(AskedFood):
+    answer: Literal["yes", "no", "unknown"] | None
+
+
+class MenuQuestion(BaseModel):
+    item: str
+    suggested: list[str]
+    foods: list[AskedFoodView]
+
+
 class MenuReview(BaseModel):
     state: Literal["reading", "empty", "ready"]
     rows: list[MenuRow]
     editable: bool
     alternatives: list[MenuAlternative] = []
+    questions: list[MenuQuestion] | None = []
 
 
 class MenuReviewResponse(BaseModel):
@@ -663,6 +686,15 @@ class MenuCorrection(BaseModel):
     when: str = Field(min_length=1, max_length=100)
     label: str = Field(min_length=1, max_length=100)
     foods: list[tuple[str, str]] = Field(min_length=1, max_length=40)
+
+
+class MenuAnswer(BaseModel):
+    item: str = Field(min_length=1, max_length=100)
+    foods: list[AskedFood] = Field(min_length=1, max_length=2000)
+
+
+class MenuAnswers(BaseModel):
+    answers: list[MenuAnswer] = Field(min_length=1, max_length=200)
 
 
 class MenuConfirmation(BaseModel):

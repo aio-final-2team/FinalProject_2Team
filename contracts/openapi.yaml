@@ -4295,6 +4295,65 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Unprocessable Entity
+  /api/v1/documents/{document_id}/menu/allergies:
+    put:
+      tags:
+      - 알림장·자료
+      summary: 식단 번호로 가릴 수 없는 알레르기 물음에 답하기
+      operationId: answer_menu_api_v1_documents__document_id__menu_allergies_put
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: document_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Document Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MenuAnswers'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MenuReviewResponse'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
   /api/v1/documents/{document_id}/audience:
     get:
       tags:
@@ -8982,6 +9041,70 @@ components:
       - size
       - items
       title: Album
+    AskedFood:
+      properties:
+        day:
+          type: string
+          maxLength: 10
+          minLength: 1
+          title: Day
+        meal:
+          type: string
+          maxLength: 10
+          minLength: 1
+          title: Meal
+        name:
+          type: string
+          maxLength: 100
+          minLength: 1
+          title: Name
+        answer:
+          type: string
+          enum:
+          - 'yes'
+          - 'no'
+          - unknown
+          title: Answer
+      type: object
+      required:
+      - day
+      - meal
+      - name
+      - answer
+      title: AskedFood
+    AskedFoodView:
+      properties:
+        day:
+          type: string
+          maxLength: 10
+          minLength: 1
+          title: Day
+        meal:
+          type: string
+          maxLength: 10
+          minLength: 1
+          title: Meal
+        name:
+          type: string
+          maxLength: 100
+          minLength: 1
+          title: Name
+        answer:
+          anyOf:
+          - type: string
+            enum:
+            - 'yes'
+            - 'no'
+            - unknown
+          - type: 'null'
+          title: Answer
+      type: object
+      required:
+      - day
+      - meal
+      - name
+      - answer
+      title: AskedFoodView
     AssignmentResult:
       properties:
         child_id:
@@ -13577,6 +13700,38 @@ components:
       - legend
       - title
       title: MenuAlternative
+    MenuAnswer:
+      properties:
+        item:
+          type: string
+          maxLength: 100
+          minLength: 1
+          title: Item
+        foods:
+          items:
+            $ref: '#/components/schemas/AskedFood'
+          type: array
+          maxItems: 2000
+          minItems: 1
+          title: Foods
+      type: object
+      required:
+      - item
+      - foods
+      title: MenuAnswer
+    MenuAnswers:
+      properties:
+        answers:
+          items:
+            $ref: '#/components/schemas/MenuAnswer'
+          type: array
+          maxItems: 200
+          minItems: 1
+          title: Answers
+      type: object
+      required:
+      - answers
+      title: MenuAnswers
     MenuConfirmation:
       properties:
         version:
@@ -13672,6 +13827,45 @@ components:
       - label
       - foods
       title: MenuCorrection
+    MenuQuestion:
+      properties:
+        item:
+          type: string
+          title: Item
+        suggested:
+          items:
+            type: string
+          type: array
+          title: Suggested
+        foods:
+          items:
+            $ref: '#/components/schemas/AskedFoodView'
+          type: array
+          title: Foods
+      type: object
+      required:
+      - item
+      - suggested
+      - foods
+      title: MenuQuestion
+    MenuQuestionTask:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        title:
+          type: string
+          title: Title
+        count:
+          type: integer
+          title: Count
+      type: object
+      required:
+      - id
+      - title
+      - count
+      title: MenuQuestionTask
     MenuReview:
       properties:
         state:
@@ -13694,6 +13888,14 @@ components:
             $ref: '#/components/schemas/MenuAlternative'
           type: array
           title: Alternatives
+          default: []
+        questions:
+          anyOf:
+          - items:
+              $ref: '#/components/schemas/MenuQuestion'
+            type: array
+          - type: 'null'
+          title: Questions
           default: []
       type: object
       required:
@@ -13802,6 +14004,12 @@ components:
             format: date
           type: array
           title: Missing
+        questions:
+          items:
+            $ref: '#/components/schemas/MenuQuestionTask'
+          type: array
+          title: Questions
+          default: []
       type: object
       required:
       - documents

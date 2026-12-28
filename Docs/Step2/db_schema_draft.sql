@@ -1568,3 +1568,26 @@ CREATE TABLE menu_book (
     UNIQUE NULLS NOT DISTINCT (org_id,document_id,day,meal)
 );
 CREATE INDEX menu_book_day ON menu_book(org_id,day);
+
+-- 알레르기 품목이나 풀이에 적힌 이름을 19가지 식품에 이어 둔 것(0074). 뜻은 어느 원에서나 같아서 원을 적지 않아요.
+CREATE TABLE menu_item_links (
+    item text PRIMARY KEY,
+    names jsonb NOT NULL CHECK (jsonb_typeof(names)='array'),
+    beyond boolean NOT NULL,
+    words jsonb NOT NULL CHECK (jsonb_typeof(words)='array')
+);
+
+-- 번호로 알 수 없는 음식을 식단 올린 사람에게 물은 추천과 답(0074).
+CREATE TABLE menu_answers (
+    org_id uuid NOT NULL,
+    document_id uuid NOT NULL,
+    item text NOT NULL,
+    suggested jsonb NOT NULL DEFAULT '[]' CHECK (jsonb_typeof(suggested)='array'),
+    foods jsonb NOT NULL DEFAULT '{}' CHECK (jsonb_typeof(foods)='object'),
+    answered_by uuid,
+    answered_at timestamptz,
+    CHECK ((answered_by IS NULL) = (answered_at IS NULL)),
+    PRIMARY KEY (org_id,document_id,item),
+    FOREIGN KEY (document_id,org_id) REFERENCES documents(id,org_id) ON DELETE CASCADE,
+    FOREIGN KEY (answered_by,org_id) REFERENCES users(id,org_id)
+);
