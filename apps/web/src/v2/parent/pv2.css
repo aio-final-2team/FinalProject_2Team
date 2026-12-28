@@ -939,7 +939,9 @@ html.pv2-on [data-theme-toggle]{display:none}
   .pv2.home-wide .body.home-grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);grid-auto-flow:row dense;column-gap:24px;row-gap:22px;align-items:start}
   .pv2.home-wide .home-grid>*{grid-column:1/-1;margin:0}
   .pv2.home-wide .home-grid>.h-note,.pv2.home-wide .home-grid>.h-care{grid-column:1}
-  .pv2.home-wide .home-grid>.h-req,.pv2.home-wide .home-grid>.h-cal{grid-column:2}
+  .pv2.home-wide .home-grid>.h-req{grid-column:2}
+  /* 오른쪽에 놓을 문의·상담이 없으면 왼쪽 칸을 넓게 */
+  .pv2.home-wide .home-grid:not(:has(>.h-req))>.h-note,.pv2.home-wide .home-grid:not(:has(>.h-req))>.h-care{grid-column:1/-1}
 }
 @media (min-width:1024px){.pv2.home-wide .home-grid .sec{margin-top:0}.pv2.home-wide .home-grid>.grp{gap:10px}}
 /* 12/23 피드 사진 넘기기: 좌우 버튼(웹은 올리면 보이고 휴대폰은 늘), 점 눌러 이동, 누르면 크게 */

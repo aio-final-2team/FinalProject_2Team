@@ -13,7 +13,7 @@ import { Buddy, MainLogo } from "@/components/Brand";
 import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
 import { dateLabel, nameI, noMd, type DailyNote } from "@/domain/notes";
 import { Ic } from "./ParentV2Layout";
-import { HomeSchedule, TodayTodo } from "./Todo";
+import { TodayTodo } from "./Todo";
 import { hm, noteItem, useBus, useChild, useTodayBooking, useTodayRequests } from "./data";
 import { BState } from "./BState";
 import { KidPick } from "./KidPick";
@@ -86,7 +86,6 @@ export default function HomeV2() {
 
             {/* 12/23 성주: 웹 홈은 오른쪽 칸 없이 홈 내용을 가로로 펼친다(분할은 요청 탭만) */}
             <TodayTodo className="home-todo" />
-            <HomeSchedule />
 
             {/* 통학버스는 운행 중일 때만(12/22 성주). 운행 전에는 칸을 띄우지 않는다 */}
             {SHOW_OPTIONAL_FEATURES && busOn && <BusCard b={busOn} />}
