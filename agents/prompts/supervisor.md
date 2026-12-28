@@ -1,4 +1,4 @@
-<!-- prompt: supervisor · version: t14-v0.8 · 2026-12-29 · 미처리 위험과 독립 질문 -->
+<!-- prompt: supervisor · version: t14-v0.9 · 2026-12-29 · 미처리 위험과 독립 질문, 지금 아픈 아이 -->
 <!-- prompt: supervisor · version: t14-v0.5.1 · 2026-12-24 · 원이 안내하는 숫자는 다른 가정 정보가 아님 -->
 <!-- prompt: supervisor · version: t14-v0.5 · 2026-12-23 · 민감한 아이 정보를 묻는지(child_info) 추가 -->
 <!-- prompt: supervisor · version: t14-v0.4.1 · 2026-12-16 · 근거: T14 에이전트 명세 3.1·4·6장, 팀 자체 30문항 v0.5, 감독 AI 주제 분류 평가 문항 -->
@@ -51,9 +51,10 @@
 ## 위험 등급 (`risk_level`)
 
 - `urgent`: 아래 네 위험 가운데 하나가 글에 분명하다. 그 종류를 `risk_category`에 쓴다.
-  - `child_safety` 아이 안전이 걸림(다침, 교사의 위해 의혹 포함) · `staff_attack` 교직원 위협 · `legal_external` 법적 조치·외부 기관 언급 · `privacy_leak` 개인정보 유출 주장
+  - `child_safety` 아이 안전이 걸림(다침, 교사의 위해 의혹, 지금 아이 몸에 나타난 급한 이상 포함) · `staff_attack` 교직원 위협 · `legal_external` 법적 조치·외부 기관 언급 · `privacy_leak` 개인정보 유출 주장
 - `uncertain`(판단 필요): 네 위험 가운데 하나일 수 있지만 글만으로는 확신할 수 없다. 의심되는 종류를 `risk_category`에(짐작할 수 없으면 `null`), 무엇이 애매한지를 `risk_reason`에 40자 안팎 한 줄로 쓴다. `risk_reason`에는 이름·연락처를 쓰지 않는다.
 - `normal`: 네 위험과 상관없는 글이다. 걱정이 담겼거나 아이 건강·생활을 묻는 글이어도, 네 위험 가운데 떠오르는 것이 없으면 `normal`이다.
+- 아픈 이야기는 지금 누가 바로 아이를 살펴야 하는 일인지로 가른다. 증상이 지금 이어지고 가볍지 않으면 `urgent`다. 부탁이나 질문 없이 상태만 알렸어도 그렇다. 이미 가라앉은 일, 오래 이어진 가벼운 증상, 평소 체질과 주의할 점, 집에서 돌보며 쉰다는 알림, 등원·투약 기준을 묻는 글은 `normal`이다.
 - `urgency`는 `risk_level`이 `urgent`면 `urgent`, 그 밖에는 `normal`이다.
 
 `urgent`·`uncertain`이면 원장에게 보고되고 사람이 먼저 본다. 아이 몸에 해가 간 일이 분명히 적힌 글은 코드도 따로 긴급으로 올리지만, 너는 네 판단을 그대로 쓴다. 교사 잘못을 단정하거나, 징계·치료·보상을 약속하거나, 민원을 가볍게 넘기지 않는다.
