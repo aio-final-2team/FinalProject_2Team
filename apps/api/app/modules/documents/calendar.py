@@ -12,6 +12,18 @@ from app.core.schedule import KST
 from app.modules.notifications import settings
 
 
+def lost_days(connection, org):
+    """자료끼리 다르게 적힌 날에서 사람이 맞지 않다고 고른 쪽. 달력과 알림은 고른 날만 읽는다."""
+    lost = set()
+    for choice, facts in connection.execute(text("""
+        SELECT choice,facts FROM event_checks WHERE org_id=:org AND classroom_id IS NULL AND choice IN ('new','old')
+    """), {"org": org}):
+        kept = {day for f in facts if f["side"] == choice for day in f["days"]}
+        lost |= {(f["document_id"], f["quote"].strip(), day) for f in facts if f["side"] != choice
+                 for day in f["days"] if day not in kept}
+    return lost
+
+
 def sync_reminders(connection, org, documents):
     now = datetime.now(KST)
     teachers = connection.execute(text("""
@@ -21,7 +33,7 @@ def sync_reminders(connection, org, documents):
           AND (s.valid_from IS NULL OR s.valid_from<=:today) AND (s.valid_to IS NULL OR s.valid_to>=:today)
         WHERE u.org_id=:org AND u.is_active AND u.role='teacher' GROUP BY u.id
     """), dict(org=org, today=now.date())).mappings()
-    plan = reminders(documents, teachers, now, connection=connection, lookup=settings.get)
+    plan = reminders(documents, teachers, now, connection=connection, lookup=settings.get, lost=lost_days(connection, org))
     # held도 목록에는 보인다. 사라진 예약만 지우고 발송 이력과 그대로인 행의 ID·재시도는 보존한다.
     connection.execute(text("""
         DELETE FROM notifications WHERE org_id=:org AND status='pending' AND dedupe_key LIKE 'calendar:%'
@@ -68,7 +80,7 @@ def listing(user, start, end):
             FROM documents d WHERE d.org_id=:org AND d.status='active' AND d.ingest_status='succeeded'
               AND d.doc_type IN ('schedule','notice') AND :staff ORDER BY d.id
         """), {"org": user.org_id, "staff": user.role != "parent"}).mappings().all()
-        return items(user, rows, start, end, events(connection, user.org_id))
+        return items(user, rows, start, end, events(connection, user.org_id), lost_days(connection, user.org_id))
 
 
 def confirm(user, body):

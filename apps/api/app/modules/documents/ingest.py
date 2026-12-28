@@ -1,13 +1,13 @@
-"""자료 올리기(DB): 접수 → 뒤에서 조각 나누기·충돌 검사 → 저장 (T20, FR-04·FR-13·NFR-07).
+"""자료 올리기(DB): 접수 → 뒤에서 조각 나누기 → 저장 (T20, FR-04·FR-13·NFR-07).
 
 API 3.x `POST /documents`(202)·`GET /documents/{id}`, DB `documents`·`document_chunks`·`document_classrooms`.
-- 조각 나누기·충돌 검사는 모델을 부르지 않는 가벼운 일이라 접수 요청 안에서 바로 끝낸다(모의 API와 같음).
+- 조각 나누기는 모델을 부르지 않는 가벼운 일이라 접수 요청 안에서 바로 끝낸다(모의 API와 같음).
   파일 원문 열이 DB에 없어서 뒤 작업(API·Celery 워커)으로 넘기지 않는다. 202 응답의 `ingest_status`는
   `succeeded`·`failed`다. 성공한 자료는 `GET /documents/{id}`로 보고, 새로 올린 자료가 실패하면 행을 남기지 않아
   그 ID의 GET은 404다(실패 이유는 202 응답의 `error`와 이력 `tool_failed`). 무거운 임베딩(T33)은 저장된 조각을 읽어 뒤에서 한다.
 - 조각은 `## ` 제목 단위(`parsing.split_chunks`), 제목이 근거 위치(`location`).
-- 다른 사용 중 문서와 같은 항목의 날짜·숫자가 다르면 `status = conflict_pending`, 충돌 목록은 이력
-  `events(action='checked', detail.conflicts)`에 남긴다(새 표 없이). 사람이 확인하기 전에는 옛 판을 바꾸지 않는다.
+- 올린 자료와 '바꾸기'는 바로 쓴다. 다른 자료와 다르게 적힌 곳은 스케줄 담당이 뒤에서 찾아 그 줄만 사람에게 묻는다
+  (`compare_jobs`·`compare_review`). `conflict_pending`은 그 전에 세워 둔 자료에만 남아 있다.
 - 임베딩(`embedding`)은 비워 둔다. 검색은 낱말 검색(`search.py`)이고, bge-m3는 T33에서 붙인다(11/23 결정).
 """
 
@@ -32,7 +32,6 @@ from agents.guardrails.injection import suspicious_chunk
 
 from . import conflicts, embedding
 from .calendar import carry_events, sync_reminders
-from .conflicts import find_conflicts
 from .public_title import new_display_title, public_title
 from .parsing import NO_HEADING_LOCATION, Chunk, DocumentFormatError, DocumentMeta, ParsedDocument, parse_document, split_chunks
 
@@ -81,7 +80,7 @@ def view(row, *, include_chunks=False, parent=False) -> dict:
     if parent:
         item["title"] = public_title(row["doc_type"], item["effective_from"])
     item["classroom_ids"] = list(row["classroom_ids"] or [])
-    item["conflicts"] = (row["job_check"] or {}).get("conflicts", [])
+    item["conflicts"] = (row["job_check"] or {}).get("conflicts", []) if row["status"] == "conflict_pending" else []
     error = row["job_error"]
     item["error"] = ({key: error[key] for key in ("code", "message")}
                      if error and row["ingest_status"] == "failed" else None)
@@ -182,7 +181,7 @@ def _meta(row) -> DocumentMeta:
 
 
 def _others(connection, row, replaces_document_id) -> list[ParsedDocument]:
-    """비교 대상: 같은 기관에서 사용 중(active)이고 적재가 끝난 다른 문서. 새 판이 대신할 옛 판은 뺀다."""
+    """달력 알림을 다시 맞출 때 같이 볼 자료: 같은 기관에서 사용 중(active)이고 적재가 끝난 다른 문서. 새 판이 대신할 옛 판은 뺀다."""
     docs = connection.execute(text("""
         SELECT d.*, ARRAY(SELECT dc.classroom_id FROM document_classrooms dc
                           WHERE (dc.document_id,dc.org_id)=(d.id,d.org_id)) AS classroom_ids
@@ -246,7 +245,7 @@ def _event_lines(row, today):
         yield section, None, ()
 
 
-def event_calendar(rows, source_id, today, registered_conflicts=()):
+def event_calendar(rows, source_id, today):
     """반별 원문을 행사명으로 모으고 반복 행사는 달력에서 서로 가장 가까운 날짜끼리만 대조한다."""
     from collections import defaultdict
     from app.core.calendar import clashing
@@ -323,8 +322,7 @@ def event_check_calendar(conn, org, target, source_id):
         """), dict(org=org, id=source_id)).mappings())
         rows = [dict(r, source=source["doc_type"], document_title=source["title"],
                      effective_from=source["effective_from"]) if r["document_id"] == source_id else r for r in rows]
-    registered = (source["job_check"] or {}).get("conflicts", []) if source else []
-    return event_calendar(rows, source_id, target.today, registered)
+    return event_calendar(rows, source_id, target.today)
 
 
 def event_staff(connection, org, room, today):
@@ -358,7 +356,7 @@ def _enqueue_checks(connection, row, version):
 
 
 def run_ingest(document_id, data: bytes, replaces, *, prior_type=None):
-    """조각·충돌을 한 트랜잭션에 저장한다. 실패하면 failed + 이력(tool_failed)."""
+    """조각과 뒤에서 할 일을 한 트랜잭션에 저장한다. 실패하면 failed + 이력(tool_failed)."""
     try:
         with transaction() as connection:
             row = connection.execute(text(_ROW.replace("WHERE d.id=:id AND d.org_id=:org", "WHERE d.id=:id")),
@@ -369,8 +367,6 @@ def run_ingest(document_id, data: bytes, replaces, *, prior_type=None):
                 # 같은 원의 교체를 직렬화하고 잠금 뒤에 활성 자료를 다시 읽는다.
                 connection.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"),
                                    dict(key=f"calendar:{row['org_id']}"))
-            others = _others(connection, row, replaces)
-            conflicts = [c.to_dict() for c in find_conflicts(parsed, others)]
             suspicious_indexes = [chunk.index for chunk in parsed.chunks if suspicious_chunk(chunk.content)]
             for chunk in parsed.chunks:
                 connection.execute(text("""
@@ -378,30 +374,31 @@ def run_ingest(document_id, data: bytes, replaces, *, prior_type=None):
                     VALUES (:d, :org, :i, :loc, :content)
                 """), {"d": document_id, "org": row["org_id"], "i": chunk.index, "loc": chunk.location,
                        "content": chunk.content})
-            status = "conflict_pending" if conflicts else "active"
-            supersedes = replaces if (replaces is not None and not conflicts) else None
+            others = _others(connection, row, replaces) if refresh else []
             connection.execute(text("""
-                UPDATE documents SET ingest_status='succeeded', status=:status, supersedes_id=:sup WHERE id=:id
-            """), {"status": status, "sup": supersedes, "id": document_id})
-            if supersedes is not None:
+                UPDATE documents SET ingest_status='succeeded', status='active', supersedes_id=:sup WHERE id=:id
+            """), {"sup": replaces, "id": document_id})
+            if replaces is not None:
                 sql = "UPDATE documents SET status='superseded' WHERE id=:id AND org_id=:org"
-                params = {"id": supersedes, "org": row["org_id"]}
+                params = {"id": replaces, "org": row["org_id"]}
                 if refresh:
                     connection.execute(text(sql + " AND status='active' RETURNING id"), params).scalar_one()
                 else:
                     connection.execute(text(sql), params)
-                carry_events(connection, row["org_id"], supersedes, parsed)
-            if status == "active" and refresh:
+                carry_events(connection, row["org_id"], replaces, parsed)
+            if refresh:
                 sync_reminders(connection, row["org_id"], [*others, parsed])
             version = connection.scalar(text("""
                 INSERT INTO events (org_id, actor_type, action, detail)
                 VALUES (:org, 'system', 'checked', CAST(:detail AS jsonb)) RETURNING id
             """), {"org": row["org_id"], "detail": json.dumps(
-                {"document_id": str(document_id), "chunk_count": len(parsed.chunks), "conflicts": conflicts,
+                {"document_id": str(document_id), "chunk_count": len(parsed.chunks),
                  "suspicious_chunk_indexes": suspicious_indexes},
                 ensure_ascii=False)})
+            from app.modules.orchestration.store import enqueue_document
             from .menu_jobs import enqueue
             enqueue(connection, row["org_id"], document_id)
+            enqueue_document(connection, row["org_id"], document_id, "doc_compare")
             if config.settings.agent_design == "a" and affects_calendar(row["doc_type"]):
                 _enqueue_checks(connection, row, version)
     except Exception as error:  # noqa: BLE001 - 어떤 실패든 화면에 failed로 보이게 한다

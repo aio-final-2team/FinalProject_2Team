@@ -1,5 +1,6 @@
 """스케줄 조회 전용. 모델이 읽은 선호는 정렬에만 쓰고, 저장 명령에서는 해석하지 않는다."""
 
+import json
 from datetime import date, datetime, timedelta
 from uuid import UUID
 
@@ -93,3 +94,24 @@ def consult_history(conn: Connection, org_id: UUID, scope: Scope) -> list[dict]:
         FROM consultation_bookings WHERE org_id=:org AND teacher_id=:teacher AND request_id=ANY(CAST(:ids AS uuid[]))
         ORDER BY lower(period) DESC,id LIMIT 5
     """), {"org": org_id, "teacher": scope.teacher_id, "ids": requests}).mappings()]
+
+
+# 자료끼리 다르게 적힌 곳. 반이 비어 있는 event_checks 한 줄이고, 찾기와 고르기는 documents의 compare_*가 한다.
+def open_document_check(conn, org_id, dispatch_id, key, facts, about):
+    return dict(conn.execute(text("""
+        INSERT INTO event_checks(org_id,dispatch_id,event_key,facts,conflicts,source_version)
+        VALUES (:org,:dispatch,:key,CAST(:facts AS jsonb),CAST(:about AS jsonb),1) RETURNING id,facts,choice
+    """), dict(org=org_id, dispatch=dispatch_id, key=key, facts=json.dumps(facts, ensure_ascii=False),
+               about=json.dumps([about], ensure_ascii=False))).mappings().one())
+
+
+def add_document_lines(conn, check_id, facts):
+    conn.execute(text("UPDATE event_checks SET facts=CAST(:facts AS jsonb) WHERE id=:id AND classroom_id IS NULL"),
+                 dict(id=check_id, facts=json.dumps(facts, ensure_ascii=False)))
+
+
+def choose_document_check(conn, check_id, choice, user_id):
+    conn.execute(text("""
+        UPDATE event_checks SET choice=:choice,resolved_at=clock_timestamp(),resolved_by=:user
+        WHERE id=:id AND classroom_id IS NULL AND choice IS NULL
+    """), dict(id=check_id, choice=choice, user=user_id))

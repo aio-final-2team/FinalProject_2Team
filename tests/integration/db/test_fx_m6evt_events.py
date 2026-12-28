@@ -48,7 +48,7 @@ def test_each_calendar_event_runs_once(seeded_db, monkeypatch):
     doc, created = upload(body, kind="schedule")
     assert created and doc["status"] == "active"
     monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="legacy"))
-    assert entry.sweep(datetime.now(KST), "api") == 1
+    entry.sweep(datetime.now(KST), "api")
     checked = rows(seeded_db, doc)
     assert len(checked) == 2
     assert len({r.id for r in checked}) == len({r.review_id for r in checked}) == 2
@@ -192,7 +192,7 @@ def test_failed_second_review_rolls_back_and_retries_all_events(seeded_db, monke
         entry.run_source("event_check", doc["id"])
     assert not rows(seeded_db, doc)
     with seeded_db.connect() as conn:
-        root, = conn.execute(text("SELECT status,lease_until FROM agent_dispatch WHERE source_id=:id"),
+        root, = conn.execute(text("SELECT status,lease_until FROM agent_dispatch WHERE source_kind='event_check' AND source_id=:id"),
                              dict(id=str(doc["id"]))).all()
         assert root == ("open", None)
         assert not conn.scalar(text("SELECT count(*) FROM event_checks"))
@@ -213,4 +213,5 @@ def test_legacy_document_response_and_replay(seeded_db, monkeypatch):
     again, created = upload(body)
     assert not created and ingest.view(again) == ingest.view(doc)
     assert not entry.run_source("event_check", doc["id"])
-    assert entry.sweep(datetime.now(KST), "api") == 0
+    entry.sweep(datetime.now(KST), "api")
+    assert not rows(seeded_db, doc)

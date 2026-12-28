@@ -4043,6 +4043,127 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Unprocessable Entity
+  /api/v1/documents/{document_id}/conflicts/{check_id}:
+    post:
+      tags:
+      - 알림장·자료
+      summary: 다르게 적힌 곳에서 맞는 쪽 고르기
+      description: new는 나중에 올린 자료, old는 먼저 올린 자료, both는 서로 다른 행사라 둘 다 맞다는 뜻이에요. 두
+        자료가 모두 반 자료고 쉬는 날 이야기가 아니면 겹치는 반 담임도 골라요. 이미 골랐거나 자료가 바뀌었으면 409예요.
+      operationId: choose_conflict_api_v1_documents__document_id__conflicts__check_id__post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: document_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Document Id
+      - name: check_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Check Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConflictChoiceIn'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentResponse'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+  /api/v1/documents/{document_id}/comparison:
+    post:
+      tags:
+      - 알림장·자료
+      summary: 맞춰 보지 못한 자료 다시 맞춰 보기
+      operationId: compare_again_api_v1_documents__document_id__comparison_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: document_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Document Id
+      responses:
+        '202':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentResponse'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
   /api/v1/meals:
     get:
       tags:
@@ -10483,6 +10604,23 @@ components:
       - passed
       - issue_count
       title: CheckSummary
+    CheckingLine:
+      properties:
+        index:
+          type: integer
+          title: Index
+        line:
+          type: integer
+          title: Line
+        value:
+          type: string
+          title: Value
+      type: object
+      required:
+      - index
+      - line
+      - value
+      title: CheckingLine
     ChildCareNote:
       properties:
         id:
@@ -10985,6 +11123,19 @@ components:
       required:
       - request
       title: ConfirmResponse
+    ConflictChoiceIn:
+      properties:
+        choice:
+          type: string
+          enum:
+          - new
+          - old
+          - both
+          title: Choice
+      type: object
+      required:
+      - choice
+      title: ConflictChoiceIn
     ConsentIn:
       properties:
         items:
@@ -11609,6 +11760,25 @@ components:
           anyOf:
           - $ref: '#/components/schemas/MenuReview'
           - type: 'null'
+        comparison:
+          anyOf:
+          - type: string
+            enum:
+            - waiting
+            - failed
+            - done
+          - type: 'null'
+          title: Comparison
+        checking:
+          items:
+            $ref: '#/components/schemas/CheckingLine'
+          type: array
+          title: Checking
+          default: []
+        open_conflicts:
+          type: integer
+          title: Open Conflicts
+          default: 0
         id:
           type: string
           format: uuid
@@ -11738,12 +11908,58 @@ components:
       required:
       - document
       title: DocumentResponse
+    DocumentTask:
+      properties:
+        kind:
+          type: string
+          enum:
+          - choose
+          - retry
+          title: Kind
+        id:
+          type: string
+          format: uuid
+          title: Id
+        title:
+          type: string
+          title: Title
+        what:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: What
+      type: object
+      required:
+      - kind
+      - id
+      - title
+      - what
+      title: DocumentTask
     DocumentView:
       properties:
         menu_review:
           anyOf:
           - $ref: '#/components/schemas/MenuReview'
           - type: 'null'
+        comparison:
+          anyOf:
+          - type: string
+            enum:
+            - waiting
+            - failed
+            - done
+          - type: 'null'
+          title: Comparison
+        checking:
+          items:
+            $ref: '#/components/schemas/CheckingLine'
+          type: array
+          title: Checking
+          default: []
+        open_conflicts:
+          type: integer
+          title: Open Conflicts
+          default: 0
         id:
           type: string
           format: uuid
@@ -14786,6 +15002,12 @@ components:
           anyOf:
           - $ref: '#/components/schemas/MenuTasks'
           - type: 'null'
+        document_tasks:
+          items:
+            $ref: '#/components/schemas/DocumentTask'
+          type: array
+          title: Document Tasks
+          default: []
         unassigned:
           type: integer
           title: Unassigned
@@ -16302,6 +16524,7 @@ components:
           - consult_summary
           - event_check
           - menu_read
+          - doc_compare
           - inquiry
           - complaint
           - correction

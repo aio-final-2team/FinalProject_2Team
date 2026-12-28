@@ -46,6 +46,7 @@ SITES = {  # 이름: (파일, 함수). 모델에 보낼 글을 만드는 함수�
     "준비물 쓰기": ("agents/supplies.py", "polish"),
     "음식 확인": (API + "modules/daily_notes/menu_allergy.py", "judge"),
     "원 자료 옮기기": ("agents/menu_book.py", "read"),
+    "자료 맞춰 보기": ("agents/doc_compare.py", "compare"),
     "사진 활동 글": (API + "core/note_activities.py", "openai_suggest"),
     "사진 흐림": ("agents/photos/jev.py", "_ask"),
     "상담 받아쓰기": ("agents/consultations.py", "transcribe"),
@@ -445,6 +446,18 @@ def 자료_올리기(app):
     doc, _ = upload(f"12/14 점심은 쌀밥이에요. 하늘이와 노을이, 바다가 고른 반찬이에요. {PHONE}")
     app.answers["원 자료 옮기기"] = dict(kinds=[], rows=[], legend=[], periods=[], other_dates=[])
     entry.run_dispatch(menu_jobs.pending(ORG, doc["id"]))
+
+
+# 새 자료와 쓰고 있는 자료의 제목·본문·받는 반 이름이 나가요. 아이 이름과 전화번호는 두 자료 모두 가려요.
+@route(자료_맞춰_보기=Rule(("아이 이름", "반·나이")))
+def 자료끼리_맞춰_보기(app):
+    from app.modules.documents import compare_jobs
+    from app.modules.orchestration import entry
+
+    upload(f"재롱잔치는 12월 18일이에요. 하늘이와 노을이가 노래해요. {PHONE}")
+    doc, _ = upload(f"재롱잔치는 12월 17일이에요. 바다가 춤을 춰요. {PHONE}")
+    app.answers["자료 맞춰 보기"] = dict(conflicts=[])
+    entry.run_dispatch(compare_jobs.pending(ORG, doc["id"]))
 
 
 def unfilled(system, data):

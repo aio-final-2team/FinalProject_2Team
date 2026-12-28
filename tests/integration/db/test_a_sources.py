@@ -40,7 +40,7 @@ def pending(monkeypatch):
         jobs.append(incident)
         return uuid4()
 
-    monkeypatch.setitem(sys.modules, "app.modules.orchestration.store", SimpleNamespace(enqueue=enqueue))
+    monkeypatch.setattr("app.modules.orchestration.store.enqueue", enqueue)  # 자료 읽기 배정은 그대로 둔다
     return jobs
 
 
@@ -194,8 +194,8 @@ def test_only_one_activation_per_version(seeded_db, pending, monkeypatch, design
     assert created and row["ingest_status"] == "succeeded"
     assert not upload(body)[1]
     clash = upload(f"- {EVENT}: 12월 24일")[0]
-    assert clash["status"] == "conflict_pending"
-    # 판마다 한 번: 활성 판 하나 + 날짜가 어긋나 확인 대기가 된 판 하나(교사 확인으로 이어짐)
+    assert clash["status"] == "active"
+    # 판마다 한 번이다. 날짜가 어긋난 자료도 바로 쓰고 같은 점검을 받는다
     assert len(pending) == count
     if count:
         assert sorted((j.source_kind, str(j.source_id), j.scope.classroom_id) for j in pending) == sorted(
