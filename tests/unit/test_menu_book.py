@@ -28,8 +28,10 @@ def test_exact_source_and_marks():
     assert read(foods=[["백김치", "②"]])[0]["status"] == "unread"
     assert read(foods=[["김밥", ""]])[0]["status"] == "unread"
     assert read(day="2026-12-15")[0]["status"] == "unread"
-    assert read(legend=[[9, "우유", 4]])[0]["status"] == "unread"
-    assert read(legend=[[9, "계란", 4]])[0]["status"] == "unread"
+    for name in ("우유", "계란"):
+        meal, marker = read(legend=[[9, name, 4], [2, "우유", 4]])
+        assert marker["status"] == "unread" and meal["status"] == "pending"
+        assert meal["legend"] == {"9": None, "2": "우유"}
 
 
 def test_sideways_header_and_omission():
@@ -49,3 +51,20 @@ def test_weekday_calendar_and_closed_day():
 def test_no_menu_and_masked():
     assert read("가온 010-1234-5678", rows=[], kinds=[])[0]["status"] == "empty"
     assert read(rows=[])[0]["status"] == "unread"
+
+
+def test_wrong_period_does_not_remove_a_valid_meal():
+    for start, end in [("2026-12-14", "2027-06-30"), ("2020-01-01", "2020-01-02")]:
+        meal, issue = read(periods=[[start, end, ["점심"]]])
+        assert meal["status"] == "pending" and issue["status"] == "unread"
+
+
+def test_long_document_preserves_locations_and_skips_unrelated_material():
+    class Model:
+        def json(self, system, user):
+            return dict(kinds=[], rows=[], periods=[], other_dates=[], legend=[])
+
+    stats = {}
+    rows = extract("[TEST] 교육계획", MON, [(0, "교실을 깨끗이 정리해요.\n" * 3700)], model=Model(), stats=stats)
+    assert rows[0]["status"] == "empty" and stats["parts"] >= 3
+    assert len(stats["seconds"]) == stats["parts"]

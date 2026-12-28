@@ -31,7 +31,7 @@ function Editor({ doc, review }: {doc: Doc; review: Review}) {
   const qc = useQueryClient();
   const dated = review.rows.filter(r => r.day);
   const [rows, setRows] = useState(() => dated.map(editable));
-  const [legend, setLegend] = useState<Pair[]>(() => Object.entries(review.rows.find(r => !r.day)?.legend ?? review.rows[0]?.legend ?? {}));
+  const [legend, setLegend] = useState<Pair[]>(() => Object.entries(review.rows.find(r => !r.day)?.legend ?? review.rows[0]?.legend ?? {}).map(([n,name]) => [n,name ?? ""] as Pair));
   const other = review.alternatives ?? [];
   const [noMenu, setNoMenu] = useState(false);
   const save = useMutation({

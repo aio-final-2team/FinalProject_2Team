@@ -2,6 +2,7 @@
 
 import re
 from datetime import date, timedelta
+from time import monotonic
 
 from agents import menu_book
 from agents.guardrails.injection import suspicious_chunk
@@ -35,8 +36,6 @@ def source(title, start, chunks, names=()):
                 lines.append([n, mask_sensitive(mask_child_names(raw, names))])
                 positions[n] = dict(chunk=index, line=offset)
     refs = []
-    if len(lines) > 1500 or sum(len(line) for _, line in lines) > 48000:
-        raise ValueError("자료 크기")
     for n, line in lines:
         for match in DATE.finditer(line):
             refs.append([len(refs), n, match[0].strip()])
@@ -96,7 +95,7 @@ def _foods(row, line, lines):
 def legend_matches(number, name, line):
     # 풀이가 다른 번호의 옆에 있으면 같은 줄이어도 받지 않는다.
     for mark in MARKS.finditer(line):
-        if numbers(mark[0]) == [number]:
+        if (int(mark[0]) if mark[0].isascii() else ord(mark[0]) - 0x245F) == number:
             before, after = line[:mark.start()], line[mark.end():]
             if (after.lstrip(" |:.=-·)").startswith(name) or
                     ("|" in line and before.rstrip(" |:.=-·(").endswith(name))):
@@ -113,19 +112,22 @@ def check(data, positions, reading, closed=()):
     start = date.fromisoformat(data["effective_from"])
     if not reading.rows and not reading.legend and not {"menu", "legend"}.intersection(reading.kinds):
         return [marker("empty")]
-    legend, sources = {}, []
+    legend, sources, issues = {}, [], []
     for number, name, n in reading.legend:
         line = lines.get(n, "")
         if (name not in line or "○○" in name or not legend_matches(number, name, line)
                 or legend.get(str(number), name) != name):
-            return [marker("unread", "번호 풀이 확인")]
+            legend[str(number)] = None
+            issues.append(f"{number}번 풀이 확인")
+            continue
         legend[str(number)] = name
         sources.append(positions[n])
     results, covered = {}, set()
     periods = []
     for first, last, meals in reading.periods:
-        if abs((first - start).days) > 366:
-            raise ValueError("적용일 확인")
+        if abs((first - start).days) > 366 or not 0 <= (last - first).days <= 62:
+            issues.append("적용일·기간 확인")
+            continue
         periods.append((list(days(first, last, closed)), meals))
         covered.update((first, last))
     for r in reading.rows:
@@ -138,7 +140,10 @@ def check(data, positions, reading, closed=()):
                 dates = [r.day]
         else:
             dates = [r.day] if _matches_day(r.when, r.day, start) else []
-        dishes = _foods(r, line, lines.values()) if dates and line else []
+        if abs((r.day - start).days) > 366:
+            issues.append("제공일 확인")
+            continue
+        dishes = _foods(r, line, lines.values()) if dates and line and r.line != 0 else []
         for day in dates or [r.day]:
             covered.add(day)
             key = day, r.meal
@@ -158,12 +163,70 @@ def check(data, positions, reading, closed=()):
               and not any(_matches_day(t, d, start) for d in covered)]
     rows = list(results.values())
     if unused or ("menu" in reading.kinds and not rows) or ("legend" in reading.kinds and not legend):
-        rows.append(marker("unread", "원문 날짜·끼니·풀이 확인", legend, unused=unused, sources=sources))
+        issues.append("원문 날짜·끼니·풀이 확인")
+    if issues:
+        rows.append(marker("unread", ", ".join(dict.fromkeys(issues)), legend,
+                           unused=unused, sources=sources, standalone=not rows))
     elif legend:
         rows.append(marker("pending", legend=legend, sources=sources, standalone=not rows))
     return rows or [marker("unread", "식단 확인")]
 
 
-def extract(title, start, chunks, closed=(), names=(), *, model=None):
+MAX_LINES, MAX_CHARS = 1500, 48000
+
+
+def batches(data):
+    """조각 번호와 원문 줄 번호를 유지한다. 긴 표는 머리와 구분선을 다음 묶음에도 보낸다."""
+    lines = data["lines"]
+    if not lines:
+        raise ValueError("본문 없음")
+    title = lines[:1] if lines[0][0] == 0 else []
+    batch, header, cells, length = title.copy(), [], 0, 0
+    for pair in lines[len(title):]:
+        _, line = pair
+        if len(line) > MAX_CHARS:
+            raise ValueError("한 줄이 너무 길어요")
+        tabular = line.strip().startswith("|")
+        if not tabular:
+            header, cells = [], 0
+        if tabular and cells < 2:
+            header.append(pair)
+        if len(batch) >= MAX_LINES or length + len(line) > MAX_CHARS or (tabular and cells >= 12):
+            yield _part(data, batch)
+            batch = title + [p for p in header if p != pair]
+            cells, length = len(header), sum(len(s) for _, s in batch)
+        batch.append(pair)
+        length += len(line)
+        cells += int(tabular)
+    if len(batch) > len(title):
+        yield _part(data, batch)
+
+
+def _part(data, lines):
+    indices = {i for i, _ in lines}
+    return dict(data, lines=lines, date_refs=[ref for ref in data["date_refs"] if ref[1] in indices])
+
+
+def extract(title, start, chunks, closed=(), names=(), *, model=None, stats=None):
     data, positions = source(title, start, chunks, names)
-    return check(data, positions, menu_book.read(data, model=model), closed)
+    parts = list(batches(data))
+    if not parts or len(parts) > 32:
+        raise ValueError("자료 확인 필요")
+    if stats is not None:
+        stats.update(chars=sum(len(v) for _, v in data["lines"]), lines=len(data["lines"]),
+                     parts=len(parts), seconds=[])
+    readings, started = [], monotonic()
+    for part in parts:
+        if monotonic() - started > 220:
+            raise TimeoutError("식단 읽기 시간 초과")
+        before = monotonic()
+        try:
+            readings.append(menu_book.read(part, model=model))
+        finally:
+            if stats is not None:
+                stats["seconds"].append(round(monotonic() - before, 3))
+    # 날짜 누락·반복 기간과 아래쪽 번호 풀이는 모든 조각을 읽은 뒤 한 번만 대조한다.
+    combined = menu_book.Reading.model_construct(
+        **{field: [value for reading in readings for value in getattr(reading, field)]
+           for field in menu_book.Reading.model_fields})
+    return check(data, positions, combined, closed)

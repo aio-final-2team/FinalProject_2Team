@@ -58,7 +58,7 @@ def select_day(rows, day):
     for row in rows:
         if row["day"] == day:
             groups[row["meal"]].append(row)
-        elif (row["day"] is None and row["status"] in USABLE and row["evidence"].get("standalone")
+        elif (row["day"] is None and row["evidence"].get("standalone")
               and (row["effective_from"] or day) <= day <= (row["effective_to"] or day)):
             guides.append(row)
     result, missing = [], []

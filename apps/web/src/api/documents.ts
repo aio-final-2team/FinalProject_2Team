@@ -11,7 +11,7 @@ export type DocConflict = {
   other_value?: string;
 };
 export type MenuRow = {
-  id: string; day: string | null; meal: string; status: string; legend: Record<string, string>;
+  id: string; day: string | null; meal: string; status: string; legend: Record<string, string | null>;
   dishes: { name: string; marks: string }[];
   evidence: { reason?: string; lines?: { when: string; label: string; quote: string }[]; unused?: {token: string}[] };
 };
