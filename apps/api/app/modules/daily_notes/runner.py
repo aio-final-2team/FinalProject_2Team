@@ -18,7 +18,7 @@ from uuid import UUID, uuid4
 
 from sqlalchemy import text
 
-from agents.graphs.daily_note import menu_day
+from agents.graphs.daily_note import closed_day_guard, menu_day
 from app.api.schemas.actions import NoteContent
 from app.api.schemas.views import OpenCheck
 from app.core import scope, users
@@ -27,7 +27,7 @@ from app.core.care import care_view as from_history, sync_request_note
 from app.core.constants import NOTE_REQUEST_TYPES
 from app.core.db import transaction
 from app.core.note_activities import activity_evidence
-from app.core.schedule import KST
+from app.core.schedule import KST, next_school_day
 from app.modules.cards import commands as card_commands
 from app.modules.daily_notes import audit, menu_allergy, review
 from app.modules.daily_notes.care_service import close_inputs
@@ -159,7 +159,9 @@ def _payload(connection, entry):
     memos = with_record_memos(connection, entry, memos)
     # 작성 대상 밖의 아이도 메모에 등장한다. 이 명부는 모델 사본의 이름 가림에만 쓰고, 다른 아이 언급 검사는 반 명부 그대로다.
     names = connection.scalars(text("SELECT DISTINCT display_name FROM children WHERE org_id=:org"), values).all()
-    payload = {"input_id": entry["id"], "note_date": entry["note_date"], "classroom": dict(classroom),
+    from app.modules.documents import ports as documents
+    following = next_school_day(entry["note_date"], documents.closed_spans(connection, entry["org_id"]))
+    payload = {"input_id": entry["id"], "note_date": entry["note_date"], "next_school_day": following, "classroom": dict(classroom),
             "memories": load_tones(connection, entry["org_id"], entry["author_id"], prompt_limits=bool(target)),
             "activities": entry["activities"], "supplies": entry["supplies"],
             "activity_items": activity_evidence(entry.get("activity_items", [])),
@@ -611,6 +613,7 @@ def _save_rows(connection, entry, payload, latest, rows, counts, metadata, trigg
                 checks.append(dict(id=str(uuid4()), item_key="supplies", kind="date_check",
                                    problem=hold.reason, sentence=entry["supplies"], request_id=None))
         checks += [allergy_checks[row["child_id"]]] if row["child_id"] in allergy_checks else []
+        closed_day_guard(latest, {"content": row["content"], "open_checks": checks})
         if entry.get("target"):
             data = dict(content=row["content"], open_checks=checks, original=original)
             draft = CardDraft("daily_note", "daily_note", data, UUID(row["child_id"]))

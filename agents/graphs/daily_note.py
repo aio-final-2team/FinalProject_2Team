@@ -16,7 +16,7 @@ import os
 import re
 import traceback
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from agents.ask import About, Door
@@ -247,6 +247,7 @@ def draft_daily_notes(payload: dict, writer: JsonModel | None = None, checker: J
                 care, checks = [], []
             checks.append(new_check("child", "draft_failed"))
             note = result(child, common, care, checks, trace, "handoff", "draft_failed")
+        closed_day_guard(payload, note)
         if done is not None:
             done.append(note)
         return note
@@ -271,6 +272,29 @@ def common_lines(payload: dict) -> dict:
         lines["meal"] = {"key": "meal", "label": "식사", "value": meal,
                          "source": {"type": "document", "document_id": menu["document_id"], "document_title": menu["title"]}}
     return lines
+
+
+CLOSED_DAY_REQUEST = re.compile(r"내일[^\n.!?]*(?:준비물|등원|원복|입혀|보내|챙겨|가져|준비해)")
+
+
+def closed_day_guard(payload: dict, note: dict) -> dict:
+    """다음 날이 쉬는 날이면 등원·준비물 요구를 기존 날짜 확인 항목으로 묶는다."""
+    following = payload.get("next_school_day")
+    if not following or date.fromisoformat(str(following)) <= date.fromisoformat(str(payload["note_date"])) + timedelta(days=1):
+        return note
+    checks = note["open_checks"]
+    for line in note["content"]["items"]:
+        if line["key"] not in ("day", "child", "supplies") or not CLOSED_DAY_REQUEST.search(line["value"]):
+            continue
+        if any(c["kind"] == "date_check" and c["item_key"] == line["key"]
+               and c.get("sentence") == line["value"] for c in checks):
+            continue
+        checks.append({"id": f"closed-day-{len(checks) + 1}", "item_key": line["key"], "kind": "date_check",
+                       "problem": "내일은 원이 쉬는 날이에요. 등원·준비물 날짜를 확인해 주세요.",
+                       "action": "날짜가 맞는지 확인하고 문장을 고쳐 주세요.", "sentence": line["value"]})
+    if checks and note.get("end") == "done":
+        note["end"] = "needs_check"
+    return note
 
 
 def menu_day(note_date) -> str:
@@ -440,7 +464,8 @@ def write(model: JsonModel, payload, child, issues, found_data=None) -> list[dic
     today = datetime.now(KST).date()
     room = _room(payload)
     facts = date_facts(payload["note_date"], child.get("memo") or "", [],
-                       masked(payload["activities"]), masked(payload.get("supplies") or ""), today=today)
+                       masked(payload["activities"]), masked(payload.get("supplies") or ""), today=today,
+                       next_school_day=payload.get("next_school_day"))
     user_data = {
         "note_date": payload["note_date"], "classroom": room.get("name"),
         "activities": masked(payload["activities"]), "supplies": masked(payload.get("supplies")),
@@ -596,7 +621,8 @@ def review(model: JsonModel, payload, child, own, found_data=None) -> tuple[list
     note_date = payload["note_date"]
     today = datetime.now(KST).date()
     facts = date_facts(note_date, child.get("memo") or "", [line["value"] for line in own],
-                       masked(payload["activities"]), masked(payload.get("supplies") or ""), today=today)
+                       masked(payload["activities"]), masked(payload.get("supplies") or ""), today=today,
+                       next_school_day=payload.get("next_school_day"))
     user_data = {
         "note_date": note_day_label(note_date),
         "activities": masked(payload["activities"]), "supplies": masked(payload.get("supplies")),

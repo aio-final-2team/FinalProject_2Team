@@ -39,7 +39,7 @@ def without_year(month: int, day: int, today: date, since: date | None = None, w
 
 
 def date_facts(note_date: str, memo: str, draft: list[str], activities: str, supplies: str,
-               *, today: date | None = None) -> list[str]:
+               *, today: date | None = None, next_school_day: str | None = None) -> list[str]:
     """상대 날짜가 있을 때만 메모·초안 해석과 일정의 명시 날짜를 전달한다."""
     base = date.fromisoformat(note_date)
     facts = []
@@ -47,6 +47,8 @@ def date_facts(note_date: str, memo: str, draft: list[str], activities: str, sup
         for match in RELATIVE.finditer(value or ""):
             facts.append(f"{label} '{match.group()}' = {dated(resolve(match.group(), base))}")
     has_relative_dates = bool(facts)
+    if next_school_day and date.fromisoformat(next_school_day) > base + timedelta(days=1):
+        facts.append(f"내일 {dated(base + timedelta(days=1))}은 휴원일이에요. 다음 등원일은 {dated(date.fromisoformat(next_school_day))}이에요.")
     if not facts and today is None:
         return []
     for label, value in ((("활동", activities), ("준비물", supplies)) if has_relative_dates else ()):

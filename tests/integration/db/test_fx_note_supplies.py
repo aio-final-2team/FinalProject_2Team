@@ -14,6 +14,7 @@ from sqlalchemy import text
 from app.api.schemas import actions
 from app.api.schemas.actions import NoteDraftIn
 from app.core import config, schedule, users
+from app.core.errors import ApiError
 from app.mock import seed
 from app.modules.daily_notes import notes, review, runner, stub_writer
 from app.modules.documents.parsing import parse_document
@@ -244,3 +245,36 @@ def test_final_notice_lock_protects_until_save_transaction_ends(seeded_db):
         finally:
             checking.rollback()
         future.result(timeout=10)
+
+
+def test_confirmed_closed_day_reaches_note_writer_payload(seeded_db):
+    with seeded_db.begin() as conn:
+        document_id = upload(conn, "[TEST] 12월 29일 휴원", room=None)
+        conn.execute(text("""
+            INSERT INTO org_events(org_id,document_id,title,date,closed,confirmed_by)
+            VALUES (:org,:document,'[TEST] 휴원',:day,true,:teacher)
+        """), dict(org=seed.ORG, document=document_id, day=date(2026, 12, 29), teacher=seed.TEACHER))
+    with seeded_db.connect() as conn:
+        entry = dict(id=uuid4(), org_id=seed.ORG, classroom_id=seed.CLASS_STAR, author_id=seed.TEACHER,
+                     note_date=date(2026, 12, 28), activities="[TEST] 놀이", supplies="내일 원복 입혀 보내세요",
+                     child_memos=[], activity_items=[])
+        payload = runner._payload(conn, entry)
+    assert payload["next_school_day"] == "2026-12-30"
+
+
+def test_confirmed_closed_tomorrow_blocks_unchecked_note_send(seeded_db, monkeypatch):
+    with seeded_db.begin() as conn:
+        document_id = upload(conn, "[TEST] 12월 29일 휴원", room=None)
+        conn.execute(text("""
+            INSERT INTO org_events(org_id,document_id,title,date,closed,confirmed_by)
+            VALUES (:org,:document,'[TEST] 휴원',:day,true,:teacher)
+        """), dict(org=seed.ORG, document=document_id, day=date(2026, 12, 29), teacher=seed.TEACHER))
+    run = start(monkeypatch, date(2026, 12, 28), supplies="[TEST] 내일 원복 입혀 보내세요")
+    monkeypatch.setattr(runner, "_write", lambda payload, *_args, **_kwargs: stub_writer.write(payload))
+    runner.run_daily_note_drafts(run)
+    rows, _ = saved(seeded_db, run)
+    assert all(any(check["kind"] == "date_check" and check["item_key"] == "supplies"
+                   for check in row["open_checks"]) for row in rows)
+    with pytest.raises(ApiError) as blocked:
+        notes.send(users.get_user(seed.TEACHER), type("Send", (), {"classroom_id": seed.CLASS_STAR, "note_date": date(2026, 12, 28)})())
+    assert blocked.value.code == "NOTE_BATCH_BLOCKED"

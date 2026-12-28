@@ -1085,3 +1085,31 @@ def test_request_note_sync_replaces_duplicate_lines_and_checks_by_id():
     original = {"items": [{"key": "child", "value": "[TEST] 아이 메모"}]}
     content, [check] = sync_request_note(original, [], inquiry)
     assert content == original and check["kind"] == "request_missed" and check["sentence"] is None
+
+
+def test_closed_tomorrow_requires_check_for_teacher_supplies_even_when_model_skips():
+    data = {**payload([kid("a", "가온")], supplies="내일 원복 입혀 보내세요", menu=None),
+            "note_date": "2026-12-24", "next_school_day": "2026-12-28"}
+    [note] = draft_daily_notes(data, Script({"child": None, "requests": []}), Script(OK), workers=1)
+    assert [(c["item_key"], c["kind"]) for c in note["open_checks"]] == [("supplies", "date_check")]
+    assert note["end"] == "needs_check"
+
+
+def test_closed_tomorrow_is_given_to_writer_and_checker_and_checks_child_request():
+    data = {**payload([kid("a", "가온", "내일 원복 입혀 보내세요")], menu=None),
+            "note_date": "2026-12-24", "next_school_day": "2026-12-28"}
+    writer = Script({"child": "내일 원복 입혀 보내세요", "requests": []})
+    checker = Script(OK)
+    [note] = draft_daily_notes(data, writer, checker, workers=1)
+    assert any("2026-12-25" in fact and "휴원" in fact for fact in writer.users[0]["date_facts"])
+    assert any("2026-12-25" in fact and "휴원" in fact for fact in checker.users[0]["date_facts"])
+    assert [(c["item_key"], c["kind"]) for c in note["open_checks"]] == [("child", "date_check")]
+
+
+def test_open_tomorrow_and_closure_information_without_request_do_not_trigger_check():
+    for following, text in (("2026-12-25", "내일 원복 입혀 보내세요"),
+                            ("2026-12-28", "내일은 휴원이라 쉬어요")):
+        data = {**payload([kid("a", "가온", text)], menu=None),
+                "note_date": "2026-12-24", "next_school_day": following}
+        [note] = draft_daily_notes(data, Script({"child": text, "requests": []}), Script(OK), workers=1)
+        assert not any(c["kind"] == "date_check" for c in note["open_checks"])
