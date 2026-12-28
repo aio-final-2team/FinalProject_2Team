@@ -132,6 +132,7 @@ def view(user, row):
                 request_preview=(request_preview(payload.get("text") or "") if row["work_type"] == "correction"
                                  else row.get("request_preview")), event_check=event,
                 target={k: row.get(k) for k in ReviewTarget.model_fields}, allowed_actions=actions(user, row),
+                hold_codes=sorted(row["holds"]), risk_level=row.get("risk_level"),
                 reason_note=reason_note(row))
 
 
@@ -198,6 +199,7 @@ def request_preview(body, start=None, end=None):
 
 def _prepare(row, decisions, req):
     row["request_type"] = req["type"] if req else None
+    row["risk_level"] = req.get("risk_level") if req else None
     row["request_preview"] = request_preview(req["body"], row.get("evidence_start"), row.get("evidence_end")) if req else None
     if row["source_kind"] == "request" and not req:
         row["stale"] = True

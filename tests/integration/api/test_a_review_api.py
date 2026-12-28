@@ -128,6 +128,7 @@ def test_confirm_twice_keeps_h4_and_release_never_sends(client, teacher, mode):
     assert decide(client, teacher, rid).json() == first.json()
     err(decide(client, teacher, rid, "recheck"), 409, "CARD_VERSION_CONFLICT")
     item, = client.get(URL, headers=teacher).json()["items"]
+    assert item["hold_codes"] == ["H4"]
     assert item["version"] == 2 and "H4" in item["reason"] and item["allowed_actions"] == ["recheck"]
     if mode == "db":
         with transaction() as conn:

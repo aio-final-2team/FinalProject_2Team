@@ -53,6 +53,8 @@ class StaffReview(BaseModel):
     version: int
     kind: ReviewKind
     reason: str
+    hold_codes: list[str] = Field(default_factory=list, exclude_if=lambda codes: not codes)
+    risk_level: str | None = Field(default=None, exclude_if=lambda level: level is None)
     target: ReviewTarget
     allowed_actions: list[ReviewAction]
     missing_fields: list[Literal["previous_record", "observation"]] = Field(
