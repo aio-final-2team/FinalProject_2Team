@@ -84,7 +84,7 @@ function DeliveryBand({ inputId }: { inputId: string }) {
   if (!failed && !pending && !msg) return null;
   if (!failed) return (
     <p className="fn num" role="status" aria-label="앱 알림 발송 결과" style={{ padding: "2px 4px" }}>
-      {msg || `앱 알림 ${pending}명 처리 중`}
+      {msg || `알림장은 보냈어요. 앱 안 알림은 ${pending}명에게 전달 대기 중이에요.`}
     </p>
   );
   return (

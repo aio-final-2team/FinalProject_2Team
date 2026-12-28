@@ -70,13 +70,6 @@
 .v2 .care .on{background:var(--tint);box-shadow:inset 0 0 0 1.5px var(--blue)}
 .v2 .care .on b,.v2 .care .on span{color:var(--blue-ink)}
 .v2 .care .end{background:var(--card);box-shadow:inset 0 0 0 1px var(--sep)}
-.v2 .home-care-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.v2 .home-care-type{min-width:0;padding:10px;border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column;gap:7px}
-.v2 .home-care-type>.cap{display:flex;justify-content:space-between;gap:4px;color:var(--ink2)}
-.v2 .home-care-type>.cap strong{color:var(--ink);font-size:14px}
-.v2 .home-care-entry{display:flex;flex-direction:column;gap:1px;min-width:0;font-size:13px;line-height:1.35}
-.v2 .home-care-entry span{color:var(--blue-ink);font-weight:700;overflow-wrap:anywhere}
-.v2 .home-care-entry b{font-weight:600;overflow-wrap:anywhere}
 .v2 .care-type{display:flex;flex-direction:column;gap:10px}
 .v2 .care-type .sh{padding:0 2px}
 .v2 .care-period{display:flex;flex-direction:column;gap:6px}
