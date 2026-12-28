@@ -1,0 +1,106 @@
+"""[TEST] 반별 식단 공개·자료 한 판의 배정·교체·할 일을 검사한다."""
+
+from datetime import date
+from uuid import uuid4
+
+import pytest
+from sqlalchemy import text
+
+from app.core import db, users
+from app.core.auth import issue_token
+from app.maintenance.menu_book import backfill
+from app.mock import seed
+from app.modules.documents import answer, menu_book, menu_jobs, menu_check
+from app.modules.orchestration.entry import run_dispatch
+
+BASE = "/api/v1"
+MON = date(2026, 12, 14)
+
+
+def headers(key):
+    return {"Authorization": "Bearer " + issue_token(users.get_user(key))}
+
+
+def upload(client, key=seed.DIRECTOR, *, content="12/14 점심은 새우죽⑨", **options):
+    return client.post(BASE + "/documents", headers=headers(key),
+                       files={"file": ("[TEST] 소식.txt", content.encode(), "text/plain")},
+                       data={"visibility": "all", "doc_type": "policy", "effective_from": MON.isoformat(), **options})
+
+
+def meals(client, child=seed.CHILD):
+    return client.get(BASE + "/meals", headers=headers(seed.PARENT),
+                      params={"from": MON, "to": MON, "child_id": str(child)})
+
+
+@pytest.fixture
+def scheduled(monkeypatch):
+    calls = []
+
+    def extract(**data):
+        assert not db.holding()
+        calls.append(data)
+        return [dict(day=MON, meal="점심", status="pending", legend={"9": "새우"},
+                     dishes=[dict(name="새우죽", marks="⑨", numbers=[9])], evidence={"lines": []})]
+
+    monkeypatch.setattr(answer, "graph_enabled", lambda: True)
+    monkeypatch.setattr(menu_check, "extract", extract)
+    return calls
+
+
+def test_one_job_visible_before_confirmation_and_idempotent(db_client, seeded_db, scheduled):
+    response = upload(db_client, content="12/14 점심은 새우죽⑨\n⑨ 새우")
+    assert response.status_code == 202, response.text
+    doc = response.json()["document"]
+    assert doc["menu_review"]["state"] == "reading"
+    again = upload(db_client, content="12/14 점심은 새우죽⑨\n⑨ 새우")
+    assert again.status_code == 200 and len(scheduled) == 1
+    assert meals(db_client, uuid4()).status_code == 404
+    parent = meals(db_client).json()["items"][0]
+    assert parent["meals"][0]["dishes"][0]["names"]["9"] == "새우"
+    assert "status" not in parent["meals"][0] and "evidence" not in str(parent)
+    review = again.json()["document"]["menu_review"]
+    url = BASE + "/documents/" + doc["id"] + "/menu"
+    body = {"version": [r["id"] for r in review["rows"]], "rows": [
+        {"day": str(MON), "meal": "점심", "when": "12/14", "label": "점심", "foods": [["새우죽", "⑨"]]}],
+        "legend": [[9, "새우"]]}
+    assert db_client.put(url, headers=headers(seed.TEACHER), json=body).status_code == 403
+    confirmed = db_client.put(url, headers=headers(seed.DIRECTOR), json=body)
+    assert confirmed.status_code == 200, confirmed.text
+    assert all(r["status"] == "confirmed" for r in confirmed.json()["menu_review"]["rows"])
+    assert db_client.put(url, headers=headers(seed.DIRECTOR), json=body).status_code == 409
+    assert backfill(seed.ORG, doc["id"], apply=True)["existing"] == 1
+    with seeded_db.connect() as conn:
+        assert conn.scalar(text("SELECT count(*) FROM agent_dispatch WHERE source_kind='menu_read' AND source_id=:id"),
+                           {"id": doc["id"]}) == 1
+
+
+def test_staff_and_replaced_data_never_reappear(db_client, seeded_db, scheduled):
+    first = upload(db_client).json()["document"]
+    assert meals(db_client).json()["items"][0]["meals"]
+    result = upload(db_client, content="12/14 점심은 새우죽⑨입니다.", visibility="staff", replaces_document_id=first["id"])
+    assert result.status_code == 202
+    assert not meals(db_client).json()["items"][0]["meals"]
+
+
+def test_backfill_ignores_non_menu_and_never_repeats(db_client, seeded_db, scheduled, monkeypatch):
+    monkeypatch.setattr(menu_check, "extract", lambda **data: [menu_check.marker("empty")])
+    assert backfill(seed.ORG, seed.NOTICE)["new"] == 1
+    assert backfill(seed.ORG, seed.NOTICE, apply=True)["empty"] == 1
+    assert backfill(seed.ORG, seed.NOTICE, apply=True)["existing"] == 1
+    with seeded_db.begin() as conn:
+        assert not menu_book.overview(conn, seed.ORG, MON)["documents"]
+        assert menu_book.overview(conn, seed.ORG, date(2026, 12, 11))["missing"]
+        assert not menu_jobs.enqueue(conn, seed.ORG, seed.NOTICE)
+
+
+def test_timeout_becomes_one_unread_task(db_client, seeded_db, scheduled, monkeypatch):
+    def timeout(**data):
+        raise TimeoutError()
+    monkeypatch.setattr(menu_check, "extract", timeout)
+    with seeded_db.begin() as conn:
+        key = menu_jobs.enqueue(conn, seed.ORG, seed.MENU)
+    run_dispatch(key)
+    run_dispatch(key)
+    with seeded_db.begin() as conn:
+        tasks = menu_book.overview(conn, seed.ORG, MON)["documents"]
+        assert [x["id"] for x in tasks] == [seed.MENU]
