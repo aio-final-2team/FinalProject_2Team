@@ -21,6 +21,7 @@ OUT_OF_SCOPE_KINDS = {"payment", "others_privacy", "other_family", "other_teache
 INTENTS = {"notice", "ask"}
 CHILD_INFO = {"medication", "pickup", "other"}  # 이 항목이 묻는 민감한 아이 정보. 기록은 코드가 연다
 RISK_REASON_MAX = 80  # 카드에 한 줄로 보이는 판단 필요 이유
+UNREAD_REASON = "AI가 이 글을 읽지 못했어요. 직접 읽고 판단해 주세요"
 
 
 def classify_request(request_type, body, writer=None, asked=None, who=None):
@@ -36,12 +37,27 @@ def classify_request(request_type, body, writer=None, asked=None, who=None):
               "intent는 inquiry에서만 notice 또는 ask로 판단하고, 애매하거나 알림과 부탁이 섞이면 ask로 둔다. "
               "그 밖의 요청 유형 intent는 ask다. "
               "화면의 요청 유형은 바꾸지 않는다.")
-    try:
-        proposal = model.json(system, json.dumps({"request_type": request_type, "body": mask_sensitive(body),
-                                                   "untrusted_data_fields": ["body"]}, ensure_ascii=False))
-    except ModelError:
+    user = json.dumps({"request_type": request_type, "body": mask_sensitive(body),
+                       "untrusted_data_fields": ["body"]}, ensure_ascii=False)
+    for attempt in range(2):  # 답 쓰기처럼 답 모양 오류만 한 번 더 묻는다. 전송 오류는 모델 계층에서 이미 다시 했다
+        try:
+            proposal = model.json(system, user)
+        except ModelError as error:
+            if not error.format:
+                return {}
+            if attempt:
+                return _unread_by_ai(request_type, body)
+            continue
+        return proposal if isinstance(proposal, dict) else {}
+    raise AssertionError("도달할 수 없음")
+
+
+def _unread_by_ai(request_type, body):
+    """두 번 다 답 모양이 틀렸으면 AI가 글을 못 읽은 것이다. 낱말 대역만으로 '보통'에 두면 긴급을 놓칠 수 있어
+    위험을 보는 요청은 사람이 판단하게 판단 필요로 올린다. 낱말 대역이 이미 긴급으로 보면 그대로 둔다."""
+    if request_type not in RISK_TYPES or classify(request_type, body)["risk_level"] == "urgent":
         return {}
-    return proposal if isinstance(proposal, dict) else {}
+    return {"risk_level": "uncertain", "risk_reason": UNREAD_REASON}
 
 
 def validate_proposal(request_type, body, proposal):
