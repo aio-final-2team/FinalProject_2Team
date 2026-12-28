@@ -163,6 +163,8 @@ export function ReviewsPage({ role }: { role: StaffRole }) {
   const panel = useRef<HTMLDivElement>(null);
   const rows = list.data ?? [];
   const actionable = rows.filter((r) => r.allowed_actions.length);
+  /* 12/24 QA: "전체 27건"만으로는 무엇이 쌓였는지 알 수 없어 업무별로 나눠 보인다 */
+  const kinds = [...rows.reduce((m, r) => { const k = WORK[r.target.work_type] ?? "그 밖의 업무"; return m.set(k, (m.get(k) ?? 0) + 1); }, new Map<string, number>())].sort((a, b) => b[1] - a[1]);
   const first = actionable[0] ?? rows[0];
   const item = selected ? rows.find((r) => r.id === selected) : first;
   // 일반 진입 때도 첫 상세를 고정한다. 새로 읽을 때 다른 상담으로 바뀌면 안 된다.
@@ -199,7 +201,7 @@ export function ReviewsPage({ role }: { role: StaffRole }) {
 
   return (
     <div className="mx-auto max-w-5xl px-4 pb-14 lg:px-8">
-      <ScreenTop title="검토함" sub={list.isSuccess && `내가 확인할 항목 ${actionable.length}건 · 전체 ${rows.length}건`}
+      <ScreenTop title="검토함" sub={list.isSuccess && `내가 확인할 항목 ${actionable.length}건, 다른 담당자를 기다리는 항목 ${rows.length - actionable.length}건`}
         right={<Button variant="plain" icon="retry" disabled={busy} onClick={() => {
           decide.reset();
           void list.refetch();
@@ -241,7 +243,8 @@ export function ReviewsPage({ role }: { role: StaffRole }) {
               </div>
             )}
             {consultations.isLoading && rows.length > 0 ? <SkeletonRows n={3} /> : rows.length > 0 && <section aria-label="검토 목록" className="min-w-0 lg:col-start-1 lg:row-start-1">
-              <h2 className="mb-2 px-1 text-headline font-bold">검토 목록</h2>
+              <h2 className="px-1 text-headline font-bold">검토 목록</h2>
+              <p className="mb-2 mt-0.5 break-keep px-1 text-footnote text-ink2">{kinds.map(([k, n]) => `${k} ${n}건`).join(", ")}</p>
               <ul className="overflow-hidden rounded-2xl bg-card shadow-card">
                 {rows.map((row) => (
                   <li key={row.id} className="[&+&]:border-t [&+&]:border-sep">

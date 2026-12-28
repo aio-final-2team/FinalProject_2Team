@@ -106,7 +106,7 @@ def test_request_received_during_writer_is_kept_as_missed_check_at_save(db_clien
         assert checks[0]["id"] != original_check["id"]
         assert {**checks[0], "id": original_check["id"]} == original_check
     [line] = [line for line in note["content"]["items"] if line["source"]["request_id"] == request_id]
-    assert checks[0]["sentence"] == line["value"] == "[TEST] 작성 중 새 투약 요청"
+    assert checks[0]["sentence"] == line["value"] == "투약 요청이 있어요. 정보를 확인해 주세요."
 
 
 @pytest.mark.parametrize("change", ["update", "cancel", "reject"])

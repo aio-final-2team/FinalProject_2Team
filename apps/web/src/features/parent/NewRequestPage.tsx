@@ -16,7 +16,7 @@ const isRequestType = (value: string | null): value is RequestType => TYPES.some
 /** 종류를 고른 뒤 버디가 하는 안내(정해진 문구, AI 대화 아님) */
 const GUIDE: Record<RequestType, string> = {
   inquiry: "궁금한 점을 편하게 적어 주세요. 선생님이 확인하고 답해 드려요.",
-  consultation: "상담하고 싶은 내용과 편한 때를 적어 주세요. 선생님이 시간을 골라 보내 드려요.",
+  consultation: "상담하고 싶은 내용과 편한 때를 적어 주세요. 고를 수 있는 시간이 나오면 알려 드려요.",
   complaint: "불편했던 점을 적어 주세요. 선생님이 확인하고 답해 드려요.",
   medication: "투약 내용을 하나씩 여쭤볼게요. 모르는 칸은 건너뛰어도 선생님이 다시 물어봐요.",
   pickup: "오늘 누가 데리러 오는지 하나씩 여쭤볼게요.",

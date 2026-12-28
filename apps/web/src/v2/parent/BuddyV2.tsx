@@ -26,7 +26,7 @@ type Kind = RequestType | "reply";
 const KINDS: RequestType[] = ["inquiry", "consultation", "complaint", "medication", "pickup"];
 const ASK: Record<Kind, string> = {
   inquiry: "궁금한 점을 적어 주세요. 선생님이 확인하고 답해 드려요.",
-  consultation: "상담하고 싶은 내용과 편한 때를 적어 주세요. 선생님이 시간을 골라 보내 드려요.",
+  consultation: "상담하고 싶은 내용과 편한 때를 적어 주세요. 고를 수 있는 시간이 나오면 알려 드려요.",
   complaint: "불편했던 점을 적어 주세요. 선생님이 확인하고 답해 드려요.",
   medication: "약에 대해 알려 주세요. 약 이름, 양, 먹일 시간이 있으면 같이 적어 주세요.",
   pickup: "누가 언제 데리러 오는지 알려 주세요.",
@@ -78,7 +78,7 @@ const OFFER: Record<Kind, string> = {
   consultation: "상담 요청을 선생님께 보낼까요?",
   complaint: "불편했던 점을 선생님께 전할까요?",
   medication: "적어 주신 글로 보낼게요. 약 이름, 양, 시간을 칸에도 적어 주시면 선생님이 더 빨리 확인해요.",
-  pickup: "귀가 요청으로 정리했어요. 오는 분과 시간을 확인해 주세요.",
+  pickup: "하원 요청으로 정리했어요. 오는 분과 시간을 확인해 주세요.",
   reply: "선생님께 이렇게 답장할까요?",
 };
 
@@ -182,7 +182,8 @@ export default function BuddyV2() {
       add(out);
     });
   };
-  const tap = (q: string) => { setUsed((u) => [...u, q]); respond(q); };
+  /* 보내지 못해 칸에 돌아온 추천 질문만 비운다. 보호자가 직접 쓰던 글은 그대로 둔다 */
+  const tap = (q: string) => { setText((t) => (t === q || used.includes(t) ? "" : t)); setUsed((u) => [...u, q]); respond(q); };
   const submit = (e: FormEvent) => { e.preventDefault(); const q = text.trim(); if (!q) return; setText(""); respond(q); };
   const last = turns[turns.length - 1];
   const showChips = !typing && suggest.length > 0 && !kind && !last?.draft;
@@ -315,7 +316,7 @@ function Draft({ kind: first, body: firstBody, date, fill, pick, prev, note, chi
     /* #681 태웅님 7번: 서버는 귀가 시간을 16:30 꼴로만 받는다. 흔한 말은 바꿔 주고, 못 바꾸면 보내기 전에 알린다 */
     if (fields.pickup_time) {
       const t = toHHMM(fields.pickup_time);
-      if (!t) return setErr("귀가 시간은 16:30처럼 적어 주세요.");
+      if (!t) return setErr("하원 시간은 16:30처럼 적어 주세요.");
       fields.pickup_time = t;
       /* 오늘 일인데 벌써 지난 시각이면 한 번 되묻는다(11:48에 "10시에 데리러 갈게요"가 그대로 접수됐다). 한 번 더 누르면 그대로 보낸다.
          글을 고쳤으면(when이 비면) 서버가 할 날을 다시 읽어 오늘일 수 있으니 같이 묻는다 */

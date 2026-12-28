@@ -1,10 +1,12 @@
+import { useSheetDrag } from "./useSheetDrag";
 import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ApiError } from "@/api/client";
 import { DOC_FILE_RE, DOC_FILE_TYPES, DOC_TYPE_LABEL, MAX_DOC_BYTES, VISIBILITY_LABEL, useUploadDocument, type Doc } from "@/api/documents";
-import { dateLabel, todayKST } from "@/domain/notes";
+import { dateLabel } from "@/domain/notes";
 import { useSheetBack } from "@/components/useSheetBack";
 import AudienceCard from "./AudienceCard";
+import { Fail } from "./OnState";
 
 /**
  * 자료 올리기(v2 생김새). 동작·문구는 팀 UploadSheet(features/teacher, API 27)와 같다:
@@ -34,11 +36,13 @@ export default function DocUploadSheet({ classroomId, onClose, onDone }: { class
   const [file, setFile] = useState<File | null>(null);
   const [type, setType] = useState<(typeof TYPES)[number]>("notice");
   const [vis, setVis] = useState("all");
-  const [from, setFrom] = useState(todayKST());
+  /* 서버가 꼭 받는 날짜다(effective_from). 오늘로 채워 두면 확인하지 않고 올리기 쉬워 비워 두고 고르게 한다 */
+  const [from, setFrom] = useState("");
   const [err, setErr] = useState("");
   const [held, setHeld] = useState<Doc | null>(null);
   const [uploaded, setUploaded] = useState<Doc | null>(null);
 
+  const sc = useSheetDrag(onClose, !!file && !uploaded);
   const pick = (f: File | undefined) => {
     if (!f) return;
     if (f.size > MAX_DOC_BYTES) return setErr("파일은 2MB까지 올릴 수 있어요");
@@ -60,24 +64,24 @@ export default function DocUploadSheet({ classroomId, onClose, onDone }: { class
 
   return createPortal(
     <>
-      <div className="scrim" onClick={onClose} />
+      <div className="scrim" onClick={() => void sc.close()} />
       <div className="sheet" role="dialog" aria-label="자료 올리기" style={{ maxHeight: "88%", overflow: "auto" }}>
-        <span className="grab" />
+        {sc.grab}
         <div className="row" style={{ justifyContent: "space-between" }}>
           <p className="hl dp" style={{ fontSize: 20 }}>자료 올리기</p>
-          <button type="button" aria-label="닫기" onClick={onClose} style={{ fontSize: 24, lineHeight: 1, width: 36 }}>×</button>
+          <button type="button" aria-label="닫기" onClick={() => void sc.close()} style={{ fontSize: 24, lineHeight: 1, width: 36 }}>×</button>
         </div>
         {uploaded ? (
           <>
             <p className="m">{DOC_TYPE_LABEL[uploaded.doc_type] ?? "자료"}로 올렸어요.</p>
-            <AudienceCard id={uploaded.id} autoSuggest />
+            <AudienceCard id={uploaded.id} classroomIds={uploaded.classroom_ids} autoSuggest />
             <button type="button" className="b1" style={{ flex: "none" }} onClick={() => onDone(`${DOC_TYPE_LABEL[uploaded.doc_type] ?? "자료"}로 올렸어요`)}>완료</button>
           </>
         ) : (
           <>
         {held && (
           <div role="alert" style={{ flex: "none", display: "grid", gap: 6, padding: 14, borderRadius: 14, background: "transparent", boxShadow: "inset 0 0 0 1px var(--line)" }}>
-            <p className="t" style={{ fontWeight: 700, color: "#D14343" }}>게시가 보류됐어요</p>
+            <p className="t" style={{ fontWeight: 700, color: "var(--danger)" }}>게시가 보류됐어요</p>
             <p className="m" style={{ wordBreak: "keep-all" }}>다른 자료와 {dateConflict ? "날짜가" : "내용이"} 달라요. 고친 파일을 다시 올려 주세요.</p>
             {held.conflicts?.map((c, i) => (
               <p key={i} className="m" style={{ color: "var(--ink)", wordBreak: "keep-all" }}>
@@ -99,8 +103,9 @@ export default function DocUploadSheet({ classroomId, onClose, onDone }: { class
           <span className="cap" style={{ fontWeight: 700 }}>적용 시작일</span>
           <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="srch" style={{ flex: "none", height: 48, padding: "0 14px", color: "var(--ink)", fontSize: 15 }} />
         </label>
-        {err && <p role="alert" className="cap" style={{ color: "#D14343", fontWeight: 700 }}>{err}</p>}
+        {file && !from && <p className="cap">적용 시작일을 고르면 올릴 수 있어요.</p>}
         <button type="button" className="b1" style={{ flex: "none" }} disabled={!file || !from || up.isPending} onClick={submit}>{up.isPending ? "올리는 중이에요" : "올리기"}</button>
+        {err && <Fail>{err}</Fail>}
           </>
         )}
       </div>
