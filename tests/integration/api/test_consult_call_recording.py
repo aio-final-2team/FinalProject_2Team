@@ -11,6 +11,7 @@ import pytest
 from app import backend
 from app.mock import store
 from tests.integration.api.test_mt_web_reviews import browser as browser, web as web
+from tests.integration.api.test_qa24_talk_screens import MEDIA_OK
 
 ROOT = Path(__file__).resolve().parents[3]
 MEET = "https://meet.test"
@@ -71,6 +72,7 @@ def call(web, monkeypatch):
         page.route(f"**/consultations/{bid}/recordings", upload)
         page.route(f"**/consultations/{bid}/note", lambda r: r.fulfill(json=seen["note"]) if seen["note"]
                    else r.fulfill(status=404, json=dict(error=dict(code="NOT_FOUND"))))
+        page.add_init_script(f"({MEDIA_OK})()")  # 화면은 마이크를 먼저 묻고 방을 연다. 시험 브라우저엔 마이크가 없다
         open_page("teacher", f"/teacher/consults/{rid}")
         page.get_by_role("button", name="화상 들어가기").click()
         page.locator("iframe[title='화상 상담']").wait_for()

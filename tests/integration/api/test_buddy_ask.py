@@ -128,8 +128,8 @@ def test_model_down_lets_the_parent_pick_the_kind_instead_of_guessing_from_words
     assert f"{BASE}/parent/ask" in posts
     kinds = card.get_by_role("group", name="요청 종류")
     assert kinds.is_visible() and "투약으로 보내요" not in card.inner_text()
-    kinds.get_by_role("button", name="귀가").click()
-    assert "귀가로 보내요" in card.inner_text() and card.get_by_role("textbox", name="오는 분").is_visible()
+    kinds.get_by_role("button", name="하원").click()
+    assert "하원으로 보내요" in card.inner_text() and card.get_by_role("textbox", name="오는 분").is_visible()
     assert not seen["console"] and not seen["http"], (seen["console"], seen["http"])
 
 
@@ -184,7 +184,7 @@ def test_next_week_consultation_found_by_booked_time(tour, planner):
     items = [{**row, "id": "00000000-0000-4000-8000-0000000000c1", "title": "[TEST] 친구 관계 상담", "consult_start": f"{(monday + timedelta(days=1)).isoformat()}T06:00:00Z"},
              {**row, "id": "00000000-0000-4000-8000-0000000000c2", "title": "[TEST] 지난 상담", "status": "completed", "consult_start": None}]
     page, seen = tour
-    page.route("**/api/v1/requests?size=50", lambda r: r.fulfill(json={"items": items, "total": 2, "page": 1, "size": 50}))
+    page.route("**/api/v1/requests?size=100", lambda r: r.fulfill(json={"items": items, "total": 2, "page": 1, "size": 100}))
     planner.plans["상담 언제"] = {"look": [{"what": "consultation", "from": monday.isoformat(), "to": (monday + timedelta(days=6)).isoformat()}],
                                  "send": None, "risk_level": "normal"}
     page.goto("http://localhost/parent/buddy")
@@ -230,6 +230,7 @@ def test_card_shows_what_the_teacher_will_receive(tour, planner, text, send, wan
     planner.plans["[TEST]"] = {"look": [], "send": {**send, "date": kst_today().isoformat()}, "risk_level": "normal"}
     posts = []
     page.on("request", lambda r: posts.append(json.loads(r.post_data)) if r.method == "POST" and r.url.endswith("/api/v1/requests") else None)
+    page.clock.set_fixed_time(f"{kst_today()}T09:00:00+09:00")  # 지난 시각이면 화면이 한 번 되물으니 아침으로 맞춘다
     page.goto("http://localhost/parent/buddy")
     say(page, text)
     card = page.get_by_role("region", name="보내기 전에 확인")
@@ -496,11 +497,11 @@ def test_same_day_medication_already_sent_is_told_on_the_card(tour, planner):
             "next_action": None, "hold_until": None, "child_id": str(seed.CHILD), "care_date": today}
     told, fix = "같은 날 투약 요청을 이미 보냈어요.", "보낸 요청에서 고쳐 주세요"
     row = base
-    page.route("**/api/v1/requests?size=50", lambda r: r.fulfill(json={"items": [row], "total": 1, "page": 1, "size": 50}))
+    page.route("**/api/v1/requests?size=100", lambda r: r.fulfill(json={"items": [row], "total": 1, "page": 1, "size": 100}))
     for change, shown in (({}, [True, True]), ({"status": "completed"}, [True, False]), ({"status": "rejected"}, [False, False]), ({"care_date": tomorrow}, [False, False]),
                           ({"type": "pickup"}, [False, False]), ({"child_id": "6a2e8de4-0869-4bff-85e2-bd61d036d18c"}, [False, False])):
         row = {**base, **change}
-        with page.expect_response("**/api/v1/requests?size=50"):
+        with page.expect_response("**/api/v1/requests?size=100"):
             page.goto("http://localhost/parent/buddy")
             say(page, "[TEST] 오늘 해열제 먹여 주세요")
         card = page.get_by_role("region", name="보내기 전에 확인")
@@ -518,14 +519,14 @@ def test_same_day_medication_already_sent_is_told_on_the_card(tour, planner):
     row = base
     today_told = "오늘 투약 요청이 이미 있어요."
     planner.plans["감기약"] = {"look": [], "send": {"type": "medication", "date": None}, "risk_level": "normal"}
-    with page.expect_response("**/api/v1/requests?size=50"):
+    with page.expect_response("**/api/v1/requests?size=100"):
         page.goto("http://localhost/parent/buddy")
         say(page, "[TEST] 감기약 먹여 주세요")
     card = page.get_by_role("region", name="보내기 전에 확인")
     card.get_by_text(today_told).wait_for()
     assert told not in card.inner_text() and fix not in card.inner_text()  # 다른 날 부탁일 수 있어 고치라고 하지 않는다
     planner.plans["감기약"] = {"look": [], "send": {"type": "medication", "date": tomorrow}, "risk_level": "normal"}
-    with page.expect_response("**/api/v1/requests?size=50"):
+    with page.expect_response("**/api/v1/requests?size=100"):
         page.goto("http://localhost/parent/buddy")
         say(page, "[TEST] 내일 감기약 먹여 주세요")
     card = page.get_by_role("region", name="보내기 전에 확인")

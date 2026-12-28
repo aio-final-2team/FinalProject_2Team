@@ -196,7 +196,9 @@ export default function ThreadV2() {
   const reviews = useReviewList(choosing || (d?.card.kind === "reply_draft" && d.timeline.some((t) => t.action === "held")) ? undefined : false); /* AI가 멈춘 적이 있는 답장은 그 까닭과 다시 점검 길을 보인다 */
   const { list: reviewList, decide } = useStaffReviews();
   const mine = useMyConsultation(choosing ? cardId : undefined, d?.card.version);
-  const review = reviews.data?.find((r) => r.target.card_id === cardId);
+  /* 확인이 여러 건이면 선생님이 지금 할 수 있는 것부터 보인다. AI가 다시 점검 중인 건에는 단추가 없다 */
+  const pending = reviews.data?.filter((r) => r.target.card_id === cardId);
+  const review = pending?.find((r) => r.allowed_actions.length) ?? pending?.[0];
   const mixed = useFollowups().byCard.get(cardId) ?? []; /* 이 글에 섞인 다른 부탁(12/28 성주: 한 글에서 끝낸다) */
   /* 원장 보고 카드만 남은 글 가운데 AI가 정해진 안내를 이미 보낸 것(서버 answered_by=agent) */
   const answered = useAiAnswered(d?.card.kind === "director_report").data;
