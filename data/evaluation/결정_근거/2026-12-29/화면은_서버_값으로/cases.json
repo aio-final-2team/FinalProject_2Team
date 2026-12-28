@@ -1,0 +1,1646 @@
+[
+ {
+  "id": "notice-a",
+  "번호": "1-16",
+  "묶음": "원래 예문",
+  "role": "teacher",
+  "path": "inbox/ai/r1",
+  "까닭": "안내 글에 '개인정보'라는 말이 없어도 왜 바로 안내했는지 알려야 해요",
+  "shot": "1-16",
+  "must": [
+   "다른 가정의 개인정보를 묻는 글이라"
+  ],
+  "responses": {
+   "/requests/r1": {
+    "request": {
+     "id": "r1",
+     "type": "inquiry",
+     "title": "[TEST] 연락처 문의",
+     "body": "[TEST] 같은 반 친구 연락처를 알 수 있을까요?",
+     "status": "sent_or_booked",
+     "status_label": "답변 도착",
+     "child_id": "kid",
+     "child_name": "[TEST] 하늘",
+     "created_at": "{today}T09:00:00+09:00",
+     "updated_at": "{today}T09:00:00+09:00",
+     "answered_by": "agent",
+     "missing_fields": [],
+     "next_action": null
+    },
+    "messages": [
+     {
+      "id": 1,
+      "sender_role": "parent",
+      "sender_type": "user",
+      "body": "[TEST] 같은 반 친구 연락처를 알 수 있을까요?",
+      "created_at": "{today}T09:00:00+09:00"
+     },
+     {
+      "id": 2,
+      "sender_role": null,
+      "sender_type": "agent",
+      "body": "연락처는 원에서 알려 드리기 어려워요.",
+      "scope_notice_kind": "others_privacy",
+      "created_at": "{today}T09:00:00+09:00"
+     }
+    ],
+    "timeline": [],
+    "sources": []
+   }
+  }
+ },
+ {
+  "id": "notice-b",
+  "번호": "1-16",
+  "묶음": "비슷한 말",
+  "role": "teacher",
+  "path": "inbox/ai/r1",
+  "까닭": "결제 문의라고 알려야 해요",
+  "must": [
+   "원비 결제 문의는"
+  ],
+  "responses": {
+   "/requests/r1": {
+    "request": {
+     "id": "r1",
+     "type": "inquiry",
+     "title": "[TEST] 연락처 문의",
+     "body": "[TEST] 같은 반 친구 연락처를 알 수 있을까요?",
+     "status": "sent_or_booked",
+     "status_label": "답변 도착",
+     "child_id": "kid",
+     "child_name": "[TEST] 하늘",
+     "created_at": "{today}T09:00:00+09:00",
+     "updated_at": "{today}T09:00:00+09:00",
+     "answered_by": "agent",
+     "missing_fields": [],
+     "next_action": null
+    },
+    "messages": [
+     {
+      "id": 1,
+      "sender_role": "parent",
+      "sender_type": "user",
+      "body": "[TEST] 같은 반 친구 연락처를 알 수 있을까요?",
+      "created_at": "{today}T09:00:00+09:00"
+     },
+     {
+      "id": 2,
+      "sender_role": null,
+      "sender_type": "agent",
+      "body": "[TEST] 수납은 원에서 따로 안내해 드려요.",
+      "scope_notice_kind": "payment",
+      "created_at": "{today}T09:00:00+09:00"
+     }
+    ],
+    "timeline": [],
+    "sources": []
+   }
+  }
+ },
+ {
+  "id": "review-a",
+  "번호": "W-5",
+  "묶음": "원래 예문",
+  "role": "teacher",
+  "path": "old/reviews",
+  "까닭": "실제로 걸린 것은 H2(작업을 못 마침)예요",
+  "shot": "W-5",
+  "must": [
+   "AI가 작업을 마치지 못했어요"
+  ],
+  "must_not": [
+   "비어 있어요"
+  ],
+  "responses": {
+   "/staff/reviews": {
+    "items": [
+     {
+      "id": "check",
+      "version": 1,
+      "kind": "needs_info",
+      "reason": "H5 검사 통과 후 H2",
+      "hold_codes": [
+       "H2"
+      ],
+      "allowed_actions": [
+       "recheck"
+      ],
+      "request_preview": "[TEST] 오늘의 기록",
+      "child_name": null,
+      "target": {
+       "work_type": "daily_note",
+       "source_kind": "daily_note",
+       "source_id": "note",
+       "card_id": null
+      }
+     }
+    ],
+    "total": 1,
+    "page": 1,
+    "size": 50,
+    "closed_days": []
+   }
+  }
+ },
+ {
+  "id": "review-b",
+  "번호": "W-5",
+  "묶음": "비슷한 말",
+  "role": "teacher",
+  "path": "old/reviews",
+  "까닭": "코드로만 까닭을 알려야 해요",
+  "must": [
+   "AI 판단이 확실하지 않아"
+  ],
+  "responses": {
+   "/staff/reviews": {
+    "items": [
+     {
+      "id": "check",
+      "version": 1,
+      "kind": "needs_info",
+      "reason": "위험 분류 확신이 낮음",
+      "hold_codes": [
+       "H6"
+      ],
+      "risk_level": "uncertain",
+      "allowed_actions": [
+       "recheck"
+      ],
+      "request_preview": "[TEST] 오늘의 기록",
+      "child_name": null,
+      "target": {
+       "work_type": "inquiry",
+       "source_kind": "request",
+       "source_id": "note",
+       "card_id": null
+      }
+     }
+    ],
+    "total": 1,
+    "page": 1,
+    "size": 50,
+    "closed_days": []
+   }
+  }
+ },
+ {
+  "id": "tasks-a",
+  "번호": "W-6·7",
+  "묶음": "원래 예문",
+  "role": "teacher",
+  "path": "ask",
+  "까닭": "안내 문장이 조금 달라도 상담 카드와 돌봄 단추가 나와야 해요",
+  "shot": "W-6-7",
+  "do": [
+   [
+    "fill",
+    "input[aria-label=\"궁금한 것이나 부탁할 일\"]",
+    "[TEST] 오늘 상담이랑 돌봄 알려 주세요"
+   ],
+   [
+    "press",
+    "input[aria-label=\"궁금한 것이나 부탁할 일\"]",
+    "Enter"
+   ]
+  ],
+  "must": [
+   "상담 열기",
+   "오늘 케어 열기"
+  ],
+  "responses": {
+   "/staff/ask": {
+    "answer": "[TEST] 하원 1건이 있어요. 오늘 돌봄 목록을 열어 보세요.\n위 상담 준비에서 확인해요.",
+    "actions": [],
+    "conflict": false,
+    "evidence": [],
+    "display_answer": "[TEST] 하원 1건이 있어요. 오늘 돌봄 목록을 열어 보세요.",
+    "task_keys": [
+     "consult"
+    ],
+    "show_care_link": true
+   }
+  }
+ },
+ {
+  "id": "tasks-b",
+  "번호": "W-6·7",
+  "묶음": "비슷한 말",
+  "role": "teacher",
+  "path": "ask",
+  "까닭": "자료에 적힌 문장을 옮긴 답이에요. 카드로 바꾸거나 글을 자르면 안 돼요",
+  "do": [
+   [
+    "fill",
+    "input[aria-label=\"궁금한 것이나 부탁할 일\"]",
+    "[TEST] 상담 준비는 어디서 봐요?"
+   ],
+   [
+    "press",
+    "input[aria-label=\"궁금한 것이나 부탁할 일\"]",
+    "Enter"
+   ]
+  ],
+  "must": [
+   "버튼에서 바로 볼 수 있어요"
+  ],
+  "must_not": [
+   "상담 열기"
+  ],
+  "responses": {
+   "/staff/ask": {
+    "answer": "[TEST] 자료에 '오늘 케어' 화면 사용법이 있어요.\n위의 '상담 준비' 버튼에서 바로 볼 수 있어요.",
+    "actions": [],
+    "conflict": false,
+    "evidence": []
+   }
+  }
+ },
+ {
+  "id": "typed-a",
+  "번호": "W-22",
+  "묶음": "원래 예문",
+  "role": "teacher",
+  "path": "ask",
+  "까닭": "단추 문구와 똑같이 적어도 서버가 읽어야 해요",
+  "do": [
+   [
+    "fill",
+    "input[aria-label=\"궁금한 것이나 부탁할 일\"]",
+    "상담 요청 확인해 줘"
+   ],
+   [
+    "press",
+    "input[aria-label=\"궁금한 것이나 부탁할 일\"]",
+    "Enter"
+   ]
+  ],
+  "must": [
+   "상담 요청이 1건 있어요"
+  ],
+  "posts": {
+   "/staff/ask": 1
+  },
+  "responses": {
+   "/staff/ask": {
+    "answer": "[TEST] 상담 요청이 1건 있어요.",
+    "actions": [],
+    "conflict": false,
+    "evidence": []
+   }
+  }
+ },
+ {
+  "id": "typed-b",
+  "번호": "W-22",
+  "묶음": "비슷한 말",
+  "role": "teacher",
+  "path": "ask",
+  "까닭": "예시와 같은 글을 직접 적은 경우예요",
+  "do": [
+   [
+    "fill",
+    "input[aria-label=\"궁금한 것이나 부탁할 일\"]",
+    "알림장 초안 확인해 줘"
+   ],
+   [
+    "press",
+    "input[aria-label=\"궁금한 것이나 부탁할 일\"]",
+    "Enter"
+   ]
+  ],
+  "must": [
+   "초안 두 장이 남았어요"
+  ],
+  "posts": {
+   "/staff/ask": 1
+  },
+  "responses": {
+   "/staff/ask": {
+    "answer": "[TEST] 초안 두 장이 남았어요.",
+    "actions": [],
+    "conflict": false,
+    "evidence": []
+   }
+  }
+ },
+ {
+  "id": "cancel-a",
+  "번호": "W-9",
+  "묶음": "원래 예문",
+  "role": "parent",
+  "path": "home",
+  "까닭": "보호자가 취소한 하원은 오늘 할 일에서 빠져야 해요",
+  "shot": "W-9",
+  "must": [
+   "오늘 하원 요청이 없어요"
+  ],
+  "responses": {
+   "/requests": {
+    "items": [
+     {
+      "id": "p1",
+      "type": "pickup",
+      "title": "[TEST] 할머니 하원",
+      "body": "[TEST] 같은 반 친구 연락처를 알 수 있을까요?",
+      "status": "rejected",
+      "status_label": "보호자가 취소했어요",
+      "child_id": "kid",
+      "child_name": "[TEST] 하늘",
+      "created_at": "{today}T09:00:00+09:00",
+      "updated_at": "{today}T09:00:00+09:00",
+      "answered_by": "agent",
+      "missing_fields": [],
+      "next_action": null,
+      "resolution": "cancelled",
+      "care_date": "{today}"
+     }
+    ],
+    "total": 1,
+    "page": 1,
+    "size": 50,
+    "closed_days": []
+   }
+  }
+ },
+ {
+  "id": "cancel-b",
+  "번호": "W-9",
+  "묶음": "비슷한 말",
+  "role": "parent",
+  "path": "consultations/r1/room",
+  "까닭": "취소와 거절을 다르게 알려야 해요",
+  "must": [
+   "상담이 취소됐어요"
+  ],
+  "responses": {
+   "/requests/r1": {
+    "request": {
+     "id": "r1",
+     "type": "consultation",
+     "title": "[TEST] 식습관 상담",
+     "body": "[TEST] 같은 반 친구 연락처를 알 수 있을까요?",
+     "status": "rejected",
+     "status_label": "취소된 상담이에요",
+     "child_id": "kid",
+     "child_name": "[TEST] 하늘",
+     "created_at": "{today}T09:00:00+09:00",
+     "updated_at": "{today}T09:00:00+09:00",
+     "answered_by": "agent",
+     "missing_fields": [],
+     "next_action": null,
+     "resolution": "cancelled"
+    },
+    "messages": [],
+    "sources": [],
+    "timeline": [],
+    "consultation": {
+     "slots": [],
+     "booking": null,
+     "cancellations": []
+    }
+   }
+  }
+ },
+ {
+  "id": "steps-a",
+  "번호": "W-10",
+  "묶음": "원래 예문",
+  "role": "parent",
+  "path": "old/requests/r1",
+  "까닭": "단계마다 처음 닿은 시각이 보여야 해요",
+  "shot": "W-10",
+  "must": [
+   "08:10",
+   "08:30",
+   "09:00"
+  ],
+  "responses": {
+   "/requests/r1": {
+    "request": {
+     "id": "r1",
+     "type": "consultation",
+     "title": "[TEST] 식습관 상담",
+     "body": "[TEST] 같은 반 친구 연락처를 알 수 있을까요?",
+     "status": "sent_or_booked",
+     "status_label": "예약 확정",
+     "child_id": "kid",
+     "child_name": "[TEST] 하늘",
+     "created_at": "{today}T08:10:00+09:00",
+     "updated_at": "{today}T09:00:00+09:00",
+     "answered_by": "agent",
+     "missing_fields": [],
+     "next_action": null
+    },
+    "messages": [],
+    "sources": [],
+    "timeline": [
+     {
+      "label": "접수됨",
+      "stage": "received",
+      "at": "{today}T08:10:00+09:00"
+     },
+     {
+      "label": "선생님이 시간을 보고 있어요",
+      "stage": "review",
+      "at": "{today}T08:30:00+09:00"
+     },
+     {
+      "label": "예약이 확정됐어요",
+      "stage": "answered",
+      "at": "{today}T09:00:00+09:00"
+     }
+    ],
+    "consultation": {
+     "slots": [],
+     "booking": null,
+     "cancellations": []
+    }
+   }
+  }
+ },
+ {
+  "id": "steps-b",
+  "번호": "W-10",
+  "묶음": "비슷한 말",
+  "role": "parent",
+  "path": "old/requests/r1",
+  "까닭": "단계 이름을 바꿔도 같아야 해요",
+  "must": [
+   "08:40",
+   "09:20"
+  ],
+  "responses": {
+   "/requests/r1": {
+    "request": {
+     "id": "r1",
+     "type": "consultation",
+     "title": "[TEST] 식습관 상담",
+     "body": "[TEST] 같은 반 친구 연락처를 알 수 있을까요?",
+     "status": "sent_or_booked",
+     "status_label": "예약 확정",
+     "child_id": "kid",
+     "child_name": "[TEST] 하늘",
+     "created_at": "{today}T08:10:00+09:00",
+     "updated_at": "{today}T09:00:00+09:00",
+     "answered_by": "agent",
+     "missing_fields": [],
+     "next_action": null
+    },
+    "messages": [],
+    "sources": [],
+    "timeline": [
+     {
+      "label": "접수됨",
+      "stage": "received",
+      "at": "{today}T08:10:00+09:00"
+     },
+     {
+      "label": "담임 선생님께 갔어요",
+      "stage": "review",
+      "at": "{today}T08:40:00+09:00"
+     },
+     {
+      "label": "시간이 정해졌어요",
+      "stage": "answered",
+      "at": "{today}T09:20:00+09:00"
+     }
+    ],
+    "consultation": {
+     "slots": [],
+     "booking": null,
+     "cancellations": []
+    }
+   }
+  }
+ },
+ {
+  "id": "care-a",
+  "번호": "W-12",
+  "묶음": "원래 예문",
+  "role": "teacher",
+  "path": "care",
+  "까닭": "시각이 없는 부탁은 적힌 그대로, 받은 순서로 먼저 보여야 해요",
+  "shot": "W-12",
+  "order": [
+   "하원 말고 점심",
+   "오전 간식 후",
+   "12:30"
+  ],
+  "responses": {
+   "/care-requests": {
+    "items": [
+     {
+      "id": "0",
+      "child_id": "kid",
+      "child_name": "[TEST] 하늘",
+      "type": "medication",
+      "title": "[TEST] 투약",
+      "medication_time": "12:30",
+      "sort_minute": 750,
+      "medication_name": "시럽",
+      "medication_dose": "5ml",
+      "next_action": "complete",
+      "status": "assigned",
+      "status_label": "확인함",
+      "version": 1,
+      "updated_at": "{today}T09:00:00+09:00",
+      "care_date": "{today}",
+      "created_at": "{today}T09:00:00+09:00",
+      "missing_fields": [],
+      "unregistered_pickup": false,
+      "care_checks": []
+     },
+     {
+      "id": "1",
+      "child_id": "kid",
+      "child_name": "[TEST] 하늘",
+      "type": "medication",
+      "title": "[TEST] 투약",
+      "medication_time": "하원 말고 점심",
+      "sort_minute": null,
+      "medication_name": "가루약",
+      "medication_dose": "5ml",
+      "next_action": "complete",
+      "status": "assigned",
+      "status_label": "확인함",
+      "version": 1,
+      "updated_at": "{today}T09:00:00+09:00",
+      "care_date": "{today}",
+      "created_at": "{today}T09:00:00+09:00",
+      "missing_fields": [],
+      "unregistered_pickup": false,
+      "care_checks": []
+     },
+     {
+      "id": "2",
+      "child_id": "kid",
+      "child_name": "[TEST] 하늘",
+      "type": "medication",
+      "title": "[TEST] 투약",
+      "medication_time": "오전 간식 후",
+      "sort_minute": null,
+      "medication_name": "연고",
+      "medication_dose": "5ml",
+      "next_action": "complete",
+      "status": "assigned",
+      "status_label": "확인함",
+      "version": 1,
+      "updated_at": "{today}T09:00:00+09:00",
+      "care_date": "{today}",
+      "created_at": "{today}T09:00:00+09:00",
+      "missing_fields": [],
+      "unregistered_pickup": false,
+      "care_checks": []
+     }
+    ],
+    "total": 3,
+    "page": 1,
+    "size": 50,
+    "closed_days": []
+   }
+  }
+ },
+ {
+  "id": "care-b",
+  "번호": "W-12",
+  "묶음": "비슷한 말",
+  "role": "teacher",
+  "path": "care",
+  "까닭": "사투리·등원 같은 말로 시각을 짐작하지 않아요",
+  "order": [
+   "밥 묵고 나서",
+   "등원하면 바로",
+   "오후 2시"
+  ],
+  "responses": {
+   "/care-requests": {
+    "items": [
+     {
+      "id": "0",
+      "child_id": "kid",
+      "child_name": "[TEST] 하늘",
+      "type": "medication",
+      "title": "[TEST] 투약",
+      "medication_time": "오후 2시",
+      "sort_minute": 840,
+      "medication_name": "시럽",
+      "medication_dose": "5ml",
+      "next_action": "complete",
+      "status": "assigned",
+      "status_label": "확인함",
+      "version": 1,
+      "updated_at": "{today}T09:00:00+09:00",
+      "care_date": "{today}",
+      "created_at": "{today}T09:00:00+09:00",
+      "missing_fields": [],
+      "unregistered_pickup": false,
+      "care_checks": []
+     },
+     {
+      "id": "1",
+      "child_id": "kid",
+      "child_name": "[TEST] 하늘",
+      "type": "medication",
+      "title": "[TEST] 투약",
+      "medication_time": "밥 묵고 나서",
+      "sort_minute": null,
+      "medication_name": "가루약",
+      "medication_dose": "5ml",
+      "next_action": "complete",
+      "status": "assigned",
+      "status_label": "확인함",
+      "version": 1,
+      "updated_at": "{today}T09:00:00+09:00",
+      "care_date": "{today}",
+      "created_at": "{today}T09:00:00+09:00",
+      "missing_fields": [],
+      "unregistered_pickup": false,
+      "care_checks": []
+     },
+     {
+      "id": "2",
+      "child_id": "kid",
+      "child_name": "[TEST] 하늘",
+      "type": "medication",
+      "title": "[TEST] 투약",
+      "medication_time": "등원하면 바로",
+      "sort_minute": null,
+      "medication_name": "연고",
+      "medication_dose": "5ml",
+      "next_action": "complete",
+      "status": "assigned",
+      "status_label": "확인함",
+      "version": 1,
+      "updated_at": "{today}T09:00:00+09:00",
+      "care_date": "{today}",
+      "created_at": "{today}T09:00:00+09:00",
+      "missing_fields": [],
+      "unregistered_pickup": false,
+      "care_checks": []
+     }
+    ],
+    "total": 3,
+    "page": 1,
+    "size": 50,
+    "closed_days": []
+   }
+  }
+ },
+ {
+  "id": "quick-a",
+  "번호": "W-17",
+  "묶음": "원래 예문",
+  "role": "teacher",
+  "path": "old/records",
+  "까닭": "다른 아이 기록 조각이 하늘이에게 추천되면 안 돼요",
+  "shot": "W-17",
+  "do": [
+   [
+    "click_text",
+    "[TEST] 하늘"
+   ]
+  ],
+  "must": [
+   "기록 남기기"
+  ],
+  "must_not": [
+   "땅콩은 먹지 못함"
+  ],
+  "responses": {
+   "/classrooms/class/records": {
+    "items": [
+     {
+      "id": "0",
+      "child_id": "x",
+      "body": "[TEST] 가온이, 땅콩은 먹지 못함",
+      "created_at": "{today}T09:00:00+09:00"
+     }
+    ],
+    "total": 1,
+    "page": 1,
+    "size": 50,
+    "closed_days": [],
+    "quick_options": [
+     {
+      "key": "0",
+      "source": "common",
+      "label": "점심 다 먹음"
+     },
+     {
+      "key": "1",
+      "source": "common",
+      "label": "점심 반 남김"
+     },
+     {
+      "key": "2",
+      "source": "common",
+      "label": "낮잠 짧음"
+     },
+     {
+      "key": "3",
+      "source": "common",
+      "label": "친구 도와줌"
+     },
+     {
+      "key": "4",
+      "source": "common",
+      "label": "블록놀이 집중"
+     },
+     {
+      "key": "5",
+      "source": "common",
+      "label": "컨디션 좋음"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "id": "quick-b",
+  "번호": "W-17",
+  "묶음": "비슷한 말",
+  "role": "teacher",
+  "path": "old/records",
+  "까닭": "이름이 없는 다른 아이 이야기도 마찬가지예요",
+  "do": [
+   [
+    "click_text",
+    "[TEST] 하늘"
+   ]
+  ],
+  "must": [
+   "기록 남기기"
+  ],
+  "must_not": [
+   "엄마랑 떨어질 때 욺"
+  ],
+  "responses": {
+   "/classrooms/class/records": {
+    "items": [
+     {
+      "id": "0",
+      "child_id": "x",
+      "body": "[TEST] 새벽에 토해서 약 먹음, 엄마랑 떨어질 때 욺",
+      "created_at": "{today}T09:00:00+09:00"
+     }
+    ],
+    "total": 1,
+    "page": 1,
+    "size": 50,
+    "closed_days": [],
+    "quick_options": [
+     {
+      "key": "0",
+      "source": "common",
+      "label": "점심 다 먹음"
+     },
+     {
+      "key": "1",
+      "source": "common",
+      "label": "점심 반 남김"
+     },
+     {
+      "key": "2",
+      "source": "common",
+      "label": "낮잠 짧음"
+     },
+     {
+      "key": "3",
+      "source": "common",
+      "label": "친구 도와줌"
+     },
+     {
+      "key": "4",
+      "source": "common",
+      "label": "블록놀이 집중"
+     },
+     {
+      "key": "5",
+      "source": "common",
+      "label": "컨디션 좋음"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "id": "alert-a",
+  "번호": "W-19",
+  "묶음": "원래 예문",
+  "role": "parent",
+  "path": "notifications",
+  "까닭": "글이 같은 두 사진 알림은 두 줄이어야 해요",
+  "shot": "W-19",
+  "must": [
+   "새 사진이 올라왔어요"
+  ],
+  "count": {
+   "main .rrow": 2
+  },
+  "responses": {
+   "/notifications": {
+    "items": [
+     {
+      "id": 1,
+      "subject_id": "1",
+      "subject_type": "child",
+      "kind": "class_photo_published",
+      "title": "[TEST] 새 사진이 올라왔어요",
+      "body": "[TEST] 사진을 확인해 주세요.",
+      "deliver_after": "{today}T09:00:00+09:00",
+      "child_name": "하늘",
+      "read_at": null,
+      "request_id": null
+     },
+     {
+      "id": 2,
+      "subject_id": "2",
+      "subject_type": "child",
+      "kind": "class_photo_published",
+      "title": "[TEST] 새 사진이 올라왔어요",
+      "body": "[TEST] 사진을 확인해 주세요.",
+      "deliver_after": "{today}T09:00:00+09:00",
+      "child_name": "하늘",
+      "read_at": null,
+      "request_id": null
+     }
+    ],
+    "total": 2,
+    "page": 1,
+    "size": 50,
+    "closed_days": []
+   }
+  }
+ },
+ {
+  "id": "alert-b",
+  "번호": "W-19",
+  "묶음": "비슷한 말",
+  "role": "parent",
+  "path": "notifications",
+  "까닭": "다른 글에 달린 댓글 알림 세 건이에요",
+  "must": [
+   "새 댓글이 달렸어요"
+  ],
+  "count": {
+   "main .rrow": 3
+  },
+  "responses": {
+   "/notifications": {
+    "items": [
+     {
+      "id": 1,
+      "subject_id": "1",
+      "subject_type": "post",
+      "kind": "feed_comment",
+      "title": "[TEST] 내 글에 새 댓글이 달렸어요",
+      "body": null,
+      "deliver_after": "{today}T09:00:00+09:00",
+      "child_name": "하늘",
+      "read_at": null,
+      "request_id": null
+     },
+     {
+      "id": 2,
+      "subject_id": "2",
+      "subject_type": "post",
+      "kind": "feed_comment",
+      "title": "[TEST] 내 글에 새 댓글이 달렸어요",
+      "body": null,
+      "deliver_after": "{today}T09:00:00+09:00",
+      "child_name": "하늘",
+      "read_at": null,
+      "request_id": null
+     },
+     {
+      "id": 3,
+      "subject_id": "3",
+      "subject_type": "post",
+      "kind": "feed_comment",
+      "title": "[TEST] 내 글에 새 댓글이 달렸어요",
+      "body": null,
+      "deliver_after": "{today}T09:00:00+09:00",
+      "child_name": "하늘",
+      "read_at": null,
+      "request_id": null
+     }
+    ],
+    "total": 3,
+    "page": 1,
+    "size": 50,
+    "closed_days": []
+   }
+  }
+ },
+ {
+  "id": "original-a",
+  "번호": "W-20",
+  "묶음": "원래 예문",
+  "role": "director",
+  "path": "inbox/c1",
+  "까닭": "제목 뒤에 붙은 '취소할게요'가 보여야 해요",
+  "shot": "W-20",
+  "must": [
+   "취소할게요"
+  ],
+  "responses": {
+   "/cards/c1": {
+    "card": {
+     "id": "c1",
+     "kind": "director_report",
+     "status": "open",
+     "version": 1,
+     "summary": "[TEST] 오늘 하원",
+     "draft": {},
+     "assignee": null,
+     "check_result": null,
+     "check_attempts": 0
+    },
+    "request": {
+     "id": "r1",
+     "type": "inquiry",
+     "title": "[TEST] 오늘 하원",
+     "body": "[TEST] 오늘 하원 취소할게요",
+     "status": "escalated",
+     "status_label": "답변 도착",
+     "child_id": "kid",
+     "child_name": "[TEST] 하늘",
+     "created_at": "{today}T09:00:00+09:00",
+     "updated_at": "{today}T09:00:00+09:00",
+     "answered_by": "agent",
+     "missing_fields": [],
+     "next_action": null,
+     "risk_level": "normal",
+     "risk_category": null,
+     "repeat_count": null,
+     "parent_confirmed_at": null,
+     "classroom_id": "class",
+     "requester_name": "[TEST] 보호자"
+    },
+    "evidence": [],
+    "warnings": [],
+    "messages": [],
+    "rule": null,
+    "parent_choices": [],
+    "director_instruction": null,
+    "timeline": [
+     {
+      "action": "created",
+      "actor_type": "user",
+      "agent_name": null,
+      "created_at": "{today}T09:00:00+09:00"
+     },
+     {
+      "action": "classified",
+      "actor_type": "agent",
+      "agent_name": "supervisor",
+      "created_at": "{today}T09:00:00+09:00"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "id": "original-b",
+  "번호": "W-20",
+  "묶음": "비슷한 말",
+  "role": "director",
+  "path": "inbox/c1",
+  "까닭": "마음을 바꾼 뒷말이 보여야 해요",
+  "must": [
+   "안 먹여도 돼요"
+  ],
+  "responses": {
+   "/cards/c1": {
+    "card": {
+     "id": "c1",
+     "kind": "director_report",
+     "status": "open",
+     "version": 1,
+     "summary": "[TEST] 약 먹여 주세요",
+     "draft": {},
+     "assignee": null,
+     "check_result": null,
+     "check_attempts": 0
+    },
+    "request": {
+     "id": "r1",
+     "type": "inquiry",
+     "title": "[TEST] 약 먹여 주세요",
+     "body": "[TEST] 약 먹여 주세요. 아니다 오늘은 안 먹여도 돼요",
+     "status": "escalated",
+     "status_label": "답변 도착",
+     "child_id": "kid",
+     "child_name": "[TEST] 하늘",
+     "created_at": "{today}T09:00:00+09:00",
+     "updated_at": "{today}T09:00:00+09:00",
+     "answered_by": "agent",
+     "missing_fields": [],
+     "next_action": null,
+     "risk_level": "normal",
+     "risk_category": null,
+     "repeat_count": null,
+     "parent_confirmed_at": null,
+     "classroom_id": "class",
+     "requester_name": "[TEST] 보호자"
+    },
+    "evidence": [],
+    "warnings": [],
+    "messages": [],
+    "rule": null,
+    "parent_choices": [],
+    "director_instruction": null,
+    "timeline": [
+     {
+      "action": "created",
+      "actor_type": "user",
+      "agent_name": null,
+      "created_at": "{today}T09:00:00+09:00"
+     },
+     {
+      "action": "classified",
+      "actor_type": "agent",
+      "agent_name": "supervisor",
+      "created_at": "{today}T09:00:00+09:00"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "id": "actor-a",
+  "번호": "W-29",
+  "묶음": "원래 예문",
+  "role": "director",
+  "path": "inbox/c1",
+  "까닭": "처리 기록에서 에이전트가 한 일은 AI 색으로 보여야 해요",
+  "do": [
+   [
+    "click",
+    "summary:has-text('처리 기록')"
+   ]
+  ],
+  "must": [
+   "슈퍼바이저 에이전트"
+  ],
+  "count": {
+   "details li b.text-lav": 1
+  },
+  "responses": {
+   "/cards/c1": {
+    "card": {
+     "id": "c1",
+     "kind": "director_report",
+     "status": "open",
+     "version": 1,
+     "summary": "[TEST] 준비물 문의",
+     "draft": {},
+     "assignee": null,
+     "check_result": null,
+     "check_attempts": 0
+    },
+    "request": {
+     "id": "r1",
+     "type": "inquiry",
+     "title": "[TEST] 문의",
+     "body": "[TEST] 준비물이 뭐예요?",
+     "status": "escalated",
+     "status_label": "답변 도착",
+     "child_id": "kid",
+     "child_name": "[TEST] 하늘",
+     "created_at": "{today}T09:00:00+09:00",
+     "updated_at": "{today}T09:00:00+09:00",
+     "answered_by": "agent",
+     "missing_fields": [],
+     "next_action": null,
+     "risk_level": "normal",
+     "risk_category": null,
+     "repeat_count": null,
+     "parent_confirmed_at": null,
+     "classroom_id": "class",
+     "requester_name": "[TEST] 보호자"
+    },
+    "evidence": [],
+    "warnings": [],
+    "messages": [],
+    "rule": null,
+    "parent_choices": [],
+    "director_instruction": null,
+    "timeline": [
+     {
+      "action": "created",
+      "actor_type": "user",
+      "agent_name": null,
+      "created_at": "{today}T09:00:00+09:00"
+     },
+     {
+      "action": "classified",
+      "actor_type": "agent",
+      "agent_name": "supervisor",
+      "created_at": "{today}T09:00:00+09:00"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "id": "words-a",
+  "번호": "W-21",
+  "묶음": "원래 예문",
+  "role": "parent",
+  "path": "old/notifications",
+  "까닭": "'반려동물'이 '거절동물'로 바뀌면 안 돼요",
+  "shot": "W-21",
+  "must": [
+   "반려동물 체험 사진"
+  ],
+  "must_not": [
+   "거절동물"
+  ],
+  "responses": {
+   "/notifications": {
+    "items": [
+     {
+      "id": 1,
+      "subject_id": "1",
+      "subject_type": "child",
+      "kind": "class_photo_published",
+      "title": "[TEST] 반려동물 체험",
+      "body": "[TEST] 반려동물 체험 사진을 확인해 주세요.",
+      "deliver_after": "{today}T09:00:00+09:00",
+      "child_name": "하늘",
+      "read_at": null,
+      "request_id": null
+     }
+    ],
+    "total": 1,
+    "page": 1,
+    "size": 50,
+    "closed_days": []
+   }
+  }
+ },
+ {
+  "id": "words-b",
+  "번호": "W-21",
+  "묶음": "비슷한 말",
+  "role": "parent",
+  "path": "old/notifications",
+  "까닭": "다른 낱말에서도 원문 그대로예요",
+  "must": [
+   "반려식물 화분"
+  ],
+  "must_not": [
+   "거절식물"
+  ],
+  "responses": {
+   "/notifications": {
+    "items": [
+     {
+      "id": 1,
+      "subject_id": "1",
+      "subject_type": "child",
+      "kind": "class_photo_published",
+      "title": "[TEST] 반려식물 키우기",
+      "body": "[TEST] 반려식물 화분을 보내 주세요.",
+      "deliver_after": "{today}T09:00:00+09:00",
+      "child_name": "하늘",
+      "read_at": null,
+      "request_id": null
+     }
+    ],
+    "total": 1,
+    "page": 1,
+    "size": 50,
+    "closed_days": []
+   }
+  }
+ },
+ {
+  "id": "same-notice",
+  "번호": "1-16",
+  "묶음": "대조",
+  "role": "teacher",
+  "path": "inbox/ai/r1",
+  "까닭": "앞 판도 맞히던 안내예요",
+  "must": [
+   "원비 결제 문의는"
+  ],
+  "responses": {
+   "/requests/r1": {
+    "request": {
+     "id": "r1",
+     "type": "inquiry",
+     "title": "[TEST] 연락처 문의",
+     "body": "[TEST] 같은 반 친구 연락처를 알 수 있을까요?",
+     "status": "sent_or_booked",
+     "status_label": "답변 도착",
+     "child_id": "kid",
+     "child_name": "[TEST] 하늘",
+     "created_at": "{today}T09:00:00+09:00",
+     "updated_at": "{today}T09:00:00+09:00",
+     "answered_by": "agent",
+     "missing_fields": [],
+     "next_action": null
+    },
+    "messages": [
+     {
+      "id": 1,
+      "sender_role": "parent",
+      "sender_type": "user",
+      "body": "[TEST] 같은 반 친구 연락처를 알 수 있을까요?",
+      "created_at": "{today}T09:00:00+09:00"
+     },
+     {
+      "id": 2,
+      "sender_role": null,
+      "sender_type": "agent",
+      "body": "원비 결제 문의는 유치온에서 처리하지 않아요.",
+      "scope_notice_kind": "payment",
+      "created_at": "{today}T09:00:00+09:00"
+     }
+    ],
+    "timeline": [],
+    "sources": []
+   }
+  }
+ },
+ {
+  "id": "same-cancel",
+  "번호": "W-9",
+  "묶음": "대조",
+  "role": "parent",
+  "path": "home",
+  "까닭": "지금 서버가 쓰는 말 그대로예요",
+  "must": [
+   "오늘 하원 요청이 없어요"
+  ],
+  "responses": {
+   "/requests": {
+    "items": [
+     {
+      "id": "p1",
+      "type": "pickup",
+      "title": "[TEST] 할머니 하원",
+      "body": "[TEST] 같은 반 친구 연락처를 알 수 있을까요?",
+      "status": "rejected",
+      "status_label": "취소함",
+      "child_id": "kid",
+      "child_name": "[TEST] 하늘",
+      "created_at": "{today}T09:00:00+09:00",
+      "updated_at": "{today}T09:00:00+09:00",
+      "answered_by": "agent",
+      "missing_fields": [],
+      "next_action": null,
+      "resolution": "cancelled",
+      "care_date": "{today}"
+     }
+    ],
+    "total": 1,
+    "page": 1,
+    "size": 50,
+    "closed_days": []
+   }
+  }
+ },
+ {
+  "id": "same-reject",
+  "번호": "W-9",
+  "묶음": "대조",
+  "role": "parent",
+  "path": "home",
+  "까닭": "선생님이 거절한 하원은 지우지 않고 남겨야 해요",
+  "must": [
+   "할머니 하원",
+   "처리할 수 없는 요청이에요"
+  ],
+  "must_not": [
+   "오늘 하원 요청이 없어요"
+  ],
+  "responses": {
+   "/requests": {
+    "items": [
+     {
+      "id": "p1",
+      "type": "pickup",
+      "title": "[TEST] 할머니 하원",
+      "body": "[TEST] 같은 반 친구 연락처를 알 수 있을까요?",
+      "status": "rejected",
+      "status_label": "처리할 수 없는 요청이에요",
+      "child_id": "kid",
+      "child_name": "[TEST] 하늘",
+      "created_at": "{today}T09:00:00+09:00",
+      "updated_at": "{today}T09:00:00+09:00",
+      "answered_by": "agent",
+      "missing_fields": [],
+      "next_action": null,
+      "resolution": "rejected",
+      "care_date": "{today}"
+     }
+    ],
+    "total": 1,
+    "page": 1,
+    "size": 50,
+    "closed_days": []
+   }
+  }
+ },
+ {
+  "id": "same-steps",
+  "번호": "W-10",
+  "묶음": "대조",
+  "role": "parent",
+  "path": "old/requests/r1",
+  "까닭": "지금 서버가 쓰는 단계 이름이에요",
+  "must": [
+   "08:10",
+   "08:30",
+   "09:00"
+  ],
+  "responses": {
+   "/requests/r1": {
+    "request": {
+     "id": "r1",
+     "type": "consultation",
+     "title": "[TEST] 식습관 상담",
+     "body": "[TEST] 같은 반 친구 연락처를 알 수 있을까요?",
+     "status": "sent_or_booked",
+     "status_label": "예약 확정",
+     "child_id": "kid",
+     "child_name": "[TEST] 하늘",
+     "created_at": "{today}T08:10:00+09:00",
+     "updated_at": "{today}T09:00:00+09:00",
+     "answered_by": "agent",
+     "missing_fields": [],
+     "next_action": null
+    },
+    "messages": [],
+    "sources": [],
+    "timeline": [
+     {
+      "label": "접수됨",
+      "stage": "received",
+      "at": "{today}T08:10:00+09:00"
+     },
+     {
+      "label": "선생님 확인 중",
+      "stage": "review",
+      "at": "{today}T08:30:00+09:00"
+     },
+     {
+      "label": "예약 확정",
+      "stage": "answered",
+      "at": "{today}T09:00:00+09:00"
+     }
+    ],
+    "consultation": {
+     "slots": [],
+     "booking": null,
+     "cancellations": []
+    }
+   }
+  }
+ },
+ {
+  "id": "same-care",
+  "번호": "W-12",
+  "묶음": "대조",
+  "role": "teacher",
+  "path": "care",
+  "까닭": "시각이 분명하면 이른 것부터예요",
+  "order": [
+   "09:10",
+   "오전 11시",
+   "14:30"
+  ],
+  "responses": {
+   "/care-requests": {
+    "items": [
+     {
+      "id": "0",
+      "child_id": "kid",
+      "child_name": "[TEST] 하늘",
+      "type": "medication",
+      "title": "[TEST] 투약",
+      "medication_time": "14:30",
+      "sort_minute": 870,
+      "medication_name": "시럽",
+      "medication_dose": "5ml",
+      "next_action": "complete",
+      "status": "assigned",
+      "status_label": "확인함",
+      "version": 1,
+      "updated_at": "{today}T09:00:00+09:00",
+      "care_date": "{today}",
+      "created_at": "{today}T09:00:00+09:00",
+      "missing_fields": [],
+      "unregistered_pickup": false,
+      "care_checks": []
+     },
+     {
+      "id": "1",
+      "child_id": "kid",
+      "child_name": "[TEST] 하늘",
+      "type": "medication",
+      "title": "[TEST] 투약",
+      "medication_time": "09:10",
+      "sort_minute": 550,
+      "medication_name": "가루약",
+      "medication_dose": "5ml",
+      "next_action": "complete",
+      "status": "assigned",
+      "status_label": "확인함",
+      "version": 1,
+      "updated_at": "{today}T09:00:00+09:00",
+      "care_date": "{today}",
+      "created_at": "{today}T09:00:00+09:00",
+      "missing_fields": [],
+      "unregistered_pickup": false,
+      "care_checks": []
+     },
+     {
+      "id": "2",
+      "child_id": "kid",
+      "child_name": "[TEST] 하늘",
+      "type": "medication",
+      "title": "[TEST] 투약",
+      "medication_time": "오전 11시",
+      "sort_minute": 660,
+      "medication_name": "연고",
+      "medication_dose": "5ml",
+      "next_action": "complete",
+      "status": "assigned",
+      "status_label": "확인함",
+      "version": 1,
+      "updated_at": "{today}T09:00:00+09:00",
+      "care_date": "{today}",
+      "created_at": "{today}T09:00:00+09:00",
+      "missing_fields": [],
+      "unregistered_pickup": false,
+      "care_checks": []
+     }
+    ],
+    "total": 3,
+    "page": 1,
+    "size": 50,
+    "closed_days": []
+   }
+  }
+ },
+ {
+  "id": "same-alert",
+  "번호": "W-19",
+  "묶음": "대조",
+  "role": "parent",
+  "path": "notifications",
+  "까닭": "버스 도착은 지금처럼 하루 한 줄로 묶어요",
+  "must": [
+   "버스 도착 알림",
+   "08:30",
+   "09:30"
+  ],
+  "count": {
+   "main .rrow": 1
+  },
+  "responses": {
+   "/notifications": {
+    "items": [
+     {
+      "id": 1,
+      "subject_id": "1",
+      "subject_type": "bus_run",
+      "kind": "bus_arriving",
+      "title": "[TEST] 새 사진이 올라왔어요",
+      "body": "[TEST] 사진을 확인해 주세요.",
+      "deliver_after": "{today}T08:30:00+09:00",
+      "child_name": "하늘",
+      "read_at": null,
+      "request_id": null
+     },
+     {
+      "id": 2,
+      "subject_id": "2",
+      "subject_type": "bus_run",
+      "kind": "bus_arriving",
+      "title": "[TEST] 새 사진이 올라왔어요",
+      "body": "[TEST] 사진을 확인해 주세요.",
+      "deliver_after": "{today}T09:30:00+09:00",
+      "child_name": "하늘",
+      "read_at": null,
+      "request_id": null
+     }
+    ],
+    "total": 2,
+    "page": 1,
+    "size": 50,
+    "closed_days": []
+   }
+  }
+ },
+ {
+  "id": "same-original",
+  "번호": "W-20",
+  "묶음": "대조",
+  "role": "director",
+  "path": "inbox/c1",
+  "까닭": "똑같은 글은 한 번만 보여요",
+  "must": [
+   "준비물 문의"
+  ],
+  "must_not": [
+   "[TEST] 준비물 문의\n\n[TEST] 준비물 문의"
+  ],
+  "responses": {
+   "/cards/c1": {
+    "card": {
+     "id": "c1",
+     "kind": "director_report",
+     "status": "open",
+     "version": 1,
+     "summary": "[TEST] 준비물 문의",
+     "draft": {},
+     "assignee": null,
+     "check_result": null,
+     "check_attempts": 0
+    },
+    "request": {
+     "id": "r1",
+     "type": "inquiry",
+     "title": "[TEST] 준비물 문의",
+     "body": "[TEST] 준비물 문의",
+     "status": "escalated",
+     "status_label": "답변 도착",
+     "child_id": "kid",
+     "child_name": "[TEST] 하늘",
+     "created_at": "{today}T09:00:00+09:00",
+     "updated_at": "{today}T09:00:00+09:00",
+     "answered_by": "agent",
+     "missing_fields": [],
+     "next_action": null,
+     "risk_level": "normal",
+     "risk_category": null,
+     "repeat_count": null,
+     "parent_confirmed_at": null,
+     "classroom_id": "class",
+     "requester_name": "[TEST] 보호자"
+    },
+    "evidence": [],
+    "warnings": [],
+    "messages": [],
+    "rule": null,
+    "parent_choices": [],
+    "director_instruction": null,
+    "timeline": [
+     {
+      "action": "created",
+      "actor_type": "user",
+      "agent_name": null,
+      "created_at": "{today}T09:00:00+09:00"
+     },
+     {
+      "action": "classified",
+      "actor_type": "agent",
+      "agent_name": "supervisor",
+      "created_at": "{today}T09:00:00+09:00"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "id": "same-typed",
+  "번호": "W-22",
+  "묶음": "대조",
+  "role": "teacher",
+  "path": "ask",
+  "까닭": "예시와 다른 질문이에요",
+  "do": [
+   [
+    "fill",
+    "input[aria-label=\"궁금한 것이나 부탁할 일\"]",
+    "[TEST] 내일 준비물이 뭐예요?"
+   ],
+   [
+    "press",
+    "input[aria-label=\"궁금한 것이나 부탁할 일\"]",
+    "Enter"
+   ]
+  ],
+  "must": [
+   "실내화예요"
+  ],
+  "posts": {
+   "/staff/ask": 1
+  },
+  "responses": {
+   "/staff/ask": {
+    "answer": "[TEST] 실내화예요.",
+    "actions": [],
+    "conflict": false,
+    "evidence": []
+   }
+  }
+ }
+]
