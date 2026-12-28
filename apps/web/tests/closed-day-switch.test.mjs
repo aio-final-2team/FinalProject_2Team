@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fixture } from './render.mjs';
+import { fixture, shells } from './render.mjs';
 
 const { renderPage } = await fixture(`import {CalendarV2} from '@/v2/live/MoreV2';
   import {renderToStaticMarkup} from 'react-dom/server'; import {MemoryRouter} from 'react-router';
@@ -12,6 +12,9 @@ const { renderPage } = await fixture(`import {CalendarV2} from '@/v2/live/MoreV2
   '@/components/Toast': 'export const useToast=()=>()=>{};',
   '@/v2/live/OnState': 'export const LoadFail=()=>null,LoadFailLine=LoadFail,Fail=LoadFail,OnState=LoadFail;',
   '@/v2/live/DocUploadSheet': 'export default () => null;',
+  /* 그림 파일(svg?raw·import.meta.glob)은 시험 묶음이 못 읽어서 그림 부품만 비워요 */
+  ...shells,
+  '@/components/Brand': 'export const Buddy=()=>null,BuddyMotion=()=>null,SymbolMark=()=>null,Wordmark=()=>null,MainLogo=()=>null;',
   '@/app/session': `export const useSession=()=>({role:globalThis.calendar.role});`,
   '@/api/staff': `export const calendarQuery=()=>({queryKey:['calendar'],queryFn:()=>null,initialData:{items:[globalThis.calendar.item],closed_days:[]}}),useConfirmEvent=()=>({isPending:globalThis.calendar.pending,mutate:v=>{globalThis.calendar.sent=v;}});
     export const BUSY_LABEL={},kstDate=()=>'',kstDay=()=>'',kstHm=()=>'',useBusyBlocks=()=>({}),useCreateBusyBlock=()=>({}),
