@@ -9,6 +9,7 @@ import { useDocument } from "@/api/documents";
 import { Markdown } from "@/components/Markdown";
 import { useSession } from "@/app/session";
 import { useNotifications, useReadNotification, type Notification } from "@/api/notifications";
+import { groupParentAlerts, type AlertLine } from "./alertLines";
 import { usePushOpen } from "@/app/usePushOpen";
 import { kstDate, kstDay, useCalendar } from "@/api/staff";
 import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
@@ -91,21 +92,7 @@ const alertIcon = (n: Notification): keyof typeof Ic =>
 /* 12/23 알림(벤치마킹: iOS 알림 묶음·토스 알림함). 학부모 알림은 모두 바로 오고(기획서 F2), 화면에서만 날짜별로 묶는다.
    - 같은 날 버스 도착 알림은 한 줄로 합쳐 시각만 나열한다.
    - 투약·귀가·요청 처리 알림은 합치지 않고 한 건씩(진행 상황은 홈 두 칸, 알림은 '선생님이 처리했어요' 결과). */
-type Line = { n: Notification; unread: boolean; times?: string[] };
-function lines(items: Notification[]): Line[] {
-  const out: Line[] = [];
-  let busLine: Line | undefined;
-  for (const n of items) {
-    if (n.kind === "bus_arriving") {
-      if (!busLine) { busLine = { n, unread: !n.read_at, times: [] }; out.push(busLine); }
-      busLine.times!.push(hm(n.deliver_after));
-      if (!n.read_at) busLine.unread = true;
-      continue;
-    }
-    out.push({ n, unread: !n.read_at });
-  }
-  return out;
-}
+type Line = AlertLine;
 const dayTitle = (d: string) => d === kstDate(0) ? "오늘" : d === kstDate(-1) ? "어제" : `${md(d)} (${"일월화수목금토"[new Date(`${d}T12:00:00Z`).getUTCDay()]})`;
 
 export function AlertsV2() {
@@ -158,7 +145,7 @@ export function AlertsV2() {
           <section key={g.d} className="pweek">
             <p className="pweek-t">{dayTitle(g.d)}</p>
             <div className="card rlist">
-              {lines(g.items).map((l) => {
+              {groupParentAlerts(g.items).map((l) => {
                 const Row = where(l.n) ? "button" : "div"; /* 갈 곳이 없는 알림은 버튼이 아니라 칸 */
                 return (
                   <Row key={l.n.id} {...(Row === "button" ? { type: "button" as const } : { style: { cursor: "default" } })} className={`rrow nline2${l.unread ? " unread" : ""}`} onClick={() => go(l)}>

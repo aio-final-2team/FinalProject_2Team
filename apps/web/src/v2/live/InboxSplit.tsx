@@ -16,7 +16,7 @@ const useWide = () => useSyncExternalStore(subscribe, () => window.matchMedia(Q)
 export default function InboxSplit() {
   const { cardId } = useParams();
   const wide = useWide();
-  if (!wide) return <V2Frame>{cardId ? <ThreadV2 /> : <InboxV2 />}</V2Frame>;
+  if (!wide) return <V2Frame>{cardId ? <ThreadV2 key={cardId} /> : <InboxV2 />}</V2Frame>;
   return (
     <div className="v2 v2-in split">
       <div className="scr list"><Suspense fallback={null}><InboxV2 /></Suspense></div>
