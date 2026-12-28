@@ -5,7 +5,7 @@ from typing import get_args
 from sqlalchemy import text
 
 from app.modules.consultations import bookings, slot_audit
-from app.api.labels import parent_label, staff_label
+from app.api.labels import notice_kinds, parent_label, staff_label
 from app.api.schemas.requests import RequestType
 from app.core import config, scope
 from app.core.constants import CARE_REQUEST_TYPES, MEDICATION_FIELDS
@@ -481,9 +481,19 @@ def detail(user, request_id):
         parent = user.role == "parent"
         label = parent_label if parent else staff_label
         timeline = []
-        for event in connection.execute(text("""
-            SELECT action,to_status,detail,created_at FROM events WHERE request_id=:id AND org_id=:org AND to_status IS NOT NULL ORDER BY id
-        """), values).mappings():
+        events = connection.execute(text("""
+            SELECT action,to_status,detail,created_at FROM events WHERE request_id=:id AND org_id=:org
+              AND (to_status IS NOT NULL OR (NOT :parent AND action='checked' AND detail ? 'scope_notice_kind'))
+            ORDER BY id
+        """), values).mappings().all()
+        if not parent:
+            agents = [m for m in messages if m["sender_type"] == "agent"]
+            kinds = notice_kinds([m["id"] for m in agents], ((e["action"], e["detail"]) for e in events))
+            for message in agents:
+                message["scope_notice_kind"] = kinds.get(message["id"])
+        for event in events:
+            if event["to_status"] is None:
+                continue
             name = label(event["to_status"], req["type"], req["assignee_id"], req["parent_confirmed_at"],
                          cancelled_by_parent=event["detail"].get("cancelled_by_parent", False),
                          consult_cancelled=event["action"] == "cancelled",

@@ -7,7 +7,7 @@ from app.core.errors import ApiError
 from app.core.consents import require_complete
 from app.core.care import request_intent
 from app.core.constants import CARE_REQUEST_TYPES
-from app.api.labels import parent_label, staff_label
+from app.api.labels import notice_kinds, parent_label, staff_label
 from app.api.schemas.common import Period
 from app.api.schemas.requests import (ConsultationOut, MessageOut, RequestDetailOut,
                                       RequestView, SlotOut, TimelineItem)
@@ -29,7 +29,11 @@ def detail(user, request_id):
         req = store.request_in_scope(user, request_id)
         label = parent_label if user.role == "parent" else staff_label
         timeline: list[TimelineItem] = []
-        for e in store.events_of(req.id):
+        events = store.events_of(req.id)
+        messages = store.messages_of(req.id)
+        kinds = {} if user.role == "parent" else notice_kinds(
+            [m.id for m in messages if m.sender_type == "agent"], ((e.action, e.detail) for e in events))
+        for e in events:
             if e.to_status is None:
                 continue
             text = label(e.to_status, req.type, req.assignee_id, req.parent_confirmed_at,
@@ -55,7 +59,7 @@ def detail(user, request_id):
                                 created_at=req.created_at, updated_at=req.updated_at, source_note=source_note(req),
                                 child_id=req.child_id, child_name=_child_name(req)),
             messages=[MessageOut(id=m.id, sender_type=m.sender_type, sender_role=m.sender_role, body=m.body,
-                                 created_at=m.created_at) for m in store.messages_of(req.id)],
+                                 created_at=m.created_at, scope_notice_kind=kinds.get(m.id)) for m in messages],
             timeline=timeline, consultation=consultation,
             care=care_state,
             rejection=(care_state["rejection"] if care_state else store.rejection_of(req.id))

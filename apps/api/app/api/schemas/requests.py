@@ -167,6 +167,8 @@ class RequestView(BaseModel):
 
 
 class MessageOut(BaseModel):
+    scope_notice_kind: str | None = Field(default=None, exclude_if=lambda value: value is None,
+                                          description="교직원 전용. 실제로 나간 권한 밖 안내의 종류")
     id: int
     sender_type: Literal["user", "agent", "system"]
     sender_role: Literal["parent", "teacher", "director"] | None = Field(
