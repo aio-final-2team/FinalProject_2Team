@@ -1,9 +1,11 @@
-import { LoadFail } from "./OnState";
+import { Fail, LoadFail } from "./OnState";
 import { useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router";
 import { useSession } from "@/app/session";
-import { DOC_TYPE_LABEL, useDocument, type Chunk } from "@/api/documents";
+import { ApiError } from "@/api/client";
+import { DOC_TYPE_LABEL, useDocument, useRenameDocument, type Chunk, type Doc } from "@/api/documents";
 import { Markdown } from "@/components/Markdown";
+import { MAX_DOC_TITLE, docKind, docTitle, titleFromFile } from "@/domain/docTitle";
 import { dateLabel } from "@/domain/notes";
 import AudienceCard from "./AudienceCard";
 import { Back } from "./Icons";
@@ -15,7 +17,7 @@ import { Empty } from "./InboxV2";
  * 보안 검사에 걸린 조각(suspicious)은 접어 두고, 검색·답변에는 쓰지 않는다는 것을 알린다.
  */
 const conflictValue = (v: string) => v.split("~").map((p) => (/^\d{4}-\d{2}-\d{2}$/.test(p) ? dateLabel(p) : p)).join(" ~ ");
-const md = (iso: string) => `${Number(iso.slice(5, 7))}월 ${Number(iso.slice(8, 10))}일`;
+const md = (iso: string) => `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}`;
 
 export default function DocumentV2() {
   const { id } = useParams();
@@ -30,14 +32,15 @@ export default function DocumentV2() {
     ? { to: calendarDate ? `/${role}/calendar?date=${encodeURIComponent(calendarDate)}` : `/${role}/calendar`, label: "원 일정" }
     : { to: "/teacher/class", label: "식단표" };
   const held = d?.status === "conflict_pending";
-  const chunks = (d?.chunks ?? []).map((c, i) => (i === 0 && d ? dropTitle(c, d.title) : c)).filter((c) => c.content.trim());
+  const chunks = (d?.chunks ?? []).map((c, i) => (i === 0 && d ? dropTitle(c, [d.title, docTitle(d)]) : c)).filter((c) => c.content.trim());
   return (
     <>
       <header className="hd">
         <div className="f1">
           <Link to={back.to} className="back"><Back />{back.label}</Link>
-          <h1>{d?.title ?? (q.isError ? "자료를 열지 못했어요" : " ")}</h1>
-          {d && <p className="sub num">{DOC_TYPE_LABEL[d.doc_type] ?? "자료"} · {md(d.effective_from)}부터{d.effective_to ? ` ${md(d.effective_to)}까지` : ""} 적용</p>}
+          <h1>{d ? docTitle(d) : (q.isError ? "자료를 열지 못했어요" : " ")}</h1>
+          {d && <p className="sub num">{docKind(d) ?? DOC_TYPE_LABEL[d.doc_type]}{d.effective_to ? ` ~ ${md(d.effective_to)}` : ""}</p>}
+          {d && d.ingest_status === "succeeded" && (director || !!d.classroom_ids?.length) && <Rename key={d.id} d={d} />}
         </div>
       </header>
       <main className="main">
@@ -67,10 +70,28 @@ export default function DocumentV2() {
   );
 }
 
+/** 공통 제목 고치기(12/29). 전에 올린 자료도 여기서 제목을 붙인다. 원 전체 자료는 원장만(서버와 같은 규칙) */
+function Rename({ d }: { d: Doc }) {
+  const save = useRenameDocument(d.id);
+  const [title, setTitle] = useState<string | null>(null);
+  if (title === null) return <button type="button" className="btn gray sm" style={{ marginTop: 8 }} onClick={() => { save.reset(); setTitle(d.display_title ?? titleFromFile(d.title)); }}>제목 고치기</button>;
+  const ready = !!title.trim() && !save.isPending;
+  return (
+    <form style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 8, marginTop: 8 }} onSubmit={(e) => { e.preventDefault(); if (ready) save.mutate(title.trim(), { onSuccess: () => setTitle(null) }); }}>
+      <input autoFocus className="field" style={{ minWidth: 0 }} aria-label="제목" maxLength={MAX_DOC_TITLE} value={title} onChange={(e) => setTitle(e.target.value)} />
+      <div className="row" style={{ gap: 8 }}>
+        <button type="submit" className="btn sm" disabled={!ready}>{save.isPending ? "저장하는 중이에요" : "저장"}</button>
+        <button type="button" className="btn gray sm" onClick={() => setTitle(null)}>취소</button>
+      </div>
+      {save.error && <Fail>{(save.error instanceof ApiError && save.error.message) || "제목을 저장하지 못했어요. 다시 눌러 주세요."}</Fail>}
+    </form>
+  );
+}
+
 /** 첫 조각이 '## 제목'으로 시작하면 머리 줄을 뺀다(화면 제목과 겹침) */
-function dropTitle(c: Chunk, title: string): Chunk {
+function dropTitle(c: Chunk, titles: string[]): Chunk {
   const [first, ...rest] = c.content.trimStart().split("\n");
-  return first.replace(/^#+\s*/, "").trim() === title.trim() ? { ...c, content: rest.join("\n").trim() } : c;
+  return titles.includes(first.replace(/^#+\s*/, "").trim()) ? { ...c, content: rest.join("\n").trim() } : c;
 }
 
 function Part({ c }: { c: Chunk }) {

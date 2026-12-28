@@ -23,9 +23,9 @@ from db.seeds.demo import seed_demo
 ROOT = Path(__file__).resolve().parents[3]
 CATALOG_0037 = {"tables": 61, "views": 2, "triggers": 2, "foreign_keys": 137, "columns": 582}
 CATALOG_0038 = CATALOG_0037 | {"foreign_keys": 138, "columns": 583}
-HEAD_REVISION = "0071"
-# 0063: 안내문 문장별 대상 1표·10열·2FK, 0044: 정정 후보 1표·5열·2FK, 0039: 기록 4표·58열·8FK, 0046: 2열·1FK, 0050: 2열, 0064: 재발급 토큰 1표·10열·3FK, 0065: 휴대폰 기기 1표·6열·2FK와 알림 1열, 0068: 버스 시간표 1표·8열·2FK와 운행 3열·1FK, 0069: 보낸 사진의 받는 아이 1열, 0070: 원 일정 1표·9열·3FK, 0071: 알림 종류 하나(표·열 그대로).
-HEAD_CATALOG = CATALOG_0038 | {"tables": 71, "triggers": 4, "foreign_keys": 162, "columns": 699}
+HEAD_REVISION = "0072"
+# 0063: 안내문 문장별 대상 1표·10열·2FK, 0044: 정정 후보 1표·5열·2FK, 0039: 기록 4표·58열·8FK, 0046: 2열·1FK, 0050: 2열, 0064: 재발급 토큰 1표·10열·3FK, 0065: 휴대폰 기기 1표·6열·2FK와 알림 1열, 0068: 버스 시간표 1표·8열·2FK와 운행 3열·1FK, 0069: 보낸 사진의 받는 아이 1열, 0070: 원 일정 1표·9열·3FK, 0071: 알림 종류 하나(표·열 그대로), 0072: 자료 공통 제목 1열.
+HEAD_CATALOG = CATALOG_0038 | {"tables": 71, "triggers": 4, "foreign_keys": 162, "columns": 700}
 BEFORE_0064 = {"tables": 66, "foreign_keys": 149}
 
 
@@ -1163,6 +1163,21 @@ def test_0070_org_events_constraints_and_downgrade_drops_only_the_table(seeded_d
     command.upgrade(alembic_config, "head")
     with seeded_db.connect() as c:
         assert dict(catalog(c)) == HEAD_CATALOG
+
+
+def test_0072_display_title_leaves_old_documents_empty_and_downgrades(seeded_db, alembic_config):
+    """[TEST] 이미 있던 자료의 공통 제목은 비워 둬요(채우면 학부모에게 파일 이름이 다시 보여요). 되돌리면 이 칸만 빠져요."""
+    titles = text("SELECT id,title FROM documents ORDER BY id")
+    with seeded_db.connect() as c:
+        before = c.execute(titles).all()
+    command.downgrade(alembic_config, "0071")
+    with seeded_db.connect() as c:
+        assert dict(catalog(c)) == HEAD_CATALOG | {"columns": HEAD_CATALOG["columns"] - 1}
+        assert before and c.execute(titles).all() == before
+    command.upgrade(alembic_config, "head")
+    with seeded_db.connect() as c:
+        assert dict(catalog(c)) == HEAD_CATALOG and c.execute(titles).all() == before
+        assert c.scalar(text("SELECT count(*) FROM documents WHERE display_title IS NOT NULL")) == 0
 
 
 def test_0032_signup_constraints_tokens_and_round_trip(seeded_db, alembic_config, monkeypatch):
