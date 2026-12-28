@@ -102,7 +102,7 @@ def validate_proposal(request_type, body, proposal):
             elif isinstance(reason, str) and reason.strip():
                 result["risk_reason"] = mask_sensitive(" ".join(reason.split()))[:RISK_REASON_MAX]
             else:
-                result["risk_reason"] = RISK_REASON_DEFAULTS[category]
+                result["risk_reason"] = RISK_REASON_DEFAULTS.get(category, "바로 확인이 필요한 내용이 있어요.")
         elif level == "uncertain" and isinstance(reason, str) and reason.strip():
             result["risk_reason"] = mask_sensitive(" ".join(reason.split()))[:RISK_REASON_MAX]
     suggested = ai.get("out_of_scope_kind", "missing")

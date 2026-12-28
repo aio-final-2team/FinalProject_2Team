@@ -109,3 +109,15 @@ def test_child_harm_reason_is_fixed_even_when_ai_has_no_reason():
     assert fields["risk_level"] == "urgent"
     assert fields["risk_category"] == "child_safety"
     assert fields["risk_reason"] == "아이가 다쳤거나 아프다는 내용이 있어요."
+
+
+def test_urgent_without_category_gets_generic_reason(monkeypatch):
+    from app.modules.requests import supervisor
+
+    monkeypatch.setattr(supervisor, "classify", lambda *_: {
+        "topic_key": "other", "urgency": "urgent", "risk_level": "urgent", "risk_category": None,
+    })
+    fields = validate_proposal("complaint", "급히 확인해 주세요.", {})
+
+    assert fields["risk_level"] == "urgent"
+    assert fields["risk_reason"] == "바로 확인이 필요한 내용이 있어요."
