@@ -77,10 +77,10 @@ export function NoteDetail() {
         </Link>
       </div>
     );
-  return <Detail key={note.id} note={note} notes={notes.data!.items} missing={notes.isError ? undefined : notes.data?.missing_fields?.[note.child_id]} name={names[note.child_id] ?? "아이"} names={names} />;
+  return <Detail key={note.id} note={note} notes={notes.data!.items} missing={notes.isError ? undefined : notes.data?.missing_fields?.[note.child_id]} name={names[note.child_id] ?? "아이"} />;
 }
 
-function Detail({ note, notes, name, names, missing }: { missing?: MissingField[]; note: DailyNote; notes: DailyNote[]; name: string; names: Record<string, string> }) {
+function Detail({ note, notes, name, missing }: { missing?: MissingField[]; note: DailyNote; notes: DailyNote[]; name: string }) {
   const { user } = useSession();
   const cid = user?.classroom_ids[0];
   const date = todayKST();
@@ -218,12 +218,10 @@ function Detail({ note, notes, name, names, missing }: { missing?: MissingField[
   const topChecks = open.filter((c) => !inline(c));
   const checkBody = (c: OpenCheck) => {
     const k = checkActions(c);
-    const named = c.kind === "other_child" ? Object.values(names).find((n) => c.sentence?.includes(n)) : undefined;
     return (
       <>
         <b className="text-callout">
           {isCare(c) ? "알림장에 들어갈 요청 문구를 확인해 주세요" : checkTitle(c)}
-          {named ? ` (${named})` : ""}
         </b>
         {isCare(c) && c.request_id && <CareOriginal requestId={c.request_id} label={c.item_key === "pickup" ? "귀가" : "투약"} />}
         {/* 12/08 성주: 홈에서 처리한 결과(완료 때 남긴 한 줄)를 원문과 함께 보고 알림장을 보낸다. 상태 이름은 서버 status_label 그대로 */}

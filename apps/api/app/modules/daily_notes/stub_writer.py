@@ -4,7 +4,7 @@
 대역은 입력 원문만 옮긴다. 저장·상태·이벤트 처리는 runner가 맡는다.
 """
 
-from agents.graphs.daily_note import care_lines, code_checks, common_lines
+from agents.graphs.daily_note import care_lines, code_checks, common_lines, name_checks, unique, unread
 from app.core.constants import CARE_REQUEST_TYPES
 
 
@@ -13,10 +13,10 @@ def common_content(payload):
 
 
 def other_child_checks(payload, child, content):
-    names = payload.get("roster_names", [c["display_name"] for c in payload["children"]])
+    """대역은 뜻을 읽지 못해요. 다른 아이 이름과 글자가 겹치면 모두 선생님 확인으로 남겨요."""
     own = [line for line in content["items"] if line["key"] not in ("day", "supplies", "meal")]
-    return [{"id": f"other-child-{i}", **check} for i, check in enumerate(code_checks(own, child, names))
-            if check["kind"] == "other_child"]
+    return [{"id": f"other-child-{i}", **check} for i, check in enumerate(
+        unique(name_checks(own, child, payload, unread)))]
 
 
 def failed_child(payload, child):
@@ -40,7 +40,7 @@ def write_child(payload, child, index):
         if request["type"] not in CARE_REQUEST_TYPES:
             content["items"].append({"key": request["type"], "label": "보호자 요청", "value": request["text"],
                                      "source": {"type": "request", "request_id": request["request_id"]}})
-    checks.extend({"id": f"care-{i}", **check} for i, check in enumerate(code_checks(content["items"], child, [])))
+    checks.extend({"id": f"care-{i}", **check} for i, check in enumerate(code_checks(content["items"], child)))
     checks.extend(other_child_checks(payload, child, content))
     return {"child_id": child["child_id"], "content": content, "open_checks": checks}
 

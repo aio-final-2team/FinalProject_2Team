@@ -6,7 +6,9 @@
 - 반 공통·투약·귀가 줄은 코드가 만든다. AI는 아이 메모와 돌봄 외 요청 줄만 쓴다.
 - 쓰기·검사는 각각 1번 다시 한다. 메모에 없는 말·요청 누락은 자료 AI로 최대 2번 돌려보낸다.
 - 확인 항목의 problem(무엇이 문제인지)·action(선생님이 할 일)은 검사 AI가 자기 말로 쓴다. kind는 화면에 띄울 행동 버튼 종류만 정한다.
-  코드는 넘으면 안 되는 선(다른 아이 이름, 투약 사람 확인, 요청 누락, 실패)만 직접 만든다.
+  코드는 넘으면 안 되는 선(투약 사람 확인, 요청 누락, 실패)만 직접 만든다.
+- 놓치면 안 되는 문장은 검사 AI에게 예/아니요로 다시 묻는다(note_recheck). 답을 못 받으면 선생님이 본다.
+  다른 아이 이름과 글자가 겹치는 문장(이름은 가린다), 돌봄 줄만 남은 아이의 메모, 다음 등원일 전에 쉬는 날이 낀 날의 모든 문장이다.
 - 아이들은 동시에 처리한다. 동시 실행 수는 NOTE_DRAFT_CONCURRENCY(기본 5)로 묶는다(흐름 문서 5장).
 """
 
@@ -26,6 +28,7 @@ from agents.guardrails.sensitive import is_reference_key, mask_nested
 from agents.llm import JsonModel, ModelError, feature, keep_trace, twice
 from agents.situation import lines as situation_lines, pick as pick_situation
 from agents.memory.usage import note_child
+from agents.note_recheck import hide_names, judge, sentences
 from app.core.schedule import KST, school_day
 
 PROMPTS = Path(__file__).resolve().parents[1] / "prompts"
@@ -61,6 +64,8 @@ PROBLEM = {
     "request_missed": "보호자 요청이 초안에 없어요.",
     "other_child": "다른 아이 이름이 들어 있어요.",
     "other_child_memo": "메모에 다른 아이 이름이 있어요.",
+    "other_child_unsure": "다른 아이 이름일 수 있는 말이 있어요.",
+    "other_child_memo_unsure": "메모에 다른 아이 이름일 수 있는 말이 있어요.",
     "medication": "보호자 투약 요청이에요.",
     "medication_pending": "아직 투약 완료 표시 전이에요.",
     "memo_left_out": "선생님 관찰 메모가 초안에서 빠졌어요. 메모를 보고 다시 써 주세요.",
@@ -79,6 +84,8 @@ ACTION = {
     "request_missed": "요청 내용을 넣어 주세요.",
     "other_child": "이 아이 알림장에서는 빼 주세요.",
     "other_child_memo": "누구 이야기인지 확인해 주세요.",
+    "other_child_unsure": "누구 이야기인지 보고, 다른 아이 이야기면 빼 주세요.",
+    "other_child_memo_unsure": "누구 이야기인지 확인해 주세요.",
     "medication": "약 이름·양·시간이 요청과 맞는지 보고 확인해 주세요.",
     "medication_pending": "투약했으면 투약·귀가 화면에서 완료를 기록한 뒤 알림장에 반영된 줄을 확인해 주세요. 아직 투약하지 않았다면 이 줄을 확인·수정해 주세요.",
     "photo_unverified": "사진 자료를 확인하고 문장을 고쳐 주세요.",
@@ -149,7 +156,7 @@ def _roster(payload):
 
 
 def _mask_roster(payload):
-    # 가림은 원 전체 이름(다른 반 아이도 메모에 나온다), 다른 아이 언급 검사는 반 명부(_roster)를 쓴다.
+    """원 전체 이름이다. 다른 반 아이도 메모에 나오므로 가림과 다른 아이 언급 확인이 같이 쓴다."""
     names = payload.get("mask_names")
     return names if names is not None else _roster(payload)
 
@@ -162,7 +169,7 @@ def _room(payload):
 def _protected(payload, child):
     """이 아이 이름과 반 이름은 가리지 않는다. 반 이름이 다른 아이 이름과 같으면 가리는 쪽을 따른다."""
     room = _room(payload).get("name")
-    return child["display_name"], None if room in _mask_roster(payload) else room
+    return child and child["display_name"], None if room in _mask_roster(payload) else room
 
 
 def _who(payload, child):
@@ -219,7 +226,6 @@ def draft_daily_notes(payload: dict, writer: JsonModel | None = None, checker: J
     """
     writer = writer or Door("알림장 쓰기")
     checker = checker or Door("알림장 검사")
-    names = _roster(payload)
     common = common_lines(payload)
     if "meal" not in common:  # 그날 식단이 없으면 다른 날 식단을 AI에도 주지 않는다
         payload = {**payload, "menu": None}
@@ -232,7 +238,7 @@ def draft_daily_notes(payload: dict, writer: JsonModel | None = None, checker: J
                 except Exception as error:  # noqa: BLE001 - 자료 연결 실패 시 고정 입력으로 초안을 쓴다
                     log.warning("알림장 자료 도구함 준비 실패 child_id=%s error_type=%s",
                                 child.get("child_id"), type(error).__name__)
-            note = draft_child(payload, child, common, names, writer, checker, toolbox=toolbox,
+            note = draft_child(payload, child, common, writer, checker, toolbox=toolbox,
                                gather_model=gather_model)
         except Exception as error:  # noqa: BLE001 - 아이 하나의 예상 밖 오류가 반 전체를 막지 않게 한다
             frames = " > ".join(f"{frame.filename}:{frame.lineno}:{frame.name}"
@@ -242,7 +248,7 @@ def draft_daily_notes(payload: dict, writer: JsonModel | None = None, checker: J
             trace = [{"step": "write", "result": "failed", "error": type(error).__name__}]
             try:
                 care = care_lines(child.get("requests") or [])
-                checks = code_checks(care, child, names)
+                checks = code_checks(care, child) + name_checks(care, child, payload, unread)
             except Exception:  # noqa: BLE001 - 복구 실패 시에도 아이별 draft_failed는 돌려준다
                 care, checks = [], []
             checks.append(new_check("child", "draft_failed"))
@@ -306,10 +312,11 @@ def menu_for_day(payload):
 
 
 @note_child
-def draft_child(payload, child, common, names, writer, checker, *, toolbox=None, gather_model=None) -> dict:
+def draft_child(payload, child, common, writer, checker, *, toolbox=None, gather_model=None) -> dict:
     memo = (child.get("memo") or "").strip()
     care = care_lines(child.get("requests") or [])
     trace: list[dict] = []  # 단계·결과 요약만 남긴다. 모델의 생각 원문은 남기지 않는다(T25 4칸)
+    ask = rechecker(checker, payload, child, trace)
     found_data = None
     if toolbox:
         model = gather_model if gather_model is not None else Door("알림장 자료 찾기")
@@ -317,7 +324,7 @@ def draft_child(payload, child, common, names, writer, checker, *, toolbox=None,
                                         _ChildModel(model, payload, child), trace=trace,
                                         who=_who(payload, child))
     if not memo and not masked_requests(child) and not found_data:
-        found = code_checks(care, child, names)
+        found = unique(code_checks(care, child) + name_checks(care, child, payload, ask))
         trace.append({"step": "skip", "result": "AI가 쓸 메모·요청 없음"})
         return result(child, common, care, found, trace, "needs_check" if found else "done")
 
@@ -332,15 +339,15 @@ def draft_child(payload, child, common, names, writer, checker, *, toolbox=None,
                 found.append(new_check("child", "return_limit", problem="다시 쓰기를 마치지 못해 앞서 만든 초안을 남겼어요.",
                                        action="남은 확인 항목을 보고 직접 고쳐 주세요."))
                 return result(child, common, own, found, trace, "handoff", "return_limit")
-            return result(child, common, care, code_checks(care, child, names) + [new_check("child", "draft_failed")],
-                          trace, "handoff", "draft_failed")
+            found = unique(code_checks(care, child) + name_checks(care, child, payload, unread))
+            return result(child, common, care, found + [new_check("child", "draft_failed")], trace, "handoff", "draft_failed")
         repeated = [new_check(line["key"], "request_repeats_child", sentence=line["value"],
                               request_id=line["source"]["request_id"])
                     for line in own if line.pop("_repeats_child", False)]
         trace.append({"step": "write", "attempt": attempt, "result": "ok",
                       "lines": [{"key": line["key"], "value": line["value"],
                                  "request_id": line["source"].get("request_id")} for line in own]})
-        found = code_checks(own, child, names, found_data)
+        found = code_checks(own, child, found_data)
         memo_has_other = True
         try:
             reviewed, memo_has_other = twice(lambda: review(checker, payload, child, own, found_data))
@@ -349,6 +356,7 @@ def draft_child(payload, child, common, names, writer, checker, *, toolbox=None,
         except ModelError as error:
             found.append(new_check("child", "check_failed"))
             review_result = f"failed: {error}"
+        found += name_checks(own, child, payload, ask if review_result == "ok" else unread)
         missing_memo = memo_left_out(memo, own, found)
         care_memo = missing_memo and has_care_line(own)
         memo_has_other_code = memo_beyond_care(memo, child.get("requests") or [])
@@ -497,14 +505,59 @@ def write(model: JsonModel, payload, child, issues, found_data=None) -> list[dic
     return lines
 
 
-def code_checks(own: list[dict], child: dict, names: list[str], found_data=None) -> list[dict]:
-    """AI 없이 확실히 잡을 수 있는 것: 다른 아이 이름(메모·초안), 보호자 요청 누락."""
+@note_audit.model("recheck")
+def recheck(model: JsonModel, payload, child, question, items, facts) -> list:
+    """의심 문장만 검사 AI에게 예/아니요로 다시 묻는다. child가 없으면 반 공통 글이다."""
+    return judge(question, items, facts, _ChildModel(model, payload, child).ask)
+
+
+def rechecker(checker, payload, child, trace):
+    """한 아이 초안에서 쓰는 다시 묻기. 같은 글은 다시 쓰기를 해도 한 번만 묻는다. 답을 못 받으면 None(선생님 확인)이다."""
+    known = {}
+
+    def ask(question, texts, facts=None):
+        new = [text for text in dict.fromkeys(texts) if (question, text) not in known]
+        if new:
+            try:
+                answers, outcome = recheck(checker, payload, child, question, new, facts or {}), "ok"
+            except ModelError as error:
+                answers, outcome = [None] * len(new), f"failed: {error}"
+            known.update({(question, text): answer for text, answer in zip(new, answers, strict=True)})
+            trace.append({"step": "recheck", "question": question, "result": outcome, "answers": answers})
+        return [known[question, text] for text in texts]
+
+    return ask
+
+
+def unread(question, texts, facts=None):
+    """AI 없이 만드는 초안(대역·복구)은 뜻을 읽지 못한다. 의심 문장을 모두 선생님 확인으로 넘긴다."""
+    return [None] * len(texts)
+
+
+def name_checks(own: list[dict], child: dict, payload: dict, ask) -> list[dict]:
+    """다른 아이 이름과 글자가 겹치는 문장(초안·메모)만 의심하고, 사람 이름인지는 ask의 답을 따른다.
+
+    초안에서 이름을 뺐어도 메모는 본다. 누구 이야기인지는 선생님이 안다.
+    """
+    name = child["display_name"]
+    places = [(line["key"], text, "") for line in own for text in sentences(line["value"])]
+    places += [("child", text, "_memo") for text in sentences(child.get("memo"))]
+    hidden = hide_names([text for _, text, _ in places], [n for n in _mask_roster(payload) if n != name],
+                        _protected(payload, child))
+    suspects = [(place, text) for place, text in zip(places, hidden, strict=True) if text]
+    if not suspects:
+        return []
+    answers = ask("other_child", [text for _, text in suspects], {"child": name})
+    found = [(answer is None, new_check(key, "other_child", sentence=None if memo else text,
+                                        why=f"other_child{memo}{'_unsure' if answer is None else ''}"))
+             for ((key, text, memo), _), answer in zip(suspects, answers, strict=True) if answer is not False]
+    return [check for _, check in sorted(found, key=lambda row: row[0])]  # 같은 줄은 하나로 합치므로 분명한 것을 앞에 둔다
+
+
+def code_checks(own: list[dict], child: dict, found_data=None) -> list[dict]:
+    """AI 없이 확실히 잡을 수 있는 것: 사진 출처, 보호자 요청 누락, 투약 사람 확인."""
     found = []
-    others = [n for n in names if n != child["display_name"] and n not in child["display_name"]]
     for line in own:
-        hit = [n for n in others if n in line["value"]]
-        if hit:
-            found.append(new_check(line["key"], "other_child", sentence=line["value"]))
         source = line.get("source") or {}
         if source.get("type") == "photo":
             photo_id = source.get("photo_id")
@@ -513,9 +566,6 @@ def code_checks(own: list[dict], child: dict, names: list[str], found_data=None)
                 found.append(new_check(line["key"], GENERAL_KIND, sentence=line["value"], why="photo_unverified"))
             elif photos[photo_id].get("tag") == "auto":
                 found.append(new_check(line["key"], GENERAL_KIND, sentence=line["value"], why="photo_auto_tag"))
-    memo = child.get("memo") or ""
-    if not found and any(n in memo for n in others):  # 초안에서 이름을 뺐어도 누구 이야기인지는 선생님이 본다
-        found.append(new_check("child", "other_child", why="other_child_memo"))
     covered = {line["source"].get("request_id") for line in own if line["source"]["type"] == "request"}
     for req in child.get("requests") or []:
         care = req.get("care") or {}
