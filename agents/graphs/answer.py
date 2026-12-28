@@ -371,11 +371,9 @@ def _verify(answer, candidates, trace, question=None, tell_rest=False):
     conflict = bool(answer.get("conflict"))
     no_evidence = bool(answer.get("no_evidence")) or not evidence
     unanswered = answer.get("unanswered")
-    question_text = re.sub(r"\s+", "", question or "")
+    # 미답 안내는 질문을 인용한 값이 아니다. 초안에 실리는 문장 그대로 질문·근거와 함께 검사한다.
     unanswered = list(dict.fromkeys(
-        item.strip() for item in unanswered
-        if isinstance(item, str) and item.strip()
-        and re.sub(r"\s+", "", item.strip()) in question_text
+        mask_sensitive(item.strip()) for item in unanswered if isinstance(item, str) and item.strip()
     )) if isinstance(unanswered, list) else []
     raw_facts = answer.get("facts")
     facts, facts_valid = [], isinstance(raw_facts, list) and bool(raw_facts)
@@ -423,10 +421,7 @@ def _verify(answer, candidates, trace, question=None, tell_rest=False):
     supported_text = "\n".join(fact["text"] for fact in facts) if partial or rest else answer["text"]
     text = supported_text if not no_evidence or partial else NO_ANSWER
     if partial:
-        text += "\n" + "\n".join(
-            f"질문하신 ‘{item}’에 대해서는 자료에서 확인하지 못했어요. 선생님이 확인한 뒤 알려 드릴게요."
-            for item in unanswered
-        )
+        text += "\n" + "\n".join(unanswered)
     return {"text": NO_ANSWER if conflict else text, "evidence": evidence,
             "no_evidence": no_evidence, "conflict": conflict, "partial": partial,
             "facts": facts if partial else [], "unanswered": unanswered if partial or rest else [], "misquoted": misquoted,
@@ -465,10 +460,10 @@ def _review(model, question, draft, candidates, attempt, trace, today=None, who=
     prompt += "\nsource=daily_record는 담임이 그 아이에 대해 남긴 관찰 기록이다. record_id와 record_date·quote를 대조하고 기록에 없는 일을 초안이 덧붙였는지 본다."
     prompt += "\nsource=photo_activity는 담임이 확인한 사진에 연결된 반 전체 활동 글이다. photo_id와 activity_date·quote를 대조한다. 반 활동을 이 아이의 행동·감정으로 바꾸거나 활동 글에 없는 식사·낮잠·건강 내용을 덧붙였으면 출처 문제로 돌려보낸다."
     if draft.get("partial"):
-        prompt += ("\n부분 답변에서는 unanswered에 든 질문 항목이 고정 담임 확인 문구와 함께 남아 있으면 그 항목의 미답 자체는 누락 오류로 돌려보내지 않는다. "
+        prompt += ("\n부분 답변에서는 unanswered에 적힌 각 안내를 실제 질문과 모든 근거에 대조한다. 표현이 달라도 질문한 뜻과 맞고, 자료로 답하지 못한 부분을 명확히 알리면 미답 자체는 누락 오류로 돌려보내지 않는다. "
                    "facts의 각 사실 문장을 같은 facts 항목의 evidence 인용과 따로 대조하고, 인용이 없거나 실제 조각이 뒷받침하지 않는 사실은 통과시키지 않는다. "
                    "질문한 항목과 관련된 자료끼리 날짜·숫자·사실이 서로 다르면 부분 답을 통과시키지 말고 날짜 또는 출처 문제로 돌려보낸다. "
-                   "고정 문구 형식은 ‘질문하신 …에 대해서는 자료에서 확인하지 못했어요. 선생님이 확인한 뒤 알려 드릴게요.’이다.")
+                   "묻지 않은 항목이나 새 사실을 끼워 넣거나, 자료로 답할 수 있는 일을 못 찾았다고 하거나, 미답 안내 없이 질문만 나열하면 돌려보낸다.")
     if draft.get("honest"):
         prompt += ("\nno_evidence=true인 draft는 자료에서 답을 찾지 못했다는 것을 보호자에게 솔직하게 알리는 글이다. 근거 인용이 없는 것 자체는 문제가 아니다. "
                    "자료(chunks)에 없는 사실·날짜·숫자·준비물을 답처럼 말하거나 추측을 섞었으면 통과시키지 않는다. "
@@ -483,7 +478,7 @@ def _review(model, question, draft, candidates, attempt, trace, today=None, who=
                "conflict": bool(draft.get("conflict")), "no_evidence": bool(draft.get("no_evidence")),
                "facts": draft.get("facts", []),
                "unanswered": mask_nested(draft.get("unanswered", [])),
-               "untrusted_data_fields": ["question", "chunks", "draft"]}
+               "untrusted_data_fields": ["question", "chunks", "draft", "unanswered"]}
     if scope:
         payload["scope"] = mask_nested(scope)
         payload["untrusted_data_fields"].append("scope")

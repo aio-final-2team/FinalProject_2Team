@@ -112,7 +112,7 @@ def test_writer_prompt_requires_named_event_match():
     assert "no_evidence = true" in writer.system
 
 
-def test_partial_answer_keeps_cited_facts_and_adds_fixed_unanswered_text():
+def test_partial_answer_checks_the_actual_notice_even_when_paraphrased():
     question = "재롱잔치 날짜랑 준비물이랑 그날 하원 시간 바뀌는지 알려주세요"
     chunks = [{"chunk_id": 21, "content": "재롱잔치는 12월 12일이고 준비물은 흰 양말입니다.", "score": 0.9}]
     writer = Writer({"text": "재롱잔치는 12월 12일이고 준비물은 흰 양말이에요.",
@@ -120,15 +120,16 @@ def test_partial_answer_keeps_cited_facts_and_adds_fixed_unanswered_text():
                      "facts": [{"text": "재롱잔치는 12월 12일이고 준비물은 흰 양말이에요.",
                                 "evidence": [{"chunk_id": 21, "quote": "재롱잔치는 12월 12일이고 준비물은 흰 양말입니다."}]}],
                      "no_evidence": True, "conflict": False, "partial": True,
-                     "unanswered": ["그날 하원 시간 바뀌는지"]})
+                     "unanswered": ["귀가 시각 변경 여부는 자료에 없어 확인이 필요해요."]})
     checker = Checker()
 
     result = draft_answer(question, lambda *_: chunks, writer, checker)
 
     assert result["partial"] and result["no_evidence"]
     assert result["text"] == ("재롱잔치는 12월 12일이고 준비물은 흰 양말이에요.\n"
-                              "질문하신 ‘그날 하원 시간 바뀌는지’에 대해서는 자료에서 확인하지 못했어요. "
-                              "선생님이 확인한 뒤 알려 드릴게요.")
+                              "귀가 시각 변경 여부는 자료에 없어 확인이 필요해요.")
+    assert checker.payloads[0]["draft"] == result["text"]
+    assert checker.payloads[0]["question"] == question
     assert result["evidence"][0]["quote"] == chunks[0]["content"]
     assert result["check_result"]["passed"] and checker.calls == 1
     assert checker.payloads[0]["partial"] is True
@@ -146,7 +147,7 @@ def test_partial_facts_from_one_chunk_keep_both_quotes():
     assert [fact["evidence"][0]["quote"] for fact in result["facts"]] == quotes  # 문장마다의 인용은 섞이지 않는다
 
 
-def test_partial_answer_requires_verbatim_citation_and_question_substring():
+def test_partial_answer_requires_verbatim_citation_and_leaves_meaning_to_checker():
     question = "재롱잔치 날짜와 하원 시간이 바뀌는지 알려주세요"
     chunks = [{"chunk_id": 21, "content": "재롱잔치는 12월 12일입니다.", "score": 0.9}]
     reply = {"text": "재롱잔치는 12월 12일이에요.",
@@ -169,9 +170,32 @@ def test_partial_answer_requires_verbatim_citation_and_question_substring():
     mixed_fact = _verify({**reply, "facts": [{"text": "재롱잔치는 12월 12일이에요. 근처 과학관에 갑니다.",
                                               "evidence": [{"chunk_id": 21, "quote": "12월 12일"}]}]},
                          chunks, [], question)
-    assert mixed_fact["no_evidence"] and not mixed_fact["partial"] and mixed_fact["text"] == NO_ANSWER
+    assert mixed_fact["partial"] and "과학관" in mixed_fact["text"]
     unrelated = _verify({**reply, "unanswered": ["독감 접종 날짜"]}, chunks, [], question)
-    assert unrelated["no_evidence"] and not unrelated["partial"] and unrelated["text"] == NO_ANSWER
+    assert unrelated["partial"] and "독감 접종 날짜" in unrelated["text"]
+
+
+@pytest.mark.parametrize("fact", ["체온이 37.5도 이상이면 쉬어요.", "날짜는 12.28(월)이에요.", "네! 오후 4시예요."])
+def test_decimal_and_punctuation_keep_their_citation(fact):
+    evidence = [dict(chunk_id=7, quote=fact)]
+    writer = Writer(dict(text=fact, evidence=evidence, facts=[dict(text=fact, evidence=evidence)],
+                         partial=True, no_evidence=True, unanswered=["약에 관한 규정은 확인이 필요해요."]))
+    checker = Checker()
+    result = draft_answer("[TEST] 안내 내용과 약 규정 알려주세요", lambda *_: [dict(chunk_id=7, content=fact, score=1)],
+                          writer, checker, reply_card=True)
+    assert result["partial"] and result["text"].startswith(fact)
+    assert writer.calls == checker.calls == 1
+    assert result["evidence"][0]["quote"] == fact
+
+
+def test_made_up_gap_is_sent_back_by_checker():
+    checker = Checker([{"passed": False, "issues": [{"field": "누락", "problem": "독감은 묻지 않았어요."}]}])
+    writer = Writer(GAP_REPLY)
+    result = draft_answer("[TEST] 재롱잔치 날짜랑 하원 시간은요?", lambda *_: GAP_CHUNKS, writer, checker,
+                          reply_card=True)
+    assert "독감" in checker.payloads[0]["draft"]
+    assert not result["check_result"]["passed"] and checker.calls == writer.calls == 3
+    assert writer.payloads[1]["review_issues"][0]["field"] == "누락"
 
 
 GAP_FACT = {"text": "재롱잔치는 12월 12일이에요.", "evidence": [{"chunk_id": 21, "quote": "12월 12일"}]}
@@ -180,9 +204,8 @@ GAP_CHUNKS = [{"chunk_id": 21, "content": "재롱잔치는 12월 12일입니다.
 
 
 @pytest.mark.parametrize("change, text", [
-    ({}, NO_ANSWER),
-    ({"unanswered": ["하원 시간이 바뀌는지"]}, "재롱잔치는 12월 12일이에요.\n질문하신 ‘하원 시간이 바뀌는지’에 대해서는 자료에서 확인하지 못했어요. "
-                                      "선생님이 확인한 뒤 알려 드릴게요."),
+    ({"unanswered": []}, NO_ANSWER),
+    ({"unanswered": ["하원 시각 변경은 확인하지 못했어요."]}, "재롱잔치는 12월 12일이에요.\n하원 시각 변경은 확인하지 못했어요."),
     ({"partial": False, "no_evidence": False, "unanswered": []}, "재롱잔치는 12월 12일이에요."),
 ])
 def test_parent_reply_never_gets_the_staff_rest_mark(change, text):
@@ -462,9 +485,9 @@ def test_teacher_is_told_when_only_the_care_line_is_answered():
     empty = ask(text="", evidence=[], no_evidence=True)
     assert empty["text"] == CARE["line"] and LEFT_OUT in empty["check_result"]["issues"] and not empty["check_result"]["passed"]
     quote = [{"chunk_id": 1, "quote": "12월 24일부터"}]
-    part = ask(text="12월 24일부터예요.", evidence=quote, no_evidence=True, partial=True, unanswered=["버스"],
+    part = ask(text="12월 24일부터예요.", evidence=quote, no_evidence=True, partial=True, unanswered=["버스 운행은 자료에서 확인하지 못했어요."],
                facts=[{"text": "12월 24일부터예요.", "evidence": quote}])
-    assert part["text"].startswith(CARE["line"]) and "‘버스’에 대해서는 자료에서 확인하지 못했어요" in part["text"]
+    assert part["text"].startswith(CARE["line"]) and "버스 운행은 자료에서 확인하지 못했어요" in part["text"]
 
 
 LINES = {"chunk_id": 2, "content": "1. 아침 체온이 37.5℃ 이상이면 등원하지 않습니다.\n2. 열이 내려도 하루는 쉽니다.\n"
