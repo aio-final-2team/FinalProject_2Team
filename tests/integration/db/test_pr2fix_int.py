@@ -144,23 +144,13 @@ def test_pickup_and_followup_run_on_each_message(seeded_db):
     check_reviews(2)
 
 
-def test_document_sweep_runs_event_check(seeded_db):
-    day = future_day()
-    doc, _ = upload(f"- {EVENT}: {day}")
+def test_document_upload_queues_document_jobs_without_old_event_check(seeded_db):
+    doc, _ = upload(f"- {EVENT}: {future_day()}")
     with seeded_db.connect() as conn:
-        assert conn.execute(text("""
-            SELECT status, seq FROM agent_dispatch WHERE source_kind='event_check' AND source_id=:id
-        """), dict(id=str(doc["id"]))).one() == ("open", None)
-    now = datetime.now(KST) + entry.INTERVAL
-    assert entry.sweep(now, "api") == 1
-    with seeded_db.connect() as conn:
-        check = conn.execute(text("""
-            SELECT d.status, e.event_key, e.facts FROM event_checks e JOIN agent_dispatch d ON d.id=e.dispatch_id
-            WHERE d.source_id=:id AND d.work_type='event_check' AND e.source_version=d.input_version
-        """), dict(id=str(doc["id"]))).one()
-        assert (check.status, check.event_key) == ("done", EVENT)
-        assert [fact["date"] for fact in check.facts] == [day.isoformat()]
-    assert entry.sweep(now + entry.INTERVAL, "api") == 0
+        kinds = set(conn.scalars(text("SELECT source_kind FROM agent_dispatch WHERE source_id=:id"),
+                                dict(id=str(doc["id"])) ))
+        assert {"menu_read", "doc_compare"} <= kinds
+        assert "event_check" not in kinds
 
 
 def test_recording_upload_creates_summary_draft(db_client, seeded_db, booked):

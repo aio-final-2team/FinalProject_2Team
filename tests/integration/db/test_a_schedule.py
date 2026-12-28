@@ -29,16 +29,6 @@ STAFF = Scope(ORG, ROOM, seed.DIRECTOR, TODAY)
 TEACHER = Scope(ORG, ROOM, seed.TEACHER, TODAY, seed.TEACHER, seed.CHILD)
 
 
-
-
-
-
-
-
-
-
-
-
 @pytest.fixture
 def booked(seeded_db, monkeypatch, tmp_path):
     monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="a"))

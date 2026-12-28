@@ -137,8 +137,6 @@ def rename(user, document_id, display_title):
         return doc
 
 
-
-
 def view(doc, *, include_chunks=False, parent=False):
     error = next((e.detail for e in reversed(store.state().events)
                   if e.action == "tool_failed" and e.detail.get("document_id") == doc.id), None)

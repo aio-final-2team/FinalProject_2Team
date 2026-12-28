@@ -1143,14 +1143,6 @@ def _run_dispatch_once(dispatch_id, *, handoff=False, expected_attempt=None, inp
         active_trace_id.reset(token)
 
 
-
-
-
-
-
-
-
-
 def run_source(kind, source_id):
     source_id = UUID(str(source_id))
     with transaction() as conn:

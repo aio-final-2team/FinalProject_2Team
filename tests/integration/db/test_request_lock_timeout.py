@@ -415,10 +415,6 @@ def test_a_consultation_saves_slots_before_booking(seeded_db, a_owners):
         assert conn.scalar(text("SELECT status FROM requests WHERE id=:id"), dict(id=rid)) == "needs_info"
 
 
-
-
-
-
 def test_a_new_message_uses_original_design_after_rollback(db_client, seeded_db, a_owners, monkeypatch):
     from app import backend
 

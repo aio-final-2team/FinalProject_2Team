@@ -108,12 +108,12 @@ def test_rollback_keeps_the_old_plan_and_disagreeing_notice_stops_it(seeded_db, 
     assert len(before) == 3
     staged = []
 
-    def fail(connection, row, version):
+    def fail(connection, org, document, kind):
         staged.append(connection.scalar(text("SELECT count(*) FROM notifications WHERE body LIKE '%2032-12-20%'")))
         raise RuntimeError("[TEST] 배정 실패")
 
     with monkeypatch.context() as broken:
-        broken.setattr(ingest, "_enqueue_checks", fail)
+        broken.setattr("app.modules.orchestration.store.enqueue_document", fail)
         failed, _ = upload(MONDAY, old["id"], extra="수정")
     assert staged == [3] and failed["ingest_status"] == "failed"
     assert reminders(seeded_db) == before

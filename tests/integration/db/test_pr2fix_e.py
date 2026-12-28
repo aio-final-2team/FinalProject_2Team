@@ -81,10 +81,6 @@ def test_parent_action_matches_consultation_card(db_client, seeded_db):
                            dict(id=question)) == "정보가 더 필요해요"
 
 
-
-
-
-
 def test_menu_does_not_enqueue_event_check(seeded_db, monkeypatch):
     monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="a"))
     doc, _ = upload(f"{EVENT} 2026-12-23(수)", kind="menu")
