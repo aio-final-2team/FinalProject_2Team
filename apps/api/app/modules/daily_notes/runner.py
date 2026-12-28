@@ -452,6 +452,9 @@ def run_daily_note_drafts(input_id):
             """), {"id": input_id}))
             protected = confirmed | edited_child_ids(connection, input_id)
             payload["children"] = [c for c in payload["children"] if c["child_id"] not in protected]
+            allergy_input = menu_allergy.snapshot(connection, entry, [c["child_id"] for c in payload["children"]])
+        allergy_answers = menu_allergy.compare(allergy_input)
+
         def toolbox_for(child):
             if not child["memo"].strip():
                 return None
@@ -491,7 +494,9 @@ def run_daily_note_drafts(input_id):
                     prepared = fresh
 
             def apply():
-                _save_rows(connection, entry, payload, latest, rows, counts, metadata, trigger, hold, prepared, polished)
+                current_allergy = menu_allergy.snapshot(connection, entry, [r["child_id"] for r in rows])
+                allergy = menu_allergy.checks(allergy_input, allergy_answers, current_allergy)
+                _save_rows(connection, entry, payload, latest, rows, counts, metadata, trigger, hold, allergy, prepared, polished)
 
             if is_a:
                 reason = review.NoteReview(connection, entry, apply, hold).finish(version, inputs)
@@ -546,7 +551,8 @@ def run_daily_note_drafts(input_id):
                                                               exclude_protected=True))
 
 
-def _save_rows(connection, entry, payload, latest, rows, counts, metadata, trigger, hold, prepared=None, polished=None):
+def _save_rows(connection, entry, payload, latest, rows, counts, metadata, trigger, hold, allergy_checks,
+               prepared=None, polished=None):
     input_id = entry["id"]
     if not entry.get("target") and entry["supplies"].strip():
         prepared, hold = review.supplies_lines(connection, review.user_scope(
@@ -554,7 +560,6 @@ def _save_rows(connection, entry, payload, latest, rows, counts, metadata, trigg
     edited = edited_child_ids(connection, input_id)
     current_children = {c["child_id"]: c for c in latest["children"]}
     input_children = {c["child_id"]: c for c in payload["children"]}
-    allergy_checks = menu_allergy.checks(connection, entry, [row["child_id"] for row in rows])
     for row in rows:
         previous = connection.execute(text("""
             SELECT * FROM daily_notes WHERE input_id=:input AND child_id=:child FOR UPDATE
