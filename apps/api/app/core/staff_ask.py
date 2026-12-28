@@ -6,7 +6,6 @@ from agents.graphs import answer as graph
 from agents.ask import About, Door
 from agents.guardrails.sensitive import mask_sensitive
 from agents.llm import ModelError
-from app.core.action_cards import STUCK
 from app.core.errors import ApiError
 from app.core.schedule import KST
 from app.modules.consultations.schedule_offers import ScheduleOffers
@@ -132,7 +131,7 @@ def staff_offers(user, question, today, events, sources, class_docs=(), kids=(),
 def offered(toolbox, record_text="", selected=()):
     """확인 카드와 빠진 값을 묻는 말이에요. 문장은 코드가 쓰고, 바꾸는 일은 사람이 눌러야 해요."""
     actions = toolbox.actions
-    parts = [READY if actions else "", *toolbox.asks, STUCK if toolbox.stuck else "", TOO_MANY if len(actions) > MAX_ACTIONS else "",
+    parts = [READY if actions else "", *toolbox.asks, toolbox.stuck, TOO_MANY if len(actions) > MAX_ACTIONS else "",
              record_text, task_answer(selected) if selected else ""]
     return {"answer": "\n\n".join(part for part in parts if part), "evidence": [], "conflict": False,
             "actions": actions[:MAX_ACTIONS]}

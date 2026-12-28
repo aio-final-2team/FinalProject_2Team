@@ -8,6 +8,8 @@ import pytest
 
 from agents.graphs.gather import gather
 from app.core import staff_ask
+from app.core.action_cards import STUCK
+from app.modules.consultations.schedule_offers import NO_DOCUMENT
 from app.modules.documents.tools import StaffToolbox
 
 TODAY = date(2026, 12, 28)
@@ -27,7 +29,7 @@ LIST = [("events_to_change", {})]
 FIND = [("documents", {"doc_type": "notice", "query": "눈썰매"})]
 
 
-def ask(monkeypatch, *rounds, question="[TEST] 말", role="teacher", kids=(KID,), other=False, class_docs=()):
+def ask(monkeypatch, *rounds, question="[TEST] 말", role="teacher", kids=(KID,), other=False, class_docs=(), found=None):
     used, left = [], [[{"tool": name, "args": args} for name, args in calls] for calls in rounds]
 
     def model(kind, **_):
@@ -43,7 +45,7 @@ def ask(monkeypatch, *rounds, question="[TEST] 말", role="teacher", kids=(KID,)
     offers = staff_ask.staff_offers(SimpleNamespace(role=role), question, TODAY,
                                     lambda start, end: [e for e in EVENTS if start <= e["date"] <= end],
                                     SOURCES, class_docs, list(kids), other)
-    result = staff_ask.respond(question, lambda kind, query: [DOC] if kind == "notice" else [], SOURCES, offers=offers, role=role)
+    result = staff_ask.respond(question, lambda kind, query: (found or {"notice": [DOC]}).get(kind, []), SOURCES, offers=offers, role=role)
     return result["answer"], result.get("actions", []), used
 
 
@@ -126,7 +128,7 @@ def test_ai_that_says_done_too_early_still_gets_the_next_round(monkeypatch):
     assert len(sent) == 3 and len(box.actions) == 1 and not box.stuck
     assert "다음 주: 2027-01-04(월)" in sent[0][0] and "2027-01-08(금)" in sent[0][0]
     answer, cards, _ = ask(monkeypatch, LIST, [move(["e9"], "2026-12-17")], [])
-    assert (answer, cards) == (staff_ask.STUCK, [])
+    assert (answer, cards) == (STUCK, [])
 
 
 def test_listing_comes_with_the_first_try_and_the_same_try_then_works(monkeypatch):
@@ -145,8 +147,28 @@ def test_unconfirmed_event_becomes_an_add_card_that_tells_the_old_date_stays(mon
 
 
 def test_add_event_uses_the_document_the_ai_picked(monkeypatch):
-    [card] = ask(monkeypatch, FIND, [("add_event", {"ref": "d1", "title": "눈썰매 체험", "date": "2027-01-21"})])[1]
+    [card] = ask(monkeypatch, FIND, [("add_event", {"ref": "d1", "quote": "1월 21일 눈썰매 체험", "title": "눈썰매 체험", "date": "2027-01-21"})])[1]
     assert card["steps"][0]["body"]["document_id"] == "doc-7" and card["note"] == "‘[TEST] 1월 안내’에 있는 일정이에요."
+
+
+@pytest.mark.parametrize("first", [
+    {"ref": "d1", "quote": "", "title": "눈썰매 체험"},                          # 문장을 안 옮김
+    {"ref": "d1", "quote": "1월 21일 눈썰매 체험", "title": "눈썰매 체험"},       # 다른 자료에 있는 문장 (12/28 측정 A5)
+    {"ref": "d1", "quote": "겨울방학은 12월 30일부터예요", "title": "눈썰매 체험"},  # 그 자료 문장이지만 다른 일
+    {"ref": "", "quote": "", "title": "눈썰매 체험"},                            # 한 종류만 찾고 없다고 함
+])
+def test_add_event_needs_the_line_that_names_it(monkeypatch, first):
+    """고른 자료에 그 일정이 안 적혀 있으면 서버가 네 종류를 다 찾아 본문을 보여 주고 한 번 더 고르게 해요."""
+    vacation = DOC | {"chunk_id": 8, "document_title": "[TEST] 방학 안내", "content": "겨울방학은 12월 30일부터예요", "score": 0.1}
+    monkeypatch.setitem(SOURCES, 8, SOURCES[7] | {"document_id": "doc-8"})
+    look = [("documents", {"doc_type": "schedule", "query": "눈썰매"})]
+    add = lambda **args: [("add_event", {"date": "2027-01-21", **args})]  # noqa: E731
+    found = {"schedule": [vacation], "notice": [DOC]}
+    fixed = add(ref="d2", quote="1월 21일  눈썰매\n체험", title="눈썰매 체험")  # 빈칸·줄바꿈은 달라도 돼요
+    [card] = ask(monkeypatch, look, add(**first), fixed, found=found)[1]
+    assert card["steps"][0]["body"]["document_id"] == "doc-7"
+    for rest in ([], add(**first)):
+        assert ask(monkeypatch, look, add(**first), rest, found=found)[:2] == (NO_DOCUMENT, [])
 
 
 def test_director_sets_and_removes_closed_days(monkeypatch):
@@ -154,12 +176,12 @@ def test_director_sets_and_removes_closed_days(monkeypatch):
     [turned] = ask(monkeypatch, LIST, closed(refs=["e1"]), role="director")[1]
     assert [row[1]["text"] for row in (turned["before"], turned["after"])] == ["보통 일정", "쉬는 날"]
     assert turned["kind"] == "event_closed" and turned["steps"][0]["body"]["closed"] is True
-    [added] = ask(monkeypatch, FIND, closed(refs=["d1"], title="휴원", date="2027-01-04"), role="director")[1]
+    [added] = ask(monkeypatch, FIND, closed(refs=["d1"], title="눈썰매 체험", quote="눈썰매 체험", date="2027-01-04"), role="director")[1]
     assert added["steps"][0]["body"]["closed"] is True and "replaces" not in added["steps"][0]["body"]
     [gone] = ask(monkeypatch, LIST, closed(refs=["e4"], cancel="yes"), role="director")[1]
     assert gone["after"][0]["text"] == "원 일정에서 빠져요" and gone["steps"] == [{"method": "DELETE", "body": None,
         "path": "/api/v1/calendar/events/id-4?if_date=2026-12-30&if_end_date=2027-01-02&if_closed=true"}]
-    answer, cards, _ = ask(monkeypatch, FIND, closed(refs=["d1"], title="휴원", date="2027-01-04"), role="director", class_docs=["doc-7"])
+    answer, cards, _ = ask(monkeypatch, FIND, closed(refs=["d1"], title="눈썰매 체험", quote="눈썰매 체험", date="2027-01-04"), role="director", class_docs=["doc-7"])
     assert cards == [] and answer == "쉬는 날은 원 전체 자료로만 정할 수 있어요."
 
 

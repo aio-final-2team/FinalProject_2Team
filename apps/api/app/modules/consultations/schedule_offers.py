@@ -19,6 +19,8 @@ NO_EVENT = "원 일정에서 그 일정을 찾지 못했어요. 일정 이름이
 WHOLE_ONLY = "쉬는 날은 원 전체 자료로만 정할 수 있어요."
 REFS = "그 말이 가리킬 수 있는 일정의 ref를 모두 적은 목록. 하나로 정해지면 하나만, 이름이 같은 일정이 여럿인데 어느 것인지 말하지 않았으면 전부 적는다. 없으면 빈 목록"
 DAY = "YYYY-MM-DD. 말하지 않았으면 빈 글"
+QUOTE = "그 자료에서 이 일정이 적힌 문장을 글자 그대로 옮긴 글. 앞부분(head)에 안 보이면 빈 글"
+NAME = "일정 이름만 짧게. quote에 적힌 이름 그대로"
 END = "여러 날일 때만 끝나는 날 YYYY-MM-DD. 말하지 않았으면 빈 글"
 
 
@@ -29,14 +31,15 @@ class ScheduleOffers(Offers):
         super().__init__(today)
         self.numbers = Counter(map(int, re.findall(r"\d+", question)))  # 질문에 적힌 숫자. 고른 일정의 날과 견줘요
         self.role, self.events, self.sources, self.class_docs = role, events, sources, set(class_docs)
-        self.looked, self.listed = False, {}  # 목록을 봤는지, ref → 원 일정
+        self.looked, self.listed = set(), {}  # AI에게 보여 준 목록, ref → 원 일정
         self.tools = {"events_to_change": self.events_to_change, "move_event": self.move_event, "add_event": self.add_event,
                       "set_closed_day": self.set_closed_day, "add_busy": self.add_busy}
 
     def specs(self):
         closed = ({"description": ORDER + "원 전체가 쉬는 날(휴원·방학)을 정하거나 없앤다. 선생님 한 사람이 쉬는 것은 add_busy다. "
                                   "events_to_change나 documents로 ref를 본 다음 차례에 부른다.",
-                   "args": {"refs": "일정이나 자료 조각. " + REFS, "title": "자료 조각으로 새로 정할 때만 이름", "date": DAY, "end_date": END,
+                   "args": {"refs": "일정이나 자료 조각. " + REFS, "title": "자료 조각으로 새로 정할 때만. " + NAME,
+                            "quote": "자료 조각으로 새로 정할 때만. " + QUOTE, "date": DAY, "end_date": END,
                             "cancel": "쉬는 날을 없애 달라는 말이면 yes, 아니면 빈 글"}} if self.role in CLOSED_DAY_ROLES else
                   {"description": "원 전체가 쉬는 날(휴원·방학)을 정하거나 늘리거나 없애 달라는 말이면 자료나 일정을 찾지 말고 바로 부른다. "
                                   "누가 정할 수 있는지 앱이 선생님께 알린다. 쉬는 날을 묻기만 하면 쓰지 않는다. 선생님 한 사람이 쉬는 것은 add_busy다.",
@@ -50,8 +53,10 @@ class ScheduleOffers(Offers):
              "description": ORDER + "이미 있는 원 일정의 날짜를 바꾼다. events_to_change로 ref를 본 다음 차례에 부른다.",
              "args": {"refs": REFS, "date": "새 날짜 " + DAY, "end_date": END}},
             {"name": "add_event",
-             "description": ORDER + "원 일정에 없는 일정을 새로 넣는다. 그 일정이 적힌 자료를 documents로 찾은 다음 차례에 부른다. 쉬는 날은 set_closed_day를 쓴다.",
-             "args": {"ref": "그 일정이 적힌 자료 조각의 ref. 없으면 빈 글", "title": "일정 이름만 짧게", "date": DAY, "end_date": END}},
+             "description": ORDER + "원 일정에 없는 일정을 새로 넣는다. 그 일정이 적힌 자료를 documents로 찾은 다음 차례에 부른다. "
+                            "찾은 자료가 다른 일의 자료면 고르지 말고 ref와 quote를 빈 글로 둔다. 그러면 앱이 자료 본문을 보여 준다. 쉬는 날은 set_closed_day를 쓴다.",
+             "args": {"ref": "그 일정이 적힌 자료 조각의 ref. 없으면 빈 글", "quote": QUOTE, "title": NAME,
+                      "date": DAY, "end_date": END}},
             {"name": "set_closed_day", **closed},
             {"name": "add_busy",
              "description": ORDER + "말한 사람 본인이 상담을 못 받는 바쁜 시간을 넣는다. 원 행사나 아이 일에는 쓰지 않는다.",
@@ -68,7 +73,7 @@ class ScheduleOffers(Offers):
         rows = self._all()
         if len(rows) > MAX_LISTED:  # 많으면 오늘과 가까운 일정부터예요
             rows = sorted(rows, key=lambda e: abs(e["date"] - self.today))[:MAX_LISTED]
-        self.looked = True
+        self.looked.add("events_to_change")
         refs = {self._key(event): ref for ref, event in self.listed.items()}
         listing = []
         for event in rows:
@@ -178,13 +183,15 @@ class ScheduleOffers(Offers):
             return self.ask("어떤 일정을 넣을까요?")
         if start is None:
             return self.ask(f"‘{title}’ 날짜는 몇 월 며칠인가요?")
-        if not ref:
-            if "documents" not in self.seen:
-                raise ValueError("documents로 이 일정이 적힌 자료를 먼저 찾고, 다음 차례에 불러요")
-            return self.ask(NO_DOCUMENT)
-        source = self.sources.get(self.found.get(ref, {}).get("chunk_id"))
-        if source is None or ref not in self.seen:
-            raise ValueError("ref는 앞 차례 found에 나온 자료 조각의 ref예요")
+        # 자료에 정말 적힌 일정만 넣어요. 뜻은 보지 않고, 옮긴 문장이 그 조각에 그대로 있는지와 그 안에 이름이 있는지만 대조해요
+        chunk, quote = self.found.get(ref, {}), self._name(word(args, "quote", 500))
+        source = self.sources.get(chunk.get("chunk_id"))
+        if source is None or self._name(title) not in quote or quote not in self._name(chunk["content"]):
+            if "sources" in self.seen or not (sources := self.find(title)):
+                return self.ask(NO_DOCUMENT)
+            self.looked.add("sources")
+            return {"listing": [{"ref": c["ref"], "title": c["document_title"], "content": c["content"]} for c in sources],
+                    "otherwise": NO_DOCUMENT}
         if closed and source["document_id"] in self.class_docs:
             return self.ask(WHOLE_ONLY)
         end = self._end(start, end)
