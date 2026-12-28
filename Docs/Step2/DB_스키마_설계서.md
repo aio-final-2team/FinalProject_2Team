@@ -2290,7 +2290,7 @@ events.action CHECK에 `note_activities_suggested`를 더해요. 성공 이력 d
 - 같은 자료·날짜·이름은 한 줄이에요(UNIQUE). 다시 확인하면 끝날·쉬는 날만 고쳐요.
 - 원 삭제·QA 초기화(`DELETE_ORDER`의 `document_classrooms` 앞)에서 함께 지워요.
 
-## 식단 장부 (0073)
+## 식단 장부 (0074)
 
 교직원이 올린 자료에서 읽은 식단을 날짜·끼니마다 한 줄로 두고, 보호자 식단·선생님 식단표·알림장 식사·알레르기 확인이 이 표만 읽어요. 자료가 바뀌거나 내려가면 볼 수 있는 범위도 `documents`·`document_classrooms`를 따라 같이 바뀌어요. 표 추가와 `agent_dispatch.classroom_id`의 NOT NULL 풀기라 무중단으로 올릴 수 있어요.
 
@@ -2308,7 +2308,7 @@ events.action CHECK에 `note_activities_suggested`를 더해요. 성공 이력 d
 - 같은 자료·날짜·끼니는 한 줄이에요(UNIQUE, NULL도 같은 값으로 봄).
 - 자료 읽기 배정(`agent_dispatch`의 `menu_read`)은 자료 한 판에 하나이고 반이 없어요. 다른 배정은 지금처럼 반이 꼭 있어야 해요(`dispatch_room_or_document`).
 - 원 삭제·QA 초기화(`DELETE_ORDER`의 `org_events` 앞)에서 함께 지우고, QA 초기화는 시연 원의 장부를 복사해요.
-- 0073 downgrade는 표와 자료 읽기 배정을 지워요.
+- 0074 downgrade는 표와 자료 읽기 배정을 지워요.
 
 ## 휴대폰 알림 기기 (0065)
 
@@ -2390,7 +2390,7 @@ events.action CHECK에 `note_activities_suggested`를 더해요. 성공 이력 d
 | v0.57 | 2026-12-24 | [제안] 0070에서 선생님·원장이 확인한 원 일정 표 `org_events`(1표·9열·FK 3)를 더해요. 학부모 원 일정과 원 쉬는 날(휴원·방학)은 이 표만 읽어요(표 71·FK 162·컬럼 699). head가 0070이 돼요 | 태웅 |
 | v0.58 | 2026-12-28 | [제안] 0071에서 알림 종류 `care_undone`(투약·귀가 완료 되돌림 → 요청한 보호자)을 더해요. 표·열 수는 그대로예요. head가 0071이 돼요 | 태웅 |
 | v0.59 | 2026-12-28 | [제안] 0072에서 자료 공통 제목 `documents.display_title`(1열)을 더해요. 파일 이름 `title`은 글을 뽑을 때 확장자를 읽어서 그대로 두고, 이미 올린 자료는 비워 둬요(표 71·FK 162·컬럼 700). head가 0072가 돼요 | 태웅 |
-| v0.60 | 2026-12-29 | [제안] 0073에서 식단 장부 `menu_book`(1표·11열·FK 2)을 더해요. 보호자 식단·선생님 식단표·알림장 식사·알레르기 확인이 이 표만 읽어요. 자료 읽기 배정 `menu_read`는 반이 없어 `agent_dispatch.classroom_id`가 NULL을 받아요(표 72·FK 164·컬럼 711). head가 0073이 돼요 | 태웅 |
+| v0.60 | 2026-12-29 | [제안] 0074에서 식단 장부 `menu_book`(1표·11열·FK 2)을 더해요. 보호자 식단·선생님 식단표·알림장 식사·알레르기 확인이 이 표만 읽어요. 자료 읽기 배정 `menu_read`는 반이 없어 `agent_dispatch.classroom_id`가 NULL을 받아요(표 72·FK 164·컬럼 711). head가 0074이 돼요 | 태웅 |
 
 ## 부록. 가이드 제출 전 체크리스트
 

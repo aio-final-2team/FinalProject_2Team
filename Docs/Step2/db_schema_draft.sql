@@ -1249,7 +1249,7 @@ CREATE TABLE agent_dispatch (
     source_kind text NOT NULL CHECK (btrim(source_kind) <> ''),
     source_id text NOT NULL CHECK (btrim(source_id) <> ''),
     followup_request_id uuid,
-    classroom_id uuid,             -- 원 전체 자료 읽기(menu_read)만 비워요(0073)
+    classroom_id uuid,             -- 원 전체 자료 읽기(menu_read)만 비워요(0074)
     child_id uuid,
     teacher_id uuid,
     evidence_start integer,
@@ -1541,7 +1541,7 @@ CREATE TABLE org_events (
 );
 CREATE INDEX org_events_day_idx ON org_events(org_id, date);
 
--- 교직원 자료에서 읽은 날짜·끼니별 식단과 번호 풀이(0073). 화면·알림장·알레르기 확인은 이 표만 읽어요.
+-- 교직원 자료에서 읽은 날짜·끼니별 식단과 번호 풀이(0074). 화면·알림장·알레르기 확인은 이 표만 읽어요.
 CREATE TABLE menu_book (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     org_id uuid NOT NULL,
