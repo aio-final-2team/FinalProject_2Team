@@ -12,9 +12,9 @@ import { useSheetBack } from "@/components/useSheetBack";
 import { useToast } from "@/components/Toast";
 import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
 import { nameI, noMd } from "@/domain/notes";
-import { ClassCommunity } from "@/features/feed/ClassCommunity";
 import { NeighborhoodActions } from "@/features/feed/NeighborhoodFeed";
 import { ComposeV2 } from "./ComposeV2";
+import { MeetupsV2 } from "./MeetupsV2";
 import PhotoZoom from "./PhotoZoom";
 import { PostActions } from "./PostActions";
 import { Ic } from "./ParentV2Layout";
@@ -95,7 +95,7 @@ export default function FeedV2() {
 
         {tab === "meetup" ? (
           /* 형제 반을 오가도 쓰던 모임 글이 지워지지 않게, 연 반은 가려만 둔다 */
-          rooms.map((id) => <div key={id} className="teamfit" hidden={id !== classLane?.id}><ClassCommunity classroomId={id} viewerId={user?.id} only="meetups" /></div>)
+          rooms.map((id) => <div key={id} hidden={id !== classLane?.id}><MeetupsV2 classroomId={id} viewerId={user?.id} /></div>)
         ) : q.isPending ? <div className="skel" style={{ height: 240 }} /> : q.isError ? (
           <BState face="sorry"><h3>소식을 불러오지 못했어요</h3><button type="button" className="btn ghost" onClick={() => q.refetch()}>다시 불러오기</button></BState>
         ) : !rows.length ? (
