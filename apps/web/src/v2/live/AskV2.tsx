@@ -16,7 +16,7 @@ import "./AskV2.css";
  * AI에게 묻기(v2) = 선생님 비서. 12/21 성주 와이어프레임 그대로: 인사 → 지금 확인하면 좋은 업무 칩 → 대화.
  * 대화: 내 말 → 자료 조회 상태 → 결과 요약과 업무 카드(→ 주인 화면).
  * 온은 듣는 중(깜빡임)·생각 중(눈 굴림)·말하는 중(통통)으로 움직이고, 글은 한 글자씩 나온다. 움직임 줄이기 설정이면 바로 다 보여 준다.
- * 업무는 지금 팀 API로 모으고(새 API 없음), 보내기·확정은 선생님이 주인 화면에서 한다.
+ * 연결된 업무는 선생님의 확인을 거쳐 채팅에서 실행한다. 결과는 담당 화면의 같은 상태에 반영한다.
  * 직접 쓴 글은 모두 POST /staff/ask로 보내고, 업무 카드를 볼지 원 자료로 답할지는 서버의 AI가 고른다.
  */
 type Task = "today" | "left" | "notes" | "consult";
@@ -154,7 +154,7 @@ export default function AskV2() {
   const storeKey = historyKey(user?.id);
   const [turns, setTurns] = useState<Turn[]>(() => readHistory(storeKey));
   const [text, setText] = useState("");
-  const [again, setAgain] = useState(false); /* 확인 카드에서 [다른 말]을 누른 뒤, 다음 말을 보낼 때까지 */
+  const [again, setAgain] = useState(false); /* 확인 카드에서 [고치기]를 누른 뒤, 다음 말을 보낼 때까지 */
   const seq = useRef(0);
   const loadedKey = useRef(storeKey);
   const body = useRef<HTMLDivElement>(null);
@@ -291,8 +291,8 @@ export default function AskV2() {
             </div>
             <details className="card" style={{ padding: "10px 12px", gap: 8 }}>
               <summary style={{ cursor: "pointer", fontSize: 13, fontWeight: 700 }}>AI와 무엇을 함께할 수 있나요?</summary>
-              <p className="fn">질문에 필요한 자료를 찾아 답해요. 확인을 부탁하면 결과를 한 줄로 알려 드리고, 처리하는 화면으로 바로 갈 수 있어요.</p>
-              <p className="fn">보내기와 확정은 그 화면에서 {call}이 직접 눌러요.</p>
+              <p className="fn">질문에 필요한 자료를 찾아 답해요. 연결된 일은 말로 시킬 수도 있어요.</p>
+              <p className="fn">“해 드릴까요?”라는 확인 카드에서 [네]를 누르면 이 대화에서 완료해요. 바꾸려면 [고치기]를 눌러 다시 말씀해 주세요.</p>
             </details>
           </section>}
           {turns.map((t) => (
@@ -300,7 +300,7 @@ export default function AskV2() {
               {t.log ? <OnGroup><div className="bub ans in">{t.log}</div></OnGroup> : <>
                 <div className="bub me in">{t.q}</div>
                 {t.tasks && <TaskReply tasks={t.tasks} />}
-                {(!t.tasks || t.a) && <Answer turn={t} onRetry={retry} onResult={(i, r) => setTurns((v) => v.map((o) => o.id === t.id ? { ...o, results: { ...o.results, [i]: r } } : o))} onOther={() => { setAgain(true); questionInput.current?.focus(); }} />}
+                {(!t.tasks || t.a) && <Answer turn={t} onRetry={retry} onResult={(i, r) => setTurns((v) => v.map((o) => o.id === t.id ? { ...o, results: { ...o.results, [i]: r } } : o))} onOther={() => { setText(t.q); setAgain(true); requestAnimationFrame(() => questionInput.current?.focus()); }} />}
               </>}
             </div>
           ))}
@@ -315,7 +315,7 @@ export default function AskV2() {
         </div>
         </>}
         <div className="inp" style={{ paddingLeft: 6, paddingRight: 6, gap: 6 }}>
-          <input ref={questionInput} value={text} maxLength={2000} onChange={(e) => setText(e.target.value)} placeholder={again ? "어떻게 할지 다시 말해 주세요" : "궁금한 것이나 부탁할 일을 적어 주세요"} aria-label="궁금한 것이나 부탁할 일" style={{ flex: 1, minWidth: 0, background: "transparent", border: 0, outline: "none", font: "inherit", color: "var(--ink)" }} />
+          <input ref={questionInput} value={text} maxLength={2000} onChange={(e) => setText(e.target.value)} placeholder={again ? "요청을 고쳐서 보내 주세요" : "궁금한 것이나 부탁할 일을 적어 주세요"} aria-label="궁금한 것이나 부탁할 일" style={{ flex: 1, minWidth: 0, background: "transparent", border: 0, outline: "none", font: "inherit", color: "var(--ink)" }} />
           <button type="submit" className={`go${text.trim() && !busy ? "" : " off"}`} aria-label="보내기" disabled={busy}><Send /></button>
         </div>
       </form>
