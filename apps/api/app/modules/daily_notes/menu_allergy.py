@@ -13,15 +13,11 @@ from app.core.config import settings
 from app.core.memory_rules import mask_child_names
 from app.core.schedule import school_day
 from app.modules.documents import ports as documents
+from app.modules.memories.memories import load_allergy_items
 
 log = logging.getLogger(__name__)
 LOOKUP_ERROR = "식단과 알레르기 품목을 직접 확인해 주세요."
 PROMPT = Path(agents.__file__).with_name("prompts") / "menu_allergy.md"
-
-
-def _items(conn, org, child, reader):
-    from app.modules.memories.memories import load_allergy_items
-    return load_allergy_items(conn, org, child, reader)
 
 
 def _safe(value, names):
@@ -36,7 +32,7 @@ def snapshot(conn, entry, children):
         with conn.begin_nested():
             if not school_day(day, documents.closed_spans(conn, org)):
                 return {}
-            notes = {c: rows for c in children if (rows := _items(conn, org, c, entry["author_id"]))}
+            notes = {c: rows for c in children if (rows := load_allergy_items(conn, org, c, entry["author_id"]))}
             if not notes:
                 return {}
             meals, missing = documents.day_meals(conn, org, entry["classroom_id"], day)

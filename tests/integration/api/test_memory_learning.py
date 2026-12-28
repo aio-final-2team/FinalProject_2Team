@@ -11,6 +11,7 @@ from sqlalchemy import text
 
 from app import backend
 from app.core.db import transaction
+from app.core.memory_rules import tone_contents
 from app.mock import seed, store
 from app.modules.documents import embedding
 from app.modules.memories import saved_answers
@@ -26,18 +27,20 @@ def test_tone_storage_contract(client, parent, teacher, memory_backend):
     user = backend.users.get_user(seed.TEACHER)
     card = {"id": UUID(cid), "version": 1}
     def save(candidates):
+        contents = list(tone_contents(candidates, ["하늘"]))
         if memory_backend == "db":
             with transaction() as connection:
-                backend.memories.save_tones(connection, user, card, candidates, ["하늘"])
+                backend.memories.save_tones(connection, user, card, contents)
         else:
-            backend.memories.save_tones(user, card, candidates, ["하늘"])
+            backend.memories.save_tones(user, card, contents)
     candidates = [{"kind": "tone", "content": value} for value in (
         "하늘에게 해요체로 안내해요.", "해요체로 안내해요.", "해요체로 안내해요.",
-        "010-1234-5678로 끝내요.", "test@example.com을 붙여요.", "내일 3시에 안내해요.",
-        "첫 문장. 둘째 문장.", "줄을\n나눠요", "가" * 81)]
+        "010-1234-5678로 끝내요.", "test@example.com을 붙여요.", "천식 이야기는 짧게 써요.",
+        "이모지를 1개만 써요", "첫 줄에 인사를 넣어요. 끝에 감사 인사를 해요", "가" * 81)]
     save(candidates + [{"kind": "preference", "content": "짧게 써요."}])
     items = client.get(BASE + "/memories?kind=tone&size=100", headers=teacher).json()["items"]
-    assert {m["content"] for m in items} == {"○○에게 해요체로 안내해요.", "해요체로 안내해요."}
+    assert {m["content"] for m in items} == {"○○에게 해요체로 안내해요.", "해요체로 안내해요.", "이모지를 1개만 써요",
+                                             "첫 줄에 인사를 넣어요. 끝에 감사 인사를 해요"}
     assert all(m["structured"] == {"source": "edit_approve", "card_version": 1} for m in items)
     for suffix in "가나다라마바사아자차카타파하":
         save([{"kind": "tone", "content": f"마무리에는 {suffix} 표현을 써요."}])
@@ -45,7 +48,7 @@ def test_tone_storage_contract(client, parent, teacher, memory_backend):
     assert len(items) == 12
     assert not any(m["content"] == "해요체로 안내해요." for m in items)
     if memory_backend == "mock":
-        assert len([m for m in store.state().memories.values() if m.deleted_at is not None]) == 4
+        assert len([m for m in store.state().memories.values() if m.deleted_at is not None]) == 6
 
 
 VECTOR = [1.0] + [0.0] * 1023

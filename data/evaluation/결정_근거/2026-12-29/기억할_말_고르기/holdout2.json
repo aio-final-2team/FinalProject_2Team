@@ -1,0 +1,13 @@
+[
+{"id": "i01", "group": "6-2", "body": "행사 안내는 앞으로 메시지로만 보내 주세요", "kind": "preference", "include": ["메시지"], "set": "확인용2"},
+{"id": "i02", "group": "6-2", "body": "화요일하고 목요일 연락은 앱으로 남겨 주세요", "kind": "preference", "include": ["화요일", "목요일", "앱"], "set": "확인용2"},
+{"id": "i03", "group": "6-2", "body": "급식 관련 알림은 남편 말고 저한테 주세요", "kind": "preference", "include": ["저한테"], "set": "확인용2"},
+{"id": "i04", "group": "6-2", "body": "버스가 늦을 때는 전화부터 해 주세요", "kind": "preference", "include": ["전화"], "set": "확인용2"},
+{"id": "i05", "group": "6-2", "body": "상담은 금요일 저녁 여섯 시 전까지면 좋아요", "kind": "preference", "include": ["금요일", "여섯 시"], "weekday": 4, "before": "18:00", "set": "확인용2"},
+{"id": "i06", "group": "6-2", "body": "알림장은 사진보다 글로 자세히 써 주시는 게 좋아요", "kind": "preference", "include": ["글로"], "set": "확인용2"},
+{"id": "i07", "group": "6-2", "body": "이번 주만 문자로 연락 주세요", "kind": null, "set": "확인용2"},
+{"id": "i08", "group": "6-2", "body": "낯가림 이야기는 전화로 듣고 싶어요", "kind": "preference", "include": ["전화"], "set": "확인용2"},
+{"id": "i09", "group": "6-2", "body": "오전엔 회의가 많아서 연락은 열두 시 지나서 주세요", "kind": "preference", "include": ["열두 시"], "after": "12:00", "set": "확인용2"},
+{"id": "i10", "group": "6-5", "code": "slot_unavailable", "texts": ["월요일 아침에는 상담이 안 돼요", "월욜 오전은 빼 주세요", "월요일 상담은 오전 말고요"], "want": "월요일은 열두 시부터", "concepts": ["월요|월욜"], "weekdays": [0], "after": "12:00", "set": "확인용2"},
+{"id": "i11", "group": "6-5", "code": "slot_unavailable", "texts": ["목요일은 네 시 넘으면 상담이 안 돼요", "목욜 오후 네 시부터는 빼 주세요", "목요일 상담은 네 시 전으로 잡아 주세요"], "want": "목요일은 네 시 전까지만", "concepts": ["목요|목욜"], "weekdays": [3], "before": "16:00", "set": "확인용2"}
+]

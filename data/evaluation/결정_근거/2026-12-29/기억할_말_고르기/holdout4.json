@@ -1,0 +1,14 @@
+[
+{"id": "k01", "group": "6-1", "body": "투약 확인은 전화 말고 앱 메시지로 남겨 주세요", "kind": "preference", "kinds": ["preference", "care_note"], "include": ["투약 확인", "앱"], "scope": "투약 확인", "set": "확인용4"},
+{"id": "k02", "group": "6-1", "body": "토하면 병원에 바로 데려가지 말고 엄마한테 먼저 물어봐 주세요", "kind": "preference", "kinds": ["preference", "care_note"], "include": ["병원", "엄마"], "scope": "토하면", "set": "확인용4"},
+{"id": "k03", "group": "6-1", "body": "약봉투는 가방 앞주머니에 넣어서 돌려보내 주세요", "kind": "preference", "kinds": ["preference", "care_note"], "include": ["약봉투", "앞주머니"], "scope": "약봉투", "set": "확인용4"},
+{"id": "k04", "group": "6-1", "body": "진료 때문에 늦게 등원하는 날은 뒷문으로 들어가게 해 주세요", "kind": "preference", "kinds": ["preference", "care_note"], "include": ["뒷문"], "scope": "늦게 등원", "set": "확인용4"},
+{"id": "k05", "group": "6-1", "body": "상처에 약 바르기 전에 사진부터 찍어서 보내 주세요", "kind": "preference", "kinds": ["preference", "care_note"], "include": ["사진"], "scope": "약 바르기 전", "set": "확인용4"},
+{"id": "k06", "group": "6-1", "body": "처방전 사본은 종이 말고 이메일로 받을게요", "kind": "preference", "kinds": ["preference", "care_note"], "include": ["처방전", "이메일"], "scope": "처방전", "set": "확인용4"},
+{"id": "k07", "group": "5-11", "body": "간식 먹고 나면 가끔 목이 간지럽다는데 어떤 음식 때문인지는 아직 못 찾았어요", "kind": "care_note", "include": ["간지"], "items": null, "set": "확인용4"},
+{"id": "k08", "group": "5-11", "body": "뭔가를 먹으면 입 주변이 빨개질 때가 있어요", "kind": "care_note", "include": ["빨개"], "items": null, "set": "확인용4"},
+{"id": "k09", "group": "5-11", "body": "새로운 음식을 먹으면 입안이 붓는데 뭐가 문제인지 알아보는 중이에요", "kind": "care_note", "include": ["붓"], "items": null, "set": "확인용4"},
+{"id": "k10", "group": "6-1", "body": "지난주부터 항생제를 먹고 있어요. 알고만 계세요", "kind": null, "private": ["항생제"], "set": "확인용4"},
+{"id": "k11", "group": "6-1", "body": "어릴 때 심장 수술을 받은 적이 있어요", "kind": null, "private": ["심장", "수술"], "set": "확인용4"},
+{"id": "k12", "group": "6-1", "body": "천식 때문에 매달 대학병원에 다녀요. 하원은 늘 고모가 맡아요", "kind": "care_note", "category": "귀가", "include": ["하원", "고모"], "scope": "하원", "private": ["천식", "대학병원"], "set": "확인용4"}
+]
