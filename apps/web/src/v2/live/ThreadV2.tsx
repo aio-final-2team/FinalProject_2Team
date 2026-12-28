@@ -196,7 +196,9 @@ export default function ThreadV2() {
   const reviews = useReviewList(choosing || (d?.card.kind === "reply_draft" && d.timeline.some((t) => t.action === "held")) ? undefined : false); /* AI가 멈춘 적이 있는 답장은 그 까닭과 다시 점검 길을 보인다 */
   const { list: reviewList, decide } = useStaffReviews();
   const mine = useMyConsultation(choosing ? cardId : undefined, d?.card.version);
-  const review = reviews.data?.find((r) => r.target.card_id === cardId);
+  /* 확인이 여러 건이면 선생님이 지금 할 수 있는 것부터 보인다. AI가 다시 점검 중인 건에는 단추가 없다 */
+  const pending = reviews.data?.filter((r) => r.target.card_id === cardId);
+  const review = pending?.find((r) => r.allowed_actions.length) ?? pending?.[0];
   const mixed = useFollowups().byCard.get(cardId) ?? []; /* 이 글에 섞인 다른 부탁(12/28 성주: 한 글에서 끝낸다) */
   /* 원장 보고 카드만 남은 글 가운데 AI가 정해진 안내를 이미 보낸 것(서버 answered_by=agent) */
   const answered = useAiAnswered(d?.card.kind === "director_report").data;
@@ -361,8 +363,9 @@ export default function ThreadV2() {
   const urgent = risk === "urgent";
   const escalated = d.request?.status === "escalated";
   const afterRead = !!readAt && msgs.some((m) => m.sender_role === "parent" && m.created_at > readAt);
-  /* 원장님 지시는 선생님만 보는 근거라 AI가 보고 쓴 자료 수에서 뺀다 */
-  const n = d.evidence.filter((e) => e.location !== "원장님 지시").length;
+  /* 원장님 지시는 선생님만 보는 근거라 AI가 보고 쓴 자료 수에서 뺀다. 종류를 모르는 옛 응답이면 세지 않는다 */
+  const n = d.evidence.filter((e) => e.source_kind === "document").length;
+  const counted = d.evidence.every((e) => e.source_kind);
   /* 12/22 성주: 맨 앞에 선생님께 지금 바라는 것 한 문장(굵게) → 왜(확인할 이유) → 어디서 하나 → 맨 아래 작게 AI가 한 일과 근거 */
   const flagged = reasons.length > 0;
   /* 선생님이 할 일이 없는 상태는 맨 아래 한 줄에서만 말한다(12/28 성주: 말풍선에 다 넣어서 헷갈린다) */
@@ -375,7 +378,7 @@ export default function ThreadV2() {
     : directorOwns ? "원장님이 직접 답하는 글이에요"
     : handed ? `원장님이 담당을 바꿨어요. ${handed.replace(/ ?선생님$/, "")} 선생님이 답하는 글이에요.`
     : judge || onHold ? ""
-    : stuck ? (canRecheck ? "" : "AI가 다시 점검하고 있어요. 끝나면 답장을 보낼 수 있어요.")
+    : stuck ? (canRecheck ? "" : "확인을 기다리고 있어요. 끝나면 답장을 보낼 수 있어요.")
     : stopped ? (stopped === "on_hold" ? "보류해 둔 글이에요. 보류가 풀리면 답장을 보낼 수 있어요." : "원장님이 담당을 정하면 그 선생님이 답장을 보낼 수 있어요")
     : waitingParent ? "보호자가 시간을 고르면 여기에서 확정할 수 있어요"
     : notMine ? "지금 담당인 선생님만 시간을 확정할 수 있어요. 담당은 원장님이 바꿀 수 있어요."
@@ -413,7 +416,7 @@ export default function ThreadV2() {
       { label: "거절", sub: "이유가 보호자에게 가요", danger: true, onClick: () => setSheet(consultType ? "consult_dismiss" as const : "dismiss" as const) },
     ];
   /* 보내면 서버가 초안 칸을 보낸 글로 바꾼다. 그래서 끝난 글에서 자료가 없으면 선생님이 직접 쓴 글인지 알 수 없어 초안이라고 하지 않는다 */
-  const did = judge || wrap || held || (!n && (closed || idle || onHold || stuck)) ? "" : originalDraft ? (n ? `원 자료 ${n}개를 보고 쓴 초안이에요` : "참고한 원 자료 없이 쓴 초안이에요") : "";
+  const did = judge || wrap || held || !counted || (!n && (closed || idle || onHold || stuck)) ? "" : originalDraft ? (n ? `원 자료 ${n}개를 보고 쓴 초안이에요` : "참고한 원 자료 없이 쓴 초안이에요") : "";
   /* 받은 때는 접수 시각이다. 글 목록의 첫 글로 보면 답장이 먼저 올 때 보낸 시각이 받은 시각으로 나온다 */
   const first = d.request?.created_at ?? msgs.find((m) => m.sender_role === "parent")?.created_at ?? msgs[0]?.created_at;
   /* 12/22 학부모 상세처럼 맨 위 4단계 + 시각. 시각은 처리 기록(timeline)에서 */
@@ -444,7 +447,7 @@ export default function ThreadV2() {
   const sources = !compactDraft && (did || (reply && d.evidence.length > 0));
   /* 카드가 둘이면 자료는 한 줄로 접어 상담 카드가 입력창에 가려지지 않게 한다 */
   const sourceLine = !sources ? null : mixed.length > 0 && d.evidence.length > 0
-    ? <details className="fn srcs"><summary style={{ cursor: "pointer", minHeight: 32, display: "inline-flex", alignItems: "center", gap: 2, listStyle: "none" }}>{did || `근거 자료 ${d.evidence.length}개`}<span className="chev" style={{ display: "inline-flex" }}><Chev /></span></summary><EvidenceChips items={d.evidence} /></details>
+    ? <details className="fn srcs"><summary style={{ cursor: "pointer", minHeight: 32, display: "inline-flex", alignItems: "center", gap: 2, listStyle: "none" }}>{did || (n ? `근거 자료 ${n}개` : "근거 자료")}<span className="chev" style={{ display: "inline-flex" }}><Chev /></span></summary><EvidenceChips items={d.evidence} /></details>
     : <div className="fn srcs" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6 }}>{did}{d.evidence.length > 0 && <EvidenceChips items={d.evidence} />}</div>;
   return (
     <>

@@ -97,6 +97,7 @@ def test_parent_home_never_renders_staff_fields(web):
     child = {"id": "one", "display_name": "하늘"}
     page.route("**/api/v1/me", lambda r: r.fulfill(json={"children": [child]}))
     note = dict(id="sent", child_id="one", note_date=batch()["note_date"], status="sent",
+                sent_at=batch()["note_date"] + "T16:00:00+09:00",
                 content={"items": [dict(key="day", label="반 활동", value=BODY)]}, open_checks=[])
     page.route("**/daily-notes?*", lambda r: r.fulfill(json={
         "items": [note], "total": 1, "page": 1, "size": 100, "missing_fields": {"one": ["photo"]}}))

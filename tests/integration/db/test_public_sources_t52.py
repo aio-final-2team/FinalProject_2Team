@@ -134,7 +134,7 @@ def public_law_title(effective_from=None):
     return public_title("law", effective_from)
 
 
-def test_parent_sources_hide_law_the_teacher_did_not_use(db_client, seeded_db, monkeypatch):
+def test_parent_sources_hide_law_the_teacher_did_not_use(db_client, seeded_db, monkeypatch, ai_draft):
     card, evidence, _ = run(seeded_db, "health_hygiene", monkeypatch, body=INFECTION)
     assert [e["title"] for e in evidence] == ["학교보건법 제8조"]  # 담임 카드에는 보인다
     assert approve_and_read_sources(db_client, seeded_db, card) == []
@@ -297,7 +297,7 @@ def attach_law_document(seeded_db, card, title, source):
         """), {"card": card["id"], "org": seed.ORG, "chunk": chunk})
 
 
-def test_parent_sources_show_uploaded_law_even_if_title_not_in_text(db_client, seeded_db, monkeypatch):
+def test_parent_sources_show_uploaded_law_even_if_title_not_in_text(db_client, seeded_db, monkeypatch, ai_draft):
     card, _, _ = run(seeded_db, "health_hygiene", monkeypatch, body=INFECTION)
     attach_law_document(seeded_db, card, "학교안전법_요약.pdf", "uploaded")
     assert approve_and_read_sources(db_client, seeded_db, card) == [public_law_title()]  # 공개 제목만 보여요
@@ -310,7 +310,7 @@ def test_parent_sources_public_law_needs_name_in_text(db_client, seeded_db, monk
     assert sources == [public_law_title()]
 
 
-def test_parent_sources_hide_public_law_with_empty_first_word(db_client, seeded_db, monkeypatch):
+def test_parent_sources_hide_public_law_with_empty_first_word(db_client, seeded_db, monkeypatch, ai_draft):
     card, _, _ = run(seeded_db, "health_hygiene", monkeypatch, body=INFECTION)
     attach_law_document(seeded_db, card, " 공백으로 시작", "public_api")  # 첫 낱말이 빈 문자열이면 항상 맞던 문제
     assert approve_and_read_sources(db_client, seeded_db, card) == []

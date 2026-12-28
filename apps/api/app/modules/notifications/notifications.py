@@ -277,6 +277,15 @@ CALENDAR_ACCESS = """(n.dedupe_key NOT LIKE 'calendar:%' OR EXISTS (
       AND string_to_array(split_part(n.dedupe_key,':',2),',') && ARRAY['all',s.classroom_id::text]))"""
 
 
+def _failed_photo_dates(connection, user, rows):
+    """사진 정리 실패 알림의 활동 날짜예요. 알림 키 전체가 같은 이력에서만 읽고, 알림 글에서 찾지 않아요."""
+    keys = [row['dedupe_key'] for row in rows if row['kind'] == 'class_photo_failed']
+    return dict(connection.execute(text("""
+        SELECT key,taken_on FROM (SELECT 'event:'||id||':'||CAST(:user AS text) AS key,detail->>'taken_on' AS taken_on
+            FROM events WHERE org_id=:org AND action='class_photo_failed') e WHERE key=ANY(:keys)
+    """), {'org': user.org_id, 'user': str(user.id), 'keys': keys}).tuples().all()) if keys else {}
+
+
 def listing(user, page, size, sort):
     from app.core.db import transaction
     from app.core import scope
@@ -299,12 +308,14 @@ def listing(user, page, size, sort):
             "SELECT id,classroom_id,display_name FROM children WHERE org_id=:org AND id=ANY(CAST(:ids AS uuid[]))"),
             {'org': user.org_id, 'ids': [row['child_id'] for row in items if row['child_id']]}).mappings()}
         known = {key for key, child in children.items() if scope.child_visible(connection, user, child)}
+        photo_dates = _failed_photo_dates(connection, user, items)
         for row in items:
             req, child = seen.get(row['request_id'], {}), row.pop('child_id')
             # 요청에 매인 알림은 그 요청을, 알림장·사진 알림은 그 아이를 볼 수 있어야 이름이 보여요.
             shown = child in children and (bool(req) if row['request_id'] else child in known)
             row.update(request_type=req.get('type'), request_title=req.get('title'),
-                       child_name=children[child]['display_name'] if shown else None)
+                       child_name=children[child]['display_name'] if shown else None,
+                       photo_date=photo_dates.get(row['dedupe_key']))
         return {'items': items, 'total': len(rows), 'page': page, 'size': size}
 
 

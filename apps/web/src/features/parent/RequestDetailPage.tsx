@@ -1,3 +1,4 @@
+import { isCancelled, progressTimes } from "@/domain/status";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
 import { confirmedLine } from "@/v2/parent/consultTime";
@@ -22,12 +23,6 @@ const THIRD: Record<string, string> = { consultation: "예약", medication: "처
 /** 요청 상태 → 진행 단계 (디자인 시스템 7.12 가로 점 단계). escalated면 2단계 이름이 '원장님 확인' */
 const STEP_OF: Record<string, number> = { received: 0, classified: 0, needs_info: 1, assigned: 1, awaiting_review: 1, escalated: 1, on_hold: 1, approved: 1, sent_or_booked: 2, completed: 3, rejected: 3 };
 
-/** 서버 진행 기록(timeline)의 학부모용 문구 → 단계. 단계마다 처음 닿은 시각을 상태바 아래에 쓴다 */
-const LABEL_STEP: Record<string, number> = {
-  "접수됨": 0, "정보가 더 필요해요": 1, "시간을 골라 주세요": 1, "선생님께 전달됨": 1, "선생님 확인 중": 1, "원장님 확인 중": 1, "담당 선생님 배정 중": 1,
-  "확인이 늦어지고 있어요": 1, "선생님 확인 대기": 0, "선생님 확인 완료": 1, "답변 도착": 2, "예약 확정": 2, "확인함 · 선생님이 마무리하고 있어요": 2,
-  "투약 완료": 3, "인계 완료": 3, "완료": 3, "처리할 수 없는 요청이에요": 3, "취소함": 3, "상담 취소됨": 3,
-};
 /* 등록 보호자를 고르면 서버가 관계를 코드로 준다(mother·father·grandparent·other). 직접 적은 관계는 그대로 */
 const RELATION: Record<string, string> = RELATION_LABEL;
 const hm = (iso: string) => new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(iso));
@@ -110,7 +105,7 @@ export function RequestThread({ requestId, embedded, onNew, back, top }: { reque
   const isCare = r?.type === "medication" || r?.type === "pickup";
   const care = d?.care ?? null;
   const careEditable = isCare && !!care && (r?.status === "received" || r?.status === "assigned");
-  const cancelled = isCare && r?.status === "rejected" && term(r.status_label) === "취소함";
+  const cancelled = isCare && isCancelled(r);
   const cancels = d?.consultation?.cancellations ?? [];
   const chosen = d?.consultation?.slots.filter((x) => x.status === "chosen_by_parent") ?? [];
   const booking = d?.consultation?.booking ?? null;
@@ -119,8 +114,7 @@ export function RequestThread({ requestId, embedded, onNew, back, top }: { reque
   const canConfirm = r?.type === "complaint" && r.status === "sent_or_booked" && !r.parent_confirmed_at;
   const confirmed = r?.type === "complaint" && !!r.parent_confirmed_at;
   const pickSlots = r?.type === "consultation" && !!d?.consultation?.slots.length;
-  const stepAt: (string | undefined)[] = [r?.created_at];
-  for (const t of d?.timeline ?? []) { const k = LABEL_STEP[t.label]; if (k !== undefined && k > 0 && !stepAt[k]) stepAt[k] = t.at; }
+  const stepAt = progressTimes(r?.created_at, d?.timeline);
   const fields = r && isCare ? CARE_FIELDS[r.type as "medication" | "pickup"] : [];
   const field = fields.find((f) => f.key === editing);
   const editField = field && newName && field.key === "pickup_relation" ? { ...field, q: `${newName} 님은 아이와 어떤 관계인가요? 답해 주시면 함께 전할게요.` } : field;

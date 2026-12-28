@@ -32,9 +32,9 @@ export const useDocuments = (refresh = false) => useQuery({
 export const useDocument = (id?: string) => useQuery({ queryKey: ["document", id], queryFn: () => api<{ document: Doc }>(`/api/v1/documents/${id}`).then((r) => r.document), enabled: !!id, refetchInterval: q => { const r = q.state.data?.menu_review; return r?.state === "reading" ? 2000 : r?.questions === null ? 5000 : false; } });
 
 export const VISIBILITY_LABEL: Record<string, string> = { all: "모두", parents: "보호자만", staff: "교직원만" };
-/** 서버가 읽을 수 있는 파일 (apps/api/app/core/document_text.py): .md·.markdown·.txt(UTF-8)·.pdf·.docx·.hwpx, 2MiB 이하. .hwp는 서버가 hwpx·PDF로 저장해 달라고 돌려보낸다 */
-export const DOC_FILE_TYPES = ".md,.markdown,.txt,.pdf,.docx,.hwpx";
-export const DOC_FILE_RE = /\.(md|markdown|txt|pdf|docx|hwpx)$/i;
+/** 서버가 읽을 수 있는 파일 (apps/api/app/core/document_text.py): .md·.markdown·.txt(UTF-8)·.pdf·.docx·.hwpx·.hwp(한글 5.0 뒤), 2MiB 이하. 한글 97 같은 옛 .hwp·암호 파일은 서버가 까닭을 적어 돌려보낸다 */
+export const DOC_FILE_TYPES = ".md,.markdown,.txt,.pdf,.docx,.hwpx,.hwp";
+export const DOC_FILE_RE = /\.(md|markdown|txt|pdf|docx|hwpx|hwp)$/i;
 export const MAX_DOC_BYTES = 2 * 1024 * 1024;
 
 /** 자료 올리기 (API 27). 새 자료는 202, 같은 파일이 이미 있으면 200 + 기존 자료. 적재 결과는 응답의 ingest_status(succeeded·failed) */

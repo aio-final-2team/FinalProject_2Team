@@ -3,7 +3,7 @@
 from sqlalchemy import text
 
 from app.core import scope
-from app.core.care import LIST_KEYS, care_view, check_decision, check_parent_change, request_intent, result_line, updated_detail
+from app.core.care import LIST_KEYS, sort_minute, care_view, check_decision, check_parent_change, request_intent, result_line, updated_detail
 from app.core.constants import UNREGISTERED_PICKUP_CHECK
 from app.core.db import transaction
 from app.core.schedule import KST
@@ -140,7 +140,7 @@ def update(user, request_id, body):
 
 
 def listing(user, classroom_id, status, page, size, sort):
-    from app.api.labels import staff_label
+    from app.api.labels import resolution, staff_label
 
     with transaction() as connection:
         if classroom_id:
@@ -162,8 +162,10 @@ def listing(user, classroom_id, status, page, size, sort):
         return {"items": [{**{k: r[k] for k in ("id", "type", "title", "status", "created_at", "updated_at", "child_id", "child_name")},
                            "status_label": staff_label(r["status"], r["type"],
                                                        cancelled_by_parent=current["cancelled_by_parent"]),
+                           "resolution": resolution(r["status"], current["cancelled_by_parent"], False),
                            **{k: v for k, v in current.items()
                               if k in LIST_KEYS},
+                           "sort_minute": sort_minute(current.get("pickup_time" if r["type"] == "pickup" else "medication_time")),
                            "intent": request_intent(r["type"], r["intent"]),
                            "next_action": "confirm" if r["status"] == "received" else "complete" if r["status"] == "assigned" else None}
                           for r in rows[(page-1)*size:page*size] for current in (view(connection, r),)],

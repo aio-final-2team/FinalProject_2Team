@@ -13,6 +13,7 @@ export type CareItem = {
   type: CareType;
   title: string;
   status: CareStatus;
+  sort_minute?: number | null;
   status_label: string;
   updated_at: string;
   next_action: "confirm" | "complete" | null;

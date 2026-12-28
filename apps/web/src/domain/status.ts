@@ -70,3 +70,12 @@ export const INBOX_FILTERS = [
   { key: "done", label: "완료" },
 ] as const;
 export type InboxFilter = (typeof INBOX_FILTERS)[number]["key"];
+
+/** 다시 잡은 상담의 앞선 취소 이력은 현재 요청의 취소가 아니에요. */
+export const isCancelled = (r?: { status: string; resolution?: string }) =>
+  r?.status === "rejected" && r.resolution === "cancelled";
+
+export function progressTimes(created?: string, timeline: { stage?: string | null; at: string }[] = []) {
+  const first = (stage: string) => timeline.find((item) => item.stage === stage)?.at;
+  return [created, first("review"), first("answered"), first("closed")];
+}

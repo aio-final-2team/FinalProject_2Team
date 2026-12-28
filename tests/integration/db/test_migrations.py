@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parents[3]
 CATALOG_0037 = {"tables": 61, "views": 2, "triggers": 2, "foreign_keys": 137, "columns": 582}
 CATALOG_0038 = CATALOG_0037 | {"foreign_keys": 138, "columns": 583}
 HEAD_REVISION = "0074"
-# 0063: 안내문 문장별 대상 1표·10열·2FK, 0044: 정정 후보 1표·5열·2FK, 0039: 기록 4표·58열·8FK, 0046: 2열·1FK, 0050: 2열, 0064: 재발급 토큰 1표·10열·3FK, 0065: 휴대폰 기기 1표·6열·2FK와 알림 1열, 0068: 버스 시간표 1표·8열·2FK와 운행 3열·1FK, 0069: 보낸 사진의 받는 아이 1열, 0070: 원 일정 1표·9열·3FK, 0071: 알림 종류 하나(표·열 그대로), 0072: 자료 공통 제목 1열, 0074: 식단 장부 1표·11열·2FK와 품목 이름 잇기 1표, 알레르기 물음의 답 1표.
+# 0063: 안내문 문장별 대상 1표·10열·2FK, 0044: 정정 후보 1표·5열·2FK, 0039: 기록 4표·58열·8FK, 0046: 2열·1FK, 0050: 2열, 0064: 재발급 토큰 1표·10열·3FK, 0065: 휴대폰 기기 1표·6열·2FK와 알림 1열, 0068: 버스 시간표 1표·8열·2FK와 운행 3열·1FK, 0069: 보낸 사진의 받는 아이 1열, 0070: 원 일정 1표·9열·3FK, 0071: 알림 종류 하나(표·열 그대로), 0072: 자료 공통 제목 1열, 0073: 놓친 이야기 요약의 줄 수 제약(표·열 그대로), 0074: 식단 장부 1표·11열·2FK와 품목 이름 잇기 1표, 알레르기 물음의 답 1표.
 HEAD_CATALOG = CATALOG_0038 | {"tables": 74, "triggers": 4, "foreign_keys": 166, "columns": 722}
 BEFORE_0064 = {"tables": 66, "foreign_keys": 149}
 
@@ -1047,7 +1047,14 @@ def test_0030_missed_migration_round_trip_preserves_feed_and_enforces_organizati
         with pytest.raises(IntegrityError), connection.begin_nested():
             connection.execute(text("UPDATE class_missed_reads SET org_id=:org"), {"org": foreign})
         with pytest.raises(IntegrityError), connection.begin_nested():
-            connection.execute(text("UPDATE class_missed_reads SET summary='[" + '"[TEST] 한 줄"' + "]'"))
+            connection.execute(text("UPDATE class_missed_reads SET summary='[]'"))
+        connection.execute(text("""UPDATE class_missed_reads SET summary='["[TEST] 한 줄"]'"""))
+        read_at = connection.scalar(text("SELECT read_at FROM class_missed_reads"))
+    command.downgrade(alembic_config, "-1")
+    with seeded_db.begin() as connection:
+        assert connection.execute(text("SELECT read_at,cache_key,summary FROM class_missed_reads")).one() == (read_at, "", None)
+        with pytest.raises(IntegrityError), connection.begin_nested():
+            connection.execute(text("""UPDATE class_missed_reads SET summary='["[TEST] 한 줄"]'"""))
     command.downgrade(alembic_config, "0029")
     seeded_db.dispose()
     with seeded_db.begin() as connection:
@@ -1197,7 +1204,7 @@ def test_0074_menu_book_rows_and_downgrade_removes_only_menu_reading(seeded_db, 
     for statement, values in wrong:
         with pytest.raises(IntegrityError), seeded_db.begin() as c:
             c.execute(statement, values)
-    command.downgrade(alembic_config, "0072")
+    command.downgrade(alembic_config, "0073")
     with seeded_db.connect() as c:
         assert dict(catalog(c)) == HEAD_CATALOG | {"tables": 71, "foreign_keys": 162, "columns": 700}
         assert c.scalars(text("SELECT source_kind FROM agent_dispatch")).all() == ["event_check"]

@@ -19,6 +19,7 @@ import { nameI, type DailyNote } from "@/domain/notes";
 import { Ic } from "./ParentV2Layout";
 import { BUDDY, isOpen, md, ro, useChild, useNotesOn } from "./data";
 import { dayName, Found, type Plan, type What } from "./BuddyFound";
+import { guardianChips } from "./guardianChips";
 import { quoted } from "./quoted";
 import { statusKind } from "./Todo";
 
@@ -293,12 +294,12 @@ function Draft({ kind: first, body: firstBody, date, fill, pick, prev, note, chi
   }, [body, fill, first, said, typed]);
   /* 누르거나 쓴 칸은 미리 채운 값과 같아도 보호자가 정한 값으로 남긴다. 오는 분의 이름과 등록 번호는 늘 같이 바뀐다(이름은 비고 번호만 숨어서 가지 않게) */
   const setCare = (v: CareInput) => setTyped((t) => ({ ...t, ...v }));
-  /* 상담 방식: 선택 기능(화상)이 켜져 있을 때만 고르고 보낸다. 글에 '화상'이라고 썼으면 미리 골라 둔다 */
-  const [mode, setMode] = useState<"in_person" | "video">(() => (firstBody.includes("화상") ? "video" : "in_person"));
+  /* 상담 방식: 선택 기능(화상)이 켜져 있을 때만 고르고, 보호자가 누른 방식만 보낸다. 글에서 짐작해 미리 고르지 않는다 */
+  const [mode, setMode] = useState<"in_person" | "video" | null>(null);
   const pickMode = kind === "consultation" && SHOW_OPTIONAL_FEATURES;
   const [pickKind, setPickKind] = useState(!!pick);
   const [pastOk, setPastOk] = useState<string | null>(null);
-  const guardians = usePickupGuardians(kind === "pickup" ? childId : undefined).data ?? [];
+  const people = guardianChips(usePickupGuardians(kind === "pickup" ? childId : undefined).data ?? []);
   const [err, setErr] = useState("");
   const busy = create.isPending || reply.isPending;
   const fail = (e: unknown) => setErr(e instanceof ApiError && e.status === 403 ? "먼저 필수 동의가 필요해요. 전체 › 보호자 동의 내역에서 확인해 주세요." : e instanceof ApiError && e.status === 422 ? (body.trim().length > 2000 ? "글이 너무 길어요. 2000자 안으로 줄여 주세요." : "적은 내용 중 맞지 않는 칸이 있어요. 약·시간 칸을 확인해 주세요.") : "보내지 못했어요. 내용은 그대로 두었어요. 다시 눌러 주세요.");
@@ -328,7 +329,7 @@ function Draft({ kind: first, body: firstBody, date, fill, pick, prev, note, chi
     if (!text) return setErr(kind === "medication" ? "약 이름이나 보낼 말을 적어 주세요." : "오는 분이나 보낼 말을 적어 주세요.");
     /* 투약·귀가는 그날(care_date)을 같이 보낸다. 다른 종류에는 서버가 받지 않는 칸이다 */
     const day = when && (kind === "medication" || kind === "pickup") ? { care_date: when } : {};
-    create.mutate({ type: kind, body: text, child_id: childId, previous_request_id: prev ?? null, ...fields, ...day, ...(pickMode ? { consult_mode: mode } : {}) }, { onSuccess: (r) => onSent(r.request.id), onError: fail });
+    create.mutate({ type: kind, body: text, child_id: childId, previous_request_id: prev ?? null, ...fields, ...day, ...(pickMode && mode ? { consult_mode: mode } : {}) }, { onSuccess: (r) => onSent(r.request.id), onError: fail });
   };
 
   return (
@@ -351,21 +352,25 @@ function Draft({ kind: first, body: firstBody, date, fill, pick, prev, note, chi
           <span className="qchips" role="group" aria-label="상담 방식 고르기">
             {([["in_person", "대면"], ["video", "화상"]] as const).map(([v, t]) => <button key={v} type="button" className={`chip${mode === v ? " on" : ""}`} aria-pressed={mode === v} onClick={() => setMode(v)}>{t}</button>)}
           </span>
+          {!mode && <p className="small" style={{ margin: "4px 0 0" }}>고르지 않으면 대면으로 신청해요</p>}
         </dd></>}
         {CARE[kind]?.map((f) => {
-          const quick = f.key === "pickup_name" ? guardians.map((g) => g.display_name) : QUICK[f.key] ?? [];
+          const who = f.key === "pickup_name"; /* 등록된 분은 누른 단추의 번호로만 정한다. 이름을 적거나 고치면 직접 쓴 이름이다 */
+          const quick: { id: string; label: string; on: boolean; set: CareInput }[] = who
+            ? people.map((p) => ({ id: p.id, label: p.label, on: care.pickup_guardian_id === p.id, set: { pickup_name: p.name, pickup_guardian_id: p.id } }))
+            : (QUICK[f.key] ?? []).map((v) => ({ id: v, label: v, on: care[f.key] === v, set: { [f.key]: v } }));
+          const clear: CareInput = who ? { pickup_name: "", pickup_guardian_id: undefined } : { [f.key]: "" };
           return (
             <Fragment key={f.key}><dt>{f.label}</dt><dd>
-              <input value={care[f.key] ?? ""} onChange={(e) => setCare({ [f.key]: e.target.value, ...(f.key === "pickup_name" ? { pickup_guardian_id: guardians.find((g) => g.display_name === e.target.value.trim())?.id } : {}) })} placeholder={f.ph} aria-label={f.label} style={{ width: "100%", font: "inherit", fontWeight: 600, border: 0, borderBottom: "1px solid var(--line)", background: "transparent", color: "var(--ink)", padding: "2px 0" }} />
+              <input value={care[f.key] ?? ""} onChange={(e) => setCare({ ...clear, [f.key]: e.target.value })} placeholder={f.ph} aria-label={f.label} style={{ width: "100%", font: "inherit", fontWeight: 600, border: 0, borderBottom: "1px solid var(--line)", background: "transparent", color: "var(--ink)", padding: "2px 0" }} />
               {f.key === "pickup_time" && (care.pickup_time?.trim() ? <TimeRead raw={care.pickup_time} /> : unread && <p className="small" style={{ margin: "4px 0 0" }}>몇 시인지 적어 주세요</p>)}
-              {/* 글에서 읽은 이름·관계("엄마 친구가"의 엄마)로는 등록된 분으로 보지 않는다. 보호자가 이름을 누르거나 똑같이 적었을 때만 pickup_guardian_id를 보낸다 */}
-              {f.key === "pickup_name" && guardians.length > 0 && !care.pickup_guardian_id && <p className="small" style={{ margin: "4px 0 0" }}>등록된 보호자가 오시면 이름을 눌러 주세요</p>}
+              {/* 직접 적은 이름이나 글에서 읽은 이름·관계("엄마 친구가"의 엄마)로는 등록된 분으로 보지 않는다. 이름을 눌렀을 때만 pickup_guardian_id를 보낸다 */}
+              {who && people.length > 0 && !care.pickup_guardian_id && <p className="small" style={{ margin: "4px 0 0" }}>등록된 보호자가 오시면 이름을 눌러 주세요</p>}
               {quick.length > 0 && (
                 <span className="qchips" role="group" aria-label={`${f.label} 고르기`}>
-                  {quick.map((v) => { const on = care[f.key] === v && (f.key !== "pickup_name" || !!care.pickup_guardian_id); return (
-                    <button key={v} type="button" className={`chip${on ? " on" : ""}`} aria-pressed={on}
-                      onClick={() => setCare({ [f.key]: on ? "" : v, ...(f.key === "pickup_name" ? { pickup_guardian_id: on ? undefined : guardians.find((g) => g.display_name === v)?.id } : {}) })}>{v}</button>
-                  ); })}
+                  {quick.map((q) => (
+                    <button key={q.id} type="button" className={`chip${q.on ? " on" : ""}`} aria-pressed={q.on} onClick={() => setCare(q.on ? clear : q.set)}>{q.label}</button>
+                  ))}
                 </span>
               )}
             </dd></Fragment>

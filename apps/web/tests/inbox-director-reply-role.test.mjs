@@ -51,7 +51,7 @@ const { CardDetail, ThreadV2 } = await fixture(`
   '@/v2/live/OnState': `export const OnSay = ({ say, children }) => <section className="onsay"><p>{say}</p>{children}</section>; export const OnCard = ({ title, agent, children }) => <div>{title}<span>{agent}</span>{children}</div>; export const Facts = ({ rows }) => <dl>{rows.flat().join(' ')}</dl>; export const OnState = () => null; export const Who = () => null; export const LoadFail = () => null; export const Fail = ({ children }) => <p>{children}</p>;`,
   '@/v2/live/ThreadActions': `export const MoreMenu = () => null; export const ReasonSheet = () => null; export const dayText = () => ''; export const submitAction = () => {};`,
   '@/v2/live/ReplyPhotos': `export default () => null;`,
-  '@/features/reviews/ReviewsPage': `export const reasonText = () => ''; export const original = () => null;`,
+  '@/features/reviews/ReviewsPage': `export const holdMessages = () => []; export const reasonText = () => ''; export const original = () => null;`,
 });
 
 const detail = ({ assigneeId = 'director-1', assigneeRole = 'director', risk = 'normal' } = {}) => ({
@@ -138,7 +138,7 @@ test('이어 간 뒤에는 만든 상담 글로 가고, 글을 못 찾으면 상
 
 test('보낸 글은 결과를 다시 말하지 않고 자료만 남겨요', () => {
   const sent = reply(); sent.card.status = 'sent'; sent.request.status = 'completed'; sent.card.draft.text = '보낸 답장';
-  sent.evidence = [{ document_id: 'd', title: '가정통신문', location: '1쪽' }];
+  sent.evidence = [{ source_kind: 'document', document_id: 'd', title: '가정통신문', location: '1쪽' }];
   const html = renderThread(sent);
   assert.doesNotMatch(html, /class="onsay"|보호자에게 보낸 글이에요/);
   assert.match(html, /원 자료 1개를 보고 쓴 초안이에요/);
@@ -159,6 +159,19 @@ test('말풍선에는 할 일과 까닭만 두고, 막힌 까닭과 AI 메모는
   assert.match(renderThread(memo), /확인 전이에요\. 보호자에게는 보이지 않아요/);
 });
 
+test('[TEST] 7-11 옛 문의·민원에 작성 실패가 오면 확인 문구와 직접 작성 칸을 보인다', () => {
+  for (const type of ['inquiry', 'complaint']) {
+    const data = reply();
+    data.request.type = type;
+    data.card.draft = {no_evidence:true};
+    data.card.check_result = {passed:false, attempt:0, issues:[{field:'출처', problem:'[TEST] 초안 작성 실패'}]};
+    const html = renderThread(data);
+    assert.match(html, /초안 작성 실패/);
+    assert.match(html, /<textarea/);
+    assert.doesNotMatch(html, /모의 초안/);
+  }
+});
+
 test('처리 과정은 실제로 한 일만 적어요', () => {
   const payload = reply(), at = '2026-12-28T09:00:00+09:00';
   payload.timeline = [
@@ -172,4 +185,16 @@ test('처리 과정은 실제로 한 일만 적어요', () => {
   assert.match(html, /선생님 확인으로 넘김/);
   assert.equal(html.match(/초안의 날짜, 대상, 출처 검사/g).length, 1);
   assert.doesNotMatch(html, /체크 에이전트/);
+});
+
+test('[TEST] W-18 쓴 자료 수는 서버가 자료라고 한 것만 세요', () => {
+  const data = reply();
+  data.card.draft = { text: '화요일까지 내 주세요' };
+  data.evidence = [
+    { source_kind: 'document', document_id: 'd', title: '가정통신문', location: '원장님 지시' },
+    { source_kind: 'director_instruction', title: '원장님 지시', location: '운영위 안내' },
+  ];
+  assert.match(renderThread(data), /원 자료 1개를 보고 쓴 초안이에요/);
+  data.evidence = data.evidence.map(({ source_kind, ...e }) => e);
+  assert.doesNotMatch(renderThread(data), /개를 보고 쓴|원 자료 없이/); // 종류를 모르면 세지 않아요
 });

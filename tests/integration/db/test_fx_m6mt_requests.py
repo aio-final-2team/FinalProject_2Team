@@ -277,9 +277,10 @@ def test_legacy_keeps_one_complaint_after_switch(seeded_db, scenario, monkeypatc
     with seeded_db.connect() as conn:
         req = commands.get_request(conn, seed.ORG, rid)
         assert (req["type"], req["status"]) == ("complaint", "awaiting_review")
-        card, = conn.execute(text("SELECT kind,status,draft FROM cards WHERE request_id=:id"), dict(id=rid))
+        card, = conn.execute(text("SELECT kind,status,draft,check_result FROM cards WHERE request_id=:id"), dict(id=rid))
         assert (card.kind, card.status) == ("reply_draft", "pending")
-        assert card.draft["text"] == "(모의 초안) 말씀해 주셔서 감사합니다. 확인해서 다시 안내드릴게요."
+        assert not card.draft.get("text")
+        assert card.check_result["passed"] is False and card.check_result["attempt"] == 0
 
 
 def test_invalid_span_or_job_cannot_add_work(seeded_db, scenario):

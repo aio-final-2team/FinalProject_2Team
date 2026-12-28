@@ -1,4 +1,4 @@
-"""못 본 글 개수·세 줄 요약과 일정이 겹치는 후보를 돌려줘요."""
+"""못 본 글 개수·짧은 요약과 일정이 겹치는 후보를 돌려줘요."""
 
 from datetime import datetime
 from typing import Literal
