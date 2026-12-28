@@ -78,15 +78,47 @@ def checked_query(query):
 
 
 class StaffToolbox:
-    """선생님 'AI에게 묻기'. search는 staff_ask가 담당 범위로 묶고 민감정보를 가린 검색 함수예요."""
+    """선생님 'AI에게 묻기'. search는 staff_ask가 담당 범위로 묶고 민감정보를 가린 검색 함수예요.
+    offers는 말로 시킨 일의 확인 카드를 만드는 담당별 도구예요(core/action_cards.py). 여기서는 고른 도구를 넘기기만 해요."""
 
-    def __init__(self, search):
-        self.search = search
+    def __init__(self, search, offers=(), cards=tuple(STAFF_TASKS)):
+        self.search, self.offers, self.cards = search, offers, cards
         self.searched, self.opened = False, set()
+        self.found = {}  # 자료 조각 ref → 조각. 제안 도구가 있을 때만 붙여요
+        for offer in offers:
+            offer.found = self.found
+
+    @property
+    def actions(self):
+        return [card for offer in self.offers for card in offer.cards]
+
+    @property
+    def asks(self):
+        return [sentence for offer in self.offers for sentence in offer.asks]
+
+    def prepare(self, calls):
+        """이번 차례를 시작해요. 제안 도구는 AI가 앞 차례에 이미 본 것만 받아요."""
+        for offer in self.offers:
+            offer.seen = {*self.found, *getattr(offer, "listed", ()), *(["documents"] if self.searched else []),
+                          *(["school_events"] if getattr(offer, "looked", False) else [])}
+
+    def _with_refs(self, chunks):
+        if not self.offers:
+            return chunks
+        known = {chunk["chunk_id"]: ref for ref, chunk in self.found.items()}
+        result = []
+        for chunk in chunks:
+            ref = known.setdefault(chunk["chunk_id"], f"d{len(known) + 1}")
+            self.found[ref] = {**chunk, "ref": ref}
+            result.append(self.found[ref])
+        return result
 
     @property
     def tasks(self):
-        """AI가 업무 카드만 골랐을 때 열 카드예요. 자료도 찾았으면 비워서 자료로 답하게 해요."""
+        """AI가 업무 카드만 골랐을 때 열 카드예요. 자료도 찾았으면 비워서 자료로 답하게 해요.
+        확인 카드나 되물을 말이 있으면 더 찾거나 답을 쓰지 않아요."""
+        if self.actions or self.asks:
+            return ["offer"]
         return [] if self.searched else [task for task in STAFF_TASKS if task in self.opened]
 
     @property
@@ -95,22 +127,26 @@ class StaffToolbox:
         return [task for task in STAFF_TASKS if task in self.opened and task in {"care", "allergy", "attendance"}]
 
     def specs(self):
-        cards = "; ".join(f"{task}={shows}" for task, shows in STAFF_TASKS.items())
+        cards = "; ".join(f"{task}={STAFF_TASKS[task]}" for task in self.cards)
         return [documents_spec(DOC_TYPES),
                 {"name": "open_task", "description": "이 앱에 지금 쌓여 있는 선생님 업무를 카드로 보여 줘요. 원이 올린 자료의 내용은 나오지 않아요.",
-                 "args": {"task": f"카드 하나. {cards}"}}]
+                 "args": {"task": f"카드 하나. {cards}"}},
+                *(spec for offer in self.offers for spec in offer.specs())]
 
     def call(self, name, args):
+        for offer in self.offers:
+            if name in offer.tools:
+                return offer.call(name, args)
         if name == "open_task":
             _check_keys(args, ("task",))
-            if args["task"] not in list(STAFF_TASKS):
-                raise ValueError(f"task는 {'|'.join(STAFF_TASKS)} 중 하나예요")
+            if args["task"] not in list(self.cards):
+                raise ValueError(f"task는 {'|'.join(self.cards)} 중 하나예요")
             self.opened.add(args["task"])
             return []
         if name != "documents":
             raise ValueError("없는 도구예요")
         self.searched = True
-        return self.search(*_doc_args(args, DOC_TYPES))
+        return self._with_refs(self.search(*_doc_args(args, DOC_TYPES)))
 
 
 class RequestToolbox:

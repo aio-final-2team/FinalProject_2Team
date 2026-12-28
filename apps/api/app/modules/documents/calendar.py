@@ -5,7 +5,7 @@ from datetime import datetime
 from sqlalchemy import text
 
 from app.core import scope
-from app.core.calendar import carried, check_closed_day, confirmed_item, items, reminders
+from app.core.calendar import carried, check_closed_day, check_replaced, confirmed_item, event_changed, items, reminders
 from app.core.db import transaction
 from app.core.errors import ApiError
 from app.core.schedule import KST
@@ -71,7 +71,8 @@ def listing(user, start, end):
 
 
 def confirm(user, body):
-    """선생님·원장이 자료를 보고 일정을 확인해요. 같은 자료·날짜·이름이면 끝날·쉬는 날만 고쳐요."""
+    """선생님·원장이 자료를 보고 일정을 확인해요. 같은 자료·날짜·이름이면 끝날·쉬는 날만 고쳐요.
+    replaces가 있으면 새 일정을 넣고 옛 일정을 지우는 것까지 한 트랜잭션이라, 중간에 멈춰도 두 날짜로 남지 않아요."""
     from app.modules.documents.ingest import in_scope
 
     document = in_scope(user, body["document_id"])
@@ -80,12 +81,16 @@ def confirm(user, body):
     if document["classroom_ids"] and body["closed"]:
         # 쉬는 날은 원 전체가 쉬는 날이라 원 전체 자료로만 정해요. 반 자료로 정하면 다른 반 상담 후보·등원일까지 빠져요.
         raise ApiError(422, "VALIDATION_FAILED", "쉬는 날은 원 전체 자료로만 정할 수 있어요.", field="closed")
+    before, values = body.get("replaces"), {k: v for k, v in body.items() if k != "replaces"} | {"org": user.org_id, "user": user.id}
     with transaction() as connection:
-        was_closed = connection.scalar(text("""
-            SELECT closed FROM org_events WHERE org_id=:org AND document_id=:document_id AND date=:date AND title=:title
-            FOR UPDATE
-        """), body | {"org": user.org_id})
-        check_closed_day(user, body["closed"], bool(was_closed))
+        # 옛 일정을 먼저 잠가요. 같은 카드를 동시에 두 번 눌러도 뒤에 온 쪽은 앞이 끝난 모습을 봐요.
+        old = before and connection.execute(text(EVENTS + " AND e.id=:id FOR UPDATE OF e"),
+                                            {"org": user.org_id, "id": before["event_id"]}).mappings().one_or_none()
+        target = connection.execute(text(EVENTS + """ AND e.document_id=:document_id AND e.date=:date AND e.title=:title
+            FOR UPDATE OF e"""), values).mappings().one_or_none()
+        if before and (done := check_replaced(before, old, target, body)):
+            return confirmed_item(dict(done))
+        check_closed_day(user, body["closed"], bool(target and target["closed"]), bool(old and old["closed"]))
         event_id = connection.scalar(text("""
             INSERT INTO org_events(org_id,document_id,title,date,end_date,closed,confirmed_by)
             VALUES (:org,:document_id,:title,:date,:end_date,:closed,:user)
@@ -93,12 +98,14 @@ def confirm(user, body):
               SET end_date=EXCLUDED.end_date, closed=EXCLUDED.closed, confirmed_by=EXCLUDED.confirmed_by,
                   confirmed_at=now()
             RETURNING id
-        """), body | {"org": user.org_id, "user": user.id})
+        """), values)
+        if old and old["id"] != event_id:
+            connection.execute(text("DELETE FROM org_events WHERE id=:id AND org_id=:org"), {"id": old["id"], "org": user.org_id})
         row = connection.execute(text(EVENTS + " AND e.id=:id"), {"org": user.org_id, "id": event_id}).mappings().one()
         return confirmed_item(dict(row))
 
 
-def remove(user, event_id):
+def remove(user, event_id, before=None):
     from app.modules.documents.ingest import in_scope
 
     with transaction() as connection:
@@ -109,4 +116,11 @@ def remove(user, event_id):
     in_scope(user, event["document_id"])
     check_closed_day(user, event["closed"])
     with transaction() as connection:
+        if before:
+            now = connection.execute(text(EVENTS + " AND e.id=:id FOR UPDATE OF e"),
+                                     {"org": user.org_id, "id": event_id}).mappings().one_or_none()
+            if now is None:
+                scope._checked(user, None, False, "org_event", event_id)
+            if any(now[key] != value for key, value in before.items()):
+                raise event_changed(now)
         connection.execute(text("DELETE FROM org_events WHERE id=:id AND org_id=:org"), {"id": event_id, "org": user.org_id})

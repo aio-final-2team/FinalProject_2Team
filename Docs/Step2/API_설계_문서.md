@@ -7,7 +7,7 @@
 | 작업 | T13 API 설계 문서(FastAPI·Function Calling 도구 계약)·모의 API (#170) |
 | 작성 · 검토 | 태웅 · 인혜 |
 | 계약을 쓰는 쪽 | 화면 T12·T32(성주), 알림장 그래프 T32(프롬프트 검토 영민), 요청 처리 에이전트·자료·근거 검색 T29·T20·T33(영민) |
-| 판 | v0.22.38 · 2026-12-28 (판마다 바뀐 내용은 맨 끝 변경 이력 참고. 계약을 바꾸면 예시·모의 응답·시험도 함께 고친다) |
+| 판 | v0.22.39 · 2026-12-28 (판마다 바뀐 내용은 맨 끝 변경 이력 참고. 계약을 바꾸면 예시·모의 응답·시험도 함께 고친다) |
 | 2차 검토 링크 | `develop` 브랜치의 [API 설계 문서](https://github.com/aio-final-2team/FinalProject_2Team/blob/develop/Docs/Step2/API_설계_문서.md). 기존 API 상태(2장)는 develop `24258f2` 코드로 판정했고, 새 API 136은 알림장 사진 0033의 로컬 mock·DB 시험으로, 137은 로그인 유지 로컬 mock·DB 시험으로 확인했다. develop 커밋은 기존 상태 칸의 기준이고, 시연에 쓰는 커밋은 다음 줄에 따로 적는다 |
 | 시연 코드 기준 커밋 | 레포 [README](../../README.md#2차-검토-문서)의 '시연 코드 기준 커밋' 한 줄을 본다(11/24 밤 기준 develop `641591f`, 흐름 고치기 #338까지 팀 서버에 배포). 팀 서버를 다시 배포하면 README 그 한 줄만 고친다 |
 | 함께 보는 문서 | 아래 기준 판 표의 문서들, T04 흐름·권한 명세 |
@@ -115,6 +115,7 @@
 | 409 | `SLOT_TAKEN` | 같은 상담실이나 같은 담임에게 겹치는 시간이 이미 확정됐거나, 다른 보호자가 체크 중 | 서버 + DB 배제 제약 |
 | 409 | `SLOT_PAST` | 시작 시각이 현재 시각 이하인 후보를 체크하거나 확정함 | 서버 |
 | 409 | `SLOT_NOT_CHOSEN` | 학부모가 체크하지 않은 후보로 확정함 | 서버 |
+| 409 | `EVENT_CHANGED` | 화면이 본 뒤 원 일정이 바뀌었거나 없어짐(3.35). details.current에 지금 값(없어졌으면 null) | 서버 |
 | 409 | `NOTE_BATCH_BLOCKED` | 반에 아직 확인하지 않은 알림장이 있음(`details.blocked[]`) | 서버 |
 | 422 | `VALIDATION_FAILED` | 입력 형식·허용 값·길이가 맞지 않거나, 함께 와야 하는 칸끼리 어긋남(`details.fields[]`) | Pydantic |
 | 403 | `CONSENT_REQUIRED` | [제안] 현재 약관 판의 필수 동의를 마치지 않고 지정 쓰기 경로를 호출함(3.31) | 서버 |
@@ -1977,7 +1978,7 @@ GET `/api/v1/me`와 로그인 응답의 user.consents_complete도 같은 판·�
 | ① 호출 목적 | 수업·회의·당번 등 상담을 잡을 수 없는 시간을 관리한다(API 59~61). |
 | ② 요청 헤더 | Authorization 필수, X-Request-ID 권장. POST는 Content-Type: application/json. |
 | ③ 경로·쿼리 | GET `/api/v1/staff/busy-blocks?from=2030-01-07T09:00:00%2B09:00&to=2030-01-08T00:00:00%2B09:00`. from·to는 필수이며 시간대가 있는 시각, from < to다. 원장만 user_id(UUID)로 같은 기관 교직원을 조회할 수 있다. DELETE는 정수 id다. |
-| ④ 요청 본문 | POST `{"start_at":"2030-01-07T09:30:00+09:00","end_at":"2030-01-07T12:00:00+09:00","kind":"class"}`. 시간대 필수, start_at < end_at, kind는 class·meeting·duty·off·other만 허용한다. 다른 키는 받지 않는다. |
+| ④ 요청 본문 | POST `{"start_at":"2030-01-07T09:30:00+09:00","end_at":"2030-01-07T12:00:00+09:00","kind":"class"}`. 시간대 필수, start_at < end_at, kind는 class·meeting·duty·off·other만 허용한다. 선택 칸 `once`(기본 false)를 true로 보내면 본인의 같은 시간·같은 종류가 이미 있을 때 새로 만들지 않고 그 줄을 201로 돌려준다(확인 카드를 두 번 눌러도 한 번, 3.37). 다른 키는 받지 않는다. |
 | ⑤ 검증·권한 | 교사·원장만 호출한다(보호자는 403). POST·DELETE는 본인 일정만 관리하며 원장도 남의 일정은 지우지 못한다. 다른 교직원 조회·삭제, 다른 기관·없는 대상은 404 NOT_FOUND로 거부하고 호출자 기관의 permission_denied 이력을 남긴다. |
 | ⑥ 정상 응답 | GET 200 `{items:[{id,user_id,start_at,end_at,kind}]}`, 시작 시각·id 오름차순. POST 201 `{id,user_id,start_at,end_at,kind}`. DELETE 204, 본문 없음. |
 | ⑦ 오류 응답 | 401 UNAUTHENTICATED, 403 FORBIDDEN_ROLE, 404 NOT_FOUND, 형식·순서 오류 422 VALIDATION_FAILED, 확정 상담과 겹치는 등록은 409 SLOT_TAKEN. |
@@ -1992,7 +1993,7 @@ GET `/api/v1/me`와 로그인 응답의 user.consents_complete도 같은 판·�
 | ① 호출 목적 | 담임이 관찰을 짧게 쌓고, 알림장 초안(API 22)에 아이별 메모로 쓴다(API 56~58). |
 | ② 요청 헤더 | Authorization 필수, X-Request-ID 권장. POST는 Content-Type: application/json. |
 | ③ 경로·쿼리 | GET `/api/v1/classrooms/{classroom_id}/records?date=2026-11-26`. 반은 UUID, date는 필수 YYYY-MM-DD다. POST도 같은 반 경로, DELETE `/api/v1/records/{record_id}`는 기록 UUID다. |
-| ④ 요청 본문 | POST `{"child_id":"00000000-0000-4000-8000-000000000501","body":"블록을 나누어 쌓았어요.","note_date":"2026-11-26"}`. body는 1~500자, note_date 생략 시 KST 오늘이다. 다른 키는 받지 않는다. |
+| ④ 요청 본문 | POST `{"child_id":"00000000-0000-4000-8000-000000000501","body":"블록을 나누어 쌓았어요.","note_date":"2026-11-26"}`. body는 1~500자, note_date 생략 시 KST 오늘이다. 선택 칸 `once`(기본 false)를 true로 보내면 같은 선생님이 같은 날 같은 아이에게 남긴 같은 글이 이미 있을 때 새로 만들지 않고 그 기록을 201로 돌려준다(3.37). 다른 키는 받지 않는다. |
 | ⑤ 검증·권한 | 읽기·등록은 현재 그 반 담임, 같은 기관 원장은 읽기만 한다. 삭제는 같은 기관 작성 교사 또는 현재 그 반 담임만 한다. 보호자는 403, 원장의 쓰기도 403이다. 다른 기관·반·아이, 없는 대상은 404로 거부하고 permission_denied를 남긴다. 아이는 지정 반에 속해야 한다. |
 | ⑥ 정상 응답 | GET 200 `{items:[{id,classroom_id,child_id,note_date,body,author_id,created_at}]}`, child_id·created_at·id 오름차순이다. POST 201은 같은 기록 객체, DELETE 204는 본문이 없다. |
 | ⑦ 오류 응답 | 401 UNAUTHENTICATED, 403 FORBIDDEN_ROLE, 404 NOT_FOUND, UUID·날짜·글 길이·허용되지 않은 본문 키는 422 VALIDATION_FAILED. |
@@ -2031,12 +2032,12 @@ GET `/api/v1/me`와 로그인 응답의 user.consents_complete도 같은 판·�
 | --- | --- |
 | ① 호출 목적 | GET: 조회 기간과 하루라도 겹치는 원 일정과 원 쉬는 날을 읽는다(API 63). POST: 자료를 보고 일정을 확인한다(API 153). DELETE: 확인을 취소한다(API 154). |
 | ② 요청 헤더 | Authorization 필수, X-Request-ID 권장. |
-| ③ 경로·쿼리 | GET은 from·to 둘 다 필수(YYYY-MM-DD). DELETE는 경로 event_id(UUID). |
-| ④ 요청 본문 | POST `{document_id, title(1~100자), date, end_date(없으면 null), closed(기본 false)}`. closed=true는 휴원·방학처럼 원이 쉬는 날이다. |
+| ③ 경로·쿼리 | GET은 from·to 둘 다 필수(YYYY-MM-DD). DELETE는 경로 event_id(UUID)와 선택 쿼리 if_date·if_end_date(date)·if_closed(boolean, 기본 false). if_date를 보내면 세 값이 지금 일정과 같을 때만 지운다. |
+| ④ 요청 본문 | POST `{document_id, title(1~100자), date, end_date(없으면 null), closed(기본 false)}`. closed=true는 휴원·방학처럼 원이 쉬는 날이다. 선택 칸 `replaces: {event_id, date, end_date, closed}`는 화면이 보여 준 바꾸기 전 일정이다. 보내면 그 일정을 새 값으로 옮긴다. |
 | ⑤ 검증·권한 | 자기 기관만. 원장은 기관 전체, 담임은 현재 담당 반, 학부모는 현재 연결된 아이의 반 자료(대상 반이 없는 자료는 모두)를 본다. 학부모에게 staff 자료는 제외한다. 목록에서 범위 밖은 조용히 뺀다. POST·DELETE는 담임·원장만(학부모 403 FORBIDDEN_ROLE)이고, 그 자료를 볼 수 없으면 404 NOT_FOUND다. 원이 쉬는 날(closed=true)은 모든 반의 상담 후보·다음 등원일·통학버스를 바꿔서 원장만 정하고 취소한다(12/28). 담임이 쉬는 날을 새로 확인하거나, 보통 일정을 쉬는 날로 바꾸거나, 쉬는 날을 보통 일정으로 바꾸거나 지우면 403 FORBIDDEN_ROLE이다. 보통 일정은 담임도 확인·취소한다. |
 | ⑥ 정상 응답 | GET 200 `{items:[…], closed_days:[date]}`. POST 201 items[] 한 항목. DELETE 204. |
-| ⑦ 오류 응답 | 401 UNAUTHENTICATED. 학부모의 POST·DELETE, 담임의 쉬는 날 확인·바꾸기·취소는 403 FORBIDDEN_ROLE. 날짜 생략·잘못된 날짜·from>to·end_date<date·쉬는 날(closed=true)이 시작·끝 포함 60일 넘음·빈 이름·사용 중이 아닌 자료는 422 VALIDATION_FAILED. 범위 밖 자료·없는 일정은 404 NOT_FOUND. |
-| ⑧ 실행 규칙 | 학부모에겐 확인한 일정만 준다. 교직원에겐 그 위에 status=active·ingest_status=succeeded인 schedule·notice에서 extract_facts로 찾은 후보(confirmed=false)를 더한다. 확인한 일정과 같은 날·같은 이름 후보, 날짜가 엇갈리던 같은 이름 후보는 뺀다(사람이 정했으므로). 같은 자료·날짜·이름으로 다시 POST하면 끝날·쉬는 날만 고친다. 자료를 새 판으로 바꾸면 새 판에 같은 날짜(끝날 포함)·이름 줄이 있는 확인한 일정만 새 판으로 옮기고, 나머지는 목록과 쉬는 날에서 빠져 다시 확인한다(반 자료로 바뀌면 쉬는 날은 옮기지 않는다). AI·임베딩은 부르지 않는다. |
+| ⑦ 오류 응답 | 401 UNAUTHENTICATED. 학부모의 POST·DELETE, 담임의 쉬는 날 확인·바꾸기·취소는 403 FORBIDDEN_ROLE. 날짜 생략·잘못된 날짜·from>to·end_date<date·쉬는 날(closed=true)이 시작·끝 포함 60일 넘음·빈 이름·사용 중이 아닌 자료는 422 VALIDATION_FAILED. 범위 밖 자료·없는 일정은 404 NOT_FOUND. replaces나 if_date로 보낸 값이 지금과 다르면 바꾸지 않고 409 EVENT_CHANGED와 `details.current: {title,date,end_date,closed}`(없어졌거나 다른 자료의 일정이면 null). |
+| ⑧ 실행 규칙 | 학부모에겐 확인한 일정만 준다. 교직원에겐 그 위에 status=active·ingest_status=succeeded인 schedule·notice에서 extract_facts로 찾은 후보(confirmed=false)를 더한다. 확인한 일정과 같은 날·같은 이름 후보, 날짜가 엇갈리던 같은 이름 후보는 뺀다(사람이 정했으므로). 같은 자료·날짜·이름으로 다시 POST하면 끝날·쉬는 날만 고친다. replaces가 있으면 한 트랜잭션에서 옛 일정을 잠그고 보낸 값과 견준 뒤 새 일정을 넣고 옛 일정을 지운다. 그래서 한 행사가 두 날짜로 남지 않는다. 같은 자료·같은 이름의 일정만 옮기고, 같은 요청을 다시 보내면 이미 옮긴 일정을 201로 돌려준다. 자료를 새 판으로 바꾸면 새 판에 같은 날짜(끝날 포함)·이름 줄이 있는 확인한 일정만 새 판으로 옮기고, 나머지는 목록과 쉬는 날에서 빠져 다시 확인한다(반 자료로 바뀌면 쉬는 날은 옮기지 않는다). AI·임베딩은 부르지 않는다. |
 
 | 방향 | 칸 | 형식·의미 |
 | --- | --- | --- |
@@ -2088,9 +2089,9 @@ GET `/api/v1/me`와 로그인 응답의 user.consents_complete도 같은 판·�
 | ③ 경로·쿼리 | 경로 변수·쿼리 없음. 기관·반은 현재 로그인과 담당 관계로 판별한다. |
 | ④ 요청 본문 | `{"question":"준비물은 무엇인가요?"}`. 기존 요청 본문처럼 최대 2,000자이며 앞뒤 공백을 뺀 뒤 빈 질문과 추가 키는 거부한다. |
 | ⑤ 검증·권한 | 담임·원장만. 담임은 같은 기관의 원 전체 자료와 현재 담당 반 자료, 원장은 같은 기관 전체 자료. 범위 밖 자료는 검색에서 제외한다. |
-| ⑥ 정상 응답 | 200 `{answer,evidence:[{document_id,title,location,effective_date}],conflict}`. 검증된 인용만 출처로 돌려준다. 오늘 일정·남은 업무·알림장·상담 카드를 묻는 글이면 answer는 `위의 '남은 업무' 버튼에서 바로 볼 수 있어요.`처럼 정해진 문장이고 evidence는 비어 있다. 화면은 이 문장이면 글 대신 그 카드를 보여 준다. 투약·귀가를 묻는 글이면 AI에는 내용을 보내지 않고 코드가 아직 안 끝난 요청의 아이·시간·글·상태를 answer에 적는다. 다른 카드도 함께 묻는 글이면 카드 문장 앞줄에 건수만 붙인다. |
+| ⑥ 정상 응답 | 200 `{answer,evidence:[{document_id,title,location,effective_date}],conflict}`. 검증된 인용만 출처로 돌려준다. 오늘 일정·남은 업무·알림장·상담 카드를 묻는 글이면 answer는 `위의 '남은 업무' 버튼에서 바로 볼 수 있어요.`처럼 정해진 문장이고 evidence는 비어 있다. 화면은 이 문장이면 글 대신 그 카드를 보여 준다. 투약·귀가를 묻는 글이면 AI에는 내용을 보내지 않고 코드가 아직 안 끝난 요청의 아이·시간·글·상태를 answer에 적는다. 다른 카드도 함께 묻는 글이면 카드 문장 앞줄에 건수만 붙인다. 바꾸거나 남겨 달라고 시키는 글이면 `actions`에 확인 카드(최대 3장)를 담고 answer에는 확인을 부탁하는 문장을 쓴다. 날짜·시각·아이·대상이 빠졌거나 하나로 정해지지 않으면 카드 없이 answer로 그것만 묻는다. |
 | ⑦ 오류 응답 | 401 UNAUTHENTICATED, 학부모 403 FORBIDDEN_ROLE, 현재 판 필수 동의 전 403 CONSENT_REQUIRED(모델을 부르지 않음, 3.31), 질문 형식 오류 422 VALIDATION_FAILED, 모델 호출 실패 503 UPSTREAM_UNAVAILABLE. 공통 오류 형식(1.4) 유지. |
-| ⑧ 실행 규칙 | 기존 search_documents와 문의 답변 흐름(인용 확인·검사·재작성)을 재사용한다. notice·schedule·menu·policy의 active·적재 성공·기간 미종료 자료만 검색하며 시행 전 안내도 포함한다. 요청·카드·알림을 만들지 않고 events에 tool_called·agent_name=document·호출자·trace_id·근거 수만 남긴다. 모델 실패도 tool_failed·code=UPSTREAM_UNAVAILABLE 이력을 남긴다. 질문·답변 원문과 예외 원문은 이력에 저장하지 않는다. |
+| ⑧ 실행 규칙 | 기존 search_documents와 문의 답변 흐름(인용 확인·검사·재작성)을 재사용한다. notice·schedule·menu·policy의 active·적재 성공·기간 미종료 자료만 검색하며 시행 전 안내도 포함한다. 시키는 글이어도 이 API는 아무것도 바꾸지 않는다. 사람이 카드를 누르면 화면이 그 사람 권한으로 steps의 기존 API를 부른다. AI는 대상(목록의 ref)과 값만 고르고 실제 ID·지금 값·문장은 코드가 채운다. 원장에게는 받은함·알림장·상담 카드를 고르지 않는다. 요청·카드·알림을 만들지 않고 events에 tool_called·agent_name=document·호출자·trace_id·근거 수만 남긴다. 모델 실패도 tool_failed·code=UPSTREAM_UNAVAILABLE 이력을 남긴다. 질문·답변 원문과 예외 원문은 이력에 저장하지 않는다. |
 
 | 필드 | 위치 | 타입 | 필수·빈값 | 설명 |
 | --- | --- | --- | --- | --- |
@@ -2098,6 +2099,11 @@ GET `/api/v1/me`와 로그인 응답의 user.consents_complete도 같은 판·�
 | answer | 응답 | string | 200에서 항상 | 검증된 답변. 근거 없음·인용 검증 실패는 `자료에서 못 찾았어요`. 자료를 찾아 답을 썼는데 검사 AI만 못 넘었으면 답 끝에 `(검사 AI가 확인을 마치지 못한 답이에요. 아래 자료와 같이 봐 주세요.)` 한 줄을 붙여 근거와 함께 준다 |
 | evidence | 응답 | object[] | 항상, 빈 배열 가능 | 답변에서 인용 검증을 통과한 자료 조각 순서 |
 | conflict | 응답 | boolean | 항상 | 평소 false, 답변 흐름이 자료 충돌을 판별하면 true |
+| actions | 응답 | object[] | 항상, 빈 배열 가능 | 시킨 일의 확인 카드. 묻기만 했으면 빈 배열 |
+| actions[].kind | 응답 | string | 항상 | event_move(일정 날짜 바꾸기)·event_add(일정 더하기)·event_closed(쉬는 날 정하기·없애기, 원장만)·record_add(관찰 기록, 담임만)·busy_add(내 바쁜 시간) |
+| actions[].title·note | 응답 | string·string 또는 null | 항상 | 카드 제목 한 줄, 덧붙이는 안내 한 줄 |
+| actions[].before·after | 응답 | object[] 또는 null·object[] | after는 항상 | 바꾸기 전·후 값 `{key,label,text,value}`. text는 화면에 보일 글, value는 견줄 값. 새로 넣는 일이면 before는 null |
+| actions[].steps | 응답 | object[] | 항상 1개 이상 | 누르면 차례로 부를 기존 API `{method: POST 또는 DELETE, path, body 또는 null}`. 다시 불러도 한 번만 바뀐다(3.32·3.33·3.35) |
 | evidence[].document_id·title·location | 응답 | UUID·string·string | 항상 | 문서 ID·제목·원문 위치. 위치가 없으면 본문 |
 | evidence[].effective_date | 응답 | date 또는 null | 항상, null 가능 | 문서 effective_from |
 
@@ -2108,7 +2114,13 @@ GET `/api/v1/me`와 로그인 응답의 user.consents_complete도 같은 판·�
 모델에 보내는 질문·자료 제목·위치·본문·검사 입력은 기존 mask_sensitive를 통과한다. 지시문이 섞인 조각은 기존 guardrails로 제외한다. 근거가 없으면 모델을 호출하지 않는다. mock·DB 계약은 같으며 시험에는 가짜 작성·검사 모델을 주입한다. 새 표·마이그레이션은 없다.
 
 ```json
-{"answer":"준비물은 수건이에요.","evidence":[{"document_id":"00000000-0000-4000-8000-000000000066","title":"가상 준비 안내","location":"1쪽 준비물","effective_date":"2026-12-01"}],"conflict":false}
+{"answer":"준비물은 수건이에요.","evidence":[{"document_id":"00000000-0000-4000-8000-000000000066","title":"가상 준비 안내","location":"1쪽 준비물","effective_date":"2026-12-01"}],"conflict":false,"actions":[]}
+```
+
+시키는 글의 예: `{"question":"소방훈련이 17일로 바뀌었어요"}`
+
+```json
+{"answer":"아래 내용이 맞으면 ‘이대로 하기’를 눌러 주세요.","evidence":[],"conflict":false,"actions":[{"kind":"event_move","title":"소방 훈련 날짜 바꾸기","before":[{"key":"date","label":"날짜","text":"12월 4일 (금)","value":"2026-12-04~2026-12-04"}],"after":[{"key":"date","label":"날짜","text":"12월 17일 (목)","value":"2026-12-17~2026-12-17"}],"steps":[{"method":"POST","path":"/api/v1/calendar/events","body":{"document_id":"00000000-0000-4000-8000-000000000b02","title":"소방 훈련","date":"2026-12-17","end_date":null,"closed":false,"replaces":{"event_id":"00000000-0000-4000-8000-000000000e01","date":"2026-12-04","end_date":null,"closed":false}}}],"note":"‘12월 가정통신문’에 있는 일정이에요."}]}
 ```
 
 ### 3.38 [제안] 재배정할 선생님 목록 — `GET /api/v1/staff/teachers`
@@ -3793,3 +3805,4 @@ MVP 설정값은 서버 설정(`.env`)으로 관리한다. `.env.example`에는 
 | v0.22.36 | 2026-12-28 | 3.55 통학버스: 선생님이 원 일정에서 확인한 쉬는 날(휴원·방학)에는 시간표 운행이 저절로 뜨지 않고, 운행 전 보호자 화면의 다음 운행도 그날을 건너뛰어요. 지금까지는 `HOLIDAYS`와 요일만 봤어요 | 태웅 |
 | v0.22.37 | 2026-12-28 | 3.23 자료 상세를 학부모가 열면(원 일정 출처) 칸 모양은 같고 `conflicts`는 [], `error`는 null이에요. 충돌 목록에 교직원 전용 자료의 제목·값·위치가 들어 있을 수 있어서예요. ⑤에 학부모 범위를 적었어요 | 태웅 |
 | v0.22.38 | 2026-12-28 | 3.35 원 쉬는 날(closed=true)은 원장만 정하고 취소해요. 담임이 쉬는 날을 새로 확인하거나 보통 일정과 서로 바꾸거나 지우면 403 FORBIDDEN_ROLE이에요. 보통 일정은 그대로 담임도 확인·취소해요 | 태웅 |
+| v0.22.39 | 2026-12-28 | 3.37 교직원 AI에게 묻기 응답에 `actions`(말로 시킨 일의 확인 카드 다섯 종류)를 더해요. 카드가 부르는 기존 API에 선택 칸만 더해요: 3.35 POST `replaces`·DELETE `if_date`·`if_end_date`·`if_closed`와 409 `EVENT_CHANGED`, 3.32·3.33 POST `once`. 칸을 안 보내면 지금과 같아요. 새 표·마이그레이션은 없어요 | 태웅 |

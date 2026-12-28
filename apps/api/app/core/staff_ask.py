@@ -8,7 +8,9 @@ from agents.guardrails.sensitive import mask_sensitive
 from agents.llm import ModelError
 from app.core.errors import ApiError
 from app.core.schedule import KST
-from app.modules.documents.tools import StaffToolbox
+from app.modules.consultations.schedule_offers import ScheduleOffers
+from app.modules.daily_records.offers import RecordOffers
+from app.modules.documents.tools import STAFF_TASKS, StaffToolbox
 
 
 class MaskedModel:
@@ -113,7 +115,30 @@ def record_answer(tasks, requests, allergies, named):
     return "\n\n".join(answers)
 
 
-def respond(question, search, sources, writer=None, checker=None, names=(), care=lambda: [], allergies=lambda: None, named=None):
+# 원장 화면에는 반 화면으로 이어지는 받은함·알림장·상담 버튼이 없어서 그 카드를 고르지 않아요.
+DIRECTOR_TASKS = ("today", "care", "allergy", "attendance")
+MAX_ACTIONS = 3
+READY = "아래 내용이 맞으면 ‘이대로 하기’를 눌러 주세요."
+TOO_MANY = f"한 번에 {MAX_ACTIONS}개까지만 보여요. 나머지는 따로 말씀해 주세요."
+
+
+def staff_offers(user, question, today, events, sources, class_docs=(), kids=(), other=False):
+    """일정 담당과 알림장 담당의 제안 도구를 모아요. 두 백엔드가 같이 써요."""
+    return (ScheduleOffers(today, user.role, events, sources, class_docs),
+            RecordOffers(today, user.role, question, kids, other))
+
+
+def offered(toolbox, record_text="", selected=()):
+    """확인 카드와 빠진 값을 묻는 말이에요. 문장은 코드가 쓰고, 바꾸는 일은 사람이 눌러야 해요."""
+    actions = toolbox.actions
+    parts = [READY if actions else "", *toolbox.asks, TOO_MANY if len(actions) > MAX_ACTIONS else "",
+             record_text, task_answer(selected) if selected else ""]
+    return {"answer": "\n\n".join(part for part in parts if part), "evidence": [], "conflict": False,
+            "actions": actions[:MAX_ACTIONS]}
+
+
+def respond(question, search, sources, writer=None, checker=None, names=(), care=lambda: [], allergies=lambda: None, named=None,
+            offers=(), role="teacher"):
     def safe_search(kind, query):
         return [{k: mask_sensitive(v) if isinstance(v, str) else v for k, v in chunk.items()}
                 for chunk in search(kind, query)]
@@ -122,7 +147,7 @@ def respond(question, search, sources, writer=None, checker=None, names=(), care
         about = About(names)
         writer = MaskedModel(Door("답 쓰기", about, model=writer))
         checker = MaskedModel(Door("답 검사", about, model=checker))
-        toolbox = StaffToolbox(safe_search)
+        toolbox = StaffToolbox(safe_search, offers, DIRECTOR_TASKS if role == "director" else tuple(STAFF_TASKS))
         draft = graph.draft_answer(mask_sensitive(question), safe_search, writer=writer,
                                   checker=checker, gather_model=Door("자료 찾기", about),
                                   gather_tools=toolbox, memories=STAFF_RULES, who={"role": "교직원"}, explain_conflict=True,
@@ -134,6 +159,9 @@ def respond(question, search, sources, writer=None, checker=None, names=(), care
     records = toolbox.records
     tasks = draft.get("tasks", ())
     requests = care() if "care" in records else []
+    if toolbox.actions or toolbox.asks:
+        return offered(toolbox, record_answer(records, requests, allergies, named) if records else "",
+                       [task for task in TASK_LABELS if task in toolbox.opened])
     selected_cards = [task for task in tasks if task not in {"care", "allergy", "attendance"}]
     if records and "care" in records and selected_cards:
         front = record_answer([task for task in records if task != "care"], requests, allergies, named)

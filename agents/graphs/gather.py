@@ -32,7 +32,7 @@ def _title(chunk):
 
 def _items(chunks):
     """요약에 실을 조각: 제목과 앞부분. 주입 의심 조각은 결과에서도 빠지니 요약에도 싣지 않는다."""
-    return [{"title": mask_sensitive(_title(chunk)) if chunk.get("source") in PERSONAL else _title(chunk),
+    return [{**({"ref": chunk["ref"]} if chunk.get("ref") else {}), "title": mask_sensitive(_title(chunk)) if chunk.get("source") in PERSONAL else _title(chunk),
              "head": (mask_sensitive(" ".join(chunk["content"].split()))
                       if chunk.get("source") in PERSONAL else " ".join(chunk["content"].split()))[:HEAD]}
             for chunk in chunks if not suspicious_chunk(chunk["content"])]
@@ -112,7 +112,10 @@ def gather(question, toolbox, model=None, *, today=None, trace=None, who=None, e
                 trace.append("gather:failed")
                 return gathered(toolbox, "reply", round_no, called, summary)
             trace.append(f"gather:{name}")
-            results.append(chunks)
+            if isinstance(chunks, dict):  # 바꿀 대상을 고르는 목록이에요. AI에게만 보여 주고 답의 근거로는 쓰지 않아요
+                summary.append({"tool": name, "args": args, "count": len(chunks["listing"]), "items": chunks["listing"]})
+                continue
+            results.append([{key: value for key, value in chunk.items() if key != "ref"} for chunk in chunks])  # ref는 찾는 AI만 써요
             if name == "care":  # 요청 글과 처리 상태는 있는지조차 AI에게 알리지 않는다
                 summary.append({"tool": name, "args": args, "handled": HANDLED})
                 continue
