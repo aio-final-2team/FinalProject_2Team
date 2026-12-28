@@ -133,8 +133,7 @@ function InstaPost({ row }: { row: Row }) {
   const del = useDeletePost();
   /* 글 메뉴를 연 채 폰 뒤로 가기는 메뉴만 닫는다(#732 4번, 12/24 QA) */
   useSheetBack(menu, () => { setMenu(false); setAsk(false); });
-  /* 인스타처럼 첫 사진 비율로 칸 높이를 정한다(세로 4:5 ~ 가로 1.91:1 사이). 사진은 잘리지 않고 남는 곳만 바탕 */
-  const [ratio, setRatio] = useState(1);
+  /* 사진을 내려받기 전에도 카드 높이를 고정해 아래 글이 밀리지 않게 한다. 원본은 contain으로 모두 보여 준다. */
   const text = noMd(row.body).trim();
   const long = text.length > 70 || text.includes("\n");
   const onScroll = (e: UIEvent<HTMLDivElement>) => { const el = e.currentTarget; setI(Math.round(el.scrollLeft / el.clientWidth)); };
@@ -169,7 +168,7 @@ function InstaPost({ row }: { row: Row }) {
         <>
           <div className="ipost-wrap">
             <div className="ipost-ph" ref={strip} onScroll={onScroll} aria-label={`사진 ${row.photos.length}장`}>
-              {row.photos.map((p, k) => <button key={p.id} type="button" className="ipost-slot" style={{ aspectRatio: String(ratio) }} onClick={() => setView(k)} aria-label={`사진 ${k + 1} 크게 보기`}><AuthPhoto photo={p} alt={`올린 사진 ${k + 1}`} className="ipost-img" fit="contain" onSize={k === 0 ? (w, h) => setRatio(Math.min(1.91, Math.max(0.8, w / h))) : undefined} /></button>)}
+              {row.photos.map((p, k) => <button key={p.id} type="button" className="ipost-slot" onClick={() => setView(k)} aria-label={`사진 ${k + 1} 크게 보기`}><AuthPhoto photo={p} alt={`올린 사진 ${k + 1}`} className="ipost-img" fit="contain" /></button>)}
             </div>
             {i > 0 && <button type="button" className="ipost-nav l" aria-label="이전 사진" onClick={() => go(i - 1)}>{Ic.prev}</button>}
             {i < row.photos.length - 1 && <button type="button" className="ipost-nav r" aria-label="다음 사진" onClick={() => go(i + 1)}>{Ic.next}</button>}
