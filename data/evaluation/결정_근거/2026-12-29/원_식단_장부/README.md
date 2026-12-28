@@ -27,7 +27,7 @@ python /probe/probe.py --old /probe/old --new-ref 1371d812e --out /probe/result.
 python /probe/probe.py --old /probe/old --new-ref 1371d812e --out /probe/recheck.json --ids new-m02 new-a01 --rounds 10
 ```
 
-[합격선](PASS.md)과 문항별 정답(cases.json)을 함께 봐요. 표의 줄 수·글자 수·분할 수와 소요 시간은 관찰값의 stats, 큰 손해와 정답은 metrics, 문항 묶음별 합계는 summary에 있어요. 응답 없음·잘못된 형식·HTTP 400·시간 초과는 재확인 실패로 따로 세요. 호출 실패가 한 건이라도 있으면 결과에서 eligible이 false이고 합격 판정에 쓸 수 없어요. 함수 비교와 배포 뒤 실제 화면 확인을 따로 기록해요.
+[합격선](PASS.md)과 문항별 정답(cases.json)을 함께 봐요. 문항 파일은 재기 전에 고정했고 `FREEZE.sha256`으로 그대로인지 확인할 수 있어요. 합격선 문서는 기준을 그대로 두고 문장만 읽기 쉽게 다듬었어요. 표의 줄 수·글자 수·분할 수와 소요 시간은 관찰값의 stats, 큰 손해와 정답은 metrics, 문항 묶음별 합계는 summary에 있어요. 응답 없음·잘못된 형식·HTTP 400·시간 초과는 재확인 실패로 따로 세요. 호출 실패가 한 건이라도 있으면 결과에서 eligible이 false이고 합격 판정에 쓸 수 없어요. 함수 비교와 배포 뒤 실제 화면 확인을 따로 기록해요.
 
 ## 지시처럼 적힌 문단이 낀 자료
 
