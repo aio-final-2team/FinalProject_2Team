@@ -66,7 +66,7 @@ function navDir(from: string, to: string) {
 
 /* 뒤로 가기에 적힌 이름과 실제로 가는 곳을 맞춘다(12/24 #740): 목록 화면에서 안쪽 화면을 열면 그 목록을 기억해 두고, 뒤로는 거기로 간다.
    새로고침했거나 목록을 거치지 않고 열었으면 화면마다 정해 둔 곳으로 간다 */
-const LISTS: Record<string, string> = { "/parent/home": "홈", "/parent/feed": "피드", "/parent/requests": "요청", "/parent/all": "전체", "/parent/notifications": "알림", "/parent/consultations": "상담", "/parent/all/care-history": "투약·귀가 기록" };
+const LISTS: Record<string, string> = { "/parent/home": "홈", "/parent/feed": "피드", "/parent/requests": "요청", "/parent/all": "전체", "/parent/notifications": "알림", "/parent/consultations": "상담", "/parent/all/care-history": "하원·투약 기록" };
 const cameFrom = new Map<string, { to: string; label: string }>();
 let last = { path: "", full: "" };
 function remember(path: string, full: string) {

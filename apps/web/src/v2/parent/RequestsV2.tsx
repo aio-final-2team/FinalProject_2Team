@@ -55,7 +55,7 @@ export function RequestsV2() {
   const booked = consults.coming.filter((r) => items.includes(r));
   const isBooked = (r: RequestSummary) => booked.includes(r);
   const line = (r: RequestSummary) => {
-    const p = { r, to: href(r), sel: sel === r.id, onPick: (e: React.MouseEvent) => pick(e, r) };
+    const p = { r, tab: true, to: href(r), sel: sel === r.id, onPick: (e: React.MouseEvent) => pick(e, r) };
     return r.type === "consultation" ? <ConsultLine key={r.id} {...p} showWhen start={consults.start(r.id)} over={consults.isOver(r.id)} /> : <ReqLine key={r.id} {...p} />;
   };
   const wait = items.filter((r) => statusKind(r) === "wait" && !answered(r) && !isBooked(r) && !consults.isOver(r.id));
@@ -92,7 +92,7 @@ export function RequestsV2() {
               <section className="grp" aria-labelledby="rq-fresh">
                 <h2 className="sec" id="rq-fresh">답이 왔어요 <span className="n">{fresh.length}</span></h2>
                 <div className="card rlist fresh">
-                  {(more.fresh ? fresh : fresh.slice(0, MINE_N)).map((r) => <ReqLine key={r.id} r={r} to={href(r)} sel={sel === r.id} onPick={(e) => pick(e, r)} />)}
+                  {(more.fresh ? fresh : fresh.slice(0, MINE_N)).map((r) => <ReqLine key={r.id} tab r={r} to={href(r)} sel={sel === r.id} onPick={(e) => pick(e, r)} />)}
                   {!more.fresh && fresh.length > MINE_N && <button type="button" className="rmore" onClick={() => open("fresh")}>{fresh.length - MINE_N}건 더 보기</button>}
                 </div>
               </section>
@@ -217,7 +217,7 @@ export function RequestDetailV2() {
   const r = rd?.request;
   useReadAnswer(r);
   const care = !!r && CARE.has(r.type);
-  const back = from.to ? from : care ? (fromCareHistory ? { to: "/parent/all/care-history", label: "투약·귀가 기록" } : { to: "/parent/home", label: "홈" }) : { to: "/parent/requests", label: "요청" };
+  const back = from.to ? from : care ? (fromCareHistory ? { to: "/parent/all/care-history", label: "하원·투약 기록" } : { to: "/parent/home", label: "홈" }) : { to: "/parent/requests", label: "요청" };
   const booked = r?.type === "consultation" && !!rd?.consultation?.booking;
   return (
     <div className="teamfit thread detail">

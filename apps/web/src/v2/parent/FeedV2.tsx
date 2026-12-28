@@ -9,6 +9,7 @@ import { useAlbum, useDeletePost, usePosts, type Photo, type Post } from "@/api/
 import { useSession } from "@/app/session";
 import { AuthPhoto } from "@/components/AuthPhoto";
 import { useSheetBack } from "@/components/useSheetBack";
+import { useToast } from "@/components/Toast";
 import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
 import { nameI, noMd } from "@/domain/notes";
 import { ClassCommunity } from "@/features/feed/ClassCommunity";
@@ -81,14 +82,15 @@ export default function FeedV2() {
           {(tab === "class" || tab === "org") && (
             <button type="button" className="iconbtn" aria-label={tab === "class" ? `${room}에 글쓰기` : "원 소식에 글쓰기"} onClick={() => setCompose(true)} disabled={tab === "class" ? !classLane : !orgLane}>{Pen}</button>
           )}
-          <Link className="iconbtn" to="/parent/child" aria-label={`${name} 앨범${today ? `, 오늘 새 사진 ${today}장` : ""}`}>{Ic.feed}{today > 0 && <span className="dot" />}</Link>
+          <Link className="iconbtn" to="/parent/child" aria-label={`${name} 사진${today ? `, 오늘 새 사진 ${today}장` : ""}`}>{Ic.feed}{today > 0 && <span className="dot" />}</Link>
         </div>
       </header>
       <main className="body">
         {/* 우리 반 소식·모임은 고른 아이의 반 것이다. 형제가 같은 반이면 바꿔도 같아서 두지 않는다 */}
         {(tab === "class" || tab === "meetup") && new Set(kids.map((k) => k.classroom_id)).size > 1 && <KidPick />}
-        <div className="chips" role="tablist" aria-label="소식 고르기">
-          {FEED_TABS.map((t) => <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} className={`chip${tab === t.key ? " on" : ""}`} onClick={() => setParams({ tab: t.key }, { replace: true })}>{t.label}</button>)}
+        {/* 위의 아이 버튼과 헷갈리지 않게 이 줄은 밑줄만(12/25). 요청 탭의 종류 줄과 같은 모양 */}
+        <div className="under" role="tablist" aria-label="소식 고르기">
+          {FEED_TABS.map((t) => <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} className={tab === t.key ? "on" : ""} onClick={() => setParams({ tab: t.key }, { replace: true })}>{t.label}</button>)}
         </div>
 
         {tab === "meetup" ? (
@@ -150,6 +152,7 @@ function InstaPost({ row, fresh }: { row: Row; fresh?: boolean }) {
   const [ask, setAsk] = useState(false);
   const [delErr, setDelErr] = useState(false);
   const del = useDeletePost();
+  const toast = useToast();
   /* 글 메뉴를 연 채 폰 뒤로 가기는 메뉴만 닫는다(#732 4번, 12/24 QA) */
   useSheetBack(menu, () => { setMenu(false); setAsk(false); });
   /* 인스타처럼 첫 사진 비율로 칸 높이를 정한다(세로 4:5 ~ 가로 1.91:1 사이). 사진은 잘리지 않고 남는 곳만 바탕 */
@@ -177,9 +180,9 @@ function InstaPost({ row, fresh }: { row: Row; fresh?: boolean }) {
               <p>이 글을 지울까요? 다른 보호자 화면에서도 사라져요.</p>
               <div className="row2">
                 <button type="button" className="btn ghost" onClick={() => { setAsk(false); setMenu(false); }}>취소</button>
-                <button type="button" className="btn danger" disabled={del.isPending} onClick={() => del.mutate(row.id, { onError: () => setDelErr(true) })}>{del.isPending ? "지우는 중" : "지우기"}</button>
+                <button type="button" className="btn danger" disabled={del.isPending} onClick={() => { setDelErr(false); del.mutate(row.id, { onSuccess: () => toast({ kind: "ok", title: "글을 지웠어요" }), onError: () => setDelErr(true) }); }}>{del.isPending ? "지우는 중" : "지우기"}</button>
               </div>
-              {delErr && <p className="err" role="alert">지우지 못했어요. 잠시 뒤 다시 시도해 주세요.</p>}
+              {delErr && <p className="err" role="alert">지우지 못했어요. 다시 눌러 주세요.</p>}
             </>
           ) : <button type="button" className="btn ghost" onClick={() => { setAsk(true); setDelErr(false); }}>글 지우기</button>}
         </div>

@@ -100,7 +100,7 @@ export default function ChildProfileV2() {
           </div>
         </section>
         <div style={{ margin: "-4px 4px 0" }}>
-          <h1 className="prof-name">{child?.display_name ?? "우리 아이"}</h1>
+          <h1 className="prof-name">{name} 사진</h1>
           <p className="small" style={{ margin: "2px 0 0" }}>{room}</p>
           {/* 둘째 문장은 #767(단체 사진은 반 모든 집이 받음)이 develop에 들어간 뒤에 맞는 말이다. 그보다 먼저 올리지 않는다 */}
           <p className="small" style={{ margin: "2px 0 0", wordBreak: "keep-all" }}>{name}가 나온 사진이 모여요. 반 단체 사진도 함께 보일 수 있어요.</p>
@@ -108,7 +108,7 @@ export default function ChildProfileV2() {
         {child && <FaceRow childId={child.id} name={name} />}
 
         {SHOW_OPTIONAL_FEATURES && (
-          <div className="segtabs" role="tablist" aria-label="앨범 보기">
+          <div className="segtabs" role="tablist" aria-label="사진과 영상 고르기">
             <button type="button" role="tab" aria-selected={tab === "photo"} onClick={() => setTab("photo")}>사진</button>
             <button type="button" role="tab" aria-selected={tab === "video"} onClick={() => { setTab("video"); setSelecting(false); setSel([]); }}>성장 영상</button>
           </div>

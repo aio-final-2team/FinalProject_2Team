@@ -1158,3 +1158,26 @@ html.pv2-on{overscroll-behavior-y:contain}
 /* 이름이 붙으면 날짜는 아랫줄로. 줄이 점으로 시작하지 않게 */
 .pv2 .rmeta.wrap .rkid~.rwhen:last-child{flex-basis:100%}
 .pv2 .rmeta.wrap .rkid~.rwhen .rdot{display:none}
+
+/* ── 12/25 두 화면 통일 ── */
+/* 목록 한 줄(5A): 윗줄 작게, 아랫줄 굵게, 오른쪽에 상태 하나. 상태 글은 자르지 않고 칸 안에서 줄을 바꾼다 */
+.pv2 .rrow.r5{gap:10px}
+.pv2 .r5 .rmain{gap:2px}
+.pv2 .rtop{display:flex;gap:4px;min-width:0;font-size:13px;line-height:1.45;color:var(--ink2);font-variant-numeric:tabular-nums}
+.pv2 .rtop>span:last-child{min-width:0}
+.pv2 .rtop .rkid{flex:none}
+.pv2 .rside{flex:none;max-width:88px;font-size:12.5px;line-height:1.4;font-weight:600;color:var(--ink2);text-align:right;text-wrap:balance}
+.pv2 .rside.me{font-weight:700;color:var(--now-ink)}
+.pv2 .rrow.mpast{cursor:default}
+.pv2 .rrow.mpast+.rrow::before{left:16px}
+/* 메뉴 아이콘(7B)과 알림 아이콘(8A): 옅은 파란 바탕 */
+.pv2 .ibx,.pv2 .ibx.blue{background:#E6ECFD;box-shadow:none;color:var(--now)}
+.pv2 .nic{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:#E6ECFD;color:var(--now)}
+.pv2 .nic svg{width:18px;height:18px}
+:root[data-theme="dark"] .pv2 :is(.ibx,.ibx.blue,.nic){background:rgba(125,155,255,.16);color:var(--now-ink)}
+/* 되돌리기 어려운 일과 실패 안내의 빨강은 하나로. 어두운 화면의 글자는 읽히게 밝게 */
+.pv2{--red:#B42318}
+:root[data-theme="dark"] .pv2{--red:#FF9C92}
+.pv2 .err,.pv2 .ipost-del .err,.pv2 .pact .err,.pv2 .csheet p.cchg-err{font-size:13px;font-weight:600;color:var(--red)}
+.pv2 .btn.danger,.pv2 .ipost-del .btn.danger{background:#B42318;color:#fff}
+.pv2 .btn.danger[disabled]{opacity:.6}

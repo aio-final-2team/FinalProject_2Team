@@ -76,7 +76,7 @@ export function useConsultDelay(requestId?: string) {
   });
 }
 
-export const TYPE_LABEL: Record<string, string> = { inquiry: "문의", consultation: "상담", complaint: "민원", medication: "투약", pickup: "귀가" };
+export const TYPE_LABEL: Record<string, string> = { inquiry: "문의", consultation: "상담", complaint: "민원", medication: "투약", pickup: "하원" };
 
 /** 서버는 요청 제목을 첫 줄 40자로 자른다. 잘린 제목이면 말줄임표를 붙여 끊긴 글처럼 보이지 않게(12/24 QA) */
 export const reqTitle = (t?: string | null) => (t && t.length >= 40 ? `${t.trimEnd()}…` : t ?? null);

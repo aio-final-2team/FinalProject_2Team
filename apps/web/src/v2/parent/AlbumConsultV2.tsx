@@ -56,7 +56,7 @@ export function AlbumV2() {
     <>
       <header className="top" style={{ flexDirection: "column", alignItems: "stretch", gap: 10 }}>
         <Link className="back" to="/parent/feed">{Ic.back}피드</Link>
-        <h1 className="ttl">{name} 앨범</h1>
+        <h1 className="ttl">{name} 사진</h1>
         <div className="seg" role="group" aria-label="앨범 보기">
           <button type="button" className={tab === "mine" ? "on" : ""} aria-pressed={tab === "mine"} onClick={() => setTab("mine")}>{name} 사진</button>
           <button type="button" className={tab === "class" ? "on" : ""} aria-pressed={tab === "class"} onClick={() => setTab("class")}>우리 반</button>

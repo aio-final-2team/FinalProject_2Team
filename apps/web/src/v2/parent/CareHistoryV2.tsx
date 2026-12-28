@@ -22,12 +22,12 @@ export default function CareHistoryV2() {
   const history = useQuery({ queryKey: ["my-requests", "care-history"] /* 요청을 취소하면 같이 다시 읽는다(12/24 #740: 취소하고 돌아와도 진행 중이던 것) */, queryFn: careHistory });
   return (
     <>
-      <BackTop to="/parent/all" label="전체" title="투약·귀가 기록" />
+      <BackTop to="/parent/all" label="전체" title="하원·투약 기록" />
       <main className="body">
         {history.isPending ? <div className="skel" /> : history.isError ? (
           <BState face="sorry"><h3>기록을 불러오지 못했어요</h3><button type="button" className="btn ghost" onClick={() => void history.refetch()}>다시 불러오기</button></BState>
         ) : history.data.length === 0 ? (
-          <BState face="guide"><h3>투약·귀가 기록이 없어요</h3><p className="muted">오늘 요청은 홈의 하원·투약 칸에서도 볼 수 있어요.</p></BState>
+          <BState face="guide"><h3>하원·투약 기록이 없어요</h3><p className="muted">오늘 요청은 홈의 하원·투약 칸에서도 볼 수 있어요.</p></BState>
         ) : (
           <CareSections items={history.data} />
         )}

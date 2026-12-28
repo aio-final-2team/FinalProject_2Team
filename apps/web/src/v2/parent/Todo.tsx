@@ -33,12 +33,14 @@ const KIND_IC: Record<StatusKind, ReactNode> = {
   off: <svg {...S}><path d="M7 7l10 10M17 7 7 17" /></svg>,
 };
 
+/** 지금 상태 하나. 서버 표시 이름에 "확인함 · 선생님이 마무리하고 있어요"처럼 둘이 겹치면 앞의 상태만 쓴다 */
+const statusText = (r: RequestSummary, label?: string) => label ?? term(statusKind(r) === "me" ? r.next_action! : r.status_label).split(" · ")[0];
+
 /** 상태 표시. 12/22 성주 C안: 칩은 보호자 차례일 때만, 나머지는 회색 글자 한 줄(목록이 어지럽지 않게) */
 export function StatusChip({ r, label }: { r: RequestSummary; label?: string }) {
   const k = statusKind(r);
-  if (k !== "me") return <span className={`rstat ${k}`}>{label ?? term(r.status_label).split(" · ")[0]}</span>;
-  /* 서버 표시 이름에 "확인함 · 선생님이 마무리하고 있어요"처럼 둘이 겹치면 칩에는 앞의 상태만(한 줄에 상태 하나) */
-  const text = label ?? term(k === "me" ? r.next_action! : r.status_label).split(" · ")[0];
+  const text = statusText(r, label);
+  if (k !== "me") return <span className={`rstat ${k}`}>{text}</span>;
   return <span className={`stc ${k}`}>{KIND_IC[k]}{text}</span>;
 }
 
@@ -61,8 +63,8 @@ export function ConsultLine({ start, over, showWhen, ...p }: Parameters<typeof R
   return <ReqLine {...p} showWhen={!fixed && showWhen} note={fixed && at ? when(at) : undefined} label={over ? "지난 상담" : undefined} />;
 }
 
-/** 요청 한 줄: 종류 아이콘 · 상태 칩 · 시각 · 제목(두 줄까지) */
-export function ReqLine({ r, to, showWhen = true, note, label, sel, onPick }: { r: RequestSummary; to?: string; showWhen?: boolean; note?: string; label?: string; sel?: boolean; onPick?: (e: React.MouseEvent) => void }) {
+/** '내 요청' 화면의 줄(12/28 성주: 이 화면만 12/25 전 모양 유지): 상태와 시각이 윗줄, 제목이 아랫줄. ReqLine에 tab을 주면 이 모양이다 */
+function TabLine({ r, to, showWhen, note, label, sel, onPick }: { r: RequestSummary; to?: string; showWhen: boolean; note?: string; label?: string; sel?: boolean; onPick?: (e: React.MouseEvent) => void }) {
   const me = statusKind(r) === "me";
   return (
     <Link className={`rrow${sel ? " picked" : ""}`} to={to ?? `/parent/requests/${r.id}`} onClick={onPick} aria-current={sel ? "true" : undefined}>
@@ -81,6 +83,26 @@ export function ReqLine({ r, to, showWhen = true, note, label, sel, onPick }: { 
           </>
         )}
       </span>
+      {Ic.chev}
+    </Link>
+  );
+}
+
+/** 요청 한 줄(12/25, 선생님 화면과 같은 모양): 윗줄 작은 글자에 누구·종류·시각, 아랫줄 굵게 무슨 일(두 줄까지), 오른쪽에 상태 하나.
+    상태 글이 길면 오른쪽 칸 안에서 줄을 바꾼다. 자르지 않는다 */
+export function ReqLine({ r, to, showWhen = true, note, label, title, sel, onPick, tab }: { r: RequestSummary; to?: string; showWhen?: boolean; note?: string; label?: string; title?: string; sel?: boolean; onPick?: (e: React.MouseEvent) => void; tab?: boolean }) {
+  if (tab) return <TabLine r={r} to={to} showWhen={showWhen} note={note} label={label} sel={sel} onPick={onPick} />;
+  const kind = statusKind(r);
+  const type = TYPE_LABEL[r.type] ?? "";
+  const at = note ?? (showWhen ? when(r.updated_at) : null);
+  return (
+    <Link className={`rrow r5${sel ? " picked" : ""}`} to={to ?? `/parent/requests/${r.id}`} onClick={onPick} aria-current={sel ? "true" : undefined}>
+      <span className={`ric${kind === "me" ? " act" : ""}`} aria-hidden="true">{typeIcon(r.type)}</span>
+      <span className="rmain">
+        <span className="rtop"><KidName r={r} /><span>{[type, at].filter(Boolean).join(" · ")}</span></span>
+        <b>{title ?? noMd(reqTitle(r.title) ?? `${type} 요청`)}</b>
+      </span>
+      <span className={`rside${kind === "me" ? " me" : ""}`}>{statusText(r, label)}</span>
       {Ic.chev}
     </Link>
   );
@@ -143,17 +165,7 @@ function TodoRow({ rs }: { rs: RequestSummary[] }) {
   const r = rs[0];
   const many = rs.length > 1;
   const to = !many ? `/parent/requests/${r.id}` : r.type === "consultation" ? "/parent/consultations" : "/parent/requests";
-  return (
-    <Link className="rrow" to={to}>
-      <span className="ric act" aria-hidden="true">{typeIcon(r.type)}</span>
-      <span className="rmain">
-        <span className="rmeta"><KidName r={r} /><StatusChip r={r} /></span>
-        <b>{many ? `${TYPE_LABEL[r.type] ?? "요청"} ${rs.length}건` : noMd(reqTitle(r.title) ?? `${TYPE_LABEL[r.type] ?? ""} 요청`)}</b>
-      </span>
-      {many && <span className="cnt" aria-hidden="true">{rs.length}</span>}
-      {Ic.chev}
-    </Link>
-  );
+  return <ReqLine r={r} to={to} title={many ? `${TYPE_LABEL[r.type] ?? "요청"} ${rs.length}건` : undefined} showWhen={!many} />;
 }
 
 /** 오늘 하원·투약 칸: 보호자가 쓴 내용 그대로와 상태. 없으면 '없어요'와 바로 쓰는 버튼(묻고 전하기의 보내기 전 확인 칸이 바로 열린다) */

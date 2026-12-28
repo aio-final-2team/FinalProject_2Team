@@ -32,9 +32,9 @@ export function AllV2() {
     const g: { name: string; rows: Row[] }[] = [
       { name, rows: [
         { to: "/parent/consultations", ic: "tConsult", t: "상담", d: booking ? `오늘 ${hm(booking.booking.period.start)} 예약 있음` : undefined },
-        { to: "/parent/all/care-history", ic: "tMed", t: "투약·귀가 기록", d: "지난 요청과 처리 결과" },
+        { to: "/parent/all/care-history", ic: "tMed", t: "하원·투약 기록", d: "지난 요청과 처리 결과" },
         ...(SHOW_OPTIONAL_FEATURES ? [{ to: "/parent/bus", ic: "bus" as const, t: "통학버스", d: "운행 중일 때는 홈 맨 위에도 떠요" }] : []),
-        { to: "/parent/child", ic: "photo", t: "아이 앨범", d: "선생님이 보낸 사진과 성장 영상" },
+        { to: "/parent/child", ic: "photo", t: `${name} 사진`, d: "선생님이 보낸 사진과 성장 영상" },
       ] },
       { name: "원", rows: [
         { to: "/parent/schedule", ic: "tConsult", t: "원 일정", d: next ? `${md(next.date)} ${next.title}` : "가정통신문에서 나온 날짜" },
@@ -76,7 +76,12 @@ export function AllV2() {
   );
 }
 
-const TONE: Record<string, string> = { note_sent: "c5", note_corrected: "c5", bus_arriving: "c3" };
+/** 알림 줄의 동그라미 아이콘: 무슨 소식인지에 맞춘다 */
+const alertIcon = (n: Notification): keyof typeof Ic =>
+  n.kind === "bus_arriving" ? "bus" : n.kind === "class_photo_published" ? "photo"
+  : n.kind.startsWith("consult") || n.kind.startsWith("class_meetup") ? "tConsult"
+  : n.kind.startsWith("note_") || n.subject_type === "daily_note" ? "news"
+  : n.request_id || n.kind === "feed_comment" ? "tInquiry" : "bell";
 
 /* 12/23 알림(벤치마킹: iOS 알림 묶음·토스 알림함). 학부모 알림은 모두 바로 오고(기획서 F2), 화면에서만 날짜별로 묶는다.
    - 같은 날 버스 도착 알림은 한 줄로 합쳐 시각만 나열한다.
@@ -155,7 +160,7 @@ export function AlertsV2() {
                 const Row = where(l.n) ? "button" : "div"; /* 갈 곳이 없는 알림은 버튼이 아니라 칸 */
                 return (
                   <Row key={l.n.id} {...(Row === "button" ? { type: "button" as const } : { style: { cursor: "default" } })} className={`rrow nline2${l.unread ? " unread" : ""}`} onClick={() => go(l)}>
-                    <Av size="sm" tone={TONE[l.n.kind] ?? "c2"}>{l.n.kind === "bus_arriving" ? Ic.bus : Ic.bell}</Av>
+                    <span className="nic" aria-hidden="true">{Ic[alertIcon(l.n)]}</span>
                     <span className="rmain">
                       <b>{title(l.n)}</b>
                       <span className="rst">{l.times ? [...l.times].reverse().join(" · ") : [l.n.request_title && `“${l.n.request_title}”`, l.n.body, hm(l.n.deliver_after)].filter(Boolean).join(" · ")}</span>
