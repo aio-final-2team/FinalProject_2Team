@@ -4,11 +4,13 @@ import re
 from datetime import datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
+from typing import get_args
 
 import pytest
 
 from agents.graphs import answer
 from agents.llm import ModelError
+from app.api.schemas.staff_ask import StaffAskOut
 from app.core import staff_ask
 from app.core.schedule import KST
 from app.modules.documents.tools import RequestToolbox, StaffToolbox
@@ -70,9 +72,12 @@ def test_parent_requests_have_no_card_tool(kind):
         box.call("open_task", {"task": "left"})
 
 
-def test_button_names_match_the_screen():
-    screen = (Path(__file__).resolve().parents[2] / "apps/web/src/v2/live/AskV2.tsx").read_text(encoding="utf-8")
-    assert dict(re.findall(r'\{ key: "(\w+)", label: "([^"]+)" \}', screen)) == staff_ask.TASK_LABELS
+def test_task_keys_are_the_ones_the_screen_opens():
+    """화면은 안내 문장이 아니라 task_keys로 카드를 열어요. 서버·응답 계약·화면이 아는 키가 같아야 해요."""
+    screen = (Path(__file__).resolve().parents[2] / "apps/web/src/api/staff.ts").read_text(encoding="utf-8")
+    known = re.search(r"export type StaffTask = ([^;]+);", screen)[1]
+    contract = get_args(get_args(StaffAskOut.model_fields["task_keys"].annotation)[0])
+    assert set(re.findall(r'"(\w+)"', known)) == set(contract) == set(staff_ask.TASK_LABELS)
 
 
 def test_care_question_is_answered_by_code_from_requests(monkeypatch):
