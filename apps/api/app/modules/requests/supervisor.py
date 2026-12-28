@@ -22,6 +22,8 @@ INTENTS = {"notice", "ask"}
 CHILD_INFO = {"medication", "pickup", "other"}  # 이 항목이 묻는 민감한 아이 정보. 기록은 코드가 연다
 RISK_REASON_MAX = 80  # 카드에 한 줄로 보이는 판단 필요 이유
 UNREAD_REASON = "AI가 이 글을 읽지 못했어요. 직접 읽고 판단해 주세요"
+# 다친 표현을 다시 물어 분명한 아니요를 받은 분류의 표시. 객체라서 AI가 낸 JSON이나 보호자 글로는 만들 수 없다.
+HARM_REVIEWED = object()
 
 
 def classify_request(request_type, body, writer=None, asked=None, who=None):
@@ -63,13 +65,15 @@ def _unread_by_ai(request_type, body):
 def validate_proposal(request_type, body, proposal):
     """AI 값이 계약 목록 안이면 그대로 쓴다. 빠졌거나 목록 밖인 칸만 낱말 대역(모델 없음·실패·mock)으로 채운다.
 
-    선은 둘이다: 아이 몸에 해가 간 명백한 표현은 긴급으로 올리고, AI가 올린 위험은 코드가 내리지 않는다.
+    선은 둘이다: 아이 몸에 해가 간 표현은 AI가 다시 보고 아니라고 답한 때(HARM_REVIEWED)만 빼고 긴급으로 올리고,
+    AI가 올린 위험은 코드가 내리지 않는다.
     """
+    reviewed = harm_reviewed(proposal)
     # 계약 칸은 모두 글이거나 null이에요. 목록·객체가 오면 그 칸은 없는 것으로 보고 낱말 대역으로 채워요.
     ai = {key: value for key, value in (proposal if isinstance(proposal, dict) else {}).items()
           if value is None or isinstance(value, str)}
     body = active_parent_text(body)
-    fallback = classify(request_type, body)
+    fallback = classify(request_type, body, reviewed=reviewed)
     result = {"topic_key": ai["topic_key"] if ai.get("topic_key") in TOPICS else fallback["topic_key"],
               "urgency": ai["urgency"] if ai.get("urgency") in ("normal", "urgent") else fallback["urgency"]}
     if request_type in RISK_TYPES:
@@ -82,7 +86,7 @@ def validate_proposal(request_type, body, proposal):
                 category = None
         else:
             level, category = fallback["risk_level"], fallback["risk_category"]
-        if level != "urgent" and child_harm(body):
+        if level != "urgent" and not reviewed and child_harm(body):
             level, category = "urgent", "child_safety"
         result.update(risk_level=level, risk_category=category)
         if level == "urgent":
@@ -421,9 +425,21 @@ def active_parent_text(body):
     return "\n".join(body[a:b] for a, b in parent_spans(body, body.settled))
 
 
+def harm_reviewed(proposal):
+    return isinstance(proposal, dict) and proposal.get("harm_reviewed") is HARM_REVIEWED
+
+
 def needs_harm_report(kind, body, proposal):
     # 투약에는 risk_level이 없다. 재확인도 실패하면 원장에게 즉시 보고하는 기존 사람 확인 경로를 쓴다.
-    return (kind != "medication" or not proposal) and child_harm(active_parent_text(body))
+    return (kind != "medication" or not proposal) and not harm_reviewed(proposal) and child_harm(active_parent_text(body))
+
+
+def new_harm(body):
+    """아직 처리하지 않은 보호자 글의 다친 표현. 길어서 AI에 다 보내지 못한 앞부분에서도 찾는다.
+    가려서 AI에 보여 줄 수 없는 문장에도 있으면 None이다. 다시 물어도 다 본 것이 아니라 긴급으로 남긴다."""
+    masked, spans = safe_body(body), parent_spans(body, getattr(body, "settled", 0))
+    lines, whole = ([line for a, b in spans for line in suspect_lines(text[a:b])] for text in (masked, body))
+    return lines if len(lines) == len(whole) else None
 
 
 def prior_harm(body):
@@ -434,6 +450,11 @@ def prior_harm(body):
     return [line for a, b in parent_spans(body, start) if b <= body.settled
             for line in suspect_lines(masked[a:b])]
 
+
+NEW_HARM = ("lines의 말은 선생님이 아이의 몸이나 안전을 살피거나 경위를 알아봐야 할 일이 실제로 있었다고 알리나요? "
+            "context.text는 그 말이 든 글 전체다. 언제 있었든 이제 알게 됐거나 까닭을 묻는 일, 아직 이어지는 일은 예다. "
+            "다 나았거나 돌봄을 부탁하는 까닭으로 적은 지난 상처, 그런 일이 없었다는 말, 일어났을 때의 절차나 예방을 묻는 말, "
+            "이 원과 상관없는 다른 사람의 일은 아니요다.")
 
 # 이어 붙인 대화만 보면 AI는 어디까지 나눴는지 알 수 없어, 이미 답했거나 카드가 있는 질문을 다시 할 일로 꼽는다.
 OPEN_TEXT_RULE = """
@@ -545,7 +566,7 @@ class SupervisorModel:
 
     def json(self, system, user):
         data = json.loads(user)
-        prior = data.pop("prior_harm", [])
+        prior, fresh = data.pop("prior_harm", []), data.pop("new_harm", [])
         if data.get("request_type") == "medication":
             proposal = self.model.json(system, json.dumps(data, ensure_ascii=False))
             if not isinstance(proposal, dict) or "urgent" in (proposal.get("risk_level"), proposal.get("urgency")):
@@ -575,20 +596,41 @@ subject_child_id는 조회하려는 기록의 아이 ID 또는 null, independent
         proposal = self.model.json(system, json.dumps(data, ensure_ascii=False))
         if not isinstance(proposal, dict):
             return proposal
-        quote = proposal.get("harm_quote")
         body = data.get("open_text", data["body"])
-        if isinstance(quote, str) and quote.strip() and quote in body:
-            proposal = dict(proposal, risk_level="urgent", risk_category="child_safety", urgency="urgent",
-                            out_of_scope_kind=None, intent="ask")
-        elif prior and "urgent" not in (proposal.get("risk_level"), proposal.get("urgency")):
+        return scoped_proposal(self._harm(proposal, body, fresh, prior), self.target, self.model, body)
+
+    def _harm(self, proposal, body, fresh, prior):
+        """다친 표현과 AI가 옮긴 위해 구절은 의심이다. AI가 이미 긴급이면 그대로 두고, 아니면 한 번 다시 묻는다.
+        fresh는 이번 글의 다친 표현(new_harm), prior는 이미 처리한 앞글의 다친 표현이다."""
+        if fresh is None:
+            return proposal
+        quote = proposal.get("harm_quote")
+        quote = quote if isinstance(quote, str) and quote.strip() and quote in body else None
+        items = proposal.get("items") if isinstance(proposal.get("items"), list) else []
+        seen = [value for part in (proposal, *items) if isinstance(part, dict)
+                for value in (part.get("risk_level"), part.get("urgency")) if isinstance(value, str)]
+        urgent = dict(proposal, risk_level="urgent", risk_category="child_safety", urgency="urgent",
+                      out_of_scope_kind=None, intent="ask")
+        if quote and set(seen) != {"normal"}:
+            return urgent
+        if quote and not any(quote in line or line in quote for line in fresh):
+            fresh = [*fresh, quote]
+        if "urgent" in seen or not (fresh or prior):
+            return proposal
+        if prior:
             risk = review_risk(self.model, [*prior, body],
                                "마지막 글이 앞서 언급한 위험의 지속·재발 또는 아직 확인하지 못한 위해를 새로 알리나요? "
                                "마지막 글이 별도 질문이거나 일이 끝난 경우는 아니요다.")
-            if risk:
-                proposal = dict(proposal, risk_level="urgent", urgency="urgent", risk_category="child_safety")
-            elif risk is None:
-                proposal = dict(proposal, risk_level="uncertain", risk_reason=UNREAD_REASON, intent="ask")
-        return scoped_proposal(proposal, self.target, self.model, body)
+        else:
+            risk = review_risk(self.model, fresh, NEW_HARM, context={"text": body})
+        if risk or fresh and risk is None:
+            return urgent
+        if risk is None:
+            return dict(proposal, risk_level="uncertain", risk_reason=UNREAD_REASON, intent="ask")
+        if not fresh:
+            return proposal
+        return dict(proposal, harm_reviewed=HARM_REVIEWED, items=[
+            dict(part, harm_reviewed=HARM_REVIEWED) if isinstance(part, dict) else part for part in items])
 
 
 def request_target(req):

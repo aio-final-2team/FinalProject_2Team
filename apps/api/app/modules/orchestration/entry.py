@@ -475,6 +475,8 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
 답이나 처리를 따로 바라지 않는 인사·감사·배경·상태 설명과 상담에서 나눌 걱정은 새 업무로 나누지 않고, 그 말이 뒷받침하는 업무의 quote에 넣는다.
 귀가의 pickup_relation, pickup_time 또는 투약의 medication_name, medication_dose, medication_time을 그대로 인용한다.
 최상위 intent도 위 분류 규칙대로 빠짐없이 적는다."""
+            if self.event.request_type in supervisor.RISK_TYPES:
+                user = json.dumps(dict(json.loads(user), new_harm=supervisor.new_harm(self.body)), ensure_ascii=False)
             if self.event.request_type == "consultation":  # 판단은 대화 전체로 하고 항목은 마지막 글만 나눈다(_request)
                 system = system.replace("보호자 글(open_text가 있으면 open_text)의", "마지막 보호자 글의", 1)
             if getattr(self.body, "unread", 0):

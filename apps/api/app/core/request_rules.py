@@ -1,6 +1,6 @@
 """요청 분류의 선과 대역이에요. 평소 주제·위험 등급·권한 밖 여부는 감독 AI가 정해요(supervisor.py).
 
-- 선: 아이 몸에 해가 간 명백한 표현(child_harm)은 AI가 뭐라 하든 긴급으로 올려요.
+- 의심: 아이 몸에 해가 간 표현(child_harm)이 있는데 AI가 긴급으로 안 봤으면 다시 물어요(review_risk). 못 물으면 긴급으로 둬요.
 - 대역: classify·scope_kind는 감독 모델이 꺼져 있거나 실패했을 때, mock 백엔드(AI 없음)일 때만 써요.
 """
 
@@ -68,13 +68,14 @@ def review_risk(door, lines, question, *, context=None):
     return None
 
 
-def classify(request_type, body):
-    """대역: 주제는 순서상 첫 낱말로, 위험은 선과 대역 구로 정해요. 판단 필요는 AI만 정해요."""
+def classify(request_type, body, *, reviewed=False):
+    """대역: 주제는 순서상 첫 낱말로, 위험은 선과 대역 구로 정해요. 판단 필요는 AI만 정해요.
+    reviewed는 다친 표현을 AI가 다시 보고 확인할 일이 아니라고 답한 글이에요."""
     topic = "health_hygiene" if "수족구" in body else next((
         k for k, words in _TOPIC_WORDS.items() if any(w in body for w in words)), "other")
     result = {"topic_key": topic, "urgency": "normal"}
     if request_type in RISK_TYPES:
-        category = "child_safety" if child_harm(body) else next((
+        category = "child_safety" if not reviewed and child_harm(body) else next((
             k for k, words in _FALLBACK_URGENT.items() if any(w in body for w in words)), None)
         result.update(risk_level="urgent" if category else "normal", risk_category=category)
         if category:
