@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
-import { careDay, useCareRequests, type CareItem } from "@/api/care";
+import { careDay, careToCheck, useCareRequests, type CareItem } from "@/api/care";
 import { useSession } from "@/app/session";
 import { careOrder } from "./CareV2";
 import { Chev } from "./Icons";
@@ -47,7 +47,8 @@ export function HomeCare() {
   if (care.isError) return <section className="card"><div className="sh"><h2>오늘 케어</h2></div><LoadFailLine text="최신 요청을 불러오지 못했어요" onRetry={() => void care.refetch()} /></section>;
   const medication = open.filter((c) => c.type === "medication").length;
   const pickup = open.length - medication;
-  return <Link to="/teacher/care" className="card hline"><h2>오늘 케어</h2><p className="fn num f1">투약 {medication}건 · 하원 {pickup}건</p><span className="chev"><Chev /></span></Link>;
+  const check = open.filter((c) => careToCheck(c, thisWeek().today)).length;
+  return <Link to="/teacher/care" className="card hline"><h2>오늘 케어</h2><p className="fn num f1">투약 {medication}건 · 하원 {pickup}건</p>{check > 0 && <span className="acount f" aria-label={`확인할 요청 ${check}건`}><span className="num">{check}</span></span>}<span className="chev"><Chev /></span></Link>;
 }
 
 type CardItem = { child_id: string | null; request_type: string | null; is_urgent: boolean };

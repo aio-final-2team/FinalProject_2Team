@@ -3,6 +3,7 @@ import test from 'node:test';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { MemoryRouter } from 'react-router';
 import { fixture } from './render.mjs';
 
 const { default: AskV2, cardsIn, noteBefore } = await fixture(`export { default, cardsIn, noteBefore } from '@/v2/live/AskV2';`, {
@@ -33,7 +34,9 @@ test('투약·귀가 건수가 앞줄에 붙어 와도 카드를 열고 건수�
 test('되묻기가 저장된 옛 대화는 다시 시도할 수 있게 열고, 카드는 그대로 열어요', () => {
   globalThis.window = globalThis;
   globalThis.sessionStorage = { getItem: () => JSON.stringify([{ id: 1, q: '내일 준비물 있나요?', clarify: true }, { id: 2, q: '남은 업무', tasks: ['left'] }]) };
-  const html = renderToStaticMarkup(createElement(QueryClientProvider, { client: new QueryClient() }, createElement(AskV2)));
+  const html = renderToStaticMarkup(createElement(QueryClientProvider, { client: new QueryClient() }, createElement(MemoryRouter, null, createElement(AskV2))));
   assert.equal(html.match(/>다시 시도</g).length, 1);
-  assert.match(html, /필요한 자료를 불러오고 있어요\./);
+  /* 저장된 '남은 업무'도 할 일 목록 대신 받은함으로 보낸다 */
+  assert.match(html, /href="\/teacher\/inbox"[^>]*>받은함 열기/);
+  assert.doesNotMatch(html, /확인할 글 \d+건|받은 글 같이 확인해 줘|role="dialog"/);
 });

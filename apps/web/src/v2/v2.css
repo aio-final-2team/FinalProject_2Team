@@ -70,10 +70,6 @@
 .v2 .care .on{background:var(--tint);box-shadow:inset 0 0 0 1.5px var(--blue)}
 .v2 .care .on b,.v2 .care .on span{color:var(--blue-ink)}
 .v2 .care .end{background:var(--card);box-shadow:inset 0 0 0 1px var(--sep)}
-.v2 .care-type{display:flex;flex-direction:column;gap:10px}
-.v2 .care-type .sh{padding:0 2px}
-.v2 .care-period{display:flex;flex-direction:column;gap:6px}
-.v2 .care-period>p{padding:0 2px}
 .v2 .sent-common summary{list-style:none;cursor:pointer}
 .v2 .sent-common summary::-webkit-details-marker{display:none}
 .v2 .sent-common summary strong{display:block;font-size:15px}

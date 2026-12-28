@@ -28,6 +28,7 @@ const { CardDetail, ThreadV2 } = await fixture(`
   '@/api/stream': `export const useLiveStream = () => ({ data: null, isFetching: false });`,
   '@/app/session': `export const useSession = () => ({ user: globalThis.__refundUser });`,
   '@/api/reviews': `
+    export const useStaffReviews = () => ({ decide: {} });
     export const useMyConsultation = () => ({ data: null, isFetching: false, isError: false, isSuccess: true });
     export const useReviewList = () => ({ data: [], isFetching: false, isError: false, isSuccess: true });
   `,
@@ -47,7 +48,7 @@ const { CardDetail, ThreadV2 } = await fixture(`
   '@/v2/live/media': `export const EvidenceChips = () => null;`,
   '@/v2/live/OnState': `export const AiNote = ({ children }) => <section>{children}</section>; export const OnState = () => null; export const Who = () => null; export const LoadFail = () => null; export const Fail = ({ children }) => <p>{children}</p>;`,
   '@/v2/live/ThreadActions': `export const MoreMenu = () => null; export const ReasonSheet = () => null; export const dayText = () => ''; export const submitAction = () => {};`,
-  '@/features/reviews/ReviewsPage': `export const reasonText = () => '';`,
+  '@/features/reviews/ReviewsPage': `export const reasonText = () => ''; export const original = () => null;`,
 });
 
 const detail = ({ assigneeId = 'director-1', assigneeRole = 'director', risk = 'normal' } = {}) => ({

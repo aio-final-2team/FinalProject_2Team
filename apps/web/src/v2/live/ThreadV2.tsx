@@ -1,14 +1,15 @@
 import { AGENT } from "@/domain/agentNames";
 import type { Cancellation } from "@/api/requests";
 import { Fragment, useEffect, useRef, useState } from "react";
-import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router";
+import { Link, Navigate, useNavigate, useParams } from "react-router";
 import { useAiAnswered } from "@/api/requests";
-import { useMyConsultation, useReviewList } from "@/api/reviews";
+import { useMyConsultation, useReviewList, useStaffReviews, type StaffReview } from "@/api/reviews";
+import { ACTION } from "./ReviewsV2";
 import { reasonText } from "@/features/reviews/ReviewsPage";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { actionLabel } from "@/api/cards";
 import { ApiError, api } from "@/api/client";
-import { draftReasons, editOnly } from "./cardState";
+import { draftReasons, editOnly, inboxReply, replyCard, reviewActions } from "./cardState";
 import { Back, Chev } from "./Icons";
 import { EvidenceChips, type Evidence } from "./media";
 import { AiNote, Fail, LoadFail, Who } from "./OnState";
@@ -160,11 +161,11 @@ export default function ThreadV2() {
     const el = barRef.current; if (!el) return;
     const ro = new ResizeObserver(() => setBarH(el.offsetHeight)); ro.observe(el); return () => ro.disconnect();
   });
-  const fromAi = useSearchParams()[0].get("from") === "ai";
-  const back = fromAi ? { to: "/teacher/checks", label: "확인을 기다리는 일" } : { to: "/teacher/inbox", label: "받은함" };
+  const back = { to: "/teacher/inbox", label: "받은함" };
   const d = q.data;
   const choosing = !!d?.parent_choices?.length;
-  const reviews = useReviewList(fromAi || choosing ? undefined : false);
+  const reviews = useReviewList(choosing || (d?.card.kind === "reply_draft" && d.timeline.some((t) => t.action === "held")) ? undefined : false); /* AI가 멈춘 적이 있는 답장은 그 까닭과 다시 점검 길을 보인다 */
+  const { decide } = useStaffReviews();
   const mine = useMyConsultation(choosing ? cardId : undefined, d?.card.version);
   const review = reviews.data?.find((r) => r.target.card_id === cardId);
   /* 원장 보고 카드만 남은 글 가운데 AI가 정해진 안내를 이미 보낸 것(서버 answered_by=agent) */
@@ -254,6 +255,14 @@ export default function ThreadV2() {
       failed(error, "처리하지 못했어요. 다시 눌러 주세요.");
     } finally { setBusy(false); }
   };
+  /* AI가 부탁한 확인도 이 글에서 끝낸다(12/28 성주: 한 가지 일은 한 화면에서만) */
+  const check = (r: StaffReview, action: "confirm" | "recheck") => {
+    setSendError("");
+    decide.mutate({ id: r.id, version: r.version, action, consultCard: cardId }, {
+      onSuccess: () => { toast({ kind: "ok", title: ACTION[action].done }); refresh(); },
+      onError: (error) => failed(error, "처리하지 못했어요. 다시 눌러 주세요."),
+    });
+  };
   /* 온 줄: AI가 한 일 한 줄(맨 위 확인할 것 라벨은 붙이지 않는다, 12/21) */
   /* 12/22 성주: 온 줄 = 무엇을 했나(근거) + 무엇을 확인할까(있으면) + 선생님이 할 일. 이유는 구체적인 것부터(초안 위험 이유 → 검사 문제 → 검토 이유) */
   /* 초안이 비었거나 확인이 필요한 까닭은 서버가 준 것을 모두 보인다. 까닭이 없으면 지어내지 않는다 */
@@ -274,7 +283,7 @@ export default function ThreadV2() {
   /* #773: 원비·환불처럼 원장님이 직접 답하는 글은 서버가 담당의 역할(assignee.role)로 알려 준다 */
   const directorOwns = !closed && !reported && !held && d.card.assignee?.role === "director";
   const handed = directorOwns || (!closed && !reported && !held && d.card.my_turn === false) ? d.card.assignee?.display_name ?? "다른 선생님" : "";
-  /* AI가 확인을 부탁한 상담은 확인을 먼저 남겨야 시간을 확정할 수 있다(서버 규칙). 확인 버튼은 '확인을 기다리는 일'에만 있다 */
+  /* AI가 확인을 부탁한 상담은 확인을 먼저 남겨야 시간을 확정할 수 있다(서버 규칙). 확인 단추도 이 글에 있다 */
   const open = !closed && !reported && !held && !handed && choosing;
   /* 상담 시간은 지금 담당 선생님만, 보류가 풀린 뒤에만 확정할 수 있다(서버 규칙) */
   const notMine = open && mine.data === null;
@@ -296,6 +305,8 @@ export default function ThreadV2() {
   const onHold = !closed && !reported && !handed && d.card.status === "on_hold" && d.request?.status === "on_hold";
   /* 그 밖에 보류됐거나 담당이 아직 없는 답장도 보낼 수 없다(서버 규칙: 카드가 확인 필요일 때만) */
   const stopped = !closed && !reported && !held && !handed && !judge && !onHold && d.card.kind === "reply_draft" && ["on_hold", "unassigned"].includes(d.card.status) ? d.card.status : undefined;
+  /* 도구 장애처럼 다시 점검해야 풀리는 글은 고쳐 써도 서버가 보내기를 막는다(409). 입력창 대신 다시 점검으로 안내한다 */
+  const stuck = !closed && !reported && !held && !handed && !judge && !onHold && !stopped && !!review && replyCard(review) && !inboxReply(review);
   /* 보류·거절·원장님께 보고·시간 거절은 확인 필요인 글에만 된다(서버 규칙) */
   const decidable = ["pending", "in_review"].includes(d.card.status) && ["awaiting_review", "needs_info"].includes(d.request?.status ?? "");
   const holdUntil = d.request?.hold_until ?? null;
@@ -326,6 +337,7 @@ export default function ThreadV2() {
     : paused ? "보류해 둔 상담이에요"
     : toCheck ? (toCheck.allowed_actions.length ? "시간을 확정하기 전에 확인할 것이 있어요" : "다른 담당자의 확인을 기다리고 있어요")
     : choices.length ? "상담 시간을 하나 골라 확정해 주세요"
+    : stuck ? (review?.allowed_actions.length ? "AI에게 다시 점검을 맡겨 주세요" : "AI가 다시 점검하고 있어요")
     : !originalDraft ? "답장을 직접 써 주세요"
     : flagged ? "보내기 전에 확인할 것이 있어요"
     : review ? reasonText(review).replace(/[.。]\s*$/, "")
@@ -351,6 +363,7 @@ export default function ThreadV2() {
     : paused ? "보류가 끝나면 여기에서 시간을 확정할 수 있어요."
     : toCheck ? "확인을 마치면 여기에서 시간을 확정할 수 있어요."
     : choices.length ? `보호자가 고른 시간 ${choices.length}개예요. 고른 뒤 아래 확정을 눌러 주세요.`
+    : stuck ? "다시 점검을 마치면 여기에서 답장을 보낼 수 있어요."
     : mustEdit ? `${limit === "unchecked" ? "검사를 통과하지 못한" : "근거가 모자란"} 초안이에요. 고쳐 쓴 글만 보호자에게 보낼 수 있어요.`
     : originalDraft ? "아래 입력창에서 바로 고칠 수 있고, 보내기를 눌러야 보호자에게 가요."
     : "아래 입력창에 쓰고 보내기를 누르면 보호자에게 가요.";
@@ -444,6 +457,7 @@ export default function ThreadV2() {
               ))}
             </div>
           )}
+          {review && !closed && !reported && !held && !handed && replyCard(review) && review.allowed_actions.includes("recheck") && !stuck && <button type="button" className="row" style={{ gap: 4, minHeight: 44, width: "fit-content", color: "var(--blue-ink)", fontSize: 14, fontWeight: 700 }} disabled={decide.isPending} onClick={() => check(review, "recheck")}>{ACTION.recheck.label}</button>}
           {hint && <span className={memo ? "l2 src" : "l2 hint"}>{hint}</span>}
           {(did || (reply && d.evidence.length > 0)) && <span className="l2 src">{did}{d.evidence.length > 0 && <EvidenceChips items={d.evidence} />}</span>}
         </AiNote>}
@@ -487,6 +501,10 @@ export default function ThreadV2() {
           </div>
         ) : onHold ? (
           <button type="button" className="b1" disabled={busy} onClick={() => quick("decisions", { decision: "resume" })}>{busy ? "여는 중" : "지금 다시 보기"}</button>
+        ) : stuck ? (
+          review?.allowed_actions.includes("recheck")
+            ? <button type="button" className="b1" disabled={decide.isPending || reviews.isFetching} onClick={() => check(review, "recheck")}>{ACTION.recheck.label}</button>
+            : <p className="why" style={{ fontWeight: 700 }}>다시 점검이 끝나면 답장을 보낼 수 있어요</p>
         ) : stopped ? (
           <p className="why" style={{ fontWeight: 700 }}>{stopped === "on_hold" ? "보류가 끝나기를 기다리고 있어요" : "담당이 정해지기를 기다리고 있어요"}</p>
         ) : waitingParent ? (
@@ -495,7 +513,7 @@ export default function ThreadV2() {
           <p className="why" style={{ fontWeight: 700 }}>{paused ? "보류가 끝나기를 기다리고 있어요" : "내가 담당하는 상담이 아니에요"}</p>
         ) : toCheck ? (
           toCheck.allowed_actions.length
-            ? <Link to="/teacher/checks" className="b1">확인하러 가기</Link>
+            ? <div className="row" style={{ gap: 8 }}>{(["recheck", "confirm"] as const).filter((a) => reviewActions(toCheck).includes(a)).map((a) => <button key={a} type="button" className={a === "confirm" || reviewActions(toCheck).length === 1 ? "b1" : "btn gray"} style={{ flex: 1, height: 52 }} disabled={decide.isPending || reviews.isFetching} onClick={() => check(toCheck, a)}>{ACTION[a].label}</button>)}</div>
             : <p className="why" style={{ fontWeight: 700 }}>다른 담당자의 확인을 기다리고 있어요</p>
         ) : choices.length ? (
           <button type="button" className={`b1${picked ? "" : " off"}`} disabled={!picked || busy || reviews.isLoading || mine.isLoading} onClick={book}>{busy ? "확정 중이에요" : "이 시간으로 확정"}</button>
