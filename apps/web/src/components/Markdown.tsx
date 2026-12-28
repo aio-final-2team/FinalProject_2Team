@@ -1,11 +1,14 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 
 /** 굵게(**글**)만 처리한다. 자료 본문에는 HTML을 넣지 않고 글자로만 그린다 */
 function inline(s: string): ReactNode[] {
   return s.split(/(\*\*[^*]+\*\*)/g).map((p, i) => (p.startsWith("**") && p.endsWith("**") ? <b key={i}>{p.slice(2, -2)}</b> : p));
 }
 const isRow = (l: string) => /^\s*\|.*\|\s*$/.test(l);
-const cells = (l: string) => l.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
+/** 칸 글의 `\|`는 칸 경계가 아니라 글자 `|`다 */
+const cells = (l: string) => l.trim().replace(/\\\|/g, "\0").replace(/^\||\|$/g, "").split("|").map((c) => c.replace(/\0/g, "|").trim());
+/** 칸 글의 `<br>`은 HTML로 넣지 않고 그 자리에서 줄만 나눈다 */
+const cell = (s: string) => s.split(/<br\s*\/?>/i).map((t, i) => <Fragment key={i}>{i > 0 && <br />}{inline(t)}</Fragment>);
 
 /** 자료 본문용 간단한 마크다운: 제목(#), 목록(- / 1.), 표(| |), 문단. 식단표·일정표가 표로 와서 표를 꼭 그린다 */
 export function Markdown({ text, className = "" }: { text: string; className?: string }) {
@@ -24,8 +27,8 @@ export function Markdown({ text, className = "" }: { text: string; className?: s
       out.push(
         <div key={i} className="mt-2 overflow-x-auto rounded-md border border-sep">
           <table className="w-full min-w-max border-collapse text-footnote">
-            <thead className="bg-fill"><tr>{head.map((c, k) => <th key={k} className="px-3 py-2 text-left font-semibold">{inline(c)}</th>)}</tr></thead>
-            <tbody>{body.map((r, k) => <tr key={k} className="border-t border-sep">{r.map((c, j) => <td key={j} className="px-3 py-2 align-top">{inline(c)}</td>)}</tr>)}</tbody>
+            <thead className="bg-fill"><tr>{head.map((c, k) => <th key={k} className="px-3 py-2 text-left font-semibold">{cell(c)}</th>)}</tr></thead>
+            <tbody>{body.map((r, k) => <tr key={k} className="border-t border-sep">{r.map((c, j) => <td key={j} className="px-3 py-2 align-top">{cell(c)}</td>)}</tr>)}</tbody>
           </table>
         </div>,
       );

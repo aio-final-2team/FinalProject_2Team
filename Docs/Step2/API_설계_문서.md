@@ -1628,7 +1628,7 @@ HTTP/1.1 200 OK
 
 | 올린 파일 | 결과 | error.message와 남는 값 | 시험 |
 | --- | --- | --- | --- |
-| .pdf·.docx·.hwpx(대소문자 무관) | 202 · succeeded | PDF는 pypdf, DOCX는 python-docx로 본문 문단·표를 순서대로 읽는다. HWPX는 표준 zipfile·XML로 Contents/sectionN.xml의 문단 글자를 번호 순으로 읽는다. 추출 뒤 DB 파싱·충돌 검사·임베딩 흐름은 그대로다 | `test_document_upload_formats_store_text_and_dedupe`, `test_document_upload_formats_reuse_conflict_parsing` |
+| .pdf·.docx·.hwpx(대소문자 무관) | 202 · succeeded | 문단은 줄로, **표는 칸 그대로 마크다운 표로** 읽는다(칸 안 줄바꿈은 `<br>`, 칸 글의 `\|`는 `\\|`, 합친 칸은 처음 칸에만 글). PDF는 pdfplumber로 선을 그은 표를 찾고 그 밖의 글은 위에서 아래 순서로, DOCX는 python-docx로 문단·표를 순서대로, HWPX는 표준 zipfile·XML로 Contents/sectionN.xml의 문단과 표(행·칸 주소)를 번호 순으로 읽는다. 글 뽑기는 `core/document_text.to_markdown` 한 곳이다(v0.22.42). 추출 뒤 DB 파싱·충돌 검사·임베딩 흐름은 그대로다 | `test_document_upload_formats_store_text_and_dedupe`, `test_document_upload_formats_reuse_conflict_parsing`, `test_document_tables.py` |
 | 옛 .hwp, 추출한 글이 없는 PDF·DOCX·HWPX(스캔본 포함) | 202 · failed · chunk_count 0 | "한글에서 hwpx나 PDF로 저장해 올려 주세요". OCR은 하지 않는다. 모의 모드도 같은 안내 | `test_upload_unreadable_file_fails_with_message`, `test_document_upload_formats_failure_events` |
 | 지원하지 않는 다른 확장자 | 202 · failed · chunk_count 0 | "지금은 .md·.txt·.pdf·.docx·.hwpx 글 파일만 읽을 수 있어요" | `test_document_upload_formats_failure_events` |
 | 깨진 PDF·DOCX·HWPX | 202 · failed · chunk_count 0 | "자료를 읽지 못했어요." | `test_document_upload_formats_failure_events` |
@@ -3811,5 +3811,6 @@ MVP 설정값은 서버 설정(`.env`)으로 관리한다. `.env.example`에는 
 | v0.22.39 | 2026-12-28 | [제안] 3.11 알림 종류에 `care_undone`을 더해요. 선생님이 투약·귀가 완료를 되돌리면 요청한 보호자에게 이유와 함께 가요. 주소·응답 칸은 그대로고 알림 종류 값만 늘어요. DB 0071. | 태웅 |
 | v0.22.40 | 2026-12-28 | [제안] 3.12 받은함 `items[]`에 `received_at`·`finished_at`을 더하고, `filter=done`만 끝난 시각이 최근인 것부터 줘요. 다른 칸의 순서와 주소는 그대로예요. | 태웅 |
 | v0.22.41 | 2026-12-28 | 3.23 자료 목록을 학부모도 받아요. 상세와 같은 범위(보호자용·사용 중·원 전체나 아이 반)에서 통신문·식단표만, 적재가 끝난 것만 나와요. `conflicts`는 [], `error`는 null이고 칸 모양과 쪽 나누기·정렬은 교직원 목록과 같아요. 교직원 목록은 그대로예요. | 태웅 |
+| v0.22.42 | 2026-12-28 | 3.22 자료 올리기: PDF·DOCX·HWPX의 표를 칸 그대로 마크다운 표로 읽어요(전에는 글자만 이어 붙여 달력·시간표의 칸이 풀렸어요). API 주소·응답 모양·DB는 그대로이고 조각(`chunks[].content`)의 글 모양만 바뀌어요. 글 뽑기는 `to_markdown` 한 곳이에요 | 태웅 |
 | v0.22.43 | 2026-12-28 | [제안] 3.53 반 모임: 지난 모임(정한 시간이 지났거나 후보가 모두 지남)에는 참석 응답을 받지 않고, 지난 후보로 시간을 정하지 못해요(409 INVALID_TRANSITION). 응답 모양은 그대로예요 | 태웅 |
 | v0.22.48 | 2026-12-28 | 3.37 교직원 AI에게 묻기 응답에 `actions`(말로 시킨 일의 확인 카드 다섯 종류)를 더해요. 카드가 부르는 기존 API에 선택 칸만 더해요: 3.35 POST `replaces`·DELETE `if_date`·`if_end_date`·`if_closed`와 409 `EVENT_CHANGED`, 3.32·3.33 POST `once`. 칸을 안 보내면 지금과 같아요. 새 표·마이그레이션은 없어요 | 태웅 |
