@@ -5,7 +5,7 @@ from sqlalchemy import text
 from app.core import scope
 from app.core.db import transaction
 from app.core.errors import ApiError
-from app.modules.documents import menu_book, menu_check, menu_jobs
+from app.modules.documents import menu_book, menu_check, menu_jobs, menu_questions
 
 
 def _can_edit(conn, user, doc):
@@ -47,7 +47,8 @@ def view(user, doc):
             return {"state": "reading", "rows": [], "editable": False}
         editable = _can_edit(conn, user, doc)
         return dict(state="empty" if rows[0]["status"] == "empty" else "ready", editable=editable,
-                    rows=rows, alternatives=_alternatives(conn, doc, rows) if editable else [])
+                    rows=rows, alternatives=_alternatives(conn, doc, rows) if editable else [],
+                    questions=menu_questions.questions(conn, user.org_id, doc["id"]) if editable else [])
 
 
 def _manual(item, lines, positions, start, legend):

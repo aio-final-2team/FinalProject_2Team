@@ -225,6 +225,10 @@ def confirm_menu(user, document_id, change):
     raise ApiError(404, "NOT_FOUND")
 
 
+def answer_menu(user, document_id, change):
+    raise ApiError(404, "NOT_FOUND")
+
+
 def attach_evidence(card):
     req = store.state().requests[card.request_id]
     notes = daily_note_chunks(req.__dict__)

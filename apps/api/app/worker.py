@@ -158,6 +158,7 @@ def sweep():
         from app.maintenance.purge_withdrawn import purge_due
         from app.core.jobs import isolated_step, publish
         from app.modules.daily_notes.runner import requeue_daily_note_drafts
+        from app.modules.documents import menu_questions
         from app.modules.documents.embedding import sweep_missing
         from app.modules.memories.memories import expire_care_candidates
         from app.modules.photos.class_photos import expire_failed, pending
@@ -166,6 +167,7 @@ def sweep():
         count = isolated_step("missing_cards", lambda: sweep_missing_cards(datetime.now(KST)))
         isolated_step("unread_care", sweep_unread_care)
         isolated_step("document_vectors", sweep_missing)
+        isolated_step("menu_questions", menu_questions.sweep)
         for input_id in isolated_step("daily_note_drafts", lambda: requeue_daily_note_drafts(stale_only=True)) or []:
             publish("daily_note", input_id)
         isolated_step("expired_class_photos", expire_failed)

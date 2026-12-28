@@ -44,12 +44,31 @@ def upgrade():
             FOREIGN KEY (confirmed_by,org_id) REFERENCES users(id,org_id),
             UNIQUE NULLS NOT DISTINCT (org_id,document_id,day,meal)
         );
-        CREATE INDEX menu_book_day ON menu_book(org_id,day)
+        CREATE INDEX menu_book_day ON menu_book(org_id,day);
+        CREATE TABLE menu_item_links (
+            item text PRIMARY KEY,
+            names jsonb NOT NULL CHECK (jsonb_typeof(names)='array'),
+            beyond boolean NOT NULL,
+            words jsonb NOT NULL CHECK (jsonb_typeof(words)='array')
+        );
+        CREATE TABLE menu_answers (
+            org_id uuid NOT NULL,
+            document_id uuid NOT NULL,
+            item text NOT NULL,
+            suggested jsonb NOT NULL DEFAULT '[]' CHECK (jsonb_typeof(suggested)='array'),
+            foods jsonb NOT NULL DEFAULT '{}' CHECK (jsonb_typeof(foods)='object'),
+            answered_by uuid,
+            answered_at timestamptz,
+            CHECK ((answered_by IS NULL) = (answered_at IS NULL)),
+            PRIMARY KEY (org_id,document_id,item),
+            FOREIGN KEY (document_id,org_id) REFERENCES documents(id,org_id) ON DELETE CASCADE,
+            FOREIGN KEY (answered_by,org_id) REFERENCES users(id,org_id)
+        )
     """)
 
 
 def downgrade():
-    op.execute("DROP TABLE menu_book")
+    op.execute("DROP TABLE menu_answers, menu_item_links, menu_book")
     op.execute("DELETE FROM agent_dispatch WHERE source_kind='menu_read'")
     op.execute("""ALTER TABLE agent_dispatch DROP CONSTRAINT dispatch_room_or_document,
                   ALTER COLUMN classroom_id SET NOT NULL""")

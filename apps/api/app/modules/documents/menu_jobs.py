@@ -7,7 +7,7 @@ from uuid import UUID
 from sqlalchemy import text
 
 from app.core.db import transaction
-from app.modules.documents import calendar, menu_check
+from app.modules.documents import calendar, menu_check, menu_questions
 from app.modules.orchestration import store
 from app.modules.orchestration.interfaces import RoleResult, WorkItem
 
@@ -61,6 +61,10 @@ def run(row, claim, *, handoff=False):
         # 같은 트랜잭션에서 선점 번호·기한을 다시 검사한다. 늦은 작업의 장부도 함께 되돌아간다.
         finish = store.fail if failed else store.complete
         finish(conn, org, claim, RoleResult(WorkItem(1, JOB), audit=dict(tool_mode="model", steps_used=1)))
+    try:
+        menu_questions.refresh(org)
+    except Exception as error:  # 못 마친 준비는 주기 점검이 이어서 한다.
+        log.warning("알레르기 물음 준비 실패 document_id=%s error_type=%s", doc, type(error).__name__)
 
 
 def pending(org, doc):

@@ -44,7 +44,8 @@ SITES = {  # 이름: (파일, 함수). 모델에 보낼 글을 만드는 함수�
     "알림장 쓰기": ("agents/graphs/daily_note.py", "write"),
     "알림장 검사": ("agents/graphs/daily_note.py", "review"),
     "준비물 쓰기": ("agents/supplies.py", "polish"),
-    "음식 확인": (API + "modules/daily_notes/menu_allergy.py", "judge"),
+    "품목 잇기": (API + "modules/documents/menu_questions.py", "link"),
+    "음식 추천": (API + "modules/documents/menu_questions.py", "suggest"),
     "원 자료 옮기기": ("agents/menu_book.py", "read"),
     "사진 활동 글": (API + "core/note_activities.py", "openai_suggest"),
     "사진 흐림": ("agents/photos/jev.py", "_ask"),
@@ -284,9 +285,12 @@ def 상담_녹음(app):
     entry.run_source("consult_summary", note["id"])
 
 
-# 음식 확인에는 주의 품목과 그날 음식만 나가요. 아이·반·메모 글은 서버에 남아요.
+FOOD_ONLY = Rule(("아이 이름", "물어본 글", "건강 이야기", "반·나이"))
+
+
+# 품목 잇기에는 주의 품목 이름만 나가요. 아이·반·메모 글은 서버에 남아요.
 @route(알림장_자료_찾기=Rule(), 알림장_쓰기=Rule(), 알림장_검사=Rule(), 준비물_쓰기=Rule(),
-       음식_확인=Rule(("아이 이름", "물어본 글", "건강 이야기", "반·나이")))
+       품목_잇기=FOOD_ONLY)
 def 알림장(app):
     from app.modules.daily_notes import menu_allergy, runner
     from tests.integration.db.test_daily_notes_runner import booked_lunch, draft
@@ -298,7 +302,7 @@ def 알림장(app):
                       [dict(id=1, items=["견과류"])] if str(child) == str(seed.CHILD) else [])
     with transaction() as conn:
         booked_lunch(conn, seed.MENU, datetime.now(KST).date(), "멸치볶음")
-    app.answers["음식 확인"] = lambda data: dict(answers=[True for _ in data["pairs"]])
+    app.answers["품목 잇기"] = dict(names=["땅콩", "호두", "잣"], beyond=True, words=["견과"])
     app.patch.setenv("NOTE_GATHER", "1")
     app.answers.update({"알림장 자료 찾기": dict(calls=[], done=True), "알림장 쓰기": dict(child="블록을 쌓았어요."),
                         "알림장 검사": dict(memo_has_other=True, checks=[]), "준비물 쓰기": dict(text="실내화를 보내 주세요.")})
@@ -460,6 +464,20 @@ def 자료_올리기(app):
     doc, _ = upload(f"12/14 점심은 쌀밥이에요. 하늘이와 노을이, 바다가 고른 반찬이에요. {PHONE}")
     app.answers["원 자료 옮기기"] = dict(kinds=[], rows=[], legend=[], periods=[], other_dates=[])
     entry.run_dispatch(menu_jobs.pending(ORG, doc["id"]))
+
+
+# 식단을 올린 사람에게 묻기 전에, 품목과 음식 이름만 보내 추천을 골라요.
+@route(품목_잇기=FOOD_ONLY, 음식_추천=FOOD_ONLY)
+def 알레르기_물음(app):
+    from app.modules.documents import menu_questions
+    from tests.integration.db.test_daily_notes_runner import booked_lunch
+
+    with transaction() as conn:
+        booked_lunch(conn, seed.MENU, datetime.now(KST).date(), "멸치볶음")
+        conn.execute(text("""UPDATE memories SET structured='{"category":"알레르기","items":["견과류"]}'
+            WHERE org_id=:org AND kind='care_note' AND content=:note"""), dict(org=ORG, note=NOTE))
+    app.answers.update({"품목 잇기": dict(names=["땅콩", "호두", "잣"], beyond=True, words=["견과"]), "음식 추천": dict(picks=[0])})
+    menu_questions.refresh(ORG)
 
 
 def unfilled(system, data):

@@ -3,7 +3,7 @@ import { api } from "./client";
 
 /** 원장 현황 (API 21, 문서 3.18) */
 export type Overview = {
-  menu_tasks?: { documents: { id: string; title: string }[]; missing: string[] } | null;
+  menu_tasks?: { documents: { id: string; title: string }[]; missing: string[]; questions?: { id: string; title: string; count: number }[] } | null;
   unassigned: number;
   waiting: number;
   delayed: number;
