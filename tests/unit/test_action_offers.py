@@ -106,6 +106,7 @@ def test_add_event_uses_the_document_the_ai_picked(monkeypatch):
 def test_director_sets_and_removes_closed_days(monkeypatch):
     closed = lambda **args: [("set_closed_day", args)]  # noqa: E731
     [turned] = ask(monkeypatch, LIST, closed(refs=["e1"]), role="director")[1]
+    assert [row[1]["text"] for row in (turned["before"], turned["after"])] == ["보통 일정", "쉬는 날"]
     assert turned["kind"] == "event_closed" and turned["steps"][0]["body"]["closed"] is True
     [added] = ask(monkeypatch, FIND, closed(refs=["d1"], title="휴원", date="2027-01-04"), role="director")[1]
     assert added["steps"][0]["body"]["closed"] is True and "replaces" not in added["steps"][0]["body"]

@@ -106,7 +106,7 @@ class ScheduleOffers(Offers):
 
         def shown(first, last, off):
             row = field("date", "날짜", span_text(first, last, today), f"{first}~{last or first}")
-            return [row, field("closed", "쉬는 날", "쉬는 날" if off else "쉬는 날 아님", off)] if closed or event["closed"] else [row]
+            return [row, field("closed", "종류", "쉬는 날" if off else "보통 일정", off)] if closed or event["closed"] else [row]
 
         body = {"document_id": str(event["document_id"]), "title": event["title"], "date": str(start),
                 "end_date": end and str(end), "closed": closed}
