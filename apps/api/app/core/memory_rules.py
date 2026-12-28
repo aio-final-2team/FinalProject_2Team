@@ -109,10 +109,21 @@ def care_fields(data, content):
     return {"category": category}
 
 
+def time_fields(raw):
+    """AI가 적은 칸에서 모양이 맞는 시각과 요일만 남겨요."""
+    data = {key: raw[key] for key in ("after", "before") if isinstance(raw.get(key), str) and re.fullmatch(HHMM, raw[key])}
+    if len(data) == 2 and data["after"] >= data["before"]:
+        data = {}
+    if type(raw.get("weekday")) is int and 0 <= raw["weekday"] <= 6:
+        data["weekday"] = raw["weekday"]
+    return data
+
+
 def parent_candidates(candidates, body, names, existing=(), *, review=None):
     """기억 AI가 고른 후보에서 선만 지켜요. 반복인지·어떤 종류인지는 AI 판단을 따라요.
 
-    원문 구절과 시각·요일의 형식을 확인하고 돌봄을 선호로 저장할 우려가 있으면 한 번 더 물어요.
+    원문 구절인지 확인하고, 돌봄을 선호로 저장할 우려가 있으면 한 번 더 물어요.
+    덧붙인 칸이나 모양이 틀린 칸은 그 칸만 빼요. 칸 때문에 보호자의 부탁을 버리지 않아요.
     """
     if not isinstance(candidates, list) or len(candidates) > 2:
         raise ValueError("보호자 기억 후보 형식 오류")
@@ -125,24 +136,15 @@ def parent_candidates(candidates, body, names, existing=(), *, review=None):
                 or re.search(r"[\r\n]|[.!?。！？].*\S", content)
                 or mask_child_names(content, names) != content):
             continue
-        data = item.get("structured") or {}
-        if isinstance(data, dict):  # 빈 칸을 null로 적은 답은 칸을 안 쓴 것과 같아요
-            data = {key: value for key, value in data.items() if value not in (None, "", [])}
-            if item["kind"] == "preference" and data.get("category") == "일반":
-                del data["category"]
-        if not isinstance(data, dict) or set(data) - {"after", "before", "weekday", "category", "items"}:
-            continue
-        if item["kind"] != "care_note" and ("category" in data or "items" in data):
-            continue
-        try:
-            if item["kind"] == "care_note":
-                data = {k: v for k, v in data.items() if k not in ("category", "items")} | care_fields(data, content)
-            validate_rule_json(data)
-        except (ApiError, ValueError):
-            continue
-        if "weekday" in data and (type(data["weekday"]) is not int or not 0 <= data["weekday"] <= 6):
-            continue
-        care_risk = item["kind"] == "preference" and re.search(CARE_WORDS, content)
+        raw = item.get("structured") if isinstance(item.get("structured"), dict) else {}
+        data = time_fields(raw)
+        if item["kind"] == "care_note":
+            try:
+                data |= care_fields(raw, content)
+            except ValueError:
+                pass  # 모르는 종류는 미정으로 두고 따로 물어요
+        care_risk = item["kind"] == "preference" and (
+            raw.get("category") not in (None, "", "일반") or re.search(CARE_WORDS, content))
         if care_risk or needs_review(content.strip(), body):
             if review is None or not review(item["kind"], content.strip()):
                 continue

@@ -72,12 +72,24 @@ def test_parent_candidates_keep_ai_care_category(body):
                                         else {"category": category})
 
 
-@pytest.mark.parametrize("kind, category", [("care_note", "기타"), ("care_note", ["건강"]), ("preference", "귀가")])
-def test_parent_candidates_skip_invalid_category(kind, category):
+@pytest.mark.parametrize("category", ["기타", ["건강"]])
+def test_unknown_care_category_is_left_undecided(category):
+    """[TEST] 모르는 종류는 미정으로 남겨 따로 묻고, 돌봄 부탁은 버리지 않아요."""
     from app.core.memory_rules import parent_candidates
     body = "[TEST] 출발 전에 알려 주세요."
-    item = {"kind": kind, "content": body, "structured": {"category": category}}
+    result, = parent_candidates([{"kind": "care_note", "content": body, "structured": {"category": category}}], body, [])
+    assert result["structured"] == {}
+
+
+@pytest.mark.parametrize("unsafe, kept", [(True, 0), (False, 1)])
+def test_preference_with_a_care_category_is_asked_again(unsafe, kept):
+    """[TEST] 선호에 돌봄 종류가 붙으면 다시 묻고, 못 물으면 저장하지 않아요."""
+    from app.core.memory_rules import parent_candidates
+    body = "[TEST] 출발 전에 알려 주세요."
+    item = {"kind": "preference", "content": body, "structured": {"category": "귀가"}}
     assert list(parent_candidates([item], body, [])) == []
+    result = list(parent_candidates([item], body, [], review=lambda kind, content: not unsafe))
+    assert [r["structured"] for r in result] == [{}] * kept
 
 
 def test_checked_rule_keeps_ai_text_and_time_contract():
@@ -155,12 +167,16 @@ def test_parent_keeps_interpreted_times_with_the_original_quote(content, data):
     assert not list(parent_candidates([item], "다른 내용", []))
 
 
-@pytest.mark.parametrize("data", [{"weekday": True}, {"weekday": 7}, {"after": "25:00"},
-                                   {"before": "3시"}, {"after": "13:00", "before": "11:00"}])
-def test_parent_checks_only_clock_and_weekday_shape(data):
+@pytest.mark.parametrize("data, kept", [
+    ({"weekday": True}, {}), ({"weekday": 7}, {}), ({"after": "25:00"}, {}), ({"before": "3시", "weekday": 0}, {"weekday": 0}),
+    ({"after": "13:00", "before": "11:00"}, {}), ({"weekdays": [0], "after": "11:00"}, {"after": "11:00"}),
+    ({"method": "전화", "topic": "상담"}, {}), ("전화", {}), (None, {})])
+def test_parent_drops_only_the_field_with_a_wrong_shape(data, kept):
+    """[TEST] 정하지 않은 칸이나 모양이 틀린 칸은 그 칸만 빠지고 보호자의 부탁은 남아요."""
     from app.core.memory_rules import parent_candidates
     body = "월욜 열한 시부터 한 시까지만 전화 주세요"
-    assert not list(parent_candidates([dict(kind="preference", content=body, structured=data)], body, []))
+    result, = parent_candidates([dict(kind="preference", content=body, structured=data)], body, [])
+    assert (result["content"], result["structured"]) == (body, kept)
 
 
 def test_preference_about_care_needs_a_separate_decision():
