@@ -155,7 +155,8 @@ def _schedule(body, today):
     now = datetime.combine(today, datetime.now(KST).time(), KST)
 
     def read_wish(org, scope, day, source_id, wanted, fallback):
-        return slots.read_preference(body, now, fallback=fallback) or {}
+        # 희망 읽기 지시문은 보호자 글 기준이라 교직원 글에서는 비어 올 수 있다. 그때는 정규식으로 읽은 값을 쓴다.
+        return slots.read_preference(body, now, fallback=fallback) or fallback or {}
 
     def available(conn, org, scope, day, source_id, wish):
         # 보호자 선호와 기존 요청의 후보 제외 조건은 교직원 조회에 적용하지 않는다.
