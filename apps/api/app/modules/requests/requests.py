@@ -5,7 +5,7 @@ from typing import get_args
 from sqlalchemy import text
 
 from app.modules.consultations import bookings, slot_audit
-from app.api.labels import parent_label, staff_label
+from app.api.labels import notice_kinds, parent_label, resolution, staff_label, timeline_stage
 from app.api.schemas.requests import RequestType
 from app.core import config, scope
 from app.core.constants import CARE_REQUEST_TYPES, MEDICATION_FIELDS
@@ -481,16 +481,27 @@ def detail(user, request_id):
         parent = user.role == "parent"
         label = parent_label if parent else staff_label
         timeline = []
-        for event in connection.execute(text("""
-            SELECT action,to_status,detail,created_at FROM events WHERE request_id=:id AND org_id=:org AND to_status IS NOT NULL ORDER BY id
-        """), values).mappings():
+        events = connection.execute(text("""
+            SELECT action,to_status,detail,created_at FROM events WHERE request_id=:id AND org_id=:org
+              AND (to_status IS NOT NULL OR (NOT :parent AND action='checked' AND detail ? 'scope_notice_kind'))
+            ORDER BY id
+        """), values).mappings().all()
+        if not parent:
+            agents = [m for m in messages if m["sender_type"] == "agent"]
+            kinds = notice_kinds([m["id"] for m in agents], ((e["action"], e["detail"]) for e in events))
+            for message in agents:
+                message["scope_notice_kind"] = kinds.get(message["id"])
+        for event in events:
+            if event["to_status"] is None:
+                continue
             name = label(event["to_status"], req["type"], req["assignee_id"], req["parent_confirmed_at"],
                          cancelled_by_parent=event["detail"].get("cancelled_by_parent", False),
                          consult_cancelled=event["action"] == "cancelled",
                          # 상담 카드의 글을 보낸 기록은 시간 후보가 아니라 되묻기다.
                          **(dict(consult_question=event["action"] == "sent") if parent else {}))
-            if not timeline or timeline[-1]["label"] != name:
-                timeline.append({"label": name, "at": event["created_at"]})
+            stage = timeline_stage(event["to_status"])
+            if not timeline or timeline[-1]["label"] != name or timeline[-1]["stage"] != stage:
+                timeline.append({"label": name, "at": event["created_at"], "stage": stage})
         consultation = None
         if req["type"] == "consultation":
             slots = connection.execute(text("""
@@ -509,7 +520,7 @@ def detail(user, request_id):
             WHERE c.request_id=:id AND c.org_id=:org AND a.decision='dismiss' ORDER BY a.id DESC LIMIT 1
         """), values).mappings().one_or_none() if req["status"] == "rejected" else None
         sources = connection.execute(text("""
-            SELECT d.title AS document_title,ch.location,d.effective_from
+            SELECT d.title AS document_title,d.doc_type,ch.location,d.effective_from
             FROM cards c JOIN card_evidence e ON (e.card_id,e.org_id)=(c.id,c.org_id)
             JOIN document_chunks ch ON (ch.id,ch.org_id)=(e.chunk_id,e.org_id)
             JOIN documents d ON (d.id,d.org_id)=(ch.document_id,ch.org_id)
@@ -520,16 +531,24 @@ def detail(user, request_id):
                    OR (split_part(d.title,' ',1)<>'' AND strpos(coalesce(c.draft->>'text',''),split_part(d.title,' ',1))>0))
             ORDER BY c.created_at,c.id,e.rank,ch.id
         """), values).mappings().all() if req["status"] in ("sent_or_booked", "completed") else []
+        if parent:
+            from app.modules.documents.public_title import public_title
+
+            sources = [dict(row, document_title=public_title(row["doc_type"], row["effective_from"]))
+                       for row in sources]
         care_state = care.view(connection, req) if req["type"] in CARE_REQUEST_TYPES else None
         if care_state:
             req["missing_fields"] = care_state["missing_fields"]
             rejection = care_state["rejection"] if req["status"] == "rejected" else None
-        return {"request": {**{key: req[key] for key in (
+        cancelled_by_parent = bool(care_state and care_state["cancelled_by_parent"])
+        consult_cancelled = cancellation.is_cancelled(connection, req)
+        return {"request": {"resolution": resolution(req["status"], cancelled_by_parent, consult_cancelled),
+                            **{key: req[key] for key in (
                     "id", "type", "title", "status", "missing_fields", "parent_confirmed_at", "created_at", "updated_at", "child_id")},
                     "child_name": _child_names(connection, user.org_id, [req]).get(req["child_id"]),
                     "status_label": label(req["status"], req["type"], req["assignee_id"], req["parent_confirmed_at"],
-                                          cancelled_by_parent=bool(care_state and care_state["cancelled_by_parent"]),
-                                          consult_cancelled=cancellation.is_cancelled(connection, req),
+                                          cancelled_by_parent=cancelled_by_parent,
+                                          consult_cancelled=consult_cancelled,
                                           **(dict(consult_question=req["id"] in _consult_questions(connection, user.org_id, [req])) if parent else {})),
                     "hold_until": _hold_until(connection, req), "source_note": source_note(connection, req)},
                 "messages": messages, "sources": [dict(row) for row in sources],
@@ -562,15 +581,17 @@ def listing(user, status, page, size, sort, answered_by=None, classroom_id=None,
         for req in shown:
             action = None
             question = req["id"] in questions
+            by_parent = (req["type"] in CARE_REQUEST_TYPES and req["status"] == "rejected"
+                         and care.view(connection, req)["cancelled_by_parent"])
             if req["status"] == "needs_info":
                 action = "시간을 골라 주세요" if req["type"] == "consultation" and not question else "정보를 더 알려 주세요"
             if req["type"] == "complaint" and req["status"] == "sent_or_booked" and req["parent_confirmed_at"] is None:
                 action = "답변을 확인해 주세요"
             items.append({**{key: req[key] for key in ("id", "type", "title", "status", "updated_at", "child_id", "created_at")},
                           "child_name": names.get(req["child_id"]), "consult_start": starts.get(req["id"]),
+                          "resolution": resolution(req["status"], by_parent, req["id"] in cancelled),
                           "status_label": parent_label(req["status"], req["type"], req["assignee_id"], req["parent_confirmed_at"],
-                                                       cancelled_by_parent=care.view(connection, req)["cancelled_by_parent"]
-                                                       if req["type"] in CARE_REQUEST_TYPES and req["status"] == "rejected" else False,
+                                                       cancelled_by_parent=by_parent,
                                                        consult_cancelled=req["id"] in cancelled, consult_question=question),
                           "next_action": action, "care_date": (req.get("care_date") or req["created_at"].astimezone(KST).date())
                           if req["type"] in CARE_REQUEST_TYPES else None,
@@ -629,6 +650,7 @@ def staff_listing(user, status, page, size, sort, answered_by, classroom_id, typ
             items.append({**{k: req[k] for k in ("id", "type", "title", "status", "updated_at", "classroom_id",
                                                "child_id", "child_name", "requester_name", "answered_by")},
                           "intent": request_intent(req["type"], req["intent"]),
+                          "resolution": resolution(req["status"], cancelled, req["id"] in consult_cancelled),
                           "status_label": staff_label(req["status"], req["type"], cancelled_by_parent=cancelled,
                                                       consult_cancelled=req["id"] in consult_cancelled),
                           "next_action": ("confirm" if req["status"] == "received" else

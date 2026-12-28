@@ -88,7 +88,10 @@ def test_note_replies_reuse_create_and_follow_card_approval(client, teacher, par
     assert replies[0]["status"] == approved.json()["request"]["status"] == "sent_or_booked"
     assert replies[0]["created_at"]
     assert set(replies[0]) == {"request_id", "body", "status", "created_at"}
-    assert {k: v for k, v in items[0].items() if k != "replies"} == {k: v for k, v in before.items() if k != "replies"}
+    from tests.integration.api.helpers import parent_note_content
+    expected_note = {**before, "content": parent_note_content(before["content"], replies_backend)}
+    assert {k: v for k, v in items[0].items() if k != "replies"} == {
+        k: v for k, v in expected_note.items() if k != "replies"}
     ordinary = _create(client, parent, type="inquiry").json()["request"]["id"]
     assert client.get(f"{BASE}/requests/{ordinary}", headers=parent).json()["request"]["source_note"] is None
     plain_card = reply_card(replies_backend, ordinary)
@@ -194,7 +197,11 @@ def test_supplies_check_preserves_first_timestamp_and_is_visible_to_all_roles(cl
         assert response.status_code == 200, response.text
         result = response.json()
         saved = next(n for n in result["items"] if n["id"] == note["id"])
-        assert saved == {**note, **first}
+        expected = {**note, "supplies_checked_at": first["supplies_checked_at"]}
+        if headers == parent:
+            from tests.integration.api.helpers import parent_note_content
+            expected["content"] = parent_note_content(note["content"], replies_backend)
+        assert saved == expected
 
 
 @pytest.mark.parametrize("value", [None, "", "   "])

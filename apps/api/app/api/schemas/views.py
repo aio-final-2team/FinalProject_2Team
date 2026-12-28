@@ -17,6 +17,8 @@ INTENT_NOTE = "감독 AI의 알림/부탁 분류. 투약·귀가는 늘 ask, 분
 
 
 class RequestItem(BaseModel):
+    resolution: Literal["cancelled", "rejected"] | None = Field(
+        default=None, exclude_if=lambda value: value is None, description="현재 요청의 취소 또는 거절 결과")
     id: UUID
     type: RequestType
     title: str | None
@@ -50,6 +52,7 @@ class StaffRequestList(Page):
 
 
 class CareRequestItem(RequestItem):
+    sort_minute: int | None = Field(default=None, ge=0, lt=1440, description="정렬용 한국 시각. 자정부터 분, 미정이면 null")
     child_id: UUID
     child_name: str
     created_at: datetime = Field(description="보호자가 요청을 접수한 시각. 알림장에는 이 날짜(KST)의 요청만 들어가요")
@@ -173,6 +176,8 @@ class CardItem(BaseModel):
     is_delayed: bool
     hold_until: date | None
     note_batch: NoteBatchView | None = None
+    received_at: datetime | None = Field(default=None, description="이 글이 받은함에 들어온 시각(카드를 만든 때)")
+    finished_at: datetime | None = Field(default=None, description="'끝남'에 들어간 시각. '끝남' 칸의 글만 채우고, 목록도 이 시각의 최근 순서예요")
 
 
 class CardList(Page):
@@ -198,6 +203,8 @@ class CardView(CardState):
 class EvidenceView(SourceOut):
     quote: str
     is_current: bool
+    source_kind: Literal["document", "director_instruction"] = Field(
+        default="document", description="원 자료 인용인지, 선생님에게만 보이는 원장님 지시인지")
 
 
 class ParentChoice(BaseModel):
@@ -340,7 +347,7 @@ class NotificationView(BaseModel):
                   "care_rejected", "cancelled", "parent_message", "reassigned", "consultation_booked", "memory_candidate",
                   "class_meetup_fixed", "class_meetup_cancelled", "bus_arriving", "photo_face_candidate", "feed_comment",
                   "join_requested", "consultation_cancelled", "class_photo_failed", "consultation_starting",
-                  "class_photo_published", "join_approved", "care_handled"]
+                  "class_photo_published", "join_approved", "care_handled", "care_undone"]
     title: str
     body: str | None
     request_id: UUID | None
@@ -351,6 +358,8 @@ class NotificationView(BaseModel):
     child_name: str | None = None
     request_type: RequestType | None = Field(default=None, description="요청에 매인 알림이면 그 요청 종류. 앱 안 목록에만 있어요")
     request_title: str | None = Field(default=None, description="요청에 매인 알림이면 보호자 글 첫 줄(요청 제목). 폰 푸시 글에는 넣지 않아요")
+    photo_date: date | None = Field(default=None, exclude_if=lambda value: value is None,
+                                    description="정리하지 못한 사진의 활동 날짜. class_photo_failed 목록에만 있어요")
 
 
 class NotificationList(Page):
@@ -500,6 +509,7 @@ class SendResponse(BaseModel):
 class DocumentView(BaseModel):
     id: UUID
     title: str
+    display_title: str | None
     doc_type: str
     visibility: str
     classroom_ids: list[UUID]

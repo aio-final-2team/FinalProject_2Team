@@ -87,6 +87,7 @@ def test_teacher_cancel_shows_label_history_and_one_notice(client, parent, teach
                              "request": {"id": rid, "status": "rejected", "status_label": "상담 취소됨"}}
     for user, who in ((parent, "보호자"), (teacher, "교직원")):
         saved = view(client, user, rid)
+        assert saved["request"]["resolution"] == listed(client, user, rid)["resolution"] == "cancelled"
         assert saved["request"]["status_label"] == "상담 취소됨", who
         assert saved["timeline"][-1]["label"] == "상담 취소됨" and saved["consultation"]["booking"] is None
         assert listed(client, user, rid)["status_label"] == "상담 취소됨", who

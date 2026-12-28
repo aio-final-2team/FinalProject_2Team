@@ -1,10 +1,13 @@
-import type { CareItem } from "@/api/care";
+import { careDay, type CareItem } from "@/api/care";
 
 /** 'HH:MM'을 하루 중 몇 분째인지로. 시각이 아닌 글('점심 식후')이나 없으면 null */
 export const clockMinutes = (time: string | null | undefined) => {
   const match = time?.trim().match(/^([01]?\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?$/);
   return match ? Number(match[1]) * 60 + Number(match[2]) : null;
 };
+
+/** 숫자 시각이 없는 요청은 먼저 확인하고, 동률은 받은 순서를 유지해요. */
+export const careOrder = (c: Pick<CareItem, "sort_minute">) => c.sort_minute ?? -1;
 
 /** 한국 시각으로 지금이 하루 중 몇 분째인지 */
 export const kstMinutes = (now = Date.now()) => {
@@ -13,15 +16,14 @@ export const kstMinutes = (now = Date.now()) => {
 };
 
 /**
- * 시각이 지났는데 아직 안 끝난 일인가. 숫자 시각이 있는 오늘 접수 건만 본다.
+ * 시각이 지났는데 아직 안 끝난 일인가. 숫자 시각이 있고 할 날(care_date)이 오늘인 건만 본다. 어제 부탁한 오늘 약도 센다(12/24).
  * 시각이 없는 투약('점심 식후')은 언제까지인지 알 수 없어서 지났다고 하지 않는다.
  */
-export const isLate = (c: Pick<CareItem, "status" | "created_at" | "updated_at">, time: string | null, now = Date.now()) => {
+export const isLate = (c: Pick<CareItem, "status" | "care_date" | "created_at" | "updated_at">, time: string | null, now = Date.now()) => {
   const minutes = clockMinutes(time);
   const open = c.status === "received" || c.status === "assigned";
-  const received = (c.created_at ?? c.updated_at).slice(0, 10);
   const today = new Date(now + 9 * 3600_000).toISOString().slice(0, 10);
-  return open && minutes !== null && received === today && minutes < kstMinutes(now);
+  return open && minutes !== null && careDay(c) === today && minutes < kstMinutes(now);
 };
 
 /* 사람 말 시각 읽기. 묻고 전하기 확인 카드와 보낸 뒤 고치기가 같은 읽기를 써요(서버는 귀가 시간을 HH:MM으로만 받아요) */

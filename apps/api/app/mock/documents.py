@@ -9,6 +9,7 @@ from app.core.calendar import affects_calendar
 from app.core.errors import ApiError
 from app.core.document_text import extract_text
 from app.modules.documents.parsing import DocumentFormatError, split_chunks
+from app.modules.documents.public_title import new_display_title, public_title
 from app.mock import store
 from app.mock.records import Document, Chunk, Evidence
 
@@ -38,6 +39,13 @@ def in_scope(user, document_id):
 
 
 def visible(user):
+    if user.role == "parent":
+        # 상세(in_scope)와 같은 범위에서 통신문·식단표만, 적재가 끝난 것만 보여요.
+        classes = {c.classroom_id for c in store.children_of(user.id)}
+        return [d for d in store.state().documents.values() if d.org_id == user.org_id and d.status == "active"
+                and d.ingest_status == "succeeded" and d.visibility != "staff" and d.doc_type in ("notice", "menu")
+                and (not store.state().document_classrooms.get(d.id)
+                     or classes.intersection(store.state().document_classrooms[d.id]))]
     allowed = set(store.classroom_ids_of(user.id))
     return [d for d in store.state().documents.values() if d.org_id == user.org_id and (user.role == "director"
             or not store.state().document_classrooms.get(d.id)
@@ -47,7 +55,7 @@ def visible(user):
 def list_documents(user, page, size, sort):
     with store._lock:
         items = sorted(visible(user), key=lambda doc: doc.created_at, reverse=sort.startswith("-"))
-        return {"items": [view(doc) for doc in items[(page-1)*size:page*size]],
+        return {"items": [view(doc, parent=user.role == "parent") for doc in items[(page-1)*size:page*size]],
                 "total": len(items), "page": page, "size": size}
 
 
@@ -70,7 +78,8 @@ def add_chunks(doc, text):
         store.state().chunks[chunk.id] = chunk
 
 
-def upload(user, filename, data, doc_type, visibility, classroom_ids, effective_from, replaces_document_id):
+def upload(user, filename, data, doc_type, visibility, classroom_ids, effective_from, replaces_document_id,
+           display_title=None):
     with store._lock:
         for classroom_id in classroom_ids:
             store.classroom_in_scope(user, classroom_id)
@@ -92,7 +101,8 @@ def upload(user, filename, data, doc_type, visibility, classroom_ids, effective_
         failed = message is not None
         doc = Document(uuid4(), user.org_id, filename, doc_type, visibility, digest, effective_from, store.now(),
                        source="uploaded", supersedes_id=old.id if old and not failed else None, uploaded_by=user.id,
-                       ingest_status="failed" if failed else "succeeded")
+                       ingest_status="failed" if failed else "succeeded",
+                       display_title=new_display_title(display_title, filename))
         store.state().documents[doc.id] = doc
         store.state().document_classrooms[doc.id] = classroom_ids
         check_events = config.settings.agent_design == "a" and doc_type in ("schedule", "notice")
@@ -115,6 +125,17 @@ def upload(user, filename, data, doc_type, visibility, classroom_ids, effective_
             from app.mock.calendar import sync_reminders
             sync_reminders(user.org_id)
         return doc, True
+
+
+def rename(user, document_id, display_title):
+    with store._lock:
+        doc = in_scope(user, document_id)
+        if user.role == "teacher" and not store.state().document_classrooms.get(doc.id):
+            raise ApiError(403, "FORBIDDEN_ROLE")
+        if doc.ingest_status != "succeeded":
+            raise ApiError(409, "INVALID_TRANSITION")
+        doc.display_title = display_title
+        return doc
 
 
 def _check_events(doc, rooms):
@@ -164,10 +185,11 @@ def _check_events(doc, rooms):
                                      dedupe_key=f"event_check:{doc.id}:{room}:{teacher}{suffix}")
 
 
-def view(doc, *, include_chunks=False):
+def view(doc, *, include_chunks=False, parent=False):
     error = next((e.detail for e in reversed(store.state().events)
                   if e.action == "tool_failed" and e.detail.get("document_id") == doc.id), None)
-    item = {"id": doc.id, "title": doc.title, "doc_type": doc.doc_type, "visibility": doc.visibility,
+    item = {"id": doc.id, "title": doc.title, "display_title": doc.display_title,
+            "doc_type": doc.doc_type, "visibility": doc.visibility,
             "classroom_ids": store.state().document_classrooms.get(doc.id, []), "status": doc.status,
             "effective_from": doc.effective_from, "effective_to": doc.effective_to,
             "ingest_status": doc.ingest_status, "supersedes_id": doc.supersedes_id,
@@ -175,6 +197,8 @@ def view(doc, *, include_chunks=False):
                                if e.detail.get("document_id") == doc.id and "conflicts" in e.detail), []),
             "chunk_count": len(chunks(doc)),
             "error": {k: error[k] for k in ("code", "message")} if error and doc.ingest_status == "failed" else None}
+    if parent:
+        item["title"] = public_title(doc.doc_type, doc.effective_from)
     if include_chunks:
         from agents.guardrails.injection import suspicious_chunk
 
@@ -213,7 +237,8 @@ def evidence(card, parent=False):
         doc = store.state().documents[chunk.document_id]
         if parent and doc.visibility not in ("parents", "all"):
             continue
-        result.append({"document_title": doc.title, "location": chunk.location,
+        result.append({"document_title": public_title(doc.doc_type, doc.effective_from) if parent else doc.title,
+                       "location": chunk.location,
                        "effective_from": doc.effective_from, "quote": link.quote,
                        # 시행 전 문서도 지금 판이에요. 옛 판·충돌 대기·기간 만료만 거짓(API 설계 문서 3.3 evidence)
                        "is_current": doc.status == "active"

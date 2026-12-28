@@ -48,11 +48,11 @@ def test_completed_check_uses_confirmation(web, tmp_path):
     page, open_page, writes, _ = web
     page.set_viewport_size({"width": 390, "height": 844})
     page.route("**/daily-notes?*", lambda r: r.fulfill(json={"items": [{
-        "id": "story", "child_id": "one", "note_date": batch()["note_date"], "status": "draft",
+        "id": "story", "child_id": "one", "note_date": batch()["note_date"], "status": "ready",
         "content": {"items": []}, "open_checks": [],
     }], "total": 1, "page": 1, "size": 100}))
     open_page("teacher", "/teacher/notes/check")
-    page.get_by_text("체크 에이전트가 1명 초안을 모두 확인했어요.", exact=True).wait_for()
+    page.get_by_text("선생님이 1명 알림장을 모두 확인했어요.", exact=True).wait_for()
     shot(page, tmp_path, "x3-checked")
     assert not writes
 

@@ -211,12 +211,14 @@ function MeetupCard({ meetup, classroomId, viewerId }: { meetup: Meetup; classro
   const slots = meetup.status === "fixed"
     ? meetup.slots.filter((slot) => slot.id === meetup.fixed_slot_id)
     : meetup.slots;
+  /* 12/24 #740: 시간이 지난 모임에는 참석 단추를 보이지 않는다. 정한 시간이 지났으면 끝난 모임, 정하지 못한 채 후보만 다 지났으면 열린 적이 없는 모임이다 */
+  const past = slots.length > 0 && slots.every((slot) => new Date(slot.end_at).getTime() <= Date.now());
 
   return (
     <li className="rounded-md border border-line p-3">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <h3 className="break-words font-bold">{meetup.title}</h3>
-        <span className="rounded-full bg-fill px-2 py-0.5 text-caption text-ink2">{MEETUP_STATUS[meetup.status]}</span>
+        {!(past && meetup.status === "open") && <span className="rounded-full bg-fill px-2 py-0.5 text-caption text-ink2">{MEETUP_STATUS[meetup.status]}</span>}
       </div>
       {meetup.place && <p className="mt-1 text-ink2">{meetup.place}</p>}
       {meetup.notice && <p className="mt-2 text-ink2">{meetup.notice}</p>}
@@ -229,10 +231,10 @@ function MeetupCard({ meetup, classroomId, viewerId }: { meetup: Meetup; classro
       {meetup.status !== "cancelled" && <div className="mt-3 grid gap-2 border-t border-line pt-3">
         <p className="text-ink2">참석 {meetup.attendance_count}명</p>
         {meetup.attendees.length > 0 && <p className="text-ink2">참석: {meetup.attendees.join(", ")}</p>}
-        <div className="flex flex-wrap gap-2">
+        {past ? <p className="text-ink2">{meetup.status === "fixed" ? "끝난 모임이에요." : "후보 시간이 모두 지났어요."}</p> : <div className="flex flex-wrap gap-2">
           <Button type="button" size="sm" disabled={rsvp.isPending || savedAttendance === "yes"} onClick={() => rsvp.mutate("yes")}>참석할게요</Button>
           <Button type="button" size="sm" variant="gray" disabled={rsvp.isPending || savedAttendance === "no"} onClick={() => rsvp.mutate("no")}>이번엔 어려워요</Button>
-        </div>
+        </div>}
         {savedAttendance && <p role="status" className="text-ink2">{savedAttendance === "yes" ? "참석으로 답했어요." : "불참으로 답했어요."}</p>}
         {rsvp.isError && <p role="alert" className="text-danger">응답을 저장하지 못했어요. 다시 시도해 주세요.</p>}
       </div>}

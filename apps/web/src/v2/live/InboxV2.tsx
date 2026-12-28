@@ -1,35 +1,50 @@
 import { useState } from "react";
-import { OnState, type OnMood } from "./OnState";
+import { useSession } from "@/app/session";
+import { OnState, type OnMood, LoadFail, LoadFailLine, Fail } from "./OnState";
 import { SymbolMark } from "@/components/Brand";
 import { useAiAnswered, TYPE_LABEL } from "@/api/requests";
 import { Link, Navigate, useParams, useSearchParams } from "react-router";
-import { keepPreviousData, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQueries, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { ApiError, api } from "@/api/client";
 import { Chev } from "./Icons";
-import { Face, useKidPhotos } from "./media";
+import { ListRow } from "./ListRow";
+import { useFollowups, useReviewList } from "@/api/reviews";
+import { inboxReply, mixedNames, replyCard } from "./cardState";
 import { ReasonSheet, dayText, submitAction } from "./ThreadActions";
 
 /**
  * 받은함(v2). 12/22 성주: 캔버스 V2T12 그대로.
  * 머리 '받은함' → 밑줄 탭(선생님 차례·대기 중·끝남, 12/22 이름 바꿈) → 긴급은 맨 위 남색 카드 → 나머지는 아이별 카드(종류 · 제목 + 상태 하나)
- * → 맨 아래 'AI가 바로 안내했어요'(끝남 탭 묶음). AI 확인 요청은 12/22 홈으로(/teacher/checks). 기한·보낸 분은 쓰지 않는다(12/18).
+ * → 맨 아래 'AI가 바로 안내했어요'(끝남 탭 묶음). 알림장 확인은 알림장에만 둔다(12/28). 기한·보낸 분은 쓰지 않는다(12/18).
  * 데이터: GET /cards?filter=needs_review|in_progress|done (CardItem). 20건씩, 'N건 더 보기'.
  */
-type CardItem = { id: string; kind?: string; version: number; status: string; status_label: string; child_name: string | null; requester_name?: string | null; request_type: string | null; title: string; is_urgent: boolean; hold_until?: string | null };
+type CardItem = { id: string; kind?: string; version: number; status: string; status_label: string; child_id?: string | null; child_name?: string | null; requester_name?: string | null; request_type: string | null; title: string; is_urgent: boolean; hold_until?: string | null; received_at?: string | null; finished_at?: string | null; assignee?: { id: string; display_name: string; role?: "teacher" | "director" } | null };
 /* 12/22 성주: 줄 글은 대화 목록처럼 "누가 · 무슨 일" (보낸 분 굵게, 아래에 글 제목, 오른쪽에 지금 할 일 칩) */
 /* 선생님 차례 탭의 칩은 상태 이름 대신 할 일(12/22), 나머지 탭은 서버 status_label 그대로 */
-const todo = (i: CardItem, tab: string) => (tab !== "needs_review" ? i.status_label : i.kind === "daily_note" ? "알림장 확인" : i.kind === "rule_proposal" ? "켤지 정하기" : i.kind === "director_report" ? "원장님 확인 중" : i.request_type === "consultation" ? "시간 확정" : i.status === "done" ? "마무리하기" : "답장 확인");
-/* 보호자 글이 아닌 카드(반 알림장 확인·AI가 제안한 답변 규칙)는 처리하는 화면으로 바로 간다. 답장 칸을 열면 보낼 수 없다 */
+const todo = (i: CardItem, tab: string) => (tab !== "needs_review" ? i.status_label : i.kind === "rule_proposal" ? "켤지 정하기" : i.kind === "director_report" ? "원장님 확인 중" : i.request_type === "consultation" ? "시간 확정" : i.status === "done" ? "마무리하기" : "답장 확인");
+/* 보호자 글이 아닌 카드(AI가 제안한 답변 규칙)는 처리하는 화면으로 바로 간다. 답장 칸을 열면 보낼 수 없다 */
 const ownWork: Record<string, { who: string; to: (id: string) => string }> = {
-  daily_note: { who: "우리 반 · 알림장", to: () => "/teacher/notes/check" },
-  rule_proposal: { who: "AI · 답변 규칙 제안", to: (id) => `/teacher/old/inbox/${id}` },
+  rule_proposal: { who: "AI · 답변 규칙 제안", to: (id) => `/teacher/inbox/${id}` },
 };
 const own = (i: CardItem) => ownWork[i.kind ?? ""];
 const href = (i: CardItem) => own(i)?.to(i.id) ?? `/teacher/inbox/${i.id}`;
 const who = (i: CardItem) => (i.child_name ? `${i.child_name} 보호자` : "보호자"); /* 12/22: 서버 보낸 분 이름은 쓰지 않는다 */
-type CardList = { items: CardItem[]; total: number; counts?: Record<string, number> };
+/* 목록 줄은 누구, 종류, 제목만(12/28 성주: 받은 시각까지 있어 글이 많다). 받은 시각은 글을 열면 제목 아래에 있다 */
+type CardList = { items: CardItem[]; total: number };
+const cardPages = async (client: QueryClient, filter: string, pages: number, size: number): Promise<CardList> => {
+  const path = `/api/v1/cards?filter=${filter}&size=${size}`;
+  const load = (page: number) => client.fetchQuery({ queryKey: ["v2-inbox", filter, "page", size, page], queryFn: () => api<CardList>(`${path}&page=${page}`), staleTime: 30_000 });
+  const first = await load(1);
+  const items = [...first.items];
+  for (let page = 2; page <= pages && items.length < first.total; page++) {
+    const next = await load(page);
+    if (!next.items.length) throw new Error("받은 글을 모두 불러오지 못했어요.");
+    items.push(...next.items);
+  }
+  return { ...first, items };
+};
 const RECLASS = ["inquiry", "complaint"];
-const KIND: Record<string, string> = { inquiry: "문의", consult: "상담", consultation: "상담", complaint: "민원", medication: "투약", pickup: "귀가" };
+const KIND: Record<string, string> = { inquiry: "문의", consult: "상담", consultation: "상담", complaint: "민원", medication: "투약", pickup: "하원" };
 const TABS = [
   { k: "needs_review", label: "선생님 차례", cls: "s-now" },
   { k: "in_progress", label: "대기 중", cls: "s-wait" },
@@ -52,25 +67,51 @@ export default function InboxV2() {
   const warm = (id: string) => () => { void qc.prefetchQuery({ queryKey: ["v2-card", id], queryFn: () => api(`/api/v1/cards/${id}`), staleTime: 15_000 }); };
   const [sp] = useSearchParams();
   const ai = sp.get("tab") === "ai";
+  const { user } = useSession();
   const [tab, setTab] = useState<Tab>("needs_review");
-  const [size, setSize] = useState(PAGE);
-  const q = useQuery({ queryKey: ["v2-inbox", tab, size], queryFn: () => api<CardList>(`/api/v1/cards?filter=${tab}&size=${size}`), placeholderData: keepPreviousData, enabled: !ai });
-  const photoOf = useKidPhotos();
+  const [pages, setPages] = useState(1);
+  const [judgePages, setJudgePages] = useState(1);
+  const [holdPages, setHoldPages] = useState(1);
+  const q = useQuery({ queryKey: ["v2-inbox", tab, pages], queryFn: () => cardPages(qc, tab, pages, PAGE), placeholderData: (previous, query) => query?.queryKey[1] === tab ? previous : undefined, enabled: !ai });
   /* 12/22 성주: AI가 권한 밖 문의에 정해진 안내를 바로 보낸 글도 보여야 한다(서버 out_of_scope_answered, request_rules.direct_notice_kind). 끝남 탭에 모은다 */
   const answered = useAiAnswered(!ai).data ?? [];
   const [openAns, setOpenAns] = useState(false); /* 할 일이 없는 글이라 접어 두고 숫자만 보인다 */
   /* 12/23 성주: 긴급인지 정할 글(filter=uncertain)은 선생님 차례 맨 위 "먼저 정할 글"에서 바로 고른다. 보류(filter=on_hold)는 대기 중 맨 위에 묶고, 날짜가 되면 서버가 풀어 선생님 차례로 돌려보낸다 */
   const side = useQueries({ queries: [
-    { queryKey: ["v2-inbox", "uncertain"], queryFn: () => api<CardList>("/api/v1/cards?filter=uncertain&size=50"), enabled: !ai },
-    { queryKey: ["v2-inbox", "on_hold"], queryFn: () => api<CardList>("/api/v1/cards?filter=on_hold&size=50"), enabled: !ai },
+    { queryKey: ["v2-inbox", "uncertain", judgePages], queryFn: () => cardPages(qc, "uncertain", judgePages, 50), placeholderData: keepPreviousData, enabled: !ai },
+    { queryKey: ["v2-inbox", "on_hold", holdPages], queryFn: () => cardPages(qc, "on_hold", holdPages, 50), placeholderData: keepPreviousData, enabled: !ai },
   ] });
   /* 원장님께 올린 글(director_report)은 원장님이 정한다 — 글 화면(ThreadV2 judge)과 같은 기준. 서버도 선생님의 재분류를 막는다(403).
      같은 글이 대기 중 탭에 "원장 확인 중"으로 이미 있으므로 선생님 차례(먼저 정할 글·숫자)에서는 뺀다 */
-  const asked = (side[0].data?.items ?? []).filter((i) => i.kind === "director_report").length;
   const judges = tab === "needs_review" ? (side[0].data?.items ?? []).filter((i) => i.kind !== "director_report") : [];
-  const holds = tab === "in_progress" ? side[1].data?.items ?? [] : [];
+  const allHolds = tab === "in_progress" ? side[1].data?.items ?? [] : [];
+  const moreJudges = tab === "needs_review" && (side[0].data?.items.length ?? 0) < (side[0].data?.total ?? 0);
+  const moreHolds = tab === "in_progress" && (side[1].data?.items.length ?? 0) < (side[1].data?.total ?? 0);
+  const sideLoading = tab === "needs_review" ? side[0].isPending : tab === "in_progress" ? side[1].isPending : false;
+  const sideError = tab === "needs_review" ? side[0].isError : tab === "in_progress" ? side[1].isError : false;
   /* 왜 정하지 못했는지(유치온 AI 한 줄)는 카드 상세의 draft.risk_reason. 상세는 글 화면과 같은 캐시를 쓴다 */
   const why = useQueries({ queries: judges.map((j) => ({ queryKey: ["v2-card", j.id], queryFn: () => api<{ card: { draft: { risk_reason?: string } } }>(`/api/v1/cards/${j.id}`), staleTime: 15_000 })) });
+  /* 홈의 '판단할 답장'을 받은함에서도 알아보게 따로 묶는다. 뒤쪽 장에 있는 글도 빠지지 않게 답장만 모두 읽는다 */
+  const reviews = useReviewList(ai ? false : undefined);
+  /* 다른 부탁이 섞인 글은 종류를 함께 적는다. 답장이 끝났거나 기다리는 중이어도 이어 갈 일이 남았으면 선생님 차례에 둔다 */
+  const mixed = useFollowups(!ai);
+  const kinds = (i: CardItem) => [KIND[i.request_type ?? ""] ?? "문의", ...mixedNames(mixed.byCard.get(i.id))].join(" · ");
+  const goOn = tab === "needs_review" ? mixed.left : [];
+  const elsewhere = new Set(tab === "needs_review" ? [] : mixed.left.map((c) => c.id));
+  const waits = new Set((reviews.data ?? []).filter((r) => r.allowed_actions.length && inboxReply(r)).map((r) => r.target.card_id));
+  const stuck = new Set((reviews.data ?? []).filter((r) => r.allowed_actions.length && replyCard(r) && !inboxReply(r)).map((r) => r.target.card_id)); /* AI가 멈춰 다시 점검해야 하는 글 */
+  const replies = useQuery({ queryKey: ["v2-inbox", "replies"], queryFn: () => cardPages(qc, "needs_review&kind=reply_draft", 100, 100), enabled: !ai && tab === "needs_review" && waits.size > 0 });
+  const answers = tab === "needs_review" ? (replies.data?.items ?? []).filter((i) => waits.has(i.id) && !i.is_urgent) : [];
+  /* 반 알림장 확인은 알림장에서만 한다(12/28 성주). 목록과 숫자에서 같이 뺀다 */
+  const lists = useQueries({ queries: (["needs_review", "in_progress"] as const).map((k) => ({ queryKey: ["v2-inbox", "all", k], queryFn: () => cardPages(qc, k, 100, 100), enabled: !ai })) });
+  /* 탭 숫자. 따로 읽은 수끼리 빼면 한쪽만 먼저 바뀌었을 때 음수가 된다. 목록마다 뺄 글을 걸러 내고 센다 */
+  const tabCount = (k: "needs_review" | "in_progress") => {
+    const wait = k === "in_progress", left = new Set(mixed.left.map((c) => c.id));
+    const list = lists[wait ? 1 : 0].data?.items ?? [], more = side[wait ? 1 : 0].data;
+    return list.filter((c) => c.kind !== "daily_note" && !(wait && left.has(c.id))).length
+      + (more?.total ?? 0) - (more?.items ?? []).filter((c) => (wait ? left.has(c.id) : c.kind === "director_report")).length + (wait ? 0 : left.size);
+  };
+  const holds = allHolds.filter((i) => !elsewhere.has(i.id));
   const [leaving, setLeaving] = useState<string[]>([]);
   const [urgentFor, setUrgentFor] = useState<CardItem | null>(null);
   const [judgeErr, setJudgeErr] = useState("");
@@ -88,58 +129,72 @@ export default function InboxV2() {
       if (e instanceof ApiError && e.status === 409) {
         void qc.invalidateQueries({ queryKey: ["v2-inbox"] }); void qc.invalidateQueries({ queryKey: ["v2-card", j.id] });
         setJudgeErr(e.code === "CARD_VERSION_CONFLICT" ? "그 사이 글이 바뀌어서 새로 불러왔어요. 내용을 보고 다시 눌러 주세요." : `${e.message} 최신 내용을 새로 불러왔어요.`);
-      } else setJudgeErr(e instanceof Error && e.message ? e.message : "정하지 못했어요. 잠시 뒤 다시 눌러 주세요.");
+      } else setJudgeErr(e instanceof Error && e.message ? e.message : "정하지 못했어요. 다시 눌러 주세요.");
     }
   };
 
-  if (ai) return <Navigate to="/teacher/checks" replace />; /* 12/22: AI 확인 요청은 홈 → 확인을 기다리는 일로 옮겼다 */
+  if (ai) return <Navigate to="/teacher/home" replace />; /* AI 확인 요청은 홈 AI 현황에서 그 일을 하는 화면으로 간다 */
 
-  const skip = new Set([...judges, ...holds].map((j) => j.id));
-  const items = (q.data?.items ?? []).filter((i) => !skip.has(i.id));
-  const urgent = items.filter((i) => i.is_urgent);
+  const skip = new Set([...judges, ...holds, ...answers].map((j) => j.id));
+  const items = (q.data?.items ?? []).filter((i) => !skip.has(i.id) && !elsewhere.has(i.id) && i.kind !== "daily_note");
+  /* 12/24 QA: 끝난 긴급 글이 끝남 탭에서도 지금 급한 일처럼 맨 위에 떴다. 끝남에서는 다른 글과 같은 줄로 보인다 */
+  const urgent = tab === "done" ? [] : items.filter((i) => i.is_urgent);
+  /* 원장님이 담당을 바꾼 글은 서버가 대기 중으로 옮긴다. 왜 옮겨졌는지 지금 담당을 보인다 */
+  const moved = (i: CardItem) => (tab === "in_progress" && i.kind !== "director_report" && i.assignee && user && i.assignee.id !== user.id ? i.assignee.role === "director" ? "원장님 담당" : `${i.assignee.display_name.replace(/ ?선생님$/, "")} 선생님 담당` : "");
   /* 12/22: 아이별 묶음 대신 탭 하나를 한 묶음으로(선생님 차례 · 기다리는 중 · 끝남), 서버 순서 유지 */
-  const rest = items.filter((i) => !i.is_urgent);
+  const rest = tab === "done" ? items : items.filter((i) => !i.is_urgent);
     const total = q.data?.total ?? 0;
-  const counts = q.data?.counts;
   return (
     <>
       <header className="hd"><div className="f1"><h1>받은함</h1><p className="sub">보호자 글</p></div></header>
       <div className="under" role="tablist" aria-label="받은함 상태">
         {TABS.map((t) => (
-          <button key={t.k} type="button" role="tab" aria-selected={tab === t.k} className={tab === t.k ? "on" : ""} onClick={() => { setTab(t.k); setSize(PAGE); }}>
+          <button key={t.k} type="button" role="tab" aria-selected={tab === t.k} className={tab === t.k ? "on" : ""} onClick={() => { if (tab !== t.k) { setTab(t.k); setPages(1); } }}>
             {t.label}{(() => {
-              const sc = (side[t.k === "needs_review" ? 0 : 1].data?.total ?? 0) - (t.k === "needs_review" ? asked : 0);
-              const n = t.k === "done" ? 0 : (counts?.[t.k] ?? 0) + sc;
+              const n = t.k === "done" ? 0 : tabCount(t.k);
               return n ? <b className="num">{n}</b> : null;
             })()}
           </button>
         ))}
       </div>
       <main className="main" style={{ paddingTop: 12 }}>
-        {q.isError ? (
-          <Empty title="받은함을 불러오지 못했어요" sub="잠시 뒤 다시 열어 주세요." />
-        ) : !q.isLoading && !items.length && !judges.length && !holds.length ? (
+        {tab === "needs_review" && side[0].isError && <LoadFailLine text="먼저 정할 글을 불러오지 못했어요" onRetry={() => void side[0].refetch()} />}
+        {tab === "in_progress" && side[1].isError && <LoadFailLine text="보류한 글을 불러오지 못했어요" onRetry={() => void side[1].refetch()} />}
+        {q.isPending ? (
+          <OnState mood="working" title="받은 글을 불러오는 중이에요" status />
+        ) : q.isError ? (
+          <LoadFail title="받은함을 불러오지 못했어요" onRetry={() => void q.refetch()} />
+        ) : sideLoading && !items.length ? (
+          <OnState mood="working" title="받은 글을 불러오는 중이에요" status />
+        ) : !q.isLoading && !sideError && !items.length && !judges.length && !holds.length && !answers.length && !goOn.length && !moreJudges && !moreHolds && total <= (q.data?.items.length ?? 0) ? (
           <Empty title={EMPTY[tab][0]} sub={EMPTY[tab][1]} />
         ) : (
           <>
             {urgent.map((i) => (
               <Link key={i.id} to={`/teacher/inbox/${i.id}`} aria-current={cardId === i.id ? "page" : undefined} onPointerEnter={warm(i.id)} onFocus={warm(i.id)} className="now urg" style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: "12px 14px" }}>
-                <span className="ibx" style={{ background: "#fff", color: "#0B1F3A" }}><Siren /></span>
+                <span className="ibx" style={{ background: "#fff", color: "var(--navy)" }}><Siren /></span>
                 <div className="f1" style={{ minWidth: 0 }}>
-                  <p className="w" style={{ fontSize: 16 }}>{who(i)}</p>
-                  <p className="d" style={{ fontSize: 14, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>긴급 {KIND[i.request_type ?? ""] ?? "문의"} · {i.title}</p>
+                  <p className="d" style={{ fontSize: 13 }}>긴급 · {who(i)} · {kinds(i)}</p>
+                  <p className="w" style={{ fontSize: 16, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{i.title}</p>
                 </div>
                 <span style={{ color: "#fff" }}><Chev /></span>
               </Link>
             ))}
+            {goOn.length > 0 && (
+              <section className="card rlist" aria-label="이어 갈 부탁이 남은 글">
+                {goOn.map((i) => (
+                  <ListRow key={i.id} to={`/teacher/inbox/${i.id}`} current={cardId === i.id} onWarm={warm(i.id)} name={i.child_name} childId={i.child_id} title={i.title} state={`${mixedNames(mixed.byCard.get(i.id))[0]} 이어 가기`} mine meta={`${who(i)} · ${kinds(i)}`} />
+                ))}
+              </section>
+            )}
             {judges.length > 0 && (
               <>
                 <p className="ihead r">먼저 정할 글 {judges.length}</p>
-                {judgeErr && <p role="alert" className="fn" style={{ color: "#B42318", fontWeight: 700 }}>{judgeErr}</p>}
+                {judgeErr && <Fail>{judgeErr}</Fail>}
                 {judges.map((j, k) => (
                   <article key={j.id} className={`judge${leaving.includes(j.id) ? " leaving" : ""}`} aria-label={`${who(j)} 글, 긴급인지 정해 주세요`}>
                     <Link to={`/teacher/inbox/${j.id}`} onPointerEnter={warm(j.id)} onFocus={warm(j.id)} style={{ display: "flex", flexDirection: "column", gap: 4, color: "inherit", textDecoration: "none" }}>
-                      <span className="t">{who(j)} · {KIND[j.request_type ?? ""] ?? "문의"}</span>
+                      <span className="t">{who(j)} · {kinds(j)}</span>
                       <b>{j.title}</b>
                       <span className="jwhy">유치온 AI: {why[k]?.data?.card.draft.risk_reason?.trim() || "글만으로는 긴급인지 알기 어려워요."}</span>
                     </Link>
@@ -150,44 +205,45 @@ export default function InboxV2() {
                     </div>}
                   </article>
                 ))}
-                {rest.length > 0 && <p className="ihead">나머지 할 일 {rest.length}</p>}
               </>
             )}
+            {moreJudges && <button type="button" className="btn gray" style={{ height: 48 }} disabled={side[0].isFetching} onClick={() => setJudgePages((n) => n + 1)}>{side[0].isFetching ? "더 불러오는 중" : "먼저 정할 글 더 보기"}</button>}
+            {answers.length > 0 && (
+              <>
+                <p className="ihead">판단할 답장 {answers.length}</p>
+                <section className="card rlist">
+                  {answers.map((i) => (
+                    <ListRow key={i.id} to={`/teacher/inbox/${i.id}`} current={cardId === i.id} onWarm={warm(i.id)} name={i.child_name} childId={i.child_id} title={i.title} state="판단 필요" mine
+                      meta={`${who(i)} · ${kinds(i)}`} />
+                  ))}
+                </section>
+              </>
+            )}
+            {(judges.length > 0 || answers.length > 0) && rest.length > 0 && <p className="ihead">나머지 할 일 {rest.length}</p>}
             {holds.length > 0 && (
               <>
                 <p className="ihead">보류한 글 {holds.length}</p>
                 <section className="card rlist">
                   {holds.map((i) => (
-                    <Link key={i.id} to={`/teacher/inbox/${i.id}`} aria-current={cardId === i.id ? "page" : undefined} onPointerEnter={warm(i.id)} onFocus={warm(i.id)} className="rrow">
-                      <Face name={i.child_name || "?"} photo={photoOf(i.child_name ?? "")} size={32} />
-                      <span className="rmain">
-                        <span className="rst">{i.hold_until ? `보류 · ${dayText(i.hold_until)}에 다시 볼게요` : "보류"} · {who(i)} · {KIND[i.request_type ?? ""] ?? "문의"}</span>
-                        <b>{i.title}</b>
-                      </span>
-                      <span className="chev"><Chev /></span>
-                    </Link>
+                    <ListRow key={i.id} to={`/teacher/inbox/${i.id}`} current={cardId === i.id} onWarm={warm(i.id)} name={i.child_name} childId={i.child_id} title={i.title} state="보류"
+                      meta={`${who(i)} · ${kinds(i)}${i.hold_until ? ` · ${dayText(i.hold_until)}까지` : ""}`} />
                   ))}
                 </section>
-                {rest.length > 0 && <p className="ihead">보호자 답 기다림 {rest.length}</p>}
+                {rest.length > 0 && <p className="ihead">기다리는 글 {rest.length}</p>}
               </>
             )}
+            {moreHolds && <button type="button" className="btn gray" style={{ height: 48 }} disabled={side[1].isFetching} onClick={() => setHoldPages((n) => n + 1)}>{side[1].isFetching ? "더 불러오는 중" : "보류한 글 더 보기"}</button>}
             {rest.length > 0 && (
               <section className="card rlist">
                 {rest.map((i) => (
-                  <Link key={i.id} to={href(i)} aria-current={cardId === i.id ? "page" : undefined} onPointerEnter={warm(i.id)} onFocus={warm(i.id)} className="rrow">
-                    <Face name={i.child_name || "?"} photo={photoOf(i.child_name ?? "")} size={32} />
-                    <span className="rmain">
-                      <span className="rst"><span className={tab === "needs_review" ? "act" : ""}>{todo(i, tab)}</span> · {own(i)?.who ?? `${who(i)} · ${KIND[i.request_type ?? ""] ?? "문의"}`}</span>
-                      <b>{i.title}</b>
-                    </span>
-                    <span className="chev"><Chev /></span>
-                  </Link>
+                  <ListRow key={i.id} to={href(i)} current={cardId === i.id} onWarm={warm(i.id)} name={i.child_name} childId={i.child_id} title={i.title} state={moved(i) || (tab === "needs_review" && stuck.has(i.id) ? "다시 점검" : todo(i, tab))} mine={tab === "needs_review" && i.kind !== "director_report"}
+                    meta={[own(i)?.who ?? `${who(i)} · ${kinds(i)}`, tab === "done" && i.is_urgent ? "긴급이었던 글" : ""].filter(Boolean).join(" · ")} />
                 ))}
               </section>
             )}
-            {total > items.length && (
-              <button type="button" className="btn gray" style={{ height: 48 }} onClick={() => setSize((v) => v + PAGE)}>
-                {Math.min(PAGE, total - items.length)}건 더 보기
+            {total > (q.data?.items.length ?? 0) && (
+              <button type="button" className="btn gray" style={{ height: 48 }} disabled={q.isFetching} onClick={() => setPages((v) => v + 1)}>
+                {q.isFetching ? "더 불러오는 중" : "더 보기"}
               </button>
             )}
           </>
@@ -197,18 +253,12 @@ export default function InboxV2() {
           <section className="card rlist" aria-label="AI가 바로 안내한 글">
             <button type="button" className="rrow" aria-expanded={openAns} onClick={() => setOpenAns((v) => !v)}>
               <SymbolMark className="size-8 flex-none" />
-              <span className="rmain"><span className="rst">권한 밖 문의라 정해진 안내를 보냈어요</span><b>AI가 바로 안내했어요 {answered.length}</b></span>
+              <span className="rmain"><b>AI가 바로 안내했어요 {answered.length}</b></span>
               <span className="chev" style={{ transform: openAns ? "rotate(90deg)" : "none", transition: "transform var(--t2) var(--ease)" }}><Chev /></span>
             </button>
             {openAns && answered.map((r) => (
-              <Link key={r.id} to={`/teacher/inbox/ai/${r.id}`} className="rrow">
-                <Face name={r.child_name || "?"} photo={photoOf(r.child_name ?? "")} size={32} />
-                <span className="rmain">
-                  <span className="rst"><span className="ai">AI 안내함</span> · {r.child_name ? `${r.child_name} 보호자` : "보호자"} · {TYPE_LABEL[r.type] ?? "문의"}</span>
-                  <b>{r.title ?? "제목 없음"}</b>
-                </span>
-                <span className="chev"><Chev /></span>
-              </Link>
+              <ListRow key={r.id} to={`/teacher/inbox/ai/${r.id}`} name={r.child_name} childId={r.child_id} title={r.title ?? "제목 없음"} state="안내함"
+                meta={`${r.child_name ? `${r.child_name} 보호자` : "보호자"} · ${TYPE_LABEL[r.type] ?? "문의"}`} />
             ))}
           </section>
         )}
@@ -225,5 +275,5 @@ export default function InboxV2() {
 
 /** 빈 화면 공통(12/18 설계 7번): 온 캐릭터, 굵은 한 줄, 다음에 생길 일 한 줄 */
 export function Empty({ title, sub, mood }: { title: string; sub?: string; mood?: OnMood }) {
-  return <OnState mood={mood ?? (title.endsWith("못했어요") ? "error" : "empty")} title={title} sub={sub} />;
+  return <OnState mood={mood ?? "empty"} title={title} sub={sub} />;
 }

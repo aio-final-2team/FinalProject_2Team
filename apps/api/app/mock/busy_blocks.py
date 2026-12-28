@@ -30,6 +30,11 @@ def list_blocks(user, start, end, user_id):
 
 def create(user, body):
     with store._lock:
+        if getattr(body, "once", False):
+            for b in store.state().staff_busy_blocks:
+                if (b["org_id"], b["user_id"], b["kind"], b["period"]) == (
+                        user.org_id, user.id, body.kind, {"start": body.start_at, "end": body.end_at}):
+                    return view(b)
         if any(b.org_id == user.org_id and b.teacher_id == user.id and b.status == "confirmed"
                and body.start_at < (b.expected_end_at or b.period["end"]) and b.period["start"] < body.end_at
                for b in store.state().bookings.values()):

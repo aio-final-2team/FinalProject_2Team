@@ -10,7 +10,7 @@ const thread = readFileSync('src/v2/live/ThreadV2.tsx', 'utf8');
 test('먼저 정할 글에는 원장님께 올린 글을 올리지 않아요', () => {
   assert.match(inbox, /filter\(\(i\) => i\.kind !== "director_report"\)/);
   /* 선생님 차례 숫자에서도 뺀다 */
-  assert.match(inbox, /const asked = /);
+  assert.match(inbox, /const tabCount = [\s\S]*?c\.kind === "director_report"\)\)\.length/);
 });
 
 test('글 화면도 원장님께 올린 글은 직접 정하지 않아요', () => {

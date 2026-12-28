@@ -38,12 +38,21 @@ class CalendarOut(BaseModel):
 CLOSED_MAX_DAYS = 60  # 쉬는 날 한 건의 길이(시작·끝 포함). 연도를 잘못 적은 기간이 상담 후보·다음 등원일을 지우지 않게 해요
 
 
+class EventBefore(BaseModel):
+    """화면이 보여 준 '바꾸기 전' 일정이에요. 지금 값과 다르면 바꾸지 않고 409를 줘요."""
+    event_id: UUID
+    date: Date
+    end_date: Date | None = None
+    closed: bool = False
+
+
 class EventIn(BaseModel):
     document_id: UUID  # 이 일정이 나온 통신문·자료예요. 학부모가 일정을 누르면 이 자료를 열어요
     title: Annotated[str, Field(min_length=1, max_length=100)]
     date: Date
     end_date: Date | None = None
     closed: bool = False  # 휴원·방학처럼 원이 쉬는 날이면 true
+    replaces: EventBefore | None = None  # 같은 자료·이름의 이 일정을 새 값으로 옮겨요(한 번에 넣고 지워요)
 
     @model_validator(mode="after")
     def ordered(self):

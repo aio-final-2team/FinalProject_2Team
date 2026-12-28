@@ -5,6 +5,7 @@
    - 웹(1240px 이상)은 본문을 넓히고 오른쪽 칸에 확인할 일·원 일정.
    상태 글은 서버 status_label·next_action 그대로 쓴다. */
 import type { ReactNode } from "react";
+import { isCancelled } from "@/domain/status";
 import { Link } from "react-router";
 import { TYPE_LABEL, useRequest, type RequestSummary, reqTitle } from "@/api/requests";
 import { RELATION_LABEL } from "@/api/account";
@@ -12,7 +13,7 @@ import { kstDate, kstDay, useCalendar, type CalendarItem } from "@/api/staff";
 import { nameI, noMd } from "@/domain/notes";
 import { term } from "@/domain/wording";
 import { Ic } from "./ParentV2Layout";
-import { isOpen, useChild, useTodayRequests, when } from "./data";
+import { consultStart, isOpen, useChild, useTodayRequests, when } from "./data";
 import { BState } from "./BState";
 
 export type StatusKind = "me" | "wait" | "done" | "off";
@@ -33,20 +34,38 @@ const KIND_IC: Record<StatusKind, ReactNode> = {
   off: <svg {...S}><path d="M7 7l10 10M17 7 7 17" /></svg>,
 };
 
+/** 지금 상태 하나. 서버 표시 이름에 "확인함 · 선생님이 마무리하고 있어요"처럼 둘이 겹치면 앞의 상태만 쓴다 */
+const statusText = (r: RequestSummary, label?: string) => label ?? term(statusKind(r) === "me" ? r.next_action! : r.status_label).split(" · ")[0];
+
 /** 상태 표시. 12/22 성주 C안: 칩은 보호자 차례일 때만, 나머지는 회색 글자 한 줄(목록이 어지럽지 않게) */
 export function StatusChip({ r, label }: { r: RequestSummary; label?: string }) {
   const k = statusKind(r);
-  if (k !== "me") return <span className={`rstat ${k}`}>{label ?? term(r.status_label).split(" · ")[0]}</span>;
-  /* 서버 표시 이름에 "확인함 · 선생님이 마무리하고 있어요"처럼 둘이 겹치면 칩에는 앞의 상태만(한 줄에 상태 하나) */
-  const text = label ?? term(k === "me" ? r.next_action! : r.status_label).split(" · ")[0];
+  const text = statusText(r, label);
+  if (k !== "me") return <span className={`rstat ${k}`}>{text}</span>;
   return <span className={`stc ${k}`}>{KIND_IC[k]}{text}</span>;
 }
 
 const TYPE_IC: Record<string, keyof typeof Ic> = { inquiry: "tInquiry", consultation: "tConsult", complaint: "tComplaint", medication: "tMed", pickup: "tPickup" };
 export const typeIcon = (type: string) => Ic[TYPE_IC[type] ?? "tInquiry"];
 
-/** 요청 한 줄: 종류 아이콘 · 상태 칩 · 시각 · 제목(두 줄까지) */
-export function ReqLine({ r, to, showWhen = true, sel, onPick }: { r: RequestSummary; to?: string; showWhen?: boolean; sel?: boolean; onPick?: (e: React.MouseEvent) => void }) {
+/* 긴 이름은 글자 수로 줄인다. 폭으로만 줄이면 말줄임표와 점 사이가 벌어진다 */
+const shortName = (n: string) => ([...n].length > 6 ? `${[...n].slice(0, 5).join("")}…` : n);
+
+/** 누구의 요청인지(12/25). 아이가 둘 이상일 때만, 서버가 준 이름 그대로. 이름이 없으면 쓰지 않는다 */
+export function KidName({ r }: { r: RequestSummary }) {
+  const { kids } = useChild();
+  return kids.length > 1 && r.child_name ? <span className="rkid"><span title={r.child_name}>{shortName(r.child_name)}</span> ·</span> : null;
+}
+
+/** 상담 한 줄: 확정된 상담 옆의 날짜는 처리한 때가 아니라 상담 시각이다(12/25). 시각을 모르면 날짜를 쓰지 않는다 */
+export function ConsultLine({ start, over, showWhen, ...p }: Parameters<typeof ReqLine>[0] & { start: string | null; over: boolean }) {
+  const at = start ?? consultStart(p.r);
+  const fixed = p.r.status === "sent_or_booked" || p.r.status === "completed";
+  return <ReqLine {...p} showWhen={!fixed && showWhen} note={fixed && at ? when(at) : undefined} label={over ? "지난 상담" : undefined} />;
+}
+
+/** '내 요청' 화면의 줄(12/28 성주: 이 화면만 12/25 전 모양 유지): 상태와 시각이 윗줄, 제목이 아랫줄. ReqLine에 tab을 주면 이 모양이다 */
+function TabLine({ r, to, showWhen, note, label, sel, onPick }: { r: RequestSummary; to?: string; showWhen: boolean; note?: string; label?: string; sel?: boolean; onPick?: (e: React.MouseEvent) => void }) {
   const me = statusKind(r) === "me";
   return (
     <Link className={`rrow${sel ? " picked" : ""}`} to={to ?? `/parent/requests/${r.id}`} onClick={onPick} aria-current={sel ? "true" : undefined}>
@@ -54,17 +73,38 @@ export function ReqLine({ r, to, showWhen = true, sel, onPick }: { r: RequestSum
       <span className="rmain">
         {me ? (
           <>
-            <span className="rmeta"><StatusChip r={r} /></span>
+            <span className="rmeta"><KidName r={r} /><StatusChip r={r} /></span>
             <b>{noMd(reqTitle(r.title) ?? `${TYPE_LABEL[r.type] ?? ""} 요청`)}</b>
             {showWhen && <span className="rwhen">{when(r.updated_at)}</span>}
           </>
         ) : (
           <>
-            <span className="rmeta"><StatusChip r={r} />{showWhen && <span className="rwhen">· {when(r.updated_at)}</span>}</span>
+            <span className="rmeta"><KidName r={r} /><StatusChip r={r} label={label} />{showWhen && <span className="rwhen">· {when(r.updated_at)}</span>}{note && <span className="rwhen">· {note}</span>}</span>
             <b>{noMd(reqTitle(r.title) ?? `${TYPE_LABEL[r.type] ?? ""} 요청`)}</b>
           </>
         )}
       </span>
+      {Ic.chev}
+    </Link>
+  );
+}
+
+/** 요청 한 줄(12/25, 선생님 화면과 같은 모양): 윗줄 작은 글자에 누구·종류·시각, 아랫줄 굵게 무슨 일(두 줄까지), 오른쪽에 상태 하나.
+    상태 글이 길면 오른쪽 칸 안에서 줄을 바꾼다. 자르지 않는다.
+    calm(12/28 성주): 제목이 이미 "할 일"인 목록에서는 "시간을 골라 주세요" 같은 안내를 눈에 보이지 않게 둔다. 안내는 들어간 화면이 한다 */
+export function ReqLine({ r, to, showWhen = true, note, label, title, sel, onPick, tab, calm }: { r: RequestSummary; to?: string; showWhen?: boolean; note?: string; label?: string; title?: string; sel?: boolean; onPick?: (e: React.MouseEvent) => void; tab?: boolean; calm?: boolean }) {
+  if (tab) return <TabLine r={r} to={to} showWhen={showWhen} note={note} label={label} sel={sel} onPick={onPick} />;
+  const kind = statusKind(r);
+  const type = TYPE_LABEL[r.type] ?? "";
+  const at = note ?? (showWhen ? when(r.updated_at) : null);
+  return (
+    <Link className={`rrow r5${sel ? " picked" : ""}`} to={to ?? `/parent/requests/${r.id}`} onClick={onPick} aria-current={sel ? "true" : undefined}>
+      <span className={`ric${kind === "me" ? " act" : ""}`} aria-hidden="true">{typeIcon(r.type)}</span>
+      <span className="rmain">
+        <span className="rtop"><KidName r={r} /><span>{[type, at].filter(Boolean).join(" · ")}</span></span>
+        <b>{title ?? noMd(reqTitle(r.title) ?? `${type} 요청`)}</b>
+      </span>
+      <span className={calm && kind === "me" ? "sr-only" : `rside${kind === "me" ? " me" : ""}`}>{statusText(r, label)}</span>
       {Ic.chev}
     </Link>
   );
@@ -91,13 +131,14 @@ export function TodayTodo({ className = "", rail = false }: { className?: string
   const careOf = (type: "pickup" | "medication") => {
     /* 12/24 오늘 할 일만(care_date). care_date가 없는 옛 응답은 지금처럼 센다 */
     /* 선생님이 돌려보낸 것(반려)은 끝난 것처럼 지우지 않고 까닭과 함께 남긴다. 보호자가 취소한 것만 뺀다 */
-    const returned = (r: RequestSummary) => r.status === "rejected" && term(r.status_label) !== "취소함";
+    const returned = (r: RequestSummary) => r.status === "rejected" && !isCancelled(r);
     const list = items.filter((r) => r.type === type && (!ENDED.has(r.status) || returned(r)) && (r.care_date ? r.care_date === kstDate(0) : r.status !== "completed" || kstDay(r.updated_at) === kstDate(0)));
     /* 끝난 것은 아직 할 일이 남았을 때만 뺀다. 돌려보낸 것만 있으면 오늘 먹인 투약·끝난 하원도 같이 보인다 */
     return list.some(isOpen) ? list.filter((r) => r.status !== "completed") : list;
   };
   const groups = new Map<string, RequestSummary[]>();
-  for (const r of acts) { const k = `${r.type}|${r.next_action}`; groups.set(k, [...(groups.get(k) ?? []), r]); }
+  /* 형제가 있으면 아이별로 묶는다: 한 줄에 두 아이 일이 섞이지 않게 */
+  for (const r of acts) { const k = `${r.type}|${r.next_action}|${many ? r.child_id ?? r.child_name ?? "" : ""}`; groups.set(k, [...(groups.get(k) ?? []), r]); }
   const id = rail ? "todo-rail" : "todo-home";
   /* #681 태웅님 2번: 요청을 못 불러오면 칸을 말없이 지우지 않고 다시 불러오기를 보여 준다 */
   if (reqs.isError || (reqs.isPending && reqs.failureCount > 0)) return (
@@ -128,17 +169,7 @@ function TodoRow({ rs }: { rs: RequestSummary[] }) {
   const r = rs[0];
   const many = rs.length > 1;
   const to = !many ? `/parent/requests/${r.id}` : r.type === "consultation" ? "/parent/consultations" : "/parent/requests";
-  return (
-    <Link className="rrow" to={to}>
-      <span className="ric act" aria-hidden="true">{typeIcon(r.type)}</span>
-      <span className="rmain">
-        <span className="rmeta"><StatusChip r={r} /></span>
-        <b>{many ? `${TYPE_LABEL[r.type] ?? "요청"} ${rs.length}건` : noMd(reqTitle(r.title) ?? `${TYPE_LABEL[r.type] ?? ""} 요청`)}</b>
-      </span>
-      {many && <span className="cnt" aria-hidden="true">{rs.length}</span>}
-      {Ic.chev}
-    </Link>
-  );
+  return <ReqLine r={r} to={to} title={many ? `${TYPE_LABEL[r.type] ?? "요청"} ${rs.length}건` : undefined} showWhen={!many} calm />;
 }
 
 /** 오늘 하원·투약 칸: 보호자가 쓴 내용 그대로와 상태. 없으면 '없어요'와 바로 쓰는 버튼(묻고 전하기의 보내기 전 확인 칸이 바로 열린다) */
@@ -149,9 +180,9 @@ function CareTile({ type, reqs }: { type: "pickup" | "medication"; reqs: Request
       <span className="tile-h"><span className={`ric${reqs.length ? " act" : ""}`} aria-hidden="true">{type === "pickup" ? Ic.tPickup : Ic.tMed}</span><b>{label}</b></span>
       {reqs.length ? (
         <>
-          {/* 칸 높이를 맞추려고 두 건까지만. 더 있으면 요청 탭에서 본다 */}
+          {/* 칸 높이를 맞추려고 두 건까지만. 더 있으면 투약·귀가 기록에서 본다 */}
           <div className="tile-lines">{reqs.slice(0, 2).map((r) => <CareLine key={r.id} type={type} r={r} />)}</div>
-          {reqs.length > 2 && <Link className="tile-more" to="/parent/requests">{label} {reqs.length - 2}건 더 보기</Link>}
+          {reqs.length > 2 && <Link className="tile-more" to="/parent/all/care-history">{label} {reqs.length - 2}건 더 보기</Link>}
         </>
       ) : (
         <>
@@ -180,7 +211,7 @@ function CareLine({ type, r }: { type: "pickup" | "medication"; r: RequestSummar
 }
 
 /** 웹 오른쪽 칸(1240px 이상): 확인할 일 + 다가오는 원 일정 3개 */
-/* 12/23 원 일정 한 줄(원 일정 화면·웹 홈 같이 씀): 날짜(숫자·요일) · 제목 · 기간 · 엇갈림 안내 · 남은 날 */
+/* 12/23 원 일정 한 줄(원 일정 화면): 날짜(숫자·요일) · 제목 · 기간 · 엇갈림 안내 · 남은 날 */
 const WDK = (d: string) => "일월화수목금토"[new Date(`${d}T12:00:00Z`).getUTCDay()];
 const dayDiff = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 864e5);
 function left(d: string, end?: string | null) {
@@ -207,20 +238,6 @@ export function SchedRow({ e }: { e: CalendarItem }) {
 
 /** 원 이름표가 영어로 보이지 않게: mother·father 같은 값은 보호자 관계 이름으로 */
 const rel = (r?: string) => (r ? (RELATION_LABEL as Record<string, string>)[r] ?? r : r);
-
-/** 웹 홈의 원 일정 미리보기(가까운 3개). 휴대폰 홈에는 없고 '전체 > 원 일정'에 있다 */
-export function HomeSchedule() {
-  const cal = useCalendar(kstDate(0), kstDate(30));
-  const soon = mergeEvents(cal.data ?? []).slice(0, 3);
-  return (
-    <section className="grp h-cal w-only" aria-labelledby="home-cal">
-      <div className="between"><h2 className="sec" id="home-cal">원 일정</h2><Link className="more" to="/parent/schedule">모두 보기</Link></div>
-      {soon.length ? (
-        <div className="card rlist pnotes">{soon.map((e) => <SchedRow key={`${e.date}-${e.title}`} e={e} />)}</div>
-      ) : <p className="rail-none">{cal.isPending ? "불러오는 중이에요" : cal.isError ? "일정을 불러오지 못했어요" : "앞으로 30일 안에 잡힌 일정이 없어요"}</p>}
-    </section>
-  );
-}
 
 export function WebRail() {
   const cal = useCalendar(kstDate(0), kstDate(30));

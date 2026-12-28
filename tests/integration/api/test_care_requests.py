@@ -101,6 +101,8 @@ def test_care_list_medication_time_matches_detail(client, parent, teacher, direc
             assert response.status_code == 200, response.text
             item = next(r for r in response.json()["items"] if r["id"] == rid)
             assert item["medication_time"] == detail["medication_time"] == value
+            if kind == "medication":
+                assert item["sort_minute"] == {"11:30": 690, "14:00": 840, None: None}[value]
 
 
 def test_care_list_includes_current_child_identity(client, parent, teacher, director, care_backend):
@@ -201,6 +203,8 @@ def test_care_scope_staff_queue_and_guardian_list(client, parent, parent_other, 
         result = client.get(path, headers=actor)
         assert result.status_code == 200, result.text
         assert [g["id"] for g in result.json()["items"]] == [str(seed.PARENT)]
+        assert set(result.json()["items"][0]) == {"id", "display_name", "relation"}
+        assert result.json()["items"][0]["relation"] == "other"
     for actor in (parent_other, teacher_other):
         err(client.get(path, headers=actor), 404, "NOT_FOUND")
         err(client.get(f"{BASE}/requests/{rid}", headers=actor), 404, "NOT_FOUND")
@@ -238,7 +242,8 @@ def test_note_lines_show_current_care_state_and_sync_completion(client, parent, 
         return note, next(line for line in note["content"]["items"] if line["source"]["request_id"] == rid)
     original, line = note_line()
     assert line["key"] == kind and line["request_status"] == "received"
-    expected = "[TEST] 보호자가 적은 원문 2mL\n점심 뒤 1회" if kind == "medication" else "하늘이 보호자 인계 요청이 있었어요"
+    expected = ("투약 요청이 있어요. 정보를 확인해 주세요." if kind == "medication" else
+                "하늘이 보호자 인계 요청이 있었어요")
     assert line["value"] == expected
     before = line["value"]
     pickup = {"pickup_guardian_id": str(seed.PARENT)} if kind == "pickup" else {}
@@ -548,6 +553,7 @@ def test_staff_care_reject_requires_reason_and_notifies_parent(client, parent, t
     assert rejected.status_code == 200, rejected.text
     assert rejected.json()["request"]["status"] == "rejected"
     detail = client.get(f"{BASE}/requests/{rid}", headers=parent).json()
+    assert detail["request"]["resolution"] == "rejected"
     assert detail["rejection"] == {"reason_code": "other", "reason_text": "[TEST] 약을 다시 확인해 주세요"}
     assert detail["request"]["status_label"] == "처리할 수 없는 요청이에요"
     event = next(e for e in events(care_backend, rid) if e["detail"].get("care_decision") == "reject")
@@ -580,6 +586,7 @@ def test_parent_care_cancel_is_explicit_terminal_and_has_own_label(client, paren
     assert detail["care"] == before["care"]
     parent_item = next(r for r in client.get(BASE + "/requests?status=rejected&size=100", headers=parent).json()["items"] if r["id"] == rid)
     staff_item = next(r for r in client.get(BASE + "/care-requests?status=rejected&size=100", headers=teacher).json()["items"] if r["id"] == rid)
+    assert parent_item["resolution"] == staff_item["resolution"] == detail["request"]["resolution"] == "cancelled"
     assert parent_item["status_label"] == staff_item["status_label"] == "취소함"
     assert parent_item["next_action"] is staff_item["next_action"] is None
     event = next(e for e in events(care_backend, rid) if e["action"] == "cancelled")
@@ -884,7 +891,7 @@ def test_legacy_pickup_time_is_null_without_extracting_body_or_changing_note(
     assert request["care"]["pickup_time"] is None
     legacy = {**request, "care": {k: v for k, v in request["care"].items() if k != "pickup_time"}}
     assert care_lines([request]) == care_lines([legacy])
-    assert care_lines([request])[0]["value"] == body
+    assert care_lines([request])[0]["value"] == "귀가 요청이 있어요. 정보를 확인해 주세요."
 
 
 @pytest.mark.parametrize("changed", [False, True])
@@ -1009,3 +1016,17 @@ def test_words_never_make_a_registered_guardian(client, parent, teacher, care_ba
         assert care(pickup_guardian_id=None, pickup_relation=relation)["unregistered_pickup"] is True, relation
     chosen = care(pickup_guardian_id=str(seed.PARENT))
     assert chosen["unregistered_pickup"] is False and chosen["pickup_guardian_id"] == str(seed.PARENT), chosen
+
+
+@pytest.mark.parametrize("kind,word", [("medication", "투약"), ("pickup", "하원")])
+def test_undo_tells_the_requesting_parent_with_the_reason(client, parent, teacher, care_backend, kind, word):
+    """[TEST] 완료 알림을 받은 보호자가 약을 먹었거나 인계된 줄 알지 않게, 되돌리면 요청한 보호자에게 이유와 함께 알려요."""
+    rid = create(client, parent, kind).json()["request"]["id"]
+    who = {"pickup_guardian_id": str(seed.PARENT)} if kind == "pickup" else {}
+    assert decide(client, teacher, rid, **who).status_code == 200
+    assert decide(client, teacher, rid, "complete", **who).status_code == 200
+    assert not [n for n in notices(care_backend, rid) if n["kind"] == "care_undone"]
+    assert decide(client, teacher, rid, "undo", reason_text="[TEST] 다른 아이 것을 눌렀어요").status_code == 200
+    undone = [(str(n["recipient_id"]), n["title"], n["body"]) for n in notices(care_backend, rid) if n["kind"] == "care_undone"]
+    assert undone == [(str(seed.PARENT), "선생님이 완료를 되돌렸어요",
+                       f"선생님이 {word} 완료를 되돌렸어요. 아직 {word} 전이에요. 이유: [TEST] 다른 아이 것을 눌렀어요")]

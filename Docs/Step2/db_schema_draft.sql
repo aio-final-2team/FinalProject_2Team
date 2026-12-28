@@ -295,7 +295,7 @@ CREATE INDEX request_messages_req_idx ON request_messages (request_id, id);
 CREATE TABLE documents (
     id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     org_id          uuid NOT NULL REFERENCES organizations(id),
-    title           text NOT NULL,
+    title           text NOT NULL,         -- 올린 파일 이름. 글을 뽑을 때 확장자를 여기서 읽음
     doc_type        text NOT NULL
                     CHECK (doc_type IN ('notice', 'schedule', 'menu', 'policy',
                                         'consult_timetable', 'law', 'public_data')),
@@ -317,6 +317,7 @@ CREATE TABLE documents (
     content_sha256  text NOT NULL,
     is_virtual      boolean NOT NULL DEFAULT true,
     created_at      timestamptz NOT NULL DEFAULT now(),
+    display_title   text,                  -- 모든 화면에 보일 공통 제목(0072). 0072 전에 올린 자료는 NULL
     FOREIGN KEY (uploaded_by, org_id) REFERENCES users(id, org_id),
     FOREIGN KEY (supersedes_id, org_id) REFERENCES documents(id, org_id),
     UNIQUE (org_id, content_sha256),
@@ -807,7 +808,7 @@ CREATE TABLE notifications (
                                   'completed', 'rejected', 'note_sent',
                                   'slot_hold_expired', 'hold_resumed',
                                   'consultation_ending', 'consultation_delayed', 'care_requested', 'care_confirmed',
-                                  'parent_message', 'reassigned', 'consultation_booked', 'note_corrected', 'cancelled', 'care_rejected', 'memory_candidate', 'feed_comment', 'photo_face_candidate', 'class_meetup_fixed', 'class_meetup_cancelled', 'bus_arriving','join_requested','consultation_cancelled','class_photo_failed','consultation_starting','class_photo_published','join_approved','care_handled')),
+                                  'parent_message', 'reassigned', 'consultation_booked', 'note_corrected', 'cancelled', 'care_rejected', 'memory_candidate', 'feed_comment', 'photo_face_candidate', 'class_meetup_fixed', 'class_meetup_cancelled', 'bus_arriving','join_requested','consultation_cancelled','class_photo_failed','consultation_starting','class_photo_published','join_approved','care_handled','care_undone')),
     title         text NOT NULL,
     body          text,
     dedupe_key    text NOT NULL UNIQUE,    -- 요청 이력 또는 상담 예약·종류·수신자 키(설계서 2.6). 같은 알림 두 번 안 감
@@ -1137,7 +1138,7 @@ CREATE TABLE class_meetup_rsvps (
     FOREIGN KEY (guardian_id,org_id) REFERENCES users(id,org_id)
 );
 
--- 보호자가 놓친 글을 열면 마지막 읽음과 세 줄 요약을 보관해요.
+-- 보호자가 놓친 글을 열면 마지막 읽음과 짧은 요약을 보관해요.
 
 CREATE TABLE class_missed_reads (
     org_id uuid NOT NULL,
@@ -1145,7 +1146,7 @@ CREATE TABLE class_missed_reads (
     guardian_id uuid NOT NULL,
     read_at timestamptz,
     cache_key text NOT NULL DEFAULT '',
-    summary jsonb CHECK (jsonb_typeof(summary) = 'array' AND jsonb_array_length(summary) = 3),
+    summary jsonb CHECK (jsonb_typeof(summary) = 'array' AND jsonb_array_length(summary) > 0),
     PRIMARY KEY (classroom_id,guardian_id),
     FOREIGN KEY (classroom_id,org_id) REFERENCES classrooms(id,org_id),
     FOREIGN KEY (guardian_id,org_id) REFERENCES users(id,org_id)

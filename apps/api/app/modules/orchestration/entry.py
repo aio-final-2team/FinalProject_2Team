@@ -94,35 +94,20 @@ def owner_ports(note_review=None, *, consult_body=None):
             return RoleResult(item, needs_info=("보호자에게 돌봄 신청을 확인해 주세요.",))
         return notes.review_care(conn, org, event, item, prepared)
 
-    def last_body(conn, org, rid):
-        return consult_body or next(m["body"] for m in reversed(commands.messages(conn, org, rid))
-                                    if m["sender_role"] == "parent")
-
-    def read_wish(org, scope, day, rid, wanted=None):
-        """하루가 정해진 희망만 AI로 읽는다. 나머지는 consult_slots가 규칙으로 읽는다."""
-        from app.modules.consultations.slots import fallback_preference
-
-        if day == scope.today:
-            with transaction() as conn:
-                found = fallback_preference(last_body(conn, org, rid), datetime.now(KST))
-            if not found or found.get("date_from") != day.isoformat():
-                return None
-        return slots.read_wish(org, scope, day, rid, wanted or consult_body)
+    def read_wish(org, scope, day, rid, wanted=None, fallback=None):
+        return slots.read_wish(org, scope, day, rid, wanted or consult_body, fallback)
 
     def consult_slots(conn, org, scope, day, rid, wish=None):
-        from app.modules.consultations.slots import fallback_preference
         from app.modules.requests.requests import _slot_candidates
 
-        # 무모델 경로의 기본 날짜가 오늘이면 서버가 마지막 희망 글에서 날짜 범위를 복원한다.
-        if day != scope.today or wish is not None:
+        # 하루로 정해진 희망은 그날에서, 나머지는 내일부터 14일 안에서 희망에 맞는 후보를 찾는다.
+        if day != scope.today or wish and wish.get("date_from") == wish.get("date_to") == day.isoformat():
             return slots.consult_slots(conn, org, scope, day, rid, wish)
         req = commands.get_request(conn, org, rid)
         if (req["classroom_id"], req["child_id"], req["requester_id"], req["assignee_id"]) != (
                 scope.classroom_id, scope.child_id, scope.guardian_id, scope.teacher_id):
             raise PermissionError("상담 대상 불일치")
-        now = datetime.now(KST)
-        preference = fallback_preference(last_body(conn, org, rid), now)
-        return _slot_candidates(conn, req, scope.teacher_id, now, preference)
+        return _slot_candidates(conn, req, scope.teacher_id, datetime.now(KST), wish)
 
     return OwnerPorts(transaction, store, commands, _Ports(cards, save_card=save_card), PhotoTools(),
                       _Ports(notes, note_review or review, prepare_care=prepare_care, review_care=review_care),
@@ -658,7 +643,6 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
                     who = pick("classify_care", who)
                 proposal = supervisor.classify_request(kind, dialogue_window(supervisor.safe_body(self.body))[1],
                                                        planner, asked, who)
-                proposal = supervisor.with_consultation(kind, self.body, proposal)
                 whole, pieces = mixed_items(kind, self.body, proposal)
                 if pieces:
                     pieces = supervisor.with_carried(kind, self.body, whole, pieces)

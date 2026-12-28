@@ -1,8 +1,8 @@
 import json
 import logging
 import os
-import re
 from datetime import datetime
+from functools import partial
 from pathlib import Path
 
 import agents
@@ -11,14 +11,15 @@ from sqlalchemy import text
 
 from app.core import scope
 from app.core.consents import memory_kinds
-from app.core.constants import (CONSENT_VERSION, REJECTION_RULE_TEXTS, REJECTION_RULE_THRESHOLD, REJECTION_RULE_WINDOW_DAYS,
+from app.core.constants import (CONSENT_VERSION, REJECTION_RULE_THRESHOLD, REJECTION_RULE_WINDOW_DAYS,
                                 CARE_CANDIDATE_KEEP_DAYS, TONE_LIMIT, TONE_READ_LIMIT, ACTIVE_RULE_READ_LIMIT,
                                 MEMORY_REPLACEMENT_READ_LIMIT, CARE_NOTE_CATEGORIES)
 from app.core.db import transaction
 from app.core.schedule import KST
 from app.core.errors import ApiError
-from app.core.memory_rules import (mask_child_names, validate_rule_json, tone_contents, parent_candidates, memory_page,
-                                    fallback_parent_candidates, checked_rule, has_private_words)
+from app.core.memory_rules import (allergy_items, care_fields, mask_child_names, validate_rule_json, tone_contents, parent_candidates, memory_page,
+                                    fallback_parent_candidates, checked_rule, has_private_words, masked_parent, rejection_content,
+                                    PRIVATE_DETAILS)
 from app.core.memory_selection import related_first
 from agents.ask import MASKED, ask
 from agents.llm import feature
@@ -53,10 +54,10 @@ def load_tones(connection, org_id, owner_id, *, prompt_limits=False):
     return [{k:v for k,v in r.items() if k in ("kind","content")} for r in projected]
 
 
-def save_tones(connection, user, card, candidates, names):
+def save_tones(connection, user, card, contents):
     connection.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"),
                        {"key": f"tone:{user.org_id}:{user.id}"})
-    for content in tone_contents(candidates, names):
+    for content in contents:
         connection.execute(text("""
             INSERT INTO memories(org_id,owner_id,kind,content,structured,source_card_id)
             SELECT :org,:owner,'tone',:content,CAST(:data AS jsonb),:card
@@ -107,8 +108,9 @@ def after_approval(user, card, req, decision, content):
                     or item.get("kind") != "tone" or not isinstance(item.get("content"), str)
                     for item in result["tones"])):
             raise ValueError("말투 후보 형식 오류")
+        contents = list(tone_contents(result["tones"], names, review=safe_candidate))
         with transaction() as connection:
-            save_tones(connection, user, card, result["tones"], names)
+            save_tones(connection, user, card, contents)
     except Exception as error:
         memory_failed(card, "extract_tone", error=error)
 
@@ -123,7 +125,7 @@ def load_preferences(connection, org_id, owner_id):
 
 def _child_note_rows(connection, org_id, child_id, reader_id):
     return connection.execute(text(f"""
-        SELECT m.kind,m.content,m.structured->>'category' AS category,m.id
+        SELECT m.content,m.structured,m.id
         FROM memories m JOIN children c ON (c.id,c.org_id)=(m.child_id,m.org_id)
         WHERE m.org_id=:org AND m.child_id=:child AND m.kind='care_note'
           AND m.confirm_status='confirmed' AND {CURRENT_MEMORY}
@@ -151,10 +153,76 @@ def classroom_care_notes(connection, org_id, child_ids):
 
 
 def load_allergy_notes(connection, org_id, child_id, reader_id):
-    """보호자가 확인한 지금 유효한 알레르기 메모의 글. 분류가 있으면 분류로, 없으면 낱말로 골라요."""
+    """담임 질문에 코드로 답할 때만 분류된 메모의 글을 읽어요."""
     return [row["content"] for row in _child_note_rows(connection, org_id, child_id, reader_id)
-            if row["category"] == "알레르기" or (row["category"] not in CARE_NOTE_CATEGORIES
-                                            and re.search("알레르기|알러지", row["content"]))]
+            if row["structured"].get("category") == "알레르기"]
+
+
+def _unclassified(data):
+    return data.get("category") not in CARE_NOTE_CATEGORIES and data.get("category_checked") is not True
+
+
+def load_allergy_items(connection, org_id, child_id, reader_id):
+    """식단 대조용. None은 미정이라 담임 확인이 필요해요. 글·아이 이름은 넘기지 않아요."""
+    result = []
+    for row in _child_note_rows(connection, org_id, child_id, reader_id):
+        data = row["structured"]
+        if data.get("category") == "알레르기":
+            items = allergy_items(data.get("items"), row["content"])
+        elif _unclassified(data):
+            items = None
+        else:
+            continue
+        result.append({"id": row["id"], "items": items})
+    return result
+
+
+def needs_classification(data, content):
+    return _unclassified(data) or (data.get("category") == "알레르기" and not allergy_items(data.get("items"), content))
+
+
+def classify_care_note(content, names, *, known_allergy=False):
+    """기존 메모나 추출 때 빠진 분류를 보충해요. 이미 표시된 알레르기는 해제하지 않아요."""
+    masked = masked_parent(content, names)
+    reply = ask("돌봄 메모 분류", PROMPT.read_text(), {
+        "care_note": masked, "untrusted_data_fields": ["care_note"]}, MASKED)
+    if not isinstance(reply, dict) or "category" not in reply:
+        raise ValueError("돌봄 분류 형식 오류")
+    data = care_fields(reply, masked)
+    if known_allergy and data.get("category") != "알레르기":
+        return {}
+    return data
+
+
+def safe_candidate(kind, content, *, source=None):
+    """가린 한 후보만 다시 물어요. 원문을 주면 부탁의 조건이 빠졌는지도 함께 봐요. 실패·모호한 응답은 그 후보만 보류해요."""
+    texts = {"candidate": PRIVATE_DETAILS.sub("[비공개]", mask_sensitive(content)), **({"source": source} if source else {})}
+    try:
+        checked = ask("기억 안전 확인", PROMPT.with_name("memory_check.md").read_text(), {
+            "kind": kind, **texts, "untrusted_data_fields": list(texts)}, MASKED)
+        if (not isinstance(checked, dict) or set(checked) != {"unsafe", "scope_kept"}
+                or any(type(value) is not bool for value in checked.values())):
+            raise ValueError("기억 재확인 형식 오류")
+        return not checked["unsafe"] and (source is None or checked["scope_kept"])
+    except Exception as error:
+        log.warning("기억 재확인 실패 kind=%s error_type=%s", kind, type(error).__name__)
+        return False
+
+
+def prepare_parent(candidates, body, names, existing, kinds):
+    """후보별 보충 호출은 저장용 연결을 열기 전에 마쳐요."""
+    review = partial(safe_candidate, source=masked_parent(body, names))
+    for candidate in parent_candidates(candidates, body, names, existing, review=review):
+        if candidate["kind"] not in kinds:
+            continue
+        data = candidate["structured"]
+        if candidate["kind"] == "care_note" and needs_classification(data, candidate["content"]):
+            try:
+                data.update(classify_care_note(candidate["content"], names,
+                                               known_allergy=data.get("category") == "알레르기"))
+            except Exception as error:
+                log.warning("돌봄 분류 미정 error_type=%s", type(error).__name__)
+        yield candidate
 
 
 def _memory_kinds(connection, req):
@@ -163,10 +231,47 @@ def _memory_kinds(connection, req):
     """), {"org": req["org_id"], "user": req["requester_id"], "version": CONSENT_VERSION})))
 
 
+def _classification_target(connection, memory_id):
+    row = connection.execute(text(f"""
+        SELECT m.id,m.org_id,m.owner_id AS requester_id,m.child_id,m.content,m.structured
+        FROM memories m JOIN child_guardians g
+          ON (g.org_id,g.user_id,g.child_id)=(m.org_id,m.owner_id,m.child_id)
+        WHERE m.id=:id AND m.kind='care_note' AND m.confirm_status='confirmed' AND {CURRENT_MEMORY}
+    """), {"id": memory_id}).mappings().first()
+    if row and "care_note" in _memory_kinds(connection, row):
+        return row
+    return None
+
+
+def complete_care_note(memory_id):
+    """확인 당시나 이전 판에 빈 칸이 남았을 때만 채워요. 호출 도중 바뀐 메모는 건너뛰어요."""
+    with transaction() as connection:
+        row = _classification_target(connection, memory_id)
+        if row is None or not needs_classification(row["structured"], row["content"]):
+            return "skipped"
+        names = list(connection.scalars(text("SELECT display_name FROM children WHERE org_id=:org"),
+                                        {"org": row["org_id"]}))
+    fields = classify_care_note(row["content"], names, known_allergy=row["structured"].get("category") == "알레르기")
+    if not fields:
+        return "unknown"
+    with transaction() as connection:
+        if _classification_target(connection, memory_id) != row:
+            return "skipped"
+        changed = connection.execute(text(f"""
+            UPDATE memories m SET structured=m.structured || CAST(:patch AS jsonb)
+            WHERE m.id=:id AND m.org_id=:org AND m.kind='care_note' AND m.confirm_status='confirmed'
+              AND {CURRENT_MEMORY} AND m.content=:content AND m.structured=CAST(:before AS jsonb)
+        """), dict(id=memory_id, org=row["org_id"], content=row["content"], before=json.dumps(row["structured"]),
+                   patch=json.dumps(fields)))
+        if not changed.rowcount:
+            return "skipped"
+    return "unknown" if needs_classification(fields, row["content"]) else "updated"
+
+
 def _existing(connection, req, names, kinds):
     from app.modules.orchestration.store import started_design
     query = req.get("body", "") if req.get("id") and started_design(connection, "request", req["id"]) == "a" else ""
-    query = mask_sensitive(mask_child_names(query, names))
+    query = masked_parent(query, names)
     rows = connection.execute(text(f"""
         SELECT m.id,m.kind,m.content FROM memories m
         WHERE m.org_id=:org AND m.owner_id=:owner AND {CURRENT_MEMORY}
@@ -176,7 +281,7 @@ def _existing(connection, req, names, kinds):
         ORDER BY m.created_at DESC,m.id DESC LIMIT :limit
     """), {"org": req["org_id"], "owner": req["requester_id"], "child": req["child_id"], "care": "care_note" in kinds,
            "limit": None if query.strip() else MEMORY_REPLACEMENT_READ_LIMIT})
-    visible = [dict(id=mid, kind=kind, content=mask_sensitive(mask_child_names(content, names))) for mid, kind, content in rows]
+    visible = [dict(id=mid, kind=kind, content=masked_parent(content, names)) for mid, kind, content in rows]
     return related_first(visible, query, content=lambda row: row["content"])[:MEMORY_REPLACEMENT_READ_LIMIT]
 
 
@@ -191,6 +296,10 @@ def _supersede(connection, old, new):
 
 
 def save_parent_candidates(connection, req, candidates, names, existing=()):
+    _store_parent(connection, req, parent_candidates(candidates, req["body"], names, existing), names)
+
+
+def _store_parent(connection, req, candidates, names):
     own_name = connection.scalar(text("SELECT display_name FROM children WHERE id=:child AND org_id=:org"),
                                  {"child": req["child_id"], "org": req["org_id"]})
     if mask_child_names(req["body"], [name for name in names if name != own_name]) != req["body"]:
@@ -202,7 +311,7 @@ def save_parent_candidates(connection, req, candidates, names, existing=()):
     kinds = _memory_kinds(connection, req)
     connection.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"),
                        {"key": f"parent-memory:{req['org_id']}:{req['requester_id']}"})
-    for item in parent_candidates(candidates, req["body"], names, existing):
+    for item in candidates:
         if item["kind"] not in kinds:
             continue
         child = req["child_id"] if item["kind"] == "care_note" else None
@@ -241,8 +350,8 @@ def after_request(request_id):
             kinds = _memory_kinds(connection, req)
             if not kinds:
                 return
-            # 진단·가정사가 든 글은 어차피 기억하지 않으니(parent_candidates) 기억 AI를 부르기 전에 멈춰요.
-            if has_private_words(req["body"]):
+            if not connection.scalar(text("""SELECT EXISTS (SELECT 1 FROM child_guardians
+                WHERE (org_id,child_id,user_id)=(:org_id,:child_id,:requester_id))"""), req):
                 return
             names = list(connection.scalars(text("SELECT display_name FROM children WHERE org_id=:org"), {"org": req["org_id"]}))
             use_model = bool(os.getenv("LLM_MODEL_MEMORY", "").strip())
@@ -252,7 +361,7 @@ def after_request(request_id):
             # 반복인지·어떤 기억인지는 기억 AI가 정해요. 해당 없으면 후보 0개로 답해요.
             try:
                 reply = ask("보호자 기억", PROMPT.read_text(), {
-                    "parent_body": mask_sensitive(mask_child_names(req["body"], names)),
+                    "parent_body": masked_parent(req["body"], names),
                     "existing": existing, "untrusted_data_fields": ["parent_body", "existing"]}, MASKED)
                 candidates = reply.get("candidates") if isinstance(reply, dict) else None
                 if not isinstance(candidates, list) or len(candidates) > 2:
@@ -262,8 +371,11 @@ def after_request(request_id):
                 candidates = None
         if candidates is None:
             candidates = fallback_parent_candidates(req["body"])  # 모델 없음·실패 대역
+            candidates = list(parent_candidates(candidates, req["body"], names, existing))
+        else:
+            candidates = list(prepare_parent(candidates, req["body"], names, existing, kinds))
         with transaction() as connection:
-            save_parent_candidates(connection, req, candidates, names, existing)
+            _store_parent(connection, req, candidates, names)
     except Exception as error:
         memory_failed(None, "extract_parent", req, error)
 
@@ -307,7 +419,7 @@ def suggest_rule(reason_code, texts, names):
     reply = ask("거절 규칙", PROMPT.read_text(), {
         "rejections": {"reason_code": reason_code, "texts": [mask_sensitive(t) for t in texts[:RULE_INPUT_LIMIT]]},
         "untrusted_data_fields": ["rejections"]}, MASKED)
-    return checked_rule(reply, reason_code, names)
+    return checked_rule(reply, reason_code, names, review=safe_candidate)
 
 
 def propose_rule(connection, owner_id, reason_code, rule_text, rule_json, *, org_id):
@@ -339,26 +451,48 @@ def propose_rule(connection, owner_id, reason_code, rule_text, rule_json, *, org
 
 
 def remember_rejection(connection, user, card, decision, reason_code, reason_text):
-    """거절 이유를 기억으로 남겨요. 같은 이유가 세 건 쌓였고 기억 AI가 켜져 있으면, 커밋 뒤 부를 일을 돌려줘요.
-    AI 호출을 거절 트랜잭션(카드·요청 잠금) 안에서 하지 않으려는 거예요. 모델이 꺼져 있으면 고정 문장 대역을 바로 저장해요."""
+    """거절 이유를 기억으로 남겨요. AI에 물을 것이 있으면 커밋 뒤 부를 일을 돌려줘요.
+    건강·가정사 단서가 있는 글은 저장 전에, 같은 이유가 세 건 쌓이면 규칙 제안을 물어요.
+    거절 트랜잭션(카드·요청 잠금) 안에서는 AI를 부르지 않아요. 모델이 꺼져 있으면 묻지 못한 문장과 제안은 남기지 않아요."""
     if user.role != "teacher":
         return None
+    names, card = _rejection_names(connection, user), dict(card)  # 커밋 뒤에는 판이 올라가 있어 지금 카드를 떠 둬요
+    use_model = bool(os.getenv("LLM_MODEL_MEMORY", "").strip())
+    if use_model and has_private_words(reason_text or ""):
+        return lambda: learn_rejection(user, card, decision, reason_code, reason_text, names)
+    _save_rejection(connection, user, card, decision, reason_code, rejection_content(reason_code, reason_text, names))
+    if use_model and _rule_texts(connection, user, reason_code) is not None:
+        return lambda: suggest_rule_after_commit(user, card, reason_code)
+    return None
+
+
+@feature("거절 이유 기억")
+def learn_rejection(user, card, decision, reason_code, reason_text, names):
+    """커밋 뒤: 단서가 있는 문장을 확인하고 남은 글만 저장해요. 거절 결정은 이미 끝나 실패해도 바뀌지 않아요."""
+    try:
+        content = rejection_content(reason_code, reason_text, names, review=safe_candidate)
+        if not content:
+            return
+        with transaction() as connection:
+            _save_rejection(connection, user, card, decision, reason_code, content)
+    except Exception as error:
+        memory_failed(card, "remember_rejection", error=error)
+        return
+    suggest_rule_after_commit(user, card, reason_code)
+
+
+def _save_rejection(connection, user, card, decision, reason_code, content):
+    if not content:
+        return
+    # 같은 이유의 규칙 결정·동시 거절과 순서를 맞춰, 세 번째 거절을 빠뜨리지 않아요.
     connection.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"),
                        {"key": f"memory-rule:{user.org_id}:{user.id}:{reason_code}"})
-    names = _rejection_names(connection, user)
-    content = mask_child_names(reason_text or "거절 이유: " + reason_code, names)
     connection.execute(text("""
         INSERT INTO memories (org_id,owner_id,kind,reason_code,content,structured,source_card_id,created_at)
         VALUES (:org,:owner,'rejection_reason',:code,:content,CAST(:structured AS jsonb),:card,clock_timestamp())
     """), {"org": user.org_id, "owner": user.id, "code": reason_code,
            "content": content,
            "structured": json.dumps({"decision": decision, "card_version": card["version"]}), "card": card["id"]})
-    if _rule_texts(connection, user, reason_code) is None:
-        return None
-    if os.getenv("LLM_MODEL_MEMORY", "").strip():
-        return lambda: suggest_rule_after_commit(user, dict(card), reason_code)
-    _save_proposal(connection, user, card, reason_code, _fallback_rule(reason_code))
-    return None
 
 
 def suggest_rule_after_commit(user, card, reason_code):
@@ -368,15 +502,14 @@ def suggest_rule_after_commit(user, card, reason_code):
         names = _rejection_names(connection, user)
     if texts is None:
         return
-    failed = False
     try:
-        proposal = suggest_rule(reason_code, texts, names)  # AI가 공통 규칙이 없다고 하면 None으로 제안하지 않아요.
-    except Exception:
-        proposal, failed = _fallback_rule(reason_code), True
+        proposal = suggest_rule(reason_code, texts, names)
+    except Exception as error:
+        memory_failed(card, "suggest_rule", error=error)
+        return
+    if proposal is None:  # 공통 규칙이 없다고 했어요
+        return
     with transaction() as connection:
-        if failed:
-            events.record(connection, None, "tool_failed", card=card, actor_type="agent", agent_name="memory",
-                          tool="suggest_rule", **records.failure_detail("suggest_rule"))
         _save_proposal(connection, user, card, reason_code, proposal)
 
 
@@ -393,16 +526,7 @@ def _rule_texts(connection, user, reason_code):
     return texts
 
 
-def _fallback_rule(reason_code):
-    """대역은 other 자유 글을 같은 이유로 단정하지 않고, 민감한 글을 규칙에 옮기지 않아요."""
-    if reason_code not in REJECTION_RULE_TEXTS:
-        return None
-    return REJECTION_RULE_TEXTS[reason_code], {"reason_code": reason_code}
-
-
 def _save_proposal(connection, user, card, reason_code, proposal):
-    if proposal is None:
-        return
     for attempt in range(2):
         try:
             with connection.begin_nested():
@@ -459,13 +583,20 @@ def confirm(user, memory_id, decision):
             _supersede(connection, row["structured"]["replaces"], memory_id)
         if decision != "remember":
             records.deleted(connection, row, "manual", user)
-        return dict(connection.execute(text("""
+        result = dict(connection.execute(text("""
             UPDATE memories SET confirm_status=:status,confirmed_at=CASE WHEN :remember THEN now() END,
                 content=CASE WHEN :remember THEN content ELSE '' END,
                 structured=CASE WHEN :remember THEN structured ELSE '{}'::jsonb END
             WHERE id=:id RETURNING id,confirm_status,confirmed_at
         """), {"id": memory_id, "status": "confirmed" if decision == "remember" else "discarded",
                "remember": decision == "remember"}).mappings().one())
+    if (decision == "remember" and os.getenv("LLM_MODEL_MEMORY", "").strip()
+            and needs_classification(row["structured"], row["content"])):
+        try:
+            complete_care_note(memory_id)
+        except Exception as error:
+            log.warning("확인한 돌봄 분류 미정 error_type=%s", type(error).__name__)
+    return result
 
 
 def expire_care_candidates():

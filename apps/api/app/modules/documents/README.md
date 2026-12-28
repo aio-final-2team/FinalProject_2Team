@@ -42,7 +42,7 @@ T11 가상 원 자료 다섯 폴더의 Markdown 30개 중 29개를 넣어요. �
 
 ## 임베딩·답변 초안 (T33)
 
-기본은 낱말 검색과 모의 초안입니다. `apps/api/requirements-embedding.txt`를 별도로 설치하고
+기본은 낱말 검색이고 답변 초안은 비어 있습니다(선생님이 직접 씁니다). `apps/api/requirements-embedding.txt`를 별도로 설치하고
 `EMBEDDING_MODEL=BAAI/bge-m3`로 설정하면 첫 사용 때 모델을 읽습니다. 원 자료를 넣은 뒤
 `PYTHONPATH=apps/api python -m db.seeds.embed`로 빈 조각의 벡터를 채웁니다.
 같은 판(`bge-m3@1`)의 벡터가 있는 조각은 낱말 점수와 코사인 유사도를 반씩 섞습니다.

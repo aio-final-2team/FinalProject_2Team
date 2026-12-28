@@ -1,23 +1,27 @@
 /* 학부모 v2 · 피드. 12/22 성주: 제목은 '피드', 오른쪽 위에 글쓰기·아이 앨범 아이콘(앨범 카드·글쓰기 버튼·칸 안내는 뺌).
    칸: 우리 반 · 원 소식 · 동네(선택 기능). 올라온 글은 둥근 테두리 카드(인스타 피드형).
-   공감·댓글 수는 동네 글만 서버가 준다. 우리 반·원 소식은 시간과 사진 수만. 사진은 원본 비율 그대로. */
+   공감·댓글은 우리 반 글과 동네 글에(12/24 #740). 원 소식은 시간과 사진 수만. 사진은 원본 비율 그대로. */
 import { useEffect, useMemo, useRef, useState, type UIEvent } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
-import { useAlbum, useDeletePost, usePosts, type Photo, type Post } from "@/api/feed";
+import { isOwnPost, useAlbum, useDeletePost, usePosts, type Photo, type Post } from "@/api/feed";
 import { useSession } from "@/app/session";
-import PhotoViewer from "@/v2/live/PhotoViewer";
 import { AuthPhoto } from "@/components/AuthPhoto";
 import { useSheetBack } from "@/components/useSheetBack";
+import { useToast } from "@/components/Toast";
 import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
 import { nameI, noMd } from "@/domain/notes";
-import { ClassCommunity } from "@/features/feed/ClassCommunity";
 import { NeighborhoodActions } from "@/features/feed/NeighborhoodFeed";
 import { ComposeV2 } from "./ComposeV2";
+import { MeetupsV2 } from "./MeetupsV2";
+import PhotoZoom from "./PhotoZoom";
+import { PostActions } from "./PostActions";
 import { Ic } from "./ParentV2Layout";
+import { isTodayKST } from "../live/when";
 import { useChild, when } from "./data";
 import { BState } from "./BState";
+import { KidPick } from "./KidPick";
 
 type FeedTab = "class" | "meetup" | "org" | "neighborhood";
 /* 12/22 성주: 놓친 이야기는 뺌, 반 모임은 글 목록 위 접기 대신 따로 칸. 반 모임·동네는 팀 화면처럼 선택 기능이 켜졌을 때만 */
@@ -25,7 +29,9 @@ const FEED_TABS: { key: FeedTab; label: string }[] = [{ key: "class", label: "�
 
 type HoodPost = { id: string; body: string; author_label: string; created_at: string; photos: Photo[]; like_count: number; liked_by_me: boolean; comment_count: number };
 /* 팀 서버 두 응답(반·원 글, 동네 글)을 같은 모양으로 */
-type Row = { id: string; mine?: boolean; who: string; place: string; at: string; body: string; photos: Photo[]; like?: number; comment?: number; hood?: HoodPost };
+/* 글쓴이 이름(예: 하늘이 보호자)과 좋아요·댓글 수는 서버가 준다. 이름은 #752 뒤로 온다 */
+type ClassPost = Post & { author_label?: string | null; like_count?: number; liked_by_me?: boolean; comment_count?: number };
+type Row = { liked?: boolean; id: string; mine?: boolean; who: string; place: string; at: string; body: string; photos: Photo[]; like?: number; comment?: number; hood?: HoodPost };
 
 export default function FeedV2() {
   const { user } = useSession();
@@ -33,6 +39,9 @@ export default function FeedV2() {
   const [params, setParams] = useSearchParams();
   const tab = (FEED_TABS.find((t) => t.key === params.get("tab"))?.key ?? "class") as FeedTab;
   const classLane = child ? { kind: "class" as const, id: child.classroom_id } : undefined;
+  const [seenRooms, setSeenRooms] = useState<string[]>([]);
+  const rooms = classLane && !seenRooms.includes(classLane.id) ? [...seenRooms, classLane.id] : seenRooms;
+  if (tab === "meetup" && rooms !== seenRooms) setSeenRooms(rooms);
   const orgLane = user ? { kind: "org" as const, id: user.org_id } : undefined;
   const posts = usePosts(tab === "class" ? classLane : tab === "org" ? orgLane : undefined);
   /* 12/24 #740 새 글이 1분 넘게 안 뜨던 것: 피드를 보는 동안 30초마다, 창으로 돌아올 때 다시 읽는다(읽기만, AI 호출 없음) */
@@ -49,43 +58,56 @@ export default function FeedV2() {
   const room = child?.classroom_name ?? "우리 반";
   const name = child ? nameI(child.display_name) : "우리 아이";
   const myPhotos = (album.data ?? []).filter((p) => !p.media_type || p.media_type.startsWith("image/"));
-  const today = myPhotos.filter((p) => when(p.created_at).startsWith("오늘")).length;
+  const today = myPhotos.filter((p) => isTodayKST(p.created_at)).length;
 
   const rows: Row[] = useMemo(() => tab === "neighborhood"
     ? (hood.data?.items ?? []).map((h) => ({ id: h.id, who: h.author_label, place: "동네", at: h.created_at, body: h.body, photos: h.photos, like: h.like_count, comment: h.comment_count, hood: h }))
-    : (posts.data ?? []).map((p: Post) => ({ id: p.id, mine: p.author_id === user?.id, who: p.author_id === user?.id ? "나" : p.lane === "class" ? p.author_label ?? "우리 반 보호자" : "원 소식", place: p.lane === "class" ? room : "원", at: p.created_at, body: p.body, photos: p.photos })),
+    : (posts.data ?? []).map((p: ClassPost) => ({ id: p.id, mine: isOwnPost(p, user?.id), who: isOwnPost(p, user?.id) ? "나" : p.lane === "class" ? p.author_label || "우리 반 보호자" : "원 소식", like: p.like_count, liked: p.liked_by_me, comment: p.comment_count, place: p.lane === "class" ? room : "원", at: p.created_at, body: p.body, photos: p.photos })),
   [tab, hood.data, posts.data, user?.id, room]);
   const q = tab === "neighborhood" ? hood : posts;
+  /* 보고 있는 동안 새로 온 글만 위에서 들어온다. 칸을 처음 열 때 있던 글은 그대로 */
+  const seen = useRef<{ tab: string; ids: Set<string> } | null>(null);
+  const seenKey = `${tab}|${tab === "class" ? classLane?.id : ""}`;
+  const isNew = (id: string) => seen.current?.tab === seenKey && !seen.current.ids.has(id);
+  useEffect(() => {
+    if (!rows.length) return;
+    const t = window.setTimeout(() => { seen.current = { tab: seenKey, ids: new Set(rows.map((r) => r.id)) }; }, 600);
+    return () => window.clearTimeout(t);
+  }, [seenKey, rows]);
 
   return (
     <>
       <header className="top">
         <h1 className="ttl">피드</h1>
         <div className="row" style={{ display: "flex", gap: 8 }}>
-          {(tab === "class" || tab === "org") && (
-            <button type="button" className="iconbtn" aria-label={tab === "class" ? `${room}에 글쓰기` : "원 소식에 글쓰기"} onClick={() => setCompose(true)} disabled={tab === "class" ? !classLane : !orgLane}>{Pen}</button>
+          {tab === "class" && (
+            <button type="button" className="iconbtn" aria-label={`${room}에 글쓰기`} onClick={() => setCompose(true)} disabled={!classLane}>{Pen}</button>
           )}
-          <Link className="iconbtn" to="/parent/child" aria-label={`${name} 앨범${today ? `, 오늘 새 사진 ${today}장` : ""}`}>{Ic.feed}{today > 0 && <span className="dot" />}</Link>
+          <Link className="iconbtn" to="/parent/child" aria-label={`${name} 사진${today ? `, 오늘 새 사진 ${today}장` : ""}`}>{Ic.feed}{today > 0 && <span className="dot" />}</Link>
         </div>
       </header>
       <main className="body">
-        <div className="chips" role="tablist" aria-label="소식 고르기">
-          {FEED_TABS.map((t) => <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} className={`chip${tab === t.key ? " on" : ""}`} onClick={() => setParams({ tab: t.key }, { replace: true })}>{t.label}</button>)}
+        {/* 우리 반 소식·모임은 고른 아이의 반 것이다. 형제가 같은 반이면 바꿔도 같아서 두지 않는다 */}
+        {(tab === "class" || tab === "meetup") && new Set(kids.map((k) => k.classroom_id)).size > 1 && <KidPick />}
+        {/* 위의 아이 버튼과 헷갈리지 않게 이 줄은 밑줄만(12/25). 요청 탭의 종류 줄과 같은 모양 */}
+        <div className="under" role="tablist" aria-label="소식 고르기">
+          {FEED_TABS.map((t) => <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} className={tab === t.key ? "on" : ""} onClick={() => setParams({ tab: t.key }, { replace: true })}>{t.label}</button>)}
         </div>
 
         {tab === "meetup" ? (
-          classLane ? <div className="teamfit"><ClassCommunity key={classLane.id} classroomId={classLane.id} viewerId={user?.id} only="meetups" /></div> : null
+          /* 형제 반을 오가도 쓰던 모임 글이 지워지지 않게, 연 반은 가려만 둔다 */
+          rooms.map((id) => <div key={id} hidden={id !== classLane?.id}><MeetupsV2 classroomId={id} viewerId={user?.id} /></div>)
         ) : q.isPending ? <div className="skel" style={{ height: 240 }} /> : q.isError ? (
           <BState face="sorry"><h3>소식을 불러오지 못했어요</h3><button type="button" className="btn ghost" onClick={() => q.refetch()}>다시 불러오기</button></BState>
         ) : !rows.length ? (
           <BState face="guide"><h3>{tab === "org" ? "아직 원 소식이 없어요" : tab === "neighborhood" ? "아직 동네에 공유된 글이 없어요" : "아직 우리 반 이야기가 없어요"}</h3><p className="muted">새 글이 올라오면 여기에 보여요.</p></BState>
         ) : (
-          <div className="ifeed">{rows.map((r) => tab === "org" ? <OrgPost key={r.id} row={r} /> : <InstaPost key={r.id} row={r} />)}</div>
+          <div className="ifeed">{rows.map((r) => tab === "org" ? <OrgPost key={r.id} row={r} /> : <InstaPost key={r.id} row={r} fresh={isNew(r.id)} />)}</div>
         )}
       </main>
 
       {compose && (
-        <ComposeV2 lane={tab === "class" ? classLane : orgLane} laneLabel={tab === "class" ? `${room} 소식` : "원 소식"} kids={kids} onClose={() => setCompose(false)} />
+        <ComposeV2 lane={classLane} laneLabel={`${room} 소식`} kids={kids} onClose={() => setCompose(false)} />
       )}
     </>
   );
@@ -104,7 +126,7 @@ function OrgPost({ row }: { row: Row }) {
   return (
     <article className="ipost opost">
       <div className="ipost-h">
-        <span className="av sm c3" aria-hidden>{row.who === "나" ? "나" : "원"}</span>
+        <span className="av sm c3" aria-hidden>{row.mine ? "나" : "원"}</span>
         <div className="grow"><b>{row.who}</b><span>{when(row.at)}</span></div>
       </div>
       {text && <p className={`opost-t${more || !long ? "" : " clamp"}`}>{text}</p>}
@@ -119,22 +141,22 @@ function OrgPost({ row }: { row: Row }) {
           ))}
         </div>
       )}
-      {view !== null && <PhotoViewer photos={ph.map((p) => ({ id: p.id, file_url: p.file_url }))} start={view} onClose={() => setView(null)} name={() => ""} />}
+      {view !== null && <PhotoZoom photos={ph} start={view} onClose={() => setView(null)} />}
     </article>
   );
 }
 
-function InstaPost({ row }: { row: Row }) {
+function InstaPost({ row, fresh }: { row: Row; fresh?: boolean }) {
   const [i, setI] = useState(0);
   const [more, setMore] = useState(false);
   const [menu, setMenu] = useState(false);
   const [ask, setAsk] = useState(false);
   const [delErr, setDelErr] = useState(false);
   const del = useDeletePost();
+  const toast = useToast();
   /* 글 메뉴를 연 채 폰 뒤로 가기는 메뉴만 닫는다(#732 4번, 12/24 QA) */
   useSheetBack(menu, () => { setMenu(false); setAsk(false); });
-  /* 인스타처럼 첫 사진 비율로 칸 높이를 정한다(세로 4:5 ~ 가로 1.91:1 사이). 사진은 잘리지 않고 남는 곳만 바탕 */
-  const [ratio, setRatio] = useState(1);
+  /* 사진을 내려받기 전에도 카드 높이를 고정해 아래 글이 밀리지 않게 한다. 원본은 contain으로 모두 보여 준다. */
   const text = noMd(row.body).trim();
   const long = text.length > 70 || text.includes("\n");
   const onScroll = (e: UIEvent<HTMLDivElement>) => { const el = e.currentTarget; setI(Math.round(el.scrollLeft / el.clientWidth)); };
@@ -143,7 +165,7 @@ function InstaPost({ row }: { row: Row }) {
   const [view, setView] = useState<number | null>(null);
   const go = (k: number) => { const el = strip.current; if (el) el.scrollTo({ left: k * el.clientWidth, behavior: "smooth" }); };
   return (
-    <article className="ipost">
+    <article className={`ipost${fresh ? " comein" : ""}`}>
       <div className="ipost-h">
         <span className="av sm c3" aria-hidden>{row.who.slice(0, 1)}</span>
         <div className="grow"><b>{row.who}</b><span>{row.place} · {when(row.at)}</span></div>
@@ -158,9 +180,9 @@ function InstaPost({ row }: { row: Row }) {
               <p>이 글을 지울까요? 다른 보호자 화면에서도 사라져요.</p>
               <div className="row2">
                 <button type="button" className="btn ghost" onClick={() => { setAsk(false); setMenu(false); }}>취소</button>
-                <button type="button" className="btn danger" disabled={del.isPending} onClick={() => del.mutate(row.id, { onError: () => setDelErr(true) })}>{del.isPending ? "지우는 중" : "지우기"}</button>
+                <button type="button" className="btn danger" disabled={del.isPending} onClick={() => { setDelErr(false); del.mutate(row.id, { onSuccess: () => toast({ kind: "ok", title: "글을 지웠어요" }), onError: () => setDelErr(true) }); }}>{del.isPending ? "지우는 중" : "지우기"}</button>
               </div>
-              {delErr && <p className="err" role="alert">지우지 못했어요. 잠시 뒤 다시 시도해 주세요.</p>}
+              {delErr && <p className="err" role="alert">지우지 못했어요. 다시 눌러 주세요.</p>}
             </>
           ) : <button type="button" className="btn ghost" onClick={() => { setAsk(true); setDelErr(false); }}>글 지우기</button>}
         </div>
@@ -169,13 +191,13 @@ function InstaPost({ row }: { row: Row }) {
         <>
           <div className="ipost-wrap">
             <div className="ipost-ph" ref={strip} onScroll={onScroll} aria-label={`사진 ${row.photos.length}장`}>
-              {row.photos.map((p, k) => <button key={p.id} type="button" className="ipost-slot" style={{ aspectRatio: String(ratio) }} onClick={() => setView(k)} aria-label={`사진 ${k + 1} 크게 보기`}><AuthPhoto photo={p} alt={`올린 사진 ${k + 1}`} className="ipost-img" fit="contain" onSize={k === 0 ? (w, h) => setRatio(Math.min(1.91, Math.max(0.8, w / h))) : undefined} /></button>)}
+              {row.photos.map((p, k) => <button key={p.id} type="button" className="ipost-slot" onClick={() => setView(k)} aria-label={`사진 ${k + 1} 크게 보기`}><AuthPhoto photo={p} alt={`올린 사진 ${k + 1}`} className="ipost-img" fit="contain" /></button>)}
             </div>
             {i > 0 && <button type="button" className="ipost-nav l" aria-label="이전 사진" onClick={() => go(i - 1)}>{Ic.prev}</button>}
             {i < row.photos.length - 1 && <button type="button" className="ipost-nav r" aria-label="다음 사진" onClick={() => go(i + 1)}>{Ic.next}</button>}
           </div>
           {row.photos.length > 1 && <div className="ipost-dots" role="group" aria-label="사진 고르기">{row.photos.map((_, k) => <button key={k} type="button" className={k === i ? "on" : ""} aria-label={`${k + 1}번째 사진`} aria-current={k === i} onClick={() => go(k)} />)}</div>}
-          {view !== null && <PhotoViewer photos={row.photos.map((p) => ({ id: p.id, file_url: p.file_url }))} start={view} onClose={() => setView(null)} name={() => ""} />}
+          {view !== null && <PhotoZoom photos={row.photos} start={view} onClose={() => setView(null)} />}
         </>
       )}
       {row.hood && <div className="teamfit ipost-act"><NeighborhoodActions post={row.hood} page={1} /></div>}
@@ -183,6 +205,7 @@ function InstaPost({ row }: { row: Row }) {
         <p className={`ipost-c${more || !long ? "" : " clamp"}`}><b>{row.who}</b> {text}</p>
       )}
       {text && long && !more && <button type="button" className="ipost-more" onClick={() => setMore(true)}>더 보기</button>}
+      {!row.hood && row.like !== undefined && <PostActions postId={row.id} like={row.like} liked={!!row.liked} comment={row.comment ?? 0} />}
     </article>
   );
 }

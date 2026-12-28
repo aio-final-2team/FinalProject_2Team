@@ -3,7 +3,7 @@ import type { InboxFilter, RequestIntent, RequestType, Risk, Status } from "./st
 /** 필드 이름은 임시다. 11/18 T10 계약 회의에서 정한 이름으로 바꾼다. */
 export type Source = { doc: string; where: string; effective: string; old?: boolean };
 export type Slot = { id: string; at: string; mode: "대면" | "전화" | "화상"; picked: boolean };
-export type HistoryItem = { at: string; who: string; what: string };
+export type HistoryItem = { actorType: string; at: string; who: string; what: string };
 export type Role = "parent" | "teacher" | "director";
 
 export type Card = {
@@ -33,6 +33,8 @@ export type Card = {
   /** 카드 목록·상세 응답이 주는 현재 담당자 */
   assignee?: { id: string; name: string; role?: "teacher" | "director" };
   createdAt: string;
+  /** 처리 기한. 서버가 정하지 않은 글은 비어 있다 */
+  dueAt?: string;
   original: string;
   summary?: string;
   draft?: string;
@@ -63,16 +65,18 @@ export type Card = {
   history: HistoryItem[];
 };
 
+export type RejectionCode = "privacy" | "policy" | "slot_unavailable" | "other";
+export type RiskCategory = "child_safety" | "staff_attack" | "legal_external" | "privacy_leak";
 export type CardAction =
   | { action: "approve_send"; draft?: string }
-  | { action: "reject"; reason: string }
+  | { action: "reject"; reasonCode: RejectionCode; reason: string }
   /** 상담 시간을 거절하고 이유를 남긴다 → 서버가 새 후보를 계산한다 (API decision reject) */
-  | { action: "reject_time"; reason: string }
+  | { action: "reject_time"; reasonCode: RejectionCode; reason: string }
   | { action: "hold"; reason: string; until: string }
   | { action: "escalate" }
   | { action: "resume" }
   | { action: "complete"; reason?: string }
-  | { action: "reclassify"; risk: "normal" | "urgent"; reason: string; riskCategory?: "child_safety" | "staff_attack" | "legal_external" | "privacy_leak" }
+  | { action: "reclassify"; risk: "normal" | "urgent"; reason: string; riskCategory?: RiskCategory }
   | { action: "confirm_slot"; slotId: string }
   | { action: "note"; text: string };
 

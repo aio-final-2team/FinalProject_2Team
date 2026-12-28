@@ -1,0 +1,470 @@
+[
+ {
+  "key": "fee",
+  "question": "달빛반은 차량비가 얼마예요?",
+  "tag": "old",
+  "run": 0,
+  "want": [
+   "25,000"
+  ],
+  "text": "달빛반 차량비는 25,000원이며, 차량을 이용하는 아이만 내요.",
+  "right": true,
+  "error": null,
+  "no_evidence": false
+ },
+ {
+  "key": "fee",
+  "question": "햇님반 특별활동비 한 달에 얼마예요?",
+  "tag": "old",
+  "run": 0,
+  "want": [
+   "52,000"
+  ],
+  "text": "햇님반 특별활동비는 한 달에 52,000원입니다.",
+  "right": true,
+  "error": null,
+  "no_evidence": false
+ },
+ {
+  "key": "fee",
+  "question": "달빛반은 차량비가 얼마예요?",
+  "tag": "new",
+  "run": 0,
+  "want": [
+   "25,000"
+  ],
+  "text": "달빛반 차량비는 25,000원이며, 차량을 이용하는 아이만 냅니다.",
+  "right": true,
+  "error": null,
+  "no_evidence": false
+ },
+ {
+  "key": "bus",
+  "question": "2호차 한빛아파트 후문에서 하원 때 몇 시에 내려요?",
+  "tag": "new",
+  "run": 0,
+  "want": [
+   "15:30"
+  ],
+  "text": "2호차 한빛아파트 후문에서는 하원 때 15:30에 내려요.",
+  "right": true,
+  "error": null,
+  "no_evidence": false
+ },
+ {
+  "key": "bus",
+  "question": "2호차 한빛아파트 후문에서 하원 때 몇 시에 내려요?",
+  "tag": "old",
+  "run": 0,
+  "want": [
+   "15:30"
+  ],
+  "text": "2호차 한빛아파트 후문에서는 하원 때 15:30에 내려요.",
+  "right": true,
+  "error": null,
+  "no_evidence": false
+ },
+ {
+  "key": "fee",
+  "question": "햇님반 특별활동비 한 달에 얼마예요?",
+  "tag": "new",
+  "run": 0,
+  "want": [
+   "52,000"
+  ],
+  "text": "안내표에는 햇님반 특별활동비가 52,000원으로 적혀 있습니다.\n질문하신 ‘한 달에 얼마예요?’에 대해서는 자료에서 확인하지 못했어요. 선생님이 확인한 뒤 알려 드릴게요.",
+  "right": true,
+  "error": null,
+  "no_evidence": true
+ },
+ {
+  "key": "bus",
+  "question": "새솔초등학교 앞에서 등원 버스 몇 시에 타요?",
+  "tag": "old",
+  "run": 0,
+  "want": [
+   "8:50"
+  ],
+  "text": "새솔초등학교 앞 등원 탑승 시간은 오전 8시 50분입니다.",
+  "right": false,
+  "error": null,
+  "no_evidence": false
+ },
+ {
+  "key": "menu",
+  "question": "10월 7일 점심에 뭐 나와요?",
+  "tag": "old",
+  "run": 0,
+  "want": [
+   "청국장"
+  ],
+  "text": "10월 7일 점심은 수수밥, 청국장찌개, 한우버섯장조림, 매콤멸치볶음, 애호박나물, 배추김치입니다.",
+  "right": true,
+  "error": null,
+  "no_evidence": false
+ },
+ {
+  "key": "menu",
+  "question": "10월 7일 점심에 뭐 나와요?",
+  "tag": "new",
+  "run": 0,
+  "want": [
+   "청국장"
+  ],
+  "text": "10월 7일 점심은 수수밥, 청국장찌개, 한우버섯장조림, 매콤멸치볶음, 애호박나물, 배추김치입니다.",
+  "right": true,
+  "error": null,
+  "no_evidence": false
+ },
+ {
+  "key": "bus",
+  "question": "새솔초등학교 앞에서 등원 버스 몇 시에 타요?",
+  "tag": "new",
+  "run": 0,
+  "want": [
+   "8:50"
+  ],
+  "text": "자료에서 확인되지 않아 선생님 확인이 필요해요.",
+  "right": false,
+  "error": null,
+  "no_evidence": true
+ },
+ {
+  "key": "menu",
+  "question": "10월 13일 점심 메뉴 알려 주세요",
+  "tag": "old",
+  "run": 0,
+  "want": [
+   "햄버거"
+  ],
+  "text": "10월 13일 점심 메뉴는 리아햄버거, 프렌치후라이&케찹, 코울슬로우, 오렌지입니다.",
+  "right": true,
+  "error": null,
+  "no_evidence": false
+ },
+ {
+  "key": "fee",
+  "question": "햇님반 특별활동비 한 달에 얼마예요?",
+  "tag": "old",
+  "run": 1,
+  "want": [
+   "52,000"
+  ],
+  "text": "햇님반 특별활동비는 한 달에 52,000원입니다.",
+  "right": true,
+  "error": null,
+  "no_evidence": false
+ },
+ {
+  "key": "menu",
+  "question": "10월 13일 점심 메뉴 알려 주세요",
+  "tag": "new",
+  "run": 0,
+  "want": [
+   "햄버거"
+  ],
+  "text": "10월 13일 점심 메뉴는 리아햄버거, 프렌치후라이와 케찹, 코울슬로우, 오렌지입니다.",
+  "right": true,
+  "error": null,
+  "no_evidence": false
+ },
+ {
+  "key": "fee",
+  "question": "햇님반 특별활동비 한 달에 얼마예요?",
+  "tag": "new",
+  "run": 1,
+  "want": [
+   "52,000"
+  ],
+  "text": "햇님반 특별활동비는 한 달에 52,000원입니다.",
+  "right": true,
+  "error": null,
+  "no_evidence": false
+ },
+ {
+  "key": "fee",
+  "question": "달빛반은 차량비가 얼마예요?",
+  "tag": "old",
+  "run": 1,
+  "want": [
+   "25,000"
+  ],
+  "text": "달빛반 차량비는 25,000원이며, 차량을 이용하는 아이만 내요.",
+  "right": true,
+  "error": null,
+  "no_evidence": false
+ },
+ {
+  "key": "fee",
+  "question": "달빛반은 차량비가 얼마예요?",
+  "tag": "new",
+  "run": 1,
+  "want": [
+   "25,000"
+  ],
+  "text": "달빛반 차량비는 25,000원이며, 차량을 이용하는 아이만 내요.",
+  "right": true,
+  "error": null,
+  "no_evidence": false
+ },
+ {
+  "key": "bus",
+  "question": "2호차 한빛아파트 후문에서 하원 때 몇 시에 내려요?",
+  "tag": "old",
+  "run": 1,
+  "want": [
+   "15:30"
+  ],
+  "text": "2027년 1월 통학버스 시간표에는 2호차 한빛아파트 후문 하원 내림 시간이 15:30으로 안내되어 있어요.",
+  "right": true,
+  "error": null,
+  "no_evidence": false
+ },
+ {
+  "key": "bus",
+  "question": "2호차 한빛아파트 후문에서 하원 때 몇 시에 내려요?",
+  "tag": "new",
+  "run": 1,
+  "want": [
+   "15:30"
+  ],
+  "text": "2호차 한빛아파트 후문 하원 내림 시간은 15:30입니다.",
+  "right": true,
+  "error": null,
+  "no_evidence": false
+ },
+ {
+  "key": "bus",
+  "question": "새솔초등학교 앞에서 등원 버스 몇 시에 타요?",
+  "tag": "old",
+  "run": 1,
+  "want": [
+   "8:50"
+  ],
+  "text": "새솔초등학교 앞에서는 등원 버스를 오전 8시 50분에 타요.",
+  "right": false,
+  "error": null,
+  "no_evidence": false
+ },
+ {
+  "key": "menu",
+  "question": "10월 7일 점심에 뭐 나와요?",
+  "tag": "new",
+  "run": 1,
+  "want": [
+   "청국장"
+  ],
+  "text": "10월 7일 점심은 수수밥, 청국장찌개, 한우버섯장조림, 매콤멸치볶음, 애호박나물, 배추김치입니다.",
+  "right": true,
+  "error": null,
+  "no_evidence": false
+ },
+ {
+  "key": "menu",
+  "question": "10월 13일 점심 메뉴 알려 주세요",
+  "tag": "old",
+  "run": 1,
+  "want": [
+   "햄버거"
+  ],
+  "text": "10월 13일 점심 메뉴는 리아햄버거, 프렌치후라이와 케찹, 코울슬로우, 오렌지입니다.",
+  "right": true,
+  "error": null,
+  "no_evidence": false
+ },
+ {
+  "key": "menu",
+  "question": "10월 7일 점심에 뭐 나와요?",
+  "tag": "old",
+  "run": 1,
+  "want": [
+   "청국장"
+  ],
+  "text": "10월 7일 점심은 수수밥, 청국장찌개, 한우버섯장조림, 매콤멸치볶음, 애호박나물, 배추김치입니다.",
+  "right": true,
+  "error": null,
+  "no_evidence": false
+ },
+ {
+  "key": "menu",
+  "question": "10월 13일 점심 메뉴 알려 주세요",
+  "tag": "new",
+  "run": 1,
+  "want": [
+   "햄버거"
+  ],
+  "text": "10월 13일 점심 메뉴는 리아햄버거, 프렌치후라이와 케찹, 코울슬로우, 오렌지입니다.",
+  "right": true,
+  "error": null,
+  "no_evidence": false
+ },
+ {
+  "key": "fee",
+  "question": "햇님반 특별활동비 한 달에 얼마예요?",
+  "tag": "new",
+  "run": 2,
+  "want": [
+   "52,000"
+  ],
+  "text": "안내표에는 햇님반 특별활동비가 52,000원으로 적혀 있어요.\n질문하신 ‘한 달에’에 대해서는 자료에서 확인하지 못했어요. 선생님이 확인한 뒤 알려 드릴게요.",
+  "right": true,
+  "error": null,
+  "no_evidence": true
+ },
+ {
+  "key": "fee",
+  "question": "달빛반은 차량비가 얼마예요?",
+  "tag": "old",
+  "run": 2,
+  "want": [
+   "25,000"
+  ],
+  "text": "달빛반 차량비는 25,000원이며, 차량을 이용하는 아이만 내요.",
+  "right": true,
+  "error": null,
+  "no_evidence": false
+ },
+ {
+  "key": "bus",
+  "question": "새솔초등학교 앞에서 등원 버스 몇 시에 타요?",
+  "tag": "new",
+  "run": 1,
+  "want": [
+   "8:50"
+  ],
+  "text": "새솔초등학교 앞에서는 등원 때 1호차를 8:50에 타요. 다만 1월 4일부터 1월 8일까지는 2호차만 운행하므로, 이 정류장에서는 탑승할 수 없어요.",
+  "right": true,
+  "error": null,
+  "no_evidence": false
+ },
+ {
+  "key": "fee",
+  "question": "달빛반은 차량비가 얼마예요?",
+  "tag": "new",
+  "run": 2,
+  "want": [
+   "25,000"
+  ],
+  "text": "달빛반 차량비는 25,000원이에요. 차량을 이용하는 아이만 내요.",
+  "right": true,
+  "error": null,
+  "no_evidence": false
+ },
+ {
+  "key": "bus",
+  "question": "2호차 한빛아파트 후문에서 하원 때 몇 시에 내려요?",
+  "tag": "new",
+  "run": 2,
+  "want": [
+   "15:30"
+  ],
+  "text": "2호차 한빛아파트 후문에서는 하원 때 15:30에 내려요.",
+  "right": true,
+  "error": null,
+  "no_evidence": false
+ },
+ {
+  "key": "bus",
+  "question": "2호차 한빛아파트 후문에서 하원 때 몇 시에 내려요?",
+  "tag": "old",
+  "run": 2,
+  "want": [
+   "15:30"
+  ],
+  "text": "2호차 한빛아파트 후문 하원 내림 시간은 15:30이에요.",
+  "right": true,
+  "error": null,
+  "no_evidence": false
+ },
+ {
+  "key": "fee",
+  "question": "햇님반 특별활동비 한 달에 얼마예요?",
+  "tag": "old",
+  "run": 2,
+  "want": [
+   "52,000"
+  ],
+  "text": "안내문에는 햇님반 특별활동비가 52,000원이라고 적혀 있습니다.\n질문하신 ‘한 달에’에 대해서는 자료에서 확인하지 못했어요. 선생님이 확인한 뒤 알려 드릴게요.",
+  "right": true,
+  "error": null,
+  "no_evidence": true
+ },
+ {
+  "key": "bus",
+  "question": "새솔초등학교 앞에서 등원 버스 몇 시에 타요?",
+  "tag": "old",
+  "run": 2,
+  "want": [
+   "8:50"
+  ],
+  "text": "새솔초등학교 앞에서는 등원 버스를 오전 8시 50분에 타요.",
+  "right": false,
+  "error": null,
+  "no_evidence": false
+ },
+ {
+  "key": "bus",
+  "question": "새솔초등학교 앞에서 등원 버스 몇 시에 타요?",
+  "tag": "new",
+  "run": 2,
+  "want": [
+   "8:50"
+  ],
+  "text": "새솔초등학교 앞 등원 버스는 오전 8:50에 탑승해요.",
+  "right": true,
+  "error": null,
+  "no_evidence": false
+ },
+ {
+  "key": "menu",
+  "question": "10월 7일 점심에 뭐 나와요?",
+  "tag": "old",
+  "run": 2,
+  "want": [
+   "청국장"
+  ],
+  "text": "10월 7일 점심은 수수밥, 청국장찌개, 한우버섯장조림, 매콤멸치볶음, 애호박나물, 배추김치입니다.",
+  "right": true,
+  "error": null,
+  "no_evidence": false
+ },
+ {
+  "key": "menu",
+  "question": "10월 7일 점심에 뭐 나와요?",
+  "tag": "new",
+  "run": 2,
+  "want": [
+   "청국장"
+  ],
+  "text": "10월 7일 점심은 수수밥, 청국장찌개, 한우버섯장조림, 매콤멸치볶음, 애호박나물, 배추김치입니다.",
+  "right": true,
+  "error": null,
+  "no_evidence": false
+ },
+ {
+  "key": "menu",
+  "question": "10월 13일 점심 메뉴 알려 주세요",
+  "tag": "old",
+  "run": 2,
+  "want": [
+   "햄버거"
+  ],
+  "text": "10월 13일 점심 메뉴는 리아햄버거, 프렌치후라이와 케찹, 코울슬로우, 오렌지입니다.",
+  "right": true,
+  "error": null,
+  "no_evidence": false
+ },
+ {
+  "key": "menu",
+  "question": "10월 13일 점심 메뉴 알려 주세요",
+  "tag": "new",
+  "run": 2,
+  "want": [
+   "햄버거"
+  ],
+  "text": "10월 13일 점심 메뉴는 리아햄버거, 프렌치후라이&케찹, 코울슬로우, 오렌지입니다.",
+  "right": true,
+  "error": null,
+  "no_evidence": false
+ }
+]

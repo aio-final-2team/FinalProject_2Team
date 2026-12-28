@@ -1,3 +1,4 @@
+import { showText } from "@/domain/wording";
 import { AGENT } from "@/domain/agentNames";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router";
@@ -16,7 +17,7 @@ import { useToast } from "@/components/Toast";
 import { REASON_LABEL, useRuleDecision } from "@/api/memory";
 import { CheckLine } from "@/components/AiNote";
 import { TYPE_LABEL } from "@/domain/status";
-import type { Card, CardAction, Role } from "@/domain/types";
+import type { Card, CardAction, RejectionCode, RiskCategory, Role } from "@/domain/types";
 import { fmtDateTime } from "@/domain/datetime";
 import { dateLabel, todayKST } from "@/domain/notes";
 import { WARNING } from "@/domain/cardWarnings";
@@ -38,12 +39,19 @@ const Section = ({ title, children }: { title: string; children: ReactNode }) =>
   </section>
 );
 
-function ReasonChips({ options, value, onChange }: { options: string[]; value: string; onChange: (v: string) => void }) {
+const TIME_REASONS = { slot_unavailable: "연장반 당번", other: "전화로 충분" };
+const REQUEST_REASONS = { privacy: "개인정보 요청", policy: "원 운영 범위 밖", other: "중복 요청" };
+const RISK_REASONS = { child_safety: "아이 안전", staff_attack: "교직원 위협", legal_external: "법적·외부기관", privacy_leak: "개인정보 유출" };
+
+function ReasonChips<T extends string>({ options, value, onChange }: {
+  options: T[] | Partial<Record<T, string>>; value?: T; onChange: (v: T) => void;
+}) {
+  const keys = Array.isArray(options) ? options : Object.keys(options) as T[];
   return (
     <div className="flex flex-wrap gap-1.5" role="radiogroup">
-      {options.map((o) => (
+      {keys.map((o) => (
         <button key={o} role="radio" aria-checked={value === o} onClick={() => onChange(o)} className={`rounded-full px-3 py-1.5 text-[13px] font-medium transition active:scale-95 ${value === o ? "bg-ink text-card" : "bg-g text-ink hover:bg-fill2"}`}>
-          {o}
+          {Array.isArray(options) ? o : options[o]}
         </button>
       ))}
     </div>
@@ -65,13 +73,16 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
   const toast = useToast();
   const [sheet, setSheet] = useState<SheetKind>(null);
   const [reason, setReason] = useState("");
+  const [reasonCode, setReasonCode] = useState<RejectionCode>();
+  const [riskCode, setRiskCode] = useState<RiskCategory>();
+  const reasons: Partial<Record<RejectionCode, string>> = sheet === "reject_time" ? TIME_REASONS : REQUEST_REASONS;
+  const rejection = reasonCode && reasons[reasonCode];
   const [text, setText] = useState("");
   const [draft, setDraft] = useState("");
   const reopened = !!c?.previousText && !c?.draft;
   /* 같은 문장을 제목, 원문, 요약에서 되풀이하지 않는다 */
-  const same = (x?: string | null, y?: string | null) => { const n = (t?: string | null) => (t ?? "").replace(/[\s"'“”.…]/g, ""); return !!x && !!y && (n(x).startsWith(n(y)) || n(y).startsWith(n(x))); };
-  const showOriginal = !!c?.original && (role !== "director" || !same(c.original, c.title)); /* 선생님 화면은 제목에 요청 제목을 쓰지 않아 원문을 늘 보인다 */
-  const showSummary = !!c?.summary && !same(c.summary, c.original) && !same(c.summary, c.title);
+  const showOriginal = showText(c?.original, role === "director" ? c?.title : undefined);
+  const showSummary = showText(c?.summary, c?.original, c?.title);
   const [slot, setSlot] = useState("");
   const [pendingSend, setPendingSend] = useState(false);
   const key = useRef(newKey());
@@ -142,6 +153,8 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
   const open = (k: SheetKind) => {
     key.current = newKey();
     setReason("");
+    setReasonCode(undefined);
+    setRiskCode(undefined);
     setText("");
     setSheet(k);
   };
@@ -437,7 +450,7 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
           <ol className="grid gap-1.5 pb-3 text-footnote text-ink2">
             {c.history.map((h, i) => (
               <li key={i} className="grid grid-cols-[72px_1fr] gap-2">
-                <b className={h.who.endsWith("AI") ? "text-lav" : "text-ink"}>{h.who}</b>
+                <b className={h.actorType === "agent" ? "text-lav" : "text-ink"}>{h.who}</b>
                 <span>{h.what} · {fmtDateTime(h.at)}</span>
               </li>
             ))}
@@ -474,15 +487,15 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
       {/* 상담: '시간 거절'은 이유를 남기고 새 시간을 받는다(reject), '상담 거절'은 상담 자체를 받지 않는다(dismiss, 이유가 학부모에게 보임) */}
       <Sheet open={sheet === "reject_time"} onClose={() => setSheet(null)} title="이 시간을 거절할까요?">
         <p className="text-sub text-ink2">고른 이유는 다음 시간 제안에 반영돼요. 학부모가 새 시간을 다시 골라요.</p>
-        <ReasonChips options={["연장반 당번", "전화로 충분"]} value={reason} onChange={setReason} />
-        <Button variant="danger" loading={act.isPending} lockedReason={reason ? undefined : "이유를 고르면 거절할 수 있어요"} onClick={() => run({ action: "reject_time", reason }, { title: "시간을 거절했어요", sub: reason })}>거절하기</Button>
+        <ReasonChips<RejectionCode> options={TIME_REASONS} value={reasonCode} onChange={setReasonCode} />
+        <Button variant="danger" loading={act.isPending} lockedReason={rejection ? undefined : "이유를 고르면 거절할 수 있어요"} onClick={() => reasonCode && rejection && run({ action: "reject_time", reasonCode, reason: rejection }, { title: "시간을 거절했어요", sub: rejection })}>거절하기</Button>
         <Button variant="plain" size="sm" onClick={() => setSheet(null)}>취소</Button>
       </Sheet>
 
       <Sheet open={sheet === "reject"} onClose={() => setSheet(null)} title={c.type === "consult" ? "이 상담을 거절할까요?" : "이 요청을 거절할까요?"}>
         <p className="text-sub text-ink2">{c.type === "consult" ? "상담을 받지 않는 경우예요. 고른 이유가 학부모에게 보여요." : "고른 이유가 학부모에게 함께 전달돼요."}</p>
-        <ReasonChips options={["개인정보 요청", "원 운영 범위 밖", "중복 요청"]} value={reason} onChange={setReason} />
-        <Button variant="danger" loading={act.isPending} lockedReason={reason ? undefined : "이유를 고르면 거절할 수 있어요"} onClick={() => run({ action: "reject", reason }, { title: "거절했어요", sub: reason })}>거절하기</Button>
+        <ReasonChips<RejectionCode> options={REQUEST_REASONS} value={reasonCode} onChange={setReasonCode} />
+        <Button variant="danger" loading={act.isPending} lockedReason={rejection ? undefined : "이유를 고르면 거절할 수 있어요"} onClick={() => reasonCode && rejection && run({ action: "reject", reasonCode, reason: rejection }, { title: "거절했어요", sub: rejection })}>거절하기</Button>
         <Button variant="plain" size="sm" onClick={() => setSheet(null)}>취소</Button>
       </Sheet>
 
@@ -515,10 +528,9 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
       </Sheet>
 
       <Sheet open={sheet === "reclassify"} onClose={() => setSheet(null)} title="긴급 사유를 골라 주세요">
-        <ReasonChips options={["아이 안전", "교직원 위협", "법적·외부기관", "개인정보 유출"]} value={text} onChange={setText} />
-        <Button loading={act.isPending} lockedReason={text ? undefined : "긴급 사유를 골라 주세요"} onClick={() => {
-          const categories = { "아이 안전": "child_safety", "교직원 위협": "staff_attack", "법적·외부기관": "legal_external", "개인정보 유출": "privacy_leak" } as const;
-          run({ action: "reclassify", risk: "urgent", riskCategory: categories[text as keyof typeof categories], reason: `담임 판단 · ${text}` }, { title: "긴급으로 분류했어요", sub: "원장님께도 알렸어요" });
+        <ReasonChips<RiskCategory> options={RISK_REASONS} value={riskCode} onChange={setRiskCode} />
+        <Button loading={act.isPending} lockedReason={riskCode ? undefined : "긴급 사유를 골라 주세요"} onClick={() => {
+          if (riskCode) run({ action: "reclassify", risk: "urgent", riskCategory: riskCode, reason: `담임 판단 · ${RISK_REASONS[riskCode]}` }, { title: "긴급으로 분류했어요", sub: "원장님께도 알렸어요" });
         }}>긴급으로 분류</Button>
         <Button variant="plain" size="sm" onClick={() => setSheet(null)}>취소</Button>
       </Sheet>

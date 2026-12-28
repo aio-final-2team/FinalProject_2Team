@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Link } from "react-router";
 import { SymbolMark } from "@/components/Brand";
 import { Chev } from "./Icons";
@@ -22,18 +22,46 @@ export function OnState({ mood = "empty", title, sub, children, status }: { mood
   );
 }
 
-/** 대화 속 AI 말(12/22 성주 B안 · AI도 대화 참여자). 왼쪽 온 얼굴 + "OO AI · 선생님께" + 말풍선 안에 한 일·근거·확인할 것·할 일(고르기 포함) */
-export function AiNote({ who, children }: { who: string; warn?: boolean; children: ReactNode }) {
+/** 불러오지 못한 화면은 어디서나 같은 모습: 눈 감은 온 + 한 문장 + 다시 불러오기(12/24 두 화면 통일) */
+export function LoadFail({ title, onRetry }: { title: string; onRetry: () => void }) {
+  return <OnState mood="error" title={title}><button type="button" className="btn line" style={{ marginTop: 4 }} onClick={onRetry}>다시 불러오기</button></OnState>;
+}
+
+/** 화면 일부만 못 불러왔을 때: 한 줄 + 다시 불러오기(12/25) */
+export function LoadFailLine({ text, onRetry }: { text: string; onRetry: () => void }) {
+  return <div className="failrow" role="alert"><p className="fn f1">{text}</p><button type="button" onClick={onRetry}>다시 불러오기</button></div>;
+}
+
+/** 저장·보내기가 안 됐을 때: 누른 단추 바로 아래 빨간 한 줄(12/25). 창이 길어 아래가 가려져 있으면 보이는 곳까지 올린다 */
+export function Fail({ children }: { children: ReactNode }) {
+  const at = useRef<HTMLParagraphElement>(null);
+  useEffect(() => { at.current?.scrollIntoView?.({ block: "nearest" }); }, []);
+  return <p ref={at} role="alert" className="fail">{children}</p>;
+}
+
+/** 받은 글 안에서 온이 하는 말(12/28 성주: 말하는 이는 온 한 명). 보호자 말풍선과 헷갈리지 않게 상자 없이 짧은 글로 쓰고, 한 화면에 한 번만 나온다 */
+export function OnSay({ say, children }: { say?: string; children?: ReactNode }) {
   return (
-    <div className="aimsg">
-      <img className="aiav" src="/v2/on.svg" alt="" />
-      <div className="bx">
-        <p className="nm">{who} · 선생님께</p>
-        <div className="tx">{children}</div>
-      </div>
+    <section className="onsay" aria-label="온이 선생님에게 하는 말">
+      <p className="onn"><img src="/v2/on.svg" alt="" />온<span>선생님에게만 보여요</span></p>
+      {say && <p className="say">{say}</p>}
+      {children}
+    </section>
+  );
+}
+
+/** 온의 말 아래 붙는 일 카드. 맡은 에이전트 이름은 오른쪽 위에 작게 */
+export function OnCard({ title, agent, ok, children }: { title: string; agent?: string; ok?: boolean; children?: ReactNode }) {
+  return (
+    <div className="card oncard">
+      <p className="ct">{ok && <svg className="okm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" /><path d="M7 12.5l3.2 3.2L17 9" /></svg>}{title}{agent && <span className="ag">{agent}</span>}</p>
+      {children}
     </div>
   );
 }
+
+/** 카드 안의 이름과 값. 서버가 준 값만 넣는다 */
+export const Facts = ({ rows }: { rows: [string, ReactNode][] }) => <dl className="facts">{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>;
 
 /** 대화에서 말한 사람이 바뀔 때 붙는 이름표(12/22). p = 보호자(왼쪽, 아이 첫 글자), t = 선생님(오른쪽 '나'), a = AI(오른쪽 온) */
 export function Who({ side, child }: { side: "p" | "t" | "a"; child?: string }) {

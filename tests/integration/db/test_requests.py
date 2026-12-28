@@ -54,7 +54,9 @@ def test_saved_before_background_dispatch_and_event_order(seeded_db):
         (None, "received"), ("received", "classified"), ("classified", "assigned"), ("assigned", "awaiting_review")]
     assert history[0]["detail"]["trace_id"] == "before-dispatch"
     card = rows(seeded_db, "cards", req["id"])[0]
-    assert card["draft"]["no_evidence"] is True and card["check_result"]["passed"] is True
+    # 답변 작성기를 끈 시험이라 초안도 검사 통과도 없어요. 선생님이 직접 써요.
+    assert card["draft"]["no_evidence"] is True and not card["draft"].get("text")
+    assert card["check_result"]["passed"] is False
     with seeded_db.connect() as connection:
         assert connection.scalar(text("SELECT count(*) FROM card_evidence WHERE card_id=:id"), {"id": card["id"]}) == 0
     notices = rows(seeded_db, "notifications", req["id"])

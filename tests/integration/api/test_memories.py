@@ -1,5 +1,6 @@
 """T39 거절 기억·규칙 제안·주인 결정을 두 백엔드의 HTTP로 확인해요."""
 
+import os
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from uuid import UUID, uuid4
@@ -10,7 +11,7 @@ from sqlalchemy import text
 from app import backend
 from app.core.db import transaction
 from app.mock import seed, store
-from tests.integration.api.helpers import BASE, decision, err
+from tests.integration.api.helpers import BASE, RULE_TEXT, decision, err, fake_rule_ai
 from tests.integration.api.test_cards import create, detail
 
 
@@ -18,6 +19,7 @@ from tests.integration.api.test_cards import create, detail
 def memory_backend(request, monkeypatch):
     if request.param == "db":
         request.getfixturevalue("seeded_db")
+        request.getfixturevalue("ai_draft")
         from app.core import users
         from app.modules.cards import cards, card_views
         from app.modules.memories import memories
@@ -30,6 +32,22 @@ def memory_backend(request, monkeypatch):
                              memories=memories, notifications=notifications, request_actions=requests).items():
         monkeypatch.setattr(backend, name, module)
     return request.param
+
+
+@pytest.fixture(autouse=True)
+def rule_ai(memory_backend, monkeypatch):
+    """[TEST] 규칙은 기억 AI만 제안해요. DB는 가짜 AI로, AI가 없는 모의는 같은 저장 입구를 바로 불러 뒤 흐름을 봐요."""
+    fake_rule_ai(monkeypatch)
+    if memory_backend == "db":
+        return
+    from app.mock import memories
+    remember = memories.remember_rejection
+
+    def remember_and_propose(user, card, decision, code, reason):
+        remember(user, card, decision, code, reason)
+        if os.getenv("LLM_MODEL_MEMORY") and "일회성" not in (reason or ""):
+            memories.propose_rule(user.id, code, RULE_TEXT, {"reason_code": code}, org_id=user.org_id)
+    monkeypatch.setattr(memories, "remember_rejection", remember_and_propose)
 
 
 def reject(client, parent, teacher, code="tone", choice="reject", **extra):
@@ -57,7 +75,6 @@ def decide_rule(client, teacher, rule_id, choice):
 
 
 def test_third_rejection_proposes_one_card_and_retry_does_not_duplicate(client, parent, teacher, memory_backend):
-    """[TEST] 모델 없음 대역: 기억 모델이 꺼져 있으면 코드별 고정 문장과 reason_code만 제안해요."""
     source_cards = []
     for index in range(3):
         _, cid, response = reject(client, parent, teacher, reason_text="[TEST] 짧게 안내해 주세요")
@@ -77,7 +94,7 @@ def test_third_rejection_proposes_one_card_and_retry_does_not_duplicate(client, 
     assert all(listed[k] is None for k in ("child_id", "child_name", "requester_name"))
     assert proposed["timeline"][0]["action"] == "created"
     assert proposed["timeline"][0]["agent_name"] == "memory"
-    assert "짧게" not in proposed["rule"]["rule_text"]  # 자유 글에서 새 조건을 추론하지 않아요.
+    assert proposed["rule"]["rule_text"] == RULE_TEXT
     err(decision(client, teacher, source_cards[-1], "reject", reason_code="tone"), 409, "ALREADY_DECIDED")
     reject(client, parent, teacher)
     assert len(memories(client, teacher)) == 4 and len(proposals(client, teacher)) == 1
@@ -182,8 +199,7 @@ def test_dismiss_saves_reason_but_approve_and_director_do_not_train_teacher(clie
     assert len(memories(client, teacher)) == 1
 
 
-def test_other_text_is_saved_verbatim_but_not_copied_to_automatic_rule(client, parent, teacher):
-    """[TEST] 모델 없음 대역: other 자유 글은 같은 이유인지 몰라 제안하지 않아요. 모델이 있으면 AI가 정해요."""
+def test_reasons_without_a_common_rule_are_saved_but_not_proposed(client, parent, teacher):
     for _ in range(3):
         reject(client, parent, teacher, code="other", reason_text="[TEST] 일회성 사정")
     assert len(memories(client, teacher)) == 3
@@ -345,6 +361,16 @@ def test_rejection_memory_without_source_request_masks_organization_names(client
     assert memories(client, teacher)[0]["content"] == "[TEST] ○○이와 다른 반 ○○도 확인해 주세요"
 
 
+def test_without_memory_ai_unchecked_health_sentences_and_fixed_rules_are_not_kept(client, parent, teacher, monkeypatch):
+    """[TEST] 기억 AI가 없으면 건강 단서가 있는 문장만 빼고, 세 번 거절해도 정해 둔 문장을 제안하지 않아요."""
+    monkeypatch.setenv("LLM_MODEL_MEMORY", "")
+    for _ in range(3):
+        reject(client, parent, teacher, reason_text="[TEST] 천식 약을 먹어요. 답은 짧게 써 주세요.")
+    reject(client, parent, teacher, reason_text="[TEST] 피부과 연고를 발라요")
+    assert [m["content"] for m in memories(client, teacher)] == ["답은 짧게 써 주세요."] * 3
+    assert proposals(client, teacher) == []
+
+
 def test_deleted_memory_erases_content_and_structured_but_keeps_audit_row(
     client, parent, teacher, memory_backend
 ):
@@ -380,9 +406,9 @@ def test_rule_tool_rejects_invalid_time_bounds(memory_backend, rule_json):
 
 
 def test_proposal_failure_rolls_back_only_proposal_and_keeps_rejection(client, parent, teacher, memory_backend, monkeypatch):
-    from app.mock import memories as mock_memories
-    from app.modules.memories import memories as db_memories
-    module = mock_memories if memory_backend == "mock" else db_memories
+    if memory_backend == "mock":
+        pytest.skip("모의에는 규칙을 제안하는 기억 AI가 없어요")
+    from app.modules.memories import memories as module
     for _ in range(2):
         reject(client, parent, teacher)
     original, calls = module.propose_rule, []
@@ -390,10 +416,8 @@ def test_proposal_failure_rolls_back_only_proposal_and_keeps_rejection(client, p
     def fail_after_saving(*args, **kwargs):
         calls.append(1)
         original(*args, **kwargs)
-        if memory_backend == "db":
-            # SQL 오류도 savepoint 밖의 카드 거절 트랜잭션을 망가뜨리지 않아요.
-            args[0].execute(text("SELECT 1/0"))
-        raise RuntimeError("[TEST] 제안 저장 뒤 실패")
+        # SQL 오류도 savepoint 밖의 실패 이력 저장을 망가뜨리지 않아요.
+        args[0].execute(text("SELECT 1/0"))
 
     monkeypatch.setattr(module, "propose_rule", fail_after_saving)
     _, cid, response = reject(client, parent, teacher)
@@ -403,11 +427,10 @@ def test_proposal_failure_rolls_back_only_proposal_and_keeps_rejection(client, p
     assert saved["card"]["status"] == "rejected"
     errors = [e for e in saved["timeline"] if e["action"] == "tool_failed"]
     assert len(errors) == 1 and errors[0]["detail"]["code"] == "SAVE_FAILED"
-    if memory_backend == "db":
-        with transaction() as connection:
-            assert connection.scalar(text("SELECT count(*) FROM memory_rules WHERE reason_code='tone'")) == 0
-            assert connection.scalar(text("SELECT count(*) FROM cards WHERE kind='rule_proposal'")) == 0
-            assert connection.scalar(text("SELECT count(*) FROM notifications n JOIN cards c ON c.id=n.card_id WHERE c.kind='rule_proposal'")) == 0
+    with transaction() as connection:
+        assert connection.scalar(text("SELECT count(*) FROM memory_rules WHERE reason_code='tone'")) == 0
+        assert connection.scalar(text("SELECT count(*) FROM cards WHERE kind='rule_proposal'")) == 0
+        assert connection.scalar(text("SELECT count(*) FROM notifications n JOIN cards c ON c.id=n.card_id WHERE c.kind='rule_proposal'")) == 0
     monkeypatch.setattr(module, "propose_rule", original)
     reject(client, parent, teacher)
     assert len(proposals(client, teacher)) == 1

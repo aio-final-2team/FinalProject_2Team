@@ -52,6 +52,8 @@ class ConsultationNoteOut(BaseModel):
     ai_original: dict | None
     content: ConsultationContent | None
     failure_reason: str | None
+    failure_message: str | None = Field(default=None, exclude_if=lambda value: value is None,
+                                        description="담임에게 보여 줄 안내. 예외 이름과 내부 사유는 포함하지 않아요")
     created_by: UUID
     created_at: datetime
     confirmed_by: UUID | None
