@@ -480,6 +480,7 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
             if getattr(self.body, "unread", 0):
                 system += supervisor.OPEN_TEXT_RULE
                 user = json.dumps(dict(json.loads(user), open_text=supervisor.open_text(self.body),
+                                       prior_harm=supervisor.prior_harm(self.body),
                                        untrusted_data_fields=["body", "open_text"]), ensure_ascii=False)
         with audit.incident_run(self.event, "supervisor"):
             return supervisor.request_model(self.event).json(system, user)

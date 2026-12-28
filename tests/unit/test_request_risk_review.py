@@ -1,0 +1,46 @@
+"""[TEST] 발화 경계와 담당 AI의 재확인을 함께 검사해요."""
+import json
+from types import SimpleNamespace
+
+import pytest
+
+from app.modules.requests import requests, supervisor as sv
+
+NORMAL = dict(urgency="normal", risk_level="normal", out_of_scope_kind=None, intent="ask", child_info=None)
+
+
+@pytest.mark.parametrize("old,answer,yes,level", [
+    ("다쳤대요", "확인했어요", False, "normal"),
+    ("잘 놀았죠?", "다쳤으면 전화드려요", None, "normal"),
+    ("다쳤대요", "확인했어요", True, "urgent"),
+    ("다쳤대요", "확인했어요", None, "uncertain"),
+])
+def test_settled_messages_are_not_new_reports(old, answer, yes, level):
+    fresh = "아까부터 더 심해요" if yes else "내일 준비물은요?"
+    body = sv.Dialogue([dict(id=1, body=old), dict(id=2, sender_role="teacher", body=answer),
+                        dict(id=3, body=fresh)], divided=2)
+    seen = []
+
+    def reply(system, user):
+        data = json.loads(user)
+        seen.append(data)
+        if "lines" in data:
+            return {"yes": yes}
+        return dict(NORMAL, harm_quote="다쳤대요", items=[dict(NORMAL, work_type="inquiry", quote=fresh)])
+
+    proposal = sv.SupervisorModel(SimpleNamespace(json=reply), []).json("[TEST]", json.dumps(dict(
+        body=body, request_type="inquiry", open_text=sv.open_text(body), prior_harm=sv.prior_harm(body))))
+    assert len(seen) == (2 if old == "다쳤대요" else 1)
+    assert "prior_harm" not in seen[0]
+    assert sv.active_parent_text(body) == fresh
+    for whole in (requests.mixed_items("inquiry", body, proposal)[0],
+                  sv.classify_items("inquiry", body, SimpleNamespace(json=lambda *_: proposal))[0]):
+        assert whole["risk_level"] == level
+        assert (whole["urgency"] == "urgent") == (level == "urgent")
+
+
+def test_unseen_parent_harm_survives_followup_and_teacher_text_is_excluded():
+    body = sv.Dialogue([dict(id=1, body="지금 다쳤어요"), dict(id=2, body="선생님", sender_role="teacher"),
+                        dict(id=3, body="전화 주세요")], divided=0)
+    assert sv.active_parent_text(body) == "지금 다쳤어요\n전화 주세요"
+    assert sv.validate_proposal("inquiry", body, NORMAL)["risk_level"] == "urgent"

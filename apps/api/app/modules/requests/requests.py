@@ -40,7 +40,7 @@ def mixed_items(kind, body, proposal):
     whole = supervisor.validate_proposal(kind, body, proposal)
     parts = proposal.get("items")
     parts = parts if isinstance(parts, list) else []
-    urgent = whole["urgency"] == "urgent" or supervisor.child_harm(body) or any(
+    urgent = whole["urgency"] == "urgent" or supervisor.child_harm(supervisor.active_parent_text(body)) or any(
         isinstance(p, dict) and "urgent" in (p.get("risk_level"), p.get("urgency")) for p in [proposal, *parts])
     if urgent:
         whole["urgency"] = "urgent"
