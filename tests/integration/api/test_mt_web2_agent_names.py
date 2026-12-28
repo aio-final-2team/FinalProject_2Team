@@ -32,7 +32,7 @@ def test_card_history_keeps_server_codes_and_text(web, client, parent, teacher):
         "포토 에이전트", "알림장 에이전트", "스케줄 에이전트", "답변 에이전트",
         "메모리 에이전트", "시스템", "에이전트", "에이전트", "에이전트",
     ]
-    assert "체크 에이전트가 이 초안을" in card.inner_text()
+    assert "이 초안은 검사를 마치지 못했어요" in card.inner_text()
     assert card.get_by_role("list").get_by_text(data["card"]["check_result"]["issues"][0]["problem"], exact=False).is_visible()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     assert body in card.inner_text() and not writes
@@ -65,8 +65,8 @@ def test_note_sources_and_care_at_small_width(web):
     open_page("teacher", "/teacher/notes/check")
     page.get_by_text("초안 준비 결과").wait_for()
     reasons = page.get_by_role("region", name="아이별 확인 사유").get_by_role("button")
-    assert "체크 에이전트" in reasons.first.inner_text()
-    assert "귀가 요청" in reasons.last.inner_text() and "체크 에이전트" not in reasons.last.inner_text()
+    assert "초안 검사" in reasons.first.inner_text()
+    assert "하원 요청" in reasons.last.inner_text() and "초안 검사" not in reasons.last.inner_text()
     open_page("teacher", "/teacher/old/notes/story")
     page.get_by_text("보호자에게 이렇게 보여요").wait_for()
     page.get_by_text("AI가 한 일", exact=False).first.click()
