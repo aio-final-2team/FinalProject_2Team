@@ -10,7 +10,13 @@ from sqlalchemy import text
 
 from app.mock import seed
 from app.core.schedule import KST
+from tests.integration.api.helpers import fake_rule_ai
 from tests.integration.db.test_cards import BASE, auth, create
+
+
+@pytest.fixture(autouse=True)
+def rule_ai(monkeypatch):
+    fake_rule_ai(monkeypatch)
 
 
 def reject(client, cid, code="tone"):
@@ -231,14 +237,12 @@ def test_ai_rule_from_rejection_texts_feeds_consultation_time_after_activation(d
     ("other", {"rule": {"rule_text": "[TEST] 답 끝에 연락 방법을 붙여요", "rule_json": {}}},
      "[TEST] 답 끝에 연락 방법을 붙여요", False),
     ("tone", {"rule": None}, None, False),
-    ("tone", RuntimeError("[TEST] 모델 오류"), "fallback", True),
-    ("tone", {"rule": {"rule_text": "[TEST] 하늘이 답은 짧게 써요", "rule_json": {}}}, "fallback", True),
-    ("other", RuntimeError("[TEST] 모델 오류"), None, True),
+    ("tone", RuntimeError("[TEST] 모델 오류"), None, True),
+    ("tone", {"rule": {"rule_text": "[TEST] 하늘이 답은 짧게 써요", "rule_json": {}}}, None, True),
 ])
-def test_ai_rule_judges_sameness_and_model_failure_uses_fixed_fallback(db_client, seeded_db, monkeypatch,
-                                                                      code, reply, expected, failed):
-    """[TEST] 공통 규칙인지는 AI가 정해요(other 포함). 모델 실패·선 위반은 코드별 고정 문장 대역이에요."""
-    from app.core.constants import REJECTION_RULE_TEXTS
+def test_ai_rule_judges_sameness_and_failure_proposes_nothing(db_client, seeded_db, monkeypatch,
+                                                              code, reply, expected, failed):
+    """[TEST] 공통 규칙인지는 AI가 정해요(other 포함). 모델 실패·선 위반이면 제안 없이 실패 이력만 남아요."""
     seen = fake_memory_model(monkeypatch, reply)
     for _ in range(3):
         reject_with(db_client, code, "[TEST] 답을 더 짧게 해 주세요")
@@ -246,7 +250,7 @@ def test_ai_rule_judges_sameness_and_model_failure_uses_fixed_fallback(db_client
     with seeded_db.connect() as connection:
         texts = connection.scalars(text("SELECT rule_text FROM memory_rules WHERE reason_code=:code"),
                                    {"code": code}).all()
-        assert texts == ([] if expected is None else [REJECTION_RULE_TEXTS[code] if expected == "fallback" else expected])
+        assert texts == ([] if expected is None else [expected])
         assert connection.scalar(text("""SELECT count(*) FROM events WHERE action='tool_failed'
                                          AND detail->>'tool'='suggest_rule'""")) == (1 if failed else 0)
 
@@ -270,3 +274,37 @@ def test_rule_suggestion_model_runs_after_the_rejection_commits(db_client, seede
         assert connection.scalars(text("SELECT rule_text FROM memory_rules WHERE reason_code='tone'")).all() == [
             "[TEST] 답을 더 짧게 써요"]
         assert connection.scalar(text("SELECT count(*) FROM cards WHERE kind='rule_proposal'")) == 1
+
+
+@pytest.mark.parametrize("unsafe, kept", [
+    (False, "치료 이야기는 전화로 안내해요. 답은 짧게 써요"), (True, "답은 짧게 써요"),
+    (TimeoutError("[TEST]"), "답은 짧게 써요")])
+def test_suspect_reason_is_checked_after_commit_and_only_safe_sentences_become_rules(
+        db_client, seeded_db, monkeypatch, unsafe, kept):
+    """[TEST] 건강 단서가 있는 거절 문장은 결정이 커밋된 뒤 묻고, 확인 못 한 문장은 기억과 규칙 제안에 안 가요."""
+    import json
+    from types import SimpleNamespace
+    checked, texts = [], []
+
+    def answer(system, user):
+        data = json.loads(user)
+        if "rejections" in data:
+            texts.append(data["rejections"]["texts"])
+            return {"rule": {"rule_text": "[TEST] 답을 더 짧게 써요", "rule_json": {}}}
+        with seeded_db.connect() as connection:  # 거절은 이미 끝났고, 이 글은 아직 기억이 아니에요
+            checked.append((data["kind"], data["candidate"], connection.scalar(text(
+                "SELECT count(*) FROM approvals WHERE decision='reject'")), connection.scalar(text(
+                    "SELECT count(*) FROM memories WHERE kind='rejection_reason'"))))
+        if isinstance(unsafe, Exception):
+            raise unsafe
+        return {"unsafe": unsafe, "scope_kept": True}
+    monkeypatch.setattr("agents.ask.OpenAIModel", lambda role, **options: SimpleNamespace(json=answer))
+    for _ in range(3):
+        reject_with(db_client, "policy", "치료 이야기는 전화로 안내해요. 답은 짧게 써요")
+    assert checked == [("rejection_reason", "치료 이야기는 전화로 안내해요.", n + 1, n) for n in range(3)]
+    with seeded_db.connect() as connection:
+        saved = connection.execute(text("""SELECT content,structured FROM memories
+            WHERE kind='rejection_reason' ORDER BY id""")).all()
+        assert saved == [(kept, {"decision": "reject", "card_version": 1})] * 3
+        assert connection.scalar(text("SELECT count(*) FROM cards WHERE kind='rule_proposal'")) == 1
+    assert texts == [[kept] * 3]

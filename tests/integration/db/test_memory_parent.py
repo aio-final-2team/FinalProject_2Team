@@ -23,7 +23,7 @@ def test_memory_parent_after_commit_and_input_isolation(db_client, monkeypatch, 
         with transaction() as c:
             assert c.scalar(text("SELECT count(*) FROM approvals")) == 1
             assert c.scalar(text("SELECT count(*) FROM requests WHERE status='sent_or_booked'")) == 1
-        return {'candidates':[CARE,PREF]}
+        return {"candidates": [dict(CARE, structured=dict(category="알레르기", items=["견과류"])), PREF]}
     monkeypatch.setattr("agents.ask.OpenAIModel",lambda role: SimpleNamespace(json=extract))
     card,_,_=create_card(db_client, CARE['content']+' '+PREF['content'])
     approve(db_client,card,'approve')
@@ -156,7 +156,7 @@ def test_existing_memory_reaches_model_and_new_preference_reaches_writer(db_clie
         payload = json.loads(user)
         inputs.append(payload)
         if len(inputs) == 1:
-            return {"candidates": [CARE, PREF]}
+            return {"candidates": [dict(CARE, structured=dict(category="알레르기", items=["견과류"])), PREF]}
         old = next(m for m in payload["existing"] if m["kind"] == "preference")
         return {"candidates": [dict(NEW_PREF, replaces=old["id"])]}
 
@@ -195,3 +195,106 @@ def test_existing_is_scoped_masked_and_bounded(seeded_db):
             {**req, "other": seed.PARENT_OTHER, "child": seed.CHILD_OTHER})
         rows = memories._existing(c, req, ["하늘"], {"preference", "care_note"})
         assert [m["content"] for m in rows] == [f"[TEST] ○○ [전화번호] {i}" for i in range(11, 1, -1)]
+
+
+def test_allergy_items_are_scoped_and_unknown_is_not_an_empty_list(seeded_db, monkeypatch):
+    """[TEST] 예전 메모와 이번 메모 모두 현재 원·관계·확인을 거친 뒤에만 품목을 읽어요."""
+    from app.maintenance.classify_care_notes import run
+    from app.core.db import holding
+
+    values = dict(org=seed.ORG, owner=seed.PARENT, child=seed.CHILD)
+    with transaction() as conn:
+        def insert(body, data, status="confirmed"):
+            return conn.scalar(text("""INSERT INTO memories(org_id,owner_id,child_id,kind,content,structured,confirm_status)
+                VALUES (:org,:owner,:child,'care_note',:body,CAST(:data AS jsonb),:status) RETURNING id"""),
+                dict(values, body=body, data=json.dumps(data), status=status))
+        old = insert("하늘이는 우유는 괜찮은데 치즈 먹으면 두드러기", {"request_id": "original"})
+        unknown = insert("아직 품목 모름", {"category": "알레르기"})
+        insert("호두 알레르기", {}, "pending")
+        insert("땅콩 알레르기", {"category": "건강"})
+        insert("밀 알레르기", {"category": "알레르기", "superseded_by": old})
+        insert("그림 그리기", {"category": None, "category_checked": True})
+        assert memories.load_allergy_items(conn, seed.ORG, seed.CHILD, seed.TEACHER_OTHER) == []
+        assert memories.load_allergy_notes(conn, seed.ORG, seed.CHILD, seed.TEACHER) == ["아직 품목 모름"]
+        assert memories.load_allergy_items(conn, seed.ORG, seed.CHILD, seed.PARENT) == [
+            {"id": unknown, "items": None}, {"id": old, "items": None}]
+    seen = []
+
+    def classify(site, system, payload, about):
+        assert not holding() and site == "돌봄 메모 분류" and "JSON" in system
+        note = payload["care_note"]
+        assert "하늘" not in note
+        seen.append(note)
+        return dict(category="알레르기", items=["치즈"] if "치즈" in note else None)
+
+    monkeypatch.setattr(memories, "ask", classify)
+    monkeypatch.setenv("LLM_MODEL_MEMORY", "test")
+    assert run()["target"] == 2 and not seen
+    assert run(apply=True) == dict(target=2, updated=1, unknown=1, skipped=0, failed=0)
+    assert run(apply=True)["target"] == 1 and len(seen) == 3
+    with transaction() as conn:
+        assert memories.load_allergy_items(conn, seed.ORG, seed.CHILD, seed.TEACHER) == [
+            {"id": unknown, "items": None}, {"id": old, "items": ["치즈"]}]
+        assert conn.scalar(text("SELECT structured->>'request_id' FROM memories WHERE id=:id"), dict(id=old)) == "original"
+        conn.execute(text("DELETE FROM user_consents WHERE user_id=:owner AND item='child_health'"), values)
+    assert run(apply=True)["skipped"] == 1 and len(seen) == 3
+
+
+def test_classification_does_not_revive_deleted_note(seeded_db, monkeypatch):
+    """[TEST] 모델 응답을 기다리는 동안 버린 메모에 품목을 다시 채우지 않아요."""
+    with transaction() as conn:
+        mid = conn.scalar(text("""INSERT INTO memories(org_id,owner_id,child_id,kind,content,confirm_status)
+            VALUES (:org,:owner,:child,'care_note','계란 못 먹어요','confirmed') RETURNING id"""),
+            dict(org=seed.ORG, owner=seed.PARENT, child=seed.CHILD))
+
+    def discard(*args):
+        with transaction() as conn:
+            conn.execute(text("UPDATE memories SET deleted_at=now(),content='',structured='{}' WHERE id=:id"), dict(id=mid))
+        return dict(category="알레르기", items=["계란"])
+
+    monkeypatch.setattr(memories, "ask", discard)
+    assert memories.complete_care_note(mid) == "skipped"
+    with transaction() as conn:
+        assert conn.scalar(text("SELECT structured FROM memories WHERE id=:id"), dict(id=mid)) == {}
+
+
+def test_missing_kind_gets_only_one_note_and_preserves_unknown_on_failure(monkeypatch):
+    body = "교실은 어디예요? 계란 못 먹어요"
+    items = [dict(kind="care_note", content="계란 못 먹어요")]
+    calls = []
+
+    def ask(site, system, payload, about):
+        assert site == "돌봄 메모 분류" and "JSON" in system
+        calls.append(payload["care_note"])
+        if len(calls) == 1:
+            return dict(category="알레르기", items=["계란"])
+        raise TimeoutError("[TEST]")
+
+    monkeypatch.setattr(memories, "ask", ask)
+    for expected in [dict(category="알레르기", items=["계란"]), {}]:
+        result, = memories.prepare_parent(items, body, [], [], {"care_note"})
+        assert result["structured"] == expected
+    assert calls == ["계란 못 먹어요"] * 2
+    assert not list(memories.prepare_parent(items, body, [], [], {"preference"}))
+    assert len(calls) == 2
+
+
+def test_guardian_confirm_completes_pending_note_without_db_lock(seeded_db, monkeypatch):
+    from app.core import users
+    from app.core.db import holding
+
+    with transaction() as conn:
+        mid = conn.scalar(text("""INSERT INTO memories(org_id,owner_id,child_id,kind,content,confirm_status)
+            VALUES (:org,:owner,:child,'care_note','우유는 괜찮은데 치즈 먹으면 두드러기','pending') RETURNING id"""),
+            dict(org=seed.ORG, owner=seed.PARENT, child=seed.CHILD))
+        assert memories.load_allergy_items(conn, seed.ORG, seed.CHILD, seed.TEACHER) == []
+
+    def classify(*args):
+        assert not holding()
+        return dict(category="알레르기", items=["치즈"])
+
+    monkeypatch.setenv("LLM_MODEL_MEMORY", "test")
+    monkeypatch.setattr(memories, "ask", classify)
+    assert memories.confirm(users.get_user(seed.PARENT), mid, "remember")["confirm_status"] == "confirmed"
+    with transaction() as conn:
+        assert memories.load_allergy_items(conn, seed.ORG, seed.CHILD, seed.TEACHER) == [{"id": mid, "items": ["치즈"]}]
