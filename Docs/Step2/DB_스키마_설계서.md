@@ -4,7 +4,7 @@
 | --- | --- |
 | 작업 | T09 데이터베이스 스키마 설계서 (#166) |
 | 작성 · 검토 | 태웅 · 영민 |
-| 판 | v0.58 · 2026-12-28 (판마다 바뀐 내용은 맨 끝 변경 이력에 있다) |
+| 판 | v0.60 · 2026-12-29 (판마다 바뀐 내용은 맨 끝 변경 이력에 있다) |
 | 2차 검토 링크 | `develop` 브랜치의 [DB 스키마 설계서](https://github.com/aio-final-2team/FinalProject_2Team/blob/develop/Docs/Step2/DB_스키마_설계서.md) |
 | 시연 코드 기준 커밋 | 레포 [README](../../README.md#2차-검토-문서)의 '시연 코드 기준 커밋' 한 줄을 본다(11/24 밤 기준 develop `641591f`, 흐름 고치기 #338까지 팀 서버에 배포). 팀 서버를 다시 배포하면 README 그 한 줄만 고친다 |
 | 대상 DB | PostgreSQL 16 + pgvector 0.8 (`compose.yaml`의 `pgvector/pgvector:pg16`). Supabase를 쓰지 않는 이유는 5.1에 있다 |
@@ -810,6 +810,7 @@ FK를 걸 수 없는 참조도 있다. `cards.subject_id`와 `notifications.subj
 | `documents` | `content_sha256` | `text` / NOT NULL | 파일 해시. 같은 파일 두 번 올리기 막음 |
 | `documents` | `is_virtual` | `boolean` / NOT NULL, 기본값 true | 가상 자료 표시 |
 | `documents` | `created_at` | `timestamptz` / NOT NULL, 기본값 now() | 올린 시각 |
+| `documents` | `display_title` | `text` / NULL 허용 | 모든 화면에 보일 공통 제목(0072). 0072 전에 올린 자료는 NULL이고 채우지 않음. 60자 상한은 API가 검사 |
 | `document_chunks` | `id` | `bigint` / PK, 자동 증가 | 조각 ID |
 | `document_chunks` | `document_id` | `uuid` / NOT NULL, FK (document_id, org_id) → documents | 원래 문서 |
 | `document_chunks` | `org_id` | `uuid` / NOT NULL, 기관 짝 FK에 들어감 | 기관(경계 짝) |
@@ -2036,7 +2037,7 @@ MVP에서 이미 적용되는 삭제는 담임 기억의 내용 비우기·`dele
 | class_meetups (0029) | `id`, `org_id`, `classroom_id uuid`·`organizer_id uuid`(각각 classrooms·users 기관 짝 FK), `title text`(1~100자·공백만 불가), `place text`(1~300자·공백만 불가), `status text DEFAULT 'open'`(open·fixed·cancelled), `fixed_slot_id uuid NULL`, `created_at timestamptz DEFAULT now()`. UNIQUE(id,org_id). fixed면 fixed_slot_id 필수. `(fixed_slot_id,id,org_id)` → class_meetup_slots(id,meetup_id,org_id)라 다른 모임 후보를 확정할 수 없어요 |
 | class_meetup_slots (0029) | `id`, `org_id`, `meetup_id uuid`(class_meetups 기관 짝 FK), `start_at timestamptz`, `end_at timestamptz`. 끝-시작은 30~180분, UNIQUE(id,meetup_id,org_id). 시간대가 없는 행사 시각은 추측하지 않고 날짜 전체를 후보에서 제외해요 |
 | class_meetup_rsvps (0029) | `org_id`, `meetup_id uuid`, `guardian_id uuid`, `attendance text`(yes·no), `updated_at timestamptz DEFAULT now()`. PK(meetup_id,guardian_id), 모임·users 기관 짝 FK. 같은 보호자의 답은 덮어쓰고 시각을 갱신해요 |
-| class_missed_reads (0030) | `org_id`, `classroom_id uuid`, `guardian_id uuid`, `read_at timestamptz NULL`, `cache_key text DEFAULT ''`, `summary jsonb NULL`. PK(classroom_id,guardian_id), classrooms·users 기관 짝 FK. summary는 배열·길이 3 CHECK, 각 줄의 문자열·공백·줄바꿈은 코드에서 검사해요. 읽음은 별도 호출로 바꾸고 캐시를 비워요 |
+| class_missed_reads (0030) | `org_id`, `classroom_id uuid`, `guardian_id uuid`, `read_at timestamptz NULL`, `cache_key text DEFAULT ''`, `summary jsonb NULL`. PK(classroom_id,guardian_id), classrooms·users 기관 짝 FK. summary는 빈 배열이 아닌지만 CHECK하고(0073, 전에는 길이 3), 각 줄의 문자열·공백·줄바꿈은 코드에서 검사해요. 읽음은 별도 호출로 바꾸고 캐시를 비워요 |
 | bus_routes (0031) | `id`, `org_id uuid`(organizations FK), `name text`. UNIQUE(id,org_id). 가상 노선 이름을 저장해요 |
 | bus_stops (0031) | `id`, `org_id`, `route_id uuid`(bus_routes 기관 짝 FK), `stop_order integer`(>0), `name text`, `latitude double precision`(-90~90), `longitude double precision`(-180~180). UNIQUE(route_id,stop_order), UNIQUE(id,org_id). 가상 정류장의 순서·좌표예요 |
 | bus_stop_children (0031) | `org_id`, `child_id uuid`, `stop_id uuid`, `direction text`(inbound·outbound). PK(child_id,direction), children·bus_stops 기관 짝 FK. 아이마다 등원·하원 정류장을 하나씩 배정해요 |
@@ -2368,6 +2369,8 @@ events.action CHECK에 `note_activities_suggested`를 더해요. 성공 이력 d
 | v0.56 | 2026-12-24 | [제안] 0069에서 `class_photos.sent_audience`(보낼 때 정한 받는 아이, 1열)를 더해요. 이미 보낸 사진은 얼굴로 나온 아이로 채워요(표 70·FK 159·컬럼 690). head가 0069가 돼요 | 태웅 |
 | v0.57 | 2026-12-24 | [제안] 0070에서 선생님·원장이 확인한 원 일정 표 `org_events`(1표·9열·FK 3)를 더해요. 학부모 원 일정과 원 쉬는 날(휴원·방학)은 이 표만 읽어요(표 71·FK 162·컬럼 699). head가 0070이 돼요 | 태웅 |
 | v0.58 | 2026-12-28 | [제안] 0071에서 알림 종류 `care_undone`(투약·귀가 완료 되돌림 → 요청한 보호자)을 더해요. 표·열 수는 그대로예요. head가 0071이 돼요 | 태웅 |
+| v0.59 | 2026-12-28 | [제안] 0072에서 자료 공통 제목 `documents.display_title`(1열)을 더해요. 파일 이름 `title`은 글을 뽑을 때 확장자를 읽어서 그대로 두고, 이미 올린 자료는 비워 둬요(표 71·FK 162·컬럼 700). head가 0072가 돼요 | 태웅 |
+| v0.60 | 2026-12-29 | 0073에서 반 글 요약 `class_missed_reads.summary`의 CHECK를 "세 줄"에서 "한 줄 이상"으로 풀어요. 내리면 세 줄이 아닌 요약만 비우고 읽음 시각은 남겨요(표·FK·컬럼 수 그대로). head가 0073이 돼요 | 태웅 |
 
 ## 부록. 가이드 제출 전 체크리스트
 

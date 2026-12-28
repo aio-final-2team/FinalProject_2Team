@@ -171,3 +171,18 @@ test('[TEST] 7-11 옛 문의·민원에 작성 실패가 오면 확인 문구와
     assert.doesNotMatch(html, /모의 초안/);
   }
 });
+
+test('처리 과정은 실제로 한 일만 적어요', () => {
+  const payload = reply(), at = '2026-12-28T09:00:00+09:00';
+  payload.timeline = [
+    { id: 1, action: 'classified', actor_type: 'agent', agent_name: 'supervisor', created_at: at },
+    { id: 2, action: 'checked', actor_type: 'system', detail: { handoff_reason: 'ai_failed' }, created_at: at },
+    { id: 3, action: 'checked', actor_type: 'system', detail: {}, created_at: at },
+    { id: 4, action: 'checked', actor_type: 'agent', agent_name: 'checker', created_at: at },
+  ];
+  const html = renderThread(payload);
+  assert.match(html, /유치온 AI가 종류를 나눔/);
+  assert.match(html, /선생님 확인으로 넘김/);
+  assert.equal(html.match(/초안의 날짜, 대상, 출처 검사/g).length, 1);
+  assert.doesNotMatch(html, /체크 에이전트/);
+});

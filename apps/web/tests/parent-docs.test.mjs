@@ -16,7 +16,7 @@ const { list, notice, all } = await fixture(`
 `, {
   '@/api/documents': `export const DOC_TYPE_LABEL = { notice: '가정통신문', menu: '식단표' };
     export const useDocuments = () => globalThis.docs;
-    export const useDocument = () => ({ data: { title: '[TEST] 1월 식단표', chunks: [] } });`,
+    export const useDocument = () => ({ data: { title: '식단표 · 1/4', display_title: '[TEST] 1월 식단표', doc_type: 'menu', effective_from: '2027-01-04', chunks: [] } });`,
   '@/app/session': 'export const useSession = () => ({});',
   '@/app/theme': 'export const useTheme = () => ({}); export const setTheme = () => {};',
   '@/app/usePushOpen': 'export const usePushOpen = () => {};',
@@ -26,16 +26,26 @@ const { list, notice, all } = await fixture(`
   '@/components/Brand': 'export const Buddy = () => null;',
   '@/components/Markdown': 'export const Markdown = () => null;',
   '@/v2/parent/ParentV2Layout': `export const Ic = {}; export const Av = () => null;
-    export const BackTop = ({ to, label, title }) => <header><a href={to}>{label}</a><h1>{title}</h1></header>;`,
+    export const BackTop = ({ to, label, title, sub }) => <header><a href={to}>{label}</a><h1>{title}</h1><p>{sub}</p></header>;`,
   '@/v2/parent/Todo': 'export const SchedRow = () => null; export const mergeEvents = (x) => x;',
   '@/v2/parent/data': `export const md = (d) => d.slice(5).split('-').map(Number).join('월 ') + '일'; export const hm = md; export const findNote = md;
     export const useChild = () => ({ child: undefined, kids: [] }); export const useTodayBooking = () => undefined; export const useTodayRequests = () => ({});`,
 });
-const doc = (id, doc_type, title, effective_from) => ({ id, doc_type, title, effective_from });
+const doc = (id, doc_type, display_title, effective_from, title = '가정통신문 · 12/28') => ({ id, doc_type, title, display_title, effective_from });
 
 test('목록은 시작일이 최근인 것부터 종류·제목·날짜를 보여 주고, 누르면 원문으로 가요', () => {
   const html = list({ data: [doc('n1', 'notice', '[TEST] 겨울방학 안내', '2026-12-14'), doc('m1', 'menu', '[TEST] 1월 식단표', '2027-01-04')] });
-  assert.match(html, /href="\/parent\/notice\/m1\?from=docs".*\[TEST\] 1월 식단표.*식단표 · 1월 4일부터.*href="\/parent\/notice\/n1\?from=docs".*\[TEST\] 겨울방학 안내.*가정통신문 · 12월 14일부터/);
+  assert.match(html, /href="\/parent\/notice\/m1\?from=docs".*\[TEST\] 1월 식단표.*식단표 · 1\/4.*href="\/parent\/notice\/n1\?from=docs".*\[TEST\] 겨울방학 안내.*가정통신문 · 12\/14/);
+});
+
+test('같은 날 통신문 두 건은 제목으로 갈리고, 제목이 없는 예전 자료는 종류·날짜를 한 번만 보여 줘요', () => {
+  const html = list({ data: [doc('a', 'notice', '[TEST] 재롱잔치 안내', '2026-12-28'), doc('b', 'notice', '[TEST] 겨울방학 안내', '2026-12-28')] });
+  assert.match(html, /재롱잔치 안내<\/p><p class="d">가정통신문 · 12\/28<.*겨울방학 안내<\/p><p class="d">가정통신문 · 12\/28</);
+  assert.equal(list({ data: [doc('old', 'notice', null, '2026-12-28')] }).split('가정통신문 · 12/28').length, 2);
+});
+
+test('원문도 목록과 같은 제목 아래에 종류·날짜를 보여 줘요', () => {
+  assert.match(notice('/parent/notice/m1'), /<h1>\[TEST\] 1월 식단표<\/h1><p>식단표 · 1\/4<\/p>/);
 });
 
 test('올라온 자료가 없으면 없다고, 못 불러오면 다시 불러오기를 보여 줘요', () => {

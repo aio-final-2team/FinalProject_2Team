@@ -10,7 +10,7 @@ export type DocConflict = {
   other_document_title?: string;
   other_value?: string;
 };
-export type Doc = { id: string; title: string; doc_type: string; status: string; effective_from: string; effective_to: string | null; ingest_status: string; chunk_count: number; classroom_ids?: string[]; chunks?: Chunk[]; conflicts?: DocConflict[]; error?: { code: string; message: string } | null };
+export type Doc = { id: string; title: string; display_title?: string | null; doc_type: string; status: string; effective_from: string; effective_to: string | null; ingest_status: string; chunk_count: number; classroom_ids?: string[]; chunks?: Chunk[]; conflicts?: DocConflict[]; error?: { code: string; message: string } | null };
 
 export const DOC_TYPE_LABEL: Record<string, string> = { notice: "가정통신문", menu: "식단표", schedule: "일정", policy: "운영 규정", consult_timetable: "상담 시간표", law: "법령", public_data: "공공 자료" };
 
@@ -31,9 +31,10 @@ export const MAX_DOC_BYTES = 2 * 1024 * 1024;
 export function useUploadDocument() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (v: { file: File; doc_type: string; visibility: string; classroom_ids: string[]; effective_from: string }) => {
+    mutationFn: (v: { file: File; display_title: string; doc_type: string; visibility: string; classroom_ids: string[]; effective_from: string }) => {
       const f = new FormData();
       f.set("file", v.file);
+      f.set("display_title", v.display_title);
       f.set("doc_type", v.doc_type);
       f.set("visibility", v.visibility);
       v.classroom_ids.forEach((c) => f.append("classroom_ids", c));
@@ -45,6 +46,18 @@ export function useUploadDocument() {
       if (document.status === "active" && document.ingest_status === "succeeded") {
         void qc.invalidateQueries({ queryKey: ["calendar"] });
       }
+    },
+  });
+}
+
+/** 공통 제목 고치기 (API 155). 파일 이름은 그대로다 */
+export function useRenameDocument(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (display_title: string) => api<{ document: Doc }>(`/api/v1/documents/${id}`, { method: "PATCH", body: JSON.stringify({ display_title }) }).then((r) => r.document),
+    onSuccess: ({ display_title }) => {
+      qc.setQueryData<Doc>(["document", id], (d) => d && { ...d, display_title });
+      void qc.invalidateQueries({ queryKey: ["documents"] });
     },
   });
 }

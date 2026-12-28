@@ -136,6 +136,7 @@ MAX_AUDIO_BYTES = 25 * 1024 * 1024
 CHILD_RECORD_KEEP_DAYS = 365  # 퇴소한 아이의 원 기록은 퇴소 1년 뒤 지워요
 CONSULTATION_DRAFT_KEEP_DAYS = 7  # 확정하지 않은 상담 음성·받아쓴 글·초안은 올린 지 7일 뒤 지워요
 MAX_DOCUMENT_BYTES = 2 * 1024 * 1024
+MAX_DISPLAY_TITLE = 60  # 자료 공통 제목(documents.display_title)
 DOCUMENT_SIZE_MESSAGE = "자료 파일은 2MiB 이하여야 해요."
 MAX_PHOTOS = 10
 MAX_CLASS_PHOTOS = 20

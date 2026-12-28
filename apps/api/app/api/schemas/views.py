@@ -507,6 +507,7 @@ class SendResponse(BaseModel):
 class DocumentView(BaseModel):
     id: UUID
     title: str
+    display_title: str | None
     doc_type: str
     visibility: str
     classroom_ids: list[UUID]
