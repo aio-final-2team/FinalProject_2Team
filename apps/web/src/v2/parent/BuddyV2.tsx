@@ -18,7 +18,7 @@ import { clockMinutes, findTime, kstMinutes, toHHMM } from "@/v2/live/careClock"
 import { nameI, type DailyNote } from "@/domain/notes";
 import { Ic } from "./ParentV2Layout";
 import { BUDDY, isOpen, md, ro, useChild, useNotesOn } from "./data";
-import { dayName, Found, type Plan, type What } from "./BuddyFound";
+import { dayName, Found, remainingLine, type Plan, type What } from "./BuddyFound";
 import { quoted } from "./quoted";
 import { statusKind } from "./Todo";
 
@@ -177,8 +177,11 @@ export default function BuddyV2() {
         let left = p.look.length;
         const each = send ? undefined : () => { if (--left === 0) empty(q)(); };
         p.look.forEach((l) => out.push({ them: <Found look={l} child={child} name={name} onAsk={() => offer("inquiry", q)} onEmpty={each} /> }));
+        if (p.remaining?.length) {
+          out.push({ them: <><b>더 찾을 것</b>{p.remaining.map((item, i) => <span key={i}>{remainingLine(item)}</span>)}</> });
+        }
         if (send) out.push({ them: OFFER[send.kind] }, { draft: send });
-        else if (!p.look.length) out.push({ them: noteDate ? OFFER.reply : "앱에 있는 기록에서는 찾을 수 없는 내용이에요. 선생님께 여쭤볼까요?" }, { draft: { kind: noteDate ? "reply" : "inquiry", body: q } });
+        else if (!p.look.length && !p.remaining?.length) out.push({ them: noteDate ? OFFER.reply : "앱에 있는 기록에서는 찾을 수 없는 내용이에요. 선생님께 여쭤볼까요?" }, { draft: { kind: noteDate ? "reply" : "inquiry", body: q } });
       }
       setTyping(false);
       add(out);

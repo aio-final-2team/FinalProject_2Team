@@ -23,7 +23,7 @@ WHATS = ("photos", "supplies", "child_day", "meal", "medication", "pickup", "cal
          "my_requests", "consultation", "bus")
 FUTURE = {"calendar", "meal", "notices", "consultation"}  # 앞날 것을 찾을 수 있는 것
 SENDS = {"inquiry", "consultation", "complaint", "medication", "pickup"}
-MAX_LOOK, MAX_DAYS, OLDEST_DAYS, SEND_AHEAD_DAYS = 3, 31, 366, 31  # 요청의 care_date는 보낸 날~31일 뒤
+MAX_LOOK, MAX_DAYS, OLDEST_DAYS, SEND_AHEAD_DAYS = 4, 31, 366, 31  # 요청의 care_date는 보낸 날~31일 뒤
 # 보통 답은 2~4초인데 가끔 한 번이 8초를 넘겨요. 3.5초까지 답이 없으면 같은 요청을 하나 더 보내 먼저 온 답을 쓰고,
 # 화면이 8초에 끊기 전에 7.2초에서 멈춰 rule로 답해요(data/evaluation/결정_근거/2026-12-24/방법_묻는_말)
 HEDGE_AFTER, DEADLINE = 3.5, 7.2
@@ -52,24 +52,25 @@ def default_range(what, today, opened):
     return base, base
 
 
-def check_range(what, start, end, today, opened):
-    """순서를 맞추고, 지난 기록만 있는 것은 오늘까지로, 길이는 31일까지로 잘라요."""
-    if start is None and end is None:
-        start, end = default_range(what, today, opened)
-    start, end = start or end, end or start
+def _ranges(what, start, end, today):
+    """실제로 조회할 구간과 양쪽에 남는 구간을 나눈다. 범위 밖의 하루를 만들지 않는다."""
+    since = today - timedelta(days=OLDEST_DAYS)
+    if start < since:
+        yield start, min(end, since - timedelta(days=1)), "expired"
+        start = since
+    if what not in FUTURE and end > today:
+        yield max(start, today + timedelta(days=1)), end, "future"
+        end = today
     if start > end:
-        start, end = end, start
-    if what not in FUTURE:
-        end = min(end, today)
-        start = min(start, end)
-    start = max(start, today - timedelta(days=OLDEST_DAYS))
-    end = max(end, start)
-    if (end - start).days >= MAX_DAYS:  # 앞날을 찾는 일정은 시작부터, 나머지는 끝에서 거꾸로 31일
-        if what in FUTURE and start >= today:
+        return
+    if (end - start).days >= MAX_DAYS:
+        if start >= today:
+            yield start + timedelta(days=MAX_DAYS), end, "period"
             end = start + timedelta(days=MAX_DAYS - 1)
         else:
+            yield start, end - timedelta(days=MAX_DAYS), "period"
             start = end - timedelta(days=MAX_DAYS - 1)
-    return start, end
+    yield start, end, None
 
 
 def validate(proposal, today, opened=None, text="", previous=()):
@@ -77,17 +78,28 @@ def validate(proposal, today, opened=None, text="", previous=()):
     글에 때가 없을 때(from·to 둘 다 없음)만 그 기간을 옮기고, 아래 날짜 선으로 다시 봐요."""
     data = proposal if isinstance(proposal, dict) else {}
     carry = previous[0] if data.get("same_time") is True and previous else None
-    look, seen = [], set()
+    look, remaining, seen = [], [], set()
     for item in data.get("look") if isinstance(data.get("look"), list) else []:
         what = item.get("what") if isinstance(item, dict) else None
-        if what not in WHATS or what in seen or len(look) == MAX_LOOK:
+        if what not in WHATS:
             continue
-        seen.add(what)
         start, end = _day(item.get("from")), _day(item.get("to"))
-        if carry and start is None and end is None:
-            start, end = carry
-        start, end = check_range(what, start, end, today, opened)
-        look.append({"what": what, "from": start.isoformat(), "to": end.isoformat()})
+        if ((item.get("from") is not None and start is None)
+                or (item.get("to") is not None and end is None)):
+            remaining.append(dict(what=what, reason="invalid"))
+            continue
+        if start is None and end is None:
+            start, end = carry or default_range(what, today, opened)
+        start, end = sorted((start or end, end or start))
+        if (what, start, end) in seen:
+            continue
+        seen.add((what, start, end))
+        for left, right, reason in _ranges(what, start, end, today):
+            row = {"what": what, "from": left.isoformat(), "to": right.isoformat()}
+            if reason or len(look) >= MAX_LOOK:
+                remaining.append(dict(row, reason=reason or "count"))
+            else:
+                look.append(row)
     raw = data.get("send") if isinstance(data.get("send"), dict) else {}
     send = None
     if raw.get("type") in SENDS:
@@ -100,7 +112,10 @@ def validate(proposal, today, opened=None, text="", previous=()):
     urgent = data.get("risk_level") == "urgent"
     if urgent:  # 급한 신호는 보여 주기보다 선생님께 전하기가 먼저예요. 화면도 찾은 것 대신 확인 카드를 띄워요
         look, send = [], send or {"type": "inquiry", "date": None}
-    return {"source": "ai", "look": look, "send": send, "risk_level": "urgent" if urgent else "normal"}
+    result = {"source": "ai", "look": look, "send": send, "risk_level": "urgent" if urgent else "normal"}
+    if remaining and not urgent:
+        result["remaining"] = remaining
+    return result
 
 
 def rule_plan(text):

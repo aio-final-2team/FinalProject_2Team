@@ -15,10 +15,22 @@ import { ReqLine } from "./Todo";
 
 export type What = "photos" | "supplies" | "child_day" | "meal" | "medication" | "pickup" | "calendar" | "notices" | "my_requests" | "consultation" | "bus";
 export type Look = { what: What; from: string; to: string };
-export type Plan = { source: "ai" | "rule"; look: Look[]; send: { type: RequestType; date: string | null; care?: CareInput | null } | null; risk_level: "normal" | "urgent" };
+type Remaining = { what: What; from: string | null; to: string | null; reason: "count" | "period" | "expired" | "future" | "invalid" };
+export type Plan = { remaining?: Remaining[]; source: "ai" | "rule"; look: Look[]; send: { type: RequestType; date: string | null; care?: CareInput | null } | null; risk_level: "normal" | "urgent" };
 
 const NOTE_KEYS: Partial<Record<What, string[]>> = { supplies: ["supplies"], child_day: ["child", "day"], meal: ["meal"], medication: ["medication"], pickup: ["pickup"] };
 const WHAT_LABEL: Record<What, string> = { photos: "사진", supplies: "준비물", child_day: "아이 이야기", meal: "식단", medication: "투약", pickup: "하원", calendar: "원 일정", notices: "안내문", my_requests: "보낸 요청", consultation: "상담", bus: "버스" };
+export function remainingLine(item: Remaining) {
+  const why = {
+    count: "한 번에 네 가지까지 볼 수 있어요. 따로 물어봐 주세요.",
+    period: "한 번에 31일까지 볼 수 있어요. 기간을 나눠 물어봐 주세요.",
+    expired: "지난 366일까지만 찾아볼 수 있어요.",
+    future: "아직 기록이 없는 날이에요.",
+    invalid: "날짜를 다시 알려 주세요.",
+  };
+  const range = !item.from || !item.to ? "" : item.from === item.to ? item.from : `${item.from}~${item.to}`;
+  return `${WHAT_LABEL[item.what]} ${range} · ${why[item.reason]}`;
+}
 const SHOWN = 7;
 const PHOTOS = 6;
 const W = "일월화수목금토";

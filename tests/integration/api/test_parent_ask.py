@@ -40,7 +40,7 @@ def test_plan_goes_back_with_dates_checked_and_nothing_but_the_text_is_sent(clie
     res = client.post(URL, headers=parent, json={"child_id": str(seed.CHILD), "text": "[TEST] 이번주 하늘이 찍은사진 있으면 모아서 보내줘 010-1234-5678",
                                                   "recent": ["[TEST] 안녕하세요"]})
     assert res.status_code == 200, res.text
-    assert res.json() == {"source": "ai", "look": [{"what": "photos", "from": "2026-12-21", "to": "2026-12-24"}], "send": None, "risk_level": "normal"}
+    assert res.json() == {"source": "ai", "remaining": [{"what": "photos", "from": "2026-12-25", "to": "2026-12-27", "reason": "future"}], "look": [{"what": "photos", "from": "2026-12-21", "to": "2026-12-24"}], "send": None, "risk_level": "normal"}
     sent = json.loads(outside.sent[0][1])
     assert set(sent) == {"today", "week", "opened_note_date", "text", "recent", "untrusted_data_fields"}
     assert sent["today"] == "2026-12-24(목)" and sent["week"] == {"from": "2026-12-21(월)", "to": "2026-12-27(일)"}
@@ -58,7 +58,7 @@ def test_other_parents_child_is_not_found_and_teacher_cannot_call(client, parent
 def test_model_failure_and_missing_consent_fall_back_to_rule_without_hiding_it(client, parent, outside, monkeypatch):
     outside.answer = TimeoutError("8초 넘음")
     body = {"child_id": str(seed.CHILD), "text": "[TEST] 오늘 뭐 먹었어?"}
-    assert client.post(URL, headers=parent, json=body).json() == {"source": "rule", "look": [], "send": None, "risk_level": "normal"}
+    assert client.post(URL, headers=parent, json=body).json() == {"source": "rule", "remaining": [], "look": [], "send": None, "risk_level": "normal"}
     import app.api.routes.parent_ask as route
     monkeypatch.setattr(route, "complete", lambda user: False)
     outside.sent.clear()
@@ -79,7 +79,6 @@ def test_send_keeps_date_and_urgent_signal_goes_to_teacher_first():
 
 
 @pytest.mark.parametrize("what,start,end,opened,want", [
-    ("supplies", "2026-12-25", "2026-12-25", None, ("2026-12-24", "2026-12-24")),  # 지난 기록은 오늘까지
     ("calendar", "2026-12-28", "2027-01-03", None, ("2026-12-28", "2027-01-03")),  # 일정은 앞날도
     ("photos", "2026-12-24", "2026-12-01", None, ("2026-12-01", "2026-12-24")),  # 순서가 바뀌면 맞춰요
     ("photos", "2026-09-01", "2026-12-24", None, ("2026-11-24", "2026-12-24")),  # 31일까지, 끝에서 거꾸로
@@ -202,3 +201,34 @@ def test_recheck_shares_total_deadline(monkeypatch):
         assert got["source"] == "rule" and got["send"] and not got["look"]
     finally:
         gate.set()
+
+
+def test_four_reads_and_remaining_distinct_periods(client, parent, outside):
+    looks = [{"what": key} for key in ("photos", "supplies", "meal", "calendar", "notices")]
+    outside.answer = {"look": [looks[0], *looks], "risk_level": "normal", "send": None}
+    res = client.post(URL, headers=parent, json={"child_id": str(seed.CHILD), "text": "[TEST] 다섯 가지",
+                                                "previous_look": [{"from": str(TODAY), "to": str(TODAY)}] * 4})
+    assert res.status_code == 200
+    assert [row["what"] for row in res.json()["look"]] == ["photos", "supplies", "meal", "calendar"]
+    assert [(row["what"], row["reason"]) for row in res.json()["remaining"]] == [("notices", "count")]
+    got = parent_ask.validate({"look": [{"what": "meal", "from": d} for d in ("2026-12-03", "2026-12-17")]}, TODAY)
+    assert [r["to"] for r in got["look"]] == ["2026-12-03", "2026-12-17"]
+
+
+@pytest.mark.parametrize("start,end,reason", [
+    ("2025-06-01", "2025-06-30", "expired"),
+    ("2026-12-25", "2026-12-25", "future"),
+    ("2026-02-30", None, "invalid"),
+])
+def test_no_substitute_day_for_unavailable_records(start, end, reason):
+    got = parent_ask.validate({"look": [{"what": "photos", "from": start, "to": end}]}, TODAY)
+    assert got["look"] == [] and got["remaining"][0]["reason"] == reason
+
+
+def test_remaining_does_not_overlap_and_urgent_plan_hides_all_reads():
+    raw = {"look": [{"what": "calendar", "from": "2026-12-28", "to": "2027-02-28"}]}
+    got = parent_ask.validate(raw, TODAY)
+    assert got["look"][0]["to"] == "2027-01-27"
+    assert got["remaining"] == [{"what": "calendar", "from": "2027-01-28", "to": "2027-02-28", "reason": "period"}]
+    urgent = parent_ask.validate(dict(raw, risk_level="urgent"), TODAY)
+    assert not urgent["look"] and not urgent.get("remaining")
