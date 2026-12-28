@@ -107,15 +107,39 @@ def _aligned(line, pos, lines, token):
                for s in lines)
 
 
-def dish(name, marks, line, *, when="", label="", lines=()):
+# '상추/쌈장 (5.6)'처럼 빗금으로 이은 뒤 한 칸 띄운 번호는 묶음 전체의 것이다. '쌀밥/김치⑨'처럼 바로 붙은 번호는 아니다.
+# '쌀밥/미역국 불고기 (5.6)'의 번호는 불고기의 것이라, 빗금 뒤에서는 띄어 쓴 말까지 묶지 않는다.
+SHARED = re.compile(r"[^\s|,/()①-⑳\d][^|,/()①-⑳]*(?:/[^\s|,/()①-⑳]+)+(?=[ \t]+\(\s*\d)")
+
+
+def _splits(line, start, end):
+    """번호를 같이 쓰는 묶음에서 빗금 한쪽만 떼어 낸 자리인지."""
+    return any(g.start() < start and end <= g.end() and line[start - 1] == "/"
+               or g.start() <= start and end < g.end() and line[end] == "/" for g in SHARED.finditer(line))
+
+
+def _misshapen(name):
+    """음식 하나의 이름으로 볼 수 없는 꼴. 짝이 안 맞거나 통째로 감싼 괄호, 괄호 밖의 쉼표다."""
+    return (any(name.count(a) != name.count(b) for a, b in ("[]", "()", "【】"))
+            or "," in re.sub(r"[\[(【].*?[\])】]", "", name)
+            or re.fullmatch(r"\[[^\[\]]*\]|\([^()]*\)|【[^【】]*】", name) is not None)
+
+
+def dish(name, marks, line, *, when="", label="", lines=(), person=False):
+    """person은 사람이 적은 칸이다. 원문에 있는 글자면 나누는 방식은 사람을 따른다."""
     if "○○" in name or not any(c.isalpha() for c in name) or "|" in name or "\n" in name:
-        raise ValueError("음식 이름")
+        raise ValueError("음식 이름이 아니다")
+    if not person and _misshapen(name):
+        raise ValueError("음식마다 이름만 하나씩 적는다. 감싼 괄호와 쉼표는 이름이 아니다")
     # 번호가 바로 이 음식에 붙어 있는지 확인한다. 다른 칸의 번호를 빌려올 수 없다.
     # 표시를 덜 옮겼으면 막는다. '스파게티, ②⑤'에서 ②⑤를 빼고 이름만 적은 것도 걸린다.
     pattern = re.escape(name) + r"[ \t,]*" + re.escape(marks) + r"(?!\d|[ \t,]*[①-⑳]|\s*\(\d)"
-    if not any(_aligned(line, m.start(), lines, when) and _aligned(line, m.start(), lines, label)
-               for m in re.finditer(pattern, line)):
-        raise ValueError("음식 원문 확인")
+    spots = [m.start() for m in re.finditer(pattern, line)
+             if _aligned(line, m.start(), lines, when) and _aligned(line, m.start(), lines, label)]
+    if not spots:
+        raise ValueError("그 날짜·끼니 칸에 이 이름과 표시가 그대로 없다")
+    if not person and all(_splits(line, at, at + len(name)) for at in spots):
+        raise ValueError("빗금으로 이은 음식 전체에 붙은 번호다. 빗금까지 넣어 이름 하나로 적는다")
     return dict(name=name, marks=marks, numbers=numbers(marks))
 
 
@@ -125,8 +149,13 @@ def _misquoted(reading, lines):
         for j, (name, marks) in enumerate(row.foods):
             try:
                 dish(name, marks, lines.get(row.line, ""), when=row.when, label=row.label, lines=lines.values())
-            except ValueError:
-                yield [f"rows.{i}.foods.{j}", f"{row.line}번 줄의 그 날짜·끼니 칸에 이 이름과 표시가 그대로 없다", name + marks]
+            except ValueError as error:
+                yield [f"rows.{i}.foods.{j}", f"{row.line}번 줄 · {error}", name + marks]
+
+
+def _carried(reading):
+    """옮긴 음식 수. 빗금으로 이은 이름은 이은 만큼 세고, 글자 없이 번호만 적은 칸은 음식으로 세지 않는다."""
+    return sum(name.count("/") + 1 for row in reading.rows for name, _ in row.foods if any(c.isalpha() for c in name))
 
 
 def _foods(row, line, lines):
@@ -295,8 +324,7 @@ def _reading(part, lines, model, stats, until):
             raise
         return first  # 읽은 끼니는 살리고 어긋난 끼니만 사람이 확인한다
     # 어긋난 음식을 고치지 않고 지운 답은 쓰지 않는다. 빠진 음식은 원문 대조로 알아챌 수 없다.
-    kept = first is None or sum(len(r.foods) for r in again.rows) >= sum(len(r.foods) for r in first.rows)
-    return again if kept else first
+    return again if first is None or _carried(again) >= _carried(first) else first
 
 
 def extract(title, start, chunks, closed=(), names=(), *, model=None, stats=None):

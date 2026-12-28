@@ -3,8 +3,10 @@
 import json
 from datetime import date
 
+import pytest
+
 from agents.llm import ModelError
-from app.modules.documents.menu_check import extract, source
+from app.modules.documents.menu_check import dish, extract, source
 
 MON = date(2026, 12, 14)
 TABLE = "| 날짜 | 점심 | 오후 간식 |\n|---|---|---|\n| 12/14 | 백김치9 | 우유② |\n⑨ 새우 ② 우유"
@@ -64,24 +66,59 @@ def test_date_shaped_marks_and_week_names_leave_no_work():
     assert read(body, line=3, foods=[["쌀밥", ""]])[1]["evidence"]["unused"][0]["token"] == "5.6"
 
 
+class Answers:
+    """부를 때마다 다음 답을 줘요."""
+
+    def __init__(self, *answers):
+        self.answers, self.sent = list(answers), []
+
+    def json(self, system, user):
+        self.sent.append(json.loads(user))
+        answer = self.answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+
+def test_number_shared_by_a_joined_dish_stays_with_the_whole_name():
+    """빗금으로 이은 뒤 띄워 적은 번호는 이은 것 전체의 번호예요. 나눠 적으면 막고, 까닭을 알려 다시 물어요."""
+    def run(cell, *foods):
+        body = f"|날짜|점심|\n|12/14|{cell}|"
+        model = Answers(*(dict(kinds=["menu"], rows=[dict(day="2026-12-14", when="12/14", label="점심", meal="점심", line=2,
+                          foods=f)], periods=[], other_dates=[], legend=[]) for f in foods))
+        row = extract("[TEST] 소식", MON, [(5, body)], model=model)[0]
+        return [(d["name"], d["numbers"]) for d in row["dishes"]], [c[1:] for s in model.sent for c in s.get("wrong_cells", [])]
+
+    joined, split = [["근대/오이/약고추장", "(5.6)"]], [["근대", ""], ["오이", ""], ["약고추장", "(5.6)"]]
+    dishes, told = run("근대/오이/약고추장 (5.6) 기장밥", split, joined)
+    assert dishes == [("근대/오이/약고추장", [5, 6])]  # 음식 수가 줄었어도 지운 게 아니라 이은 것이다
+    assert [value for _, value in told] == ["근대", "오이", "약고추장(5.6)"] and all("빗금" in why for why, _ in told)
+    assert run("근대/오이/약고추장 (5.6)", split, split)[0] == []  # 또 나누면 사람이 확인한다
+    assert run("근대/오이/약고추장 (5.6)", split, [["근대/오이", ""]])[0] == []  # 음식을 지운 답도 받지 않는다
+    # 바로 붙었거나 번호가 없으면 나눠 적은 대로 받는다.
+    assert run("기장밥/갓김치⑨", [["기장밥", ""], ["갓김치", "⑨"]]) == ([("기장밥", []), ("갓김치", [9])], [])
+    assert run("기장밥/갓김치 국수(6)", [["기장밥", ""], ["갓김치", ""], ["국수", "(6)"]])[1] == []
+    assert run("기장밥/갓김치 국수 (6)", [["기장밥", ""], ["갓김치", ""], ["국수", "(6)"]])[1] == []
+    assert run("기장밥/갓김치 오이/약고추장 (5)", [["기장밥", ""], ["갓김치", ""], ["오이/약고추장", "(5)"]])[1] == []
+
+
+def test_brackets_and_commas_are_not_part_of_a_name():
+    line = "[감자전⑥] 가래떡, 조청⑥ 【특선】잡채⑤ 귤(제주,유기농) (친환경)쌀밥(혼합)"
+    for name, marks in (("[감자전", "⑥"), ("가래떡, 조청", "⑥"), ("【특선】", "")):
+        with pytest.raises(ValueError, match="하나씩"):
+            dish(name, marks, line)
+        assert name not in line or dish(name, marks, line, person=True)["name"] == name  # 사람이 적은 칸은 그대로 받는다
+    for name, marks in (("감자전", "⑥"), ("조청", "⑥"), ("【특선】잡채", "⑤"), ("귤(제주,유기농)", ""), ("(친환경)쌀밥(혼합)", "")):
+        assert dish(name, marks, line)["name"] == name
+
+
 def test_misshapen_answer_is_asked_once_more_with_the_wrong_cells():
     good = dict(kinds=["menu"], rows=[dict(day="2026-12-14", when="12/14", label="점심", meal="점심", line=3,
                 foods=[["백김치", "9"]])], periods=[], other_dates=[], legend=[])
     bad = dict(good, rows=[dict(good["rows"][0], day="월")])
 
-    class Model:
-        def __init__(self, *answers):
-            self.answers, self.sent = list(answers), []
-
-        def json(self, system, user):
-            self.sent.append(json.loads(user))
-            answer = self.answers.pop(0)
-            if isinstance(answer, Exception):
-                raise answer
-            return answer
-
     def run(*answers):
-        model, stats = Model(*answers), {}
+        model, stats = Answers(*answers), {}
         try:
             rows = extract("[TEST] 소식", MON, [(5, TABLE)], model=model, stats=stats)
         except (ValueError, ModelError):
