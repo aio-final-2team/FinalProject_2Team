@@ -211,6 +211,11 @@ def _unsearched(sources):
     return all(("tool" in s and s["tool"] != "photo_activities") or s.get("doc_type") in ("law", "public_data") for s in sources)
 
 
+def _school_only(sources):
+    """접수 AI가 원 자료만 골랐나. 일정에서 날짜를 본 뒤 예보를 찾는 것처럼 이어 볼 일이 남았을 수 있다."""
+    return bool(sources) and all(type(s.get("chunk_id")) is int and "doc_type" not in s for s in sources)
+
+
 def _candidates(conn, scope, req, sources, care_days=()):
     """투약·귀가 조회는 코드가 쓴 상태 줄로 바꿔 담는다. 이 줄은 작성 AI에게 가지 않는다."""
     chunks = _searched(conn, scope, req, sources)
@@ -342,7 +347,9 @@ def draft_answer(incident: Incident, item: WorkItem, sources: list[dict]) -> Rol
         read_earlier(conn, incident, item, whole)
         masked = dict(req, body=supervisor.mask_request_names(body, names))
         # 담당이 원 자료나 아이 기록을 하나도 못 모았으면 legacy처럼 자료 찾는 AI가 검색어(날짜 포함)를 정한다. 모델은 트랜잭션 밖에서 부른다.
-        gather_first = _unsearched(sources) and writing.gather_on()
+        # 원 자료만 골랐으면 그 자료를 보고 더 찾을 것이 있는지 이어서 정한다.
+        school = _school_only(sources)
+        gather_first = (school or _unsearched(sources)) and writing.gather_on()
         candidates = None if gather_first else _candidates(conn, scope, masked, sources)
 
     who = answer.request_who(req)
@@ -357,12 +364,13 @@ def draft_answer(incident: Incident, item: WorkItem, sources: list[dict]) -> Rol
 
         # 못 모으면(None·빈 목록) 아래에서 질문 원문 고정 검색으로 간다. 모은 조각은 등록 자료에서 다시 읽는다.
         # 담당이 이미 조회한 질문이면 아이 기록은 그 결과로 끝낸다. 다른 날 기록이나 돌봄 신청을 새로 열지 않는다.
-        reader = dict(masked, child_id=None) if sources else masked
+        reader = dict(masked, child_id=None) if sources and not school else masked
         with audit.incident_run(incident, "gather"):
             box = tools.RequestToolbox(reader, photo=True)
             found = gather(masked["body"], box,
                            Door("자료 찾기", about),
-                           today=answer.asked_on(req), who=who, empty=writing.empty_reads.get() or ())
+                           today=answer.asked_on(req), who=who, empty=writing.empty_reads.get() or (),
+                           found=sources if school else ())
         sources = [*sources, *(found or ()), *(dict(tool="photo_activities", date=str(d)) for d in box.photo_days or ())]
         with transaction() as conn:
             candidates = _candidates(conn, scope, masked, sources, box.care_days)

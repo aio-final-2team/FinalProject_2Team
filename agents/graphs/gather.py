@@ -62,8 +62,8 @@ def pick_candidates(results):
 _pick = pick_candidates
 
 
-def gather(question, toolbox, model=None, *, today=None, trace=None, who=None, empty=()) -> list[dict] | None:
-    """empty는 부르기 전에 이미 조회했지만 비어 있던 (도구, 날짜)다. found에 0건으로 알려 준다."""
+def gather(question, toolbox, model=None, *, today=None, trace=None, who=None, empty=(), found=()) -> list[dict] | None:
+    """empty는 부르기 전에 이미 조회했지만 비어 있던 (도구, 날짜)이고 found는 이미 찾은 원 자료 조각이다. 둘 다 처음부터 알려 준다."""
     trace = trace if trace is not None else []
     model = model if model is not None else Door("자료 찾기")
     prompt = _common(today, who) + "\n" + _prompt("gather.md", "# 자료 찾기") + getattr(toolbox, "guide", "")
@@ -72,6 +72,8 @@ def gather(question, toolbox, model=None, *, today=None, trace=None, who=None, e
     results, called = [], set()
     summary = [{"tool": row["tool"], "args": {"date": row["date"]},
                 **({"handled": HANDLED} if row["tool"] == "care" else {"count": 0, "items": []})} for row in empty]
+    if found:
+        summary.append({"tool": "documents", "count": len(found), "items": _items(found)})
     for round_no in range(1, MAX_ROUNDS + 1):
         payload = {"question": mask_sensitive(question), "asked_on": day_label(today), "tools": specs,
                    "found": [{key: mask_nested(value) if key in {"args", "error"} else value
