@@ -240,6 +240,11 @@ export default function AskV2() {
               <OnFace size={48} mood="idle" />
               <p style={{ fontFamily: "var(--disp)", fontSize: 20, fontWeight: 700, lineHeight: 1.35 }}>선생님, 오늘 무엇을 도와드릴까요?</p>
             </div>
+            <details className="card" style={{ padding: "10px 12px", gap: 8 }}>
+              <summary style={{ cursor: "pointer", fontSize: 13, fontWeight: 700 }}>어떤 질문을 할 수 있나요?</summary>
+              <p className="fn">원이 올린 공지·일정·식단·운영 규정을 물어볼 수 있어요. 오늘 업무와 맡은 반의 투약·하원 요청도 확인할 수 있어요.</p>
+              <p className="fn">출석 현황과 다른 반 아이 기록은 답할 수 없어요. 보호자 발송과 일정 확정은 선생님이 해당 화면에서 확인해 주세요.</p>
+            </details>
             <p className="fn">바로 확인할 업무</p>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8 }}>
               {TASKS.map((k) => <button key={k.key} type="button" className="pill chipb" style={{ justifyContent: "center", height: 44 }} onClick={() => ask(k.label)}>{k.label}</button>)}
@@ -273,7 +278,7 @@ export default function AskV2() {
           <button type="button" aria-label={quick ? "빠른 요청 닫기" : "빠른 요청 열기"} aria-expanded={quick} aria-controls="ask-quick" onClick={() => setQuick((v) => !v)} style={{ width: 34, height: 34, borderRadius: 17, display: "grid", placeItems: "center", color: "var(--ink2)", flex: "none" }}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true" style={{ transform: quick ? "rotate(45deg)" : "none", transition: "transform var(--t2) var(--ease)" }}><path d="M12 5v14" /><path d="M5 12h14" /></svg>
           </button>
-          <input value={text} maxLength={2000} onChange={(e) => setText(e.target.value)} placeholder="질문하거나 맡길 일을 적어 주세요" aria-label="질문이나 맡길 일" style={{ flex: 1, minWidth: 0, background: "transparent", border: 0, outline: "none", font: "inherit", color: "var(--ink)" }} />
+          <input value={text} maxLength={2000} onChange={(e) => setText(e.target.value)} placeholder="원 자료나 오늘 업무를 물어보세요" aria-label="원 자료나 오늘 업무 질문" style={{ flex: 1, minWidth: 0, background: "transparent", border: 0, outline: "none", font: "inherit", color: "var(--ink)" }} />
           <button type="submit" className={`go${text.trim() && !busy ? "" : " off"}`} aria-label="보내기" disabled={busy}><Send /></button>
         </div>
       </form>

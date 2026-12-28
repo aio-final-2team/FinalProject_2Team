@@ -44,7 +44,7 @@ export default function RevisionV2() {
       const r = rev.data!;
       if (!sentOnly) await api(`/api/v1/daily-notes/${r.daily_note_id}/correct`, {
         method: "POST",
-        body: JSON.stringify({ version: r.version, reason_text: "보낸 뒤 더한 활동을 넣었어요", content: { items: r.content.items.map(({ key, label, value, source }) => ({ key, label, value, source })) } }),
+        body: JSON.stringify({ version: r.version, reason_text: "알림장 내용을 정정했어요", content: { items: r.content.items.map(({ key, label, value, source }) => ({ key, label, value, source })) } }),
       });
       setSentOnly(true);
       try { await confirm(); } catch (e) { throw Object.assign(new Error("confirm"), { cause: e }); }
@@ -79,8 +79,8 @@ export default function RevisionV2() {
           <div className="row" style={{ gap: 10, alignItems: "flex-start" }}>
             <img src="/v2/on.svg" alt="" style={{ width: 26, height: 26, flex: "none" }} />
             <div className="f1" style={{ minWidth: 0 }}>
-              <p className="hl">{done || "보낸 뒤 더한 활동으로 고친 알림장이에요"}</p>
-              {!done && <p className="fn" style={{ marginTop: 2 }}>보낸 알림장 뒤에 더한 활동을 붙였어요. 정정해서 보내기를 눌러야 보호자에게 가요.</p>}
+              <p className="hl">{done || "보낸 알림장의 정정안이에요"}</p>
+              {!done && <p className="fn" style={{ marginTop: 2 }}>내용을 확인해 주세요. 정정해서 보내기를 눌러야 보호자에게 가요.</p>}
             </div>
           </div>
         </section>}
