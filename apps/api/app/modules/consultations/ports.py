@@ -111,7 +111,7 @@ def add_document_lines(conn, check_id, facts):
 
 
 def choose_document_check(conn, check_id, choice, user_id):
-    conn.execute(text("""
+    return conn.execute(text("""
         UPDATE event_checks SET choice=:choice,resolved_at=clock_timestamp(),resolved_by=:user
-        WHERE id=:id AND classroom_id IS NULL AND choice IS NULL
-    """), dict(id=check_id, choice=choice, user=user_id))
+        WHERE id=:id AND classroom_id IS NULL AND choice IS NULL RETURNING resolved_by,resolved_at
+    """), dict(id=check_id, choice=choice, user=user_id)).one()

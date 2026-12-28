@@ -15,8 +15,9 @@ from app.core.auth import issue_token
 from app.core.schedule import KST
 from app.maintenance.doc_compare import backfill
 from app.mock import seed
-from app.modules.documents import answer, compare_check, compare_jobs, menu_check
+from app.modules.documents import compare_check, compare_jobs, event_jobs
 from app.modules.orchestration import entry
+from tests.integration import event_ledger
 from tests.integration.db.test_pr2fix_int import design_a as design_a
 
 BASE = "/api/v1"
@@ -74,8 +75,7 @@ def reader(db_client, monkeypatch):
                                                         closed="방학" in line))
         return found, []
 
-    monkeypatch.setattr(answer, "graph_enabled", lambda: True)
-    monkeypatch.setattr(menu_check, "extract", lambda **data: [menu_check.marker("empty")])
+    event_ledger.use(monkeypatch)
     monkeypatch.setattr(doc_compare, "compare", compare)
     return calls
 
@@ -188,8 +188,8 @@ def test_two_documents_uploaded_together_find_each_other_once(db_client, seeded_
         with seeded_db.begin() as conn:
             conn.execute(text("UPDATE documents SET ingest_status=:s WHERE id=:id"), dict(s=status, id=first))
 
-    def run(doc):
-        entry.run_dispatch(compare_jobs.pending(seed.ORG, doc))
+    def run(doc):  # 일정 읽기가 끝나면 맞춰 보기가 이어서 돈다
+        entry.run_dispatch(event_jobs.pending(seed.ORG, doc))
 
     ready("running")  # 먼저 올린 자료가 아직 저장 중일 때 나중 자료의 차례가 왔다
     run(second)
@@ -199,7 +199,7 @@ def test_two_documents_uploaded_together_find_each_other_once(db_client, seeded_
     item, = show(db_client, second)["conflicts"]
     assert item["side"] == "new"
     with seeded_db.connect() as conn:  # 나중 자료도 먼저 자료를 찾았을 때처럼 거꾸로 한 번 더 저장해도 한 줄이다
-        data, back = (compare_jobs.materials(conn, seed.ORG, UUID(doc)) for doc in (first, second))
+        data, back = (compare_jobs.materials(conn, seed.ORG, UUID(doc))[0] for doc in (first, second))
         job = conn.scalar(text("SELECT dispatch_id FROM event_checks"))
     found, _ = compare_check.extract(back["new"], [data["new"]])
     with seeded_db.begin() as conn:
@@ -283,13 +283,13 @@ def test_old_event_check_waits_and_never_asks_twice(db_client, seeded_db, reader
 
 
 def test_calendar_and_reminders_follow_the_chosen_day(db_client, seeded_db, reader, monkeypatch):
-    line = "- 재롱잔치: 2032년 12월 {}일"
+    line = "- 재롱잔치: 2032-12-{}"
     monkeypatch.setattr(doc_compare, "compare", lambda data, **_: ([doc_compare.Difference(
-        what="재롱잔치", closed=False, new=[dict(line=1, value="2032년 12월 21일")],
-        old=[dict(line=n, value="2032년 12월 20일") for d in data["others"] for n, x in d["lines"] if "20일" in x])]
-        if "21일" in str(data["new"]) and "20일" in str(data["others"]) else [], []))
-    upload(db_client, line.format(20), doc_type="schedule", display_title="[TEST] 일정")
-    doc = upload(db_client, line.format(21), display_title="[TEST] 안내")
+        what="재롱잔치", closed=False, new=[dict(line=1, value="2032-12-21")],
+        old=[dict(line=n, value="2032-12-20") for d in data["others"] for n, x in d["lines"] if "12-20" in x])]
+        if "12-21" in str(data["new"]) and "12-20" in str(data["others"]) else [], []))
+    upload(db_client, line.format(20), doc_type="schedule", display_title="[TEST] 일정", effective_from="2032-12-01")
+    doc = upload(db_client, line.format(21), display_title="[TEST] 안내", effective_from="2032-12-01")
 
     def seen():
         shown = db_client.get(BASE + "/calendar", headers=headers(seed.TEACHER),
@@ -299,6 +299,7 @@ def test_calendar_and_reminders_follow_the_chosen_day(db_client, seeded_db, read
         return {(e["date"], e["conflict"]) for e in shown}, {b[:10] for b in bodies}
 
     assert seen() == ({("2032-12-20", True), ("2032-12-21", True)}, set())
+    assert len(show(db_client, doc)["conflicts"]) == 1  # 맞춰 보기와 같은 행사 묶기가 같은 줄을 찾아도 한 번만 묻는다
     assert choose(db_client, doc, show(db_client, doc)["conflicts"][0]["id"], "old").status_code == 200
     days_shown, reminded = seen()
     assert days_shown == {("2032-12-20", False)} and len(reminded) == 1
@@ -317,3 +318,7 @@ def test_backfill_releases_held_documents_in_upload_order(db_client, seeded_db, 
     assert counts["done"] == counts["total"] and show(db_client, second)["status"] == "active"
     assert [c["other_document_id"] for c in show(db_client, second)["conflicts"]] == [first]
     assert backfill(seed.ORG, apply=True)[seed.ORG]["existing"] == counts["total"] and not backfill()[seed.ORG]["waiting"]
+    with seeded_db.begin() as conn:  # 맞춰 보기만 끝난 자료는 일정을 읽고 한 번 더 맞춰 본다. 이미 물은 것은 다시 안 묻는다
+        conn.execute(text("DELETE FROM agent_dispatch WHERE source_kind='event_read'"))
+    assert backfill(seed.ORG, apply=True)[seed.ORG]["done"] == counts["total"]
+    assert len(show(db_client, second)["conflicts"]) == 1

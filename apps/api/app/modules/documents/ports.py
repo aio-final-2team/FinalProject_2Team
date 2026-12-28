@@ -63,11 +63,18 @@ def calendar_items(user, start: date, end: date) -> list[dict]:
     return listing(user, start, end)["items"]
 
 
-def closed_spans(conn: Connection, org_id: UUID) -> list[tuple]:
+def closed_spans(conn: Connection, org_id: UUID, *, unconfirmed: bool = False) -> list[tuple]:
     """상담 후보·다음 등원일이 원 일정과 같은 쉬는 날을 보게 해요."""
     from app.modules.documents.calendar import closed_spans as spans
 
-    return spans(conn, org_id)
+    return spans(conn, org_id, unconfirmed=unconfirmed)
+
+
+def unread_lines(conn: Connection, org_id: UUID) -> set[str]:
+    """날짜를 사람이 확인하기로 한 일정의 원문 줄. 옛 행사 점검이 같은 줄을 또 묻지 않게 한다."""
+    from app.modules.documents.calendar import events
+
+    return {event["evidence"].get("quote", "").strip() for event in events(conn, org_id, ("unread",))}
 
 
 def day_meals(conn: Connection, org_id: UUID, classroom_id: UUID, day: date) -> tuple[list[dict], list[str]]:

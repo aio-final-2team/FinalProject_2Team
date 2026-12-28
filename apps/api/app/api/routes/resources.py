@@ -164,8 +164,9 @@ def send_notes(body: NoteBatchIn, user: CurrentUser = Depends(note_roles("teache
 
 
 def _document(user, row, **options):
-    """자료 응답 하나. 식단을 어디까지 확인했는지와 다른 자료와 다르게 적힌 곳도 같이 보내요."""
+    """자료 응답 하나. 식단·일정을 어디까지 확인했는지와 다른 자료와 다르게 적힌 곳도 같이 보내요."""
     document = {**backend.documents.view(row, **options), "menu_review": backend.documents.menu_review(user, row),
+                "event_review": backend.documents.event_review(user, row),
                 **backend.documents.comparison(user, row)}
     return {**document, "open_conflicts": sum(c.get("choice", "old") is None for c in document["conflicts"])}
 
@@ -193,7 +194,7 @@ def upload_document(response: Response, background_tasks: BackgroundTasks, file:
     document = _document(user, doc)
     if created:
         from app.core.jobs import dispatch
-        for find in (backend.documents.menu_job, backend.documents.compare_job):
+        for find in (backend.documents.menu_job, backend.documents.event_job, backend.documents.compare_job):
             if job := find(user.org_id, document["id"]):
                 dispatch("agent_dispatch", job, background_tasks)
     if document["ingest_status"] == "failed":

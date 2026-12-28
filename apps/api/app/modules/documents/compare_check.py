@@ -143,11 +143,10 @@ def _answer(payload, index, model, stats, until):
     return found
 
 
-def extract(new, others, names=(), *, model=None, stats=None):
+def extract(new, others, names=(), *, model=None, stats=None, until=None):
     """새 자료 하나를 쓰고 있는 자료들과 맞춰 본다. 엇갈린 곳 목록과 못 본 자료 수를 돌려준다."""
     payloads, index, skipped = prepare(new, others, names)
     stats = {} if stats is None else stats
     stats.update(calls=len(payloads), skipped=skipped, dropped=[], seconds=[], reasked=0)
-    # 배정을 쥔 5분 안에 끝낸다. 부르기 하나는 끊겨서 다시 하는 것까지 길어야 138초다.
-    until = monotonic() + 150
+    until = until or monotonic() + 150
     return [item for payload in payloads for item in _answer(payload, index, model, stats, until)], skipped

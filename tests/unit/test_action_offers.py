@@ -20,7 +20,9 @@ SOURCES = {7: {"document_id": "doc-7", "title": "[TEST] 1월 안내", "location"
 
 def event(number, title, day, end=None, closed=False, confirmed=True):
     return {"event_id": f"id-{number}" if confirmed else None, "title": title, "date": day, "end_date": end, "closed": closed,
-            "confirmed": confirmed, "document_id": f"doc-{number}", "document_title": "[TEST] 통신문"}
+            "confirmed": confirmed, "document_id": f"doc-{number}", "document_title": "[TEST] 통신문",
+            "candidate_id": None if confirmed else f"id-{number}", "occasion": f"once-{number}", "series": None,
+            "sources": [{"document_id": f"doc-{number}"}]}
 
 
 EVENTS = [event(1, "소방 훈련", date(2026, 12, 4)), event(2, "참관 수업", date(2027, 1, 13)), event(3, "참관 수업", date(2027, 1, 22)),
@@ -140,10 +142,22 @@ def test_two_jobs_that_need_different_rounds_both_become_cards(monkeypatch):
     assert [card["kind"] for card in ask(monkeypatch, [busy, *LIST], [move(["e1"], "2026-12-17")])[1]] == ["busy_add", "event_move"]
 
 
-def test_unconfirmed_event_becomes_an_add_card_that_tells_the_old_date_stays(monkeypatch):
+def test_unconfirmed_event_becomes_an_add_card_that_tells_the_written_date(monkeypatch):
     [card] = ask(monkeypatch, LIST, [move(["e5"], "2027-01-20")])[1]
-    assert card["kind"] == "event_add" and card["before"] is None and "replaces" not in card["steps"][0]["body"]
-    assert card["note"] == "자료에는 2027년 1월 15일 (금)로 적혀 있어요. 그 날짜는 확인 안 한 채로 남아요."
+    assert card["kind"] == "event_add" and card["before"] is None and card["steps"][0]["body"]["replaces"] == {
+        "event_id": "id-5", "date": "2027-01-15", "end_date": None, "closed": False}
+    assert card["note"] == "자료에는 2027년 1월 15일 (금)로 적혀 있어요."
+
+
+def test_adding_an_event_the_ledger_already_read_confirms_that_line(monkeypatch):
+    """AI가 줄인 이름으로 골라도, 옮긴 문장에 장부의 이름이 있으면 새로 넣지 않고 그 줄을 확인해요."""
+    before, written = EVENTS, event(7, "눈썰매 체험", date(2027, 1, 21), confirmed=False)
+    monkeypatch.setitem(globals(), "EVENTS", [*before, written])
+    args = {"ref": "d1", "quote": "1월 21일 눈썰매 체험", "title": "눈썰매", "date": "2027-01-21"}
+    [card] = ask(monkeypatch, FIND, [("add_event", args)])[1]
+    assert (card["steps"][0]["body"]["title"], card["steps"][0]["body"]["replaces"]["event_id"]) == ("눈썰매 체험", "id-7")
+    monkeypatch.setitem(globals(), "EVENTS", [*before, written | {"confirmed": True, "event_id": "id-7"}])
+    assert ask(monkeypatch, FIND, [("add_event", args)])[:2] == ("‘눈썰매 체험’ 일정은 이미 2027년 1월 21일 (목)에 있어요.", [])
 
 
 def test_add_event_uses_the_document_the_ai_picked(monkeypatch):

@@ -2276,7 +2276,7 @@ events.action CHECK에 `note_activities_suggested`를 더해요. 성공 이력 d
 
 ## 확인한 원 일정 (0070)
 
-학부모 원 일정에는 선생님·원장이 자료를 보고 확인한 일정만 가고, 원이 쉬는 날(휴원·방학)도 이 표에서 정해요. 표 추가만이라 무중단으로 올릴 수 있어요.
+[0076](#자료에서-옮긴-일정-0076)에서 확인 전 일정도 이 표에 담아요. 학부모 원 일정에는 선생님·원장이 자료를 보고 확인한 일정만 가고, 원이 쉬는 날(휴원·방학)도 이 표에서 정해요. 표 추가만이라 무중단으로 올릴 수 있어요.
 
 | 열 | 타입 | 제약 | 뜻 |
 | --- | --- | --- | --- |
@@ -2346,6 +2346,23 @@ events.action CHECK에 `note_activities_suggested`를 더해요. 성공 이력 d
 - 새 줄이 생기면 두 자료를 근거로 저장해 둔 답(`saved_answers`)은 `invalidated`(까닭 `document_question`)로 바뀌어요.
 - 맞춰 보기 배정(`agent_dispatch`의 `doc_compare`)은 `menu_read`처럼 자료 한 판에 하나이고 반이 없어요.
 - 0075 downgrade는 아직 안 고른 줄의 새 자료를 `conflict_pending`으로 세우고, 반이 빈 줄과 맞춰 보기 배정을 지운 뒤 칸을 되돌려요. 옛 코드는 반이 빈 줄을 몰라서 코드보다 먼저 내려요.
+
+## 자료에서 옮긴 일정 (0076)
+
+원 일정 표(`org_events`)에 AI가 자료에서 옮긴 확인 전 일정도 같이 담아요. 확인하면 그 줄이 그대로 확인한 일정이 돼서, 달력·쉬는 날·모임 후보·교사 알림이 한 표만 읽어요. 학부모에게는 지금처럼 확인한 줄만 가요.
+
+| 열 | 타입 | 제약 | 뜻 |
+| --- | --- | --- | --- |
+| `status` | text | 값: pending·confirmed·unread·replaced | 확인 전·확인함·날짜를 사람이 확인해야 함·다르게 적힌 두 날 가운데 맞지 않다고 고른 쪽. 0070부터 있던 줄은 confirmed예요 |
+| `kind` | text | 값: event·period | 그날 모이는 일·신청 기간이나 방학처럼 걸쳐 있는 일. 쉬는 날은 `closed`도 true예요 |
+| `occasion` | uuid | NOT NULL | 행사 한 번의 번호. 자료마다 이름이 달라도 같은 행사면 같은 번호예요 |
+| `evidence` | jsonb | NOT NULL DEFAULT '{}' | 원문 조각 `chunk`·줄 `line`·인용 `quote`·날짜 글자 `when`, 매주 하는 일의 묶음 번호 `series`와 요일, 확인이 필요한 까닭 `reason`. 아이 이름과 연락처는 가린 글이에요 |
+| `confirmed_by`, `confirmed_at` | uuid, timestamptz | NULL을 받아요. 둘 다 있거나 둘 다 NULL, confirmed면 있어야 해요 | 확인한 선생님·원장과 시각 |
+
+- 같은 자료·날짜·이름의 UNIQUE는 확인한 줄에만 걸어요(`org_events_confirmed_once`). 확인 전에는 끝날만 다른 두 줄이 있을 수 있어요.
+- 일정 읽기 배정(`agent_dispatch`의 `event_read`)은 `menu_read`처럼 자료 한 판에 하나이고 반이 없어요. 이 일이 끝나야 맞춰 보기(`doc_compare`)가 돌아요.
+- 다시 읽으면 확인 전 줄만 새로 적고 확인한 줄은 그대로 둬요.
+- 옛 코드는 `status`를 몰라서 확인 전 줄까지 확인한 일정으로 읽어요. 그래서 되돌릴 때는 0076 downgrade로 확인 전 줄부터 지우고 코드를 내려요. 올릴 때도 새 코드가 뜬 뒤에 옛 자료 명령(`app.maintenance.doc_compare`)을 돌려요.
 
 ## 휴대폰 알림 기기 (0065)
 
@@ -2429,6 +2446,7 @@ events.action CHECK에 `note_activities_suggested`를 더해요. 성공 이력 d
 | v0.59 | 2026-12-28 | [제안] 0072에서 자료 공통 제목 `documents.display_title`(1열)을 더해요. 파일 이름 `title`은 글을 뽑을 때 확장자를 읽어서 그대로 두고, 이미 올린 자료는 비워 둬요(표 71·FK 162·컬럼 700). head가 0072가 돼요 | 태웅 |
 | v0.60 | 2026-12-29 | [제안] 0074에서 식단 장부 `menu_book`(11열·FK 2)과 알레르기 품목 잇기 `menu_item_links`(4열), 물음의 답 `menu_answers`(7열·FK 2)를 더해요. 보호자 식단·선생님 식단표·알림장 식사·알레르기 확인이 이 표만 읽어요. 자료 읽기 배정 `menu_read`는 반이 없어 `agent_dispatch.classroom_id`가 NULL을 받아요(표 74·FK 166·컬럼 722). head가 0074이 돼요 | 태웅 |
 | v0.61 | 2026-12-29 | [제안] 0075에서 `event_checks`에 자료끼리 다르게 적힌 곳을 담아요. `classroom_id`가 NULL을 받고 고른 쪽 `choice`(1열)와 배정 FK 1개를 더해요. 맞춰 보기 배정 `doc_compare`도 반이 없어요(표 74·FK 167·컬럼 723). head가 0075가 돼요 | 태웅 |
+| v0.62 | 2026-12-29 | [제안] 0076에서 `org_events`에 상태·종류·행사 번호·원문 자리 4열을 더해 AI가 자료에서 옮긴 확인 전 일정도 담아요. `confirmed_by`·`confirmed_at`은 NULL을 받고, 일정 읽기 배정 `event_read`도 반이 없어요(표 74·FK 167·컬럼 727). head가 0076이 돼요 | 태웅 |
 
 ## 부록. 가이드 제출 전 체크리스트
 

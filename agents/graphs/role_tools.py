@@ -117,12 +117,12 @@ def _asked_date(quote, day, today, received, *, forecast=False):
     from agents.graphs.answer import WEEKDAYS
     from app.modules.documents import public_sources
     from app.modules.documents.answer import RELATIVE_DAYS
-    from app.modules.documents.conflicts import _first_date
+    from app.core.written_dates import first_date
 
     since, until = today - timedelta(days=DAYS_BEFORE), received
     if forecast:
         since, until = today, received + timedelta(days=public_sources.FORECAST_DAYS)
-    explicit = _first_date(quote, since, None)
+    explicit = first_date(quote, since, None)
     if not explicit and (short := public_sources.MONTH_DAY.search(quote)):
         if (day.month, day.day) != tuple(int(part) for part in short.groups() if part):
             return None

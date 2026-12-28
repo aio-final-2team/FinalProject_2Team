@@ -755,7 +755,6 @@ html.pv2-on [data-theme-toggle]{display:none}
 .pv2 .nmeal{display:block;width:100%;max-width:360px;aspect-ratio:4/3;border-radius:14px;overflow:hidden;margin-top:6px;padding:0;border:1px solid var(--line);background:var(--card)}
 .pv2 .nmeal .photo{width:100%;height:100%}
 .pv2 .ev-src{font-size:12px;color:var(--ink2);font-weight:500}
-.pv2 .ev-diff{font-size:12.5px;color:var(--now-ink);font-weight:600;line-height:1.4}
 .pv2 .rrow.ev{align-items:flex-start}
 .pv2 .rrow.ev .rmain b{white-space:normal}
 
@@ -930,10 +929,9 @@ html.pv2-on [data-theme-toggle]{display:none}
 .pv2 .sev-m{display:flex;flex-direction:column;gap:3px;min-width:0}
 .pv2 .sev-m b{font-size:15.5px;color:var(--ink)}
 .pv2 .sev-s{font-size:13px;color:var(--ink2)}
-.pv2 .sev-w{margin-top:3px;font-size:12.5px;line-height:1.45;color:var(--now-ink);background:#EAF0FF;border-radius:8px;padding:6px 8px}
 .pv2 .sev-l{font-size:12px;font-weight:700;color:var(--ink2);white-space:nowrap}
 .pv2 .sev-l.now{color:var(--now-ink);background:#EAF0FF;padding:4px 8px;border-radius:999px}
-:root[data-theme="dark"] .pv2 .sev-w,:root[data-theme="dark"] .pv2 .sev-l.now{background:color-mix(in srgb,var(--now) 18%,var(--surface))}
+:root[data-theme="dark"] .pv2 .sev-l.now{background:color-mix(in srgb,var(--now) 18%,var(--surface))}
 /* 12/23 알림: 날짜별 묶음 */
 .pv2 button.rrow.nline2{display:grid;grid-template-columns:36px minmax(0,1fr) 10px;width:100%;border:0;background:none;font:inherit;text-align:left;cursor:pointer;min-height:60px}
 .pv2 .rrow.nline2 .rmain b{font-weight:500;font-size:15px}

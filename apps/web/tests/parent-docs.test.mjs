@@ -28,7 +28,7 @@ const { list, notice, all } = await fixture(`
   '@/v2/parent/ParentV2Layout': `export const Ic = {}; export const Av = () => null;
     export const BackTop = ({ to, label, title, sub }) => <header><a href={to}>{label}</a><h1>{title}</h1><p>{sub}</p></header>;`,
   '@/v2/parent/WeekMeals': 'export const WeekMeals = () => null;',
-  '@/v2/parent/Todo': 'export const SchedRow = () => null; export const mergeEvents = (x) => x;',
+  '@/v2/parent/Todo': 'export const SchedRow = () => null; export const Checking = () => null;',
   '@/v2/parent/data': `export const md = (d) => d.slice(5).split('-').map(Number).join('월 ') + '일'; export const hm = md; export const findNote = md;
     export const useChild = () => ({ child: undefined, kids: [] }); export const useTodayBooking = () => undefined; export const useTodayRequests = () => ({});`,
 });

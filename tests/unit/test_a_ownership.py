@@ -18,7 +18,7 @@ OWNERS = {
     "daily_notes": "daily_note_inputs daily_notes",
     "consultations": "rooms staff_busy_blocks consultation_slots consultation_bookings consultation_notes event_checks",
     "meetups": "class_meetups class_meetup_slots class_meetup_rsvps",
-    "documents": "documents document_chunks document_classrooms menu_book menu_item_links menu_answers",
+    "documents": "documents document_chunks document_classrooms menu_book menu_item_links menu_answers org_events",
 }
 TABLE = {t: owner for owner, tables in OWNERS.items() for t in tables.split()}
 EXCLUDED = {

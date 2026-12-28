@@ -17,7 +17,7 @@ import { nameI } from "@/domain/notes";
 import { Av, BackTop, Ic } from "./ParentV2Layout";
 import { findNote, hm, md, useChild, useTodayBooking, useTodayRequests } from "./data";
 import { BState } from "./BState";
-import { SchedRow, mergeEvents } from "./Todo";
+import { Checking, SchedRow } from "./Todo";
 
 type Row = { to: string; t: string; d?: string; ic: keyof typeof Ic; tone?: "blue" };
 
@@ -169,7 +169,7 @@ export function AlertsV2() {
 /** 원 일정(12/23 벤치마킹: Google·Apple 캘린더 목록): 달별로 묶고, 줄은 날짜·제목·남은 날. 출처는 맨 아래 한 줄로 모은다 */
 export function ScheduleV2() {
   const cal = useCalendar(kstDate(0), kstDate(30));
-  const items = mergeEvents(cal.data ?? []);
+  const items = cal.data ?? [];
   const thisYear = kstDate(0).slice(0, 4);
   const months: { key: string; title: string; items: typeof items }[] = [];
   for (const e of items) {
@@ -182,6 +182,7 @@ export function ScheduleV2() {
     <>
       <BackTop to="/parent/all" label="전체" title="원 일정" sub="앞으로 30일" />
       <main className="body">
+        <Checking from={kstDate(0)} to={kstDate(30)} />
         {cal.isPending ? <div className="skel" /> : cal.isError ? (
           <BState face="sorry"><h3>일정을 불러오지 못했어요</h3><button type="button" className="btn ghost" onClick={() => cal.refetch()}>다시 불러오기</button></BState>
         ) : items.length === 0 ? (

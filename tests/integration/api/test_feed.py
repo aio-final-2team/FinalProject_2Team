@@ -1620,7 +1620,7 @@ def close_org(mode, start, end):
     doc = store.Document(id=uuid4(), org_id=seed.ORG, title="[TEST] 겨울방학 안내", doc_type="notice", visibility="all",
                          content_sha256=str(uuid4()), effective_from=start, created_at=store.now())
     event = {"id": uuid4(), "org_id": seed.ORG, "document_id": doc.id, "title": "겨울방학", "date": start,
-             "end_date": end, "closed": True, "confirmed_by": seed.TEACHER}
+             "end_date": end, "closed": True, "confirmed_by": seed.TEACHER, "status": "confirmed", "evidence": {}}
     if mode == "mock":
         store.state().documents[doc.id] = doc
         store.state().org_events[event["id"]] = event

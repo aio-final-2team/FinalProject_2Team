@@ -1728,11 +1728,11 @@ HTTP/1.1 200 OK
 - `document.conflicts[]`에는 `id`, 무엇이 다른지 `label`, `kind`(date·text), 이 자료의 `value`·`location`, 다른 자료의 `other_document_id`·`other_document_title`·`other_location`·`other_value`가 있어요. 여기에 이 자료가 어느 쪽인지 `side`(new는 나중에 올린 자료, old는 먼저 올린 자료), 쉬는 날 이야기인지 `closed`, 고른 쪽 `choice`(안 골랐으면 null), 지금 이 사람이 고를 수 있는지 `can_choose`, 양쪽 원문 줄 `lines[]`를 더해요. 담임에게는 원 전체 자료와 담당 반 자료의 줄만 줘요.
 - 목록과 상세의 `open_conflicts`는 아직 안 고른 곳의 수예요.
 - 학부모에게는 `conflicts`가 늘 비어 있어요. 대신 원에서 확인 중인 이 자료의 줄만 `checking[]`(조각 `index`, 줄 `line`, 값 `value`)으로 줘요. 고른 뒤에는 맞지 않다고 정한 줄만 `changed=true`로 남아서 그 값 옆에 '바뀌었어요'라고 보여요. 다른 자료의 제목이나 값은 가지 않아요.
-- 원장 현황(3.18)의 `document_tasks[]`는 원장이 골라야 하는 곳(`choose`)과 맞춰 보지 못한 자료(`retry`)예요. 담임이 고를 수 있는 것은 담임에게 알림이 가고 여기에는 없어요.
+- 원장 현황(3.18)의 `document_tasks[]`는 쉬는 날로 정할지 물을 날(`closed`, `date`·`end_date`), 원장이 골라야 하는 곳(`choose`), 날짜를 확인할 일정이 있는 자료(`events`), 읽거나 맞춰 보지 못한 자료(`retry`)예요. 쉬는 날은 여러 자료에 적혀 있어도 날마다 한 번만 물어요. 담임이 고르거나 확인할 수 있는 반 자료는 담임에게 알림이 가고 여기에는 없어요.
 
 **맞는 쪽 고르기 — `POST /api/v1/documents/{document_id}/conflicts/{check_id}`.** 본문은 `{"choice": "new"}` 하나예요. `both`는 서로 다른 행사라 둘 다 맞다는 뜻이고, 두 자료 모두 그대로 써요. 200과 고친 document(조각 없음)를 돌려줘요. 두 자료가 모두 반 자료이고 쉬는 날 이야기가 아니면 겹치는 반의 담임도 고르고, 그 밖에는 원장만 골라요.
 
-**다시 맞춰 보기 — `POST /api/v1/documents/{document_id}/comparison`.** 본문은 없어요. `failed`인 자료만 202로 받고 document를 돌려줘요.
+**다시 맞춰 보기 — `POST /api/v1/documents/{document_id}/comparison`.** 본문은 없어요. `failed`인 자료만 202로 받고 document를 돌려줘요. 일정 읽기부터 실패했으면 읽기와 맞춰 보기를 이어서 다시 해요.
 
 | HTTP | `code` | 조건 |
 | --- | --- | --- |
@@ -1740,6 +1740,17 @@ HTTP/1.1 200 OK
 | 404 | `NOT_FOUND` | 없는 자료·다른 반 자료, 이 자료와 상관없는 `check_id` |
 | 409 | `INVALID_TRANSITION` | 다른 사람이 먼저 골랐거나 한쪽 자료가 바뀜, 실패하지 않은 자료를 다시 맞춰 봄 |
 | 422 | `VALIDATION_FAILED` | `choice`가 셋 중 하나가 아님 |
+
+#### 3.23.3 자료에서 옮긴 일정 [제안]
+
+통신문에 "재롱잔치 12/18(금)", 규정집에 "개원기념일은 쉬어요"라고 적혀 있으면 자료를 올리자마자 원 일정의 확인 전 줄로 옮겨 원문 줄과 나란히 보여요. 무엇이 행사이고 쉬는 날인지는 스케줄 담당 AI가 읽고, 서버는 이름과 날짜 글자가 그 줄에 그대로 있는지, 숫자와 요일이 달력과 맞는지만 봐요.
+
+- 올리기(3.22)와 교직원 상세(3.23)의 `document.event_review`는 `state`와 `rows[]`예요. 옮기는 중 `reading`, 읽지 못함 `failed`, 앞으로 할 일정 없음 `empty`, 확인할 수 있음 `ready`예요. 학부모와 이 기능 전에 올린 자료는 null이에요. 지난 일정은 묻지 않아요.
+- `rows[]`는 `id`, `title`, `date`, `end_date`, `kind`(event·period), `closed`, 원문 줄 `quote`와 위치 `location`이에요. 매주 하는 일은 한 줄이고 `weekdays`에 요일, `date`에 첫 회, `last_date`에 마지막 회가 있어요.
+- `status`는 옮겼고 확인 전 `pending`, 날짜를 사람이 확인해야 함 `unread`, 확인함 `confirmed`예요. `unread`는 까닭 `reason`("날짜와 요일이 달력과 맞지 않아요")이 있고, 확인할 때까지 달력·답·알림 어디에도 쓰지 않아요.
+- 새 판으로 바꾼 자료면 앞 판에서 확인한 일정과 견줘요. 날이 바뀌었으면 `before`에 확인했던 날이, 새 판에 없으면 `missing=true`가 와요. 다른 자료와 날짜가 다르면 `conflict=true`이고 `conflicts[]`에서 맞는 쪽을 골라요(3.23.2).
+- 확인·고치기는 원 일정의 `POST /api/v1/calendar/events`(3.35)에 `replaces`로 이 줄(`before`가 있으면 그 값)을 보내고, 일정이 아니면 `DELETE /api/v1/calendar/events/{id}`를 불러요.
+- AI는 자료 한 판에 일정 읽기 한 번(긴 자료는 나눠서, 어긋난 칸이 있으면 한 번 더)과, 옮긴 일정이 있을 때 같은 행사 묶기 한 번(이름이 같은데 다른 행사라고 한 짝이 있으면 한 번 더)을 불러요. 아이 이름과 연락처는 가려서 보내요.
 
 ### 3.24 반 아이 목록 — `GET /api/v1/classrooms/{classroom_id}/children`
 
@@ -2079,37 +2090,42 @@ GET `/api/v1/me`와 로그인 응답의 user.consents_complete도 같은 판·�
 
 ### 3.35 [제안] 원 일정 — `GET /api/v1/calendar`, `POST /api/v1/calendar/events`, `DELETE /api/v1/calendar/events/{event_id}`
 
-원 일정의 출처는 하나예요. **선생님·원장이 자료를 보고 확인한 일정**(표 `org_events`)만 학부모에게 가고, 원이 쉬는 날도 이 표와 HOLIDAYS·주말로 한 번에 정해요. 자료에서 코드가 찾은 날짜는 교직원에게 '확인 전 후보'로만 보여요.
+원 일정의 출처는 하나예요. **선생님·원장이 자료를 보고 확인한 일정**(표 `org_events`)만 학부모에게 가고, 원이 쉬는 날도 이 표와 HOLIDAYS·주말로 한 번에 정해요. 스케줄 담당 AI가 자료에서 옮긴 일정은 같은 표에 확인 전 줄로 들어가고 교직원에게 '확인 전 후보'로만 보여요(3.23.3).
 
 | 칸 | 내용 |
 | --- | --- |
 | ① 호출 목적 | GET: 조회 기간과 하루라도 겹치는 원 일정과 원 쉬는 날을 읽는다(API 63). POST: 자료를 보고 일정을 확인한다(API 153). DELETE: 확인을 취소한다(API 154). |
 | ② 요청 헤더 | Authorization 필수, X-Request-ID 권장. |
 | ③ 경로·쿼리 | GET은 from·to 둘 다 필수(YYYY-MM-DD). DELETE는 경로 event_id(UUID)와 선택 쿼리 if_date·if_end_date(date)·if_closed(boolean, 기본 false). if_date를 보내면 세 값이 지금 일정과 같을 때만 지운다. |
-| ④ 요청 본문 | POST `{document_id, title(1~100자), date, end_date(없으면 null), closed(기본 false)}`. closed=true는 휴원·방학처럼 원이 쉬는 날이다. 선택 칸 `replaces: {event_id, date, end_date, closed}`는 화면이 보여 준 바꾸기 전 일정이다. 보내면 그 일정을 새 값으로 옮긴다. |
+| ④ 요청 본문 | POST `{document_id, title(1~100자), date, end_date(없으면 null), closed(기본 false), kind}`. closed=true는 휴원·방학처럼 원이 쉬는 날이다. kind는 그날 모이는 일 event, 신청 기간·방학처럼 걸쳐 있는 일 period이고 비우면 자료에서 읽은 종류를 둔다. 선택 칸 `replaces: {event_id, date, end_date, closed}`는 화면이 보여 준 바꾸기 전 일정이다. 확인 전 후보의 candidate_id도 event_id 칸에 보낸다. 보내면 그 일정을 새 값으로 옮긴다. |
 | ⑤ 검증·권한 | 자기 기관만. 원장은 기관 전체, 담임은 현재 담당 반, 학부모는 현재 연결된 아이의 반 자료(대상 반이 없는 자료는 모두)를 본다. 학부모에게 staff 자료는 제외한다. 목록에서 범위 밖은 조용히 뺀다. POST·DELETE는 담임·원장만(학부모 403 FORBIDDEN_ROLE)이고, 그 자료를 볼 수 없으면 404 NOT_FOUND다. 원이 쉬는 날(closed=true)은 모든 반의 상담 후보·다음 등원일·통학버스를 바꿔서 원장만 정하고 취소한다(12/28). 담임이 쉬는 날을 새로 확인하거나, 보통 일정을 쉬는 날로 바꾸거나, 쉬는 날을 보통 일정으로 바꾸거나 지우면 403 FORBIDDEN_ROLE이다. 보통 일정은 담임도 확인·취소한다. |
-| ⑥ 정상 응답 | GET 200 `{items:[…], closed_days:[date]}`. POST 201 items[] 한 항목. DELETE 204. |
+| ⑥ 정상 응답 | GET 200 `{items:[…], closed_days:[date], checking:[{id,title}]}`. POST 201 items[] 한 항목. DELETE 204. |
 | ⑦ 오류 응답 | 401 UNAUTHENTICATED. 학부모의 POST·DELETE, 담임의 쉬는 날 확인·바꾸기·취소는 403 FORBIDDEN_ROLE. 날짜 생략·잘못된 날짜·from>to·end_date<date·쉬는 날(closed=true)이 시작·끝 포함 60일 넘음·빈 이름·사용 중이 아닌 자료는 422 VALIDATION_FAILED. 범위 밖 자료·없는 일정은 404 NOT_FOUND. replaces나 if_date로 보낸 값이 지금과 다르면 바꾸지 않고 409 EVENT_CHANGED와 `details.current: {title,date,end_date,closed}`(없어졌거나 다른 자료의 일정이면 null). |
-| ⑧ 실행 규칙 | 학부모에겐 확인한 일정만 준다. 교직원에겐 그 위에 status=active·ingest_status=succeeded인 schedule·notice에서 extract_facts로 찾은 후보(confirmed=false)를 더한다. 확인한 일정과 같은 날·같은 이름 후보, 날짜가 엇갈리던 같은 이름 후보는 뺀다(사람이 정했으므로). 같은 자료·날짜·이름으로 다시 POST하면 끝날·쉬는 날만 고친다. replaces가 있으면 한 트랜잭션에서 옛 일정을 잠그고 보낸 값과 견준 뒤 새 일정을 넣고 옛 일정을 지운다. 그래서 한 행사가 두 날짜로 남지 않는다. 같은 자료·같은 이름의 일정만 옮기고, 옮길 날에 다른 값의 같은 이름 일정이 있으면 덮어쓰지 않고 409를 준다. 같은 요청을 다시 보내면 이미 옮긴 일정을 201로 돌려준다. 자료를 새 판으로 바꾸면 새 판에 같은 날짜(끝날 포함)·이름 줄이 있는 확인한 일정만 새 판으로 옮기고, 나머지는 목록과 쉬는 날에서 빠져 다시 확인한다(반 자료로 바뀌면 쉬는 날은 옮기지 않는다). AI·임베딩은 부르지 않는다. |
+| ⑧ 실행 규칙 | 학부모에겐 확인한 일정만 준다. 교직원에겐 사용 중인 모든 종류의 자료에서 AI가 옮긴 확인 전 후보(confirmed=false)를 더한다. 같은 행사 한 번(occasion)을 같은 날로 적은 줄은 한 항목이고 sources에 자료가 모인다. 사람이 날을 정한 행사는 다른 날로 적힌 확인 전 줄을 다시 보이지 않는다. 두 자료가 다른 날로 적어 아직 고르지 않은 행사는 교직원에게 두 날을 conflict=true로 보이고, 학부모에게는 날짜 없이 checking에 이름만 준다. 이런 줄을 POST로 확인하면 그쪽을 고른 것과 같고(3.23.2), 고를 수 없는 사람이면 403이다. 같은 자료·날짜·이름으로 다시 POST하면 끝날·쉬는 날·종류만 고친다. replaces가 있으면 한 트랜잭션에서 옛 일정을 잠그고 보낸 값과 견준 뒤 새 값으로 옮긴다. 그래서 한 행사가 두 날짜로 남지 않는다. 같은 자료나 같은 행사의 일정만 옮기고, 옮길 날에 다른 값의 같은 이름 일정이 있으면 덮어쓰지 않고 409를 준다. 같은 요청을 다시 보내면 이미 옮긴 일정을 201로 돌려준다. 매주 하는 일은 원문이 한 줄이라 한 회를 확인하거나 빼면 남은 회도 같이 바뀐다. 자료를 새 판으로 바꾸면 확인한 일정이 바로 새 판으로 옮겨져 효력이 이어지고, 새 판에서 바뀌었거나 없어진 줄만 다시 묻는다(반 자료로 바뀌면 쉬는 날은 옮기지 않는다). 이 요청들에서는 AI를 부르지 않는다. |
 
 | 방향 | 칸 | 형식·의미 |
 | --- | --- | --- |
 | 입력(query) | from, to | 필수 date. 양 끝을 포함하는 조회 구간. |
 | 출력 | items[].date, end_date | date, date 또는 null. 기간의 시작일·종료일(단일 날짜는 null). |
-| 출력 | items[].title | string. 확인한 이름 또는 extract_facts가 정규화한 이름. |
+| 출력 | items[].title | string. 확인한 이름 또는 AI가 원문 글자 그대로 옮긴 이름. |
 | 출력 | items[].document_id, document_title | 일정이 나온 통신문·자료. 학부모 화면에서 누르면 이 자료(GET /documents/{id})를 연다. |
-| 출력 | items[].location | string. 후보의 근거 위치. 확인한 일정은 빈 문자열. |
-| 출력 | items[].sources[] | 같은 일정을 적은 자료 전부. 확인한 일정은 그 자료 하나. |
-| 출력 | items[].conflict, conflict_dates | 후보끼리 같은 이름이 2주 안 다른 날에 시작하면 true와 그 시작일들. 확인한 일정은 false·[]. |
+| 출력 | items[].location | string. 원문 줄의 위치. 사람이 직접 넣은 일정은 빈 문자열. |
+| 출력 | items[].sources[] | 같은 행사를 같은 날로 적은 자료 전부. |
+| 출력 | items[].conflict, conflict_dates | 다른 자료와 다르게 적혀 있고 맞는 쪽을 아직 고르지 않았으면 true와 그 시작일들. |
+| 출력 | items[].conflict_group_id | UUID 또는 null. 그 엇갈림의 번호. 자료 상세 conflicts[].id와 같다. |
+| 출력 | items[].occasion | UUID 또는 null. 행사 한 번의 번호. 자료마다 이름이 달라도 같은 행사면 같다. |
+| 출력 | items[].kind | event(그날 모이는 일)·period(신청 기간·방학처럼 걸쳐 있는 일). |
 | 출력 | items[].confirmed | boolean. 선생님·원장이 확인했으면 true. 학부모에겐 true만 간다. |
 | 출력 | items[].event_id | UUID 또는 null. 확인한 일정 id(취소할 때 쓴다). 후보는 null. |
+| 출력 | items[].candidate_id | UUID 또는 null. 확인 전 후보 id. 확인할 때 replaces.event_id로, 일정이 아닐 때 DELETE로 보낸다. |
 | 출력 | items[].closed | boolean. 확인한 일정이 원 쉬는 날이면 true. |
-| 출력 | closed_days | date array. 조회 구간(앞 366일) 안의 원 쉬는 날: 주말·HOLIDAYS·확인한 쉬는 날. 상담 후보·알림장 다음 등원일·보류 '다시 볼 날' 후보·바쁜 시간 시드가 같은 판단(schedule.school_day)을 쓴다. |
+| 출력 | closed_days | date array. 조회 구간(앞 366일) 안의 원 쉬는 날: 주말·HOLIDAYS·확인한 쉬는 날. 상담 후보·알림장 다음 등원일·보류 '다시 볼 날' 후보·바쁜 시간 시드가 같은 판단(schedule.school_day)을 쓴다. 상담 후보만 원장이 확인하기 전의 쉬는 날도 미리 뺀다. |
+| 출력 | checking[] | 학부모에게만 채운다. 날짜가 엇갈려 원에서 확인 중인 행사의 `id`(엇갈림 번호)와 `title`. |
 
-기간과 조회 구간이 하루라도 겹치면 원래 시작·종료일을 유지한다. 날짜 오름차순이고 같은 날은 확인한 일정이 먼저다. 표 `org_events`(마이그레이션 0070)는 자료가 지워지면 같이 지워진다.
+기간과 조회 구간이 하루라도 겹치면 원래 시작·종료일을 유지한다. 날짜 오름차순이고 같은 날은 확인한 일정이 먼저다. 표 `org_events`(마이그레이션 0070·0076)는 자료가 지워지면 같이 지워진다.
 
 ```json
-{"items":[{"date":"2026-12-24","end_date":"2027-01-03","title":"겨울방학","document_id":"00000000-0000-4000-8000-000000000b02","document_title":"[가상] 겨울방학 안내","location":"","sources":[{"document_id":"00000000-0000-4000-8000-000000000b02","document_title":"[가상] 겨울방학 안내","location":""}],"conflict":false,"conflict_dates":[],"confirmed":true,"event_id":"7d0c…","closed":true}],"closed_days":["2026-12-24","2026-12-25","2026-12-26"]}
+{"items":[{"date":"2026-12-24","end_date":"2027-01-03","title":"겨울방학","document_id":"00000000-0000-4000-8000-000000000b02","document_title":"[가상] 겨울방학 안내","location":"","sources":[{"document_id":"00000000-0000-4000-8000-000000000b02","document_title":"[가상] 겨울방학 안내","location":""}],"conflict":false,"conflict_dates":[],"conflict_group_id":null,"confirmed":true,"event_id":"7d0c…","candidate_id":null,"occasion":"51ab…","kind":"period","closed":true}],"closed_days":["2026-12-24","2026-12-25","2026-12-26"],"checking":[]}
 ```
 
 ### 3.36 [제안] 개인 알림 시간 — API 64·65
@@ -3867,3 +3883,4 @@ MVP 설정값은 서버 설정(`.env`)으로 관리한다. `.env.example`에는 
 | v0.22.49 | 2026-12-28 | [제안] 자료 공통 제목 `display_title`: 3.22 올리기에 선택 칸, 3.23 목록·상세에 칸을 더하고 고치기 API 155(`PATCH /documents/{document_id}`)를 더해요. 0072 전에 올린 자료는 null이에요. 학부모 목록의 `title`에 나가던 파일 이름도 상세와 같은 '가정통신문 · 12/28'로 바꿨어요(#790과 같은 처리). 다른 칸은 그대로예요 | 태웅 |
 | v0.22.50 | 2026-12-29 | [제안] 3.18·3.22·3.23에 식단 확인 상태와 할 일을 더하고 원문 확인·날짜별 식단 조회를 연결해요(156·157, 3.23.1). DB 0074. | 태웅 |
 | v0.22.51 | 2026-12-29 | [제안] 다른 자료와 다르게 적힌 곳(3.23.2): 자료를 세우지 않고 그 줄만 물어요. 3.22·3.23의 `conflicts[]`에 칸을 더하고 `comparison`·`open_conflicts`·`checking`, 3.18의 `document_tasks`, API 158·159를 더해요. 새로 올린 자료는 `conflict_pending`이 되지 않아요. DB 0075. | 태웅 |
+| v0.22.52 | 2026-12-29 | [제안] 자료에서 옮긴 일정(3.23.3): AI가 모든 종류의 자료에서 행사·기간·쉬는 날을 읽어 원 일정의 확인 전 줄로 둬요. 3.22·3.23의 `event_review`, 3.35의 `occasion`·`kind`·`conflict_group_id`·`candidate_id`·`checking`과 POST의 `kind`, 3.18 `document_tasks`의 `closed`·`events`를 더해요. 원 일정의 conflict는 이름·2주 규칙 대신 3.23.2의 고르지 않은 엇갈림을 봐요. DB 0076. | 태웅 |

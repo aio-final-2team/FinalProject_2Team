@@ -1,49 +1,52 @@
-"""[제안] DB와 같은 날짜 추출·범위 규칙을 쓰는 일정 대역이에요."""
+"""[제안] DB와 같은 범위·확인 규칙을 쓰는 원 일정 대역이에요. AI가 없어서 확인 전 일정은 시드에 넣어 둔 것만 있어요."""
 
-from dataclasses import asdict
 from uuid import uuid4
 
+from app.core import config
 from app.core.errors import ApiError
 from app.mock import notification_settings, store
-from app.mock.documents import chunks
 from app.mock.records import Notification
-from app.core.calendar import (carried, check_closed_day, check_replaced, confirmed_item, event_changed, items,
-                               parsed_document, reminders)
+from app.core.calendar import (check_closed_day, check_replaced, confirmed_item, event_changed, items, reminders)
+
+READ = ("pending", "confirmed")
 
 
-def _documents(org):
-    state = store.state()
-    return [asdict(d) | {"classroom_ids": state.document_classrooms.get(d.id, []),
-            "is_virtual": d.source == "virtual", "chunks": [asdict(c) for c in chunks(d)]}
-            for d in sorted(state.documents.values(), key=lambda d: d.id) if d.org_id == org]
+def record(org, document, title, date, *, user=None, **values):
+    """원 일정 한 줄. 확인한 사람이 없으면 자료에서 옮긴 확인 전 일정이에요."""
+    event = {"id": uuid4(), "org_id": org, "document_id": document, "title": title, "date": date, "end_date": None,
+             "closed": False, "kind": "event", "occasion": uuid4(), "evidence": {}, "confirmed_by": user,
+             "status": "confirmed" if user else "pending"} | values
+    store.state().org_events[event["id"]] = event
+    return event
 
 
-def events(org):
-    state = store.state()
-    rows = []
+def events(org, statuses=("confirmed",)):
+    state, rows = store.state(), []
     for e in state.org_events.values():
         doc = state.documents.get(e["document_id"])
-        if e["org_id"] == org and doc is not None and doc.status == "active":
-            rows.append(e | {"document_title": doc.title, "doc_type": doc.doc_type,
+        if e["org_id"] == org and e["status"] in statuses and doc is not None and doc.status == "active":
+            chunk = next((c for c in state.chunks.values() if c.document_id == doc.id
+                          and c.chunk_index == e["evidence"].get("chunk")), None)
+            rows.append(e | {"created_at": doc.created_at, "document_title": doc.display_title or doc.title, "doc_type": doc.doc_type, "source": doc.source,
                              "effective_from": doc.effective_from, "visibility": doc.visibility,
+                             "location": chunk and chunk.location,
                              "classroom_ids": state.document_classrooms.get(doc.id, [])})
-    return sorted(rows, key=lambda e: (e["date"], str(e["id"])))
+    return sorted(rows, key=lambda e: (e["date"], e["created_at"], str(e["id"])))
 
 
-def carry_events(org, old, new):
-    state = store.state()
-    parsed = parsed_document(next(d for d in _documents(org) if d["id"] == new))
-    for event in carried([e for e in state.org_events.values() if e["document_id"] == old], parsed):
-        event["document_id"] = new
+def carry_events(org, old, new, *, rooms=()):
+    for event in store.state().org_events.values():
+        if event["document_id"] == old and event["status"] == "confirmed" and not (event["closed"] and rooms):
+            event.update(document_id=new, evidence={"carried": True})
 
 
-def closed_spans(org, connection=None):
-    return [(e["date"], e["end_date"]) for e in events(org) if e["closed"]]
+def closed_spans(org, connection=None, *, unconfirmed=False):
+    return [(e["date"], e["end_date"]) for e in events(org, READ if unconfirmed else ("confirmed",)) if e["closed"]]
 
 
 def listing(user, start, end):
     with store._lock:
-        return items(user, _documents(user.org_id), start, end, events(user.org_id))
+        return items(user, events(user.org_id, READ), start, end)
 
 
 def confirm(user, body):
@@ -56,20 +59,25 @@ def confirm(user, body):
         if state.document_classrooms.get(body["document_id"]) and body["closed"]:
             raise ApiError(422, "VALIDATION_FAILED", "쉬는 날은 원 전체 자료로만 정할 수 있어요.", field="closed")
         key = (body["document_id"], body["date"], body["title"])
-        event = next((e for e in state.org_events.values() if e["org_id"] == user.org_id
-                      and (e["document_id"], e["date"], e["title"]) == key), None)
+        here = [e for e in state.org_events.values() if e["org_id"] == user.org_id and e["status"] != "replaced"
+                and (e["document_id"], e["date"], e["title"]) == key]
+        event = next((e for e in here if e["status"] == "confirmed"), None)
         old = (before := body.get("replaces")) and state.org_events.get(before["event_id"])
-        old = old if old and old["org_id"] == user.org_id else None
+        old = old if old and old["org_id"] == user.org_id and old["status"] != "replaced" and (
+            old["document_id"] == body["document_id"] or any(e["occasion"] == old["occasion"] for e in here)) else None
         done = check_replaced(before, old, event, body) if before else None
         if done:
             return confirmed_item(next(e for e in events(user.org_id) if e["id"] == done["id"]))
-        check_closed_day(user, body["closed"], bool(event and event["closed"]), bool(old and old["closed"]))
+        event = event or next(iter(here), None) or (old if old and old["document_id"] == body["document_id"] else None)
+        check_closed_day(user, body["closed"], *(e["closed"] for e in (event, old) if e and e["status"] != "unread"))
+        values = {k: body[k] for k in ("title", "date", "end_date", "closed")}
+        values["kind"] = "period" if body["closed"] else body.get("kind") or (event["kind"] if event else "event")
         if event is None:
-            event = {"id": uuid4(), "org_id": user.org_id, **{k: body[k] for k in ("document_id", "title", "date")}}
-            state.org_events[event["id"]] = event
-        event.update(end_date=body["end_date"], closed=body["closed"], confirmed_by=user.id)
+            event = record(user.org_id, body["document_id"], body["title"], body["date"], user=user.id)
+        event.update(values, status="confirmed", confirmed_by=user.id, occasion=(old or event)["occasion"])
         if old and old["id"] != event["id"]:
             del state.org_events[old["id"]]
+        sync_reminders(user.org_id)
         return confirmed_item(next(e for e in events(user.org_id) if e["id"] == event["id"]))
 
 
@@ -78,20 +86,21 @@ def remove(user, event_id, before=None):
 
     with store._lock:
         event = store.state().org_events.get(event_id)
-        if event is None or event["org_id"] != user.org_id:
+        if event is None or event["org_id"] != user.org_id or event["status"] == "replaced":
             store.deny(user)
         in_scope(user, event["document_id"])
         check_closed_day(user, event["closed"])
         if before and any(event[key] != value for key, value in before.items()):
             raise event_changed(event)
         del store.state().org_events[event_id]
+        sync_reminders(user.org_id)
 
 
 def sync_reminders(org):
+    if config.settings.agent_design != "a":
+        return
     state, now = store.state(), store.now()
-    active = (parsed_document(d) for d in _documents(org)
-              if d["status"] == "active" and d["ingest_status"] == "succeeded")
-    plan = reminders(active, store.teachers_of(org), now, lookup=notification_settings.get)
+    plan = reminders(events(org, READ), store.teachers_of(org), now, lookup=notification_settings.get)
     for n in list(state.notifications.values()):
         if n.org_id == org and n.dedupe_key.startswith("calendar:"):
             if plan.pop(n.dedupe_key, None) is None and n.status == "pending":
