@@ -63,23 +63,41 @@ class Model:
 
 
 def test_retry_names_the_bad_field_and_preserves_other_classification():
-    model = Model(proposal(changed=[[1]]), proposal(changed=[1]))
-    assert s.ask_changes(model, "[TEST]", "{}", 1)["changed"] == [1]
+    first = proposal(changed=[[1]], urgency="urgent")
+    model = Model(first, proposal(changed=[1], urgency="normal", items=[]))
+    assert s.ask_changes(model, "[TEST]", "{}", 1) == first | dict(changed=[1])
     assert len(model.calls) == 2 and "답 형식이 틀린 칸: changed" in model.calls[1][0]
-    model = Model(proposal(changed=[[1]], urgency="normal"), proposal(changed=None, urgency="normal"))
-    assert s.ask_changes(model, "[TEST]", "{}", 1) == dict(items=proposal()["items"], urgency="normal")
+
+
+@pytest.mark.parametrize("answer", [None, proposal(changed=None), ModelError("[TEST] JSON", format=True),
+                                  ModelError("[TEST] HTTP 400"), TimeoutError("[TEST]")])
+def test_failed_repair_keeps_first_urgent_classification(answer):
+    first = proposal(changed=[[1]], urgency="urgent", risk_level="urgent", risk_category="child_safety")
+    model = Model(first, answer)
+    kept = s.ask_changes(model, "[TEST]", "{}", 1)
+    assert kept == {k: v for k, v in first.items() if k not in ("withdrawn", "changed")}
+    assert s.validate_proposal("inquiry", "[TEST]", kept)["risk_level"] == "urgent"
     assert len(model.calls) == 2
 
 
-def test_no_response_and_transport_errors_never_close():
-    for answer in (None, ModelError("[TEST] JSON", format=True)):
-        model = Model(answer, answer)
-        assert s.ask_changes(model, "[TEST]", "{}", 1) == {} and len(model.calls) == 2
-    for error in (ModelError("[TEST] HTTP 400"), TimeoutError("[TEST]")):
-        model = Model(error)
-        with pytest.raises(type(error)):
+@pytest.mark.parametrize("count", [0, 1])
+@pytest.mark.parametrize("kind", ["inquiry", "complaint"])
+def test_two_format_errors_need_human_judgment(count, kind):
+    model = Model(*(ModelError("[TEST] JSON", format=True) for _ in range(2)))
+    writer = SimpleNamespace(json=lambda system, user: s.ask_changes(model, system, user, count)) if count else model
+    assert s.classify_request(kind, "[TEST] 새 글", writer)["risk_level"] == "uncertain"
+    assert len(model.calls) == 2
+
+
+@pytest.mark.parametrize("answer", [None, [], ModelError("[TEST] HTTP 400"), TimeoutError("[TEST]")])
+def test_first_answer_is_returned_or_raised_unchanged(answer):
+    model = Model(answer)
+    if isinstance(answer, Exception):
+        with pytest.raises(type(answer)):
             s.ask_changes(model, "[TEST]", "{}", 1)
-        assert len(model.calls) == 1
+    else:
+        assert s.ask_changes(model, "[TEST]", "{}", 1) is answer
+    assert len(model.calls) == 1
 
 
 def test_open_asks_are_added_only_when_present(monkeypatch):

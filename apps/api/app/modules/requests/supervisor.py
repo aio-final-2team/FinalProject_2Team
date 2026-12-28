@@ -502,21 +502,19 @@ def ask_change_errors(proposal, count):
 
 
 def ask_changes(model, system, user, count):
-    """닫힘 칸의 모양이 틀리면 칸 이름을 알려 한 번만 다시 묻는다. 전송 오류는 호출 계층에 맡긴다."""
-    proposal = {}
-    for attempt in range(2):
-        try:
-            proposal = model.json(system, user)
-            errors = ask_change_errors(proposal, count)
-            if not errors:
-                return proposal
-        except ModelError as error:
-            if not error.format:
-                raise
-            errors = ["withdrawn", "changed"]
-        if not attempt:
-            system += "\n답 형식이 틀린 칸: " + ", ".join(errors) + ". 최상위 정수 no 목록으로 고쳐 JSON 객체 하나로 다시 답한다."
-    return {key: value for key, value in proposal.items() if key not in ("withdrawn", "changed")} if isinstance(proposal, dict) else {}
+    """첫 분류의 오류는 호출자에게 올리고, 닫힘 칸만 다시 물을 때는 첫 분류를 지킨다."""
+    proposal = model.json(system, user)
+    if not isinstance(proposal, dict) or not (errors := ask_change_errors(proposal, count)):
+        return proposal
+    kept = {key: value for key, value in proposal.items() if key not in ("withdrawn", "changed")}
+    system += "\n답 형식이 틀린 칸: " + ", ".join(errors) + ". 최상위 정수 no 목록으로 고쳐 JSON 객체 하나로 다시 답한다."
+    try:
+        repaired = model.json(system, user)
+        if not ask_change_errors(repaired, count):
+            kept.update({key: repaired[key] for key in ("withdrawn", "changed")})
+    except Exception:
+        pass  # 둘째 답의 실패로 이미 읽은 위험과 항목을 버리지 않는다. 닫힘 칸은 빼서 열어 둔다.
+    return kept
 
 
 def closed_asks(body, proposal, whole, pieces):
