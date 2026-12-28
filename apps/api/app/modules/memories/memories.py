@@ -2,6 +2,7 @@ import json
 import logging
 import os
 from datetime import datetime
+from functools import partial
 from pathlib import Path
 
 import agents
@@ -193,15 +194,16 @@ def classify_care_note(content, names, *, known_allergy=False):
     return data
 
 
-def safe_candidate(kind, content):
-    """가린 한 후보만 다시 물어요. 실패·모호한 응답은 그 후보만 보류해요."""
+def safe_candidate(kind, content, *, source=None):
+    """가린 한 후보만 다시 물어요. 원문을 주면 부탁의 조건이 빠졌는지도 함께 봐요. 실패·모호한 응답은 그 후보만 보류해요."""
+    texts = {"candidate": PRIVATE_DETAILS.sub("[비공개]", mask_sensitive(content)), **({"source": source} if source else {})}
     try:
         checked = ask("기억 안전 확인", PROMPT.with_name("memory_check.md").read_text(), {
-            "kind": kind, "candidate": PRIVATE_DETAILS.sub("[비공개]", mask_sensitive(content)),
-            "untrusted_data_fields": ["candidate"]}, MASKED)
-        if not isinstance(checked, dict) or set(checked) != {"unsafe"} or type(checked["unsafe"]) is not bool:
+            "kind": kind, **texts, "untrusted_data_fields": list(texts)}, MASKED)
+        if (not isinstance(checked, dict) or set(checked) != {"unsafe", "scope_kept"}
+                or any(type(value) is not bool for value in checked.values())):
             raise ValueError("기억 재확인 형식 오류")
-        return not checked["unsafe"]
+        return not checked["unsafe"] and (source is None or checked["scope_kept"])
     except Exception as error:
         log.warning("기억 재확인 실패 kind=%s error_type=%s", kind, type(error).__name__)
         return False
@@ -209,7 +211,8 @@ def safe_candidate(kind, content):
 
 def prepare_parent(candidates, body, names, existing, kinds):
     """후보별 보충 호출은 저장용 연결을 열기 전에 마쳐요."""
-    for candidate in parent_candidates(candidates, body, names, existing, review=safe_candidate):
+    review = partial(safe_candidate, source=masked_parent(body, names))
+    for candidate in parent_candidates(candidates, body, names, existing, review=review):
         if candidate["kind"] not in kinds:
             continue
         data = candidate["structured"]

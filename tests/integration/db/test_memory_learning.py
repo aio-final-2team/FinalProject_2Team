@@ -82,7 +82,7 @@ def test_edit_approve_learns_then_next_inquiry_writer_reads(db_client, seeded_db
     assert seen[0]["memories"] == [TONE]
 
 
-@pytest.mark.parametrize("reply, kept", [({"unsafe": False}, True), ({"unsafe": True}, False),
+@pytest.mark.parametrize("reply, kept", [({"unsafe": False, "scope_kept": True}, True), ({"unsafe": True, "scope_kept": True}, False),
                                          (TimeoutError("[TEST]"), False)])
 def test_only_suspect_tone_is_checked_before_saving(db_client, monkeypatch, reply, kept):
     """[TEST] 건강 단서가 있는 말투만 DB 연결 밖에서 다시 묻고, 확인 못 하면 그 후보만 남기지 않아요."""

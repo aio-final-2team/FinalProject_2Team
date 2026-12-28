@@ -125,7 +125,8 @@ def test_allergy_items_are_copied_or_unknown(items, expected):
     assert allergy_items(items, "우유는 괜찮은데 치즈 먹으면 두드러기.") == expected
 
 
-@pytest.mark.parametrize("reply", [{"unsafe": True}, {"unsafe": "false"}, {}, None, TimeoutError("[TEST]")])
+@pytest.mark.parametrize("reply", [{"unsafe": True, "scope_kept": True}, {"unsafe": False, "scope_kept": False}, {"unsafe": False},
+                                   {"unsafe": "false", "scope_kept": True}, {}, None, TimeoutError("[TEST]")])
 def test_only_suspect_parent_fragment_is_reviewed_and_fails_closed(monkeypatch, reply):
     from app.modules.memories import memories
 
@@ -135,7 +136,7 @@ def test_only_suspect_parent_fragment_is_reviewed_and_fails_closed(monkeypatch, 
     seen = []
 
     def check(site, system, payload, about):
-        seen.append((site, "JSON" in system, payload["candidate"]))
+        seen.append((site, "JSON" in system, payload["candidate"], payload["source"], payload["untrusted_data_fields"]))
         if isinstance(reply, Exception):
             raise reply
         return reply
@@ -143,15 +144,35 @@ def test_only_suspect_parent_fragment_is_reviewed_and_fails_closed(monkeypatch, 
     monkeypatch.setattr(memories, "ask", check)
     result = list(memories.prepare_parent(items, body, [], [], {"care_note", "preference"}))
     assert [i["kind"] for i in result] == ["preference"]
-    assert seen == [("기억 안전 확인", True, items[0]["content"])]
+    assert seen == [("기억 안전 확인", True, items[0]["content"], body, ["candidate", "source"])]
 
 
 def test_mixed_private_reason_keeps_independent_parent_request(monkeypatch):
     from app.modules.memories import memories
     text = "아토피가 있어서 물티슈 대신 수건으로 닦아 주세요"
-    item = dict(kind="care_note", content="물티슈 대신 수건으로 닦아 주세요", structured=dict(category="건강"))
-    monkeypatch.setattr(memories, "ask", lambda *args: dict(unsafe=False))
+    item, sources = dict(kind="care_note", content="물티슈 대신 수건으로 닦아 주세요", structured=dict(category="건강")), []
+    monkeypatch.setattr(memories, "ask", lambda site, system, data, about: sources.append(data["source"]) or dict(
+        unsafe=False, scope_kept=True))
     assert list(memories.prepare_parent([item], text, [], [], {"care_note"})) == [item]
+    assert sources == ["[비공개]가 있어서 물티슈 대신 수건으로 닦아 주세요"]  # 원문도 병명은 가린 채로 보내요
+
+
+def test_check_without_a_source_ignores_the_scope(monkeypatch):
+    """[TEST] 말투와 거절 이유에는 견줄 원문이 없어서 안전한지만 봐요."""
+    from app.modules.memories import memories
+    sent = []
+    monkeypatch.setattr(memories, "ask", lambda site, system, data, about: sent.append(data) or dict(unsafe=False, scope_kept=False))
+    assert memories.safe_candidate("tone", "약 이야기는 두 문장으로 써요.")
+    assert "source" not in sent[0] and sent[0]["untrusted_data_fields"] == ["candidate"]
+
+
+def test_both_memory_prompts_use_the_same_line_for_what_to_keep():
+    """[TEST] 고르는 지시문과 다시 보는 지시문의 기준이 갈리면 부탁이 사라지거나 조건이 빠져요."""
+    from pathlib import Path
+    prompts = Path(__file__).parents[2] / "agents/prompts"
+    rules = [[line for line in (prompts / name).read_text().splitlines()
+              if line.startswith(("- 남기지 않는 사실:", "- 남겨도 되는 말:"))] for name in ("memory.md", "memory_check.md")]
+    assert len(rules[0]) == 2 and rules[0] == rules[1]
 
 
 @pytest.mark.parametrize("content, data", [

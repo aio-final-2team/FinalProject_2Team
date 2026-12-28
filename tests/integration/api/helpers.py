@@ -19,7 +19,7 @@ def fake_rule_ai(monkeypatch):
         def json(self, system, user):
             data = json.loads(user)
             if "rejections" not in data:
-                return {"unsafe": False} if "candidate" in data else {"candidates": [], "tones": []}
+                return {"unsafe": False, "scope_kept": True} if "candidate" in data else {"candidates": [], "tones": []}
             one_off = any("일회성" in t for t in data["rejections"]["texts"])
             return {"rule": None if one_off else {"rule_text": RULE_TEXT, "rule_json": {}}}
 

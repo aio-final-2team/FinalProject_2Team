@@ -367,7 +367,7 @@ def 가린_사유와_연락_부탁(app):
     with transaction() as conn:
         conn.execute(text("UPDATE requests SET status='completed' WHERE id=:id"), dict(id=req["id"]))
     app.answers["보호자 기억"] = dict(candidates=[dict(kind="preference", content="평소 연락은 오후가 좋아요.")])
-    app.answers["기억 안전 확인"] = dict(unsafe=False)
+    app.answers["기억 안전 확인"] = dict(unsafe=False, scope_kept=True)
     memories.after_request(req["id"])
     _, system, data = app.edge.calls[-1]
     assert "JSON" in system and json.loads(data)["candidate"] == "평소 연락은 오후가 좋아요."

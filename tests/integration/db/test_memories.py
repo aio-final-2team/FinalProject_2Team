@@ -297,7 +297,7 @@ def test_suspect_reason_is_checked_after_commit_and_only_safe_sentences_become_r
                     "SELECT count(*) FROM memories WHERE kind='rejection_reason'"))))
         if isinstance(unsafe, Exception):
             raise unsafe
-        return {"unsafe": unsafe}
+        return {"unsafe": unsafe, "scope_kept": True}
     monkeypatch.setattr("agents.ask.OpenAIModel", lambda role, **options: SimpleNamespace(json=answer))
     for _ in range(3):
         reject_with(db_client, "policy", "치료 이야기는 전화로 안내해요. 답은 짧게 써요")
