@@ -473,7 +473,7 @@ pickup은 누가·언제 아이를 데려가는지 알리거나 바꾸는 말이
 그런 뜻이면 항목으로 따로 나누고, 면담을 말했어도 시간을 잡아 달라는 뜻이 없으면 나누지 않는다. 함께 있는 문의는 inquiry로 남긴다.
 inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medication(투약)만 쓴다. 복합 글은 유형별로 묶고 단일 문의의 여러 질문은 따로 나눈다.
 답이나 처리를 따로 바라지 않는 인사·감사·배경·상태 설명과 상담에서 나눌 걱정은 새 업무로 나누지 않고, 그 말이 뒷받침하는 업무의 quote에 넣는다.
-귀가의 pickup_relation, pickup_time 또는 투약의 medication_name, medication_dose, medication_time을 그대로 인용한다.
+pickup 항목에는 pickup_relation·pickup_time, medication 항목에는 medication_name·medication_dose·medication_time 칸을 꼭 적는다. 값은 글 그대로 인용하고 글에 없으면 null이다.
 최상위 intent도 위 분류 규칙대로 빠짐없이 적는다."""
             if self.event.request_type in supervisor.RISK_TYPES:
                 user = json.dumps(dict(json.loads(user), new_harm=supervisor.new_harm(self.body)), ensure_ascii=False)
