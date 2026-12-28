@@ -1,6 +1,8 @@
 """일정 담당의 제안: 원 일정 옮기기·더하기·쉬는 날, 말한 사람의 바쁜 시간. 카드만 만들고 바꾸지 않아요."""
 
-from datetime import datetime
+import re
+from collections import Counter
+from datetime import datetime, timedelta
 from urllib.parse import urlencode
 
 from agents.guardrails.sensitive import mask_sensitive
@@ -10,6 +12,7 @@ from app.core.schedule import KST
 
 BUSY = {"class": "수업", "meeting": "회의", "duty": "당번", "off": "쉬는 날", "other": "기타"}  # 화면 BUSY_LABEL과 같아요
 MAX_LISTED = 80
+BACK, AHEAD = timedelta(days=92), timedelta(days=366)  # 고를 일정은 지난 석 달부터 앞으로 한 해까지예요
 ONLY_DIRECTOR = "쉬는 날은 원장님만 정할 수 있어요."
 NO_DOCUMENT = "이 일정이 적힌 자료가 없어서 넣을 수 없어요. 통신문을 먼저 올려 주세요."
 NO_EVENT = "원 일정에서 그 일정을 찾지 못했어요. 일정 이름이나 지금 날짜를 알려 주세요."
@@ -22,43 +25,44 @@ END = "여러 날일 때만 끝나는 날 YYYY-MM-DD. 말하지 않았으면 빈
 class ScheduleOffers(Offers):
     """events(from, to)는 이 사람이 보는 원 일정(확인한 것과 확인 전 후보), class_docs는 특정 반에만 나간 자료 id예요."""
 
-    def __init__(self, today, role, events, sources, class_docs=()):
+    def __init__(self, today, role, question, events, sources, class_docs=()):
         super().__init__(today)
+        self.numbers = Counter(map(int, re.findall(r"\d+", question)))  # 질문에 적힌 숫자. 고른 일정의 날과 견줘요
         self.role, self.events, self.sources, self.class_docs = role, events, sources, set(class_docs)
         self.looked, self.listed = False, {}  # 목록을 봤는지, ref → 원 일정
-        self.tools = {"school_events": self.school_events, "move_event": self.move_event, "add_event": self.add_event,
+        self.tools = {"events_to_change": self.events_to_change, "move_event": self.move_event, "add_event": self.add_event,
                       "set_closed_day": self.set_closed_day, "add_busy": self.add_busy}
 
     def specs(self):
+        closed = ({"description": ORDER + "원 전체가 쉬는 날(휴원·방학)을 정하거나 없앤다. 선생님 한 사람이 쉬는 것은 add_busy다. "
+                                  "events_to_change나 documents로 ref를 본 다음 차례에 부른다.",
+                   "args": {"refs": "일정이나 자료 조각. " + REFS, "title": "자료 조각으로 새로 정할 때만 이름", "date": DAY, "end_date": END,
+                            "cancel": "쉬는 날을 없애 달라는 말이면 yes, 아니면 빈 글"}} if self.role in CLOSED_DAY_ROLES else
+                  {"description": "원 전체가 쉬는 날(휴원·방학)을 정하거나 늘리거나 없애 달라는 말이면 자료나 일정을 찾지 말고 바로 부른다. "
+                                  "누가 정할 수 있는지 앱이 선생님께 알린다. 쉬는 날을 묻기만 하면 쓰지 않는다. 선생님 한 사람이 쉬는 것은 add_busy다.",
+                   "args": {"date": DAY}})
         return [
-            {"name": "school_events",
-             "description": "바꿀 원 일정을 고르려고 목록과 ref를 봐요. confirmed가 false면 자료에만 있고 아직 확인하지 않은 일정이에요. "
-                            "선생님이 일정을 바꿔 달라고 할 때만 쓴다. 일정이 언제인지 묻는 말에는 쓰지 않고 documents나 open_task를 쓴다.",
-             "args": {"from": "YYYY-MM-DD", "to": "YYYY-MM-DD. 지난 일정도 바꿀 수 있으니 넉넉히 잡는다. 1년까지"}},
+            {"name": "events_to_change",
+             "description": "고칠 원 일정을 고르는 목록이에요. 지난 일정과 앞으로의 일정이 ref와 같이 나와요. confirmed가 false면 자료에만 있고 아직 확인하지 않은 일정이에요. "
+                            "선생님이 일정을 고쳐 달라고 할 때만 쓴다. 이 목록으로는 답을 쓸 수 없으니 일정을 묻는 말에는 documents나 open_task를 쓴다.",
+             "args": {}},
             {"name": "move_event",
-             "description": ORDER + "이미 있는 원 일정의 날짜를 바꾼다. school_events로 ref를 본 다음 차례에 부른다.",
+             "description": ORDER + "이미 있는 원 일정의 날짜를 바꾼다. events_to_change로 ref를 본 다음 차례에 부른다.",
              "args": {"refs": REFS, "date": "새 날짜 " + DAY, "end_date": END}},
             {"name": "add_event",
              "description": ORDER + "원 일정에 없는 일정을 새로 넣는다. 그 일정이 적힌 자료를 documents로 찾은 다음 차례에 부른다. 쉬는 날은 set_closed_day를 쓴다.",
              "args": {"ref": "그 일정이 적힌 자료 조각의 ref. 없으면 빈 글", "title": "일정 이름만 짧게", "date": DAY, "end_date": END}},
-            {"name": "set_closed_day",
-             "description": ORDER + "원 전체가 쉬는 날(휴원·방학)을 정하거나 없앤다. 선생님 한 사람이 쉬는 것은 add_busy다. "
-                            "school_events나 documents로 ref를 본 다음 차례에 부른다.",
-             "args": {"refs": "일정이나 자료 조각. " + REFS, "title": "자료 조각으로 새로 정할 때만 이름", "date": DAY, "end_date": END,
-                      "cancel": "쉬는 날을 없애 달라는 말이면 yes, 아니면 빈 글"}},
+            {"name": "set_closed_day", **closed},
             {"name": "add_busy",
              "description": ORDER + "말한 사람 본인이 상담을 못 받는 바쁜 시간을 넣는다. 원 행사나 아이 일에는 쓰지 않는다.",
              "args": {"date": DAY, "start": "시작 HH:MM(24시간). 말하지 않았으면 빈 글", "end": "끝 HH:MM(24시간). 말하지 않았으면 빈 글",
                       "kind": "; ".join(f"{key}={label}" for key, label in BUSY.items()) + ". 말하지 않았으면 other"}},
         ]
 
-    def school_events(self, args):
-        start, end = day(args, "from"), day(args, "to")
-        if start is None or end is None or not 0 <= (end - start).days <= 366:
-            raise ValueError("from부터 to까지 1년 안의 날짜를 적어요")
-        rows = self.events(start, end)
-        if len(rows) > MAX_LISTED:
-            raise ValueError("일정이 너무 많아요. 기간을 줄여요")
+    def events_to_change(self, args=None):
+        rows = self._all()
+        if len(rows) > MAX_LISTED:  # 많으면 오늘과 가까운 일정부터예요
+            rows = sorted(rows, key=lambda e: abs(e["date"] - self.today))[:MAX_LISTED]
         self.looked = True
         refs = {self._key(event): ref for ref, event in self.listed.items()}
         listing = []
@@ -70,28 +74,43 @@ class ScheduleOffers(Offers):
                             "confirmed": event["confirmed"], "document_title": mask_sensitive(event["document_title"])})
         return {"listing": listing}
 
+    def _all(self):
+        return self.events(self.today - BACK, self.today + AHEAD)
+
     @staticmethod
     def _key(event):
         return event["event_id"] or (event["document_id"], event["date"], event["end_date"], event["title"])
 
-    def _refs(self, args, known, needed):
+    def _refs(self, args, known):
         refs = args["refs"] or []
         refs = [refs] if isinstance(refs, str) else refs
-        if not self.seen & needed:
-            raise ValueError(f"{'나 '.join(sorted(needed))}로 먼저 찾아보고, 다음 차례에 불러요")
         if not isinstance(refs, list) or any(ref not in known or ref not in self.seen for ref in refs):
             raise ValueError("refs는 앞 차례 found에 나온 ref만 적어요")
         return list(dict.fromkeys(refs))
 
-    def _which(self, refs):
-        rows = [f"· {e['title']} {span_text(e['date'], e['end_date'], self.today)}" for e in map(self.listed.get, refs) if e]
-        return self.ask("\n".join(["어느 일정인가요?", *rows]))
+    def _one(self, refs, *new):
+        """고른 일정이 하나로 정해질 때만 돌려줘요. 이름이 같은 일정이 다른 날에도 있으면 고른 일정의 날이 질문에 적혀 있어야 해요.
+        AI가 하나만 골랐거나 하나씩 나눠 불러도 여기서 막혀요. 새 날짜로 적은 숫자는 빼고 봐요."""
+        rows = sorted((self.listed[ref] for ref in refs), key=lambda e: not e["confirmed"])
+        if len({(self._name(e["title"]), e["date"]) for e in rows}) == 1:
+            same = [e for e in self._all() if self._name(e["title"]) == self._name(rows[0]["title"])]
+            told = self.numbers - Counter(number for on in new if on for number in (on.month, on.day))
+            if told[rows[0]["date"].day] or len({e["date"] for e in same}) < 2:
+                return rows[0]
+            rows = same
+        self.ask("\n".join(["어느 일정인가요? 지금 날짜와 같이 다시 말씀해 주세요.", *(
+            f"· {e['title']} {span_text(e['date'], e['end_date'], self.today)}" + ("" if e["confirmed"] else " · 확인 전")
+            for e in sorted(rows, key=lambda e: e["date"]))]))
+        return None
 
     def move_event(self, args):
-        refs = self._refs(args, self.listed, {"school_events"})
-        if len(refs) != 1:
-            return self._which(refs) if refs else self.ask(NO_EVENT)
-        event, start, end = self.listed[refs[0]], day(args, "date"), day(args, "end_date")
+        if "events_to_change" not in self.seen:
+            return self.events_to_change()
+        refs, start, end = self._refs(args, self.listed), day(args, "date"), day(args, "end_date")
+        if not refs:
+            return self.ask(NO_EVENT)
+        if (event := self._one(refs, start, end)) is None:
+            return []
         if event["closed"] and self.role not in CLOSED_DAY_ROLES:
             return self.ask(ONLY_DIRECTOR)
         if not (start or end):
@@ -129,7 +148,11 @@ class ScheduleOffers(Offers):
 
     def _already(self, title, start):
         return [e for e in self.events(start, start) if e["confirmed"] and e["date"] == start
-                and "".join(e["title"].split()) == "".join(title.split())]
+                and self._name(e["title"]) == self._name(title)]
+
+    @staticmethod
+    def _name(title):
+        return "".join(title.split())
 
     @staticmethod
     def _end(start, end):
@@ -172,14 +195,14 @@ class ScheduleOffers(Offers):
         if self.role not in CLOSED_DAY_ROLES:
             return self.ask(ONLY_DIRECTOR)
         cancel = str(args["cancel"]).lower() in ("yes", "true")
-        refs = self._refs(args, self.listed if cancel else {**self.listed, **self.found},
-                          {"school_events"} if cancel else {"school_events", "documents"})
+        if not self.seen & ({"events_to_change"} if cancel else {"events_to_change", "documents"}):
+            return self.events_to_change()
+        refs = self._refs(args, self.listed if cancel else {**self.listed, **self.found})
         events = [ref for ref in refs if ref in self.listed]
-        if len(events) > 1:
-            return self._which(events)
         if not events:
             return self.ask(NO_EVENT) if cancel else self._new(args, refs[0] if refs else "", True)
-        event = self.listed[events[0]]
+        if (event := self._one(events, *(() if cancel else (day(args, "date"), day(args, "end_date"))))) is None:
+            return []
         if not cancel:
             if event["document_id"] in self.class_docs:
                 return self.ask(WHOLE_ONLY)

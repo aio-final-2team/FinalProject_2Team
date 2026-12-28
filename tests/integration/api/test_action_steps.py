@@ -206,7 +206,7 @@ def test_asking_gives_a_card_and_pressing_it_uses_the_existing_api(client, teach
             assert response.status_code == 201, response.text
 
     [move] = ask("[TEST] 소방훈련이 17일로 바뀌었어요",
-                 [{"tool": "school_events", "args": {"from": "2026-11-01", "to": "2027-02-01"}}],
+                 [{"tool": "events_to_change", "args": {}}],
                  [{"tool": "move_event", "args": {"refs": ["e1"], "date": "2026-12-17", "end_date": ""}}])
     assert json.loads(sent[1])["found"][0]["items"][0]["ref"] == "e1"
     assert shown(client, teacher) == [("[TEST] 소방 훈련", "2026-12-04", None, False)]

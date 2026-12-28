@@ -295,7 +295,7 @@ def test_staff_ask_gathers_with_documents_tool_and_masks(client, teacher, staff_
             seen.append(payload)
             # 교직원 도구는 문서 검색·업무 카드·말로 시킨 일의 제안뿐이고 아이 기록을 읽는 도구는 없어요.
             assert [tool["name"] for tool in payload["tools"]] == [
-                "documents", "open_task", "school_events", "move_event", "add_event", "set_closed_day", "add_busy", "add_record"]
+                "documents", "open_task", "events_to_change", "move_event", "add_event", "set_closed_day", "add_busy", "add_record"]
             return {"calls": [] if payload["found"] else [{"tool": "documents", "args": {"doc_type": "notice", "query": "준비물"}}],
                     "done": bool(payload["found"])}
 

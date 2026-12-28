@@ -62,7 +62,7 @@ def gather(question, toolbox, model=None, *, today=None, trace=None, who=None, e
     """empty는 부르기 전에 이미 조회했지만 비어 있던 (도구, 날짜)다. found에 0건으로 알려 준다."""
     trace = trace if trace is not None else []
     model = model if model is not None else Door("자료 찾기")
-    prompt = _common(today, who) + "\n" + _prompt("gather.md", "# 자료 찾기")
+    prompt = _common(today, who) + "\n" + _prompt("gather.md", "# 자료 찾기") + getattr(toolbox, "guide", "")
     specs = toolbox.specs()
     names = {spec["name"] for spec in specs}
     results, called = [], set()
@@ -106,6 +106,8 @@ def gather(question, toolbox, model=None, *, today=None, trace=None, who=None, e
             except ValueError as error:  # 인자가 틀린 호출만 건너뛰고, 고칠 수 있게 이유를 다음 차례에 알려 줘요
                 trace.append(f"gather:bad:{name}")
                 summary.append({"tool": name, "args": args, "count": 0, "items": [], "error": str(error)})
+                if getattr(toolbox, "unfinished", False):
+                    called.discard(signature)
                 continue
             except Exception as error:  # noqa: BLE001 - 자료 조회가 깨지면 고정 검색이 다시 시도해요
                 log.warning("자료 찾기 도구 실패 tool=%s error_type=%s", name, type(error).__name__)
@@ -114,12 +116,15 @@ def gather(question, toolbox, model=None, *, today=None, trace=None, who=None, e
             trace.append(f"gather:{name}")
             if isinstance(chunks, dict):  # 바꿀 대상을 고르는 목록이에요. AI에게만 보여 주고 답의 근거로는 쓰지 않아요
                 summary.append({"tool": name, "args": args, "count": len(chunks["listing"]), "items": chunks["listing"]})
+                if getattr(toolbox, "unfinished", False):  # 목록을 본 뒤에는 같은 인자도 맞을 수 있어요
+                    called.discard(signature)
                 continue
             results.append([{key: value for key, value in chunk.items() if key != "ref"} for chunk in chunks])  # ref는 찾는 AI만 써요
             if name == "care":  # 요청 글과 처리 상태는 있는지조차 AI에게 알리지 않는다
                 summary.append({"tool": name, "args": args, "handled": HANDLED})
                 continue
             summary.append({"tool": name, "args": args, "count": len(chunks), "items": _items(chunks)})
-        if not calls or (isinstance(answer, dict) and answer.get("done") is True) or getattr(toolbox, "tasks", None):
+        if not getattr(toolbox, "unfinished", False) and (
+                not calls or answer.get("done") is True or getattr(toolbox, "tasks", None)):
             break
     return gathered(toolbox, "reply", round_no, called, summary, pick_candidates(results))

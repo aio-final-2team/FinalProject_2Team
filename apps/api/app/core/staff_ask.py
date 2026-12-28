@@ -6,6 +6,7 @@ from agents.graphs import answer as graph
 from agents.ask import About, Door
 from agents.guardrails.sensitive import mask_sensitive
 from agents.llm import ModelError
+from app.core.action_cards import STUCK
 from app.core.errors import ApiError
 from app.core.schedule import KST
 from app.modules.consultations.schedule_offers import ScheduleOffers
@@ -124,14 +125,14 @@ TOO_MANY = f"한 번에 {MAX_ACTIONS}개까지만 보여요. 나머지는 따로
 
 def staff_offers(user, question, today, events, sources, class_docs=(), kids=(), other=False):
     """일정 담당과 알림장 담당의 제안 도구를 모아요. 두 백엔드가 같이 써요."""
-    return (ScheduleOffers(today, user.role, events, sources, class_docs),
+    return (ScheduleOffers(today, user.role, question, events, sources, class_docs),
             RecordOffers(today, user.role, question, kids, other))
 
 
 def offered(toolbox, record_text="", selected=()):
     """확인 카드와 빠진 값을 묻는 말이에요. 문장은 코드가 쓰고, 바꾸는 일은 사람이 눌러야 해요."""
     actions = toolbox.actions
-    parts = [READY if actions else "", *toolbox.asks, TOO_MANY if len(actions) > MAX_ACTIONS else "",
+    parts = [READY if actions else "", *toolbox.asks, STUCK if toolbox.stuck else "", TOO_MANY if len(actions) > MAX_ACTIONS else "",
              record_text, task_answer(selected) if selected else ""]
     return {"answer": "\n\n".join(part for part in parts if part), "evidence": [], "conflict": False,
             "actions": actions[:MAX_ACTIONS]}
@@ -159,7 +160,7 @@ def respond(question, search, sources, writer=None, checker=None, names=(), care
     records = toolbox.records
     tasks = draft.get("tasks", ())
     requests = care() if "care" in records else []
-    if toolbox.actions or toolbox.asks:
+    if toolbox.actions or toolbox.asks or toolbox.stuck:
         return offered(toolbox, record_answer(records, requests, allergies, named) if records else "",
                        [task for task in TASK_LABELS if task in toolbox.opened])
     selected_cards = [task for task in tasks if task not in {"care", "allergy", "attendance"}]

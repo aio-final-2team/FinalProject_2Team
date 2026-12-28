@@ -8,6 +8,7 @@ AI가 인자를 어떻게 적어도 다른 집 자료를 부를 수 없어요. �
 from datetime import date, datetime, timedelta
 
 from agents.graphs import missed_reads
+from app.core.action_cards import guide
 from app.core.schedule import KST
 
 DOC_TYPES = ("notice", "schedule", "menu", "policy")
@@ -84,6 +85,8 @@ class StaffToolbox:
     def __init__(self, search, offers=(), cards=tuple(STAFF_TASKS)):
         self.search, self.offers, self.cards = search, offers, cards
         self.searched, self.opened = False, set()
+        self.unfinished = self.stuck = False  # 목록만 봤거나 값이 틀려 한 번 더 골라야 하는지, 시킨 일을 끝내 카드로 못 만들었는지
+        self.guide = guide(offers[0].today) if offers else ""
         self.found = {}  # 자료 조각 ref → 조각. 제안 도구가 있을 때만 붙여요
         for offer in offers:
             offer.found = self.found
@@ -98,9 +101,11 @@ class StaffToolbox:
 
     def prepare(self, calls):
         """이번 차례를 시작해요. 제안 도구는 AI가 앞 차례에 이미 본 것만 받아요."""
+        self.unfinished = False
+        self.stuck = self.stuck and not any(call["tool"] in offer.tools for call in calls for offer in self.offers)
         for offer in self.offers:
             offer.seen = {*self.found, *getattr(offer, "listed", ()), *(["documents"] if self.searched else []),
-                          *(["school_events"] if getattr(offer, "looked", False) else [])}
+                          *(["events_to_change"] if getattr(offer, "looked", False) else [])}
 
     def _with_refs(self, chunks):
         if not self.offers:
@@ -136,7 +141,15 @@ class StaffToolbox:
     def call(self, name, args):
         for offer in self.offers:
             if name in offer.tools:
-                return offer.call(name, args)
+                try:
+                    result = offer.call(name, args)
+                except ValueError:
+                    self.unfinished = self.stuck = True
+                    raise
+                if isinstance(result, dict):
+                    self.unfinished = True
+                    return result
+                return {"listing": [{"result": "처리했어요. 이 일로는 다시 부르지 않아요."}]}
         if name == "open_task":
             _check_keys(args, ("task",))
             if args["task"] not in list(self.cards):

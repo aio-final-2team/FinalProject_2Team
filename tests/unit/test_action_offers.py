@@ -8,6 +8,7 @@ import pytest
 
 from agents.graphs.gather import gather
 from app.core import staff_ask
+from app.modules.documents.tools import StaffToolbox
 
 TODAY = date(2026, 12, 28)
 KID = {"id": "kid-1", "name": "하늘", "classroom_id": "class-1"}
@@ -22,7 +23,7 @@ def event(number, title, day, end=None, closed=False, confirmed=True):
 
 EVENTS = [event(1, "소방 훈련", date(2026, 12, 4)), event(2, "참관 수업", date(2027, 1, 13)), event(3, "참관 수업", date(2027, 1, 22)),
           event(4, "겨울방학", date(2026, 12, 30), date(2027, 1, 2), closed=True), event(5, "견학", date(2027, 1, 15), confirmed=False)]
-LIST = [("school_events", {"from": "2026-11-01", "to": "2027-03-01"})]
+LIST = [("events_to_change", {})]
 FIND = [("documents", {"doc_type": "notice", "query": "눈썰매"})]
 
 
@@ -60,7 +61,7 @@ def test_move_card_has_real_ids_and_both_values(monkeypatch):
 
 
 @pytest.mark.parametrize(("rounds", "role", "said"), [
-    ((LIST, [move(["e2", "e3"], "2027-01-20")]), "teacher", "어느 일정인가요?\n· 참관 수업 2027년 1월 13일 (수)\n· 참관 수업 2027년 1월 22일 (금)"),
+    ((LIST, [move(["e2", "e3"], "2027-01-20")]), "teacher", "어느 일정인가요? 지금 날짜와 같이 다시 말씀해 주세요.\n· 참관 수업 2027년 1월 13일 (수)\n· 참관 수업 2027년 1월 22일 (금)"),
     ((LIST, [move(["e1"])]), "teacher", "‘소방 훈련’ 날짜를 몇 월 며칠로 바꿀까요?"),
     ((LIST, [move([], "2027-01-20")]), "teacher", "원 일정에서 그 일정을 찾지 못했어요. 일정 이름이나 지금 날짜를 알려 주세요."),
     ((LIST, [move(["e1"], "2026-12-04")]), "teacher", "‘소방 훈련’ 일정은 이미 12월 4일 (금)이에요."),
@@ -76,13 +77,13 @@ def test_move_card_has_real_ids_and_both_values(monkeypatch):
     (([("add_record", {"child": "하늘", "body": "말"})],), "director", "관찰 기록은 담임 선생님만 남길 수 있어요."),
 ])
 def test_missing_or_unclear_asks_one_thing_without_a_card(monkeypatch, rounds, role, said):
-    assert ask(monkeypatch, *rounds, role=role)[:2] == (said, [])
+    assert ask(monkeypatch, *rounds, role=role, question="[TEST] 13일 참관 수업")[:2] == (said, [])
 
 
 def test_two_clear_targets_make_two_cards_and_never_more_than_three(monkeypatch):
-    _, cards, _ = ask(monkeypatch, LIST, [move(["e1"], "2027-01-08"), move(["e2"], "2027-01-08")])
+    _, cards, _ = ask(monkeypatch, LIST, [move(["e1"], "2027-01-08"), move(["e2"], "2027-01-08")], question="[TEST] 소방 훈련이랑 13일 참관 수업")
     assert [card["steps"][0]["body"]["replaces"]["event_id"] for card in cards] == ["id-1", "id-2"]
-    answer, cards, _ = ask(monkeypatch, LIST, [move([f"e{n}"], "2027-02-01") for n in (1, 2, 3, 5)])
+    answer, cards, _ = ask(monkeypatch, LIST, [move([f"e{n}"], "2027-02-01") for n in (1, 2, 3, 5)], question="[TEST] 소방 훈련, 13일과 22일 참관 수업, 견학")
     assert len(cards) == 3 and staff_ask.TOO_MANY in answer
 
 
@@ -90,6 +91,50 @@ def test_refs_are_only_what_the_ai_saw_in_an_earlier_round(monkeypatch):
     """목록과 같은 차례에 고르거나 없는 ref를 지어내면 카드가 되지 않고, 다음 차례에 고칠 수 있어요."""
     assert len(ask(monkeypatch, [*LIST, move(["e1"], "2026-12-17")], [move(["e1"], "2026-12-18")])[1]) == 1
     assert ask(monkeypatch, LIST, [move(["e99"], "2026-12-17")], [move(["id-1"], "2026-12-17")])[1] == []
+
+
+@pytest.mark.parametrize("calls", [
+    [move(["e2"], "2027-01-25"), move(["e3"], "2027-01-25")],  # 하나씩 나눠 불러요 (12/28 측정 D22)
+    [move(["e2"], "2027-01-25")],                              # 하나를 마음대로 골라요
+    [move(["e3"])],
+])
+def test_same_name_events_never_make_a_card_without_the_day(monkeypatch, calls):
+    answer, cards, _ = ask(monkeypatch, LIST, calls, question="[TEST] 참관수업 날짜를 1월 25일로 옮겨 줘")
+    assert cards == [] and answer.startswith("어느 일정인가요?") and answer.count("· 참관 수업") == 2
+
+
+@pytest.mark.parametrize(("said", "ref", "to", "made"), [
+    ("1월 13일 참관 수업을 1월 14일로", "e2", "2027-01-14", 1), ("22일 참관 수업을 다음 주 금요일로", "e3", "2027-01-08", 1),
+    ("1월 13일 참관 수업을 1월 14일로", "e3", "2027-01-14", 0), ("참관 수업을 1월 13일로", "e2", "2027-01-13", 0)])
+def test_same_name_events_need_the_day_the_teacher_said(monkeypatch, said, ref, to, made):
+    assert len(ask(monkeypatch, LIST, [move([ref], to)], question="[TEST] " + said)[1]) == made
+
+
+def test_ai_that_says_done_too_early_still_gets_the_next_round(monkeypatch):
+    """목록만 보거나 값이 틀렸는데 끝났다고 해도 한 번 더 고르게 해요. 끝내 못 만들면 자료 답 대신 그렇다고 말해요."""
+    sent, plan = [], [LIST[0], move(["e9"], "2026-12-17"), move(["e1"], "2026-12-17")]
+
+    def reply(system, user):
+        sent.append((system, json.loads(user)))
+        name, args = plan[len(sent) - 1]
+        return {"calls": [{"tool": name, "args": args}], "done": True}
+
+    offers = staff_ask.staff_offers(SimpleNamespace(role="teacher"), "[TEST] 말", TODAY, lambda start, end: EVENTS, SOURCES)
+    box = StaffToolbox(lambda kind, query: [], offers)
+    gather("[TEST] 말", box, SimpleNamespace(json=reply), today=TODAY)
+    assert len(sent) == 3 and len(box.actions) == 1 and not box.stuck
+    assert "다음 주: 2027-01-04(월)" in sent[0][0] and "2027-01-08(금)" in sent[0][0]
+    answer, cards, _ = ask(monkeypatch, LIST, [move(["e9"], "2026-12-17")], [])
+    assert (answer, cards) == (staff_ask.STUCK, [])
+
+
+def test_listing_comes_with_the_first_try_and_the_same_try_then_works(monkeypatch):
+    assert len(ask(monkeypatch, [move(["e1"], "2026-12-17")], [move(["e1"], "2026-12-17")])[1]) == 1
+
+
+def test_two_jobs_that_need_different_rounds_both_become_cards(monkeypatch):
+    busy = ("add_busy", {"date": "2026-12-29", "start": "14:00", "end": "15:00"})
+    assert [card["kind"] for card in ask(monkeypatch, [busy, *LIST], [move(["e1"], "2026-12-17")])[1]] == ["busy_add", "event_move"]
 
 
 def test_unconfirmed_event_becomes_an_add_card_that_tells_the_old_date_stays(monkeypatch):
