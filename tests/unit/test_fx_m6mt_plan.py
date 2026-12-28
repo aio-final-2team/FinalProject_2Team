@@ -529,3 +529,13 @@ def test_wrong_request_type_does_not_add_a_blank_review(selected, actual, job):
     _, pieces = requests.mixed_items(selected, question, dict(items=[dict(
         work_type=actual, quote=question, intent="ask", out_of_scope_kind=None)]))
     assert [(j, span, f.get("by_hand")) for j, span, f in pieces] == [(job, (0, len(question)), None)]
+
+
+@pytest.mark.parametrize("last,intent", [("[TEST] 고맙습니다.", "notice"), ("[TEST] 도시락도 싸나요?", "ask")])
+def test_consultation_asked_earlier_is_left_to_the_teacher_when_the_next_message_is_about_something_else(last, intent):
+    """상담은 새 글이 오면 앞서 만든 시간 카드가 닫힌다. 새 글에 상담 이야기가 없어도 담임이 볼 항목을 남긴다."""
+    body = supervisor.Dialogue([dict(id=1, body="화요일 오후 2시가 좋겠어요."), dict(id=2, body=last)], divided=1, reread=True)
+    _, pieces = requests.mixed_items("consultation", body, dict(items=[dict(
+        work_type="inquiry", quote=last, intent=intent, out_of_scope_kind=None)]))
+    assert [(job, body[slice(*span)], f.get("by_hand")) for job, span, f in pieces] == [
+        ("inquiry", last, None), ("consultation", last, "mismatch")]

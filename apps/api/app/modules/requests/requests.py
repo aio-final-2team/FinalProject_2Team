@@ -117,12 +117,14 @@ def mixed_items(kind, body, proposal):
         answers = [span for _, span, _ in answer_items]
         fee_answer = bool(answers) and any(fields.get("by_hand") == "fee" for _, _, fields in answer_items)
         if kind not in CARE_REQUEST_TYPES and not any(f.get("by_hand") == "fee" for _, _, f in items):
-            if not answers:
+            if answers:
+                # 문의와 민원은 같은 회신 카드다. 중복 검토안을 만들지 않고 접수 권한으로 한 번만 쓴다.
+                other = [piece for piece in items if piece[0] not in RECLASSIFY_TYPES]
+                return whole, [*other, (kind, (answers[0][0], answers[-1][1]), whole)]
+            if kind != "consultation" or not first:
                 # 후속 업무만 있는 접수는 review_pending이 검토 대기로 옮긴다.
                 return whole, items
-            # 문의와 민원은 같은 회신 카드다. 중복 검토안을 만들지 않고 접수 권한으로 한 번만 쓴다.
-            other = [piece for piece in items if piece[0] not in RECLASSIFY_TYPES]
-            return whole, [*other, (kind, (answers[0][0], answers[-1][1]), whole)]
+            # 상담은 새 글이 오면 앞서 만든 시간 카드를 닫고 이어 받지 않는다. 인사만 이어 써도 부탁한 상담이 사라지지 않게 담임에게 남긴다.
         items = [(job, span, dict(f, by_hand="answered") if answers and job in RECLASSIFY_TYPES else f)
                  for job, span, f in items]
         span = (answers[0][0], answers[-1][1]) if answers else (first, len(body))
