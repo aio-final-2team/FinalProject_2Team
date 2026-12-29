@@ -23,7 +23,7 @@ function Picture({ id, line }: { id: string; line: ReadingLine }) {
   return <>
     {url ? <button type="button" className="min-h-11 w-full overflow-hidden rounded-md bg-fill" aria-label={`${line.page}쪽 그림 크게 보기`} onClick={() => setLarge(true)}>
       <img src={url} alt={`${line.page}쪽에서 이 줄이 적힌 ${line.has_box ? "곳" : "전체 그림"}`} className="w-full object-contain" style={{ maxHeight: line.has_box ? 220 : 150 }} />
-      <span className="block p-2 text-caption text-ink2">{line.page}쪽 · 누르면 크게 볼 수 있어요</span>
+      <span className="block text-caption text-ink2" style={{ padding: 8 }}>{line.page}쪽 · 누르면 크게 볼 수 있어요</span>
     </button> : <p role="status" className="text-footnote text-ink2">{failed ? "그림을 불러오지 못했어요. 원문을 봐 주세요." : "그림을 불러오는 중이에요."}</p>}
     <Sheet open={large} onClose={() => setLarge(false)} title={`${line.page}쪽 원문`}>
       {url && <img src={url} alt={`${line.page}쪽 확인할 그림`} className="w-full" />}
@@ -45,12 +45,12 @@ export function ReadingReview({ id }: { id: string }) {
     },
   });
   if (!review || (!review.lines.length && !review.notes.length)) return null;
-  return <section className="grid min-w-0 gap-3 rounded-lg bg-card p-4 text-callout text-ink" aria-label="그림과 다를 수 있는 곳">
+  return <section className="grid min-w-0 rounded-lg bg-card text-callout text-ink" style={{ padding: 16, gap: 12 }} aria-label="그림과 다를 수 있는 곳">
     {!!review.lines.length && <h2 className="text-headline font-semibold">그림과 다를 수 있는 곳 {review.lines.length}군데</h2>}
-    <ul className="grid gap-3">{review.lines.map((line) => <li key={line.id} className="grid min-w-0 gap-3 rounded-md bg-fill p-3">
+    <ul className="grid gap-3">{review.lines.map((line) => <li key={line.id} className="grid min-w-0 gap-3 rounded-md bg-fill" style={{ padding: 12 }}>
       <Picture id={id} line={line} />
       {editing === line.id ? <form className="grid gap-2" onSubmit={(event) => { event.preventDefault(); if (text.trim()) save.mutate({ line: line.id, text }); }}>
-        <textarea autoFocus className="min-w-0 w-full rounded-md border border-sep bg-card p-3 text-ink" aria-label={`${line.page}쪽 고칠 글`} rows={2} maxLength={8000} value={text} onChange={(event) => setText(readingLineInput(event.target.value))} />
+        <textarea autoFocus className="min-w-0 w-full rounded-md border border-sep bg-card text-ink" style={{ padding: 12 }} aria-label={`${line.page}쪽 고칠 글`} rows={2} maxLength={8000} value={text} onChange={(event) => setText(readingLineInput(event.target.value))} />
         <div className="flex gap-2"><button type="submit" className={button} disabled={save.isPending || !text.trim()}>{save.isPending ? "저장하는 중이에요" : "저장"}</button>
           <button type="button" className={button} disabled={save.isPending} onClick={() => setEditing(null)}>취소</button></div>
       </form> : <>

@@ -123,7 +123,7 @@ def _replace(conn, org, doc, data, item, value):
     _positions(data, chunks)
     target = item.get("target")
     if target is None:
-        raise ApiError(409, "INVALID_TRANSITION", "원문 줄의 위치를 정하지 못했어요. 다시 확인해 주세요.")
+        raise ApiError(409, "INVALID_TRANSITION", "같은 글이 여러 곳에 있어 어느 줄인지 정하지 못했어요. 자료를 고쳐서 다시 올려 주세요.")
     chunk = next(c for c in chunks if c["id"] == target[0])
     n = target[1]
     lines = chunk["content"].splitlines(keepends=True)
