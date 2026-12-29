@@ -1,47 +1,46 @@
-"""[TEST] 실제 분류 선점이 닫힌 뒤 행사 점검 보고로 정정을 배정한다."""
-
-from datetime import date
-from unittest.mock import Mock
-from uuid import uuid4
+"""[TEST] 자료를 맞춰 본 선점이 닫힌 뒤, 사람이 고른 정정은 별도 선점으로 한 번만 처리한다."""
 
 from sqlalchemy import text
 
-from agents.graphs.dispatch import dispatch
+from app.core import db
 from app.mock import seed
 from app.modules.cards import commands as cards
-from app.modules.orchestration import store
-from app.modules.orchestration.interfaces import CardDraft, Incident, OwnerPorts, RoleResult, Scope
+from app.modules.documents import reply_service
+from app.modules.orchestration import entry
+from tests.integration.db.test_doc_compare import choose, show
+from tests.integration.db.test_event_book import reader as reader, upload
+from tests.integration.db.test_pr2fix_int import design_a as design_a
 
 
-def test_event_check_assigns_correction(seeded_db):
-    scope = Scope(seed.ORG, seed.CLASS_STAR, seed.DIRECTOR, date.today())
-    event = Incident(seed.ORG, uuid4(), "document", uuid4(), 1, None, scope, "[TEST]")
-    with seeded_db.begin() as conn:
-        until = conn.scalar(text("SELECT clock_timestamp() + interval '3 minutes'"))
-        root = store.enqueue(conn, seed.ORG, event)
-        claim = store.claim(conn, seed.ORG, root, until)
-        assert claim is not None
-
-    ports = OwnerPorts(transaction=seeded_db.begin, store=store, cards=cards, **{
-        k: Mock() for k in OwnerPorts.__annotations__ if k not in ("transaction", "store", "cards", "final_check")})
-    worker = Mock()
-    worker.json.return_value = {"tool": "event_check"}
-    draft = CardDraft("reply_draft", "correction", {"text": "[TEST]"})
-    ports.reply.draft_answer.side_effect = lambda e, item, sources: RoleResult(item, (draft,))
-    check, correction = dispatch(event, ports, claim, lease_until=until, triggers=("event_check",),
-                                 workers={"schedule": worker},
-                                 inputs={"event_key": "[TEST]", "facts": [], "conflicts": [{"id": 1}]})
-    assert check.reports[0].needed == "correction" and correction.cards == (draft,)
+def test_chosen_document_assigns_correction_with_its_own_claim(db_client, seeded_db, reader, monkeypatch):
+    old = upload(db_client, "- 재롱잔치: 2032-12-17", rooms=[seed.CLASS_STAR])
+    new = upload(db_client, "- 재롱잔치: 2032-12-18", rooms=[seed.CLASS_STAR])
+    check, = show(db_client, new)["conflicts"]
     with seeded_db.connect() as conn:
-        rows = conn.execute(text("""
-            SELECT id, seq, work_type, status, attempt, lease_until FROM agent_dispatch
-            WHERE org_id=:org AND incident_id=:incident ORDER BY seq NULLS FIRST
-        """), dict(org=seed.ORG, incident=event.incident_id)).all()
-        assert [(r.seq, r.work_type, r.status) for r in rows] == [
-            (None, None, "done"), (1, "event_check", "held"), (2, "correction", "done")]
-        assert all(r.attempt == 1 and r.lease_until is None for r in rows)
-        assert conn.scalars(text("SELECT code FROM agent_holds WHERE dispatch_id=:id"),
-                            {"id": rows[1].id}).all() == ["H1"]
-        review, = cards.reviews(conn, seed.ORG, rows[1].id)
-        assert (review["kind"], review["purpose"]) == ("director_report", "event_check")
-        assert review["payload"]["summary"] == check.holds[0].reason
+        assert conn.execute(text("""SELECT status,lease_until FROM agent_dispatch
+            WHERE org_id=:org AND source_kind='doc_compare' AND source_id=:doc"""),
+            dict(org=seed.ORG, doc=new)).one() == ("done", None)
+        assert not conn.scalar(text("SELECT count(*) FROM agent_dispatch WHERE work_type='correction'"))
+    assert choose(db_client, new, check["id"], "new").status_code == 200
+    with seeded_db.connect() as conn:
+        job = conn.scalar(text("SELECT id FROM agent_dispatch WHERE work_type='correction'"))
+        assert job is not None
+    calls = []
+
+    def correct(**data):
+        assert not db.holding()
+        calls.append(data)
+        return reply_service.correction_fallback(**{k: data[k] for k in ("name", "before", "after")})
+
+    monkeypatch.setattr(reply_service, "correction_text", correct)
+    entry.run_dispatch(job)
+    entry.run_dispatch(job)
+    with seeded_db.connect() as conn:
+        row = conn.execute(text("SELECT work_type,source_kind,status,attempt,lease_until FROM agent_dispatch WHERE id=:id"),
+                           dict(id=job)).one()
+        assert tuple(row) == ("correction", "event_check", "done", 1, None)
+        review, = cards.reviews(conn, seed.ORG, job)
+        assert (review["kind"], review["purpose"]) == ("reply_draft", "correction")
+        assert "17" in review["payload"]["text"] and "18" in review["payload"]["text"]
+        assert not conn.scalar(text("SELECT count(*) FROM agent_holds WHERE dispatch_id=:id"), dict(id=job))
+    assert len(calls) == 1 and old != new

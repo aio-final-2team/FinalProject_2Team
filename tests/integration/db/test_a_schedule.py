@@ -18,7 +18,7 @@ from app.core import config, consultation_notes as core, jobs, media, users
 from app.core.schedule import KST
 from app.mock import seed
 from app.modules.cards import commands as cards
-from app.modules.consultations import event_checks as checks, notes, preparation
+from app.modules.consultations import notes, preparation
 from app.modules.orchestration import store
 from app.modules.orchestration.interfaces import Claim, Incident, Scope, WorkItem, final_check
 from tests.integration.api.test_consultation_reminders import booking
@@ -27,89 +27,6 @@ from tests.integration.db.test_a_sources import EVENT, ORG, ROOM, TODAY, upload
 
 STAFF = Scope(ORG, ROOM, seed.DIRECTOR, TODAY)
 TEACHER = Scope(ORG, ROOM, seed.TEACHER, TODAY, seed.TEACHER, seed.CHILD)
-
-
-def document(conn, doc, key=EVENT, **options):
-    source = doc["id"]
-    version = conn.scalar(text("""
-        SELECT id FROM events WHERE action='checked' AND detail->>'document_id'=:doc
-    """), dict(doc=str(source)))
-    event = Incident(ORG, uuid5(source, str(ROOM)), "event_check", source, version, None, STAFF, "[TEST]")
-    root = store.enqueue(conn, ORG, event)
-    claim = store.claim(conn, ORG, root, deadline(conn))
-    data = checks.event_inputs(conn, event, claim, key, **options)
-    item = WorkItem(1, "event_check")
-    item_id, = store.register_items(conn, ORG, claim, (item,))
-    current = store.claim(conn, ORG, item_id, deadline(conn))
-    result = Toolbox(None, event, item, data).call("event_check", {})
-    store.complete(conn, ORG, current, result)
-    uid = checks.event_check(conn, ORG, item_id, data["event_key"], data["facts"], data["conflicts"], version)
-    return event, result, uid
-
-
-def test_same_event_holds_twice_and_reports_once(seeded_db):
-    first, _ = upload(f"{EVENT} 2026-12-23(수) [TEST]", kind="schedule")
-    second, _ = upload(f"{EVENT} 2026-12-24(목) [TEST]")
-    with seeded_db.begin() as conn:
-        event, result, uid = document(conn, first)
-        assert result.holds[0].code == "H1" and [r.needed for r in result.reports] == ["correction"]
-        check = checks.schedule_read(conn, ORG, event, EVENT)
-        assert check["held"] and check["conflicts"][0]["kind"] == "date"
-        assert {r["date"] for r in check["facts"]} == {"2026-12-23", "2026-12-24"}
-        assert "[TEST]" not in str(check)
-        _, again, other_id = document(conn, second)
-        assert uid == other_id and again.holds[0].code == "H1" and not again.reports
-        assert conn.scalar(text("SELECT count(*) FROM event_checks")) == 1
-        assert conn.scalar(text("SELECT count(*) FROM agent_holds WHERE code='H1'")) == 2
-
-
-def test_concurrent_event_checks_reserve_one_report(seeded_db):
-    docs = [upload(f"{EVENT} 2026-12-{day}")[0] for day in (23, 24)]
-
-    def check(doc):
-        with seeded_db.begin() as conn:
-            return document(conn, doc)
-
-    with ThreadPoolExecutor(2) as pool:
-        results = list(pool.map(check, docs))
-    assert len({uid for _, _, uid in results}) == 1
-    assert sum(len(result.reports) for _, result, _ in results) == 1
-    assert all(result.holds[0].code == "H1" for _, result, _ in results)
-
-
-def test_weekday_and_other_event_are_independent(seeded_db):
-    first, _ = upload(f"{EVENT} 2026-12-23(금)")
-    second, _ = upload("별빛전시회 2026-12-24(금)")
-    with seeded_db.begin() as conn:
-        event, _, uid = document(conn, first)
-        _, other, other_id = document(conn, second, "별빛전시회")
-        assert other_id != uid and other.reports[0].needed == "correction"
-        assert checks.schedule_read(conn, ORG, event, EVENT)["conflicts"][0]["kind"] == "weekday"
-        assert not checks.schedule_read(conn, ORG, event, "별빛전시회")["facts"]
-        with pytest.raises(PermissionError):
-            checks.schedule_read(conn, ORG, replace(event, request_type="complaint"), EVENT)
-
-
-def test_recheck_requires_director_and_new_source(seeded_db):
-    old, _ = upload(f"{EVENT} 2026-12-23(금)")
-    with seeded_db.begin() as conn:
-        event, _, uid = document(conn, old)
-        root = store.enqueue(conn, ORG, event)
-        with pytest.raises(ValueError):
-            checks.event_inputs(conn, event, Claim(root, 1), EVENT, confirmed_by=seed.DIRECTOR)
-    new, _ = upload(f"{EVENT} 2026-12-23(수)", old=old["id"])
-    with seeded_db.connect() as conn:
-        with pytest.raises(PermissionError):
-            document(conn, new, confirmed_by=seed.TEACHER)
-    with seeded_db.connect() as conn:
-        _, held, ref = document(conn, new)
-        assert ref == uid and held.holds and not held.reports
-    with seeded_db.begin() as conn:
-        updated, result, ref = document(conn, new, confirmed_by=seed.DIRECTOR)
-        assert ref != uid and result.cards[0].kind == "director_report" and not result.holds
-        assert checks.schedule_read(conn, ORG, event, EVENT)["held"]
-        assert not checks.schedule_read(conn, ORG, updated, EVENT)["held"]
-        assert conn.scalar(text("SELECT resolved_at FROM event_checks WHERE id=:id"), dict(id=uid))
 
 
 @pytest.fixture

@@ -1744,6 +1744,8 @@ HTTP/1.1 200 OK
 
 **맞는 쪽 고르기 — `POST /api/v1/documents/{document_id}/conflicts/{check_id}`.** 본문은 `{"choice": "new"}` 하나예요. `both`는 서로 다른 행사라 둘 다 맞다는 뜻이고, 두 자료 모두 그대로 써요. 200과 고친 document(조각 없음)를 돌려줘요. 두 자료가 모두 반 자료이고 쉬는 날 이야기가 아니면 겹치는 반의 담임도 고르고, 그 밖에는 원장만 골라요.
 
+고른 뒤 진 값이 보호자에게 보인 자료나 확인한 일정에 있었으면 해당 반마다 정정 검토를 만들어요. `correction.md` v1으로 행사·항목 이름과 앞뒤 값을 받아 글을 쓰고, 원문 숫자 대조 뒤 기존 '답 검사'가 `{"answer":true}`로 뒤 값이 맞는 뜻인지 확인해요. 확인 실패 때는 입력 값만 채운 한 줄을 써요. 첫 초안은 `event_checks.conflicts[0].notice`에 남겨 모든 반이 같은 글을 검토하며 자동으로 발송하지 않아요. API 주소·응답 칸은 같아요.
+
 **다시 맞춰 보기 — `POST /api/v1/documents/{document_id}/comparison`.** 본문은 없어요. `failed`인 자료만 202로 받고 document를 돌려줘요. 일정 읽기부터 실패했으면 읽기와 맞춰 보기를 이어서 다시 해요.
 
 | HTTP | `code` | 조건 |
