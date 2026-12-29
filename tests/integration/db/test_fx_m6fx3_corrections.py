@@ -71,5 +71,5 @@ def test_legacy_repeated_document_response_and_replay(seeded_db, monkeypatch, la
     assert not created and ingest.view(again) == expected
     assert not entry.run_source("event_check", doc["id"])
     with seeded_db.connect() as conn:
-        for table in ("event_checks", "agent_dispatch WHERE work_type<>'menu_read'", "agent_reviews"):
+        for table in ("event_checks", "agent_dispatch WHERE work_type NOT IN ('menu_read','doc_compare')", "agent_reviews"):
             assert conn.scalar(text(f"SELECT count(*) FROM {table}")) == 0

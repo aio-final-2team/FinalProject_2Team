@@ -54,7 +54,8 @@ def calendar(conn: Connection, org_id: UUID, scope: Scope, work_type: WorkType, 
     allowed = tools.allowed_doc_types(work_type)
     types = [kind for kind in ("notice", "schedule") if kind in allowed]
     words = tools.checked_query(query).split()
-    return [dict(id=row["chunk_id"], document_id=row["document_id"], source=row["source"], content=row["content"])
+    return [dict(id=row["chunk_id"], document_id=row["document_id"], source=row["source"], content=row["content"],
+                 **({"open_lines": row["open_lines"]} if row.get("open_lines") else {}))
             for row in _chunks(conn, org_id, scope, types, for_reply=work_type in RECLASSIFY_TYPES)
             if all(w in row["content"] for w in words)]
 

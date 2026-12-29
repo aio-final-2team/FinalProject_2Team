@@ -54,6 +54,11 @@ export function OverviewPage() {
                 <b className="block text-headline">알레르기 물음 {ask.count}개</b><span className="text-footnote text-ink2">{ask.title}</span>
               </Link>
             ))}
+            {o.document_tasks?.map((task, i) => (
+              <Link key={i} className="mt-3 block rounded-lg bg-card p-3 shadow-card" to={`/director/class/${task.id}`}>
+                <b className="block text-headline">{task.kind === "choose" ? `${task.what} · 맞는 쪽을 골라 주세요` : "다른 자료와 못 맞춰 본 곳이 있어요"}</b><span className="text-footnote text-ink2">{task.title}</span>
+              </Link>
+            ))}
             {reports > 0 && (
               <Link to="/director/inbox?filter=review" className="mt-4 flex items-center gap-3 rounded-lg bg-ink p-3 text-card active:scale-[.99]">
                 <Icon name="urgent" className="size-5 shrink-0" />

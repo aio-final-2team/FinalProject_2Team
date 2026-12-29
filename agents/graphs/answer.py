@@ -113,7 +113,8 @@ def masked_candidates(candidates):
 def exposes(draft, candidates=()):
     """초안에 민감정보 형식이 있나. 이 답이 인용한 공식 자료에 글자 그대로 있는 전화번호는 원이 안내한 번호다."""
     cited = {_evidence_key(entry) for entry in draft.get("evidence") or ()}
-    official = [c["content"] for c in candidates if c.get("source") not in PERSONAL and _evidence_key(c) in cited]
+    official = [s["content"] for c in candidates if c.get("source") not in PERSONAL
+                for s in (c, *_settled(c)) if _evidence_key(s) in cited]
     return any(not (PHONE.fullmatch(found[0]) and any(found[0] in content for content in official))
                for found in SENSITIVE.finditer(draft.get("text") or ""))
 
@@ -178,6 +179,9 @@ MISQUOTED = "인용문이 자료와 글자 그대로 맞지 않았어요."
 # 인용이 글자 그대로가 아닐 때 작성 AI에게 돌려보내는 지적(문의 답변·협업 그래프 공통)
 REQUOTE = {"field": "출처", "problem": "인용문이 자료 조각과 글자 그대로 일치하지 않아요. "
            "조각의 한 줄(또는 이어진 구절)을 고치지 말고 그대로 복사해 quote에 넣어 주세요."}
+# 원이 맞는 쪽을 고르는 줄(open_lines)을 자료 충돌로 적은 답에 한 번만 돌려보내는 지적. 충돌로 두면 카드가 빈다
+NOT_CONFLICT = {"field": "출처", "problem": "open_lines에 적힌 줄은 원이 맞는 쪽을 고르는 중이거나 이미 골라서 자료 충돌이 아니에요. "
+                "open_lines의 state대로 쓰고 나머지는 답해 주세요. 그 밖에 서로 다른 값이 있을 때만 conflict로 남겨 주세요."}
 CHECK_FAILED = "검사하지 못했어요."
 
 
@@ -246,10 +250,11 @@ def _situation_rules(who):
 
 
 def _audience_rule(candidates):
-    """원이 확인한 문장별 대상(audience_lines)이 자료에 있을 때만 그 읽는 법을 붙인다. 없으면 지시문이 한 글자도 안 바뀐다."""
-    if any(c.get("audience_lines") for c in candidates or ()):
-        return "\n" + _prompt("audience_lines.md", "## 안내 대상").rstrip() + "\n"
-    return ""
+    """원이 확인한 문장별 대상(audience_lines)이나 원이 맞는 쪽을 고르는 줄(open_lines)이 자료에 있을 때만 그 읽는 법을 붙인다.
+    없으면 지시문이 한 글자도 안 바뀐다."""
+    return "".join("\n" + _prompt(f"{key}.md", head).rstrip() + "\n"
+                   for key, head in (("audience_lines", "## 안내 대상"), ("open_lines", "## 다르게 적힌 줄"))
+                   if any(c.get(key) for c in candidates or ()))
 
 
 def with_related(prompt, payload, use):
@@ -338,6 +343,12 @@ def _add_quote(entry, quote):
         entry["quote"] += "\n" + quote
 
 
+def _settled(chunk):
+    """원이 맞다고 정한 줄(open_lines의 now). 이 조각에 붙어 왔어도 출처는 그 줄이 적힌 조각이다."""
+    return [dict(chunk_id=line["now_chunk_id"], content=line["now"], score=chunk["score"])
+            for line in chunk.get("open_lines") or () if line.get("now")]
+
+
 def _verified_evidence(items, by_id, *, strict=False):
     evidence = []
     seen = {}
@@ -349,9 +360,16 @@ def _verified_evidence(items, by_id, *, strict=False):
         key = _evidence_key(item)
         chunk = by_id.get(key)
         quote = item.get("quote")
-        if not chunk or not isinstance(quote, str) or not quote.strip() or WITHHELD in quote or not _quoted(quote, chunk["content"]):
+        if not isinstance(quote, str) or not quote.strip() or WITHHELD in quote:
             valid = False
             continue
+        sources = [chunk, *_settled(chunk)] if chunk else [
+            line for other in by_id.values() for line in _settled(other) if _evidence_key(line) == key]
+        chunk = next((source for source in sources if _quoted(quote, source["content"])), None)
+        if not chunk:
+            valid = False
+            continue
+        key = _evidence_key(chunk)
         if key in seen:
             _add_quote(seen[key], quote)
             continue
@@ -627,6 +645,11 @@ def write_answer(question, candidates, writer, checker, *, memories=(), prior_an
                 candidates = [*candidates, *_model_candidates(found)]
                 trace.append("search:more")
                 continue
+        if (draft["conflict"] and attempt < MAX_REWRITES and issues != [NOT_CONFLICT]
+                and any(chunk.get("open_lines") for chunk in candidates)):
+            issues = [NOT_CONFLICT]
+            trace.append("rewrite:open_lines")
+            continue
         if (draft["no_evidence"] and not draft["partial"]) or draft["conflict"]:
             problem = handoff_note(draft, misquoted)
             if explain_conflict and draft.get("conflict_text"):

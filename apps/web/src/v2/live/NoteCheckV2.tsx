@@ -33,6 +33,7 @@ export default function NoteCheckV2() {
   const [edit, setEdit] = useState<string[] | null>(null);
   const [unsaved, setUnsaved] = useState<{ childId: string; body: string } | null>(null); /* 알림장에는 들어갔지만 오늘 기록에 못 남긴 글 */
   const [newMemo, setNewMemo] = useState(""); /* 초안을 못 만든 아이처럼 아이 메모 줄이 없을 때 새로 쓰는 글 */
+  const [newSup, setNewSup] = useState(""); /* 통신문에서 준비물을 확인하지 못해 줄이 없을 때 새로 쓰는 글 */
   const [err, setErr] = useState("");
   const [undo, setUndo] = useState<Record<string, true>>({});
   if (q.isLoading) return <NotesHeader />;
@@ -45,6 +46,7 @@ export default function NoteCheckV2() {
   const recorded = notes.filter((n) => n.content.items.some((line) => line.key === "child")).length;
   const commonOnly = notes.filter((n) => n.content.items.every((line) => COMMON_KEYS.includes(line.key))).length;
   const kid = (id: string) => kids.data?.find((k) => k.id === id);
+  const closeEdit = () => { setEdit(null); setNewMemo(""); setNewSup(""); };
   /* 알림장 저장은 그대로 두고, 기록이 실패하면 알려서 다시 남기게 한다 */
   const keepRecord = async (r: { childId: string; body: string }) => {
     try {
@@ -64,8 +66,7 @@ export default function NoteCheckV2() {
       const { note } = await api<{ note: Note }>(`/api/v1/daily-notes/${n.id}`, { method: "PATCH", body: JSON.stringify({ version: n.version, resolved_checks: n.open_checks.map((c) => c.id), confirm: true, ...body }) });
       qc.setQueryData<NotePage>(queryKey, replaceNote(note));
       setPick(null);
-      setEdit(null);
-      setNewMemo("");
+      closeEdit();
       /* 새로 쓴 아이 글은 오늘 기록에도 남긴다. 그래야 초안을 다시 만들 때 사라지지 않는다(옛 화면과 같음) */
       if (memo) void keepRecord({ childId: n.child_id, body: memo });
       void qc.invalidateQueries({ queryKey });
@@ -94,13 +95,23 @@ export default function NoteCheckV2() {
     return n.content.items.map((l, i) => fx.find((f) => f.at === i)?.c.sentence ?? l.value);
   };
   const hasChild = (n: Note) => n.content.items.some((l) => l.key === "child");
-  const openEdit = (n: Note) => { setNewMemo(""); setEdit(shown(n)); };
-  /* 고친 줄에 더해, 새로 쓴 아이 메모는 반 공통 줄 바로 뒤에 아이 메모 줄로 넣는다(옛 화면과 같은 자리) */
-  const editedItems = (n: Note, vals: string[], memo: string) => {
+  /* 준비물을 봐 달라는 확인이 있는데 줄이 없으면 직접 쓸 칸을 연다 */
+  const needsSup = (n: Note) => n.open_checks.some((c) => c.item_key === "supplies") && !n.content.items.some((l) => l.key === "supplies");
+  const openEdit = (n: Note) => { closeEdit(); setEdit(shown(n)); };
+  /* 고친 줄에 더해, 새로 쓴 아이 메모는 반 공통 줄 바로 뒤에, 준비물은 맨 뒤에 넣는다 */
+  const editedItems = (n: Note, vals: string[], memo: string, sup: string) => {
     const lines = n.content.items.map((l, i) => ({ ...l, value: vals[i].trim() }));
-    const text = memo.trim();
-    return text && !hasChild(n) ? [...lines.slice(0, 1), { key: "child" as const, label: "아이 메모", value: text, source: { type: "teacher_input" as const } }, ...lines.slice(1)] : lines;
+    const mine = { type: "teacher_input" as const };
+    if (memo.trim() && !hasChild(n)) lines.splice(1, 0, { key: "child", label: "아이 메모", value: memo.trim(), source: mine });
+    if (sup.trim() && needsSup(n)) lines.push({ key: "supplies", label: "준비물", value: sup.trim(), source: mine });
+    return lines;
   };
+  /* 확인할 이유와 할 일은 그 줄 바로 아래에 함께 보인다. 줄이 없는 확인은 맨 아래에 모은다 */
+  const why = (list: Check[], line?: string) => list.map((c) => (
+    <p key={c.id} className="cap" style={{ color: "var(--ink)" }}>
+      {c.sentence && c.kind !== "care" && line?.includes(c.sentence) && line.trim() !== c.sentence.trim() && <>‘{c.sentence}’ </>}<b>{c.problem}</b>{c.action && ` ${c.action}`}
+    </p>
+  ));
   const total = notes.length;
   const ready = total > 0 && left.length === 0 && !q.isError;
   const checkDetails = cur && (
@@ -119,6 +130,7 @@ export default function NoteCheckV2() {
                 ) : (
                   <p className="bd15">{vals[i]}</p>
                 )}
+                {why(cur.open_checks.filter((c) => c.item_key === l.key && cur.content.items.findIndex((x) => x.key === l.key) === i), l.value)}
                 {f && !edit && (
                   <button type="button" className="cap" style={{ alignSelf: "flex-end", color: "var(--blue)", fontWeight: 700 }} onClick={() => setUndo((v) => { const n = { ...v }; if (n[f.c.id]) delete n[f.c.id]; else n[f.c.id] = true; return n; })}>{fixed ? "원래 문장으로" : "AI가 고친 문장으로"}</button>
                 )}
@@ -131,19 +143,21 @@ export default function NoteCheckV2() {
               <EditField label="아이 메모 쓰기" max={500} soft value={newMemo} onChange={setNewMemo} />
             </div>
           )}
-          {cur.open_checks.length > 1 && (
-            <ul className="col" aria-label="추가 확인 사유" style={{ gap: 4 }}>
-              {cur.open_checks.slice(1).map((check) => <li key={check.id} className="cap">{check.problem}</li>)}
-            </ul>
+          {edit && needsSup(cur) && (
+            <div className="col" style={{ gap: 6, borderTop: ".5px solid var(--sep)", paddingTop: 10 }}>
+              <div className="chips"><span className="chip">준비물</span><span className="cap">챙길 것이 있으면 직접 써 주세요</span></div>
+              <EditField label="준비물 쓰기" max={2000} value={newSup} onChange={setNewSup} />
+            </div>
           )}
+          {why(cur.open_checks.filter((c) => !cur.content.items.some((l) => l.key === c.item_key)))}
         </>
       );
     })()}
     {err && <p className="cap" style={{ color: "var(--ink)" }}>{err}</p>}
     {edit ? (
       <div className="row" style={{ gap: 8 }}>
-        <button type="button" className="btn gray f1" onClick={() => { setEdit(null); setNewMemo(""); }}>취소</button>
-        <button type="button" className={`btn pri f1${edit.some((v) => !v.trim()) || lenOf(newMemo) > 500 ? " off" : ""}`} style={{ flex: 2 }} disabled={pending || edit.some((v) => !v.trim()) || lenOf(newMemo) > 500 /* 오늘 기록에도 남겨서 서버 한도가 500자 */} onClick={() => patch(cur, { content: { items: editedItems(cur, edit, newMemo) } }, !hasChild(cur) ? newMemo.trim() : undefined)}>고친 대로 저장</button>
+        <button type="button" className="btn gray f1" onClick={closeEdit}>취소</button>
+        <button type="button" className={`btn pri f1${edit.some((v) => !v.trim()) || lenOf(newMemo) > 500 ? " off" : ""}`} style={{ flex: 2 }} disabled={pending || edit.some((v) => !v.trim()) || lenOf(newMemo) > 500 /* 오늘 기록에도 남겨서 서버 한도가 500자 */} onClick={() => patch(cur, { content: { items: editedItems(cur, edit, newMemo, newSup) } }, !hasChild(cur) ? newMemo.trim() : undefined)}>고친 대로 저장</button>
       </div>
     ) : (
       <div className="row" style={{ gap: 8 }}>
@@ -179,7 +193,7 @@ export default function NoteCheckV2() {
             <section className="card flush" aria-label="아이별 확인 사유"><div className="list">
               {left.map((n) => (
                 <div key={n.id}>
-                  <button type="button" className="li" aria-expanded={n.id === pick} disabled={pending} style={{ width: "100%", textAlign: "left" }} onClick={() => { setPick(n.id === pick ? null : n.id); setEdit(null); setNewMemo(""); }}>
+                  <button type="button" className="li" aria-expanded={n.id === pick} disabled={pending} style={{ width: "100%", textAlign: "left" }} onClick={() => { setPick(n.id === pick ? null : n.id); closeEdit(); }}>
                     {/* 12/24 QA: 아이 목록을 못 찾으면 물음표가 떴다. 이름을 모르면 빈 동그라미로 둔다 */}
                     <Face name={kid(n.child_id)?.display_name ?? ""} photo={kid(n.child_id)?.profile_photo} size={32} />
                     <div className="f1" style={{ minWidth: 0 }}>
@@ -190,9 +204,10 @@ export default function NoteCheckV2() {
                           ? <span className="chip">{n.open_checks[0].item_key === "pickup" ? "하원 요청" : "투약 요청"}</span>
                           : n.open_checks.length > 0 ? <span className="chip"><img src="/v2/on.svg" alt="" width="14" height="14" />초안 검사</span> : <span className="chip">초안</span>}
                       </div>
-                      <p className="m" style={{ color: "var(--ink)", marginTop: 4 }}>
+                      {/* 펼치면 까닭이 그 줄 아래에 모두 보이므로 제목 줄에서는 뺀다 */}
+                      {(n.id !== pick || n.open_checks.length === 0) && <p className="m" style={{ color: "var(--ink)", marginTop: 4 }}>
                         {n.open_checks[0]?.problem ?? "내용을 읽고 확인해 주세요."}{n.open_checks.length > 1 && <span className="cap"> 외 {n.open_checks.length - 1}건</span>}
-                      </p>
+                      </p>}
                     </div>
                     <span className="row s-now" style={{ flexShrink: 0, gap: 3, fontSize: 13 }}>
                       {n.id === pick ? "접기" : "확인"}

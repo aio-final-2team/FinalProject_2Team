@@ -232,18 +232,18 @@ def test_note_activity_suggest_mock_is_deterministic_and_audits_only_counts(clie
     assert first.status_code == 200, first.text
     assert first.json() == suggest(client, teacher, ids, teacher_text="[TEST] 블록으로 탑을 쌓았어요.").json()
     rows = first.json()["activities"]
-    assert 3 <= len(rows) <= 6 and rows[0]["text"] == "[TEST] 블록으로 탑을 쌓았어요."
-    assert rows[0]["confirmed"] is True and rows[0]["sources"] == ["teacher_text"]
-    assert all(not row["confirmed"] for row in rows[1:])
-    # 글은 학부모에게 그대로 가는 문장이라 선생님에게 하는 말은 확인 안내 칸으로 나눠요.
-    assert rows[0]["check_note"] is None and all(row["check_note"] == rules.CHECK_NOTE for row in rows[1:])
-    assert all("확인해 주세요" not in row["text"] for row in rows)
-    assert {key for row in rows for key in row["photo_ids"]} == set(ids)
+    # 적은 활동이 하나면 사진이 몇 장이든 후보도 하나예요. 사진을 돌려 써서 개수를 채우지 않아요.
+    assert [(row["text"], row["photo_ids"]) for row in rows] == [("[TEST] 블록으로 탑을 쌓았어요.", ids)]
+    assert rows[0]["confirmed"] is True and rows[0]["sources"] == ["teacher_text"] and rows[0]["check_note"] is None
     assert first.json()["unused_photo_ids"] == []
     events = suggestion_events(suggest_env)
     assert len(events) == 2
     assert all({k: v for k, v in event.items() if k != "trace_id"} == {
         "photo_count": count, "activity_count": len(rows), "provider": "mock"} for event in events)
+    # 글이 없으면 사진에서 짐작한 후보 하나예요. 글은 학부모에게 그대로 가서 선생님에게 하는 말은 확인 안내 칸으로 나눠요.
+    row, = suggest(client, teacher, ids).json()["activities"]
+    assert (row["confirmed"], row["sources"], row["photo_ids"]) == (False, ["photo"], ids)
+    assert row["check_note"] == rules.CHECK_NOTE and "확인해 주세요" not in row["text"]
 
 
 @pytest.fixture(autouse=True)
@@ -478,14 +478,14 @@ def test_note_activity_suggest_provider_failures_are_503_without_success_event(
     assert response.json()["error"]["details"] == {} and suggestion_events(suggest_env) == []
 
 
-@pytest.mark.parametrize("count", [1, 2, 6, 7])
+@pytest.mark.parametrize("count", [1, 2, 4, 6, 7, 8])
 def test_note_activity_suggest_accepts_short_answers_and_keeps_first_six(
         client, teacher, suggest_env, monkeypatch, count):
     ids = [confirmed_photo(suggest_env) for _ in range(2)]
     template = model_answer(ids[:1])["activities"][0]
     answer = {"activities": [{**template, "title": f"[TEST] 활동 {i}",
-                              "photo_ids": ids[1:] if i == 6 else ids[:1],
-                              "cover_photo_id": ids[1] if i == 6 else ids[0]} for i in range(count)]}
+                              "photo_ids": ids[1:] if i > 5 else ids[:1],
+                              "cover_photo_id": ids[1] if i > 5 else ids[0]} for i in range(count)]}
     seen = fake_openai(monkeypatch, json.dumps(answer))
     response = suggest(client, teacher, ids)
     assert response.status_code == 200, response.text

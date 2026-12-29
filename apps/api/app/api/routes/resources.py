@@ -7,7 +7,7 @@ from uuid import UUID
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Path, Query, Response, UploadFile
 from pydantic import StringConstraints
 
-from app.api.schemas.actions import NoteDraftIn, NoteBatchIn, NotePatchIn, NoteCorrectIn, MemoryConfirmIn, SavedAnswerStatusIn, DocumentPatchIn
+from app.api.schemas.actions import NoteDraftIn, NoteBatchIn, NotePatchIn, NoteCorrectIn, MemoryConfirmIn, SavedAnswerStatusIn, DocumentPatchIn, ConflictChoiceIn
 from app.api.schemas.actions import NoteCloseIn, NoteRevisionIn, NoteRevisionResponse
 from app.api.schemas.auth import ChildList
 from app.api.schemas.views import (NotificationList, NotificationResponse, DraftResponse, NoteList, NoteResponse,
@@ -164,8 +164,10 @@ def send_notes(body: NoteBatchIn, user: CurrentUser = Depends(note_roles("teache
 
 
 def _document(user, row, **options):
-    """자료 응답 하나. 교직원에게는 식단을 어디까지 확인했는지도 같이 보내요."""
-    return {**backend.documents.view(row, **options), "menu_review": backend.documents.menu_review(user, row)}
+    """자료 응답 하나. 식단을 어디까지 확인했는지와 다른 자료와 다르게 적힌 곳도 같이 보내요."""
+    document = {**backend.documents.view(row, **options), "menu_review": backend.documents.menu_review(user, row),
+                **backend.documents.comparison(user, row)}
+    return {**document, "open_conflicts": sum(c.get("choice", "old") is None for c in document["conflicts"])}
 
 
 @router.post("/documents", status_code=202, response_model=DocumentResponse,
@@ -189,9 +191,11 @@ def upload_document(response: Response, background_tasks: BackgroundTasks, file:
     if not created:
         response.status_code = 200
     document = _document(user, doc)
-    if created and (job := backend.documents.menu_job(user.org_id, document["id"])):
+    if created:
         from app.core.jobs import dispatch
-        dispatch("agent_dispatch", job, background_tasks)
+        for find in (backend.documents.menu_job, backend.documents.compare_job):
+            if job := find(user.org_id, document["id"]):
+                dispatch("agent_dispatch", job, background_tasks)
     if document["ingest_status"] == "failed":
         backend.documents.discard_failed(user, document["id"])
     return {"document": document}
@@ -224,6 +228,27 @@ def document_detail(document_id: UUID, user: CurrentUser = Depends(require_roles
 def rename_document(document_id: UUID, body: DocumentPatchIn,
                     user: CurrentUser = Depends(require_roles("teacher", "director"))):
     return {"document": _document(user, backend.documents.rename(user, document_id, body.display_title))}
+
+
+@router.post("/documents/{document_id}/conflicts/{check_id}", response_model=DocumentResponse,
+             responses=errors(401, 403, 404, 409, 422), summary="다르게 적힌 곳에서 맞는 쪽 고르기",
+             description="new는 나중에 올린 자료, old는 먼저 올린 자료, both는 서로 다른 행사라 둘 다 맞다는 뜻이에요. "
+                         "두 자료가 모두 반 자료고 쉬는 날 이야기가 아니면 겹치는 반 담임도 골라요. 이미 골랐거나 자료가 바뀌었으면 409예요.")
+def choose_conflict(document_id: UUID, check_id: UUID, body: ConflictChoiceIn,
+                    user: CurrentUser = Depends(require_roles("teacher", "director"))):
+    return {"document": _document(user, backend.documents.choose_conflict(user, document_id, check_id, body.choice))}
+
+
+@router.post("/documents/{document_id}/comparison", status_code=202, response_model=DocumentResponse,
+             responses=errors(401, 403, 404, 409, 422), summary="맞춰 보지 못한 자료 다시 맞춰 보기")
+def compare_again(document_id: UUID, background_tasks: BackgroundTasks,
+                  user: CurrentUser = Depends(require_roles("teacher", "director"))):
+    from app.core.jobs import dispatch
+
+    row, job = backend.documents.compare_again(user, document_id)
+    document = _document(user, row)
+    dispatch("agent_dispatch", job, background_tasks)
+    return {"document": document}
 
 
 @router.get("/meals", response_model=MealDays, response_model_exclude_unset=True, responses=errors(401, 403, 404, 422), summary="기간별 식단과 확인할 끼니")

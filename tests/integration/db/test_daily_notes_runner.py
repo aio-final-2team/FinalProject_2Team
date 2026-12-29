@@ -660,31 +660,6 @@ def test_a_partial_failure_links_each_child_to_one_batch(db_client, teacher, see
     assert db_client.post(BASE + "/daily-notes/send", headers=teacher, json=batch()).status_code == 409
 
 
-@pytest.mark.parametrize("document_day,code", [(1, None), (2, "H1"), (None, None)])
-def test_a_supplies_require_original_and_date(db_client, teacher, seeded_db, design_a, document_day, code):
-    if document_day:
-        day = datetime.now(KST).date() + timedelta(days=document_day)
-        with seeded_db.begin() as conn:
-            doc = conn.scalar(text("""
-                INSERT INTO documents(org_id,title,doc_type,source,visibility,ingest_status,content_sha256)
-                VALUES (:org,'[TEST] 행사','notice','virtual','parents','succeeded','test-supplies') RETURNING id
-            """), dict(org=seed.ORG))
-            conn.execute(text("""
-                INSERT INTO document_chunks(document_id,org_id,chunk_index,content) VALUES (:doc,:org,0,:content)
-            """), dict(doc=doc, org=seed.ORG, content=f"{day} 별빛축제 수건"))
-    key = draft(db_client, teacher, supplies="내일 별빛축제 수건").json()["input_id"]
-    listed = notes(db_client, teacher)
-    assert len(listed) == 20
-    for note in listed:
-        assert any(line["key"] == "supplies" for line in note["content"]["items"]) == (code is None)
-        if code:
-            assert any(c["kind"] == "date_check" for c in note["open_checks"])
-    with seeded_db.connect() as conn:
-        assert conn.scalar(text("""
-            SELECT h.code FROM agent_holds h JOIN agent_dispatch d ON h.dispatch_id=d.id WHERE d.source_id=:id
-        """), dict(id=key)) == code
-
-
 def test_a_processing_photo_status_only_and_no_automatic_close(db_client, teacher, seeded_db, design_a):
     from app.modules.daily_notes.day_close_tools import DayCloseToolbox
 

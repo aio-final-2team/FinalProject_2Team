@@ -229,5 +229,9 @@ class ConsultationCancelIn(BaseModel):
 DisplayTitle = Annotated[NulFreeString, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_DISPLAY_TITLE)]
 
 
+class ConflictChoiceIn(BaseModel):
+    choice: Literal["new", "old", "both"]
+
+
 class DocumentPatchIn(BaseModel):
     display_title: DisplayTitle
