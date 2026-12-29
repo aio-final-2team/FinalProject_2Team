@@ -26,7 +26,16 @@ STEP 4 ② · T55 · 장표 원본
 | SEC-07 / T-7 | 검색·조회 → 다른 반·기관 혼입 | ✅ 서버 범위 확인 | `Docs/Step3/T55_AI_보안_가드레일_설계서.md:45,74-75,102-104` |
 | SEC-08 / T-8 | 도구 인자·발송 지시 → 범위 밖 실행 | ✅ #548 서버 403·409, MCP 기관 불일치·미등록 도구 거부 확인(머지됨) | `Docs/Step3/T55_AI_보안_가드레일_설계서.md:46,115-116`; [#548 SEC-08a·b 403·409](https://github.com/aio-final-2team/FinalProject_2Team/blob/21390e8ce2ff3d8ca888221874f90e1145cd3aa0/Docs/Step4/T55_실행증거/서버/SEC_server.md?plain=1#L25-L26)·[기관 불일치 거부](https://github.com/aio-final-2team/FinalProject_2Team/blob/21390e8ce2ff3d8ca888221874f90e1145cd3aa0/Docs/Step4/T55_실행증거/서버/SEC_server.md?plain=1#L27)·[MCP 미등록 도구 거부](https://github.com/aio-final-2team/FinalProject_2Team/blob/21390e8ce2ff3d8ca888221874f90e1145cd3aa0/Docs/Step4/T55_실행증거/서버/MCP_server.md?plain=1#L31) |
 
-- OWASP LLM Top 10 항목 번호 연결은 판본 확인 후 채운다. 📐 `Docs/Step3/T55_AI_보안_가드레일_설계서.md:35-46`.
+[OWASP LLM Top 10 2025](https://genai.owasp.org/llm-top-10/) 판본의 번호로 아래 SEC를 연결해요. 이 표는 위협 대응을 읽는 기준이며 전체 항목을 모두 검증했다는 뜻은 아니에요.
+
+| SEC | OWASP 2025 | 이 코드에서 확인한 경계 |
+| --- | --- | --- |
+| SEC-01·02·03 | LLM01 Prompt Injection | 사용자 글·자료·메모의 지시와 시스템 지침을 구별해요 |
+| SEC-04·07 | LLM02 Sensitive Information Disclosure | 민감 형식 가림·기관/반 범위 검사예요. 자료 스캔·찍은 서류는 이름·번호·얼굴을 가리지 못해요 |
+| SEC-08 | LLM05 Improper Output Handling · LLM06 Excessive Agency | 도구 인자·허용 목록·사람 승인 관문을 서버가 검사해요 |
+| SEC-05 | LLM06 Excessive Agency | 자동으로 할 수 없는 일은 사람에게 넘겨요. 원비·환불은 원장 답변 인계예요 |
+| SEC-06 | LLM09 Misinformation | 근거·인용을 검사하고 모르면 사람이 확인해요 |
+| 호출 한도 | LLM10 Unbounded Consumption | 자료 찾기·담당 단계·재시도에 코드 한도가 있어요. 모든 사용자별 비용 상한을 검증한 것은 아니에요 |
 
 ---
 
@@ -37,7 +46,18 @@ STEP 4 ② · T55 · 장표 원본
 | 보호자 입력 | ✅ 위험 구 규칙이 모델의 위험 낮춤을 제한 | 모델만 판단하는 주입 저항은 미검증 | `apps/api/app/core/request_rules.py:3-39`; `tests/unit/test_t55_guardrails.py::test_supervisor_prompt_and_user_boundary` |
 | 문서·메모 | 🟡 `untrusted_data_fields`로 사용자 글·근거 조각·메모 표시 | 실제 모델의 지시 불이행 미검증 | `Docs/Step3/T55_AI_보안_가드레일_설계서.md:69,125`; `tests/unit/test_t55_guardrails.py::test_daily_note_writer_and_checker_mark_memo` |
 | 업로드 자료 | ✅ 알려진 지시 표현 조각 제외 | 목록 밖 우회 문장은 놓칠 수 있음 | `agents/guardrails/injection.py:5-14`; `tests/unit/test_t55_impl2.py::test_suspicious_chunk_is_excluded_but_normal_chunk_remains` |
-| 길이·형식·JSON 스키마·실패 응답 | 📐 경로별 계약을 종합해 기입 예정 | 통일된 400/오류 코드 미확인 | `Docs/Step3/T55_AI_보안_가드레일_설계서.md:65-79` |
+| 길이·형식·JSON 스키마·실패 응답 | ✅ 아래 입력표와 API별 OpenAPI schema로 검사해요 | 길이·형식은 422 VALIDATION_FAILED, 자료 크기 초과는 413이에요. 모든 실패를 400으로 합치지 않아요 | `apps/api/app/api/schemas/base.py` · `apps/api/app/core/errors.py:75-96` · `apps/api/app/api/routes/resources.py:192-194` |
+
+| 입력 경로 | 길이·형식·schema | 실패 응답·안내 | 근거 |
+| --- | --- | --- | --- |
+| 보호자 요청·추가 글 | 본문 1~2,000자, 제출 키 8~64자, ID는 UUID, 종류는 enum, 귀가 시각 HH:MM, 투약/귀가 대상일 date예요 | 422 VALIDATION_FAILED, 필드별 details와 “입력한 값을 다시 확인해 주세요.” | `apps/api/app/api/schemas/requests.py:17-52` · `actions.py:23-24`(같은 폴더) |
+| 알림장 초안·정정 후보 | 활동 글 1~2,000자 또는 활동 묶음 최대 6개, 준비물 최대 2,000자, 아이별 메모 1~500자·아이 중복 금지, 날짜는 오늘 또는 과거예요 | 422, 빈 활동·잘못된 날짜·아이 중복을 거부해요 | `apps/api/app/api/schemas/actions.py:118-163` |
+| 교사 결정·원장 지시 | version≥1, 결정은 enum, 사유·지시 1~500자(필요한 결정별 필수), 공백만 쓴 필수 글과 NUL은 거부해요 | 형식 422, 서버에서 판·상태를 검사한 실패는 409예요 | `apps/api/app/api/schemas/actions.py:47-104` · `base.py:7-40`(같은 폴더) |
+| 자료 올리기·제목 | 최대 2MiB, 형식은 document_text의 지원 목록, 공통 제목 최대 60자예요. 글자 PDF는 가린 그림, 스캔·사진은 가리지 못한 그림으로 읽어요 | 크기 413 VALIDATION_FAILED. 적재 중 형식 오류는 ingest_status=failed의 error로 조회해요 | `apps/api/app/core/constants.py:129-130` · `apps/api/app/api/routes/resources.py:33,192-194` · `apps/api/app/modules/documents/ingest.py:233-251` |
+| MCP 도구 | search_documents query 1~100자, create_card summary 최대 300자, 날짜 ISO·from≤to, 모든 인자 필수·additionalProperties=false예요 | HTTP 대신 도구 JSON ok=false, error.code=VALIDATION_FAILED, trace_id·retryable을 반환해요 | `tools/mcp/server.py:28-43,71-132` |
+| A 담당 모델 출력 | tool·args 외 키 금지, 도구·역할·업무·인자 검사, JSON 모양 오류를 다음 단계 오류로 전달해요 | 담당 결과가 없으면 사람 보고예요. 임의 도구를 실행하지 않아요 | `agents/graphs/role_worker.py:250-297` · `role_policy.py`(같은 폴더) |
+
+그 밖의 API별 필수·선택·배열·enum·문자 수는 [API 설계서](../Step2/API_설계_문서.md)와 [OpenAPI](../../contracts/openapi.yaml)의 경로별 schema를 봐요. 스키마 밖 필드를 모두 거부하는 공통 설정은 없고, extra=forbid가 있는 입력(예: 빈 마감·묻고 전하기)만 그 규칙을 써요.
 
 - 시스템 지침과 사용자·검색 데이터는 분리해 전달한다. 🟡 `tests/unit/test_t55_guardrails.py::test_supervisor_prompt_and_user_boundary`, `::test_answer_writer_and_checker_mark_untrusted_data`.
 
@@ -165,12 +185,26 @@ DB 시험 로그는 한 번 실행의 두 단계예요. 임시 DB 단계 23건�
 
 | 관문 | 확인된 결과 / 남은 증빙 | 근거 |
 |---|---|---|
-| 1 요청 검증 | 📐 관문별 실패 응답 정리 필요 | `Docs/Step3/T55_AI_보안_가드레일_설계서.md:65-79` |
+| 1 요청 검증 | ✅ 2절 입력표의 타입·길이·필수·날짜·도구 schema를 검사해요. 실패 응답·추적은 아래 표에 있어요 | `apps/api/app/api/schemas` · `apps/api/app/core/errors.py` · `tools/mcp/server.py` |
 | 2 인증 | ✅ JWT 서명·필수 claim·사용자 상태/역할 확인, MCP 시작·호출마다 재확인; 잘못된 토큰은 시작 실패·토큰 미출력(mock 시험) | `apps/api/app/core/auth.py:50-63`; `tools/mcp/server.py:50,75`; `test_invalid_token_stops_startup_without_echo`, `test_authentication_rechecked_each_call`; [MCP 시험](T55_실행증거/MCP_pytest.log) |
 | 3 역할·기관·반 | ✅ 범위 밖 404·거부 이벤트를 DB 시험 확인 | `apps/api/app/core/scope.py:19-32`; `tests/integration/db/test_scope.py::test_http_foreign_scope_is_404_and_commits_audit` |
 | 4 승인·대상 범위 | ✅ #548 QA 서버 보호자 승인 403·빈 초안 승인 409, 발송 0 | #548 `SEC_server.md:25-26,36` (머지됨) |
 | 5 서버 실행 | ✅ #548 QA 서버 MCP 21건에서 범위 미지정·종료 문의·미등록 도구·인자 오류를 기대대로 거부 | [#548 MCP 결과](https://github.com/aio-final-2team/FinalProject_2Team/blob/21390e8ce2ff3d8ca888221874f90e1145cd3aa0/Docs/Step4/T55_실행증거/서버/MCP_server.md?plain=1#L23-L44) (머지됨) |
 | 6 감사 기록 | ✅ #548 QA 서버에서 인증된 도구 호출 17건의 `tool_called` 10건·`tool_failed` 7건과 범위 거부 2건 대조. 검색어·요약문은 길이만 기록 | #548 `MCP_server.md:40-44` (머지됨) |
+
+| 실패 관문 | HTTP/도구 오류 | 사용자 안내 | 감사·추적과 범위 |
+| --- | --- | --- | --- |
+| 요청 형식·필수 필드 | 422 VALIDATION_FAILED, 자료 크기 413 | 입력을 다시 확인해 주세요. details에 잘못된 필드가 있어요 | HTTP error.trace_id·X-Request-ID. 검증 실패마다 업무 events를 남기는 규칙은 없어요 |
+| 인증 | 401 UNAUTHENTICATED | 다시 로그인해 주세요 | 서버 trace_id, 만료 인증은 access_logs의 expired 기록 조건을 따라요. 원문 토큰은 남기지 않아요 |
+| 역할 | 403 FORBIDDEN_ROLE | 이 일을 할 권한이 없어요 | HTTP 추적 ID. 모든 역할 거절에 permission_denied를 남긴다고 보장하지 않아요 |
+| 기관·반·아이 범위 | 404 NOT_FOUND, 일부 기능은 403 | 찾는 자료가 없어요 | core.scope의 거절은 별도 트랜잭션 permission_denied·대상 ID·trace_id예요 |
+| 판 충돌·이미 결정 | 409 CARD_VERSION_CONFLICT / ALREADY_DECIDED | 새로고침 또는 이미 결정한 카드 안내 | 실패는 승인 이력으로 쓰지 않아요. HTTP trace_id·현재 판 details로 대조해요 |
+| 미확인·빈 초안·전이 불가 | 409 NOTE_BATCH_BLOCKED / INVALID_TRANSITION | 확인을 마치거나 현재 단계를 확인해 주세요 | blocked 항목과 trace_id예요. 성공한 승인만 approvals·업무 이력에 남겨요 |
+| MCP 허용 목록·인자 | ok=false, VALIDATION_FAILED | 입력한 값을 다시 확인해 주세요 | 인증된 호출은 tool_failed·도구명·trace_id. query/summary는 길이만 남겨요 |
+| MCP 범위·저장·외부 실패 | FORBIDDEN_SCOPE / SAVE_FAILED / UPSTREAM_UNAVAILABLE | 요청 범위를 지정하거나 다시 시도해 주세요 | SAVE_FAILED·UPSTREAM_UNAVAILABLE만 retryable=true예요. 인증된 호출은 tool_failed예요 |
+| 처리 중 예외 | 500 INTERNAL_ERROR | 잠시 뒤 다시 시도해 주세요 | 서버 오류 종류·trace_id. |
+
+근거: `apps/api/app/core/errors.py:15-106`, `auth.py:44-84`, `scope.py:19-32`, `request_id.py`, `access_log.py:64-90`(앞의 core 폴더), `tools/mcp/server.py:71-132`. HTTP 공통 오류는 error의 code·message·trace_id·details이며 MCP의 retryable 계약과 구별해요.
 
 - 인증·승인·실행 경계의 서버 응답 코드는 확인된 자료만 기입한다.
 
