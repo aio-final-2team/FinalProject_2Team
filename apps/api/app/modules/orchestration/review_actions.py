@@ -264,7 +264,9 @@ def _prepare(row, decisions, req, conn=None):
 def _request(conn, row, lock=False):
     if row["source_kind"] == "request":
         try:
-            return commands.get_request(conn, row["org_id"], UUID(row["source_id"]), lock=lock)
+            req = commands.get_request(conn, row["org_id"], UUID(row["source_id"]), lock=lock)
+            req["body"] = "\n".join(m["body"] for m in commands.messages(conn, row["org_id"], req["id"]))
+            return req
         except LookupError:
             if lock:
                 raise ApiError(404, "NOT_FOUND") from None
