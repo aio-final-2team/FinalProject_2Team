@@ -185,8 +185,10 @@ function Day({ cls, today, sel, focus, stepFocus }: { cls: string; today: string
   const currentStep = !items.length ? 1 : processing || review.length ? 2 : 3;
   const failed = items.filter((p) => p.status === "failed");
   const sent = items.filter((p) => p.status === "published").length;
-  /* 보낼 수 있는 사진을 다 보낸 날: 0장짜리 단추 대신 끝난 단계로 보여 준다 */
-  const allSent = currentStep === 3 && sent > 0 && !sendable.length && !failed.length;
+  const undecided = faceless.filter((p) => p.status !== "published" && answer(p) === undefined);
+  /* 보낼 수 있는 사진을 다 보낸 날: 0장짜리 단추 대신 끝난 단계로 보여 준다. 아이가 있는지 답하지 않은 사진이 있으면 아직 끝이 아니다 */
+  const allSent = currentStep === 3 && sent > 0 && !sendable.length && !failed.length && !undecided.length;
+  const empties = faceless.filter((p) => p.status !== "published" && answer(p) === "empty");
   const sending = sendable.filter((p) => !off[p.id]);
   const sendIds = sending.map((p) => p.id);
   const wide = sending.some(unsettled);
@@ -260,7 +262,6 @@ function Day({ cls, today, sel, focus, stepFocus }: { cls: string; today: string
   const dimIf = (ok: boolean) => (ok ? undefined : { opacity: 0.45 });
 
   const status = dayState({ total: items.length, processing, left: new Set([...sendable.map((p) => p.id), ...review.map((r) => r.photo_id)]).size, sent });
-  const undecided = faceless.filter((p) => p.status !== "published" && answer(p) === undefined);
   const facelessBox = faceless.length > 0 && (
       <div aria-label="얼굴을 찾지 못한 사진" style={{ display: "grid", gap: 8 }}>
         <div>
@@ -372,7 +373,8 @@ function Day({ cls, today, sel, focus, stepFocus }: { cls: string; today: string
         ? <Link to={faceLink} className="btn" style={{ width: "100%" }}>얼굴 확인 · {review.length}개</Link>
         : sendable.length > 0 && <button type="button" className="btn" style={{ width: "100%" }} onClick={() => openSheet("home")}>가정에 보낼 사진 고르기 · {sendable.length}장</button>)}
       {!isToday && undecided.length > 0 && !findKid && <button type="button" className="cap" style={{ justifySelf: "start", minHeight: 32, color: "var(--blue-ink)", fontWeight: 700 }} onClick={() => setFindKid(true)}>아이를 찾지 못한 사진 {undecided.length}장 확인하기</button>}
-      {!isToday && findKid && facelessBox}
+      {isToday && allSent && empties.length > 0 && !findKid && <button type="button" className="cap" style={{ justifySelf: "start", minHeight: 32, color: "var(--blue-ink)", fontWeight: 700 }} onClick={() => setFindKid(true)}>아이 없는 사진 {empties.length}장 다시 보기</button>}
+      {(isToday ? allSent && empties.length > 0 : true) && findKid && facelessBox}
 
       {view !== null && <PhotoViewer photos={items} start={view} onClose={() => setView(null)} name={name} date={date === today ? undefined : date} remove={removePhoto} />}
       {tagging && (

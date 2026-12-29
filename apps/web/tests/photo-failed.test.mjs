@@ -97,6 +97,17 @@ test('v2 사진 화면은 선택 날짜와 실패 사진 수를 실제로 그려
   html = render('/teacher/photos');
   assert.match(html, /보낼 사진을 모두 보냈어요/);
   assert.doesNotMatch(html, /0장/);
+  /* 12/30 다 보낸 뒤 얼굴 없는 사진을 더 올려도 아이가 있는지 답할 수 있고, 답한 뒤에도 다시 볼 수 있다 */
+  const later = {items:[{id:'s',status:'published',file_url:'',faces:[{id:'x',child_id:'a',decision:'auto',box:[1,1,9,9]}]},{id:'n',status:'ready',file_url:'',faces:[]}],blurry:[],review:[],children:[{child_id:'a',photo_ids:['s']}]};
+  globalThis.photoDay = later;
+  html = render('/teacher/photos');
+  assert.doesNotMatch(html, /모두 보냈어요/);
+  assert.match(html, /아이가 있는 사진인지 알려 주세요/);
+  assert.match(html, />있어요<[\s\S]*?>없어요</);
+  globalThis.photoDay = {...later,no_children:['n']};
+  html = render('/teacher/photos');
+  assert.match(html, /보낼 사진을 모두 보냈어요/);
+  assert.match(html, /아이 없는 사진 1장 다시 보기/);
   delete globalThis.photoDates;
   delete globalThis.photoDay;
 });
