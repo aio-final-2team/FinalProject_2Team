@@ -154,7 +154,7 @@ function PastNotes({ childId }: { childId: string }) {
       do {
         result = await api(`/api/v1/daily-notes?date=${date}&days=${days}&size=100&page=${page++}`);
         items.push(...result.items);
-      } while (items.length < result.total);
+      } while (result.items.length && items.length < result.total);
       const sent = items.filter((n) => n.sent_at);
       /* 가족 전체를 날짜별로 채운다. 선택한 아이만 저장하면 형제의 알림장이 캐시에서 사라진다. */
       for (let back = 0; back < days; back++) {
