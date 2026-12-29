@@ -9,7 +9,7 @@ import { useSheetBack } from "@/components/useSheetBack";
  * 피드 사진(PostView.photos)에는 얼굴 정보가 없어 이름표 없이 보여 준다.
  */
 export type ViewFace = { id: string; box: number[]; child_id: string | null; decision: string; decided_by?: string | null };
-export type ViewPhoto = { id: string; file_url: string; faces?: ViewFace[] };
+export type ViewPhoto = { id: string; status?: string; file_url: string; faces?: ViewFace[] };
 
 function FaceTaggedPhoto({ p, url, zoom, name, dateQuery }: { p: ViewPhoto; url?: string; zoom: boolean; name: (id: string) => string; dateQuery: string }) {
   const [size, setSize] = useState<[number, number] | null>(null);
@@ -24,7 +24,7 @@ function FaceTaggedPhoto({ p, url, zoom, name, dateQuery }: { p: ViewPhoto; url?
         const label = q ? "누구?" : f.child_id ? name(f.child_id) : f.decided_by ? "반 아이 아님" : "모르는 얼굴";
         const tag = <span style={{ position: "absolute", left: "50%", top: "calc(100% + 4px)", transform: "translateX(-50%)", whiteSpace: "nowrap", lineHeight: "18px", fontSize: 12, fontWeight: 700, padding: "1px 7px", borderRadius: 7, background: q ? "var(--blue-fill)" : "#fff", color: q ? "#fff" : "var(--ink)" }}>{label}</span>;
         const st: React.CSSProperties = { position: "absolute", left: `${(x1 / w) * 100}%`, top: `${(y1 / h) * 100}%`, width: `${((x2 - x1) / w) * 100}%`, height: `${((y2 - y1) / h) * 100}%`, borderRadius: 10, border: q ? "2px dashed #fff" : "2px solid rgba(255,255,255,.95)", boxShadow: "0 0 0 1px rgba(0,0,0,.25)" };
-        return q ? <Link key={f.id} to={`/teacher/photos/faces${dateQuery}`} replace aria-label="누구인지 고르기" style={st}>{tag}</Link> : <span key={f.id} style={st}>{tag}</span>;
+        return q ? <Link key={f.id} to={`/teacher/photos/faces${dateQuery}${p.status === "blurry" ? `${dateQuery ? "&" : "?"}blurry=1` : ""}`} replace aria-label="누구인지 고르기" style={st}>{tag}</Link> : <span key={f.id} style={st}>{tag}</span>;
       })}
     </div>
   );

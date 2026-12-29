@@ -31,8 +31,9 @@ LIST = [("events_to_change", {})]
 FIND = [("documents", {"doc_type": "notice", "query": "눈썰매"})]
 
 
-def ask(monkeypatch, *rounds, question="[TEST] 말", role="teacher", kids=(KID,), other=False, class_docs=(), found=None):
+def ask(monkeypatch, *rounds, question="[TEST] 말", role="teacher", kids=(KID,), other=False, class_docs=None, found=None):
     used, left = [], [[{"tool": name, "args": args} for name, args in calls] for calls in rounds]
+    class_docs = ("doc-1", "doc-2", "doc-3", "doc-5", "doc-7") if class_docs is None and role == "teacher" else class_docs or ()
 
     def model(kind, **_):
         def reply(system, user):
@@ -124,7 +125,7 @@ def test_ai_that_says_done_too_early_still_gets_the_next_round(monkeypatch):
         name, args = plan[len(sent) - 1]
         return {"calls": [{"tool": name, "args": args}], "done": True}
 
-    offers = staff_ask.staff_offers(SimpleNamespace(role="teacher"), "[TEST] 말", TODAY, lambda start, end: EVENTS, SOURCES)
+    offers = staff_ask.staff_offers(SimpleNamespace(role="teacher"), "[TEST] 말", TODAY, lambda start, end: EVENTS, SOURCES, class_docs=("doc-1",))
     box = StaffToolbox(lambda kind, query: [], offers)
     gather("[TEST] 말", box, SimpleNamespace(json=reply), today=TODAY)
     assert len(sent) == 3 and len(box.actions) == 1 and not box.stuck
@@ -294,3 +295,11 @@ def test_parent_side_input_to_the_ai_is_unchanged():
         '"args": {}}], "found": [{"tool": "documents", "args": {"query": "눈썰매"}, "count": 1, "items": [{"title": "[TEST] 1월 안내", '
         '"head": "1월 21일 눈썰매 체험"}]}], "round": 2, "untrusted_data_fields": ["question", "found"]}')
     assert "ref" not in json.loads(sent[1])["found"][0]["items"][0]
+
+
+@pytest.mark.parametrize("role,scoped,allowed", [("teacher", False, False), ("teacher", True, True), ("director", False, True)])
+def test_move_offer_uses_calendar_permission(monkeypatch, role, scoped, allowed):
+    answer, cards, _ = ask(monkeypatch, LIST, [move(["e1"], "2026-12-17")], role=role, class_docs=("doc-1",) if scoped else ())
+    assert bool(cards) is allowed
+    if not allowed:
+        assert answer == "원 전체 일정은 원장님이 고쳐요."

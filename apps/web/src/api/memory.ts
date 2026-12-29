@@ -22,7 +22,16 @@ export const statusOf = (m: Memory) => (typeof m.structured?.status === "string"
 /** 반려 이유 코드 → 담임이 읽는 말 (문서 4.1) */
 export const REASON_LABEL: Record<string, string> = { wrong_fact: "사실이 달라요", tone: "말투가 맞지 않아요", missing_info: "정보가 부족해요", privacy: "개인정보 요청", policy: "원 운영 범위 밖", slot_unavailable: "상담 가능한 시간이 아니에요", room_unavailable: "상담실을 쓸 수 없어요", other: "그 밖의 이유" };
 
-export const useMemories = () => useQuery({ queryKey: ["memories"], queryFn: () => api<{ items: Memory[]; total: number }>("/api/v1/memories?size=100").then((r) => r.items) });
+/** 서버는 한 번에 100개까지 준다. total까지 이어 받아 빠지는 기억이 없게 한다 */
+async function allMemories(): Promise<Memory[]> {
+  const items: Memory[] = [];
+  for (let page = 1; ; page++) {
+    const r = await api<{ items: Memory[]; total: number }>(`/api/v1/memories?size=100${page > 1 ? `&page=${page}` : ""}`);
+    items.push(...r.items);
+    if (!r.items.length || !(items.length < r.total)) return items;
+  }
+}
+export const useMemories = () => useQuery({ queryKey: ["memories"], queryFn: allMemories });
 
 export function useDeleteMemory() {
   const qc = useQueryClient();
