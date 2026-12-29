@@ -185,7 +185,8 @@ def consultation_items(initial, body, today, latest, proposals, *, messages=(), 
             fields = dict(grouped[previous], consultation_spans=spans)
             current = preferences.pop(previous) | current
             before, earlier = wanted.pop(previous)
-            text = None if before is None or text is None else " ".join(filter(None, (before, text)))
+            # 두 글이 다 때를 말하면 구절만 잇지 않는다. '아니다'처럼 앞의 때를 고친 말이 빠진다.
+            text = None if before is None or text is None or before and text else before or text
             part = f"{earlier} {part}"
             item = previous
         grouped[item], preferences[item], wanted[item] = fields, current, (text, part)

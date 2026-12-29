@@ -135,6 +135,20 @@ def test_context_time_is_not_a_consultation_preference(p):
     assert "slot_quote" in supervisor.json.call_args.args[0]
 
 
+@pytest.mark.parametrize("first,second,quotes,wanted", [
+    ("화요일 3시에 상담 되나요?", "아니다 수요일로 할게요", ("화요일 3시", "수요일"), "화요일 3시에 상담 되나요? 아니다 수요일로 할게요"),
+    ("면담 부탁드려요", "화요일 2시요", (None, "화요일 2시"), "화요일 2시"),
+    ("다음 주쯤 상담하고 싶어요", "네 감사합니다", ("다음 주쯤", None), "다음 주쯤"),
+])
+def test_a_time_changed_in_the_next_message_is_read_with_the_words_that_changed_it(p, first, second, quotes, wanted):
+    supervisor = Mock()
+    supervisor.json.return_value = dict(items=[
+        dict(work_type="consultation", quote=first, slot_quote=quotes[0]),
+        dict(work_type="consultation", quote=second, slot_quote=quotes[1], continues=True)])
+    run(p, "consultation", talk(first, second), supervisor=supervisor)
+    assert [c.args[4] for c in p.schedule.read_wish.call_args_list] == [wanted]
+
+
 @pytest.mark.parametrize("bad", ["없는 인용", " ", ["내일"], True])
 def test_invalid_time_quote_does_not_hide_a_separate_request(p, bad):
     supervisor = Mock()
