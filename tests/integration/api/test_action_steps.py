@@ -31,8 +31,8 @@ def step_backend(calendar_backend, monkeypatch):  # noqa: F811
     return calendar_backend
 
 
-def new(client, who, mode, title="[TEST] 소방 훈련", date="2026-12-04", **more):
-    body = {"document_id": more.pop("document_id", None) or add(mode, "내용"), "title": title, "date": date,
+def new(client, who, mode, title="[TEST] 소방 훈련", date="2026-12-04", targets=(seed.CLASS_STAR,), **more):
+    body = {"document_id": more.pop("document_id", None) or add(mode, "내용", targets=targets), "title": title, "date": date,
             "end_date": None, "closed": False} | more
     response = client.post(EVENTS, headers=who, json=body)
     assert response.status_code == 201, response.text
@@ -64,7 +64,7 @@ def test_changing_only_the_end_keeps_the_event(client, teacher, step_backend):
     assert shown(client, teacher) == [("[TEST] 소방 훈련", "2026-12-04", "2026-12-05", False)]
 
 
-def test_changed_meanwhile_stops_with_the_current_value(client, teacher, step_backend):
+def test_changed_meanwhile_stops_with_the_current_value(client, teacher, director, step_backend):
     event, body = new(client, teacher, step_backend)
     step = moved(event, body, date="2026-12-17")
     client.post(EVENTS, headers=teacher, json=body | {"end_date": "2026-12-06"})  # 다른 사람이 먼저 끝날을 고쳤어요
@@ -73,7 +73,7 @@ def test_changed_meanwhile_stops_with_the_current_value(client, teacher, step_ba
     assert response.json()["error"]["details"]["current"] == {
         "title": "[TEST] 소방 훈련", "date": "2026-12-04", "end_date": "2026-12-06", "closed": False}
     assert shown(client, teacher) == [("[TEST] 소방 훈련", "2026-12-04", "2026-12-06", False)]
-    client.delete(f"{EVENTS}/{event['event_id']}", headers=teacher)
+    client.delete(f"{EVENTS}/{event['event_id']}", headers=director)  # 내리기는 원장님만 해요
     gone = client.post(EVENTS, headers=teacher, json=step)
     err(gone, 409, "EVENT_CHANGED")
     assert gone.json()["error"]["details"]["current"] is None and shown(client, teacher) == []
@@ -94,13 +94,13 @@ def test_move_cannot_touch_another_document_or_a_closed_day(client, teacher, dir
     response = client.post(EVENTS, headers=teacher, json=moved(other, body, date="2026-12-20"))
     err(response, 409, "EVENT_CHANGED")
     assert response.json()["error"]["details"]["current"] is None  # 볼 수 없는 자료의 일정 값은 알려 주지 않아요
-    closed, closed_body = new(client, director, step_backend, title="[TEST] 휴원", closed=True)
+    closed, closed_body = new(client, director, step_backend, title="[TEST] 휴원", targets=(), closed=True)
     err(client.post(EVENTS, headers=teacher, json=moved(closed, closed_body, date="2026-12-21", closed=False)), 403, "FORBIDDEN_ROLE")
     assert len(shown(client, director)) == 3
 
 
 def test_add_and_close_twice_leave_one_event(client, director, step_backend):
-    event, body = new(client, director, step_backend, title="[TEST] 휴원")
+    event, body = new(client, director, step_backend, title="[TEST] 휴원", targets=())
     assert client.post(EVENTS, headers=director, json=body).json() == event
     step = moved(event, body, closed=True)
     assert [client.post(EVENTS, headers=director, json=step).status_code for _ in range(2)] == [201, 201]
@@ -108,7 +108,7 @@ def test_add_and_close_twice_leave_one_event(client, director, step_backend):
 
 
 def test_remove_checks_the_value_the_card_showed(client, director, step_backend):
-    event, body = new(client, director, step_backend, title="[TEST] 휴원", closed=True)
+    event, body = new(client, director, step_backend, title="[TEST] 휴원", targets=(), closed=True)
     url = f"{EVENTS}/{event['event_id']}"
     err(client.delete(url, headers=director, params={"if_date": "2026-12-05", "if_closed": True}), 409, "EVENT_CHANGED")
     same = {"if_date": "2026-12-04", "if_closed": True}

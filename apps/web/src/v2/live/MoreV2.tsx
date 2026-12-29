@@ -159,7 +159,7 @@ export function CalendarV2() {
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<CalItem | null>(null);
   const docs = useDocuments();
-  /* 원 전체 일정은 원장님이, 우리 반 자료의 일정은 선생님도 날짜를 고친다. 서버는 쉬는 날만 막아서 화면에서 가린다 */
+  /* 원 전체 일정은 원장님이, 우리 반 자료의 일정은 선생님도 날짜를 고친다. 서버와 화면이 같은 권한으로 막는다 */
   const canEdit = (e: CalItem) => !!e.event_id && (canClose || (!e.closed && !!docs.data?.find((d) => d.id === e.document_id)?.classroom_ids?.length));
   const comparisons = new Map(items.filter((event) => event.conflict)
     .map((event) => [event.conflict_group_id ?? event.candidate_id ?? `${event.document_id}:${event.location}`, event]));
