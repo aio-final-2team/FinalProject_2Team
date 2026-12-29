@@ -160,9 +160,17 @@ def test_child_harm_line_raises_model_risk(level):
 
 def test_ai_risk_reason_wins_over_child_harm():
     got = validate_proposal("complaint", "[TEST] 아이가 친구에게 맞고 왔어요", {
-        "topic_key": "peer_conflict", "risk_level": "normal", "risk_reason": "[TEST] AI가 준 까닭",
+        "topic_key": "peer_conflict", "risk_level": "urgent", "risk_category": "staff_attack",
+        "risk_reason": "[TEST] AI가 준 까닭",
     })
     assert got["risk_reason"] == "[TEST] AI가 준 까닭"
+
+
+def test_code_escalated_child_harm_uses_child_harm_reason():
+    got = validate_proposal("complaint", "[TEST] 아이가 친구에게 맞고 왔어요", {
+        "topic_key": "peer_conflict", "risk_level": "uncertain", "risk_reason": "[TEST] 판단이 필요해요",
+    })
+    assert got["risk_reason"] == "아이가 다쳤거나 아프다는 내용이 있어요."
 
 
 def test_risk_category_default_reason_is_used_without_ai_or_child_harm():
