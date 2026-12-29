@@ -365,7 +365,10 @@ function Draft({ kind: first, body: firstBody, date, fill, question, keep, onCar
           {/* 서버가 글을 읽어 같은 부탁인 형제에게도 따로 만든다. 카드에 한 아이만 보여 다른 아이가 빠진 줄 알지 않게 알린다 */}
           {together.length > 0 && <p className="small" style={{ margin: "4px 0 0" }}>{together.join(", ")}도 같은 부탁이면 따로 만들어 함께 보내요</p>}
         </dd>
-        {when && <><dt>날짜</dt><dd>{dayName(when)}</dd></>}
+        {when ? <><dt>날짜</dt><dd>{dayName(when)}</dd></>
+          /* 글에서 할 날을 하나로 못 읽은 투약·귀가는 서버가 보낸 날 일로 받는다. 보내기 전에 보호자가 알고 고칠 수 있게 알린다 */
+          : CARE[kind] && <><dt>날짜</dt><dd>{edited ? "고친 글에서 다시 읽어요" : dayName(kstDate(0))}
+            <p className="small" style={{ margin: "4px 0 0" }}>글에 다른 날이 없으면 오늘 일로 전해요. 다른 날이면 보낼 말에 “1월 4일”처럼 날짜를 적어 주세요.</p></dd></>}
         <dt>종류</dt>
         <dd>
           {kind === "reply" ? "알림장 답장" : pickKind ? (
