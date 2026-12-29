@@ -3,14 +3,16 @@
 from datetime import datetime
 
 from agents.graphs import answer as graph
+from agents import care_notes
 from agents.ask import About, Door
 from agents.guardrails.sensitive import mask_nested, mask_sensitive
 from agents.llm import ModelError
 from app.core.errors import ApiError
+from app.core.memory_rules import mask_child_names, masked_parent
 from app.core.schedule import KST
 from app.modules.consultations.schedule_offers import ScheduleOffers
 from app.modules.daily_records.offers import RecordOffers
-from app.modules.documents.tools import STAFF_TASKS, StaffToolbox
+from app.modules.documents.tools import RECORD_TASKS, STAFF_TASKS, StaffToolbox
 
 
 class MaskedModel:
@@ -115,15 +117,43 @@ def allergy_answer(rows, named=None):
     return "\n".join(lines)
 
 
-def record_answer(tasks, requests, allergies, named):
+NO_NOTE = "보호자가 적어 준 챙길 것 가운데엔 없어요. 적지 않았을 수도 있으니 보호자께 한 번 더 확인해 주세요."
+NOTES_FAILED = "보호자가 적어 준 챙길 것을 지금 찾지 못했어요. 잠시 뒤 다시 물어봐 주세요."
+
+
+def notes_answer(question, rows, names=(), named=None):
+    """AI에는 이름을 가린 글과 번호만 보내요. 고른 번호에 아이 이름과 보호자가 적은 글을 붙이는 일은 코드가 해요."""
+    mine, other = (named or {}).get("mine"), (named or {}).get("other")
+    if other and not mine:
+        return OTHER_ALLERGY_NOTE
+    rows = [row for row in rows if not mine or row["child_name"] in mine]
+    asked = [row for row in rows if row["agreed"]]
+    try:
+        picked = care_notes.pick(mask_sensitive(mask_child_names(question, names)), [masked_parent(row["content"], names) for row in asked],
+                                 one_child=bool(mine)) if asked else []
+    except ModelError:
+        return NOTES_FAILED
+    lines = ["보호자가 적어 준 챙길 것에서 찾았어요."] if picked else [NO_NOTE]
+    lines.extend(f"· {asked[at]['child_name']} · “{asked[at]['content']}”" + (" (보호자 확인 전)" if asked[at]["pending"] else "")
+                 for at in picked)
+    if len(asked) < len(rows):
+        lines.append(f"보호자 동의를 다시 받아야 하는 글 {len(rows) - len(asked)}건은 찾아보지 못했어요. 아이 화면에서 확인해 주세요.")
+    if other:
+        lines.append(OTHER_ALLERGY_NOTE)
+    return "\n".join(lines)
+
+
+def record_answer(tasks, requests, allergies, named, notes=""):
     answers = []
     if "care" in tasks:
         answers.append(care_answer(requests, named))
     if "allergy" in tasks:
         answers.append(allergy_answer(allergies(), named))
+    if "child_notes" in tasks:
+        answers.append(notes)
     if "attendance" in tasks:
         answers.append("앱에 출석 기록이 없어서 오늘 몇 명이 오는지는 알 수 없어요.")
-    return "\n\n".join(answers)
+    return "\n\n".join(dict.fromkeys(answers))
 
 
 # 원장 화면에는 반 화면으로 이어지는 받은함·알림장·상담 버튼이 없어서 그 카드를 고르지 않아요.
@@ -156,8 +186,8 @@ def offered(toolbox, record_text="", selected=()):
             "actions": actions[:MAX_ACTIONS]}
 
 
-def respond(question, search, sources, writer=None, checker=None, names=(), care=lambda: [], allergies=lambda: None, named=None,
-            offers=(), role="teacher"):
+def respond(question, search, sources, writer=None, checker=None, names=(), care=lambda: [], allergies=lambda: None, notes=lambda: [],
+            named=None, offers=(), role="teacher"):
     def safe_search(kind, query):
         return [mask_nested(chunk) for chunk in search(kind, query)]
 
@@ -175,21 +205,27 @@ def respond(question, search, sources, writer=None, checker=None, names=(), care
     except Exception as error:
         raise ApiError(503, "UPSTREAM_UNAVAILABLE") from error
     records = toolbox.records
+    if toolbox.idle and not toolbox.stuck and draft.get("no_evidence") and "child_notes" in toolbox.cards:
+        # 적힌 것이 있을지 모르는 아이 이야기는 AI가 아무 데도 찾지 않고 끝내기도 해요. 없다고 하기 전에 챙길 것은 찾아봐요.
+        records = ["child_notes"]
     requests = care() if "care" in records else []
-    response = _response(draft, toolbox, records, requests, allergies, named, sources, writer, checker)
+    # 알레르기 메모는 위의 알레르기 답이 빠짐없이 보여 줘서, 둘 다 물었으면 여기서 되풀이하지 않아요.
+    found = notes_answer(question, [row for row in notes() if "allergy" not in records or row["category"] != "알레르기"],
+                         names, named) if "child_notes" in records else ""
+    response = _response(draft, toolbox, records, requests, allergies, named, sources, writer, checker, found)
     if "care" in records and not (named and named.get("other") and not named.get("mine")):
         response["show_care_link"] = True
     return response
 
 
-def _response(draft, toolbox, records, requests, allergies, named, sources, writer, checker):
+def _response(draft, toolbox, records, requests, allergies, named, sources, writer, checker, notes=""):
     tasks = draft.get("tasks", ())
     if toolbox.actions or toolbox.asks or toolbox.stuck:
-        return offered(toolbox, record_answer(records, requests, allergies, named) if records else "",
+        return offered(toolbox, record_answer(records, requests, allergies, named, notes) if records else "",
                        [task for task in TASK_LABELS if task in toolbox.opened])
-    selected_cards = [task for task in tasks if task not in {"care", "allergy", "attendance"}]
+    selected_cards = [task for task in tasks if task not in RECORD_TASKS]
     if records and "care" in records and selected_cards:
-        front = record_answer([task for task in records if task != "care"], requests, allergies, named)
+        front = record_answer([task for task in records if task != "care"], requests, allergies, named, notes)
         if named and named.get("other") and not named.get("mine"):
             care_count = OTHER_CARE_NOTE
         else:
@@ -203,7 +239,7 @@ def _response(draft, toolbox, records, requests, allergies, named, sources, writ
         answer = f"{front}\n\n{tail}" if front else tail
         text = "\n\n".join(part for part in (front, care_count) if part)
         return {**task_fields(selected_cards, text), "answer": answer, "evidence": [], "conflict": False}
-    record_text = record_answer(records, requests, allergies, named) if records else ""
+    record_text = record_answer(records, requests, allergies, named, notes) if records else ""
     if tasks:
         answer = record_text or task_answer(tasks)
         if selected_cards and record_text:
@@ -220,7 +256,10 @@ def _response(draft, toolbox, records, requests, allergies, named, sources, writ
     if not missing and draft.get("rest"):
         # 일부만 찾았으면 나머지는 못 찾았다고 꼭 알려요. AI가 빠뜨리지 않게 이 글은 코드가 붙여요.
         gaps = ", ".join(f"‘{item}’" for item in draft["unanswered"])
-        answer += f"\n나머지는 자료에서 찾지 못했어요{gaps and f'({gaps})'}. 원에 한 번 더 확인해 주세요."
+        gaps = gaps and f"({gaps})"
+        # 기록에서 찾은 답이 바로 아래 붙을 때는, 못 찾았다는 말과 어긋나 보이지 않게 말해요.
+        answer += (f"\n나머지는 자료에 없어서{gaps} 기록에서 찾은 것을 아래에 적었어요. 빠진 것이 있으면 원에 한 번 더 확인해 주세요."
+                   if record_text else f"\n나머지는 자료에서 찾지 못했어요{gaps}. 원에 한 번 더 확인해 주세요.")
     if missing or not draft["check_result"]["passed"]:
         if writer.failed or checker.failed:
             if record_text:

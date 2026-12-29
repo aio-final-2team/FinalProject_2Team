@@ -54,6 +54,28 @@ def test_allergy_answer_for_other_class_child_does_not_imply_no_allergy():
     assert staff_ask.allergy_answer([], {"mine": [], "other": True}) == staff_ask.OTHER_ALLERGY_NOTE
 
 
+def test_care_notes_follow_the_document_answer_and_skip_allergy_already_listed(monkeypatch):
+    rows = [{"child_name": "하늘", "content": "땅콩 알레르기", "category": "알레르기", "pending": False, "agreed": True},
+            {"child_name": "새봄", "content": "땅콩을 무서워해요", "category": None, "pending": False, "agreed": True}]
+    seen = []
+    monkeypatch.setattr(staff_ask.care_notes, "pick", lambda question, notes, **_: seen.append(notes) or list(range(len(notes))))
+
+    def answer(*_args, **kwargs):
+        for task in ("allergy", "child_notes"):
+            kwargs["gather_tools"].call("open_task", {"task": task})
+        kwargs["gather_tools"].call("documents", {"doc_type": "notice", "query": "준비물"})
+        return {"evidence": [{"chunk_id": 1}], "conflict": False, "check_result": {"passed": True}, "no_evidence": False,
+                "text": "앞치마 준비예요.", "rest": True, "unanswered": []}
+
+    monkeypatch.setattr(staff_ask.graph, "draft_answer", answer)
+    result = staff_ask.respond("질문", lambda *_: [], {1: {"title": "안내"}}, notes=lambda: rows,
+                               allergies=lambda: [{"child_name": "하늘", "notes": ["땅콩 알레르기"]}])
+    assert result["answer"].startswith("앞치마 준비예요.") and result["answer"].count("땅콩 알레르기") == 1
+    assert result["answer"].endswith("보호자가 적어 준 챙길 것에서 찾았어요.\n· 새봄 · “땅콩을 무서워해요”")
+    assert seen == [["땅콩을 무서워해요"]]
+    assert "기록에서 찾은 것을 아래에 적었어요" in result["answer"] and "찾지 못했어요" not in result["answer"]
+
+
 def test_records_are_appended_after_documents_and_after_missing_or_conflict(monkeypatch):
     draft = {"tasks": ["allergy"], "evidence": [{"chunk_id": 1}], "conflict": False,
              "check_result": {"passed": True}, "no_evidence": False, "text": "앞치마 준비예요.", "rest": False}

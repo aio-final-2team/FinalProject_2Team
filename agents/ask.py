@@ -53,6 +53,7 @@ SITES = {
     "기억 안전 확인": Site("MEMORY", "memory"),
     "돌봄 메모 분류": Site("MEMORY", "memory", retry=False),
     "거절 규칙": Site("MEMORY", "memory"),
+    "챙길 것 고르기": Site("GATHER", "care_notes"),
     "놓친 얘기": Site("DOCUMENT", "missed_summary", retry=False),
     "품질 채점": Site("QUALITY", "answer_score", retry=False),
     "오늘 마무리": Site("SUPERVISOR", "day_close"),

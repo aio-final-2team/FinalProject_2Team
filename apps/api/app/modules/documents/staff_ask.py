@@ -12,7 +12,7 @@ from app.core.schedule import KST
 from app.core.staff_ask import respond, staff_offers
 from app.modules.documents import calendar
 from app.modules.documents.answer import other_child_names
-from app.modules.memories.memories import load_allergy_notes
+from app.modules.memories.memories import care_notes_to_ask, load_allergy_notes
 from app.modules.documents.ask_audit import staff_question
 from app.modules.documents.documents import list_documents
 from app.modules.documents.search import search_documents
@@ -28,7 +28,7 @@ def ask(user, question, writer=None, checker=None):
             WHERE ch.org_id=:org AND ch.document_id=ANY(CAST(:ids AS uuid[]))
         """), {"org": user.org_id, "ids": list(docs)}).mappings().all()
         names = other_child_names(connection, dict(org_id=user.org_id, child_id=None))  # 한 아이의 요청이 아니라 명부 전체를 가려요
-        named, kids = None, []
+        named, kids, mine = None, [], []
         if user.role == "teacher":
             roster = connection.execute(text("""
                 SELECT id,display_name,classroom_id,withdrawn_at FROM children WHERE org_id=:org ORDER BY id
@@ -61,13 +61,17 @@ def ask(user, question, writer=None, checker=None):
                      "notes": load_allergy_notes(connection, user.org_id, row["id"], user.id)} for row in children]
         return [row for row in rows if row["notes"]]
 
+    def notes():
+        with transaction() as connection:
+            return care_notes_to_ask(connection, user.org_id, [row["id"] for row in mine])
+
     offers = staff_offers(user, question, datetime.now(KST).date(), lambda start, end: calendar.listing(user, start, end)["items"],
                           sources, [d["id"] for d in docs.values() if d["classroom_ids"]], kids, bool(named and named["other"]))
     result = None
     try:
         with ai_run("request", "gather", org_id=user.org_id, target_type="staff_ask"):
             result = respond(question, search, sources, writer, checker, names, care=lambda: open_care(user),
-                             allergies=allergies, named=named, offers=offers, role=user.role)
+                             allergies=allergies, notes=notes, named=named, offers=offers, role=user.role)
         return result
     finally:
         staff_question(user, question, result)

@@ -1,0 +1,370 @@
+[
+  {
+    "child_id": "00000000-0000-4000-8000-000000000501",
+    "owner_id": "00000000-0000-4000-8000-000000000401",
+    "content": "견과류 알레르기가 있어요.",
+    "confirm_status": "confirmed",
+    "legacy_content": "견과류 알레르기가 있어요.",
+    "category": "알레르기",
+    "items": [
+      "견과류"
+    ]
+  },
+  {
+    "child_id": "00000000-0000-4000-8000-000000000501",
+    "owner_id": "00000000-0000-4000-8000-000000000401",
+    "content": "만들던 것이 무너지면 다시 해 볼지 잠깐 기다려 주세요.",
+    "confirm_status": "confirmed",
+    "legacy_content": "낮잠 전에 책 한 권을 읽어 주세요.",
+    "category_checked": true
+  },
+  {
+    "child_id": "00000000-0000-4000-8000-000000000501",
+    "owner_id": "00000000-0000-4000-8000-000000000401",
+    "content": "친구와 같이 만들고 싶을 때 먼저 물어볼 시간을 주세요.",
+    "confirm_status": "pending",
+    "legacy_content": "등원 때 오 분 안아 주세요.",
+    "category_checked": true
+  },
+  {
+    "child_id": "00000000-0000-4000-8000-000000000503",
+    "owner_id": "00000000-0000-4000-8000-000000000402",
+    "content": "견과류 알레르기가 있어요.",
+    "confirm_status": "confirmed",
+    "legacy_content": "견과류 알레르기가 있어요.",
+    "category": "알레르기",
+    "items": [
+      "견과류"
+    ]
+  },
+  {
+    "child_id": "00000000-0000-4000-8000-000000000503",
+    "owner_id": "00000000-0000-4000-8000-000000000402",
+    "content": "책을 보며 이야기할 때 답을 재촉하지 말고 끝까지 들어 주세요.",
+    "confirm_status": "confirmed",
+    "legacy_content": "낮잠 전에 책 한 권을 읽어 주세요.",
+    "category_checked": true
+  },
+  {
+    "child_id": "00000000-0000-4000-8000-000000000503",
+    "owner_id": "00000000-0000-4000-8000-000000000402",
+    "content": "여럿 앞에서 말하기보다 옆 친구에게 먼저 보여 주는 게 편해요.",
+    "confirm_status": "pending",
+    "legacy_content": "등원 때 오 분 안아 주세요.",
+    "category_checked": true
+  },
+  {
+    "child_id": "00000000-0000-4000-8000-000000005401",
+    "owner_id": "00000000-0000-4000-8000-000000004401",
+    "content": "감기로 며칠 쉬고 나면 아침에 잠깐 곁에 있어 주세요.",
+    "confirm_status": "confirmed",
+    "legacy_content": "견과류 알레르기가 있어요.",
+    "category_checked": true
+  },
+  {
+    "child_id": "00000000-0000-4000-8000-000000005401",
+    "owner_id": "00000000-0000-4000-8000-000000004401",
+    "content": "등원해서 들어갈 자리를 고를 때 블록 쪽을 한번 보여 주세요.",
+    "confirm_status": "confirmed",
+    "legacy_content": "낮잠 전에 책 한 권을 읽어 주세요.",
+    "category_checked": true
+  },
+  {
+    "child_id": "00000000-0000-4000-8000-000000005401",
+    "owner_id": "00000000-0000-4000-8000-000000004401",
+    "content": "헤어질 때 인사할 시간을 조금 주세요. 들어간 뒤 모습도 알고 싶어요.",
+    "confirm_status": "pending",
+    "legacy_content": "등원 때 오 분 안아 주세요.",
+    "category_checked": true
+  },
+  {
+    "child_id": "00000000-0000-4000-8000-000000005402",
+    "owner_id": "00000000-0000-4000-8000-000000004402",
+    "content": "바깥놀이 뒤 무릎을 한번 살펴 주세요. 달리다 넘어지는 날이 있어요.",
+    "confirm_status": "confirmed",
+    "legacy_content": "견과류 알레르기가 있어요.",
+    "category_checked": true
+  },
+  {
+    "child_id": "00000000-0000-4000-8000-000000005402",
+    "owner_id": "00000000-0000-4000-8000-000000004402",
+    "content": "모퉁이에선 멈춰 보고 가도록 짧게 알려 주세요.",
+    "confirm_status": "confirmed",
+    "legacy_content": "낮잠 전에 책 한 권을 읽어 주세요.",
+    "category_checked": true
+  },
+  {
+    "child_id": "00000000-0000-4000-8000-000000005404",
+    "owner_id": "00000000-0000-4000-8000-000000004404",
+    "content": "친구 말이 끝나기 전에 말할 때 지금 누구 차례인지 알려 주세요.",
+    "confirm_status": "confirmed",
+    "legacy_content": "견과류 알레르기가 있어요.",
+    "category_checked": true
+  },
+  {
+    "child_id": "00000000-0000-4000-8000-000000005404",
+    "owner_id": "00000000-0000-4000-8000-000000004404",
+    "content": "도구를 오래 잡고 있으면 다음 친구가 있다는 걸 한번 짚어 주세요.",
+    "confirm_status": "confirmed",
+    "legacy_content": "낮잠 전에 책 한 권을 읽어 주세요.",
+    "category_checked": true
+  },
+  {
+    "child_id": "00000000-0000-4000-8000-000000005405",
+    "owner_id": "00000000-0000-4000-8000-000000004405",
+    "content": "버스 이야기를 한참 하면 친구가 할 말도 들을 틈을 주세요.",
+    "confirm_status": "confirmed",
+    "legacy_content": "견과류 알레르기가 있어요.",
+    "category_checked": true
+  },
+  {
+    "child_id": "00000000-0000-4000-8000-000000005405",
+    "owner_id": "00000000-0000-4000-8000-000000004405",
+    "content": "길 만드는 놀이에 친구가 오면 같이 쓸 자리를 물어봐 주세요.",
+    "confirm_status": "confirmed",
+    "legacy_content": "낮잠 전에 책 한 권을 읽어 주세요.",
+    "category_checked": true
+  },
+  {
+    "child_id": "00000000-0000-4000-8000-000000005406",
+    "owner_id": "00000000-0000-4000-8000-000000004406",
+    "content": "앞에서 노래하기가 망설여지면 친구 옆에서 먼저 불러도 괜찮다고 해 주세요.",
+    "confirm_status": "confirmed",
+    "legacy_content": "견과류 알레르기가 있어요.",
+    "category_checked": true
+  },
+  {
+    "child_id": "00000000-0000-4000-8000-000000005406",
+    "owner_id": "00000000-0000-4000-8000-000000004406",
+    "content": "노래를 들려주고 싶어 할 때 한 가락 끝날 때까지 들어 주세요.",
+    "confirm_status": "confirmed",
+    "legacy_content": "낮잠 전에 책 한 권을 읽어 주세요.",
+    "category_checked": true
+  },
+  {
+    "child_id": "00000000-0000-4000-8000-000000005407",
+    "owner_id": "00000000-0000-4000-8000-000000004407",
+    "content": "콧물이나 기침이 있는 날은 조용히 쉴 자리를 먼저 골라 주세요.",
+    "confirm_status": "confirmed",
+    "legacy_content": "견과류 알레르기가 있어요.",
+    "category_checked": true
+  },
+  {
+    "child_id": "00000000-0000-4000-8000-000000005407",
+    "owner_id": "00000000-0000-4000-8000-000000004407",
+    "content": "아프다고 하면 인형 놀이를 쉬면서 해도 괜찮다고 알려 주세요.",
+    "confirm_status": "confirmed",
+    "legacy_content": "낮잠 전에 책 한 권을 읽어 주세요.",
+    "category_checked": true
+  },
+  {
+    "child_id": "00000000-0000-4000-8000-000000005408",
+    "owner_id": "00000000-0000-4000-8000-000000004408",
+    "content": "물감이 옷에 묻는 게 싫대요. 시작 전에 앞치마를 찾을 시간을 주세요.",
+    "confirm_status": "confirmed",
+    "legacy_content": "견과류 알레르기가 있어요.",
+    "category_checked": true
+  },
+  {
+    "child_id": "00000000-0000-4000-8000-000000005408",
+    "owner_id": "00000000-0000-4000-8000-000000004408",
+    "content": "앞치마 뒤 끈은 혼자 어려워하니 부탁할 때 묶어 주세요.",
+    "confirm_status": "confirmed",
+    "legacy_content": "낮잠 전에 책 한 권을 읽어 주세요.",
+    "category_checked": true
+  },
+  {
+    "child_id": "00000000-0000-4000-8000-000000005409",
+    "owner_id": "00000000-0000-4000-8000-000000004409",
+    "content": "나물은 작은 한 입만 권해 주세요. 먹지 않겠다고 하면 더 권하지 말아 주세요.",
+    "confirm_status": "confirmed",
+    "legacy_content": "견과류 알레르기가 있어요.",
+    "category_checked": true
+  },
+  {
+    "child_id": "00000000-0000-4000-8000-000000005409",
+    "owner_id": "00000000-0000-4000-8000-000000004409",
+    "content": "김치를 한 번 먹었다고 다음 날도 먹을 수 있는 건 아니더라고요. 양은 조금만 주세요.",
+    "confirm_status": "confirmed",
+    "legacy_content": "낮잠 전에 책 한 권을 읽어 주세요.",
+    "category_checked": true
+  },
+  {
+    "child_id": "00000000-0000-4000-8000-000000005410",
+    "owner_id": "00000000-0000-4000-8000-000000004410",
+    "content": "높은 곳은 아직 무서워해요. 낮은 것부터 고를 수 있게 해 주세요.",
+    "confirm_status": "confirmed",
+    "legacy_content": "견과류 알레르기가 있어요.",
+    "category_checked": true
+  },
+  {
+    "child_id": "00000000-0000-4000-8000-000000005410",
+    "owner_id": "00000000-0000-4000-8000-000000004410",
+    "content": "계단에서 손잡아 달라고 하면 잠깐 잡고 같이 올라가 주세요.",
+    "confirm_status": "confirmed",
+    "legacy_content": "낮잠 전에 책 한 권을 읽어 주세요.",
+    "category_checked": true
+  },
+  {
+    "child_id": "00000000-0000-4000-8000-000000005411",
+    "owner_id": "00000000-0000-4000-8000-000000004411",
+    "content": "달걀 알레르기가 있어요. 달걀이 들어간 반찬과 간식은 먼저 확인해 주세요.",
+    "confirm_status": "confirmed",
+    "legacy_content": "견과류 알레르기가 있어요.",
+    "category": "알레르기",
+    "items": [
+      "달걀"
+    ]
+  },
+  {
+    "child_id": "00000000-0000-4000-8000-000000005411",
+    "owner_id": "00000000-0000-4000-8000-000000004411",
+    "content": "수를 세다가 다음 수를 물으면 그 수부터 같이 이어 주세요.",
+    "confirm_status": "confirmed",
+    "legacy_content": "낮잠 전에 책 한 권을 읽어 주세요.",
+    "category_checked": true
+  },
+  {
+    "child_id": "00000000-0000-4000-8000-000000005412",
+    "owner_id": "00000000-0000-4000-8000-000000004412",
+    "content": "놀이 역할을 정할 때 친구가 하고 싶은 것도 물어보도록 도와주세요.",
+    "confirm_status": "confirmed",
+    "category_checked": true
+  },
+  {
+    "child_id": "00000000-0000-4000-8000-000000005413",
+    "owner_id": "00000000-0000-4000-8000-000000004413",
+    "content": "이름표를 읽고 싶어 하면 첫 글자 뒤도 볼 수 있게 기다려 주세요.",
+    "confirm_status": "confirmed",
+    "category_checked": true
+  },
+  {
+    "child_id": "00000000-0000-4000-8000-000000005414",
+    "owner_id": "00000000-0000-4000-8000-000000004414",
+    "content": "추위를 타요. 쉴 때 이불 밖으로 발이 나오지 않았는지 봐 주세요.",
+    "confirm_status": "confirmed",
+    "category_checked": true
+  },
+  {
+    "child_id": "00000000-0000-4000-8000-000000005414",
+    "owner_id": "00000000-0000-4000-8000-000000004414",
+    "content": "추우면 옷을 가리키기만 할 때가 있어요. 말로 부탁해도 된다고 알려 주세요.",
+    "confirm_status": "confirmed",
+    "category_checked": true
+  },
+  {
+    "child_id": "00000000-0000-4000-8000-000000005415",
+    "owner_id": "00000000-0000-4000-8000-000000004415",
+    "content": "정리할 때 작은 역할 하나를 맡겨 주면 어디부터 할지 찾기 쉬워해요.",
+    "confirm_status": "confirmed",
+    "category_checked": true
+  },
+  {
+    "child_id": "00000000-0000-4000-8000-000000005416",
+    "owner_id": "00000000-0000-4000-8000-000000004416",
+    "content": "밥 먹고 신발 신는 시간이 조금 오래 걸려요. 혼자 마칠 시간을 주세요.",
+    "confirm_status": "confirmed",
+    "category_checked": true
+  },
+  {
+    "child_id": "00000000-0000-4000-8000-000000005418",
+    "owner_id": "00000000-0000-4000-8000-000000004418",
+    "content": "우유를 마시면 배가 아파요. 우유 대신 두유로 바꿔 주세요.",
+    "confirm_status": "confirmed",
+    "category_checked": true
+  },
+  {
+    "child_id": "00000000-0000-4000-8000-000000005418",
+    "owner_id": "00000000-0000-4000-8000-000000004418",
+    "content": "낮잠이 짧아요. 잠들기 전 고른 책을 읽어 주면 조금 더 자요.",
+    "confirm_status": "confirmed",
+    "category_checked": true
+  },
+  {
+    "child_id": "00000000-0000-4000-8000-000000000502",
+    "owner_id": "00000000-0000-4000-8000-000000000402",
+    "content": "학교 이야기를 하다 걱정하는 말을 꺼내면 끝까지 들어 주세요.",
+    "confirm_status": "confirmed",
+    "category_checked": true
+  },
+  {
+    "child_id": "00000000-0000-4000-8000-000000005502",
+    "owner_id": "00000000-0000-4000-8000-000000004502",
+    "content": "그림 선을 지우다 종이가 얇아져요. 남은 선으로 다른 걸 그려 볼지 물어봐 주세요.",
+    "confirm_status": "confirmed",
+    "category_checked": true
+  },
+  {
+    "child_id": "00000000-0000-4000-8000-000000005503",
+    "owner_id": "00000000-0000-4000-8000-000000004503",
+    "content": "공놀이에서 지고 울면 잠깐 쉴 시간을 주세요.",
+    "confirm_status": "confirmed",
+    "category_checked": true
+  },
+  {
+    "child_id": "00000000-0000-4000-8000-000000005504",
+    "owner_id": "00000000-0000-4000-8000-000000004504",
+    "content": "동생을 도와주기 전에 자기가 하던 놀이를 계속해도 된다고 알려 주세요.",
+    "confirm_status": "confirmed",
+    "category_checked": true
+  },
+  {
+    "child_id": "00000000-0000-4000-8000-000000005506",
+    "owner_id": "00000000-0000-4000-8000-000000004506",
+    "content": "줄넘기가 안 된 날에도 몇 번 했는지보다 해 본 이야기를 먼저 들어 주세요.",
+    "confirm_status": "confirmed",
+    "category_checked": true
+  },
+  {
+    "child_id": "00000000-0000-4000-8000-000000005508",
+    "owner_id": "00000000-0000-4000-8000-000000004508",
+    "content": "줄넘기는 아직 어려워해요. 줄 없이 팔과 발을 맞춰 보고 싶대요.",
+    "confirm_status": "confirmed",
+    "category_checked": true
+  },
+  {
+    "child_id": "00000000-0000-4000-8000-000000005509",
+    "owner_id": "00000000-0000-4000-8000-000000004509",
+    "content": "귀가 전에 모자 안 이름과 장갑 두 짝이 맞는지 같이 봐 주세요.",
+    "confirm_status": "confirmed",
+    "category_checked": true
+  },
+  {
+    "child_id": "00000000-0000-4000-8000-000000005510",
+    "owner_id": "00000000-0000-4000-8000-000000004510",
+    "content": "여럿 앞에서는 말이 작아져요. 짝이나 작은 모둠에서 먼저 이야기할 시간을 주세요.",
+    "confirm_status": "confirmed",
+    "category_checked": true
+  },
+  {
+    "child_id": "00000000-0000-4000-8000-000000005514",
+    "owner_id": "00000000-0000-4000-8000-000000004514",
+    "content": "새우 알레르기가 있어요. 음식과 체험 재료에 새우가 있는지 확인해 주세요.",
+    "confirm_status": "confirmed",
+    "category": "알레르기",
+    "items": [
+      "새우"
+    ]
+  },
+  {
+    "child_id": "00000000-0000-4000-8000-000000005515",
+    "owner_id": "00000000-0000-4000-8000-000000004515",
+    "content": "가방 앞 그림표와 물통·겉옷 실물을 하나씩 짚어 챙겨 주세요.",
+    "confirm_status": "confirmed",
+    "category_checked": true
+  },
+  {
+    "child_id": "00000000-0000-4000-8000-000000005517",
+    "owner_id": "00000000-0000-4000-8000-000000004517",
+    "content": "동생이 태어난 뒤 아기 흉내를 내는 날이 있어요. 형 역할을 재촉하지 말아 주세요.",
+    "confirm_status": "confirmed",
+    "category_checked": true
+  },
+  {
+    "child_id": "00000000-0000-4000-8000-000000005519",
+    "owner_id": "00000000-0000-4000-8000-000000004519",
+    "content": "새로운 놀이를 시작하기 전에 어디서 멈출지 같이 짚어 주세요.",
+    "confirm_status": "confirmed",
+    "category_checked": true
+  }
+]
