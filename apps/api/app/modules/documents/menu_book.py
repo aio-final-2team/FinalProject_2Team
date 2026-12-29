@@ -159,6 +159,9 @@ def overview(conn, org, today=None):
         JOIN documents d ON (d.id,d.org_id)=(b.document_id,b.org_id)
         WHERE b.org_id=:org AND d.status='active' AND b.status='unread'
           AND coalesce(b.day,(b.evidence->>'until')::date,:today)>=:today
+          AND NOT (b.day IS NULL AND coalesce(b.evidence->'failures'='["date"]'::jsonb,false) AND EXISTS(
+              SELECT FROM agent_dispatch j WHERE j.org_id=b.org_id AND j.source_id=b.document_id::text
+                AND j.source_kind='event_read' AND j.status='done'))
     """), dict(org=org, today=today)).all())
     # 두 자료가 엇갈리면 나중에 올린 자료에서 고른다. 고르기 전에는 보호자에게 확인 중으로 보인다.
     tasks.update((rows[-1]["document_id"], rows[-1]["title"])

@@ -37,3 +37,17 @@ def test_confirm_changed_date_records_choice_on_event_read_and_deduplicates(db_c
         row, = conn.execute(text("SELECT c.choice,d.source_kind,c.facts FROM event_checks c JOIN agent_dispatch d ON d.id=c.dispatch_id"))
         assert row[:2] == ("new", "event_read")
         assert [f["value"] for f in row.facts] == ["2032-12-17", "2032-12-18"]
+
+
+@pytest.mark.parametrize("failures,status,kept", [(None,"done",True),(["date"],"open",True),(["date"],"failed",True),
+    (["date"],"done",False),(["date","meal"],"done",True),(["date","legend"],"done",True),(["other"],"done",True)])
+def test_only_date_only_marker_after_finished_event_read_is_hidden(db_client, seeded_db, failures, status, kept):
+    import json
+    from datetime import date
+    from app.modules.documents import menu_book, menu_check, menu_jobs
+    doc = upload(db_client, "- 숲놀이: 2032-12-23")
+    with seeded_db.begin() as conn:
+        conn.execute(text("DELETE FROM menu_book WHERE document_id=:doc"), dict(doc=doc))
+        menu_jobs.insert(conn, seed.ORG, doc, [menu_check.marker("unread", "[TEST] 같은 까닭", **({"failures":failures} if failures else {}))])
+        conn.execute(text("UPDATE agent_dispatch SET status=:status WHERE source_kind='event_read' AND source_id=:doc"), dict(doc=doc,status=status))
+        assert any(str(r["id"]) == doc for r in menu_book.overview(conn, seed.ORG, date(2032,12,7))["documents"]) is kept
