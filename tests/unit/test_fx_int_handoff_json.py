@@ -123,7 +123,7 @@ def test_call_site_messages_after_wrappers(monkeypatch, call_name):
         elif call_name == "refusal_write":
             refusal.compose("other_teacher")
         elif call_name == "refusal_check":
-            assert answer._review(refusal._Checker(), "other_teacher", draft, [], 1, []) == []
+            assert answer._review(refusal._Checker("other_teacher"), "other_teacher", draft, [], 1, []) == []
         elif call_name == "answer_gather":
             assert gather.gather(body, toolbox, masked, today=day) == []
         elif call_name == "note_gather":

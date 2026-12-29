@@ -101,7 +101,7 @@ def test_model_only_receives_scope_and_tone_outside_lock(seeded_db, monkeypatch,
     monkeypatch.setattr("agents.ask.OpenAIModel", lambda role, **kw: models[role])
     anyio.run(tasks)
     runner.run_request(rid)
-    assert calls == [{"out_of_scope_kind": "other_family", "formal": True}]
+    assert calls == [{"asked": entry.refusal.ASKED["other_family"], "fact": OUT_OF_SCOPE_MESSAGES["other_family"], "formal": True}]
     assert checker.json.called == (stage != "writer_error")
     message, = response(seeded_db, rid)
     assert message["body"] == (REPLY if stage == "success" else OUT_OF_SCOPE_MESSAGES["other_family"])
