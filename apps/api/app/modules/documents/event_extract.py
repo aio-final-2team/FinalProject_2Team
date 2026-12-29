@@ -1,7 +1,7 @@
 """자료에 적힌 일정을 원문·달력과 대조한다. 무엇이 행사고 쉬는 날인지는 스케줄 담당이 정한다."""
 
 import re
-from datetime import timedelta
+from datetime import date, timedelta
 from time import monotonic
 from uuid import uuid4
 
@@ -250,6 +250,36 @@ def _pairs(far, multiple, lines, model):
             {key for i, key in enumerate(multiple, len(far)) if i not in yes})
 
 
+def _weekly(rows, lines, start, months, model):
+    """요일만 적힌 되풀이 중 늘 하는 생활(수업·버스 시간표 등)은 달력에 싣지 않는다. 모르면 한 줄로 사람에게 묻는다."""
+    groups = {}
+    for row in rows:
+        if series := row["evidence"].get("series"):
+            groups.setdefault(series, []).append(row)
+    # 원이 그날들을 하나하나 적었으면 달력에 올린 날이다. 요일에서 우리가 펼친 날만 묻는다.
+    tokens = [m[0].strip() for line in lines.values() for m in TOKEN.finditer(line)]
+    groups = {series: days for series, days in groups.items()
+              if not all(any(_on(token, row["date"], start, months) for token in tokens) for row in days)}
+    if not groups:
+        return rows
+    firsts = [days[0] for days in groups.values()]
+    weekly = [dict(id=i, name=row["title"], **{key: row["evidence"][key] for key in ("weekdays", "first", "last")})
+              for i, row in enumerate(firsts)]
+    listed = [[str(row["date"]), row["title"]] for row in rows if "series" not in row["evidence"] and row["status"] == "pending"]
+    try:
+        special = event_book.special(weekly, listed=listed, lines=[[n, line] for n, line in lines.items()], model=model)
+    except (ModelError, TimeoutError):
+        special = {}
+    known = {series: special.get(i) for i, series in enumerate(groups)}
+    kept = [row for row in rows if known.get(row["evidence"].get("series"), True)]
+    for row in (row for row, answer in zip(firsts, known.values()) if answer is None):
+        at = row["evidence"]
+        kept.append(dict(row, date=date.fromisoformat(at["first"]), end_date=date.fromisoformat(at["last"]), status="unread",
+                         evidence={k: v for k, v in at.items() if k not in ("series", "weekdays", "first", "last")}
+                         | dict(reason="늘 하는 일인지, 이 기간에만 있는 일인지 확인해 주세요")))
+    return kept
+
+
 def _read(part, start, positions, months, rooms, model, until, stats, end):
     lines = dict(part)
     refs = {}
@@ -285,6 +315,10 @@ def _read(part, start, positions, months, rooms, model, until, stats, end):
                 raise
     if any(not where for where, *_ in wrong):  # 두 번 다 답을 통째로 못 받았다
         raise ValueError("일정 읽기 답의 꼴이 틀려요")
+    rows = _weekly(rows, lines, start, months, model)
+    left = {(row["key"], row["evidence"]["when"]) for row in rows}
+    far = [event for event in far if (event.id, event.when) in left]
+    multiple = {key: events for key, events in multiple.items() if any((key, event.when) in left for event in events)}
     if far or multiple:
         stats["paired"] += len(far) + len(multiple)
         doubt, mixed = _pairs(far, multiple, lines, model)
