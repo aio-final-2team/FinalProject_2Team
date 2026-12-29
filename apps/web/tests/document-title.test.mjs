@@ -17,7 +17,7 @@ const { upload, teamUpload, detail, titleFromFile } = await fixture(`
     export const useState = (v) => { const s = globalThis.slots, i = globalThis.at++; if (!(i in s)) s[i] = typeof v === 'function' ? v() : v; return [s[i], (n) => { s[i] = typeof n === 'function' ? n(s[i]) : n; }]; };
     export const useRef = () => ({ current: null }); export const useEffect = () => {};`,
   'react-dom': 'export const createPortal = (x) => x;',
-  'react-router': `export const Link = 'a', useLocation = () => ({}), useParams = () => ({ id: 'd1' }), useSearchParams = () => [new URLSearchParams()];`,
+  'react-router': `export const Link = 'a', useLocation = () => ({}), useNavigate = () => () => {}, useParams = () => ({ id: 'd1' }), useSearchParams = () => [new URLSearchParams()];`,
   '@/app/session': 'export const useSession = () => ({ role: globalThis.role });',
   '@/api/client': 'export class ApiError extends Error {}',
   '@/api/documents': `export const DOC_FILE_RE = /\\.(pdf|jpg)$/, DOC_FILE_TYPES = '.pdf', MAX_DOC_BYTES = 2e6, VISIBILITY_LABEL = { all: '모두' };
@@ -26,14 +26,15 @@ const { upload, teamUpload, detail, titleFromFile } = await fixture(`
     export const DOC_TYPE_LABEL = { notice: '가정통신문', menu: '식단표', schedule: '일정', policy: '운영 규정' };
     export const useUploadDocument = () => ({ mutate: (v) => globalThis.sent.push(v), isPending: false });
     export const useDocument = () => ({ data: globalThis.doc });
-    export const useRenameDocument = () => ({ mutate: (v, o) => { globalThis.sent.push(v); o.onSuccess(); }, reset() {}, error: globalThis.failed });`,
+    export const useRenameDocument = () => ({ mutate: (v, o) => { globalThis.sent.push(v); o.onSuccess(); }, reset() {}, error: globalThis.failed });
+    export const useWithdrawDocument = () => ({ mutate() {}, isPending: false });`,
   '@/components/MenuReview': 'export const MenuReview = () => null;',
   '@/components/DocConflicts': 'export const DocConflicts = () => null;', '@/components/ReadingReview': 'export const ReadingReview = () => null;', '@/components/EventReview': 'export const EventReview = () => null;',
   '@/components/useSheetBack': 'export const useSheetBack = () => {};', '@/v2/live/useSheetDrag': 'export const useSheetDrag = () => ({ close() {} });',
   '@/components/Dock': `export const PrimaryButton = 'button', SubButton = 'button';`, '@/components/Sheet': `export const Sheet = 'section';`,
   '@/components/Toast': 'export const useToast = () => () => {};', '@/components/Markdown': `export const Markdown = 'p';`,
   '@/domain/notes': 'export const dateLabel = (d) => d;', '@/v2/live/AudienceCard': 'export default () => null;', '@/v2/live/Icons': 'export const Back = () => null;',
-  '@/v2/live/InboxV2': 'export const Empty = () => null;', '@/v2/live/OnState': `export const Fail = 'strong', LoadFail = 'strong';`,
+  '@/v2/live/InboxV2': 'export const Empty = () => null;', '@/v2/live/ThreadActions': `export const Sheet = 'section';`, '@/v2/live/OnState': `export const Fail = 'strong', LoadFail = 'strong';`,
 });
 globalThis.document = { querySelector: () => null, body: null };
 const start = (more = {}) => Object.assign(globalThis, { slots: [], sent: [], failed: null, role: 'teacher', doc: undefined, fit: null }, more);

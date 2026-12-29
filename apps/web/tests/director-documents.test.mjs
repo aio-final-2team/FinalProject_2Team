@@ -10,7 +10,7 @@ const { page } = await fixture(`import {NoticesV2,CalendarV2} from '@/v2/live/Mo
   export const page=(name,entry='/')=>{const Screen=screens[name];return renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={[entry]}><Screen/></MemoryRouter></QueryClientProvider>);}`, {
   '@/app/session': `export const useSession=()=>({role:globalThis.docs.role,user:{classroom_ids:[]}});`,
   '@/components/Toast': 'export const useToast=()=>()=>{};',
-  '@/api/documents': `export const DOC_TYPE_LABEL={notice:'가정통신문',menu:'식단표'},useDocuments=()=>({isSuccess:true,data:globalThis.docs.list??[globalThis.docs.doc]}),useDocument=()=>({data:globalThis.docs.doc}),useRenameDocument=()=>({});`,
+  '@/api/documents': `export const DOC_TYPE_LABEL={notice:'가정통신문',menu:'식단표'},useDocuments=()=>({isSuccess:true,data:globalThis.docs.list??[globalThis.docs.doc]}),useDocument=()=>({data:globalThis.docs.doc}),useRenameDocument=()=>({}),useWithdrawDocument=()=>({});`,
   '@/api/staff': `const date='2026-12-24',s=(document_id,document_title)=>({document_id,document_title,location:''});
     export const calendarQuery=()=>({queryKey:['calendar'],queryFn:()=>null,initialData:{items:globalThis.docs.items??[{...s('d1','겨울방학 안내'),date,end_date:null,title:'방학',conflict:true,conflict_dates:[date]}]}}),useConfirmEvent=()=>({});
     export const BUSY_LABEL={},kstDate=()=>'',kstDay=()=>'',kstHm=()=>'',useBusyBlocks=()=>({}),useCreateBusyBlock=()=>({}),useDeleteBusyBlock=()=>({}),useNotificationSettings=()=>({}),useSaveNotificationSettings=()=>({});`,
@@ -57,4 +57,11 @@ test('[TEST] 서버가 같은 엇갈림으로 준 행사는 이름이 달라도 
   const html = page('CalendarV2');
   assert.equal(html.split('날짜 비교').length, 2);
   assert.match(html, /href="\/director\/class\/a".*12월 안내.*href="\/director\/class\/b".*방학 통신문/);
+});
+
+test('[TEST] 자료 내리기는 서버가 내려도 된다고 한 자료에만 보여요', () => {
+  const draw = (withdraw) => { globalThis.docs = { role: 'teacher', doc: { ...doc, withdraw } }; return page('DocumentV2'); };
+  const counts = { events: 1, closed_days: 0, menu_days: 0 };
+  assert.match(draw({ allowed: true, ...counts }), /자료 내리기/);
+  for (const no of [{ allowed: false, ...counts }, null, undefined]) assert.doesNotMatch(draw(no), /자료 내리기/);
 });
