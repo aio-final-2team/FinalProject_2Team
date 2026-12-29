@@ -58,6 +58,8 @@ def scenario(seeded_db, monkeypatch):
     monkeypatch.setattr(requests, "_slot_candidates", lambda *args: slots)
     monkeypatch.setattr(schedule, "consult_slots", lambda *args, **kwargs: slots)
     monkeypatch.setattr(schedule, "available", lambda *args, **kwargs: slots)
+    monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="a"))
+    monkeypatch.setattr(entry, "run_care_soon", lambda _: None)
     calls, questions, plan = [], [], {}
     quote = "메아리서랍 파일은 내려받을 수 없습니다. 재원 신청은 12월 11일까지 종이 신청서도 가능합니다."
     upload(quote)
@@ -108,6 +110,7 @@ def scenario(seeded_db, monkeypatch):
         runner.run_request(rid)
         return rid
 
+    create.plan = plan
     return create, calls, questions, slots
 
 
@@ -156,33 +159,47 @@ def test_x14_concurrent_complaint_and_consultation(seeded_db, db_client, scenari
     assert [r["kind"] for r in pending if r["target"]["source_id"] == str(rid)] == ["consult_slots"]
 
 
-def test_x15_pickup_and_two_independent_reviews(seeded_db, scenario):
+def split_requests(engine, rid):
+    with engine.connect() as conn:
+        return conn.execute(text("""
+            SELECT r.id,r.type,r.body FROM events e JOIN requests r
+              ON r.id=(e.detail->>'care_split_request_id')::uuid
+            JOIN agent_dispatch d ON d.id::text=e.detail->>'dispatch_id'
+            WHERE e.request_id=:id AND e.detail ? 'care_split_request_id' GROUP BY r.id ORDER BY min(d.seq)
+        """), dict(id=rid)).all()
+
+
+def run_splits(engine, rid, create):
+    linked = split_requests(engine, rid)
+    for req in linked:
+        if req.type != "inquiry":
+            continue  # 상담은 자체 실행 큐에 남겨 두고 이 시험에서는 문의 답장만 실행해요.
+        create.plan.clear()
+        create.plan.update(items=items([(req.type, req.body)]))
+        runner.run_request(req.id)
+    return linked
+
+
+def test_x15_pickup_and_two_independent_requests(seeded_db, scenario):
     create, _, questions, _ = scenario
     proposal = items(X15)
     proposal[0].update(pickup_relation="직접", pickup_time="저녁 6시")
     rid = create(X15, proposal=proposal)
     rows = results(seeded_db, rid)
-    assert [r.kind for r in rows] == ["needs_info", "reply_draft", "consult_slots"]
+    assert [r.kind for r in rows] == ["needs_info", None, None]
     assert all(r.status == "done" and not r.card_id and not r.code for r in rows)
     assert all(word in rows[0].payload["text"] for word in ("직접", "저녁 6시", "확인"))
     assert rows[0].payload["evidence_ids"] == [str(rid)]
-    assert questions == [X15[1][1]] and rows[1].payload["evidence_ids"]
     body = " ".join(s for _, s in X15)
     assert [(r.work_type, body[r.evidence_start:r.evidence_end]) for r in rows] == X15
-    teacher = users.get_user(seed.TEACHER)
-
-    def pending():
-        page = review_actions.listing(teacher, None, None, 1, 100)
-        return {r["target"]["work_type"]: r for r in page["items"] if r["target"]["source_id"] == str(rid)}
-
-    reviews = pending()
-    assert set(reviews) == {"inquiry", "pickup", "consultation"}
-    inquiry = reviews["inquiry"]
-    decision = ReviewDecision(action="confirm", version=inquiry["version"])
-    review_actions.decide(teacher, inquiry["id"], decision)
+    linked = run_splits(seeded_db, rid, create)
+    assert [(r.type, r.body) for r in linked] == X15[1:]
+    assert questions == [X15[1][1]]
+    assert results(seeded_db, linked[0].id)[0].card_id
+    with seeded_db.connect() as conn:
+        assert commands.get_request(conn, seed.ORG, linked[1].id)["status"] == "received"
     runner.run_request(rid)
-    assert set(pending()) == {"pickup", "consultation"}
-    assert results(seeded_db, rid) == rows
+    assert split_requests(seeded_db, rid) == linked and results(seeded_db, rid) == rows
 
 
 @pytest.mark.parametrize("order", ["teacher_first", "director_first"])
@@ -297,8 +314,8 @@ def test_urgent_secondary_blocks_all_workers(seeded_db, scenario):
     proposal[-1]["risk_level"] = "urgent"
     rows = results(seeded_db, create(X15, proposal=proposal))
     assert [(r.work_type, r.status, r.kind) for r in rows] == [
-        ("pickup", "escalated", "director_report"), ("inquiry", "done", "reply_draft"),
-        ("consultation", "done", "needs_info")]
+        ("pickup", "escalated", "director_report"), ("inquiry", "done", None),
+        ("consultation", "done", None)]
     assert (rows[0].evidence_start, rows[0].evidence_end) == (0, len(" ".join(s for _, s in X15)))
     assert not questions
 
@@ -385,25 +402,38 @@ def test_secondary_reply_without_evidence_keeps_siblings(seeded_db, scenario, mo
     monkeypatch.setattr("agents.graphs.answer.write_answer", lambda *a, **kw: dict(
         text="[TEST] 자료에서 확인하지 못했어요.", no_evidence=True, partial=False, conflict=False,
         evidence=[], check_result=dict(passed=True, issues=[], attempt=1)))
-    rows = results(seeded_db, create(X15))
+    rid = create(X15)
+    linked = run_splits(seeded_db, rid, create)
+    rows = results(seeded_db, rid)
     assert [(r.work_type, r.status, r.code) for r in rows] == [
-        ("pickup", "done", None), ("inquiry", "held", "H3"), ("consultation", "done", None)]
-    assert rows[1].kind == "reply_draft" and rows[1].payload["evidence_ids"] == []
+        ("pickup", "done", None), ("inquiry", "done", None), ("consultation", "done", None)]
+    inquiry, = results(seeded_db, linked[0].id)
+    assert (inquiry.kind, inquiry.status, inquiry.code) == ("reply_draft", "held", "H3")
+    with seeded_db.connect() as conn:
+        assert conn.scalar(text("SELECT count(*) FROM card_evidence WHERE card_id=:id"), dict(id=inquiry.card_id)) == 0
+    with seeded_db.connect() as conn:
+        assert commands.get_request(conn, seed.ORG, linked[1].id)["status"] == "received"
 
 
 @pytest.mark.parametrize("decision", ["confirm", "complete"])
-def test_care_progress_keeps_secondary_reviews(seeded_db, scenario, decision):
-    """[충돌] 검토함 담당의 원접수 상태 필터가 다른 유형까지 닫으면 안 된다."""
+def test_care_progress_keeps_separate_requests(seeded_db, scenario, decision):
+    """[TEST] 케어를 확인·완료해도 별도로 접수한 문의·상담 카드는 남아요."""
     from app.api.schemas.requests import CareDecisionIn
     from app.modules.requests import care
 
     create, _, _, _ = scenario
     rid, teacher = create(X15), users.get_user(seed.TEACHER)
+    linked = run_splits(seeded_db, rid, create)
     for action in (["confirm"] if decision == "confirm" else ["confirm", "complete"]):
         care.decision(teacher, rid, CareDecisionIn(decision=action, version=1))
     rows = review_actions.listing(teacher, None, None, 1, 100)["items"]
-    assert {r["target"]["work_type"] for r in rows if r["target"]["source_id"] == str(rid)} == {
-        "inquiry", "consultation"}
+    assert not [r for r in rows if r["target"]["source_id"] == str(rid)]
+    with seeded_db.connect() as conn:
+        cards = conn.execute(text("SELECT request_id,kind,status FROM cards WHERE request_id IN (:a,:b)"),
+                             dict(a=linked[0].id, b=linked[1].id)).all()
+    assert [(r.request_id, r.kind, r.status) for r in cards] == [(linked[0].id, "reply_draft", "pending")]
+    with seeded_db.connect() as conn:
+        assert commands.get_request(conn, seed.ORG, linked[1].id)["status"] == "received"
 
 
 @pytest.mark.parametrize("entrypoint", ["review", "command"])

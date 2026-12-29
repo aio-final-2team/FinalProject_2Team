@@ -72,7 +72,8 @@ def summarize(conn: Connection, org_id: UUID, incident: Incident) -> None:
     excluded = [r for r in rows if (r.detail or {}).get("excluded")]
     held = sum(r.held for r in rows)
     handoff = any(r.status == "escalated" or (r.detail or {}).get("manual") for r in rows)
-    missing = sum(r.status == "done" and r not in excluded and not reviews(conn, org_id, r.id) for r in rows)
+    missing = sum(r.status == "done" and r not in excluded and not (r.detail or {}).get("care_split_request_id")
+                  and not reviews(conn, org_id, r.id) for r in rows)
     events.record(conn, dict(id=rid, org_id=org_id), "checked", design="a", started_design="a",
                   trace_id=incident.trace_id, incident_id=str(incident.incident_id), input_version=incident.input_version,
                   role_calls=dict(role_calls), expected_count=len(rows), missing_count=missing, excluded_count=len(excluded), held_count=held,

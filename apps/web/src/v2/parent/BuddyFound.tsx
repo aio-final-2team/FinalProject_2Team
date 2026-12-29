@@ -48,7 +48,7 @@ export const dayName = (d: string) => {
 };
 const josa = (w: string) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c % 28 !== 0 ? "이" : "가"; };
 
-type Props = { look: Look; child: Child; name: string; onAsk: () => void; onEmpty?: () => void };
+type Props = { look: Look; child: Child; name: string; onAsk?: () => void; onEmpty?: () => void };
 
 export function Found(p: Props) {
   if (p.look.what === "supplies" && p.look.need && p.look.from > kstDate(0)) return <SuppliesFound {...p} />;
@@ -66,12 +66,12 @@ function useEmpty(ready: boolean, count: number, onEmpty?: () => void) {
   useEffect(() => { if (ready && count === 0 && onEmpty && !told.current) { told.current = true; onEmpty(); } }, [ready, count, onEmpty]);
 }
 
-function Shell({ line, children, onAsk, quiet }: { line: ReactNode; children?: ReactNode; onAsk: () => void; quiet?: boolean }) {
+function Shell({ line, children, onAsk, quiet }: { line: ReactNode; children?: ReactNode; onAsk?: () => void; quiet?: boolean }) {
   return (
     <>
       {line}
       {children}
-      {!quiet && <button type="button" className="chip" style={{ alignSelf: "flex-start" }} onClick={onAsk}>선생님께 묻기</button>}
+      {!quiet && onAsk && <button type="button" className="chip" style={{ alignSelf: "flex-start" }} onClick={onAsk}>선생님께 묻기</button>}
     </>
   );
 }
