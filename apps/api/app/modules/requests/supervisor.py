@@ -608,9 +608,11 @@ def request_model(req):
     from app.modules.requests.care_read import siblings
 
     parent = getattr(req.scope, "guardian_id", None) if hasattr(req, "scope") else req.get("requester_id")
-    with transaction() as conn:
-        family = siblings(conn, dict(org_id=req.org_id if hasattr(req, "scope") else req["org_id"],
-                                     requester_id=parent, child_id=target.get("child_id"))) if target and parent else []
+    family = []
+    if target and parent:
+        with transaction() as conn:
+            family = siblings(conn, dict(org_id=req.org_id if hasattr(req, "scope") else req["org_id"],
+                                         requester_id=parent, child_id=target.get("child_id")))
     return SupervisorModel(None, request_names(req), target=target, classroom=classroom,
                            family=[child["display_name"] for child in family])
 
