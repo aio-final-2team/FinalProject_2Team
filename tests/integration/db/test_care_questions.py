@@ -45,7 +45,8 @@ def setup_split(client, engine, monkeypatch, kind="pickup", work="inquiry", inte
 
 
 @pytest.mark.parametrize("kind,work", [("pickup", "inquiry"), ("medication", "inquiry"),
-                                       ("pickup", "consultation"), ("pickup", "complaint")])
+                                       ("pickup", "consultation"), ("medication", "consultation"),
+                                       ("pickup", "complaint")])
 def test_question_becomes_one_scoped_request_without_an_extra_review(db_client, seeded_db, monkeypatch, kind, work):
     rid, question, queued, _, root = setup_split(db_client, seeded_db, monkeypatch, kind, work)
     assert len(queued) == 1
