@@ -151,10 +151,10 @@ def test_day_tools_reach_writer_and_saved_card(db_client, seeded_db, menu, monke
         calls.extend(reads)
         return dict(calls=reads, done=not reads)
     def write(data):
-        facts = str([c.get("day_lines", []) for c in data["chunks"]])
+        facts = str([c.get("원 일정과 식단", []) for c in data["chunks"]])
         assert "재롱잔치" in facts and "카레라이스" in facts
         assert all(word not in str(data) for word in ("교사 연수", "햇살 소풍", "교직원 비밀식", "다른반 비밀식"))
-        evidence = [dict(chunk_id=c["chunk_id"], quote=c["content"]) for c in data["chunks"] if c.get("day_lines")]
+        evidence = [dict(chunk_id=c["chunk_id"], quote=c["content"]) for c in data["chunks"] if c.get("원 일정과 식단")]
         return dict(text=f"{day}에 재롱잔치가 있고 카레라이스가 나와요.", evidence=evidence, no_evidence=False, conflict=False)
     monkeypatch.setattr(OpenAIModel, "json", gather)
     monkeypatch.setenv("ANSWER_GATHER", "agent")
