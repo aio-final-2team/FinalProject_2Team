@@ -24,6 +24,7 @@ export function Markdown({ text, className = "" }: { text: string; className?: s
       const rows: string[][] = [];
       while (i < lines.length && isRow(lines[i])) { if (!/^\s*\|[\s:|-]+\|\s*$/.test(lines[i])) rows.push(cells(lines[i])); i++; }
       const [head, ...body] = rows;
+      if (!head) continue; // 칸을 나누는 줄(|---|)만 있는 표. 그릴 것이 없어 건너뛴다. 그리려다 멈추면 자료 화면이 통째로 안 열린다
       out.push(
         <div key={i} className="mt-2 overflow-x-auto rounded-md border border-sep">
           <table className="w-full min-w-max border-collapse text-footnote">
