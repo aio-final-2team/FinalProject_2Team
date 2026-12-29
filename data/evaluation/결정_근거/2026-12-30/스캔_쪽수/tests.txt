@@ -1,0 +1,8 @@
+[TEST] Focused unit tests in team-server disposable container, CPU 2 / RAM 2GiB, unreachable DB, no external AI
+[TEST] tests/unit/test_document_page_limit.py (4 added tests)
+[TEST] tests/unit/test_page_images.py
+[TEST] tests/unit/test_page_read.py
+[TEST] tests/unit/test_page_line.py
+[TEST] tests/unit/test_document_scans.py
+[TEST] 44 passed, 1 warning in 12.71s
+[TEST] Existing FastAPI telemetry opentelemetry._logs deprecation warning
