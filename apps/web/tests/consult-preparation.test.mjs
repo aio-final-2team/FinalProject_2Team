@@ -42,6 +42,7 @@ test('[TEST] AI가 답하지 못하면 지난 알림장만, 이어지는 변화�
 test('[TEST] 준비가 없는 상담에는 빈 카드도 그리지 않아요', () => {
   assert.equal(draw(null, { status: 404, card: true }), '');
   assert.equal(draw({ notes: [], changes: [] }, { card: true }), '');
+  assert.equal(draw({}, { card: true }), '');
   assert.match(draw(null, { status: 500, card: true }), /지난 알림장을 불러오지 못했어요/);
   assert.match(draw(null), /불러오고 있어요/);
 });
