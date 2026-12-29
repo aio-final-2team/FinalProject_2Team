@@ -106,6 +106,30 @@ def test_no_meal_is_read_for_a_closed_day(menu, db_client):
     assert "원이 쉬는 날" in next(iter(found("calendar")))
 
 
+def test_calendar_tool_preserves_open_lines_and_drops_losing_day(db_client):
+    old = upload(db_client, "- 재롱잔치: 2032-12-17", "- 산타 행사: 2032-12-23")
+    new = upload(db_client, "- 재롱잔치: 2032-12-18")
+    def read():
+        with transaction() as conn:
+            return ports.calendar(conn, seed.ORG, PARENT, "inquiry", TODAY, date(2033,1,31))
+    rows = read()
+    marks = [line for row in rows for line in row.get("open_lines", [])]
+    assert {line["value"] for line in marks} == {"2032-12-17", "2032-12-18"}
+    assert all(line["state"] == "원에 확인 중" for line in marks)
+    assert any("산타 행사" in row["content"] for row in rows)
+    check, = show(db_client, new)["conflicts"]
+    assert choose(db_client, new, check["id"], "new").status_code == 200
+    rows = read()
+    assert "2032-12-17" not in str([(r["content"],r["day_lines"]) for r in rows])
+    assert any("2032-12-18" in row["content"] for row in rows) and old
+    assert any("산타 행사" in row["content"] for row in rows)
+    from app.modules.documents import reply_service
+    with transaction() as conn:
+        candidates = reply_service._searched(conn, PARENT, dict(type="inquiry", body="행사가 언제예요?"), rows)
+    assert "2032-12-17" not in str([(r["content"], r["day_lines"]) for r in candidates])
+    assert any("산타 행사" in row["content"] for row in candidates)
+
+
 def test_day_tools_reach_writer_and_saved_card(db_client, seeded_db, menu, monkeypatch):
     import json
     from datetime import datetime
@@ -127,10 +151,10 @@ def test_day_tools_reach_writer_and_saved_card(db_client, seeded_db, menu, monke
         calls.extend(reads)
         return dict(calls=reads, done=not reads)
     def write(data):
-        facts = str([c.get("day_lines", []) for c in data["chunks"]])
+        facts = str([c.get("원 일정과 식단", []) for c in data["chunks"]])
         assert "재롱잔치" in facts and "카레라이스" in facts
         assert all(word not in str(data) for word in ("교사 연수", "햇살 소풍", "교직원 비밀식", "다른반 비밀식"))
-        evidence = [dict(chunk_id=c["chunk_id"], quote=c["content"]) for c in data["chunks"] if c.get("day_lines")]
+        evidence = [dict(chunk_id=c["chunk_id"], quote=c["content"]) for c in data["chunks"] if c.get("원 일정과 식단")]
         return dict(text=f"{day}에 재롱잔치가 있고 카레라이스가 나와요.", evidence=evidence, no_evidence=False, conflict=False)
     monkeypatch.setattr(OpenAIModel, "json", gather)
     monkeypatch.setenv("ANSWER_GATHER", "agent")

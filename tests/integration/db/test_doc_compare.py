@@ -30,12 +30,12 @@ def headers(key):
     return {"Authorization": "Bearer " + issue_token(users.get_user(key))}
 
 
-def upload(client, content, key=seed.DIRECTOR, rooms=(), **options):
+def upload(client, content, key=seed.DIRECTOR, rooms=(), expected=202, **options):
     response = client.post(BASE + "/documents", headers=headers(key),
                            files={"file": ("[TEST] 소식.txt", content.encode(), "text/plain")},
                            data={"visibility": "all", "doc_type": "notice", "effective_from": "2026-12-01",
                                  "display_title": content[:20], "classroom_ids": [str(r) for r in rooms], **options})
-    assert response.status_code == 202, response.text
+    assert response.status_code == expected, response.text
     return response.json()["document"]["id"]
 
 
@@ -387,28 +387,73 @@ def test_document_replaced_while_reading_leaves_nothing(db_client, seeded_db, re
 
 
 @pytest.mark.parametrize("first_checked", [True, False])
-def test_old_event_check_waits_and_never_asks_twice(db_client, seeded_db, reader, design_a, monkeypatch, first_checked):
-    """두 자료를 잇따라 올려 첫 자료의 점검이 밀려 있어도(False) 같은 엇갈림은 한 번만 묻는다."""
+def test_document_checks_ask_each_difference_once(db_client, seeded_db, reader, design_a, monkeypatch, first_checked):
+    """행사 이름이 달라도 AI가 낸 두 물음은 모두 보존하고, 두 번 순회해도 한 번만 묻는다."""
     lines = "- 별빛체험: 12월 {}일\n- 하늘체험: 12월 {}일"
-    monkeypatch.setattr(doc_compare, "compare", lambda data, **_: ([doc_compare.Difference(
-        what="별빛체험", new=[dict(line=n, value="12월 29일") for n, x in data["new"]["lines"] if "별빛체험: 12월 29일" in x],
-        old=[dict(line=n, value="12월 30일") for d in data["others"] for n, x in d["lines"] if "별빛체험: 12월 30일" in x])]
-        if any("별빛체험: 12월 30일" in x for d in data["others"] for _, x in d["lines"]) else [], []))
+    def differences(data, **_):
+        found = []
+        for name in ("별빛체험", "하늘체험"):
+            old = [dict(line=n, value="12월 30일") for doc in data["others"] for n, line in doc["lines"]
+                   if f"{name}: 12월 30일" in line]
+            new = [dict(line=n, value="12월 29일") for n, line in data["new"]["lines"]
+                   if f"{name}: 12월 29일" in line]
+            if new and old:
+                found.append(doc_compare.Difference(what=name, new=new, old=old, closed=False))
+        return found, []
+    monkeypatch.setattr(doc_compare, "compare", differences)
     room = [seed.CLASS_STAR]
     upload(db_client, lines.format(30, 30), seed.TEACHER, room, doc_type="schedule", display_title="[TEST] 일정")
     if first_checked:
         entry.sweep(datetime.now(KST), "api")
     monkeypatch.setattr(jobs, "dispatch", lambda *args: None)
     doc = upload(db_client, lines.format(29, 29), seed.TEACHER, room, display_title="[TEST] 안내")
-    asked = text("SELECT event_key FROM event_checks WHERE classroom_id IS NOT NULL AND has_conflict")
-    now = datetime.now(KST)
-    entry.sweep(now, "api")  # 이 차례에 맞춰 보기가 끝나고, 옛 점검은 다음 차례에 돈다
+    for _ in range(2):
+        entry.sweep(datetime.now(KST), "api")
+        assert sorted(c["label"] for c in show(db_client, doc)["conflicts"]) == ["별빛체험", "하늘체험"]
+    assert alerts(seeded_db) == [seed.TEACHER]
     with seeded_db.connect() as conn:
-        assert not conn.scalars(asked).all()
-    entry.sweep(now, "api")
-    with seeded_db.connect() as conn:  # 이름이 다른 행사는 두 날이 같아도 옛 점검이 그대로 묻는다
-        assert conn.scalars(asked).all() == ["하늘체험"]
-    assert [c["label"] for c in show(db_client, doc)["conflicts"]] == ["별빛체험"]
+        assert conn.execute(text("""SELECT conflicts->0->>'what',count(*) FROM event_checks
+            WHERE classroom_id IS NULL GROUP BY 1 ORDER BY 1""")).all() == [("별빛체험", 1), ("하늘체험", 1)]
+        assert not conn.scalar(text("SELECT count(*) FROM event_checks WHERE classroom_id IS NOT NULL"))
+
+
+@pytest.mark.parametrize("checked", [True, False])
+def test_legacy_event_question_stays_visible_until_moved(db_client, seeded_db, reader, checked):
+    from uuid import uuid5
+    from app.modules.cards import commands as cards
+    from app.modules.orchestration import review_actions, store
+    from app.modules.orchestration.interfaces import CardDraft, Hold, HoldCode, Incident, RoleResult, Scope, WorkItem
+    from tests.integration.db.test_a_dispatch_store import deadline
+
+    doc = upload(db_client, "하늘체험은 12월 30일이에요.", seed.TEACHER, [seed.CLASS_STAR])
+    with seeded_db.begin() as conn:
+        scope = Scope(seed.ORG, seed.CLASS_STAR, seed.DIRECTOR, datetime.now(KST).date())
+        event = Incident(seed.ORG, uuid5(UUID(doc), str(seed.CLASS_STAR)), "event_check", UUID(doc), 1, None, scope, "[TEST]")
+        root = store.enqueue(conn, seed.ORG, event)
+        keys = [root]
+        if checked:
+            claim = store.claim(conn, seed.ORG, root, deadline(conn))
+            item = WorkItem(1, "event_check")
+            key, = store.register_items(conn, seed.ORG, claim, (item,))
+            keys.append(key)
+            claim = store.claim(conn, seed.ORG, key, deadline(conn))
+            draft = CardDraft("director_report", "event_check", dict(summary="[TEST] 하늘체험 날짜를 확인해 주세요"))
+            store.complete(conn, seed.ORG, claim, RoleResult(item, cards=(draft,), holds=(Hold(HoldCode.DATE_CONFLICT, "하늘체험 날짜"),)))
+            cards.save_review(conn, seed.ORG, key, draft)
+    for _ in range(2):
+        entry.sweep(datetime.now(KST), "api")
+        legacy, = [t for t in tasks(db_client) if t["id"] == doc]
+        assert legacy["what"] == "장부로 옮기기 전 원문을 확인해 주세요"
+        reports = review_actions.listing(users.get_user(seed.DIRECTOR), None, None, 1, 100)["items"]
+        if checked:
+            report, = [r for r in reports if r["target"]["source_id"] == doc]
+            assert "하늘체험" in report["reason"] and not report["allowed_actions"]
+    # 실제 채우기 명령이 읽기·맞춰 보기를 마친 뒤에만 옛 물음을 닫는다.
+    from app.maintenance.menu_book import backfill as fill
+    assert fill(seed.ORG, UUID(doc), stage="events", apply=True)
+    with seeded_db.connect() as conn:
+        assert set(conn.scalars(text("SELECT status FROM agent_dispatch WHERE id=ANY(:ids)"), dict(ids=keys))) == {"done"}
+    assert not [t for t in tasks(db_client) if t["id"] == doc]
 
 
 def test_calendar_and_reminders_follow_the_chosen_day(db_client, seeded_db, reader, monkeypatch):

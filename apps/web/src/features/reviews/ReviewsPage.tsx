@@ -89,6 +89,13 @@ export function original(role: StaffRole, { target, kind, event_check }: StaffRe
   if (target.source_kind === "request") return { to: `/${role}/inbox`, label: "받은함" };
 }
 
+export function eventConflictLines(item: StaffReview): string[] {
+  if (item.target.work_type !== "event_check" || !item.event_check) return [];
+  return item.event_check.conflicts.map((conflict) => conflict.kind === "weekday"
+    ? `${conflict.date}: 통신문에는 ${conflict.written}요일, 실제는 ${conflict.weekday}요일이에요.`
+    : conflict.kind === "date" ? `일정 자료의 날짜가 달라요: ${conflict.dates?.join(" · ")}` : "통신문의 날짜를 확인해 주세요.");
+}
+
 function ReviewDetail({ role, item, heading, busy, pending, onDecide }: {
   role: StaffRole;
   item: StaffReview;
@@ -99,6 +106,7 @@ function ReviewDetail({ role, item, heading, busy, pending, onDecide }: {
 }) {
   const link = original(role, item);
   const card = consultCard(role, item);
+  const conflicts = eventConflictLines(item);
   const actions: ReviewAction[] = item.allowed_actions.includes("create_followup")
     ? ["create_followup", ...item.allowed_actions.filter((action) => action !== "create_followup")]
     : item.allowed_actions;
@@ -108,12 +116,8 @@ function ReviewDetail({ role, item, heading, busy, pending, onDecide }: {
       <h2 id="review-title" className="mt-3 text-title2 font-bold [overflow-wrap:anywhere]">{heading}</h2>
       {item.target.work_type === "correction" && item.event_check?.document_id &&
         <p className="mt-3 text-footnote text-ink2 [overflow-wrap:anywhere]">통신문 ID: {item.event_check.document_id}</p>}
-      {item.event_check && <ul className="mt-3 grid gap-2 text-callout">
-        {item.event_check.conflicts.map((conflict, i) => <li key={i}>
-          {conflict.kind === "weekday" ? `${conflict.date}: 통신문에는 ${conflict.written}요일, 실제는 ${conflict.weekday}요일이에요.`
-            : conflict.kind === "date" ? `일정 자료의 날짜가 달라요: ${conflict.dates?.join(" · ")}`
-            : "통신문의 날짜를 확인해 주세요."}
-        </li>)}
+      {conflicts.length > 0 && <ul aria-label="일정이 어긋난 까닭" className="mt-3 grid gap-2 text-callout">
+        {conflicts.map((line, i) => <li key={i}>{line}</li>)}
       </ul>}
       {card && <p className="mt-3 break-keep text-body">받은함에서 학부모의 상담 요청과 시간 선택 여부를 확인해 주세요.</p>}
       <p className="mt-3 whitespace-pre-wrap text-callout leading-relaxed text-ink2 [overflow-wrap:anywhere]">{reasonText(item)}</p>
