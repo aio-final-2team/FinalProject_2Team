@@ -95,7 +95,7 @@ def test_unclear_answer_is_a_check_too(decide):
 def test_failure_keeps_teacher_words_and_asks_teacher(decide, bad):
     result, values, fake = decide(material("물통", NOTICE), bad)
     assert values == ["물통"] and result["hold"].code == "H3"
-    assert [c["problem"] for c in result["checks"]] == ["준비물을 [TEST] 안내 0와 견줘 보지 못했어요."]
+    assert [c["problem"] for c in result["checks"]] == ["준비물을 ‘[TEST] 안내 0’ 자료와 견줘 보지 못했어요."]
     assert len(fake.sent) == (1 if isinstance(bad, Exception) else 2)
     result, values, _ = decide(material("물통"), bad)  # 견줄 통신문이 없으면 확인할 것도 없다
     assert values == ["물통"] and result["checks"] == []
@@ -126,7 +126,7 @@ def test_blank_uses_notice_lines_with_source(decide):
 def test_words_without_evidence_are_not_sent_to_parents(decide, bad):
     result, values, fake = decide(material("", NOTICE), {"items": [bad]})
     assert values == [] and len(fake.sent) == 2
-    assert [(c["kind"], c["problem"]) for c in result["checks"]] == [("check_failed", "[TEST] 안내 0에서 준비물을 확인하지 못했어요.")]
+    assert [(c["kind"], c["problem"]) for c in result["checks"]] == [("check_failed", "‘[TEST] 안내 0’ 자료에서 준비물을 확인하지 못했어요.")]
 
 
 def test_schedule_can_be_compared_and_used_as_the_only_source(decide):

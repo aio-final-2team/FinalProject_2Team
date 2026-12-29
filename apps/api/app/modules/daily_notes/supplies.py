@@ -61,7 +61,7 @@ def decide(material, payload, *, live):
         kept = stand_in(material)
         if not material["documents"]:
             return kept
-        source = " · ".join(doc["title"] for doc in material["documents"] if doc.get("title")) or "올린 자료"
+        source = _source(*(doc.get("title") for doc in material["documents"]))
         problem, action = ((f"준비물을 {source}와 견줘 보지 못했어요.", f"{source}와 맞는지 직접 확인해 주세요.") if material["teacher"] else
                            (f"{source}에서 준비물을 확인하지 못했어요.", f"{source}를 보고 챙길 것이 있으면 직접 적어 주세요."))
         return dict(kept, checks=[_check("check_failed", problem, action)], hold=Hold(HoldCode.ANSWER_GAP, problem))
@@ -93,10 +93,16 @@ def _decided(material, rows):
     return dict(lines=lines, checks=checks, hold=Hold(HoldCode.DATE_CONFLICT, checks[0]["problem"]) if checks else None)
 
 
+def _source(*titles):
+    """제목 끝 글자에 따라 조사가 바뀌지 않게 '자료'로 끝낸다."""
+    names = " · ".join(f"‘{title}’" for title in titles if title)
+    return f"{names} 자료" if names else "올린 자료"
+
+
 def _conflict(row, teacher):
     if row["conflict"] is False:
         return None
-    source = row.get("document_title") or "올린 자료"
+    source = _source(row.get("document_title"))
     quote = " / ".join(row["quotes"])
     quote = quote[:120] + "…" if len(quote) > 120 else quote
     if row["conflict"] is None:
