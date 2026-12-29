@@ -24,7 +24,7 @@ export function WeekMeals() {
       </div>
       {week.isLoading ? <div className="skel" /> : week.isError ?
         <button type="button" className="btn ghost" onClick={() => void week.refetch()}>식단 다시 불러오기</button> :
-        week.data.length === 0 ? <p className="d">{WEEKS[offset + 1]}는 등원일이 없어요</p> :
+        week.data.length === 0 ? <p className="d">{WEEKS[offset + 1]}는 등원일이 {offset < 0 ? "없었어요" : "없어요"}</p> :
         week.data.map(day => (
           <div key={day.date} style={{ paddingBlock: 10 }}>
             <b className="t">{md(day.date)} {day.date === today && " · 오늘"}</b>
