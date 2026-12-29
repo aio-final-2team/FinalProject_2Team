@@ -9,7 +9,7 @@ import { ApiError, api } from "@/api/client";
 import { Chev } from "./Icons";
 import { ListRow } from "./ListRow";
 import { useFollowups, useReviewList } from "@/api/reviews";
-import { inboxReply, mixedNames, replyCard } from "./cardState";
+import { allNames, inboxReply, mixedNames, replyCard } from "./cardState";
 import { ReasonSheet, dayText, submitAction } from "./ThreadActions";
 
 /**
@@ -95,7 +95,7 @@ export default function InboxV2() {
   const reviews = useReviewList(ai ? false : undefined);
   /* 다른 부탁이 섞인 글은 종류를 함께 적는다. 답장이 끝났거나 기다리는 중이어도 이어 갈 일이 남았으면 선생님 차례에 둔다 */
   const mixed = useFollowups(!ai);
-  const kinds = (i: CardItem) => [KIND[i.request_type ?? ""] ?? "문의", ...mixedNames(mixed.byCard.get(i.id))].join(" · ");
+  const kinds = (i: CardItem) => allNames(KIND[i.request_type ?? ""] ?? "문의", mixed.byCard.get(i.id)).join(" · ");
   const goOn = tab === "needs_review" ? mixed.left : [];
   const elsewhere = new Set(tab === "needs_review" ? [] : mixed.left.map((c) => c.id));
   const waits = new Set((reviews.data ?? []).filter((r) => r.allowed_actions.length && inboxReply(r)).map((r) => r.target.card_id));

@@ -439,16 +439,12 @@ def test_chosen_type_differs_from_text(seeded_db, db_client, scenario, kind):
     rows = results(seeded_db, rid)
     assert [(r.work_type, r.kind, r.status, bool(r.card_id)) for r in rows[:2]] == [
         ("medication", "needs_info", "done", False), ("pickup", "needs_info", "done", False)]
-    assert (rows[2].work_type, rows[2].status, bool(rows[2].card_id)) == (kind, "done", True)
-    assert not questions
+    assert len(rows) == 2 and not questions
     with seeded_db.connect() as conn:
         req = commands.get_request(conn, seed.ORG, rid)
-        card, = conn.execute(text("SELECT kind,draft,check_result FROM cards WHERE request_id=:id"), dict(id=rid)).all()
+        assert not conn.scalar(text("SELECT count(*) FROM cards WHERE request_id=:id"), dict(id=rid))
     assert (req["type"], req["status"]) == (kind, "awaiting_review")
-    assert card.kind == "reply_draft" and not card.draft.get("text") and "고른 종류" in str(card.check_result)
     assert {r["target"]["work_type"] for r in staff_rows(db_client, "staff/reviews", rid)} == {"medication", "pickup"}
-    assert any(c["id"] == str(rows[2].card_id) for c in db_client.get(
-        f"{BASE}/cards?size=100", headers=auth(seed.TEACHER)).json()["items"])
 
 
 def test_notice_without_card_stays_in_teacher_reviews(seeded_db, db_client, scenario):

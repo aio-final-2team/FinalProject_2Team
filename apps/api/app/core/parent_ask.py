@@ -15,7 +15,7 @@ import agents.llm
 from agents.ask import About, Door
 from agents.dates import WEEKDAYS, dated
 from agents.guardrails.sensitive import mask_sensitive
-from app.core.request_rules import child_harm
+from app.core.request_rules import child_harm, review_risk, suspect_lines
 from app.core.schedule import KST
 
 PROMPT = Path(agents.llm.__file__).resolve().parent / "prompts" / "parent_ask.md"
@@ -23,7 +23,7 @@ WHATS = ("photos", "supplies", "child_day", "meal", "medication", "pickup", "cal
          "my_requests", "consultation", "bus")
 FUTURE = {"calendar", "meal", "notices", "consultation"}  # 앞날 것을 찾을 수 있는 것
 SENDS = {"inquiry", "consultation", "complaint", "medication", "pickup"}
-MAX_LOOK, MAX_DAYS, OLDEST_DAYS, SEND_AHEAD_DAYS = 3, 31, 366, 31  # 요청의 care_date는 보낸 날~31일 뒤
+MAX_LOOK, MAX_DAYS, OLDEST_DAYS, SEND_AHEAD_DAYS = 4, 31, 366, 31  # 요청의 care_date는 보낸 날~31일 뒤
 # 보통 답은 2~4초인데 가끔 한 번이 8초를 넘겨요. 3.5초까지 답이 없으면 같은 요청을 하나 더 보내 먼저 온 답을 쓰고,
 # 화면이 8초에 끊기 전에 7.2초에서 멈춰 rule로 답해요(data/evaluation/결정_근거/2026-12-24/방법_묻는_말)
 HEDGE_AFTER, DEADLINE = 3.5, 7.2
@@ -52,24 +52,25 @@ def default_range(what, today, opened):
     return base, base
 
 
-def check_range(what, start, end, today, opened):
-    """순서를 맞추고, 지난 기록만 있는 것은 오늘까지로, 길이는 31일까지로 잘라요."""
-    if start is None and end is None:
-        start, end = default_range(what, today, opened)
-    start, end = start or end, end or start
+def _ranges(what, start, end, today):
+    """실제로 조회할 구간과 양쪽에 남는 구간을 나눈다. 범위 밖의 하루를 만들지 않는다."""
+    since = today - timedelta(days=OLDEST_DAYS)
+    if start < since:
+        yield start, min(end, since - timedelta(days=1)), "expired"
+        start = since
+    if what not in FUTURE and end > today:
+        yield max(start, today + timedelta(days=1)), end, "future"
+        end = today
     if start > end:
-        start, end = end, start
-    if what not in FUTURE:
-        end = min(end, today)
-        start = min(start, end)
-    start = max(start, today - timedelta(days=OLDEST_DAYS))
-    end = max(end, start)
-    if (end - start).days >= MAX_DAYS:  # 앞날을 찾는 일정은 시작부터, 나머지는 끝에서 거꾸로 31일
-        if what in FUTURE and start >= today:
+        return
+    if (end - start).days >= MAX_DAYS:
+        if start >= today:
+            yield start + timedelta(days=MAX_DAYS), end, "period"
             end = start + timedelta(days=MAX_DAYS - 1)
         else:
+            yield start, end - timedelta(days=MAX_DAYS), "period"
             start = end - timedelta(days=MAX_DAYS - 1)
-    return start, end
+    yield start, end, None
 
 
 def validate(proposal, today, opened=None, text="", previous=()):
@@ -77,17 +78,28 @@ def validate(proposal, today, opened=None, text="", previous=()):
     글에 때가 없을 때(from·to 둘 다 없음)만 그 기간을 옮기고, 아래 날짜 선으로 다시 봐요."""
     data = proposal if isinstance(proposal, dict) else {}
     carry = previous[0] if data.get("same_time") is True and previous else None
-    look, seen = [], set()
+    look, remaining, seen = [], [], set()
     for item in data.get("look") if isinstance(data.get("look"), list) else []:
         what = item.get("what") if isinstance(item, dict) else None
-        if what not in WHATS or what in seen or len(look) == MAX_LOOK:
+        if what not in WHATS:
             continue
-        seen.add(what)
         start, end = _day(item.get("from")), _day(item.get("to"))
-        if carry and start is None and end is None:
-            start, end = carry
-        start, end = check_range(what, start, end, today, opened)
-        look.append({"what": what, "from": start.isoformat(), "to": end.isoformat()})
+        if ((item.get("from") is not None and start is None)
+                or (item.get("to") is not None and end is None)):
+            remaining.append(dict(what=what, reason="invalid"))
+            continue
+        if start is None and end is None:
+            start, end = carry or default_range(what, today, opened)
+        start, end = sorted((start or end, end or start))
+        if (what, start, end) in seen:
+            continue
+        seen.add((what, start, end))
+        for left, right, reason in _ranges(what, start, end, today):
+            row = {"what": what, "from": left.isoformat(), "to": right.isoformat()}
+            if reason or len(look) >= MAX_LOOK:
+                remaining.append(dict(row, reason=reason or "count"))
+            else:
+                look.append(row)
     raw = data.get("send") if isinstance(data.get("send"), dict) else {}
     send = None
     if raw.get("type") in SENDS:
@@ -97,17 +109,19 @@ def validate(proposal, today, opened=None, text="", previous=()):
         from app.modules.requests.care_read import READABLE, quoted_values  # 여기서 불러요: 모듈 맨 위에서 부르면 모의 모드도 DB 모듈을 올려요
         if raw["type"] in READABLE:  # 투약·귀가 칸은 글에 글자 그대로 있는 값만. 보낸 뒤 서버가 읽어 채우는 것과 같은 선이에요
             send["care"] = quoted_values(text, raw.get("care"), READABLE[raw["type"]])
-    urgent = data.get("risk_level") == "urgent" or child_harm(text)
+    urgent = data.get("risk_level") == "urgent"
     if urgent:  # 급한 신호는 보여 주기보다 선생님께 전하기가 먼저예요. 화면도 찾은 것 대신 확인 카드를 띄워요
         look, send = [], send or {"type": "inquiry", "date": None}
-    return {"source": "ai", "look": look, "send": send, "risk_level": "urgent" if urgent else "normal"}
+    result = {"source": "ai", "look": look, "send": send, "risk_level": "urgent" if urgent else "normal"}
+    if remaining and not urgent:
+        result["remaining"] = remaining
+    return result
 
 
 def rule_plan(text):
-    """AI를 못 쓸 때예요. 화면이 지금의 낱말 대역으로 답하고, 아이 몸에 해가 간 글만 급하다고 알려요."""
-    urgent = child_harm(text)
-    return {"source": "rule", "look": [], "send": {"type": "inquiry", "date": None} if urgent else None,
-            "risk_level": "urgent" if urgent else "normal"}
+    """위해가 의심되지만 확인하지 못하면 기록을 열지 않고 보호자에게 전하기를 제안해요."""
+    return {"source": "rule", "look": [], "send": {"type": "inquiry", "date": None} if child_harm(text) else None,
+            "risk_level": "normal"}
 
 
 def model_input(text, recent, opened, today):
@@ -144,13 +158,32 @@ def first_answer(call, hedge_after=HEDGE_AFTER, deadline=DEADLINE):
 def plan(text, recent=(), opened=None, *, names=(), today=None, model=None, previous=()):
     """names는 원의 아이 이름 전부예요. 이 아이 이름도 찾을 것을 고르는 데 필요 없어 가려요."""
     today = today or kst_today()
+    end = time.monotonic() + DEADLINE
     door = Door("묻고 전하기 계획", About(tuple(names)), model=model)
     system = PROMPT.read_text(encoding="utf-8") + f"\n오늘은 {today.isoformat()}({WEEKDAYS[today.weekday()]})이다."
     try:
         user = json.dumps(model_input(text, list(recent), opened, today), ensure_ascii=False)
-        proposal = first_answer(lambda: door.json(system, user))
+        proposal = first_answer(lambda: door.json(system, user), deadline=DEADLINE, hedge_after=min(HEDGE_AFTER, DEADLINE))
     except Exception:  # 시간 초과·연결·형식 오류 모두 지금 방식으로 내려가요(ModelError 포함)
         return rule_plan(text)
     if not isinstance(proposal, dict):
         return rule_plan(text)
+    if proposal.get("risk_level") != "urgent" and (lines := suspect_lines(text)):
+        context = {"today": today.isoformat(), "look": validate(proposal, today, opened, text, previous)["look"]}
+        question = ("묻기 재확인 v2. context.look은 첫 판단이 제안한 조회 종류와 기간이며 정답은 아니다. "
+                    "지금 발생한 위험, 계속되는 증상이나 이제 처음 드러나 즉시 확인할 사고를 알리나요? "
+                    "기록 조회와 함께 알려도 위험이 있으면 예다. 지난 사건을 단서로 당시 기록만 다시 찾거나 "
+                    "일반적인 대처 방법만 묻는 글이면 아니요다.")
+        pool = ThreadPoolExecutor(1)
+        try:
+            future = pool.submit(copy_context().run, review_risk, door, lines, question, context=context)
+            urgent = future.result(timeout=max(0, end - time.monotonic()))
+        except TimeoutError:
+            urgent = None
+        finally:
+            pool.shutdown(wait=False, cancel_futures=True)
+        if urgent is None:
+            return rule_plan(text)
+        if urgent:
+            proposal = dict(proposal, risk_level="urgent")
     return validate(proposal, today, opened, text, previous)

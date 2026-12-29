@@ -6,6 +6,7 @@ from unittest.mock import Mock
 
 import pytest
 
+from agents.graphs.answer import related_questions
 from agents.graphs.dispatch import dispatch
 from app.modules.orchestration.interfaces import Claim
 from tests.unit.test_fx_fail_care_plan import EVENT, RID, ports as ports
@@ -24,6 +25,13 @@ def test_group_body_and_search_names_stay_local(ports, mode):
         proposal["care_sources"] = [dict(tool="care", quote=pieces[0], args={"date": str(EVENT.scope.today)})]
     planner.json.return_value = proposal
     ports.reply.documents.return_value = []
+    beside, draft = [], ports.reply.draft_answer.side_effect
+
+    def write(*args):
+        beside.extend(related_questions.get())
+        return draft(*args)
+
+    ports.reply.draft_answer.side_effect = write
     worker = Mock()
     worker.json.return_value = dict(tool="documents", args=dict(doc_type="notice", query="참새와 겨울방학"))
     kwargs = {"workers": {"reply": worker}} if mode == "model" else {}
@@ -34,10 +42,12 @@ def test_group_body_and_search_names_stay_local(ports, mode):
         payload = json.loads(worker.json.call_args_list[0].args[1])
         assert "⟪" in payload["body"] and "⟫와 겨울방학" in payload["body"]
         assert "참새" not in str(worker.json.call_args_list)
+        assert "참새" not in str(ports.reply.documents.call_args_list)
+        assert "겨울방학" in str(ports.reply.documents.call_args_list)
     else:
-        assert ports.reply.documents.call_count
-    assert "참새" not in str(ports.reply.documents.call_args_list)
-    assert "겨울방학" in str(ports.reply.documents.call_args_list)
+        # 담당은 앞글을 끝에서 잘라 미리 찾지 않는다. 회신 창구가 곁의 질문까지 보고 찾는다.
+        ports.reply.documents.assert_not_called()
+        assert "겨울방학" in str(beside)
     if mode == "verified_read":
         # 로컬 인용 검증에는 원문을 써서 검증된 개인 자료 조회를 잃지 않는다.
         ports.requests.care.assert_called_once()

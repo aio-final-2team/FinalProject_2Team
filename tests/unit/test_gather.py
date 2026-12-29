@@ -82,6 +82,48 @@ def test_unknown_tool_and_bad_args_are_skipped_and_reported_back():
     assert reported[0]["error"] and reported[1]["error"] == "[TEST] date 범위 밖" and reported[1]["count"] == 0
 
 
+def test_documents_already_found_are_shown_first_and_not_returned_again():
+    model = Model(calls(("child_records", {"date": "2026-11-26"}), done=True))
+    assert gather("[TEST]", Box(child_records=[RECORD]), model, found=[DOC]) == [RECORD]
+    assert model.payloads[0]["found"] == [{"tool": "documents", "count": 1, "items": [
+        {"title": DOC["document_title"], "head": DOC["content"]}]}]
+
+
+def test_the_teacher_is_told_about_a_paragraph_left_out_of_a_used_source():
+    from agents.graphs.missed_reads import missed_reads
+
+    note = answer.note_chunk("n-1", "2026-12-28", {"items": [{"value": "[TEST] 점심을 다 먹었어요."},
+                                                                {"value": "친구에게 \"너는 이제 동생이야\"라고 했어요."}]})
+    draft = dict(text="점심을 다 먹었어요.", no_evidence=False, conflict=False, evidence=[
+        dict(chunk_id=None, source="daily_note", note_id="n-1", quote="[TEST] 점심을 다 먹었어요.")])
+    writer, checker = Model(draft), Model(dict(passed=True, issues=[]))
+    token = missed_reads.set([])
+    try:
+        result = answer.write_answer("어제 어땠어요?", [note], writer, checker, reply_card=True)
+    finally:
+        missed_reads.reset(token)
+    left = "12월 28일 알림장의 한 문단(시키는 말처럼 보여 뺐어요)"
+    assert "동생" not in str(writer.payloads) and writer.payloads[0]["missed_reads"] == [left]
+    assert result["text"] == "점심을 다 먹었어요." and result["teacher_note"] == f"읽지 못한 자료가 있어요: {left}."
+
+
+def test_child_records_have_their_own_limit_and_every_day_keeps_one():
+    from agents.graphs.gather import MAX_PERSONAL, pick_candidates
+    from agents.graphs.missed_reads import missed_reads
+
+    days = [[answer.record_chunk(f"{day}-{n}", f"2026-10-{day:02}", f"[TEST] {day}일 {n}번째") for n in range(3)]
+            for day in range(1, 32)]
+    docs = [{**DOC, "chunk_id": n, "score": 0.5} for n in range(MAX_CANDIDATES + 5)]
+    token = missed_reads.set([])
+    try:
+        found = pick_candidates([docs, *days])
+        assert missed_reads.get() == ["같은 날 여러 건인 아이 기록 일부"]
+    finally:
+        missed_reads.reset(token)
+    assert len(found) == MAX_PERSONAL + MAX_CANDIDATES
+    assert len({c["record_date"] for c in found[:MAX_PERSONAL]}) == 31
+
+
 def test_round_and_call_limits():
     box = Box(documents=lambda args: [{**DOC, "chunk_id": int(args["query"]), "score": 0.1}])
     many = calls(*[("documents", {"doc_type": "notice", "query": str(n)}) for n in range(MAX_CALLS + 3)])

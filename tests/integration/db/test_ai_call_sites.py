@@ -65,6 +65,7 @@ WRAPPERS = {
     ("agents/ask.py", "ask"), ("agents/ask.py", "Door.json"),
     ("agents/graphs/daily_note.py", "_ChildModel.ask"),
     ("agents/graphs/role_tools.py", "SourceClassifier.json"),
+    (API + "core/request_rules.py", "review_risk"),
     (API + "core/memory_context.py", "bounded_classifier.classify.ObservedModel.json"),
     (API + "core/staff_ask.py", "MaskedModel.json"),
     (API + "modules/daily_notes/runner.py", "_CurrentRunModel.json"),

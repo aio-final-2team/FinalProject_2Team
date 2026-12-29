@@ -1,6 +1,7 @@
 """[TEST] 민감한 아이 정보를 묻는 문의는 코드가 기록을 열고, 내용은 어느 AI에도 가지 않는다."""
 
 import json
+from datetime import timedelta
 
 import pytest
 from sqlalchemy import text
@@ -119,6 +120,28 @@ def test_no_record_is_said_to_be_missing(seeded_db, sent):
     result, card = ask(seeded_db, "[TEST] 오늘 다친 데는 없었나요?", {"child_info": "other"})
     assert "기록과 알림장이 없어요" in card["check_result"]["issues"][0]["problem"]
     assert [h.code for h in result.holds] == ["H3"] and not sent
+
+
+def test_a_day_nobody_picked_is_told_to_the_teacher(seeded_db, sent):
+    """접수 AI가 날짜를 빠뜨리면 받은 날을 열되, 물은 날이 아닐 수 있다고 알린다."""
+    with seeded_db.begin() as conn:
+        records(conn)
+    today = f"{TODAY.month}월 {TODAY.day}일"
+    _, card = ask(seeded_db, "[TEST] 지난주에 기침했다던데 원에서는요?", {"child_info": "other", "topic_key": "health_hygiene"})
+    problem = card["check_result"]["issues"][0]["problem"]
+    assert f"어느 날을 물었는지 정하지 못해 {today} 기록만 열었어요" in problem and not sent
+
+
+def test_days_without_a_request_are_told_in_one_line(seeded_db, sent):
+    body, first = "[TEST] 지난주에 약 먹은 날이 언제예요?", TODAY - timedelta(days=6)
+    with seeded_db.begin() as conn:
+        intake(conn, kind="medication", day=TODAY - timedelta(days=3), body="점심 뒤 해열제 부탁드려요")
+    span = dict(tool="care", quote=body, args=dict(date=str(first), until=str(TODAY - timedelta(days=1))))
+    _, card = ask(seeded_db, body, {"child_info": "medication", "care_sources": [span]})
+    asked, none = card["draft"]["text"].splitlines()
+    day = lambda n: f"{(d := TODAY - timedelta(days=n)).month}월 {d.day}일"
+    assert asked.startswith(f"{day(3)}에 접수된 투약 요청")
+    assert none == f"{day(6)}~{day(4)}·{day(2)}~{day(1)}에 접수된 투약 요청은 없어요." and not sent
 
 
 def test_mixed_question_sends_only_the_other_part_to_models(seeded_db, sent, monkeypatch):
