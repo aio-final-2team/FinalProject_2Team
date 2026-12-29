@@ -61,3 +61,36 @@ def test_model_absent_and_non_calendar_failures_keep_the_existing_fallback(monke
     model.json.side_effect = TimeoutError("[TEST]")
     assert slots.read_preference("[TEST] 목요일 5시", NOW, model=model) == slots.fallback_preference("[TEST] 목요일 5시", NOW)
     assert model.json.call_count == 1
+
+
+@pytest.mark.parametrize("first,second,expected", [
+    (RIGHT, dict(RIGHT, after="11:00", before="11:30"), dict(date_from="2026-12-31", date_to="2026-12-31", after="11:00", before="11:30")),
+    (RIGHT, dict(RIGHT, before="16:00"), dict(date_from="2026-12-31", date_to="2026-12-31", before="16:00")),
+    ({}, {}, None),  # 지난 일·안 되는 시각인지도 AI가 정해요.
+    (RIGHT, TimeoutError("[TEST]"), dict(date_from="2026-12-31", date_to="2026-12-31")),
+    (RIGHT, [], dict(date_from="2026-12-31", date_to="2026-12-31")),
+    ({}, TimeoutError("[TEST]"), None),
+    (RIGHT, WRONG, dict(date_from="2026-12-31", date_to="2026-12-31")),
+    (WRONG, RIGHT, dict(date_from="2026-12-31", date_to="2026-12-31")),
+    (WRONG, [], {"invalid_date": True}),
+])
+def test_written_time_retry_shares_the_date_retry_and_keeps_a_valid_first_answer(first, second, expected):
+    model = Mock()
+    model.json.side_effect = [first, second]
+    body = "[TEST] 지난번 11시에 다녀왔어요. 목요일 상담 부탁해요"
+    assert slots.read_preference(body, NOW, model=model, fallback=WRONG) == expected
+    assert model.json.call_count == 2
+    before, after = model.json.call_args_list
+    assert json.loads(before.args[1]) == json.loads(after.args[1]) == slots.preference_input(body, NOW)
+    assert ("글에 적힌 시각이 답에 없다" in after.args[0]) == (first != WRONG)
+    if first != WRONG:
+        assert "지난 일이나 안 된다는 시각이면 그대로 비워" in after.args[0]
+
+
+@pytest.mark.parametrize("body,answer", [("[TEST] 목요일 상담 부탁해요", RIGHT),
+    ("[TEST] 11시 이후 부탁해요", {"after": "11:00"}), ("[TEST] 4시 이전 부탁해요", {"before": "16:00"})])
+def test_without_a_missing_written_time_the_model_is_called_once(body, answer):
+    model = Mock()
+    model.json.return_value = answer
+    assert slots.read_preference(body, NOW, model=model) == slots.checked_preference(answer)
+    assert model.json.call_count == 1
