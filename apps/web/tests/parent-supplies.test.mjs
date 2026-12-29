@@ -83,7 +83,7 @@ test('[TEST] 앞날 급식은 알림장이 없어도 식단표의 음식과 알�
   assert.deepEqual(globalThis.menuAsked, ['2027-01-05', '2027-01-05', 'own-child']);
   assert.match(html, /1월 5일 식단표에 이렇게 적혀 있어요\./);
   assert.match(html, /점심 · 보리밥, 미역국\(대두·6번 원에 확인 중\)/);
-  assert.match(html, /오후 간식 · 고구마 \(알레르기 표시 없음\)/);
+  assert.match(html, /오후 간식 · 고구마<\/span><span>오후 간식 · 알레르기 표시 없음<\/span>/);
   assert.equal(html.match(/알레르기 표시 없음/g).length, 1);
   assert.match(html, /오전 간식 · 원에 확인 중이에요/);
   globalThis.menu = {data: [], isPending: false, isError: false};

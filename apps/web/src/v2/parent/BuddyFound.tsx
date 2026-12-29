@@ -2,7 +2,7 @@ import { api } from "@/api/client";
 /* 학부모 v2 · 묻고 전하기에서 찾은 것. AI는 무엇을·언제 것을 찾을지만 정하고(POST /parent/ask),
    내용은 여기서 기존 API(알림장·앨범·원 일정·보낸 요청·버스)로 꺼내 기록된 그대로 보여 준다. 그래서 권한도 기존 그대로다.
    일부만 있으면 있는 것을 먼저 보이고 없는 날은 없다고 말한다. 아무것도 없으면 onEmpty로 '선생님께 묻기' 카드를 띄운다. */
-import { useEffect, useRef, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, type ReactNode } from "react";
 import { Link } from "react-router";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useAlbum } from "@/api/feed";
@@ -144,7 +144,8 @@ function MealFound({ look, child, name, onAsk, onEmpty }: Props) {
       {links}
       {shown.map((d) => (
         <Link key={d.date} className="src" to="/parent/all/meals"><b>{md(d.date)}({weekday(d.date)}) 식단표</b>
-          {d.meals.map((m) => <span key={m.meal}>{m.meal} · {m.dishes.map(dishText).join(", ")}{noMark(m) && ` (${NO_MARK})`}</span>)}
+          {/* 끼니 끝에 붙이면 마지막 음식 하나에 대한 말로 읽혀 줄을 따로 둔다 */}
+          {d.meals.map((m) => <Fragment key={m.meal}><span>{m.meal} · {m.dishes.map(dishText).join(", ")}</span>{noMark(m) && <span>{m.meal} · {NO_MARK}</span>}</Fragment>)}
           {d.missing.length > 0 && <span>{d.missing.join(", ")} · 원에 확인 중이에요</span>}
         </Link>
       ))}
