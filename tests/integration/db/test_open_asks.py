@@ -33,12 +33,14 @@ class Reader:
         self.parts, self.marks, self.meanwhile, self.answer, self.shown = parts, marks or {}, meanwhile, answer, None
 
     def json(self, system, user):
-        self.shown = json.loads(user).get("open_asks")
+        data = json.loads(user)
+        if "request_type" in data:  # 상담 희망 시간도 같은 감독 대역을 쓰므로 분류 입력만 기록한다.
+            self.shown = data.get("open_asks")
         if self.meanwhile:
             self.meanwhile()
         return dict(PLAIN, **(dict(withdrawn=[], changed=[]) | self.answer), items=[
-            dict(PLAIN, work_type=JOBS.get(quote, "consultation"), quote=quote, slot_quote=None,
-                 **({"intent": "notice", "work_type": "inquiry"} if quote == THANKS else {})) | self.marks.get(quote, {})
+            dict(PLAIN, work_type=JOBS.get(quote, "consultation"), quote=quote, slot_quote=None)
+            | ({"intent": "notice", "work_type": "inquiry"} if quote == THANKS else {}) | self.marks.get(quote, {})
             for quote in self.parts])
 
 
