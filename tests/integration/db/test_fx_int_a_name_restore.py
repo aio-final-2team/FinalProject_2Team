@@ -21,6 +21,7 @@ from tests.integration.db.test_cards import BASE, auth
     (design, damage) for design in ("legacy", "a") for damage in (None, "truncate", "anonymous")
 ] + [("collaboration", None), ("collaboration_prefix", None)])
 def test_reply_restores_before_validation_and_approval_or_holds(db_client, seeded_db, monkeypatch, design, damage):
+    held = damage == "anonymous"
     content = f"[TEST] {EVENT}에서 노을과 바다가 블록 놀이를 했어요."
     prefix = design == "collaboration_prefix"
     if prefix:
@@ -70,7 +71,7 @@ def test_reply_restores_before_validation_and_approval_or_holds(db_client, seede
             sources = reply.documents(conn, seed.ORG, PARENT, "inquiry", "notice", EVENT) if design.startswith("collaboration") else []
     if design == "a":
         [result] = run(seeded_db, rid)
-        assert [h.code for h in result.holds] == (["H3"] if damage else [])
+        assert [h.code for h in result.holds] == (["H3"] if held else [])
     elif design.startswith("collaboration"):
         monkeypatch.setenv("REQUEST_COLLAB_GRAPH", "1")
         monkeypatch.setattr(graph_agent, "_search_request", lambda *_: sources)
@@ -83,8 +84,8 @@ def test_reply_restores_before_validation_and_approval_or_holds(db_client, seede
                             dict(rid=rid)).mappings().one()
     assert all("노을" not in str(data) and "바다" not in str(data) for _, data in seen)
     assert all(marker not in str((card["draft"], card["check_result"])) for marker in ("⟪", "⟫", "아이:", "○○"))
-    assert card["check_result"]["passed"] == (damage is None)
-    if damage:
+    assert card["check_result"]["passed"] == (not held)
+    if held:
         assert not card["draft"].get("text")
         assert db_client.post(f"{BASE}/cards/{card['id']}/decisions", headers=auth(seed.TEACHER), json=dict(
             version=card["version"], decision="approve")).status_code == 409
@@ -99,7 +100,7 @@ def test_reply_restores_before_validation_and_approval_or_holds(db_client, seede
     assert parent.status_code == 200
     with seeded_db.connect() as conn:
         outgoing = [m["body"] for m in commands.messages(conn, seed.ORG, rid) if m["sender_role"] == "teacher"]
-    assert outgoing == ([] if damage else [content])
+    assert outgoing == ([] if held else [content])
     assert all(marker not in str((outgoing, parent.json())) for marker in ("⟪", "⟫", "아이:", "○○"))
 
 

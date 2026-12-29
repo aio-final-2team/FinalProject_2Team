@@ -24,6 +24,7 @@ from time import perf_counter
 from typing import Protocol
 
 log = logging.getLogger(__name__)
+reply_check = contextvars.ContextVar("model_reply_check", default=None)  # 복원 검사도 호출 한 행의 결과에 넣어요.
 TIMEOUT_SECONDS = 30.0
 RETRY_DELAYS = (1.0, 2.0)
 # 지시문 파일(prompts/*.md)에서 실행할 때 코드가 채우는 칸. 다른 `{이름}`은 함께 보내는 자료의 칸을 가리키는 말이라 그대로 나간다.
@@ -40,9 +41,10 @@ for _name in ("LANGSMITH_HIDE_INPUTS", "LANGSMITH_HIDE_OUTPUTS"):
 class ModelError(Exception):
     """모델 호출이 실패했거나 JSON이 아닌 답을 받았다. format=True면 답 모양 문제라 한 번 더 물어볼 만하다."""
 
-    def __init__(self, message: str, format: bool = False):
+    def __init__(self, message: str, format: bool = False, *, error_type: str | None = None):
         super().__init__(message)
         self.format = format
+        self.error_type = error_type
 
 
 def twice(call):
@@ -222,7 +224,7 @@ def model_call(model, role, *, system="", user="", audio=None):
         yield call
     except Exception as error:
         cause = error.__cause__ if isinstance(error, ModelError) else None
-        error_type = type(cause if cause is not None else error).__name__
+        error_type = getattr(error, "error_type", None) or type(cause if cause is not None else error).__name__
         detail = refusal(cause if cause is not None else error)
         raise
     finally:
@@ -290,4 +292,6 @@ class OpenAIModel:
                 raise ModelError("JSON이 아닌 답", format=True) from error
             if not isinstance(answer, dict):
                 raise ModelError("JSON 객체가 아닌 답", format=True)
+            if check := reply_check.get():
+                check(answer)
             return answer

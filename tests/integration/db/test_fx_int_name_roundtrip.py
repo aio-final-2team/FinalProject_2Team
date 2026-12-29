@@ -1,4 +1,4 @@
-"""[TEST] 모델 사본의 자리표는 알림장 저장·발송에 남지 않고 손상은 사람에게 인계해요."""
+"""[TEST] 자리표의 괄호 손상은 복원하고, 이름을 잃은 답은 사람에게 인계해요."""
 
 from dataclasses import replace
 
@@ -48,7 +48,7 @@ def test_note_ai_original_and_parent_send_restore_names(db_client, seeded_db, mo
 
 @pytest.mark.parametrize("design", ["legacy", "a"])
 @pytest.mark.parametrize("damage", ["truncate", "strip_brackets", "anonymous"])
-def test_damaged_note_placeholder_is_held_before_send(db_client, seeded_db, monkeypatch, teacher, graph_models, design, damage):
+def test_damaged_note_placeholder_restores_or_is_held_before_send(db_client, seeded_db, monkeypatch, teacher, graph_models, design, damage):
     monkeypatch.setattr(config, "settings", replace(config.settings, agent_design=design))
     monkeypatch.delenv("NOTE_GATHER", raising=False)
 
@@ -63,10 +63,15 @@ def test_damaged_note_placeholder_is_held_before_send(db_client, seeded_db, monk
         child_id=str(seed.CHILD), memo="[TEST] 노을과 블록 놀이")]).status_code == 202
     target = next(n for n in notes(db_client, teacher) if n["child_id"] == str(seed.CHILD))
     assert target["status"] == "needs_check"
-    assert any(c["kind"] == "draft_failed" for c in target["open_checks"])
+    held = damage == "anonymous"
+    assert any(c["kind"] == ("draft_failed" if held else "other_child") for c in target["open_checks"])
     assert db_client.post(BASE + "/daily-notes/send", headers=teacher, json=batch()).status_code == 409
+    if not held:
+        confirm_and_send(db_client, teacher)
     with seeded_db.connect() as conn:
         stored = conn.execute(text("SELECT content,ai_original,open_checks,sent_at FROM daily_notes WHERE id=:id"),
                               dict(id=target["id"])).one()
-    assert stored.sent_at is None
+    assert (stored.sent_at is None) == held
+    if not held:
+        assert "[TEST] 노을과 블록 놀이" in str((stored.content, stored.ai_original))
     assert_no_tokens(stored)
