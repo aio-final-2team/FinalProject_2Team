@@ -60,6 +60,20 @@ def last_wish(conn, org, request_id, today):
     return wish
 
 
+def off_wish(conn, org, request_id, offered, now):
+    """보호자가 바란 때에 빈 시간이 하나도 없어 다른 때만 알려 드렸는지. 후보를 찾을 때 읽어 둔 희망과 견줘요."""
+    from app.modules.consultations.slots import preference_key
+
+    wish = conn.scalar(text("""
+        SELECT detail->'wish' FROM events WHERE org_id=:org AND request_id=:id AND detail ? 'wish'
+        ORDER BY id DESC LIMIT 1
+    """), dict(org=org, id=request_id))
+    if not wish or not offered:
+        return False
+    key = preference_key(wish, now)
+    return all(key(slot)[0] for slot in offered)
+
+
 def proposed(conn, org, card, candidates):
     rid, reason, periods = conn.execute(text("""
         SELECT c.request_id, last.code, ARRAY(

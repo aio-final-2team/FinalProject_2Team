@@ -44,7 +44,7 @@ export type RequestDetail = {
   timeline: { label: string; at: string; stage?: "received" | "review" | "answered" | "closed" | null }[];
   /** 돌봄 메모 확인 대기(서버 #377). 서버가 아직 안 주면 없다 */
   memory_candidates?: { id: number; child_name: string; content: string }[];
-  consultation?: { slots: Slot[]; booking: { id: string; room: string; period: { start: string; end: string }; mode?: "in_person" | "video"; expected_end_at?: string | null } | null; cancellations?: Cancellation[] } | null;
+  consultation?: { slots: Slot[]; booking: { id: string; room: string; period: { start: string; end: string }; mode?: "in_person" | "video"; expected_end_at?: string | null } | null; cancellations?: Cancellation[]; /** 바란 때에 빈 시간이 없어 다른 때만 왔다 */ off_wish?: boolean } | null;
   sources?: { document_title: string; location: string | null; effective_from: string | null }[];
   rejection?: { reason_code: string; reason_text: string } | null;
   /** 투약·귀가 요청일 때만 있다 */

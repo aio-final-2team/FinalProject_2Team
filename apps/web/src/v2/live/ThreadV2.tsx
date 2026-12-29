@@ -474,7 +474,8 @@ export default function ThreadV2() {
           <p className="cap">원장님께 물은 말</p><p style={{ whiteSpace: "pre-wrap" }}>{d.escalation_note.text}</p>
           <p className="fn num">{d.escalation_note.by.display_name} · {when(d.escalation_note.at)}</p>
         </section>}
-        {urgent && <p className="uband">긴급{escalated ? " · 원장님께 보고됨" : ""}</p>}
+        {/* 원장님 카드(CardDetail)와 같은 까닭 한 줄. 서버가 준 것이 없으면 적지 않는다 */}
+        {urgent && <p className="uband">긴급{escalated ? " · 원장님께 보고됨" : ""}{d.card.draft.risk_reason?.trim() && <span className="uwhy">{d.card.draft.risk_reason.trim()}</span>}</p>}
         <ol className="stepbar" aria-label="진행 단계" style={{ gridTemplateColumns: `repeat(${STEPS.length},1fr)` }}>
           {STEPS.map((n, i) => (
             <li key={n} className={i < step ? "d" : i === step ? "n" : ""}>

@@ -1,5 +1,6 @@
 """학부모 요청·대화·확인. 범위 검사와 SQL 변경을 같은 트랜잭션에서 해요."""
 
+from datetime import datetime
 from typing import get_args
 
 from sqlalchemy import text
@@ -387,8 +388,6 @@ def reoffer(connection, req, card, candidates, *, preference, round_no):
 
 
 def choices(user, request_id, body):
-    from datetime import datetime
-    from app.core.schedule import KST
     from app.modules.consultations import slots as timetable
     from app.modules.consultations.bookings import lock_resources
     from app.modules.orchestration import store
@@ -568,6 +567,8 @@ def detail(user, request_id):
                                        "room": row["room"], "status": row["status"]} for row in slots],
                             "booking": bookings.confirmed(connection, user.org_id, request_id),
                             "requested_mode": req["consult_mode"],
+                            "off_wish": slot_audit.off_wish(connection, user.org_id, request_id, [
+                                row for row in slots if row["status"] == "proposed"], datetime.now(KST)),
                             "cancellations": cancellation.history(connection, user.org_id, request_id)}
         rejection = connection.execute(text("""
             SELECT a.reason_code,a.reason_text FROM approvals a JOIN cards c ON (c.id,c.org_id)=(a.card_id,a.org_id)
