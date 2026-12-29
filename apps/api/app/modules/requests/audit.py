@@ -68,8 +68,15 @@ def from_plan(fields, plan):
 def reason(fields):
     # 감독의 한 줄 가림·길이 검사 뒤에도 이름·건강 정보가 남을 수 있다.
     value = fields.get("risk_reason")
-    if fields.get("risk_level") == "uncertain" and isinstance(value, str) and value:
+    if fields.get("risk_level") in ("urgent", "uncertain") and isinstance(value, str) and value:
         return fingerprint(value[:supervisor.RISK_REASON_MAX])
+
+
+@best_effort
+def stored_reason(fields):
+    # requests.risk_reason은 0040의 보존 계약대로 판단 필요만 저장한다. 긴급 근거는 카드와 이벤트 감사 해시로 간다.
+    if fields.get("risk_level") == "uncertain":
+        return reason(fields)
 
 
 def classification(fields):
