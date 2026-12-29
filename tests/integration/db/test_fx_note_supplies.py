@@ -284,3 +284,24 @@ def test_confirmed_closed_tomorrow_blocks_unchecked_note_send(seeded_db, monkeyp
     with pytest.raises(ApiError) as blocked:
         notes.send(users.get_user(seed.TEACHER), type("Send", (), {"classroom_id": seed.CLASS_STAR, "note_date": date(2026, 12, 28)})())
     assert blocked.value.code == "NOTE_BATCH_BLOCKED"
+
+
+def test_schedule_only_material_becomes_a_note_supplies_line(seeded_db, monkeypatch):
+    with seeded_db.begin() as conn:
+        conn.execute(text("UPDATE documents SET status='superseded' WHERE org_id=:org"), dict(org=seed.ORG))
+        doc = upload(conn, "[TEST] 12/18 준비물은 물통")
+        conn.execute(text("UPDATE documents SET doc_type='schedule' WHERE id=:id"), dict(id=doc))
+    seen = []
+
+    def read(material):
+        seen.extend(material["documents"])
+        return notice_lines("물통")(material)
+
+    supplies_ai(monkeypatch, read)
+    monkeypatch.setattr(runner, "_write", lambda payload, *_args, **_kwargs: stub_writer.write(payload))
+    key = start(monkeypatch, date(2026, 12, 17))
+    runner.run_daily_note_drafts(key)
+    rows, _ = saved(seeded_db, key)
+    assert seen and {d["source"] for d in seen} == {"schedule"}
+    assert all(any(line["key"] == "supplies" and "물통" in line["value"]
+                   for line in row["content"]["items"]) for row in rows)

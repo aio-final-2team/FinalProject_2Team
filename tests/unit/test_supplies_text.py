@@ -71,8 +71,8 @@ def test_polished_words_are_used_only_when_teacher_words_are_all_there(decide, w
 
 
 @pytest.mark.parametrize("evidence, problem, action", [
-    ([4], "준비물이 가정통신문과 달라 보여요.", "12/22(화) 눈썰매 장갑 2켤레"),
-    (["4. 12/22(화) 눈썰매", 99], "준비물이 가정통신문과 달라 보여요.", "12/22(화) 눈썰매 장갑 2켤레"),
+    ([4], "준비물이 올린 자료와 달라 보여요.", "12/22(화) 눈썰매 장갑 2켤레"),
+    (["4. 12/22(화) 눈썰매", 99], "준비물이 올린 자료와 달라 보여요.", "12/22(화) 눈썰매 장갑 2켤레"),
     ([], "준비물에 적은 날짜가 맞는지 확인해 주세요.", "원이 여는 날")])
 def test_conflict_keeps_teacher_words_and_shows_the_notice(decide, evidence, problem, action):
     result, values, _ = decide(material("물통\n내일 눈썰매 장갑", NOTICE),
@@ -86,7 +86,7 @@ def test_conflict_keeps_teacher_words_and_shows_the_notice(decide, evidence, pro
 
 def test_unclear_answer_is_a_check_too(decide):
     result, values, _ = decide(material("물통", NOTICE), {"lines": [line(1, "물통", None)]})
-    assert values == ["물통"] and result["checks"][0]["problem"] == "준비물이 가정통신문과 맞는지 확인해 주세요."
+    assert values == ["물통"] and result["checks"][0]["problem"] == "준비물이 올린 자료와 맞는지 확인해 주세요."
 
 
 @pytest.mark.parametrize("bad", [
@@ -95,7 +95,7 @@ def test_unclear_answer_is_a_check_too(decide):
 def test_failure_keeps_teacher_words_and_asks_teacher(decide, bad):
     result, values, fake = decide(material("물통", NOTICE), bad)
     assert values == ["물통"] and result["hold"].code == "H3"
-    assert [c["problem"] for c in result["checks"]] == ["준비물을 가정통신문과 견줘 보지 못했어요."]
+    assert [c["problem"] for c in result["checks"]] == ["준비물을 ‘[TEST] 안내 0’ 자료와 견줘 보지 못했어요."]
     assert len(fake.sent) == (1 if isinstance(bad, Exception) else 2)
     result, values, _ = decide(material("물통"), bad)  # 견줄 통신문이 없으면 확인할 것도 없다
     assert values == ["물통"] and result["checks"] == []
@@ -126,18 +126,19 @@ def test_blank_uses_notice_lines_with_source(decide):
 def test_words_without_evidence_are_not_sent_to_parents(decide, bad):
     result, values, fake = decide(material("", NOTICE), {"items": [bad]})
     assert values == [] and len(fake.sent) == 2
-    assert [(c["kind"], c["problem"]) for c in result["checks"]] == [("check_failed", "가정통신문에서 준비물을 확인하지 못했어요.")]
+    assert [(c["kind"], c["problem"]) for c in result["checks"]] == [("check_failed", "‘[TEST] 안내 0’ 자료에서 준비물을 확인하지 못했어요.")]
 
 
-def test_schedule_is_only_compared_and_never_the_source(decide):
+def test_schedule_can_be_compared_and_used_as_the_only_source(decide):
     both = material("", NOTICE)
     both["documents"].append(dict(both["documents"][0], document_id="plan", title="일정표", source="schedule", content="12/21(월) 별빛공방"))
     result, values, _ = decide(both, {"items": [item("12/18(금) 앞치마 1개", [5, 2], True)]})
     assert values == ["12/18(금) 앞치마 1개"] and result["lines"][0]["source"]["document_id"] == "doc-0"
     assert "12/21(월) 별빛공방 / 12/18(금) 별빛공방 — 앞치마 1개" in result["checks"][0]["action"]
-    assert decide(both, {"items": [item("12/21(월) 공방", [5])]})[1] == []
+    result, values, _ = decide(both, {"items": [item("12/21(월) 공방", [5])]})
+    assert values == ["12/21(월) 공방"] and result["lines"][0]["source"]["document_id"] == "plan"
     _, _, fake = decide(material("", "12/21(월) 공방", source="schedule"), {"items": []})
-    assert fake.sent == []  # 통신문이 하나도 없으면 묻지 않는다
+    assert len(fake.sent) == 1 and fake.sent[0]["documents"][0]["kind"] == "일정표"
 
 
 def test_too_long_notices_are_not_cut(decide):
@@ -161,3 +162,15 @@ def test_changed_notice_before_save_is_left_to_teacher(decide):
     blank = material("", NOTICE)
     done, _, _ = decide(blank, {"items": [item("12/18(금) 앞치마 1개", [2])]})
     assert supplies.settle(done, blank, material("", "새 안내"))["lines"] == []  # 옛 통신문 글은 내보내지 않는다
+
+
+def test_no_material_does_not_call_ai(decide):
+    result, values, fake = decide(material(), {"items": []})
+    assert result == supplies.EMPTY and values == [] and fake.sent == []
+
+
+@pytest.mark.parametrize("teacher", ["", "물통"])
+def test_schedule_failure_names_the_uploaded_material(decide, teacher):
+    result, _, _ = decide(material(teacher, "금요일 물통", source="schedule"), TimeoutError("[TEST]"))
+    assert "[TEST] 안내 0" in result["checks"][0]["problem"]
+    assert "가정통신문" not in str(result["checks"])
