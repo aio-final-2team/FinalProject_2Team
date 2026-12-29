@@ -9,7 +9,8 @@ from uuid import uuid4
 import pytest
 
 from app.core.memory_rules import memory_page
-from app.mock import memories as mock, store
+from app.mock import store  # store를 먼저 불러야 모의 기억과 서로 부르다 막히지 않는다
+from app.mock import memories as mock
 from app.modules.memories import memories as db
 
 
