@@ -4144,7 +4144,7 @@ MVP 설정값은 서버 설정(`.env`)으로 관리한다. `.env.example`에는 
 
 ### 올린 자료 내리기
 
-자료 상세 `GET /documents/{document_id}`는 `withdraw: {allowed, events, closed_days, menu_days}`도 돌려줘요. `events`는 같은 행사(occasion)·같은 날을 적은 다른 사용 중 자료가 없는 일정 수, `closed_days`는 내리면 사라지는 쉬는 날짜 수, `menu_days`는 적용 반·공개 범위가 같은 다른 식단으로 채워지지 않는 날짜 수예요. 보호자는 allowed=false와 수 0을 받아요.
+자료 상세 `GET /documents/{document_id}`는 교직원에게 `withdraw: {allowed, events, closed_days, menu_days}`도 돌려줘요. `events`는 내리면 일부 반·공개 범위에서 사라지는 행사 수로, 같은 행사(occasion)·같은 날을 한 번만 세고 쉬는 날은 빼요. `closed_days`와 `menu_days`는 각각 사라지는 쉬는 날짜 수와 식단 날짜 수예요. 남는 사용 중 자료들의 반을 합쳐 내릴 자료의 모든 반을 덮고, 보호자용 자료라면 보호자에게도 공개된 경우에만 남는다고 세요. 원 전체 자료는 원의 모든 반을 기준으로 하며, 교직원 전용 자료도 같은 계산을 써요. 예상 수는 원 일정 잠금 없이 읽고, 보호자는 계산하지 않고 `withdraw: null`을 받아요. 내리기를 누르면 잠금 안에서 다시 계산해요.
 
 `DELETE /documents/{document_id}`는 204예요. 원 전체 자료는 원장님, 반 자료는 그 반 담임도 내려요. 쉬는 날 일정이 걸린 자료는 원장님만 내려요. 다른 원·반의 범위 거부는 기존 404, 역할 거부는 403이에요. 이미 내렸으면 같은 권한으로 204를 돌려주고 이력은 한 번만 남겨요.
 

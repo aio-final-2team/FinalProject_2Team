@@ -265,11 +265,15 @@ def _withdraw_materials(user, doc):
     state = store.state()
     rows = [e for e in state.org_events.values() if e["org_id"] == user.org_id and e["status"] != "replaced"
             and (e["document_id"] == doc.id or state.documents[e["document_id"]].status == "active")]
+    rows = [e | dict(visibility=state.documents[e["document_id"]].visibility,
+                     classroom_ids=state.document_classrooms.get(e["document_id"], [])) for e in rows]
     document = dict(id=doc.id, status=doc.status, classroom_ids=state.document_classrooms.get(doc.id, []))
-    return document, rows, plan(user, document, rows)
+    return document, rows, plan(user, document, rows, classrooms=[c.id for c in state.classrooms.values() if c.org_id == user.org_id])
 
 
 def withdraw_info(user, doc):
+    if user.role == "parent":
+        return None
     with store._lock:
         return _withdraw_materials(user, doc)[2][0]
 
@@ -284,7 +288,7 @@ def withdraw(user, document_id):
         if doc.status == "superseded":
             return
         for source, target in transfers:
-            target.update(status="confirmed", confirmed_by=source["confirmed_by"], confirmed_at=source.get("confirmed_at"))
+            store.state().org_events[target["id"]].update(status="confirmed", confirmed_by=source["confirmed_by"], confirmed_at=source.get("confirmed_at"))
         doc.status = "superseded"
         state = store.state()
         state.events.append(store.Event(state.next_int(), user.org_id, "checked", actor_type="user", actor_id=user.id,

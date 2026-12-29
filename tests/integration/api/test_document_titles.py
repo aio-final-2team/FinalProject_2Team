@@ -113,7 +113,7 @@ def test_withdraw_class_material_once_with_actor(client, teacher, teacher_other,
     path = f"{BASE}/documents/{doc['id']}"
     preview = client.get(path, headers=teacher).json()['document']['withdraw']
     assert preview == dict(allowed=True, events=0, closed_days=0, menu_days=0)
-    assert not client.get(path, headers=parent).json()['document']['withdraw']['allowed']
+    assert client.get(path, headers=parent).json()['document']['withdraw'] is None
     err(client.delete(path, headers=teacher_other), 404, 'NOT_FOUND')
     err(client.delete(path, headers=parent), 403, 'FORBIDDEN_ROLE')
     for _ in range(2):

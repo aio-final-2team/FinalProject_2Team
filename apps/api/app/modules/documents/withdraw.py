@@ -13,7 +13,9 @@ from app.modules.documents.ingest import _row, in_scope
 def materials(conn, org, doc):
     args = dict(org=org, doc=doc)
     events = [dict(e) for e in conn.execute(text("""
-        SELECT e.* FROM org_events e JOIN documents d ON (d.id,d.org_id)=(e.document_id,e.org_id)
+        SELECT e.*,d.visibility,
+            ARRAY(SELECT classroom_id FROM document_classrooms WHERE org_id=d.org_id AND document_id=d.id) AS classroom_ids
+        FROM org_events e JOIN documents d ON (d.id,d.org_id)=(e.document_id,e.org_id)
         WHERE e.org_id=:org AND (d.status='active' OR d.id=:doc) AND e.status<>'replaced' ORDER BY e.id
     """), args).mappings()]
     menus = [dict(m) for m in conn.execute(text("""
@@ -24,12 +26,13 @@ def materials(conn, org, doc):
           AND b.status NOT IN ('empty','replaced') AND b.day IS NOT NULL
           AND coalesce(d.effective_from,b.day)<=b.day AND coalesce(d.effective_to,b.day)>=b.day
     """), args).mappings()]
-    return events, menus
+    return events, menus, list(conn.scalars(text("SELECT id FROM classrooms WHERE org_id=:org"), args))
 
 
 def info(user, document):
+    if user.role == "parent":
+        return None
     with transaction() as conn:
-        calendar.lock(conn, user.org_id)
         row = _row(conn, user.org_id, document["id"])
         return rules.plan(user, row, *materials(conn, user.org_id, row["id"]))[0]
 
@@ -39,11 +42,11 @@ def withdraw(user, document_id):
     with transaction() as conn:
         calendar.lock(conn, user.org_id)
         row = _row(conn, user.org_id, document_id)
-        events, menus = materials(conn, user.org_id, document_id)
+        events, menus, classrooms = materials(conn, user.org_id, document_id)
         rules.permission(user, row, events)
         if row["status"] == "superseded":
             return
-        counts, transfers = rules.plan(user, row, events, menus)
+        counts, transfers = rules.plan(user, row, events, menus, classrooms)
         for source, target in transfers:
             conn.execute(text("""
                 UPDATE org_events SET status='confirmed',confirmed_by=:who,confirmed_at=:at WHERE id=:id AND org_id=:org

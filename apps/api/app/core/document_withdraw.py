@@ -10,7 +10,7 @@ def permission(user, document, events):
     check_closed_day(user, *(e["closed"] for e in events if e["document_id"] == document["id"]))
 
 
-def plan(user, document, events, menus=()):
+def plan(user, document, events, menus=(), classrooms=()):
     try:
         permission(user, document, events)
         allowed = document["status"] != "superseded"
@@ -33,13 +33,15 @@ def plan(user, document, events, menus=()):
             transfers.append((e, target))
             remaining[key(e)] = e  # 같은 행사를 적은 여러 줄 중 한 줄만 확인한다
     def shut(rows):
-        return {e["date"] + timedelta(days=n) for e in rows if e["closed"]
-                for n in range(((e["end_date"] or e["date"]) - e["date"]).days + 1)}
-    def covered(row):
-        alternatives = [m for m in menus if m["document_id"] != document["id"] and (m["day"], m["meal"]) == (row["day"], row["meal"])
-                        and (row["visibility"] == "staff" or m["visibility"] != "staff")]
-        return any(not m["classroom_ids"] for m in alternatives) or bool(row["classroom_ids"]) and set(row["classroom_ids"]) <= {
+        return [dict(e, date=e["date"] + timedelta(days=n)) for e in rows if e["closed"]
+                for n in range(((e["end_date"] or e["date"]) - e["date"]).days + 1)]
+    def covered(row, alternatives):
+        alternatives = [m for m in alternatives if row["visibility"] == "staff" or m["visibility"] != "staff"]
+        return any(not m["classroom_ids"] for m in alternatives) or bool(alternatives) and set(row["classroom_ids"] or classrooms) <= {
             room for m in alternatives for room in m["classroom_ids"]}
-    return dict(empty, events=len({key(e) for e in own} - remaining.keys()),
-                closed_days=len(shut(own) - shut(others)),
-                menu_days=len({m["day"] for m in menus if m["document_id"] == document["id"] and not covered(m)})), transfers
+    other_days = shut(others)
+    return dict(empty, events=len({key(e) for e in own if not e["closed"] and not covered(
+                    e, [o for o in others if not o["closed"] and key(o) == key(e)])}),
+                closed_days=len({e["date"] for e in shut(own) if not covered(e, [o for o in other_days if o["date"] == e["date"]])}),
+                menu_days=len({m["day"] for m in menus if m["document_id"] == document["id"] and not covered(
+                    m, [o for o in menus if o["document_id"] != document["id"] and (o["day"], o["meal"]) == (m["day"], m["meal"])])})), transfers

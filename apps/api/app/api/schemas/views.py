@@ -671,13 +671,13 @@ class ReadingReviewResponse(BaseModel):
 
 class DocumentWithdraw(BaseModel):
     allowed: bool
-    events: int
-    closed_days: int
-    menu_days: int
+    events: int = Field(description="내리면 일부 반·공개 범위에서 사라지는 행사 수. 같은 행사·날짜로 세며 쉬는 날은 제외")
+    closed_days: int = Field(description="내리면 일부 반·공개 범위에서 사라지는 쉬는 날짜 수")
+    menu_days: int = Field(description="내리면 일부 반·공개 범위에서 사라지는 식단 날짜 수")
 
 
 class DocumentView(BaseModel):
-    withdraw: DocumentWithdraw | None = None
+    withdraw: DocumentWithdraw | None = Field(default=None, description="잠금 없이 읽은 내리기 예상 수. 보호자는 계산하지 않고 null, 실행 때 다시 계산")
     reading_review: ReadingReview | None = None
     menu_review: MenuReview | None = None
     event_review: DocumentEventReview | None = None  # AI가 이 자료에서 옮긴 일정이에요. 학부모와 이 기능 전 자료는 null

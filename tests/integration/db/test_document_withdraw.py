@@ -36,10 +36,10 @@ def doc(client, label, *, rooms=(seed.CLASS_STAR,), kind='notice'):
     return UUID(response.json()['document']['id'])
 
 
-def event(conn, document, *, occasion=None, day=DAY, closed=False, who=seed.TEACHER, status='confirmed'):
-    return conn.scalar(text("""INSERT INTO org_events(org_id,document_id,title,date,closed,occasion,status,confirmed_by,confirmed_at)
-        VALUES (:org,:doc,'[TEST] 행사',:day,:closed,:occasion,:status,:who,:at) RETURNING id"""),
-        dict(org=seed.ORG,doc=document,day=day,closed=closed,occasion=occasion or uuid4(),status=status,
+def event(conn, document, *, occasion=None, day=DAY, end=None, closed=False, who=seed.TEACHER, status='confirmed'):
+    return conn.scalar(text("""INSERT INTO org_events(org_id,document_id,title,date,end_date,closed,occasion,status,confirmed_by,confirmed_at)
+        VALUES (:org,:doc,:title,:day,:end,:closed,:occasion,:status,:who,:at) RETURNING id"""),
+        dict(org=seed.ORG,doc=document,title='[TEST] 쉬는 날' if closed else '[TEST] 행사',day=day,end=end,closed=closed,occasion=occasion or uuid4(),status=status,
              who=who if status=='confirmed' else None,at=AT if status=='confirmed' else None))
 
 
@@ -83,9 +83,55 @@ def test_withdraw_closed_class_material_is_director_only(db_client, seeded_db):
     key=doc(db_client,'쉬는 날')
     with seeded_db.begin() as c:
         event(c,key,closed=True)
-    assert detail(db_client,key)['withdraw']==dict(allowed=False,events=1,closed_days=1,menu_days=0)
+    assert detail(db_client,key)['withdraw']==dict(allowed=False,events=0,closed_days=1,menu_days=0)
     assert db_client.delete(f'{BASE}/{key}',headers=headers()).status_code==403
     assert db_client.delete(f'{BASE}/{key}',headers=headers(seed.DIRECTOR)).status_code==204
+
+
+def test_withdraw_org_material_lost_outside_remaining_class(db_client, seeded_db):
+    first, other = doc(db_client, '원 전체', rooms=()), doc(db_client, '한 반만 남음')
+    occasion = uuid4()
+    with seeded_db.begin() as c:
+        event(c, first, occasion=occasion)
+        kept = event(c, other, occasion=occasion, status='pending')
+        for key in (first, other):
+            event(c, key, closed=True, end=DAY+timedelta(days=1))
+            meal(c, key, '[TEST] 밥')
+    assert detail(db_client, first, seed.DIRECTOR)['withdraw'] == dict(allowed=True, events=1, closed_days=2, menu_days=1)
+    assert db_client.delete(f'{BASE}/{first}', headers=headers(seed.DIRECTOR)).status_code == 204
+    with seeded_db.connect() as c:
+        assert c.execute(text('SELECT status,confirmed_by,confirmed_at FROM org_events WHERE id=:id'), dict(id=kept)).one() == ('confirmed', seed.TEACHER, AT)
+
+
+def test_withdraw_remaining_classes_cover_all_readers(db_client, seeded_db):
+    first = doc(db_client, '원 전체', rooms=())
+    remaining = [doc(db_client, f'반별 사본 {room}', rooms=(room,)) for room in (seed.CLASS_STAR, seed.CLASS_SUN)]
+    occasion = uuid4()
+    with seeded_db.begin() as c:
+        for key in (first, *remaining):
+            event(c, key, occasion=occasion)
+            event(c, key, closed=True, end=DAY+timedelta(days=1))
+            meal(c, key, '[TEST] 밥')
+    assert detail(db_client, first, seed.DIRECTOR)['withdraw'] == dict(allowed=True, events=0, closed_days=0, menu_days=0)
+    with seeded_db.begin() as c:
+        c.execute(text("UPDATE documents SET visibility='staff' WHERE id=:id"), dict(id=remaining[1]))
+    assert detail(db_client, first, seed.DIRECTOR)['withdraw'] == dict(allowed=True, events=1, closed_days=2, menu_days=1)
+    with seeded_db.begin() as c:
+        c.execute(text("UPDATE documents SET visibility='staff' WHERE id=:id"), dict(id=first))
+    assert detail(db_client, first, seed.DIRECTOR)['withdraw'] == dict(allowed=True, events=0, closed_days=0, menu_days=0)
+
+
+def test_withdraw_detail_does_not_wait_for_calendar_lock(db_client, seeded_db, monkeypatch):
+    from app.modules.documents import withdraw
+    key = doc(db_client, '잠금 중에도 읽기', rooms=())
+    with ThreadPoolExecutor(1) as pool:
+        with seeded_db.begin() as c:
+            calendar.lock(c, seed.ORG)
+            assert pool.submit(detail, db_client, key, seed.DIRECTOR).result(timeout=3)['withdraw']['allowed']
+            def must_not_calculate(*args):
+                pytest.fail('[TEST] 보호자에게 내리기 수를 계산했어')
+            monkeypatch.setattr(withdraw, 'materials', must_not_calculate)
+            assert pool.submit(detail, db_client, key, seed.PARENT).result(timeout=3)['withdraw'] is None
 
 
 def test_withdraw_twice_concurrently_records_once(db_client, seeded_db):
