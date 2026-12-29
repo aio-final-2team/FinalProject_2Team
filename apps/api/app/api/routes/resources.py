@@ -6,7 +6,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Path, Query, Response, UploadFile
 
-from app.api.schemas.actions import NoteDraftIn, NoteSendIn, NotePatchIn, NoteCorrectIn, MemoryConfirmIn, SavedAnswerStatusIn
+from app.api.schemas.actions import NoteDraftIn, NoteBatchIn, NotePatchIn, NoteCorrectIn, MemoryConfirmIn, SavedAnswerStatusIn
 from app.api.schemas.actions import NoteCloseIn, NoteRevisionIn, NoteRevisionResponse
 from app.api.schemas.auth import ChildList
 from app.api.schemas.views import (NotificationList, NotificationResponse, DraftResponse, NoteList, NoteResponse,
@@ -155,7 +155,7 @@ def correct_note(note_id: UUID, body: NoteCorrectIn, user: CurrentUser = Depends
 
 @router.post("/daily-notes/send", response_model=SendResponse, responses=errors(401, 403, 404, 409, 422),
              description="초안 작업이 queued·running·failed면 409 NOTE_BATCH_BLOCKED, details.blocked=[]로 답해요.")
-def send_notes(body: NoteSendIn, user: CurrentUser = Depends(note_roles("teacher"))):
+def send_notes(body: NoteBatchIn, user: CurrentUser = Depends(note_roles("teacher"))):
     return backend.notes.send(user, body)
 
 

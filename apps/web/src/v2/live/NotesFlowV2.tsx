@@ -400,7 +400,6 @@ export function SendPreview({ notes }: { notes: TodayNote[] }) {
   const kids = useKids().data ?? [];
   const queryKey = notesQueryOptions(cls, today).queryKey;
   const [err, setErr] = useState("");
-  const [skipChildIds, setSkipChildIds] = useState<string[]>([]);
   const [editing, setEditing] = useState<{ noteId: string; values: string[]; version: number | undefined } | null>(null);
   const [editErr, setEditErr] = useState("");
   const save = useMutation({
@@ -430,7 +429,7 @@ export function SendPreview({ notes }: { notes: TodayNote[] }) {
   });
   const send = useMutation({
     onMutate: () => setErr(""),
-    mutationFn: async (skipChildIds: string[]) => {
+    mutationFn: async () => {
       // 검사에 통과한 draft도 서버에서 ready로 확인한 뒤에만 보낼 수 있다.
       const latest = await fetchNotes(cls, today);
       const previewedVersions = new Map(notes.map((n) => [n.id, n.version]));
@@ -447,13 +446,12 @@ export function SendPreview({ notes }: { notes: TodayNote[] }) {
       }
       const result = await api<{ sent_count: number }>("/api/v1/daily-notes/send", {
         method: "POST",
-        body: JSON.stringify({ classroom_id: cls, note_date: today, skip_child_ids: skipChildIds }),
+        body: JSON.stringify({ classroom_id: cls, note_date: today }),
       });
       if (!result.sent_count && latest.some((n) => n.status !== "sent")) throw new Error("이번에 보낸 알림장이 없어요. 최신 상태를 확인해 주세요.");
       return result.sent_count;
     },
     onSuccess: (sentCount) => {
-      setSkipChildIds([]);
       void qc.invalidateQueries({ queryKey });
       nav(`/teacher/notes/history?date=${today}`, { replace: true, state: { sentCount } });
     },
@@ -463,13 +461,11 @@ export function SendPreview({ notes }: { notes: TodayNote[] }) {
         const blocked = (error.details as { blocked?: { child_id: string; status?: string }[] } | undefined)?.blocked ?? [];
         const missing = blocked.filter((child) => child.status === "missing");
         const names = missing.map((child) => kids.find((kid) => kid.id === child.child_id)?.display_name).filter(Boolean);
-        setSkipChildIds(missing.map((child) => child.child_id));
         setErr(missing.length
           ? `${names.length === missing.length ? names.join(", ") : `${missing.length}명`}의 초안이 아직 없어요. 초안 상태를 다시 확인해 주세요.`
           : "아직 보낼 수 없는 알림장이 있어요. 초안 작성이 끝났는지와 남은 확인 항목을 다시 살펴봐 주세요.");
         return;
       }
-      setSkipChildIds([]);
       setErr(error instanceof Error && !(error instanceof ApiError) ? error.message : "보내지 못했어요. 알림장을 살펴보고 다시 보내 주세요.");
     },
   });
@@ -516,10 +512,8 @@ export function SendPreview({ notes }: { notes: TodayNote[] }) {
       </details>
       {editErr && <p className="cap" role="alert">{editErr}</p>}
       {err && <p className="cap" role="alert">{err}</p>}
-      {!!skipChildIds.length && <button type="button" className="btn gray" disabled={send.isPending || !!editing}
-        onClick={() => send.mutate(skipChildIds)}>{skipChildIds.length}명 빼고 보내기</button>}
       <div className="bbar">
-        <button type="button" className="b1" disabled={send.isPending || !!editing} onClick={() => send.mutate([])}>
+        <button type="button" className="b1" disabled={send.isPending || !!editing} onClick={() => send.mutate()}>
           {send.isPending ? "보내는 중" : `${notes.length}명에게 보내기`}
         </button>
       </div>

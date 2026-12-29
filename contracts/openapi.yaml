@@ -3771,7 +3771,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/NoteSendIn'
+              $ref: '#/components/schemas/NoteBatchIn'
         required: true
       responses:
         '200':
@@ -13084,6 +13084,21 @@ components:
       - note_id
       - status
       title: NoteBatchChild
+    NoteBatchIn:
+      properties:
+        classroom_id:
+          type: string
+          format: uuid
+          title: Classroom Id
+        note_date:
+          type: string
+          format: date
+          title: Note Date
+      type: object
+      required:
+      - classroom_id
+      - note_date
+      title: NoteBatchIn
     NoteBatchView:
       properties:
         input_id:
@@ -13659,28 +13674,6 @@ components:
       - daily_note_id
       - content
       title: NoteRevisionResponse
-    NoteSendIn:
-      properties:
-        classroom_id:
-          type: string
-          format: uuid
-          title: Classroom Id
-        note_date:
-          type: string
-          format: date
-          title: Note Date
-        skip_child_ids:
-          items:
-            type: string
-            format: uuid
-          type: array
-          maxItems: 100
-          title: Skip Child Ids
-      type: object
-      required:
-      - classroom_id
-      - note_date
-      title: NoteSendIn
     NoteSource:
       properties:
         type:
