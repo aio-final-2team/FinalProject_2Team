@@ -228,6 +228,10 @@ def answer_menu(user, document_id, change):
     raise ApiError(404, "NOT_FOUND")
 
 
+def prepare_questions(org_id):
+    """대역에는 식단 장부가 없어 준비할 물음도 없다."""
+
+
 def attach_evidence(card):
     req = store.state().requests[card.request_id]
     notes = daily_note_chunks(req.__dict__)
