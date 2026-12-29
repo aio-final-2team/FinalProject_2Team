@@ -230,6 +230,17 @@ def test_an_event_repeated_in_the_next_part_of_a_long_notice_is_one_row(monkeypa
     assert len(asked) == 1 and [row["id"] for row in asked[0]["new"] + asked[0]["old"]] == [2, 1]
 
 
+@pytest.mark.parametrize("old,new,kept", [
+    ("숲 놀이", "소나무 숲놀이", ["소나무 숲놀이"]), ("소나무 숲 놀이", "숲 놀이", ["소나무 숲 놀이"]),
+    ("숲 놀이", "숲놀이", ["숲 놀이"]), ("숲 나들이", "소나무 숲 놀이", ["숲 나들이"])])
+def test_the_row_that_names_the_room_stays_when_two_parts_wrote_the_same_event(monkeypatch, old, new, kept):
+    def row(title):
+        return dict(title=title, date=date(2026, 12, 8), end_date=None, closed=False, kind="event", status="pending", evidence=dict(quote=title))
+    monkeypatch.setattr(event_extract.event_match, "match", lambda data, *, model=None: {(2, 1)})
+    rows = event_extract._joined_parts([row(old)], [row(new)], "[TEST] 소식", float("inf"), dict(seconds=[]), None)
+    assert [r["title"] for r in rows] == kept
+
+
 @pytest.mark.parametrize("number", [1, 10, 28])
 @pytest.mark.parametrize("end", [None, date(2028, 2, 29)])
 def test_bare_calendar_day_uses_the_single_document_month(read, number, end):

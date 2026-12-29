@@ -90,3 +90,11 @@ def test_summary_first_confirmation(monkeypatch, all_score, closed, count, expec
     assert len(requests[0][1]) == count + 1 + int(closed)
     assert all(r["status"] == "pending" and r["evidence"]["all_score"] == all_score for r in rows)
     assert rows[0]["evidence"]["check_score"] == (None if all_score is None else 0.91 if count > 1 else 0.89)
+
+@pytest.mark.parametrize("line,all_score,ai_yes,passed,asked", [(0.45, 0.95, True, False, 0), (0.45, 0.6, True, False, 0), (0.5, 0.6, True, True, 1), (None, 0.6, True, True, 1), (None, 0.95, True, True, 0)])
+def test_a_line_the_picture_check_denies_goes_to_a_person(monkeypatch, line, all_score, ai_yes, passed, asked):
+    seen = []
+    monkeypatch.setattr(jev, "probabilities", lambda *a: {"all": all_score} | ({} if line is None else {"7": line}))
+    monkeypatch.setattr(event_confirm, "ask", lambda *a, **kw: seen.append(1) or {"answers": [dict(id=7, yes=ai_yes)]})
+    answer = event_confirm.confirm([b"[TEST]"], [dict(id=7, question="[TEST] 날짜가 맞나")])
+    assert answer == {7: dict(passed=passed, score=line, all_score=all_score)} and len(seen) == asked

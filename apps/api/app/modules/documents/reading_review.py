@@ -56,10 +56,12 @@ def view(user, row, *, hidden=()):
             return None
         raise
     notes = []
-    messages = {"unverified": "그림과 맞춰 보지 못했어요", "text_only": "글자만 읽었어요", "timeout": "시간 안에 모두 옮기지 못했어요"}
+    messages = {"unverified": "그림과 맞춰 보지 못했어요. 원문을 봐 주세요.", "text_only": "글자만 읽었어요. 원문을 봐 주세요.",
+                "timeout": "시간 안에 모두 옮기지 못했어요. 원문을 봐 주세요.",
+                "differs": "빠지거나 다르게 옮긴 곳이 있을 수 있어요. 원문과 한번 견줘 봐 주세요."}
     for mark in data.get("marks", []):
         if mark["kind"] in messages and mark["page"] not in hidden:
-            note = (f"{mark['page']}쪽은 " if mark["page"] else "이 자료는 ") + messages[mark["kind"]] + ". 원문을 봐 주세요."
+            note = (f"{mark['page']}쪽은 " if mark["page"] else "이 자료는 ") + messages[mark["kind"]]
             if note not in notes:
                 notes.append(note)
     return dict(lines=[dict(id=str(n), page=r["page"], text=r["text"], has_box=bool(r.get("box")))

@@ -68,3 +68,15 @@ def test_unresolved_duplicate_does_not_guess():
     data=dict(doubt=[dict(page=2,text="준비물: 물통")])
     reading_review._positions(data,[dict(id=1,content="준비물: 물통\n준비물: 물통")])
     assert "target" not in data["doubt"][0]
+
+
+def test_page_note_says_what_to_compare(tmp_path,monkeypatch):
+    path=tmp_path/"[TEST].zip"
+    with ZipFile(path,"w") as archive:
+        archive.writestr("read.json",json.dumps(dict(doubt=[],marks=[dict(page=2,kind="differs"),dict(page=0,kind="text_only")])))
+    monkeypatch.setattr(media,"path",lambda _:path)
+    monkeypatch.setattr(reading_review,"_allowed",lambda *a:None)
+    row=dict(id=uuid4(),status="active",ingest_status="succeeded")
+    assert reading_review.view(SimpleNamespace(role="teacher"),row)==dict(lines=[],notes=[
+        "2쪽은 빠지거나 다르게 옮긴 곳이 있을 수 있어요. 원문과 한번 견줘 봐 주세요.","이 자료는 글자만 읽었어요. 원문을 봐 주세요."])
+    assert reading_review.view(SimpleNamespace(role="teacher"),row,hidden={2})["notes"]==["이 자료는 글자만 읽었어요. 원문을 봐 주세요."]

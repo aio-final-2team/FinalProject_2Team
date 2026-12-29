@@ -74,6 +74,14 @@ def test_whole_page_only_for_zero_or_many_low_lines(monkeypatch, picture, low_co
     result = page_read.read("[TEST].pdf", b"pdf", [])
     assert len(reads) == len(checks) == 2 and reads[1]["before"] == original and result["doubt"] == []
 
+def test_page_without_a_low_line_tells_only_the_page(monkeypatch, picture):
+    reads = []
+    monkeypatch.setattr(page_read, "ask", lambda *a, **k: reads.append(a[2]) or {"text": "[TEST] 첫줄\n[TEST] 둘째"})
+    monkeypatch.setattr(page_read.jev, "probabilities", lambda *a: {"diff": .4, "0": .97, "1": .9})
+    result = page_read.read("[TEST].pdf", b"pdf", [])
+    assert len(reads) == 2 and len(reads[1]["doubt"]) == 2  # 다시 읽을 때의 귀띔은 그대로 준다
+    assert result["doubt"] == [] and [m["kind"] for m in result["marks"]] == ["differs"]
+
 def test_line_repairs_run_in_parallel(monkeypatch, picture):
     barrier = Barrier(2)
     def ask(*args, **kwargs):

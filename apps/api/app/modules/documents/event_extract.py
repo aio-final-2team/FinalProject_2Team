@@ -401,7 +401,9 @@ def _joined_parts(done, rows, title, until, stats, model):
         if not new or not old or new["date"] != old["date"] or new["closed"] != old["closed"] or o in gone:
             continue
         if new["end_date"] in (None, old["end_date"]):
-            gone.add(n)
+            # 뒤 묶음이 반 이름까지 적었으면(소나무반 숲 놀이 ⊃ 숲 놀이) 더 자세한 줄을 남긴다
+            short, full = ("".join(row["title"].split()) for row in (old, new))
+            gone.add(o if new["end_date"] == old["end_date"] and short != full and short in full else n)
         elif old["end_date"] is None:
             gone.add(o)
     return [row for n, row in enumerate([*done, *rows], 1) if n not in gone]

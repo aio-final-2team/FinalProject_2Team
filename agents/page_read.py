@@ -104,7 +104,8 @@ def _page(number, image, states, until, model, reasoning_effort):
             failed = [i for i in lines if scores[i] < .5]
             low = failed or sorted(lines, key=lambda i: scores[i])[:3]
             doubt = [dict(page=number, text=content.splitlines()[int(i)], score=scores[i], box=scores.get("box"+i)) for i in low]
-            states[number] = dict(text=content, doubt=doubt, marks=["doubt"], raw=raw)
+            # 점수가 낮은 줄이 없으면 셋은 다시 읽을 때의 귀띔으로만 쓰고, 사람에게는 쪽만 알려요.
+            states[number] = dict(text=content, doubt=doubt if failed else [], marks=["doubt" if failed else "differs"], raw=raw)
             if not attempt and 1 <= len(failed) <= 8:
                 _repair(number, image, content, lines, scores, failed, raw, states, until, model, reasoning_effort)
                 return
