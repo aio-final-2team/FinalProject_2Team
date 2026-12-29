@@ -42,13 +42,15 @@ export default function DocumentV2() {
           <Link to={back.to} className="back"><Back />{back.label}</Link>
           <h1>{d ? docTitle(d) : (q.isError ? "자료를 열지 못했어요" : " ")}</h1>
           {d && <p className="sub num">{docKind(d) ?? DOC_TYPE_LABEL[d.doc_type]}{d.effective_to ? ` ~ ${md(d.effective_to)}` : ""}</p>}
-          {d && d.ingest_status === "succeeded" && (director || !!d.classroom_ids?.length) && <Rename key={d.id} d={d} />}
+          {d && <div className="row" style={{ gap: 8, marginTop: 8, flexWrap: "wrap" }}>
+            {d.ingest_status === "succeeded" && (director || !!d.classroom_ids?.length) && <Rename key={d.id} d={d} />}
+            {d.withdraw?.allowed && <WithdrawDocument d={d} back={`/${role}/notices`} />}
+          </div>}
         </div>
       </header>
       <main className="main">
         {q.isError && <LoadFail title="자료를 불러오지 못했어요" onRetry={() => void q.refetch()} />}
         {d && !chunks.length && <Empty title="본문이 아직 없어요" sub="파일을 읽는 중이면 잠시 뒤 다시 열어 주세요." />}
-        {d?.withdraw?.allowed && <WithdrawDocument d={d} back={`/${role}/notices`} />}
         {d && <DocConflicts id={d.id} />}
         {d && <ReadingReview id={d.id} />}
         {d && <EventReview id={d.id} />}
@@ -68,10 +70,10 @@ export default function DocumentV2() {
 function Rename({ d }: { d: Doc }) {
   const save = useRenameDocument(d.id);
   const [title, setTitle] = useState<string | null>(null);
-  if (title === null) return <button type="button" className="btn gray sm" style={{ marginTop: 8 }} onClick={() => { save.reset(); setTitle(d.display_title ?? titleFromFile(d.title)); }}>제목 고치기</button>;
+  if (title === null) return <button type="button" className="btn gray sm" onClick={() => { save.reset(); setTitle(d.display_title ?? titleFromFile(d.title)); }}>제목 고치기</button>;
   const ready = !!title.trim() && !save.isPending;
   return (
-    <form style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 8, marginTop: 8 }} onSubmit={(e) => { e.preventDefault(); if (ready) save.mutate(title.trim(), { onSuccess: () => setTitle(null) }); }}>
+    <form style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 8, width: "100%" }} onSubmit={(e) => { e.preventDefault(); if (ready) save.mutate(title.trim(), { onSuccess: () => setTitle(null) }); }}>
       <input autoFocus className="field" style={{ minWidth: 0 }} aria-label="제목" maxLength={MAX_DOC_TITLE} value={title} onChange={(e) => setTitle(e.target.value)} />
       <div className="row" style={{ gap: 8 }}>
         <button type="submit" className="btn sm" disabled={!ready}>{save.isPending ? "저장하는 중이에요" : "저장"}</button>
@@ -118,7 +120,7 @@ function WithdrawDocument({ d, back }: { d: Doc; back: string }) {
   const counts = d.withdraw!;
   const together = [counts.events ? `일정 ${counts.events}개` : "", counts.closed_days ? `쉬는 날 ${counts.closed_days}일` : "", counts.menu_days ? `식단 ${counts.menu_days}일` : ""].filter(Boolean).join("·");
   return <>
-    <button type="button" className="btn gray sm" style={{ alignSelf: "flex-end" }} onClick={() => setOpen(true)}>자료 내리기</button>
+    <button type="button" className="btn gray sm" onClick={() => setOpen(true)}>자료 내리기</button>
     {open && <Sheet label="자료 내리기" onClose={() => { if (!remove.isPending) setOpen(false); }}>
       <p className="hl">자료를 내릴까요?</p>
       <p>{together ? `이 자료와 ${together}${together.endsWith("일") ? "이" : "가"} 같이 빠져요.` : "이 자료가 목록과 검색에서 빠져요."} 되돌릴 수 없어요.</p>
