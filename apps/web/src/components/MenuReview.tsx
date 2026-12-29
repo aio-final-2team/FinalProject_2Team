@@ -4,6 +4,7 @@ import { api, ApiError } from "@/api/client";
 import { useDocument, type Doc, type MenuReview as Review, type MenuRow } from "@/api/documents";
 import { AllergyQuestions } from "./AllergyQuestions";
 import { fmtDate } from "@/domain/datetime";
+import { AGENT } from "@/domain/agentNames";
 
 const meals = ["아침", "오전 간식", "점심", "오후 간식", "저녁"];
 const when = (r: { day?: string | null; meal?: string | null }) => [r.day && fmtDate(r.day), r.meal].filter(Boolean).join(" ");
@@ -48,10 +49,11 @@ function Editor({ doc, review }: {doc: Doc; review: Review}) {
     },
   });
   const patch = (i:number, change:Partial<ReturnType<typeof editable>>) => setRows(rows.map((r, k) => i === k ? {...r,...change} : r));
-  const done = review.rows.every(r => r.status === "confirmed") && !other.length;
-  return (
-    <section className="grid gap-3 rounded-lg bg-card p-3 text-callout text-ink" style={{padding: 16, gap: 12}} aria-label="식단 확인">
-      <b className="text-headline">식단 {done ? "확인함" : "확인 전"}</b>
+  /* 못 읽었거나 다른 자료와 다를 때만 펼쳐 보인다. 그 밖에는 고칠 때만 열게 한 줄로 접는다(12/29 성주) */
+  const trouble = !dated.length || !!other.length || review.rows.some(r => r.status === "unread");
+  if (!trouble && !review.editable) return null;
+  const body = (
+    <>
       {review.rows.filter(r=>r.status==="unread").map(r =>
         <p role="alert" key={r.id}>못 읽음 · {when(r)} {r.evidence.reason} {r.evidence.unused?.map(t=>t.token).join(", ")}</p>)}
       {other.map(r => <p key={r.id}>다른 자료와 달라요 · {r.title} · {when(r)} · {r.dishes.map(d=>d.name+d.marks).join(", ")}</p>)}
@@ -95,6 +97,22 @@ function Editor({ doc, review }: {doc: Doc; review: Review}) {
         {save.isError && <p role="alert">{save.error instanceof ApiError && save.error.status===409 ?
           "자료가 바뀌었어요. 다시 열어 주세요." : "날짜·끼니·음식과 번호를 원문에 맞춰 주세요."}</p>}
       </>}
+    </>
+  );
+  const box = "rounded-lg bg-card text-callout text-ink shadow-card";
+  return trouble ? (
+    <section className={"grid gap-3 " + box} style={{padding: 16, gap: 12}} aria-label="식단 확인">
+      <b className="text-headline">확인할 식단이 있어요</b>
+      {body}
+    </section>
+  ) : (
+    <section className={box} aria-label="식단 확인">
+      <details>
+        <summary className="font-semibold" style={{padding: "14px 16px", cursor: "pointer"}}>{AGENT.schedule}가 읽은 식단
+          {review.rows.every(r => r.status === "confirmed") ? <span className="ml-2 text-footnote font-normal text-ink2">확인함</span>
+            : <span className="block text-footnote font-normal text-ink2">원문과 맞는지 보고, 다르면 고쳐 주세요.</span>}</summary>
+        <div className="grid gap-3" style={{padding: "0 16px 16px", gap: 12}}>{body}</div>
+      </details>
     </section>
   );
 }

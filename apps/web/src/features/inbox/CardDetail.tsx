@@ -614,6 +614,7 @@ function TeacherActions({ c, open, draft, editNow, slot, pending, run, directorR
         <Button variant="gray" size="sm" loading={pending} disabled={c.escalated} onClick={() => open("escalate")}>{c.escalated ? "원장 보고됨" : "원장님께 보고"}</Button>
       </div>}
       {directorReply && <Reassign c={c} />}
+      {!directorReply && c.directorNote && c.draft && draft === c.draft && <p className="text-center text-footnote text-ink2">AI는 원장님 지시를 보지 못해요. 답에 들어갔는지 확인해 주세요.</p>}
       {mustEdit ? (
         <>
           <p className="text-center text-sub text-ink2">검사를 통과하지 못한 초안이라 그대로는 보낼 수 없어요</p>

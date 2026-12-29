@@ -31,7 +31,7 @@ def test_only_lines_this_parent_may_open(db_client):
     upload(db_client, "- 햇살 소풍: 2032-12-14", rooms=[seed.CLASS_SUN])
     upload(db_client, "- 교사 연수: 2032-12-15", visibility="staff")
     rows = found("calendar")
-    assert {fact.split(":")[0] for fact in rows} <= {"재롱잔치", "산타 행사"}  # 시키는 말이 섞인 자료는 읽을 수 있는 줄만
+    assert {fact.split(":")[0] for fact in rows} == {"재롱잔치", "산타 행사"}  # 시키는 말이 섞인 자료는 읽을 수 있는 줄만
     assert "햇살 소풍" not in str(rows) and "교사 연수" not in str(rows) and "비밀" not in str(rows)
     assert "교사 연수" in str(found("calendar", STAFF)) and "햇살 소풍" not in str(found("calendar", STAFF))
     assert found("calendar", last=TODAY) == {}
@@ -82,7 +82,9 @@ def menu(db_client):
 def test_meals_come_by_day_not_by_words(menu):
     menu(("2032-12-07", "소고기뭇국"), ("2032-12-08", "카레우동"))
     menu(("2033-01-11", "카레라이스"), ("2033-01-12", "미역국"), effective_from="2033-01-10")
-    assert found("meals", last=TODAY) == {"2032-12-07(화) 점심: 소고기뭇국(밀)": "| 2032-12-07 | 소고기뭇국⑥ |"}
+    rows = found("meals", last=TODAY)
+    assert set(rows) == {"2032-12-07(화) 점심: 소고기뭇국(밀)"}
+    assert "| 2032-12-07 | 소고기뭇국⑥ |" in next(iter(rows.values()))
     january = found("meals", first=date(2033, 1, 1))
     assert set(january) == {"2033-01-11(화) 점심: 카레라이스(밀)", "2033-01-12(수) 점심: 미역국(밀)"}
 
@@ -102,3 +104,42 @@ def test_no_meal_is_read_for_a_closed_day(menu, db_client):
     assert confirm(db_client, doc, "겨울 휴원", "2032-12-24", closed=True).status_code == 201
     assert found("meals") == {}
     assert "원이 쉬는 날" in next(iter(found("calendar")))
+
+
+def test_day_tools_reach_writer_and_saved_card(db_client, seeded_db, menu, monkeypatch):
+    import json
+    from datetime import datetime
+    from agents.llm import OpenAIModel
+    from app.core.schedule import KST, next_school_day
+    from tests.integration.db.test_a_reply import model, run, start
+
+    day = str(next_school_day(datetime.now(KST).date(), ()))
+    upload(db_client, f"- 재롱잔치: {day}", effective_from=day)
+    menu((day, "카레라이스"), effective_from=day)
+    upload(db_client, f"- 교사 연수: {day}", visibility="staff", effective_from=day)
+    upload(db_client, f"- 햇살 소풍: {day}", rooms=[seed.CLASS_SUN], effective_from=day)
+    menu((day, "교직원 비밀식"), visibility="staff", effective_from=day)
+    menu((day, "다른반 비밀식"), rooms=[seed.CLASS_SUN], effective_from=day)
+    calls = []
+    def gather(self, system, user):
+        data = json.loads(user)
+        reads = [dict(tool=t, args=dict(date=day)) for t in ("calendar", "meals")] if data["round"] == 1 else []
+        calls.extend(reads)
+        return dict(calls=reads, done=not reads)
+    def write(data):
+        facts = str([c.get("day_lines", []) for c in data["chunks"]])
+        assert "재롱잔치" in facts and "카레라이스" in facts
+        assert all(word not in str(data) for word in ("교사 연수", "햇살 소풍", "교직원 비밀식", "다른반 비밀식"))
+        evidence = [dict(chunk_id=c["chunk_id"], quote=c["content"]) for c in data["chunks"] if c.get("day_lines")]
+        return dict(text=f"{day}에 재롱잔치가 있고 카레라이스가 나와요.", evidence=evidence, no_evidence=False, conflict=False)
+    monkeypatch.setattr(OpenAIModel, "json", gather)
+    monkeypatch.setenv("ANSWER_GATHER", "agent")
+    model(monkeypatch, write)
+    with transaction() as conn:
+        rid = start(conn, body=f"[TEST] {day} 행사와 점심은 뭐예요?")
+    result, = run(seeded_db, rid)
+    assert calls == [dict(tool=t, args=dict(date=day)) for t in ("calendar", "meals")]
+    assert result.cards[0].payload["check_result"]["passed"]
+    with transaction() as conn:
+        quotes = conn.scalars(text("SELECT e.quote FROM card_evidence e JOIN cards c ON c.id=e.card_id WHERE c.request_id=:rid"), dict(rid=rid)).all()
+    assert len(quotes) == 2 and "재롱잔치" in str(quotes) and "카레라이스" in str(quotes)

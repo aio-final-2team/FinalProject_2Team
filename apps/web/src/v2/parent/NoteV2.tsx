@@ -117,7 +117,7 @@ function MealLegend({ date, childId, meal }: { date: string; childId: string; me
 }
 
 /** 그날 급식 참고 사진 1장. 누르면 크게 본다. 사진이 없거나 못 불러오면 아무것도 그리지 않는다 */
-function MealPhotoOf({ date }: { date: string }) {
+export function MealPhotoOf({ date }: { date: string }) {
   const q = useMealPhoto(date);
   const [open, setOpen] = useState(false);
   if (!q.data) return null;

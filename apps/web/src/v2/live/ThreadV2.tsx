@@ -585,6 +585,7 @@ export default function ThreadV2() {
               {changed && <button type="button" className="cap" style={{ marginLeft: "auto", color: "var(--blue)", fontWeight: 700, background: "none", border: 0, padding: "4px 0", cursor: "pointer", flex: "none" }} onClick={() => setEdit(null)}>처음 초안으로</button>}
               <span className="ag">{AGENT.reply}</span>
             </div>}
+            {directed && originalDraft && !changed && <p className="fn" style={{ margin: "0 0 6px" }}>AI는 원장님 지시를 보지 못해요. 답에 들어갔는지 확인해 주세요.</p>}
             {compactDraft && <p className="fn" style={{ margin: "0 0 6px" }}>{did && `${did}. `}내용을 확인하고 보내 주세요.</p>}
             <div className="row" style={{ gap: 8, alignItems: "flex-end" }}>
               <textarea
