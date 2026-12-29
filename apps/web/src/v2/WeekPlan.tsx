@@ -60,7 +60,7 @@ export function MealList({ meals, unknown }: { meals: Meal[]; unknown: string })
       <dl className="wp-meals">
         {meals.map((m) => (
           <div key={m.meal}>
-            <dt>{m.meal}{m.status === "pending" && <small>확인 전</small>}</dt>
+            <dt>{m.meal}</dt>
             <dd>
               {m.dishes.map((d, i) => (
                 <p key={i}>{d.name}{d.numbers.length > 0 && <small> {d.numbers.map((n) => d.names[n] ?? `${n}번 ${unknown}`).join(", ")}</small>}</p>

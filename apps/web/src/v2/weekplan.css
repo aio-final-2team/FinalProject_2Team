@@ -36,7 +36,6 @@
 .wp-meals>div{display:grid;grid-template-columns:68px minmax(0,1fr);gap:12px;padding:14px 0;border-top:.5px solid var(--sep)}
 .wp-meals>div:last-child{padding-bottom:0}
 .wp-meals dt{font-size:14px;font-weight:700;line-height:24px;color:var(--ink)}
-.wp-meals dt small{display:block;font-size:12px;font-weight:500;line-height:16px;color:var(--ink2)}
 .wp-meals dd{margin:0;display:grid;gap:6px}
 .wp-meals dd p{margin:0;font-size:16px;font-weight:500;line-height:24px;color:var(--ink);word-break:keep-all;overflow-wrap:anywhere}
 .wp-meals dd small{margin-left:4px;font-size:13px;font-weight:400;color:var(--ink2)}
