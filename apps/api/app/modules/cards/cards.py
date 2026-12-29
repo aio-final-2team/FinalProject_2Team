@@ -484,7 +484,8 @@ def rule_decision(user, rule_id, body):
         card = dict(card)
         action = "approve" if body.decision == "activate" else "reject"
         status = "active" if body.decision == "activate" else "declined"
-        approval(connection, card, user, action, reason_code=rule["reason_code"])
+        # 직접 쓴 까닭(other)에서 나온 규칙은 이유 글도 남겨야 저장돼요.
+        approval(connection, card, user, action, reason_code=rule["reason_code"], reason_text=rule["rule_text"])
         connection.execute(text("UPDATE memory_rules SET status=:status,decided_at=clock_timestamp() WHERE id=:id"),
                            {"id": rule_id, "status": status})
         touch(connection, card, "done")
