@@ -386,7 +386,7 @@ class NotificationView(BaseModel):
     deliver_after: datetime
     child_name: str | None = None
     request_type: RequestType | None = Field(default=None, description="요청에 매인 알림이면 그 요청 종류. 앱 안 목록에만 있어요")
-    request_title: str | None = Field(default=None, description="요청에 매인 알림이면 보호자 글 첫 줄(요청 제목). 폰 푸시 글에는 넣지 않아요")
+    request_title: str | None = Field(default=None, description="요청에 매인 알림이면 보호자 글 첫 줄(요청 제목). 보호자가 투약·귀가 칸을 고쳤으면 고친 값이에요. 폰 푸시 글에는 넣지 않아요")
     photo_date: date | None = Field(default=None, exclude_if=lambda value: value is None,
                                     description="정리하지 못한 사진의 활동 날짜. class_photo_failed 목록에만 있어요")
 

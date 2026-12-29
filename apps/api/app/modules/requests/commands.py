@@ -247,7 +247,7 @@ def set_care_date(conn, org_id, request_id, day):
 
 
 def update_care(conn: Connection, org_id: UUID, request_id: UUID, version: int, changes: dict) -> None:
-    """기존 수정·인용 검사 후 완성한 care_detail을 받는다. 판 변경 이력은 해당 버튼에서 남긴다."""
+    """기존 수정·인용 검사 후 완성한 care_detail을 받는다. 보호자가 칸을 고쳤으면 title도 받는다. 판 변경 이력은 해당 버튼에서 남긴다."""
     req = get_request(conn, org_id, request_id, lock=True)
     if type(version) is not int or version < 1:
         raise ApiError(422, "VALIDATION_FAILED", field="version")
@@ -255,9 +255,9 @@ def update_care(conn: Connection, org_id: UUID, request_id: UUID, version: int, 
     detail = changes["care_detail"]
     missing = care_view([], req["type"], detail)["missing_fields"]
     conn.execute(text("""
-        UPDATE requests SET care_detail=CAST(:care AS jsonb),missing_fields=CAST(:missing AS jsonb)
+        UPDATE requests SET care_detail=CAST(:care AS jsonb),missing_fields=CAST(:missing AS jsonb),title=COALESCE(:title,title)
         WHERE id=:id AND org_id=:org
-    """), dict(id=request_id, org=org_id, care=json.dumps(detail), missing=json.dumps(missing)))
+    """), dict(id=request_id, org=org_id, care=json.dumps(detail), missing=json.dumps(missing), title=changes.get("title")))
 
 
 def unlink_notes(conn, org_id, note_ids):
