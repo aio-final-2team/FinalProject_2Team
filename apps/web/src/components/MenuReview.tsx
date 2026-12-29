@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "@/api/client";
 import { useDocument, type Doc, type MenuReview as Review, type MenuRow } from "@/api/documents";
+import { AllergyQuestions } from "./AllergyQuestions";
 import { fmtDate } from "@/domain/datetime";
 
 const meals = ["아침", "오전 간식", "점심", "오후 간식", "저녁"];
@@ -104,5 +105,10 @@ export function MenuReview({id}: {id:string}) {
   if (q.isError) return <button type="button" onClick={()=>void q.refetch()}>식단 다시 불러오기</button>;
   if (q.isLoading || review?.state==="reading") return <p role="status">식단을 읽는 중이에요. 창을 닫아도 자료에서 다시 볼 수 있어요.</p>;
   if (!q.data || !review || review.state === "empty") return null;
-  return <Editor key={review.rows.map(r=>r.id).join()} doc={q.data} review={review}/>;
+  const asks = review.questions;
+  return <>
+    {asks === null && <p role="status">알레르기 물음을 준비하는 중이에요.</p>}
+    {!!asks?.length && <AllergyQuestions key={asks.map(a=>a.item+a.foods.map(f=>f.day+f.meal+f.name)).join()} doc={q.data} questions={asks}/>}
+    <Editor key={review.rows.map(r=>r.id).join()} doc={q.data} review={review}/>
+  </>;
 }

@@ -54,7 +54,8 @@ export function StaffLayout({ role }: { role: Exclude<Role, "parent"> }) {
     queryFn: () => api<{ total: number }>("/api/v1/cards?filter=needs_review&kind=daily_note&size=1"),
   }).data?.total ?? 0;
   const mixed = useFollowups(role === "teacher");
-  const review = (data?.counts.review ?? 0) - batches + mixed.left.length + (judge.data?.items.filter((c) => c.kind !== "director_report").length ?? 0);
+  /* 알림장 몫은 전체 수와 같은 응답에서 뺀다. 따로 읽은 batches로 빼면 그쪽만 먼저 늘어 '-1'이 된다 */
+  const review = (data?.counts.review ?? 0) - (data?.items.filter((c) => c.kind === "daily_note").length ?? 0) + mixed.left.length + (judge.data?.items.filter((c) => c.kind !== "director_report").length ?? 0);
   /* 12/22 받은함 숫자 = 보호자 글 확인 필요, 홈 숫자 = AI가 확인을 기다리는 일(검토함) */
   const aiCheck = useReviewList(role === "teacher" ? undefined : false).data?.filter((r) => r.allowed_actions.length && r.target.source_kind !== "daily_note_revision" && !r.target.card_id && !mixed.cardOf(r)).length ?? 0; /* 숨긴 알림장 정정 후보와, 받은함·알림장 숫자가 이미 세는 것은 뺀다 */
   const unsent = notes.data?.filter((n) => n.status !== "sent") ?? [];

@@ -21,7 +21,6 @@ from datetime import datetime
 from sqlalchemy import text
 
 from app.core import config, scope
-from app.core.calendar import affects_calendar
 from app.core.db import transaction
 from app.core.document_text import extract_text
 from app.core.errors import ApiError
@@ -29,9 +28,9 @@ from app.core.schedule import KST
 from agents.guardrails.injection import suspicious_chunk
 
 from . import conflicts, embedding
-from .calendar import carry_events, sync_reminders
+from .calendar import carry_events, lock, sync_reminders
 from .public_title import new_display_title, public_title
-from .parsing import Chunk, DocumentFormatError, DocumentMeta, ParsedDocument, parse_document, split_chunks
+from .parsing import DocumentFormatError, DocumentMeta, ParsedDocument, parse_document, split_chunks
 
 log = logging.getLogger(__name__)
 FIELDS = ("id", "title", "display_title", "doc_type", "visibility", "classroom_ids", "effective_from", "effective_to",
@@ -139,7 +138,7 @@ def upload(user, filename, data, doc_type, visibility, classroom_ids, effective_
                     WHERE id=:id AND org_id=:org AND ingest_status='failed' RETURNING id
                 """), {"title": filename, "display": display_title, "id": existing, "org": user.org_id}) is not None
     if created:
-        run_ingest(existing, data, replaces_document_id, prior_type=old["doc_type"] if old else None)
+        run_ingest(existing, data, replaces_document_id)
         embedding.index_document(existing)
     with transaction() as connection:
         row = _row(connection, user.org_id, existing)
@@ -178,28 +177,6 @@ def _meta(row) -> DocumentMeta:
                         source=row["source"], is_virtual=row["is_virtual"])
 
 
-def _others(connection, row, replaces_document_id) -> list[ParsedDocument]:
-    """달력 알림을 다시 맞출 때 같이 볼 자료: 같은 기관에서 사용 중(active)이고 적재가 끝난 다른 문서. 새 판이 대신할 옛 판은 뺀다."""
-    docs = connection.execute(text("""
-        SELECT d.*, ARRAY(SELECT dc.classroom_id FROM document_classrooms dc
-                          WHERE (dc.document_id,dc.org_id)=(d.id,d.org_id)) AS classroom_ids
-        FROM documents d
-        WHERE d.org_id=:org AND d.id<>:id AND d.status='active' AND d.ingest_status='succeeded'
-          AND (CAST(:old AS uuid) IS NULL OR d.id<>CAST(:old AS uuid))
-    """), {"org": row["org_id"], "id": row["id"], "old": replaces_document_id}).mappings().all()
-    out = []
-    for doc in docs:
-        chunks = connection.execute(text("""
-            SELECT chunk_index, location, content FROM document_chunks
-            WHERE document_id=:id AND org_id=:org ORDER BY chunk_index
-        """), {"id": doc["id"], "org": doc["org_id"]}).mappings().all()
-        body = "\n".join(c["content"] for c in chunks)
-        out.append(ParsedDocument(meta=_meta(doc), body=body, content_sha256=doc["content_sha256"],
-                                  chunks=tuple(Chunk(c["chunk_index"], c["location"] or "", c["content"])
-                                               for c in chunks)))
-    return out
-
-
 def run_ingest(document_id, data: bytes, replaces, *, prior_type=None):
     """조각과 뒤에서 할 일을 한 트랜잭션에 저장한다. 실패하면 failed + 이력(tool_failed)."""
     try:
@@ -207,11 +184,7 @@ def run_ingest(document_id, data: bytes, replaces, *, prior_type=None):
             row = connection.execute(text(_ROW.replace("WHERE d.id=:id AND d.org_id=:org", "WHERE d.id=:id")),
                                      {"id": document_id}).mappings().one()
             parsed = _parsed_from_upload(row, data)
-            refresh = config.settings.agent_design == "a" and affects_calendar(prior_type, row["doc_type"])
-            if refresh:
-                # 같은 원의 교체를 직렬화하고 잠금 뒤에 활성 자료를 다시 읽는다.
-                connection.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"),
-                                   dict(key=f"calendar:{row['org_id']}"))
+            lock(connection, row["org_id"])
             suspicious_indexes = [chunk.index for chunk in parsed.chunks if suspicious_chunk(chunk.content)]
             for chunk in parsed.chunks:
                 connection.execute(text("""
@@ -219,21 +192,16 @@ def run_ingest(document_id, data: bytes, replaces, *, prior_type=None):
                     VALUES (:d, :org, :i, :loc, :content)
                 """), {"d": document_id, "org": row["org_id"], "i": chunk.index, "loc": chunk.location,
                        "content": chunk.content})
-            others = _others(connection, row, replaces) if refresh else []
             connection.execute(text("""
                 UPDATE documents SET ingest_status='succeeded', status='active', supersedes_id=:sup WHERE id=:id
             """), {"sup": replaces, "id": document_id})
             if replaces is not None:
-                sql = "UPDATE documents SET status='superseded' WHERE id=:id AND org_id=:org"
-                params = {"id": replaces, "org": row["org_id"]}
-                if refresh:
-                    connection.execute(text(sql + " AND status='active' RETURNING id"), params).scalar_one()
-                else:
-                    connection.execute(text(sql), params)
-                carry_events(connection, row["org_id"], replaces, parsed)
-            if refresh:
-                sync_reminders(connection, row["org_id"], [*others, parsed])
-            connection.execute(text("""
+                connection.execute(text("""
+                    UPDATE documents SET status='superseded' WHERE id=:id AND org_id=:org AND status='active' RETURNING id
+                """), {"id": replaces, "org": row["org_id"]}).scalar_one()
+                carry_events(connection, row["org_id"], replaces, document_id, rooms=row["classroom_ids"])
+                sync_reminders(connection, row["org_id"])
+            version = connection.scalar(text("""
                 INSERT INTO events (org_id, actor_type, action, detail)
                 VALUES (:org, 'system', 'checked', CAST(:detail AS jsonb)) RETURNING id
             """), {"org": row["org_id"], "detail": json.dumps(
@@ -241,7 +209,7 @@ def run_ingest(document_id, data: bytes, replaces, *, prior_type=None):
                  "suspicious_chunk_indexes": suspicious_indexes},
                 ensure_ascii=False)})
             from app.modules.orchestration.store import enqueue_document
-            for kind in ("menu_read", "doc_compare"):
+            for kind in ("menu_read", "event_read", "doc_compare"):
                 enqueue_document(connection, row["org_id"], document_id, kind)
     except Exception as error:  # noqa: BLE001 - 어떤 실패든 화면에 failed로 보이게 한다
         message = str(error) if isinstance(error, DocumentFormatError) else "자료를 읽지 못했어요."

@@ -20,15 +20,20 @@ export type CalendarItem = CalendarSource & {
   confirmed: boolean; /* 선생님·원장이 확인한 일정. 학부모에겐 이것만 온다 */
   event_id: string | null;
   closed: boolean; /* 확인한 원 쉬는 날(휴원·방학) */
+  occasion?: string | null; /* 행사 한 번의 번호. 자료마다 이름이 달라도 같다 */
+  candidate_id?: string | null; /* 확인 전 일정의 번호 */
+  conflict_group_id?: string | null; /* 아직 고르지 않은 엇갈림의 번호 */
 };
-export type CalendarOut = { items: CalendarItem[]; closed_days: string[] };
+/** checking은 학부모에게만 온다. 날짜가 엇갈려 원에서 확인 중인 행사라 items에는 없다 */
+export type CalendarOut = { items: CalendarItem[]; closed_days: string[]; checking?: { id: string; title: string }[] };
 export const calendarQuery = (from: string, to: string) => ({
   queryKey: ["calendar", from, to],
   queryFn: () => api<CalendarOut>(`/api/v1/calendar?from=${from}&to=${to}`),
 });
 export const useCalendar = (from: string, to: string) => useQuery({ ...calendarQuery(from, to), select: (r: CalendarOut) => r.items });
+export const useChecking = (from: string, to: string) => useQuery({ ...calendarQuery(from, to), select: (r: CalendarOut) => r.checking ?? [] }).data ?? [];
 /** 선생님·원장이 자료를 보고 일정을 확인하거나(closed=쉬는 날) 확인을 취소한다 */
-export type EventIn = { document_id: string; title: string; date: string; end_date: string | null; closed: boolean };
+export type EventIn = { document_id: string; title: string; date: string; end_date: string | null; closed: boolean; kind?: "event" | "period"; replaces?: { event_id: string; date: string; end_date: string | null; closed: boolean } };
 export function useConfirmEvent() {
   const qc = useQueryClient();
   return useMutation({
@@ -93,7 +98,8 @@ export type ActionCard = {
   steps: { method: "POST" | "DELETE"; path: string; body: Record<string, unknown> | null }[];
   note: string | null;
 };
-export type StaffAnswer = { answer: string; evidence: StaffEvidence[]; conflict?: boolean; actions?: ActionCard[] };
+export type StaffTask = "today" | "left" | "notes" | "consult";
+export type StaffAnswer = { task_keys?: StaffTask[]; show_care_link?: boolean; display_answer?: string; answer: string; evidence: StaffEvidence[]; conflict?: boolean; actions?: ActionCard[] };
 /** 카드의 걸음을 차례로 부르고, 바뀐 화면(원 일정·바쁜 시간·관찰 기록)을 새로 고친다 */
 export function useRunAction() {
   const qc = useQueryClient();

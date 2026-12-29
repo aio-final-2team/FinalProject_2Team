@@ -1,3 +1,4 @@
+import { distinctNotifications } from "@/api/notifications";
 import { setTheme, useTheme } from "@/app/theme";
 /* 학부모 v2 · 전체(P10)와 알림(P9). 캔버스 형태 그대로.
    전체에는 내 정보 시트에 있던 것(내 AI 기억·동의·계정·로그아웃)이 들어온다(12/22 성주). */
@@ -17,7 +18,7 @@ import { nameI } from "@/domain/notes";
 import { Av, BackTop, Ic } from "./ParentV2Layout";
 import { findNote, hm, md, useChild, useTodayBooking, useTodayRequests } from "./data";
 import { BState } from "./BState";
-import { SchedRow, mergeEvents } from "./Todo";
+import { Checking, SchedRow } from "./Todo";
 
 type Row = { to: string; t: string; d?: string; ic: keyof typeof Ic; tone?: "blue" };
 
@@ -101,7 +102,7 @@ export function AlertsV2() {
   const nav = useNavigate();
   const qc = useQueryClient();
   const { pick, kids } = useChild();
-  const items = list.data?.items ?? [];
+  const items = distinctNotifications(list.data?.items ?? []);
   const day = (n: Notification) => kstDay(n.deliver_after);
   const groups: { d: string; items: Notification[] }[] = [];
   for (const n of items) { const d = day(n); let g = groups.find((x) => x.d === d); if (!g) { g = { d, items: [] }; groups.push(g); } g.items.push(n); }
@@ -169,7 +170,7 @@ export function AlertsV2() {
 /** 원 일정(12/23 벤치마킹: Google·Apple 캘린더 목록): 달별로 묶고, 줄은 날짜·제목·남은 날. 출처는 맨 아래 한 줄로 모은다 */
 export function ScheduleV2() {
   const cal = useCalendar(kstDate(0), kstDate(30));
-  const items = mergeEvents(cal.data ?? []);
+  const items = cal.data ?? [];
   const thisYear = kstDate(0).slice(0, 4);
   const months: { key: string; title: string; items: typeof items }[] = [];
   for (const e of items) {
@@ -182,6 +183,7 @@ export function ScheduleV2() {
     <>
       <BackTop to="/parent/all" label="전체" title="원 일정" sub="앞으로 30일" />
       <main className="body">
+        <Checking from={kstDate(0)} to={kstDate(30)} />
         {cal.isPending ? <div className="skel" /> : cal.isError ? (
           <BState face="sorry"><h3>일정을 불러오지 못했어요</h3><button type="button" className="btn ghost" onClick={() => cal.refetch()}>다시 불러오기</button></BState>
         ) : items.length === 0 ? (
@@ -204,10 +206,13 @@ export function ScheduleV2() {
   );
 }
 
-/** 원에서 확인 중인 줄의 그 값 뒤에 '확인 중'을 붙인다. 이름을 가린 줄이라 값을 못 찾으면 줄 끝에 붙인다 */
+/** 원에서 확인 중인 값 뒤에 '확인 중'을, 맞지 않다고 정한 값 뒤에 '바뀌었어요'를 붙인다. 이름을 가린 줄이라 값을 못 찾으면 줄 끝에 붙인다 */
 const markChecking = (c: Chunk, checking: Doc["checking"] = []) => c.content.split("\n").map((text, i) => checking
   .filter((at) => at.index === c.index && at.line === i + 1)
-  .reduce((line, { value }) => (line.includes(value) ? line.replace(value, () => `${value}(확인 중)`) : `${line} (확인 중)`), text)).join("\n");
+  .reduce((line, { value, changed }) => {
+    const mark = changed ? "(바뀌었어요)" : "(확인 중)";
+    return line.includes(value) ? line.replace(value, () => value + mark) : `${line} ${mark}`;
+  }, text)).join("\n");
 
 /** 원 일정의 출처 통신문 원문(12/24). 데이터는 GET /documents/{id}: 보호자가 볼 수 있는 사용 중 자료만 서버가 준다 */
 export function NoticeV2() {
@@ -224,7 +229,7 @@ export function NoticeV2() {
         ) : (
           <section className="card" style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr)", gap: 12, padding: 16 }}>
             <h2 className="sec" style={{ margin: 0 }}>{docTitle(d)}</h2>
-            {!!d.checking?.length && <p className="small" role="note" style={{ margin: 0 }}>원에서 확인하고 있는 내용이 있어요. 아래에 '확인 중'이라고 적힌 곳이에요.</p>}
+            {d.checking?.some((at) => !at.changed) && <p className="small" role="note" style={{ margin: 0 }}>원에서 확인하고 있는 내용이 있어요. 아래에 '확인 중'이라고 적힌 곳이에요.</p>}
             {(d.chunks ?? []).filter((c) => !c.suspicious && c.content.trim()).map((c) => <Markdown key={c.index} text={markChecking(c, d.checking)} />)}
           </section>
         )}

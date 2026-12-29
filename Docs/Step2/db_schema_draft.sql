@@ -1138,7 +1138,7 @@ CREATE TABLE class_meetup_rsvps (
     FOREIGN KEY (guardian_id,org_id) REFERENCES users(id,org_id)
 );
 
--- 보호자가 놓친 글을 열면 마지막 읽음과 세 줄 요약을 보관해요.
+-- 보호자가 놓친 글을 열면 마지막 읽음과 짧은 요약을 보관해요.
 
 CREATE TABLE class_missed_reads (
     org_id uuid NOT NULL,
@@ -1146,7 +1146,7 @@ CREATE TABLE class_missed_reads (
     guardian_id uuid NOT NULL,
     read_at timestamptz,
     cache_key text NOT NULL DEFAULT '',
-    summary jsonb CHECK (jsonb_typeof(summary) = 'array' AND jsonb_array_length(summary) = 3),
+    summary jsonb CHECK (jsonb_typeof(summary) = 'array' AND jsonb_array_length(summary) > 0),
     PRIMARY KEY (classroom_id,guardian_id),
     FOREIGN KEY (classroom_id,org_id) REFERENCES classrooms(id,org_id),
     FOREIGN KEY (guardian_id,org_id) REFERENCES users(id,org_id)
@@ -1249,7 +1249,7 @@ CREATE TABLE agent_dispatch (
     source_kind text NOT NULL CHECK (btrim(source_kind) <> ''),
     source_id text NOT NULL CHECK (btrim(source_id) <> ''),
     followup_request_id uuid,
-    classroom_id uuid,             -- 자료 한 판을 읽는 일(menu_read 0074, doc_compare 0075)만 비워요
+    classroom_id uuid,             -- 자료 한 판을 읽는 일(menu_read 0074, doc_compare 0075, event_read 0076)만 비워요
     child_id uuid,
     teacher_id uuid,
     evidence_start integer,
@@ -1275,11 +1275,11 @@ CREATE TABLE agent_dispatch (
     CONSTRAINT agent_dispatch_route CHECK (
         (role='photo' AND work_type='photo') OR
         (role='note' AND work_type IN ('daily_note','medication','pickup')) OR
-        (role='schedule' AND work_type IN ('consultation','consult_prep','consult_summary','event_check','menu_read','doc_compare')) OR
+        (role='schedule' AND work_type IN ('consultation','consult_prep','consult_summary','event_check','menu_read','event_read','doc_compare')) OR
         (role='reply' AND work_type IN ('inquiry','complaint','correction'))
     ),
     CONSTRAINT dispatch_room_or_document CHECK (classroom_id IS NOT NULL OR
-        (source_kind IN ('menu_read','doc_compare') AND work_type IS NOT DISTINCT FROM source_kind))
+        (source_kind IN ('menu_read','event_read','doc_compare') AND work_type IS NOT DISTINCT FROM source_kind))
 );
 CREATE INDEX agent_dispatch_source_idx ON agent_dispatch (source_kind, source_id);
 CREATE INDEX agent_dispatch_open_idx ON agent_dispatch (org_id, lease_until) WHERE status='open';
@@ -1530,7 +1530,7 @@ CREATE TABLE push_devices (
 );
 CREATE INDEX push_devices_user_idx ON push_devices(user_id, org_id);
 
--- 선생님·원장이 확인한 원 일정(0070). 학부모 원 일정과 원 쉬는 날은 이 표만 읽어요.
+-- 원 일정 장부(0070, 0076). AI가 자료에서 옮긴 확인 전 줄(pending·unread)과 사람이 확인한 줄이 같이 있어요. 학부모는 확인한 줄만 봐요.
 CREATE TABLE org_events (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     org_id uuid NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
@@ -1539,13 +1539,21 @@ CREATE TABLE org_events (
     date date NOT NULL,
     end_date date CHECK (end_date IS NULL OR end_date >= date),
     closed boolean NOT NULL DEFAULT false,
-    confirmed_by uuid NOT NULL,
-    confirmed_at timestamptz NOT NULL DEFAULT now(),
-    UNIQUE (org_id, document_id, date, title),
+    confirmed_by uuid,
+    confirmed_at timestamptz DEFAULT now(),
+    status text NOT NULL DEFAULT 'confirmed' CHECK (status IN ('pending','confirmed','unread','replaced')),
+    kind text NOT NULL DEFAULT 'event' CHECK (kind IN ('event','period')),
+    occasion uuid NOT NULL DEFAULT gen_random_uuid(),  -- 행사 한 번의 번호. 자료마다 이름이 달라도 같은 행사면 같아요
+    evidence jsonb NOT NULL DEFAULT '{}',              -- 원문 자리(조각·줄)와 글자, 매주 하는 일의 묶음 번호, 확인이 필요한 까닭
+    CONSTRAINT org_events_confirmed CHECK (
+        (status<>'confirmed' OR confirmed_by IS NOT NULL) AND (confirmed_by IS NULL)=(confirmed_at IS NULL)),
     FOREIGN KEY (document_id, org_id) REFERENCES documents(id, org_id) ON DELETE CASCADE,
     FOREIGN KEY (confirmed_by, org_id) REFERENCES users(id, org_id)
 );
 CREATE INDEX org_events_day_idx ON org_events(org_id, date);
+CREATE UNIQUE INDEX org_events_confirmed_once ON org_events(org_id,document_id,date,title) WHERE status='confirmed';
+CREATE INDEX org_events_occasion ON org_events(org_id,occasion);
+CREATE INDEX org_events_document ON org_events(document_id);
 
 -- 교직원 자료에서 읽은 날짜·끼니별 식단과 번호 풀이(0074). 화면·알림장·알레르기 확인은 이 표만 읽어요.
 CREATE TABLE menu_book (
@@ -1568,3 +1576,34 @@ CREATE TABLE menu_book (
     UNIQUE NULLS NOT DISTINCT (org_id,document_id,day,meal)
 );
 CREATE INDEX menu_book_day ON menu_book(org_id,day);
+
+-- 알레르기 품목이나 풀이에 적힌 이름을 19가지 식품에 이어 둔 것(0074). 뜻은 어느 원에서나 같아서 원을 적지 않아요.
+CREATE TABLE menu_item_links (
+    item text PRIMARY KEY,
+    names jsonb NOT NULL CHECK (jsonb_typeof(names)='array'),
+    beyond boolean NOT NULL
+);
+
+-- 음식 이름으로는 그 품목이 들었을 만한데 표시가 없는지 읽어 둔 답(0074). 같은 글은 다시 읽지 않아요.
+CREATE TABLE menu_name_reads (
+    item text NOT NULL,
+    dish text NOT NULL,
+    marks text NOT NULL,
+    doubt boolean NOT NULL,
+    PRIMARY KEY (item,dish,marks)
+);
+
+-- 번호로 알 수 없는 음식을 식단 올린 사람에게 물은 추천과 답(0074).
+CREATE TABLE menu_answers (
+    org_id uuid NOT NULL,
+    document_id uuid NOT NULL,
+    item text NOT NULL,
+    suggested jsonb NOT NULL DEFAULT '[]' CHECK (jsonb_typeof(suggested)='array'),
+    foods jsonb NOT NULL DEFAULT '{}' CHECK (jsonb_typeof(foods)='object'),
+    answered_by uuid,
+    answered_at timestamptz,
+    CHECK ((answered_by IS NULL) = (answered_at IS NULL)),
+    PRIMARY KEY (org_id,document_id,item),
+    FOREIGN KEY (document_id,org_id) REFERENCES documents(id,org_id) ON DELETE CASCADE,
+    FOREIGN KEY (answered_by,org_id) REFERENCES users(id,org_id)
+);

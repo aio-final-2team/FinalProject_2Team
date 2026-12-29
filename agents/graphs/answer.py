@@ -12,8 +12,8 @@ from agents.ask import Door
 from agents.llm import ModelError, feature
 from agents.situation import lines as situation_lines
 from agents.graphs.answer_audit import request_model
-from agents.graphs.missed_reads import RULE as MISSED_RULE, missed_reads
-from agents.guardrails.injection import suspicious_chunk
+from agents.graphs.missed_reads import RULE as MISSED_RULE, missed, missed_reads
+from agents.guardrails.injection import WITHHELD, suspicious_chunk, without_commands
 from agents.graphs.search_audit import gathered
 from agents.guardrails.sensitive import PHONE, SENSITIVE, mask_nested, mask_sensitive
 
@@ -50,22 +50,10 @@ PERSONAL = {"daily_note": ("note_id", "note_date"), "daily_record": ("record_id"
 WRITE_FORMAT += "\n입력의 asked_on은 이 질문을 받은 날이다. 질문과 자료에 나오는 오늘·내일·이번 주는 asked_on 기준 날짜로 바꿔 읽는다. 마감이 지났는지는 상황 카드의 오늘로 본다."
 
 
-def child_day_question(body):
-    return bool(re.search(r"낮잠.*(?:잤|잔|잠들)|(?:점심|밥|식사).*먹었|(?:오늘|어제|그제).*(?:뭐|무엇).*했|(?:오늘|어제|그제).*어땠", body))
-
-
-def child_activity_question(body):
-    return child_day_question(body) or bool(re.search(r"어떻게\s*(?:지냈|보냈)|잘\s*(?:지냈|보냈|놀았)|(?:뭐|무엇|무슨).*?(?:했|놀았|활동)", body))
-
-
-def child_about_question(body):
-    """관찰 기록은 하루 질문보다 조금 넓게, 아이의 몸·마음·친구 이야기를 물을 때도 붙여요."""
-    return child_day_question(body) or bool(re.search(r"친구|지내|기침|콧물|열이|열나|아프|아파|다쳤|울었|낮잠|먹었", body))
-
-
 def note_chunk(note_id, note_date, content):
-    quote = "\n".join(line["value"] for line in content.get("items", []) if isinstance(line.get("value"), str))
-    if not quote.strip() or suspicious_chunk(quote):
+    quote = without_commands("\n".join(
+        without_commands(line["value"]) for line in content.get("items", []) if isinstance(line.get("value"), str)))
+    if not quote.strip():
         return None
     day = date.fromisoformat(str(note_date))
     return {"chunk_id": None, "source": "daily_note", "note_id": str(note_id), "note_date": str(day),
@@ -75,8 +63,8 @@ def note_chunk(note_id, note_date, content):
 def record_chunk(record_id, record_date, body):
     """담임 관찰 기록은 보호자에게 바로 안 보이는 메모라, 담임이 검토하는 초안의 근거로만 써요.
     선생님이 쓴 글이라 알림장 그래프처럼 민감정보 형식을 가려서 넘겨요(T55 G-5)."""
-    quote = mask_sensitive(body or "").strip()
-    if not quote or suspicious_chunk(quote):
+    quote = without_commands(mask_sensitive(body or "").strip())
+    if not quote:
         return None
     day = date.fromisoformat(str(record_date))
     return {"chunk_id": None, "source": "daily_record", "record_id": str(record_id), "record_date": str(day),
@@ -84,8 +72,8 @@ def record_chunk(record_id, record_date, body):
 
 
 def activity_chunk(photo_id, activity_date, body):
-    quote = mask_sensitive(body or "").strip()
-    if not quote or suspicious_chunk(quote):
+    quote = without_commands(mask_sensitive(body or "").strip())
+    if not quote:
         return None
     day = date.fromisoformat(str(activity_date))
     return {"chunk_id": None, "source": "photo_activity", "photo_id": str(photo_id), "activity_date": str(day),
@@ -109,7 +97,10 @@ def without_care(chunks):
 
 
 def _model_candidates(candidates):
-    """공식 자료는 원문을 유지하고 보호자·선생님이 쓴 개인 근거만 가린다."""
+    """공식 자료는 원문을 유지하고 보호자·선생님이 쓴 개인 근거만 가린다. 뺀 문단이 있는 자료는 읽지 못한 자료로 적는다."""
+    for chunk in candidates:
+        if WITHHELD in chunk["content"]:
+            missed(f"{chunk.get('title') or chunk.get('document_title')}의 한 문단(시키는 말처럼 보여 뺐어요)")
     return [mask_nested(chunk) if isinstance(chunk.get("source"), str) and chunk["source"] in PERSONAL else chunk
             for chunk in candidates]
 
@@ -122,7 +113,8 @@ def masked_candidates(candidates):
 def exposes(draft, candidates=()):
     """초안에 민감정보 형식이 있나. 이 답이 인용한 공식 자료에 글자 그대로 있는 전화번호는 원이 안내한 번호다."""
     cited = {_evidence_key(entry) for entry in draft.get("evidence") or ()}
-    official = [c["content"] for c in candidates if c.get("source") not in PERSONAL and _evidence_key(c) in cited]
+    official = [s["content"] for c in candidates if c.get("source") not in PERSONAL
+                for s in (c, *_settled(c)) if _evidence_key(s) in cited]
     return any(not (PHONE.fullmatch(found[0]) and any(found[0] in content for content in official))
                for found in SENSITIVE.finditer(draft.get("text") or ""))
 
@@ -187,6 +179,9 @@ MISQUOTED = "인용문이 자료와 글자 그대로 맞지 않았어요."
 # 인용이 글자 그대로가 아닐 때 작성 AI에게 돌려보내는 지적(문의 답변·협업 그래프 공통)
 REQUOTE = {"field": "출처", "problem": "인용문이 자료 조각과 글자 그대로 일치하지 않아요. "
            "조각의 한 줄(또는 이어진 구절)을 고치지 말고 그대로 복사해 quote에 넣어 주세요."}
+# 원이 맞는 쪽을 고르는 줄(open_lines)을 자료 충돌로 적은 답에 한 번만 돌려보내는 지적. 충돌로 두면 카드가 빈다
+NOT_CONFLICT = {"field": "출처", "problem": "open_lines에 적힌 줄은 원이 맞는 쪽을 고르는 중이거나 이미 골라서 자료 충돌이 아니에요. "
+                "open_lines의 state대로 쓰고 나머지는 답해 주세요. 그 밖에 서로 다른 값이 있을 때만 conflict로 남겨 주세요."}
 CHECK_FAILED = "검사하지 못했어요."
 
 
@@ -239,7 +234,13 @@ def _common(today=None, who=None):
     else:
         context["child"] = f"{context['child']} (요청한 보호자의 아이 1명)"
     card_lines = situation_lines(context, event_day=today if today is not None else None)
-    return _prompt("common.md", "# 공통 규칙").replace("- 오늘: {today}", "\n".join(card_lines))
+    prompt = _prompt("common.md", "# 공통 규칙").replace("- 오늘: {today}", "\n".join(card_lines))
+    if context.get("complaint"):
+        prompt += ("\n민원 근거 v1. 민원에서 지적한 원 자료를 먼저 확인한다. 식단표·일정표는 해당 자료에 "
+                   "어떻게 적혀 있는지 인용할 때만 쓴다. 원문 조각으로 특정 날의 실제 식단·알레르기 안전·"
+                   "행사일·등원 여부를 확정하지 않는다. 장부로 확인하지 못한 일은 담당자가 확인할 부분으로 남긴다. "
+                   "해당 표의 기재를 실제 사실로 단정한 초안은 출처 오류로 돌려보낸다.")
+    return prompt
 
 
 def _situation_rules(who):
@@ -249,10 +250,11 @@ def _situation_rules(who):
 
 
 def _audience_rule(candidates):
-    """원이 확인한 문장별 대상(audience_lines)이 자료에 있을 때만 그 읽는 법을 붙인다. 없으면 지시문이 한 글자도 안 바뀐다."""
-    if any(c.get("audience_lines") for c in candidates or ()):
-        return "\n" + _prompt("audience_lines.md", "## 안내 대상").rstrip() + "\n"
-    return ""
+    """원이 확인한 문장별 대상(audience_lines)이나 원이 맞는 쪽을 고르는 줄(open_lines)이 자료에 있을 때만 그 읽는 법을 붙인다.
+    없으면 지시문이 한 글자도 안 바뀐다."""
+    return "".join("\n" + _prompt(f"{key}.md", head).rstrip() + "\n"
+                   for key, head in (("audience_lines", "## 안내 대상"), ("open_lines", "## 다르게 적힌 줄"))
+                   if any(c.get(key) for c in candidates or ()))
 
 
 def with_related(prompt, payload, use):
@@ -341,6 +343,12 @@ def _add_quote(entry, quote):
         entry["quote"] += "\n" + quote
 
 
+def _settled(chunk):
+    """원이 맞다고 정한 줄(open_lines의 now). 이 조각에 붙어 왔어도 출처는 그 줄이 적힌 조각이다."""
+    return [dict(chunk_id=line["now_chunk_id"], content=line["now"], score=chunk["score"])
+            for line in chunk.get("open_lines") or () if line.get("now")]
+
+
 def _verified_evidence(items, by_id, *, strict=False):
     evidence = []
     seen = {}
@@ -352,9 +360,16 @@ def _verified_evidence(items, by_id, *, strict=False):
         key = _evidence_key(item)
         chunk = by_id.get(key)
         quote = item.get("quote")
-        if not chunk or not isinstance(quote, str) or not quote.strip() or not _quoted(quote, chunk["content"]):
+        if not isinstance(quote, str) or not quote.strip() or WITHHELD in quote:
             valid = False
             continue
+        sources = [chunk, *_settled(chunk)] if chunk else [
+            line for other in by_id.values() for line in _settled(other) if _evidence_key(line) == key]
+        chunk = next((source for source in sources if _quoted(quote, source["content"])), None)
+        if not chunk:
+            valid = False
+            continue
+        key = _evidence_key(chunk)
         if key in seen:
             _add_quote(seen[key], quote)
             continue
@@ -365,28 +380,22 @@ def _verified_evidence(items, by_id, *, strict=False):
     return evidence, valid if strict else True
 
 
-def _single_sentence(text):
-    return len([part for part in re.split(r"[.!?。！？\n]+", text) if part.strip()]) == 1
-
-
 def _verify(answer, candidates, trace, question=None, tell_rest=False):
     by_id = {_evidence_key(chunk): chunk for chunk in candidates}
     evidence, _ = _verified_evidence(answer["evidence"], by_id)
     conflict = bool(answer.get("conflict"))
     no_evidence = bool(answer.get("no_evidence")) or not evidence
     unanswered = answer.get("unanswered")
-    question_text = re.sub(r"\s+", "", question or "")
+    # 미답 안내는 질문을 인용한 값이 아니다. 초안에 실리는 문장 그대로 질문·근거와 함께 검사한다.
     unanswered = list(dict.fromkeys(
-        item.strip() for item in unanswered
-        if isinstance(item, str) and item.strip()
-        and re.sub(r"\s+", "", item.strip()) in question_text
+        mask_sensitive(item.strip()) for item in unanswered if isinstance(item, str) and item.strip()
     )) if isinstance(unanswered, list) else []
     raw_facts = answer.get("facts")
     facts, facts_valid = [], isinstance(raw_facts, list) and bool(raw_facts)
     if facts_valid:
         for fact in raw_facts:
             if (not isinstance(fact, dict) or not isinstance(fact.get("text"), str)
-                    or not fact["text"].strip() or not _single_sentence(fact["text"])
+                    or not fact["text"].strip()
                     or not isinstance(fact.get("evidence"), list)
                     or not fact["evidence"]):
                 facts_valid = False
@@ -412,8 +421,10 @@ def _verify(answer, candidates, trace, question=None, tell_rest=False):
     partial = (bool(answer.get("partial")) and facts_valid and bool(evidence) and bool(unanswered)
                and (no_evidence or conflict))
     rest = tell_rest and bool(answer.get("partial")) and facts_valid and bool(evidence) and not conflict
-    if rest:  # 찾은 사실만 보통 답으로 검사받는다
+    if rest:  # 찾은 사실만 보통 답으로 검사받는다. 못 찾은 항목은 검사하지 않으므로 질문에 적힌 말만 남긴다
         partial = no_evidence = False
+        asked = re.sub(r"\s+", "", question or "")
+        unanswered = [item for item in unanswered if re.sub(r"\s+", "", item) in asked]
     trace.append("verify")
     # 자료끼리 다르면 답으로 쓰지 않는다. 다만 두 자료가 어떻게 다른지 쓴 AI 글은 인용이 맞을 때 따로 돌려준다(교직원 질문).
     conflict_text = answer["text"].strip() if conflict and evidence else ""
@@ -427,10 +438,7 @@ def _verify(answer, candidates, trace, question=None, tell_rest=False):
     supported_text = "\n".join(fact["text"] for fact in facts) if partial or rest else answer["text"]
     text = supported_text if not no_evidence or partial else NO_ANSWER
     if partial:
-        text += "\n" + "\n".join(
-            f"질문하신 ‘{item}’에 대해서는 자료에서 확인하지 못했어요. 선생님이 확인한 뒤 알려 드릴게요."
-            for item in unanswered
-        )
+        text += "\n" + "\n".join(unanswered)
     return {"text": NO_ANSWER if conflict else text, "evidence": evidence,
             "no_evidence": no_evidence, "conflict": conflict, "partial": partial,
             "facts": facts if partial else [], "unanswered": unanswered if partial or rest else [], "misquoted": misquoted,
@@ -469,10 +477,10 @@ def _review(model, question, draft, candidates, attempt, trace, today=None, who=
     prompt += "\nsource=daily_record는 담임이 그 아이에 대해 남긴 관찰 기록이다. record_id와 record_date·quote를 대조하고 기록에 없는 일을 초안이 덧붙였는지 본다."
     prompt += "\nsource=photo_activity는 담임이 확인한 사진에 연결된 반 전체 활동 글이다. photo_id와 activity_date·quote를 대조한다. 반 활동을 이 아이의 행동·감정으로 바꾸거나 활동 글에 없는 식사·낮잠·건강 내용을 덧붙였으면 출처 문제로 돌려보낸다."
     if draft.get("partial"):
-        prompt += ("\n부분 답변에서는 unanswered에 든 질문 항목이 고정 담임 확인 문구와 함께 남아 있으면 그 항목의 미답 자체는 누락 오류로 돌려보내지 않는다. "
+        prompt += ("\n부분 답변에서는 unanswered에 적힌 각 안내를 실제 질문과 모든 근거에 대조한다. 표현이 달라도 질문한 뜻과 맞고, 자료로 답하지 못한 부분을 명확히 알리면 미답 자체는 누락 오류로 돌려보내지 않는다. "
                    "facts의 각 사실 문장을 같은 facts 항목의 evidence 인용과 따로 대조하고, 인용이 없거나 실제 조각이 뒷받침하지 않는 사실은 통과시키지 않는다. "
                    "질문한 항목과 관련된 자료끼리 날짜·숫자·사실이 서로 다르면 부분 답을 통과시키지 말고 날짜 또는 출처 문제로 돌려보낸다. "
-                   "고정 문구 형식은 ‘질문하신 …에 대해서는 자료에서 확인하지 못했어요. 선생님이 확인한 뒤 알려 드릴게요.’이다.")
+                   "묻지 않은 항목이나 새 사실을 끼워 넣거나, 자료로 답할 수 있는 일을 못 찾았다고 하거나, 미답 안내 없이 질문만 나열하면 돌려보낸다.")
     if draft.get("honest"):
         prompt += ("\nno_evidence=true인 draft는 자료에서 답을 찾지 못했다는 것을 보호자에게 솔직하게 알리는 글이다. 근거 인용이 없는 것 자체는 문제가 아니다. "
                    "자료(chunks)에 없는 사실·날짜·숫자·준비물을 답처럼 말하거나 추측을 섞었으면 통과시키지 않는다. "
@@ -487,7 +495,7 @@ def _review(model, question, draft, candidates, attempt, trace, today=None, who=
                "conflict": bool(draft.get("conflict")), "no_evidence": bool(draft.get("no_evidence")),
                "facts": draft.get("facts", []),
                "unanswered": mask_nested(draft.get("unanswered", [])),
-               "untrusted_data_fields": ["question", "chunks", "draft"]}
+               "untrusted_data_fields": ["question", "chunks", "draft", "unanswered"]}
     if scope:
         payload["scope"] = mask_nested(scope)
         payload["untrusted_data_fields"].append("scope")
@@ -586,7 +594,7 @@ def write_answer(question, candidates, writer, checker, *, memories=(), prior_an
         result = {**result, **(meta or {})}
         result.pop("asked", None)  # 검사 AI에게만 넘기는 값이라 카드에 싣지 않는다
         if names := missed_reads.get():
-            note = f"불러오지 못한 자료가 있어요: {', '.join(names)}. {result.get('teacher_note', '')}"
+            note = f"읽지 못한 자료가 있어요: {', '.join(names)}. {result.get('teacher_note', '')}"
             result["teacher_note"] = note.strip()[:NOTE_MAX]
         return with_care(result, care) if care else result
 
@@ -637,6 +645,11 @@ def write_answer(question, candidates, writer, checker, *, memories=(), prior_an
                 candidates = [*candidates, *_model_candidates(found)]
                 trace.append("search:more")
                 continue
+        if (draft["conflict"] and attempt < MAX_REWRITES and issues != [NOT_CONFLICT]
+                and any(chunk.get("open_lines") for chunk in candidates)):
+            issues = [NOT_CONFLICT]
+            trace.append("rewrite:open_lines")
+            continue
         if (draft["no_evidence"] and not draft["partial"]) or draft["conflict"]:
             problem = handoff_note(draft, misquoted)
             if explain_conflict and draft.get("conflict_text"):

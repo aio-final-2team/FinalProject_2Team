@@ -149,7 +149,7 @@ def test_document_upload_queues_document_jobs_without_old_event_check(seeded_db)
     with seeded_db.connect() as conn:
         kinds = set(conn.scalars(text("SELECT source_kind FROM agent_dispatch WHERE source_id=:id"),
                                 dict(id=str(doc["id"])) ))
-        assert {"menu_read", "doc_compare"} <= kinds
+        assert {"menu_read", "event_read", "doc_compare"} <= kinds
         assert "event_check" not in kinds
 
 

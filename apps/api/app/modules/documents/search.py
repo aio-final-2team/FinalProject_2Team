@@ -21,7 +21,7 @@ from agents.graphs.missed_reads import MEANING, missed, missed_reads
 from app.core.db import transaction
 from app.core.errors import ApiError
 from app.core.schedule import KST
-from agents.guardrails.injection import suspicious_chunk
+from agents.guardrails.injection import suspicious_chunk, without_commands
 from . import audience, embedding
 
 DOC_TYPES = ("notice", "schedule", "menu", "policy", "consult_timetable")
@@ -66,7 +66,7 @@ def search_documents(user, kindergarten_id: str, doc_type: str, query: str, clas
     vector = query_vector(query)
     with transaction() as connection:
         rows = active_chunks(connection, user.org_id, [doc_type], classroom_id, today,
-                             guardian=user.id if user.role == "parent" else None, vector=vector)
+                             guardian=user.id if user.role == "parent" else None, vector=vector, for_reply=True)
     return {"chunks": rank(rows, query, today, top_k, allowed_chunk_ids)}
 
 
@@ -80,7 +80,8 @@ def query_vector(query, *, strict=False):
         raise RuntimeError("문서 검색 벡터를 만들지 못했어요")
 
 
-def active_chunks(connection, org_id, types, classroom_id, today, *, guardian=None, vector=None, ids=None, lock=False):
+def active_chunks(connection, org_id, types, classroom_id, today, *, guardian=None, vector=None, ids=None, lock=False,
+                  for_reply=False):
     """검색·달력·인용 재검사에 같은 공개 범위와 적용 반을 사용한다."""
     parent = guardian is not None
     allowed_classes = []
@@ -108,6 +109,10 @@ def active_chunks(connection, org_id, types, classroom_id, today, *, guardian=No
           AND (d.effective_to IS NULL OR d.effective_to >= :today)
           AND (NOT :parent OR d.visibility IN ('parents', 'all'))
           AND (CAST(:ids AS bigint[]) IS NULL OR ch.id = ANY(CAST(:ids AS bigint[])))
+          -- 다른 자료와 맞춰 보는 중인 새 자료는 답에 아직 안 쓴다. '바꾸기'는 앞 자료가 이미 빠져서 바로 쓴다.
+          AND (NOT :settled OR d.supersedes_id IS NOT NULL OR NOT EXISTS (
+              SELECT FROM agent_dispatch j WHERE j.org_id = d.org_id AND j.source_kind = 'doc_compare'
+                AND j.source_id = d.id::text AND j.status = 'open'))
           AND (NOT :parent OR NOT EXISTS (SELECT 1 FROM document_classrooms dc
                               WHERE (dc.document_id, dc.org_id) = (d.id, d.org_id))
                OR EXISTS (SELECT 1 FROM document_classrooms dc
@@ -121,12 +126,20 @@ def active_chunks(connection, org_id, types, classroom_id, today, *, guardian=No
                             AND dc.classroom_id = CAST(:classroom AS uuid)))
         ORDER BY ch.id
     """
-    params = dict(ids=ids, org=org_id, types=list(types), today=today, parent=parent, allowed_classes=allowed_classes,
+    params = dict(ids=ids, settled=for_reply and ids is None, org=org_id, types=list(types), today=today, parent=parent, allowed_classes=allowed_classes,
                   classroom=str(classroom_id) if classroom_id else None, vector=vector, version=embedding.VERSION)
     rows = connection.execute(text(sql + (" FOR SHARE OF d, ch" if lock else "")), params).mappings().all()
-    rows = [row for row in rows if not suspicious_chunk(row["content"])]
+    # 답의 재료(for_reply)는 시키는 말처럼 보이는 문단만 빼고 남겨서, 뺀 문단이 있다고 담임에게 알린다.
+    # 행사 점검·식단·준비물은 원문을 줄마다 읽어 쓰므로, 뺀 자리의 글자나 소제목이 자료가 되지 않게 조각째 뺀다.
+    rows = [dict(row, content=without_commands(row["content"])) if for_reply else row
+            for row in rows if for_reply or not suspicious_chunk(row["content"])]
     # 사람이 확인한 문장별 대상이 있으면 이 아이에게 해당하는지를 코드가 사실로 붙인다. 조각은 빼지 않는다.
-    return audience.annotate(connection, org_id, classroom_id, rows)
+    rows = audience.annotate(connection, org_id, classroom_id, rows)
+    if for_reply:  # 자료끼리 다르게 적힌 줄은 원이 확인 중인지, 어느 쪽으로 정했는지를 붙인다.
+        from . import compare_review
+        rows = compare_review.annotate(connection, org_id, rows, parent=parent,
+                                       rooms=[classroom_id] if classroom_id else allowed_classes)
+    return rows
 
 
 def rank(rows, query, today, top_k, allowed_chunk_ids=None):
@@ -140,7 +153,7 @@ def rank(rows, query, today, top_k, allowed_chunk_ids=None):
         if value > 0:
             ranked.append({key: row[key] for key in ("chunk_id", "document_title", "location", "effective_from", "content")}
                           | {"location": row["location"] or "본문", "score": value}
-                          | ({"audience_lines": row["audience_lines"]} if row.get("audience_lines") else {}))
+                          | {key: row[key] for key in ("audience_lines", "open_lines") if row.get(key)})
     def order(row):
         # 점수가 같으면 지금 시행 중인 문서, 제목·위치에 낱말이 있는 조각, 낱말이 더 많이 나오는 조각, 새 판 순서
         heads = sum((w in row["document_title"]) + (w in row["location"]) for w in words)
@@ -149,21 +162,4 @@ def rank(rows, query, today, top_k, allowed_chunk_ids=None):
                 -(row["effective_from"] or date.min).toordinal(), row["chunk_id"])
 
     ranked.sort(key=order)
-
-    def is_upcoming(row):
-        return row["effective_from"] is not None and row["effective_from"] > today
-
-    # 미리 올린 자료가 여러 개면 점수만으로 지금 판을 전부 밀어낸다("오늘 점심"에 다음 달 식단만 남음).
-    # 적용 전 자료는 절반까지만 싣고, 나머지는 지금 시행 중인 자료로 채운다. 순서는 점수 그대로.
-    current_count = sum(not is_upcoming(row) for row in ranked)
-    upcoming_cap = max(top_k // 2, top_k - current_count)
-    picked, upcoming_used = [], 0
-    for row in ranked:
-        if is_upcoming(row):
-            if upcoming_used >= upcoming_cap:
-                continue
-            upcoming_used += 1
-        picked.append(row)
-        if len(picked) == top_k:
-            break
-    return picked
+    return ranked[:top_k]

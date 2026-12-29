@@ -23,6 +23,7 @@ from tests.integration.api.helpers import decision, err
 def request_backend(request, monkeypatch):
     if request.param == "db":
         request.getfixturevalue("seeded_db")
+        request.getfixturevalue("ai_draft")
         from app.core import users
         from app.modules.requests import requests
         from app.modules.cards import cards, card_views
@@ -279,7 +280,8 @@ def test_additional_message_is_stored_with_trace_without_leaking_draft(client, p
     assert (msg["sender_type"], msg["sender_role"]) == ("user", "parent")
     data = client.get(f"/api/v1/requests/{rid}", headers=parent).json()
     assert data["messages"][-1] == msg
-    assert set(data["timeline"][-1]) == {"label", "at"}
+    assert set(data["timeline"][-1]) == {"label", "at", "stage"}
+    assert data["timeline"][-1]["stage"] == "review"
     assert data["timeline"][-1]["label"] == "선생님 확인 중"
     assert "모의 초안" not in json.dumps(data, ensure_ascii=False)
     events = [e for e in audit(request_backend, rid, "message_added") if e["detail"].get("message_id") == msg["id"]]
@@ -386,7 +388,9 @@ def test_out_of_scope_inquiry_sends_fixed_agent_notice_without_cards(
     assert data["request"]["status"] == "sent_or_booked"
     assert [(m["sender_type"], m["sender_role"], m["body"]) for m in data["messages"]] == [
         ("user", "parent", "[TEST] " + body), ("agent", None, notice)]
-    assert client.get(path, headers=teacher).json()["messages"] == data["messages"]
+    staff_messages = client.get(path, headers=teacher).json()["messages"]
+    assert staff_messages[-1].pop("scope_notice_kind") == kind
+    assert staff_messages == data["messages"]
     for actor in (teacher, director):
         cards = client.get("/api/v1/cards?size=100", headers=actor).json()["items"]
         assert not [c for c in cards if c["request_id"] == rid]
@@ -421,7 +425,9 @@ def test_a_mock_out_of_scope_inquiry_sends_notice_and_waits_for_review(
     assert (original["sender_type"], original["sender_role"], original["body"]) == ("user", "parent", "[TEST] " + body)
     assert (reply["sender_type"], reply["sender_role"]) == ("agent", None)
     assert reply["body"].strip() and body not in reply["body"] and "[TEST]" not in reply["body"]
-    assert client.get(path, headers=teacher).json()["messages"] == data["messages"]
+    staff_messages = client.get(path, headers=teacher).json()["messages"]
+    assert staff_messages[-1].pop("scope_notice_kind") == next(k for k, b, _ in SCOPE_CASES if b == body)
+    assert staff_messages == data["messages"]
     assert not audit(request_backend, rid, "out_of_scope_answered")
     # 원장이 검토하는 동안에도 담임은 어떤 안내가 나갔는지 목록에서 찾는다.
     assert [r["id"] for r in client.get("/api/v1/requests?answered_by=agent", headers=teacher).json()["items"]] == [rid]
@@ -816,3 +822,11 @@ def test_staff_request_list_keeps_answer_history_when_reopened(client, parent, t
     for answer, rid in (("agent", agent), ("staff", staff)):
         listed = client.get(f"/api/v1/requests?answered_by={answer}&status=awaiting_review", headers=teacher).json()["items"]
         assert [(r["id"], r["status"]) for r in listed] == [(rid, "awaiting_review")]
+
+
+def test_notice_kinds_use_only_sent_message_ids():
+    from app.api.labels import notice_kinds
+    old = [("out_of_scope_answered", {"kind": "other_family"})]
+    assert notice_kinds([1, 2], old) == {}
+    assert notice_kinds([1, 2], [("checked", {"scope_notice_kind": "fee", "message_id": 2}),
+                                 ("checked", {"scope_notice_kind": "payment", "message_id": 3})]) == {2: "fee"}

@@ -34,4 +34,4 @@ def test_old_teacher_sees_new_owner_instead_of_reply_box(web, client, seeded_db)
     bar.get_by_text("선생님이 답하는 글이에요").wait_for()
     assert page.get_by_label("답장 내용").count() == 0
     assert bar.get_by_role("button").count() == 0
-    page.get_by_text("지금 담당은").wait_for()
+    bar.get_by_text("원장님이 담당을 바꿨어요").wait_for()

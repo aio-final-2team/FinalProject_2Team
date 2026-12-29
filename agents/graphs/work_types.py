@@ -5,7 +5,7 @@ from typing import Literal, Mapping
 
 Role = Literal["photo", "note", "schedule", "reply"]
 WorkType = Literal["photo", "daily_note", "medication", "pickup", "consultation", "consult_prep",
-                   "consult_summary", "event_check", "menu_read", "doc_compare",
+                   "consult_summary", "event_check", "menu_read", "event_read", "doc_compare",
                    "inquiry", "complaint", "correction"]
 
 ROUTES: Mapping[WorkType, Role] = MappingProxyType({
@@ -13,7 +13,7 @@ ROUTES: Mapping[WorkType, Role] = MappingProxyType({
         ("photo", ("photo",)),
         ("note", ("daily_note", "medication", "pickup")),
         ("schedule", ("consultation", "consult_prep", "consult_summary", "event_check", "menu_read",
-                      "doc_compare")),
+                      "event_read", "doc_compare")),
         ("reply", ("inquiry", "complaint", "correction")),
     ) for work in jobs
 })

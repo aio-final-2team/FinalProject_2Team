@@ -13,7 +13,7 @@ import { Face, useClassId, useKidPhotos } from "./media";
 import { useRequest } from "@/api/requests";
 import { Empty } from "./InboxV2";
 import { useSheetBack } from "@/components/useSheetBack";
-import { isLate, orderMinutes } from "./careClock";
+import { isLate, careOrder } from "./careClock";
 
 /**
  * 오늘 케어(v2). 투약·하원을 나누고 안은 시간순으로 보여 준다. 줄을 누르면 처리 시트를 연다.
@@ -25,9 +25,6 @@ export const careTimeOf = (c: CareItem) => (c.type === "medication" ? c.medicati
 /* 12/23 홈·상세 같은 시각 표시: 보호자가 쓴 그대로(12:30, 점심 식후). 시간 칸이 비었으면 '시간 확인' — 추측하지 않는다.
    하원 시간은 선택 칸이라 비어도 missing_fields에 없지만, 보호자 글에는 "5시에 데리러 가요"처럼 있을 수 있어 '없음'이라고 단정하지 않는다 */
 export const careWhen = (c: CareItem) => careTimeOf(c)?.trim() || "시간 확인";
-/* 정렬용 순서(표시는 안 함): 시각은 분, '점심 식후'처럼 글로 쓴 때는 끼니 순서, 시간을 모르면 맨 앞(먼저 확인) */
-const SLOT: [RegExp, number][] = [[/아침|등원/, 480], [/오전/, 600], [/점심/, 720], [/낮잠/, 780], [/오후/, 840], [/간식/, 900], [/하원/, 960], [/저녁/, 1080]];
-export const careOrder = (c: CareItem) => { const t = careTimeOf(c); const m = orderMinutes(t); if (m !== null) return m; const s = t && SLOT.find(([r]) => r.test(t)); return s ? s[1] + 1 : t ? 1500 : -1; };
 /* 12/24 QA: 제목(title)은 보호자가 처음 보낸 글의 첫 줄 40자라 뒷부분이 잘리고, 나중에 고친 양·시각이 반영되지 않는다.
    서버가 준 칸(보호자가 고치면 바뀐다)을 그대로 보이고, 칸이 다 비었을 때만 제목을 쓴다 */
 /* 등록된 보호자는 서버가 관계를 정해진 값(mother·other)으로 주고, 직접 적은 분은 적은 말 그대로 준다. 학부모 화면과 같은 이름표를 쓴다 */
@@ -108,7 +105,7 @@ export default function CareV2() {
     } });
   };
   const row = (c: CareItem) => (
-    <ListRow key={c.id} onClick={() => setSheet(c)} name={c.child_name} wrap title={careWhat(c)}
+    <ListRow key={c.id} onClick={() => setSheet(c)} name={c.child_name} childId={c.child_id} wrap title={careWhat(c)}
       meta={<>{c.child_name} · <span className={careTimeOf(c) ? "when" : ""}>{careWhen(c)}</span>{isLate(c, careTimeOf(c)) && <em className="lt">지남</em>}</>}
       note={!!c.changed_fields?.length && <span className="cap" style={{ color: "var(--blue-ink)", fontWeight: 700 }}>보호자가 고쳤어요</span>}
       state={c.next_action === "confirm" ? "확인 전" : c.next_action === "complete" ? (c.type === "medication" ? "투약 전" : "인계 전") : undefined} mine />
@@ -149,12 +146,17 @@ export default function CareV2() {
 
 /** 투약·하원 처리 시트. 오늘 케어와 아이 화면이 같이 쓴다(12/21) */
 export function CareSheet({ c, busy, fail, onClose, onAct }: { c: CareItem; busy: boolean; fail?: string; onClose: () => void; onAct: CareAct }) {
-  useSheetBack(true, onClose);
   const photoOf = useKidPhotos();
   const [reject, setReject] = useState(false);
   const [undo, setUndo] = useState(false);
   const [why, setWhy] = useState("");
   const sc = useSheetDrag(onClose, (reject || undo) && !!why.trim());
+  useSheetBack(true, () => { void sc.close(); }, true);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); void sc.close(); } };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [sc.close]);
   /* 보호자가 쓴 글 전체는 상세에만 있다(목록의 title은 40자) */
   const detail = useRequest(c.id);
   const said = (detail.data?.messages ?? []).filter((m) => m.sender_role === "parent" || (m.sender_type === "user" && !m.sender_role)).map((m) => m.body);
@@ -165,7 +167,7 @@ export function CareSheet({ c, busy, fail, onClose, onAct }: { c: CareItem; busy
           <div className="sheet" role="dialog" aria-label={`${c.child_name} ${CARE_TYPE[c.type]}`} style={{ maxHeight: "88%", overflow: "auto" }}>
             {sc.grab}
             <span className="chip blue num" style={{ alignSelf: "flex-start" }}>{`${CARE_TYPE[c.type]} · ${careWhen(c)}`}</span>
-            <div className="row" style={{ gap: 12, alignItems: "center" }}><Face name={c.child_name ?? "?"} photo={photoOf(c.child_name ?? "")} size={40} /><div className="f1" style={{ minWidth: 0 }}><p className="hl dp" style={{ fontSize: 19, lineHeight: "26px" }}>{c.child_name}</p></div></div>
+            <div className="row" style={{ gap: 12, alignItems: "center" }}><Face name={c.child_name ?? "?"} photo={photoOf(c.child_id)} size={40} /><div className="f1" style={{ minWidth: 0 }}><p className="hl dp" style={{ fontSize: 19, lineHeight: "26px" }}>{c.child_name}</p></div></div>
             <CareFacts c={c} changed={changed} />
             <p className="cap num">보호자 요청 {hm(c.created_at ?? c.updated_at)}{careDay(c) !== today() && ` · ${Number(careDay(c).slice(5, 7))}월 ${Number(careDay(c).slice(8, 10))}일 일`}</p>
             <section style={{ flex: "none", borderRadius: 12, padding: "10px 12px", boxShadow: "inset 0 0 0 1px var(--line)" }}>

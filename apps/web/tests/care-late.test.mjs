@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { fixture } from './render.mjs';
 
-const { isLate, clockMinutes, kstMinutes, orderMinutes } = await fixture(`export { isLate, clockMinutes, kstMinutes, orderMinutes } from '@/v2/live/careClock';`);
+const { isLate, clockMinutes, kstMinutes, careOrder } = await fixture(`export { isLate, clockMinutes, kstMinutes, careOrder } from '@/v2/live/careClock';`);
 
 /** 한국 시각 12/23 hh:mm 의 순간 */
 const kst = (hm, day = '2026-12-23') => Date.parse(`${day}T${hm}:00+09:00`);
@@ -45,11 +45,10 @@ test('어제 부탁한 오늘 약도 시각이 지나면 지남이에요', () =>
   assert.equal(isLate(care({ care_date: '2026-12-24' }), '12:30', kst('13:00')), false);
 });
 
-test('줄 세우기는 하나로 정해지는 시각만 읽어요', () => {
-  assert.equal(orderMinutes('12:30'), 750);
-  assert.equal(orderMinutes('오후 2시 30분'), 870);
-  assert.equal(orderMinutes('오전 10시 반'), 630);
-  assert.equal(orderMinutes('12시 30분'), 750);
-  assert.equal(orderMinutes('오후 12시'), 720);
-  for (const t of ['2시', '오전 10시와 오후 2시', '4시 10분 전', '오후 4시 10분 전', '2시간마다', '점심 먹은 뒤', '', null]) assert.equal(orderMinutes(t), null, String(t));
+test('[TEST] W-12 맡긴 시각만 쓰고 자유 글은 입력 순서로 먼저 확인해요', () => {
+  const items = [{pickup_time:'15:30', sort_minute:930}, {medication_time:'오후 간식 후'},
+    {medication_time:'오전 간식 후', sort_minute:null}, {medication_time:'하원 말고 점심'},
+    {medication_time:'오전 10시 반', sort_minute:630}];
+  assert.deepEqual(items.map(careOrder), [930, -1, -1, -1, 630]);
+  assert.equal(careOrder({sort_minute:0}), 0);
 });

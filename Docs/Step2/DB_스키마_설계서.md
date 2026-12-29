@@ -4,7 +4,7 @@
 | --- | --- |
 | 작업 | T09 데이터베이스 스키마 설계서 (#166) |
 | 작성 · 검토 | 태웅 · 영민 |
-| 판 | v0.60 · 2026-12-29 (판마다 바뀐 내용은 맨 끝 변경 이력에 있다) |
+| 판 | v0.62 · 2026-12-29 (판마다 바뀐 내용은 맨 끝 변경 이력에 있다) |
 | 2차 검토 링크 | `develop` 브랜치의 [DB 스키마 설계서](https://github.com/aio-final-2team/FinalProject_2Team/blob/develop/Docs/Step2/DB_스키마_설계서.md) |
 | 시연 코드 기준 커밋 | 레포 [README](../../README.md#2차-검토-문서)의 '시연 코드 기준 커밋' 한 줄을 본다(11/24 밤 기준 develop `641591f`, 흐름 고치기 #338까지 팀 서버에 배포). 팀 서버를 다시 배포하면 README 그 한 줄만 고친다 |
 | 대상 DB | PostgreSQL 16 + pgvector 0.8 (`compose.yaml`의 `pgvector/pgvector:pg16`). Supabase를 쓰지 않는 이유는 5.1에 있다 |
@@ -2038,7 +2038,7 @@ MVP에서 이미 적용되는 삭제는 담임 기억의 내용 비우기·`dele
 | class_meetups (0029) | `id`, `org_id`, `classroom_id uuid`·`organizer_id uuid`(각각 classrooms·users 기관 짝 FK), `title text`(1~100자·공백만 불가), `place text`(1~300자·공백만 불가), `status text DEFAULT 'open'`(open·fixed·cancelled), `fixed_slot_id uuid NULL`, `created_at timestamptz DEFAULT now()`. UNIQUE(id,org_id). fixed면 fixed_slot_id 필수. `(fixed_slot_id,id,org_id)` → class_meetup_slots(id,meetup_id,org_id)라 다른 모임 후보를 확정할 수 없어요 |
 | class_meetup_slots (0029) | `id`, `org_id`, `meetup_id uuid`(class_meetups 기관 짝 FK), `start_at timestamptz`, `end_at timestamptz`. 끝-시작은 30~180분, UNIQUE(id,meetup_id,org_id). 시간대가 없는 행사 시각은 추측하지 않고 날짜 전체를 후보에서 제외해요 |
 | class_meetup_rsvps (0029) | `org_id`, `meetup_id uuid`, `guardian_id uuid`, `attendance text`(yes·no), `updated_at timestamptz DEFAULT now()`. PK(meetup_id,guardian_id), 모임·users 기관 짝 FK. 같은 보호자의 답은 덮어쓰고 시각을 갱신해요 |
-| class_missed_reads (0030) | `org_id`, `classroom_id uuid`, `guardian_id uuid`, `read_at timestamptz NULL`, `cache_key text DEFAULT ''`, `summary jsonb NULL`. PK(classroom_id,guardian_id), classrooms·users 기관 짝 FK. summary는 배열·길이 3 CHECK, 각 줄의 문자열·공백·줄바꿈은 코드에서 검사해요. 읽음은 별도 호출로 바꾸고 캐시를 비워요 |
+| class_missed_reads (0030) | `org_id`, `classroom_id uuid`, `guardian_id uuid`, `read_at timestamptz NULL`, `cache_key text DEFAULT ''`, `summary jsonb NULL`. PK(classroom_id,guardian_id), classrooms·users 기관 짝 FK. summary는 빈 배열이 아닌지만 CHECK하고(0073, 전에는 길이 3), 각 줄의 문자열·공백·줄바꿈은 코드에서 검사해요. 읽음은 별도 호출로 바꾸고 캐시를 비워요 |
 | bus_routes (0031) | `id`, `org_id uuid`(organizations FK), `name text`. UNIQUE(id,org_id). 가상 노선 이름을 저장해요 |
 | bus_stops (0031) | `id`, `org_id`, `route_id uuid`(bus_routes 기관 짝 FK), `stop_order integer`(>0), `name text`, `latitude double precision`(-90~90), `longitude double precision`(-180~180). UNIQUE(route_id,stop_order), UNIQUE(id,org_id). 가상 정류장의 순서·좌표예요 |
 | bus_stop_children (0031) | `org_id`, `child_id uuid`, `stop_id uuid`, `direction text`(inbound·outbound). PK(child_id,direction), children·bus_stops 기관 짝 FK. 아이마다 등원·하원 정류장을 하나씩 배정해요 |
@@ -2276,7 +2276,7 @@ events.action CHECK에 `note_activities_suggested`를 더해요. 성공 이력 d
 
 ## 확인한 원 일정 (0070)
 
-학부모 원 일정에는 선생님·원장이 자료를 보고 확인한 일정만 가고, 원이 쉬는 날(휴원·방학)도 이 표에서 정해요. 표 추가만이라 무중단으로 올릴 수 있어요.
+[0076](#자료에서-옮긴-일정-0076)에서 확인 전 일정도 이 표에 담아요. 학부모 원 일정에는 선생님·원장이 자료를 보고 확인한 일정만 가고, 원이 쉬는 날(휴원·방학)도 이 표에서 정해요. 표 추가만이라 무중단으로 올릴 수 있어요.
 
 | 열 | 타입 | 제약 | 뜻 |
 | --- | --- | --- | --- |
@@ -2309,7 +2309,33 @@ events.action CHECK에 `note_activities_suggested`를 더해요. 성공 이력 d
 - 같은 자료·날짜·끼니는 한 줄이에요(UNIQUE, NULL도 같은 값으로 봄).
 - 자료 읽기 배정(`agent_dispatch`의 `menu_read`)은 자료 한 판에 하나이고 반이 없어요. 다른 배정은 지금처럼 반이 꼭 있어야 해요(`dispatch_room_or_document`).
 - 원 삭제·QA 초기화(`DELETE_ORDER`의 `org_events` 앞)에서 함께 지우고, QA 초기화는 시연 원의 장부를 복사해요.
-- 0074 downgrade는 표와 자료 읽기 배정을 지워요.
+- 0074 downgrade는 아래 세 표까지 네 표와 자료 읽기 배정을 지워요.
+
+**알레르기 품목 잇기 `menu_item_links`** — 보호자가 적은 품목이나 자료가 다르게 적은 풀이 이름을 19가지 식품에 이어 둔 것이에요. 이름의 뜻은 어느 원에서나 같아서 이름 하나에 한 번만 AI에 묻고 모든 원이 같이 써요. 어느 원, 어느 아이의 품목인지는 담지 않아요.
+
+| 열 | 타입 | 제약 | 뜻 |
+| --- | --- | --- | --- |
+| `item` | text | PK | 품목이나 풀이에 적힌 이름 글자 |
+| `names` | jsonb | 배열 | 19가지 가운데 이 이름이 가리키는 것 |
+| `beyond` | boolean | NOT NULL | 19가지 밖의 식품도 가리키는지. true면 번호만으로 알 수 없어요 |
+
+**음식 이름 읽기 `menu_name_reads`** — 이름으로 보면 그 품목이 들어 있을 만한데 번호가 안 적힌 음식인지 AI가 읽어 둔 답이에요. 품목·음식 이름·표시가 모두 같으면 다시 읽지 않아요. 어느 원, 어느 아이의 품목인지는 담지 않아요.
+
+| 열 | 타입 | 제약 | 뜻 |
+| --- | --- | --- | --- |
+| `item` | text | PK 1 | 품목 글자 |
+| `dish` | text | PK 2 | 음식 이름 |
+| `marks` | text | PK 3 | 그 음식에 적힌 번호의 풀이 이름. 번호가 바뀌면 새로 읽어요 |
+| `doubt` | boolean | NOT NULL | true면 올린 사람에게 물어요. 줄이 없으면 아직 못 읽은 것이라 그때도 물어요 |
+
+**알레르기 물음의 답 `menu_answers`** — 식단을 올린 사람에게 보인 추천과 그 답이에요. 물음 자체는 저장하지 않고 볼 때마다 셈해요.
+
+| 열 | 타입 | 제약 | 뜻 |
+| --- | --- | --- | --- |
+| `org_id`, `document_id`, `item` | uuid, uuid, text | PK, FK `(documents.id, org_id)` ON DELETE CASCADE | 자료와 품목 |
+| `suggested` | jsonb | 배열 | 추천한 음식 이름. 답으로 쓰지 않아요 |
+| `foods` | jsonb | 객체 | `날짜 끼니 음식`마다 yes·no·unknown |
+| `answered_by`, `answered_at` | uuid, timestamptz | 둘 다 있거나 둘 다 NULL, FK `(users.id, org_id)` | 답한 교직원과 시각 |
 
 ## 자료끼리 다르게 적힌 곳 (0075)
 
@@ -2328,6 +2354,23 @@ events.action CHECK에 `note_activities_suggested`를 더해요. 성공 이력 d
 - 새 줄이 생기면 두 자료를 근거로 저장해 둔 답(`saved_answers`)은 `invalidated`(까닭 `document_question`)로 바뀌어요.
 - 맞춰 보기 배정(`agent_dispatch`의 `doc_compare`)은 `menu_read`처럼 자료 한 판에 하나이고 반이 없어요.
 - 0075 downgrade는 아직 안 고른 줄의 새 자료를 `conflict_pending`으로 세우고, 반이 빈 줄과 맞춰 보기 배정을 지운 뒤 칸을 되돌려요. 옛 코드는 반이 빈 줄을 몰라서 코드보다 먼저 내려요.
+
+## 자료에서 옮긴 일정 (0076)
+
+원 일정 표(`org_events`)에 AI가 자료에서 옮긴 확인 전 일정도 같이 담아요. 확인하면 그 줄이 그대로 확인한 일정이 돼서, 달력·쉬는 날·모임 후보·교사 알림이 한 표만 읽어요. 학부모에게는 지금처럼 확인한 줄만 가요.
+
+| 열 | 타입 | 제약 | 뜻 |
+| --- | --- | --- | --- |
+| `status` | text | 값: pending·confirmed·unread·replaced | 확인 전·확인함·날짜를 사람이 확인해야 함·다르게 적힌 두 날 가운데 맞지 않다고 고른 쪽. 0070부터 있던 줄은 confirmed예요 |
+| `kind` | text | 값: event·period | 그날 모이는 일·신청 기간이나 방학처럼 걸쳐 있는 일. 쉬는 날은 `closed`도 true예요 |
+| `occasion` | uuid | NOT NULL | 행사 한 번의 번호. 자료마다 이름이 달라도 같은 행사면 같은 번호예요 |
+| `evidence` | jsonb | NOT NULL DEFAULT '{}' | 원문 조각 `chunk`·줄 `line`·인용 `quote`·날짜 글자 `when`, 매주 하는 일의 묶음 번호 `series`와 요일, 확인이 필요한 까닭 `reason`. 아이 이름과 연락처는 가린 글이에요 |
+| `confirmed_by`, `confirmed_at` | uuid, timestamptz | NULL을 받아요. 둘 다 있거나 둘 다 NULL, confirmed면 있어야 해요 | 확인한 선생님·원장과 시각 |
+
+- 같은 자료·날짜·이름의 UNIQUE는 확인한 줄에만 걸어요(`org_events_confirmed_once`). 확인 전에는 끝날만 다른 두 줄이 있을 수 있어요.
+- 일정 읽기 배정(`agent_dispatch`의 `event_read`)은 `menu_read`처럼 자료 한 판에 하나이고 반이 없어요. 이 일이 끝나야 맞춰 보기(`doc_compare`)가 돌아요.
+- 다시 읽으면 확인 전 줄만 새로 적고 확인한 줄은 그대로 둬요.
+- 옛 코드는 `status`를 몰라서 확인 전 줄까지 확인한 일정으로 읽어요. 그래서 되돌릴 때는 0076 downgrade로 확인 전 줄부터 지우고 코드를 내려요. 올릴 때도 새 코드가 뜬 뒤에 옛 자료 명령(`app.maintenance.doc_compare`)을 돌려요.
 
 ## 휴대폰 알림 기기 (0065)
 
@@ -2409,8 +2452,10 @@ events.action CHECK에 `note_activities_suggested`를 더해요. 성공 이력 d
 | v0.57 | 2026-12-24 | [제안] 0070에서 선생님·원장이 확인한 원 일정 표 `org_events`(1표·9열·FK 3)를 더해요. 학부모 원 일정과 원 쉬는 날(휴원·방학)은 이 표만 읽어요(표 71·FK 162·컬럼 699). head가 0070이 돼요 | 태웅 |
 | v0.58 | 2026-12-28 | [제안] 0071에서 알림 종류 `care_undone`(투약·귀가 완료 되돌림 → 요청한 보호자)을 더해요. 표·열 수는 그대로예요. head가 0071이 돼요 | 태웅 |
 | v0.59 | 2026-12-28 | [제안] 0072에서 자료 공통 제목 `documents.display_title`(1열)을 더해요. 파일 이름 `title`은 글을 뽑을 때 확장자를 읽어서 그대로 두고, 이미 올린 자료는 비워 둬요(표 71·FK 162·컬럼 700). head가 0072가 돼요 | 태웅 |
-| v0.60 | 2026-12-29 | [제안] 0074에서 식단 장부 `menu_book`(1표·11열·FK 2)을 더해요. 보호자 식단·선생님 식단표·알림장 식사·알레르기 확인이 이 표만 읽어요. 자료 읽기 배정 `menu_read`는 반이 없어 `agent_dispatch.classroom_id`가 NULL을 받아요(표 72·FK 164·컬럼 711). head가 0074이 돼요 | 태웅 |
-| v0.61 | 2026-12-29 | [제안] 0075에서 `event_checks`에 자료끼리 다르게 적힌 곳을 담아요. `classroom_id`가 NULL을 받고 고른 쪽 `choice`(1열)와 배정 FK 1개를 더해요. 맞춰 보기 배정 `doc_compare`도 반이 없어요(표 72·FK 165·컬럼 712). head가 0075가 돼요 | 태웅 |
+| v0.60 | 2026-12-29 | 0073에서 반 글 요약 `class_missed_reads.summary`의 CHECK를 "세 줄"에서 "한 줄 이상"으로 풀어요. 내리면 세 줄이 아닌 요약만 비우고 읽음 시각은 남겨요(표·FK·컬럼 수 그대로). head가 0073이 돼요 | 태웅 |
+| v0.61 | 2026-12-29 | [제안] 0074에서 식단 장부 `menu_book`(11열·FK 2)과 알레르기 품목 잇기 `menu_item_links`(3열), 음식 이름 읽기 `menu_name_reads`(4열), 물음의 답 `menu_answers`(7열·FK 2)를 더해요. 보호자 식단·선생님 식단표·알림장 식사·알레르기 확인이 이 표만 읽어요. 자료 읽기 배정 `menu_read`는 반이 없어 `agent_dispatch.classroom_id`가 NULL을 받아요(표 75·FK 166·컬럼 725). head가 0074이 돼요 | 태웅 |
+| v0.62 | 2026-12-29 | [제안] 0075에서 `event_checks`에 자료끼리 다르게 적힌 곳을 담아요. `classroom_id`가 NULL을 받고 고른 쪽 `choice`(1열)와 배정 FK 1개를 더해요. 맞춰 보기 배정 `doc_compare`도 반이 없어요(표 75·FK 167·컬럼 726). head가 0075가 돼요 | 태웅 |
+| v0.63 | 2026-12-29 | [제안] 0076에서 `org_events`에 상태·종류·행사 번호·원문 자리 4열을 더해 AI가 자료에서 옮긴 확인 전 일정도 담아요. `confirmed_by`·`confirmed_at`은 NULL을 받고, 일정 읽기 배정 `event_read`도 반이 없어요(표 75·FK 167·컬럼 730). head가 0076이 돼요 | 태웅 |
 
 ## 부록. 가이드 제출 전 체크리스트
 

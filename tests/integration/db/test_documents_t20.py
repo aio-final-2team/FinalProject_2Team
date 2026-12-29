@@ -7,10 +7,13 @@ from types import SimpleNamespace
 import pytest
 from sqlalchemy import text
 
+from app.core.db import transaction
 from app.core.errors import ApiError
 from app.mock import seed
+from app.modules.documents import ports
 from app.modules.documents.search import search_documents
 from app.modules.documents.parsing import parse_document
+from app.modules.orchestration.interfaces import Scope
 from db.seeds.documents import FIXTURES, seed_documents
 
 WINTER_1226 = """---
@@ -267,7 +270,7 @@ def test_upload_unreadable_file_fails_with_message(db_client, teacher, docs):
     response = upload(db_client, teacher, "식단표.hwp", "binary")
     doc = response.json()["document"]
     assert response.status_code == 202 and doc["ingest_status"] == "failed" and doc["chunk_count"] == 0
-    assert doc["error"] == {"code": "UPSTREAM_UNAVAILABLE", "message": "한글에서 hwpx나 PDF로 저장해 올려 주세요"}
+    assert doc["error"] == {"code": "UPSTREAM_UNAVAILABLE", "message": "한글 파일이 깨져서 읽지 못했어요. 한글에서 다시 저장해 올려 주세요"}
     listed = db_client.get("/api/v1/documents", headers=teacher).json()["items"]
     assert all(d["id"] != doc["id"] for d in listed)
     assert db_client.get(f"/api/v1/documents/{doc['id']}", headers=teacher).status_code == 404
@@ -300,7 +303,7 @@ def test_failed_reupload_runs_once_when_two_requests_race(db_client, teacher, se
         failures = connection.scalar(text("""
             SELECT count(*) FROM events WHERE action='tool_failed' AND detail->>'document_id'=:id
         """), {"id": failed["id"]})
-    assert failures == 1  # 처음 .hwp 실패 한 번뿐
+    assert failures == 1  # 처음 깨진 .hwp 실패 한 번뿐
 
 def test_upload_duplicate_class_and_size_limit(db_client, teacher, seeded_db, docs):
     content = "## 중복 반 시험\n- 준비물: 별빛반 물병\n"
@@ -359,19 +362,19 @@ def test_search_finds_next_month_schedule_before_it_starts(docs):
     assert "소방 대피 훈련" in found[0]["content"]
 
 
-def test_search_keeps_current_documents_when_many_upcoming_score_higher(db_client, teacher, docs):
-    """미리 올린 식단이 여러 개여도 지금 식단이 후보에서 밀려나지 않는다(적용 전 자료는 절반까지만)."""
+def test_meals_come_by_day_when_many_upcoming_menus_score_higher(db_client, teacher, docs):
+    """미리 올린 식단이 여러 개여서 낱말로 찾으면 밀려도, 그날로 열면 그날 식단이 적힌 조각만 나온다."""
     for week in ("12-07", "12-14", "12-21"):
         body = f"## 오늘 점심 메뉴\n- 오늘 점심 메뉴: [TEST] {week} 주 점심 메뉴 쌀밥\n"
         response = upload(db_client, teacher, f"[TEST] 오늘 점심 메뉴 {week}.md", body,
                           doc_type="menu", effective_from=f"2026-{week}")
         assert response.status_code == 202, response.text
-    found = search_documents(parent(), str(seed.ORG), "menu", "오늘 점심 메뉴가 뭐예요?",
-                             on_date=date(2026, 11, 26), top_k=4)["chunks"]
-    upcoming = [c for c in found if c["effective_from"] > date(2026, 11, 26)]
-    assert len(found) == 4 and len(upcoming) == 2  # 적용 전 자료는 절반까지
-    assert any("11/23~11/27" in c["document_title"] for c in found)  # 이번 주 식단이 남아 있다
-    assert found[0] in upcoming  # 순서는 점수 그대로
+    day = date(2026, 11, 25)
+    scope = Scope(seed.ORG, seed.CLASS_STAR, seed.PARENT, day, guardian_id=seed.PARENT, child_id=seed.CHILD)
+    with transaction() as connection:
+        found = ports.meals(connection, seed.ORG, scope, "inquiry", day, day)
+    assert any("11/23~11/27" in chunk["document_title"] for chunk in found)
+    assert not any("[TEST]" in chunk["document_title"] for chunk in found)
 
 
 def test_search_skips_expired_documents(docs, seeded_db):

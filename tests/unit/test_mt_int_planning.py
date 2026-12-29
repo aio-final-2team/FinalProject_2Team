@@ -59,7 +59,7 @@ def test_extra_reply_keeps_request_audit_context(monkeypatch):
     from app.modules.orchestration.interfaces import WorkItem
 
     org, child, key = uuid4(), uuid4(), uuid4()
-    event = SimpleNamespace(org_id=org, source_id=key, input_version=1,
+    event = SimpleNamespace(org_id=org, source_id=key, input_version=1, request_type="consultation",
                             scope=SimpleNamespace(child_id=child, today=date(2026, 12, 17)))
     req = dict(body="[TEST] 문의", urgency="normal")
     monkeypatch.setattr(config, "settings", replace(config.settings, data_backend="db"))

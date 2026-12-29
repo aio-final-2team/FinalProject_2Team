@@ -24,7 +24,7 @@ def create(user, classroom_id, body):
     with store._lock:
         children = feed.context(user, "class", classroom_id)
         slots = rules.candidates(body, store.state().classrooms[classroom_id].dismissal_times,
-                                 calendar.listing(user, body.date_from, body.date_to)["items"])
+                                 calendar.meeting_events(user, body.date_from, body.date_to))
         meetup = rules.new(user, classroom_id, body, slots)
         store.state().class_meetups[meetup["id"]] = meetup
         feed.record(user, "class_meetup_created", meetup_id=str(meetup["id"]))

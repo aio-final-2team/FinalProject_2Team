@@ -5,7 +5,7 @@ from typing import get_args
 from sqlalchemy import text
 
 from app.modules.consultations import bookings, slot_audit
-from app.api.labels import parent_label, staff_label
+from app.api.labels import notice_kinds, parent_label, resolution, staff_label, timeline_stage
 from app.api.schemas.requests import RequestType
 from app.core import config, scope
 from app.core.constants import CARE_REQUEST_TYPES, MEDICATION_FIELDS
@@ -35,12 +35,12 @@ def mixed_items(kind, body, proposal):
 
     인사말·이음말이 인용에서 빠져도 이웃한 업무에 붙여 원문을 잃지 않는다. 긴급은 글 전체를 한 항목으로 먼저 보고하고
     함께 적은 다른 업무는 담임이 이어서 볼 항목으로 남긴다. 고른 종류의 업무가 글에 없어도 접수 종류는 바꾸지 않고,
-    글에 있는 업무를 따로 남긴다. by_hand는 AI를 부르지 않고 담임에게 맡기는 까닭이다.
+    글에 있는 업무만 남긴다. by_hand는 AI를 부르지 않고 담임에게 맡기는 까닭이다.
     """
     whole = supervisor.validate_proposal(kind, body, proposal)
     parts = proposal.get("items")
     parts = parts if isinstance(parts, list) else []
-    urgent = whole["urgency"] == "urgent" or supervisor.child_harm(body) or any(
+    urgent = whole["urgency"] == "urgent" or supervisor.needs_harm_report(kind, body, proposal) or any(
         isinstance(p, dict) and "urgent" in (p.get("risk_level"), p.get("urgency")) for p in [proposal, *parts])
     if urgent:
         whole["urgency"] = "urgent"
@@ -111,11 +111,20 @@ def mixed_items(kind, body, proposal):
         if any(f["out_of_scope_kind"] for _, _, f in items):
             return whole, []
         whole["intent"] = "ask"
-        # 문의와 민원은 둘 다 답장 한 장으로 답한다. 고른 종류의 카드에서 답을 쓰고 글의 종류는 확인 항목으로만 남긴다.
+        # 선택한 종류는 접수에 보존한다. 실제 돌봄 양식과 원장 담당은 기존 처리 경로를 지킨다.
         answer_items = [(job, span, fields) for job, span, fields in items
                         if kind in RECLASSIFY_TYPES and job in RECLASSIFY_TYPES]
         answers = [span for _, span, _ in answer_items]
         fee_answer = bool(answers) and any(fields.get("by_hand") == "fee" for _, _, fields in answer_items)
+        if kind not in CARE_REQUEST_TYPES and not any(f.get("by_hand") == "fee" for _, _, f in items):
+            if answers:
+                # 문의와 민원은 같은 회신 카드다. 중복 검토안을 만들지 않고 접수 권한으로 한 번만 쓴다.
+                other = [piece for piece in items if piece[0] not in RECLASSIFY_TYPES]
+                return whole, [*other, (kind, (answers[0][0], answers[-1][1]), whole)]
+            if kind != "consultation" or not first:
+                # 후속 업무만 있는 접수는 review_pending이 검토 대기로 옮긴다.
+                return whole, items
+            # 상담은 새 글이 오면 앞서 만든 시간 카드를 닫고 이어 받지 않는다. 인사만 이어 써도 부탁한 상담이 사라지지 않게 담임에게 남긴다.
         items = [(job, span, dict(f, by_hand="answered") if answers and job in RECLASSIFY_TYPES else f)
                  for job, span, f in items]
         span = (answers[0][0], answers[-1][1]) if answers else (first, len(body))
@@ -481,16 +490,27 @@ def detail(user, request_id):
         parent = user.role == "parent"
         label = parent_label if parent else staff_label
         timeline = []
-        for event in connection.execute(text("""
-            SELECT action,to_status,detail,created_at FROM events WHERE request_id=:id AND org_id=:org AND to_status IS NOT NULL ORDER BY id
-        """), values).mappings():
+        events = connection.execute(text("""
+            SELECT action,to_status,detail,created_at FROM events WHERE request_id=:id AND org_id=:org
+              AND (to_status IS NOT NULL OR (NOT :parent AND action='checked' AND detail ? 'scope_notice_kind'))
+            ORDER BY id
+        """), values).mappings().all()
+        if not parent:
+            agents = [m for m in messages if m["sender_type"] == "agent"]
+            kinds = notice_kinds([m["id"] for m in agents], ((e["action"], e["detail"]) for e in events))
+            for message in agents:
+                message["scope_notice_kind"] = kinds.get(message["id"])
+        for event in events:
+            if event["to_status"] is None:
+                continue
             name = label(event["to_status"], req["type"], req["assignee_id"], req["parent_confirmed_at"],
                          cancelled_by_parent=event["detail"].get("cancelled_by_parent", False),
                          consult_cancelled=event["action"] == "cancelled",
                          # 상담 카드의 글을 보낸 기록은 시간 후보가 아니라 되묻기다.
                          **(dict(consult_question=event["action"] == "sent") if parent else {}))
-            if not timeline or timeline[-1]["label"] != name:
-                timeline.append({"label": name, "at": event["created_at"]})
+            stage = timeline_stage(event["to_status"])
+            if not timeline or timeline[-1]["label"] != name or timeline[-1]["stage"] != stage:
+                timeline.append({"label": name, "at": event["created_at"], "stage": stage})
         consultation = None
         if req["type"] == "consultation":
             slots = connection.execute(text("""
@@ -529,12 +549,15 @@ def detail(user, request_id):
         if care_state:
             req["missing_fields"] = care_state["missing_fields"]
             rejection = care_state["rejection"] if req["status"] == "rejected" else None
-        return {"request": {**{key: req[key] for key in (
+        cancelled_by_parent = bool(care_state and care_state["cancelled_by_parent"])
+        consult_cancelled = cancellation.is_cancelled(connection, req)
+        return {"request": {"resolution": resolution(req["status"], cancelled_by_parent, consult_cancelled),
+                            **{key: req[key] for key in (
                     "id", "type", "title", "status", "missing_fields", "parent_confirmed_at", "created_at", "updated_at", "child_id")},
                     "child_name": _child_names(connection, user.org_id, [req]).get(req["child_id"]),
                     "status_label": label(req["status"], req["type"], req["assignee_id"], req["parent_confirmed_at"],
-                                          cancelled_by_parent=bool(care_state and care_state["cancelled_by_parent"]),
-                                          consult_cancelled=cancellation.is_cancelled(connection, req),
+                                          cancelled_by_parent=cancelled_by_parent,
+                                          consult_cancelled=consult_cancelled,
                                           **(dict(consult_question=req["id"] in _consult_questions(connection, user.org_id, [req])) if parent else {})),
                     "hold_until": _hold_until(connection, req), "source_note": source_note(connection, req)},
                 "messages": messages, "sources": [dict(row) for row in sources],
@@ -567,15 +590,17 @@ def listing(user, status, page, size, sort, answered_by=None, classroom_id=None,
         for req in shown:
             action = None
             question = req["id"] in questions
+            by_parent = (req["type"] in CARE_REQUEST_TYPES and req["status"] == "rejected"
+                         and care.view(connection, req)["cancelled_by_parent"])
             if req["status"] == "needs_info":
                 action = "시간을 골라 주세요" if req["type"] == "consultation" and not question else "정보를 더 알려 주세요"
             if req["type"] == "complaint" and req["status"] == "sent_or_booked" and req["parent_confirmed_at"] is None:
                 action = "답변을 확인해 주세요"
             items.append({**{key: req[key] for key in ("id", "type", "title", "status", "updated_at", "child_id", "created_at")},
                           "child_name": names.get(req["child_id"]), "consult_start": starts.get(req["id"]),
+                          "resolution": resolution(req["status"], by_parent, req["id"] in cancelled),
                           "status_label": parent_label(req["status"], req["type"], req["assignee_id"], req["parent_confirmed_at"],
-                                                       cancelled_by_parent=care.view(connection, req)["cancelled_by_parent"]
-                                                       if req["type"] in CARE_REQUEST_TYPES and req["status"] == "rejected" else False,
+                                                       cancelled_by_parent=by_parent,
                                                        consult_cancelled=req["id"] in cancelled, consult_question=question),
                           "next_action": action, "care_date": (req.get("care_date") or req["created_at"].astimezone(KST).date())
                           if req["type"] in CARE_REQUEST_TYPES else None,
@@ -634,6 +659,7 @@ def staff_listing(user, status, page, size, sort, answered_by, classroom_id, typ
             items.append({**{k: req[k] for k in ("id", "type", "title", "status", "updated_at", "classroom_id",
                                                "child_id", "child_name", "requester_name", "answered_by")},
                           "intent": request_intent(req["type"], req["intent"]),
+                          "resolution": resolution(req["status"], cancelled, req["id"] in consult_cancelled),
                           "status_label": staff_label(req["status"], req["type"], cancelled_by_parent=cancelled,
                                                       consult_cancelled=req["id"] in consult_cancelled),
                           "next_action": ("confirm" if req["status"] == "received" else

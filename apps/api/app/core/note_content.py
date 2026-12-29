@@ -15,16 +15,10 @@ def validate_content(content):
 
 
 def restore_supplies(content, checks, resolved, supplies=""):
-    """교사가 확인한 준비물 원문은 직접 편집한 본문을 우선해 복원해요."""
-    if any(line["key"] == "supplies" and line["value"].strip() for line in content["items"]):
-        return content
-    sentences = [check["sentence"] for check in checks if check["id"] in resolved
-                 and check["item_key"] == "supplies" and check["kind"] == "date_check"
-                 and (check.get("sentence") or "").strip()]
-    pending = any(c["item_key"] == "supplies" and c["id"] not in resolved for c in checks)
-    if not sentences and supplies.strip() not in NO_SUPPLIES and not pending:
-        sentences = [supplies]
-    if not sentences:
+    """선생님이 적은 준비물은 줄이 빠져도 원문 그대로 돌아와요. 직접 고친 줄이 있거나 볼 확인이 남았으면 그대로 둬요."""
+    if (supplies.strip() in NO_SUPPLIES
+            or any(line["key"] == "supplies" and line["value"].strip() for line in content["items"])
+            or any(c["item_key"] == "supplies" and c["id"] not in resolved for c in checks)):
         return content
     return {**content, "items": [*[line for line in content["items"] if line["key"] != "supplies"], dict(
-        key="supplies", label="준비물", value="\n".join(sentences), source=dict(type="teacher_input"))]}
+        key="supplies", label="준비물", value=supplies, source=dict(type="teacher_input"))]}

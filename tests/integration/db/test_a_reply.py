@@ -17,7 +17,7 @@ from app.modules.cards import commands as cards
 from app.modules.consultations import ports as checks
 from app.modules.documents import correction_jobs
 from app.modules.daily_notes import ports as notes
-from app.modules.documents import reply_service as reply
+from app.modules.documents import ports, reply_service as reply
 from app.modules.orchestration import entry, store
 from app.modules.orchestration.interfaces import CardDraft, Claim, Incident, ReplyPorts, WorkItem
 from app.modules.requests import commands, events
@@ -129,20 +129,21 @@ def test_checked_draft_and_hold(seeded_db, monkeypatch, mode):
 
 def test_complaint_filters_sources_and_reports_third(seeded_db, monkeypatch):
     upload(f"{EVENT} {QUOTE}")
-    upload(f"{EVENT} 금지 일정", kind="schedule")
-    upload(f"{EVENT} 금지 식단", kind="menu")
+    upload(f"{EVENT} 일정표 표기", kind="schedule")
+    upload(f"{EVENT} 식단표 표기", kind="menu")
     with seeded_db.begin() as conn:
         for _ in range(2):
             save(conn, topic="belongings")
         rid = start(conn, "complaint", f"{EVENT} 가방 분실 관련 안내")
-        rows = reply.calendar(conn, ORG, PARENT, "inquiry", EVENT)
+        rows = ports.event_lines(conn, ORG, PARENT, "inquiry", EVENT)
         rows.extend(reply.documents(conn, ORG, PARENT, "inquiry", "menu", EVENT))
         event = Incident(ORG, rid, "request", rid, dispatches(conn, rid)[0]["input_version"], "complaint", PARENT, "[TEST]")
     seen = []
 
     def write(data):
         seen.append(data["chunks"])
-        return dict(text="[TEST]", evidence=[dict(chunk_id=data["chunks"][0]["chunk_id"], quote=QUOTE)])
+        chunk = next(c for c in data["chunks"] if QUOTE in c["content"])
+        return dict(text="[TEST]", evidence=[dict(chunk_id=chunk["chunk_id"], quote=QUOTE)])
 
     model(monkeypatch, write)
     for key in ("child_records", "daily_notes", "care"):
@@ -150,6 +151,8 @@ def test_complaint_filters_sources_and_reports_third(seeded_db, monkeypatch):
     rows.extend(dict(source=k, content="금지") for k in ("daily_note", "daily_record", "care_request"))
     assert reply.draft_answer(event, WorkItem(1, "complaint"), rows).cards
     assert all("금지" not in c["content"] for c in seen[0])
+    for label in ("일정표 표기", "식단표 표기"):
+        assert any(label in c["content"] for c in seen[0])
     result, = run(seeded_db, rid)
     assert [r.reason for r in result.reports] == ["반복 민원"]
     with seeded_db.connect() as conn:

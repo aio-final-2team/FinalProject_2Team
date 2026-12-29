@@ -143,7 +143,7 @@ def test_a_evidence_must_match_card_class_and_child(seeded_db):
     _, (cid,), _ = prepare(seeded_db)
     upload(f"{EVENT} 수건")
     with seeded_db.begin() as conn:
-        notice, = ports.calendar(conn, seed.ORG, PARENT, "inquiry", EVENT)
+        notice, = ports.event_lines(conn, seed.ORG, PARENT, "inquiry", EVENT)
         evidence = [dict(chunk_id=notice["id"], quote="수건", score=1.0)]
         other = conn.scalar(text("""
             WITH req AS (

@@ -45,6 +45,24 @@ class ModelError(Exception):
         self.format = format
 
 
+def twice(call):
+    """답 모양이 틀렸을 때만 1번 더 묻는다(T14 6장). 전송 오류 재시도는 바깥 모델을 부르는 쪽(API 설계 6.2)이 이미 했다."""
+    try:
+        return call()
+    except ModelError as error:
+        if not error.format:
+            raise
+        return call()
+
+
+def row_number(value):
+    """번호 칸에 줄을 통째로 베낀 답("3. 흰 양말")도 앞의 번호로 읽는다."""
+    if type(value) is int:
+        return value
+    match = re.match(r"\s*(\d+)", value) if isinstance(value, str) else None
+    return int(match[1]) if match else None
+
+
 class JsonModel(Protocol):
     def json(self, system: str, user: str) -> dict: ...
 

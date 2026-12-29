@@ -10,7 +10,7 @@ from app.mock import seed
 from app.modules.consultations import slots
 from app.modules.requests import commands
 from tests import fake_supervisor
-from tests.integration.db.test_a_reply import run
+from tests.integration.db.test_a_reply import run, run_all
 from tests.integration.db.test_a_sources import ORG
 from tests.integration.db.test_consultations import at
 from tests.integration.db.test_fx_fail_handoff import confirm_once
@@ -40,25 +40,31 @@ def check_slots(conn, rid, expected, messages=1):
     assert len(commands.messages(conn, ORG, rid)) == messages
 
 
-@pytest.mark.parametrize("mode", ["single", "merged", "no_model", "background"])
+@pytest.mark.parametrize("mode", ["single", "followed", "no_model", "background"])
 def test_korean_date_reaches_schedule_and_saved_proposal(seeded_db, monkeypatch, schedule, mode):
     day = future()
     first = f"[TEST] {label(day)}에 담임을 뵙고 싶어요."
     second = "오후 언제가 좋으세요?"
     if mode == "background":
         first = f"[TEST] 오늘 귀가할 때 이야기한 대로 {label(day)}에 상담 신청해요."
+    elif mode == "followed":  # 부탁한 뒤 새 글로 때를 알리면 같은 상담으로 잇고 새 글의 때로 찾는다
+        first, second = "[TEST] 담임을 뵙고 싶어요.", f"{label(day)} 오후가 좋아요."
     body = f"{first} {second}"
     proposal = split(dict(quote=body, work_type="consultation", slot_quote=label(day)))
-    if mode == "merged":
+    if mode == "followed":
         proposal = split(first, second, kind="consultation")
     elif mode == "no_model":
         proposal = None
     monkeypatch.setattr(slots, "read_preference", fake_supervisor.rule_preference)
-    rid = request(seeded_db, body, kind="consultation")
+    rid = request(seeded_db, first if mode == "followed" else body, kind="consultation")
+    if mode == "followed":
+        with seeded_db.begin() as conn:
+            commands.append_message(conn, ORG, rid, seed.PARENT, second)
+        run_all(seeded_db, rid, proposal)
     run(seeded_db, rid, proposal)
     assert [c.args[-2] for c in schedule.call_args_list] == [day]
     with seeded_db.connect() as conn:
-        check_slots(conn, rid, day)
+        check_slots(conn, rid, day, messages=2 if mode == "followed" else 1)
 
 
 @pytest.mark.parametrize("mode", ["full", "weekend", "outside"])

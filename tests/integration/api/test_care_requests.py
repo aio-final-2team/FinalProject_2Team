@@ -14,11 +14,13 @@ from tests.integration.api.helpers import BASE, err
 @pytest.fixture(autouse=True, params=["mock", "db"])
 def care_backend(request, monkeypatch):
     if request.param == "db":
-        request.getfixturevalue("seeded_db")
         from app.core import users
         from app.modules.daily_notes import notes as db_notes
         from app.modules.notifications import notifications as db_notifications
         from app.modules.requests import requests
+        from tests.integration.db.test_daily_notes_runner import booked_lunch
+        with request.getfixturevalue("seeded_db").begin() as conn:
+            booked_lunch(conn, seed.MENU, store.now().date(), "카레라이스")
         modules = users, requests, db_notes, db_notifications
     else:
         modules = store, request_actions, notes, notifications
@@ -101,6 +103,8 @@ def test_care_list_medication_time_matches_detail(client, parent, teacher, direc
             assert response.status_code == 200, response.text
             item = next(r for r in response.json()["items"] if r["id"] == rid)
             assert item["medication_time"] == detail["medication_time"] == value
+            if kind == "medication":
+                assert item["sort_minute"] == {"11:30": 690, "14:00": 840, None: None}[value]
 
 
 def test_care_list_includes_current_child_identity(client, parent, teacher, director, care_backend):
@@ -201,6 +205,8 @@ def test_care_scope_staff_queue_and_guardian_list(client, parent, parent_other, 
         result = client.get(path, headers=actor)
         assert result.status_code == 200, result.text
         assert [g["id"] for g in result.json()["items"]] == [str(seed.PARENT)]
+        assert set(result.json()["items"][0]) == {"id", "display_name", "relation"}
+        assert result.json()["items"][0]["relation"] == "other"
     for actor in (parent_other, teacher_other):
         err(client.get(path, headers=actor), 404, "NOT_FOUND")
         err(client.get(f"{BASE}/requests/{rid}", headers=actor), 404, "NOT_FOUND")
@@ -549,6 +555,7 @@ def test_staff_care_reject_requires_reason_and_notifies_parent(client, parent, t
     assert rejected.status_code == 200, rejected.text
     assert rejected.json()["request"]["status"] == "rejected"
     detail = client.get(f"{BASE}/requests/{rid}", headers=parent).json()
+    assert detail["request"]["resolution"] == "rejected"
     assert detail["rejection"] == {"reason_code": "other", "reason_text": "[TEST] 약을 다시 확인해 주세요"}
     assert detail["request"]["status_label"] == "처리할 수 없는 요청이에요"
     event = next(e for e in events(care_backend, rid) if e["detail"].get("care_decision") == "reject")
@@ -581,6 +588,7 @@ def test_parent_care_cancel_is_explicit_terminal_and_has_own_label(client, paren
     assert detail["care"] == before["care"]
     parent_item = next(r for r in client.get(BASE + "/requests?status=rejected&size=100", headers=parent).json()["items"] if r["id"] == rid)
     staff_item = next(r for r in client.get(BASE + "/care-requests?status=rejected&size=100", headers=teacher).json()["items"] if r["id"] == rid)
+    assert parent_item["resolution"] == staff_item["resolution"] == detail["request"]["resolution"] == "cancelled"
     assert parent_item["status_label"] == staff_item["status_label"] == "취소함"
     assert parent_item["next_action"] is staff_item["next_action"] is None
     event = next(e for e in events(care_backend, rid) if e["action"] == "cancelled")

@@ -136,7 +136,7 @@ def test_lookup_failure_absence_and_denied_queries(seeded_db, monkeypatch, outco
     monkeypatch.setattr(commands, "care", read)
     model(monkeypatch, lambda data: dict(text="", evidence=[], no_evidence=True))
     invalid = {"wrong_id": lookup(date=str(DAY), child_id=str(seed.CHILD_OTHER)),
-               "invalid_date": lookup(date=str(TODAY - timedelta(days=15))), "unquoted": lookup("없는 문장")}
+               "invalid_date": lookup(date=str(TODAY - timedelta(days=367))), "unquoted": lookup("없는 문장")}
     plan = {"care_sources": [invalid.get(outcome, lookup())]}
     if outcome == "outside":
         plan["out_of_scope_kind"] = "other_family"

@@ -1,6 +1,6 @@
 """목록과 상세의 화면 계약."""
 
-from datetime import date, datetime
+from datetime import date, date as Date, datetime
 from typing import Literal
 from uuid import UUID
 
@@ -17,6 +17,8 @@ INTENT_NOTE = "감독 AI의 알림/부탁 분류. 투약·귀가는 늘 ask, 분
 
 
 class RequestItem(BaseModel):
+    resolution: Literal["cancelled", "rejected"] | None = Field(
+        default=None, exclude_if=lambda value: value is None, description="현재 요청의 취소 또는 거절 결과")
     id: UUID
     type: RequestType
     title: str | None
@@ -50,6 +52,7 @@ class StaffRequestList(Page):
 
 
 class CareRequestItem(RequestItem):
+    sort_minute: int | None = Field(default=None, ge=0, lt=1440, description="정렬용 한국 시각. 자정부터 분, 미정이면 null")
     child_id: UUID
     child_name: str
     created_at: datetime = Field(description="보호자가 요청을 접수한 시각. 알림장에는 이 날짜(KST)의 요청만 들어가요")
@@ -200,6 +203,8 @@ class CardView(CardState):
 class EvidenceView(SourceOut):
     quote: str
     is_current: bool
+    source_kind: Literal["document", "director_instruction"] = Field(
+        default="document", description="원 자료 인용인지, 선생님에게만 보이는 원장님 지시인지")
 
 
 class ParentChoice(BaseModel):
@@ -329,16 +334,24 @@ class MenuTask(BaseModel):
     title: str
 
 
+class MenuQuestionTask(MenuTask):
+    count: int
+
+
 class MenuTasks(BaseModel):
     documents: list[MenuTask]
     missing: list[date]
+    questions: list[MenuQuestionTask] = []
 
 
 class DocumentTask(BaseModel):
-    kind: Literal["choose", "retry"]  # 다르게 적힌 곳에서 맞는 쪽 고르기 / 맞춰 보지 못한 자료 다시 맞춰 보기
+    # 쉬는 날로 정할지 / 다르게 적힌 곳에서 맞는 쪽 고르기 / 날짜를 확인할 일정 / 읽지 못한 자료 다시 읽기
+    kind: Literal["closed", "choose", "events", "retry"]
     id: UUID
     title: str
     what: str | None
+    date: Date | None = None  # closed일 때만 채워요
+    end_date: Date | None = None
 
 
 class Overview(BaseModel):
@@ -372,6 +385,8 @@ class NotificationView(BaseModel):
     child_name: str | None = None
     request_type: RequestType | None = Field(default=None, description="요청에 매인 알림이면 그 요청 종류. 앱 안 목록에만 있어요")
     request_title: str | None = Field(default=None, description="요청에 매인 알림이면 보호자 글 첫 줄(요청 제목). 폰 푸시 글에는 넣지 않아요")
+    photo_date: date | None = Field(default=None, exclude_if=lambda value: value is None,
+                                    description="정리하지 못한 사진의 활동 날짜. class_photo_failed 목록에만 있어요")
 
 
 class NotificationList(Page):
@@ -545,15 +560,64 @@ class MenuRow(BaseModel):
     confirmed_at: datetime | None
 
 
+class AskedFood(BaseModel):
+    day: str = Field(min_length=1, max_length=10)
+    meal: str = Field(min_length=1, max_length=10)
+    name: str = Field(min_length=1, max_length=100)
+    answer: Literal["yes", "no", "unknown"]
+
+
+class AskedFoodView(AskedFood):
+    absent: str | None  # 이름으로는 들어 있을 만한데 안 적힌 번호
+    answer: Literal["yes", "no", "unknown"] | None
+
+
+class MenuQuestion(BaseModel):
+    item: str
+    suggested: list[str]
+    foods: list[AskedFoodView]
+
+
 class MenuReview(BaseModel):
     state: Literal["reading", "empty", "ready"]
     rows: list[MenuRow]
     editable: bool
     alternatives: list[MenuAlternative] = []
+    questions: list[MenuQuestion] | None = []
 
 
 class MenuReviewResponse(BaseModel):
     menu_review: MenuReview | None
+
+
+class EventReplaced(BaseModel):
+    event_id: UUID
+    date: Date
+    end_date: Date | None
+    closed: bool
+
+
+class DocumentEventRow(BaseModel):
+    id: UUID
+    status: Literal["pending", "unread", "confirmed"]  # unread는 날짜를 사람이 확인하기 전에는 어디에도 안 써요
+    title: str
+    date: Date
+    end_date: Date | None
+    closed: bool
+    kind: Literal["event", "period"]
+    location: str | None
+    quote: str
+    reason: str | None  # 사람이 확인해야 하는 까닭이에요
+    weekdays: list[str]  # 매주 하는 일이면 요일들이에요. date는 첫 회, last_date는 마지막 회예요
+    last_date: Date | None
+    conflict: bool  # 다른 자료와 다르게 적혀 있어요. conflicts에서 맞는 쪽을 골라요
+    missing: bool  # 앞 판에서 확인했는데 새 판에 없는 일정이에요
+    before: EventReplaced | None  # 앞 판에서 확인한 날이에요. 확인할 때 replaces로 그대로 보내요
+
+
+class DocumentEventReview(BaseModel):
+    state: Literal["reading", "failed", "empty", "ready"]
+    rows: list[DocumentEventRow]
 
 
 class MealDish(BookedDish):
@@ -581,12 +645,14 @@ class CheckingLine(BaseModel):
     index: int  # 조각 번호
     line: int
     value: str
+    changed: bool = False  # 원에서 다른 자료가 맞다고 정해서 이 값은 이제 맞지 않아요
 
 
 class DocumentView(BaseModel):
     menu_review: MenuReview | None = None
+    event_review: DocumentEventReview | None = None  # AI가 이 자료에서 옮긴 일정이에요. 학부모와 이 기능 전 자료는 null
     comparison: Literal["waiting", "failed", "done"] | None = None  # 다른 자료와 맞춰 보는 일. 이 기능 전 자료는 null
-    checking: list[CheckingLine] = []  # 학부모에게만 채워요. 원에서 확인 중인 이 자료의 줄이에요
+    checking: list[CheckingLine] = []  # 학부모에게만 채워요. 원에서 확인 중이거나 바뀐 이 자료의 줄이에요
     open_conflicts: int = 0
     id: UUID
     title: str
@@ -662,6 +728,15 @@ class MenuCorrection(BaseModel):
     when: str = Field(min_length=1, max_length=100)
     label: str = Field(min_length=1, max_length=100)
     foods: list[tuple[str, str]] = Field(min_length=1, max_length=40)
+
+
+class MenuAnswer(BaseModel):
+    item: str = Field(min_length=1, max_length=100)
+    foods: list[AskedFood] = Field(min_length=1, max_length=2000)
+
+
+class MenuAnswers(BaseModel):
+    answers: list[MenuAnswer] = Field(min_length=1, max_length=200)
 
 
 class MenuConfirmation(BaseModel):

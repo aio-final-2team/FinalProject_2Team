@@ -34,29 +34,22 @@ export function editOnly(d: DraftCard): "unchecked" | "gap" | undefined {
 /** 받은함에 카드가 있는 답장 확인. 받은함 숫자가 이미 세므로 홈 메뉴 숫자에서는 뺀다 */
 export const replyCard = (r: StaffReview) => !!r.target.card_id && ["reply_draft", "needs_info"].includes(r.kind) && ["inquiry", "complaint", "consultation"].includes(r.target.work_type);
 
-/**
- * AI가 멈추고 확인을 부탁한 답장 가운데 받은함의 그 글에서 끝낼 수 있는 것(12/28).
- * 근거가 모자란 글(H3)은 고쳐 보내면, 긴급인지 못 정한 문의·민원(H6)은 글에서 정하면 서버가 확인도 함께 닫는다(cards.py _lock_items).
- * 도구 장애(H2) 같은 다른 보류는 보내기가 막혀(409) '다시 점검'으로만 풀린다. 같은 글에서 답장 칸 대신 다시 점검 단추를 보인다.
- */
-export function inboxReply(r: StaffReview) {
-  const w = r.target.work_type;
-  return replyCard(r) && (r.reason.match(/\bH\d\b/g) ?? []).every((c) => c === "H3" || (c === "H6" && w !== "consultation"));
-}
+/** AI가 멈추고 확인을 부탁한 답장 가운데 받은함의 그 글에서 끝낼 수 있는 것. 서버가 같은 카드에 걸린 보류와 담당을 모두 보고 정한다 */
+export const inboxReply = (r: StaffReview) => replyCard(r) && !!r.can_resolve_in_inbox;
 
-/**
- * 화면에 보일 단추. 확인만 하면 끝나는 일에는 다시 점검을 두지 않는다(12/28 성주).
- * 확인으로 풀리지 않는 보류(H6 말고 모두)가 있으면 다시 점검이 유일한 길이라 남긴다(서버 review_actions.py can_release_risk).
- */
-export const reviewActions = (r: Pick<StaffReview, "allowed_actions" | "reason">) =>
-  r.allowed_actions.includes("confirm") && (r.reason.match(/\bH\d\b/g) ?? []).every((c) => c === "H6") ? r.allowed_actions.filter((x) => x !== "recheck") : r.allowed_actions;
+/** 화면에 보일 단추. 확인을 누르면 끝나는 일에는 다시 점검을 두지 않는다(12/28 성주) */
+export const reviewActions = (r: Pick<StaffReview, "allowed_actions" | "confirm_resolves">) =>
+  r.confirm_resolves && r.allowed_actions.includes("confirm") ? r.allowed_actions.filter((x) => x !== "recheck") : r.allowed_actions;
 
 /** 섞인 부탁의 이름. 서버가 이어 갈 수 있게 해 주는 것은 문의와 상담뿐이다(followup_allowed) */
 export const MIXED: Record<string, string> = { inquiry: "문의", consultation: "상담" };
 export const mixedNames = (list?: StaffReview[]) => [...new Set((list ?? []).map((r) => MIXED[r.target.work_type]).filter(Boolean))];
+/** 글 제목에 쓸 이름. 상담 글에 상담 부탁이 하나 더 있어도 같은 말을 두 번 적지 않는다 */
+export const allNames = (own: string, list?: StaffReview[]) => [...new Set([own, ...mixedNames(list)])];
 
 /** 글 하나에 두 가지 일이 온 것을 알리는 말. 글 종류를 모르면 지어내지 않고 부탁만 적는다 */
 export const togetherLine = (type: string | null | undefined, work: string) => {
+  if (type === "consultation" && work === type) return "상담 부탁이 하나 더 있어요"; /* 상담 하나에 시간 하나라 둘째는 따로 이어 간다 */
   const first = ({ inquiry: "문의와", complaint: "민원과", consultation: "상담과" } as Record<string, string>)[type ?? ""];
   return first ? `${first} ${work === "consultation" ? "상담이" : "문의가"} 함께 왔어요` : work === "consultation" ? "상담 부탁이 있어요" : "문의가 있어요";
 };

@@ -1,19 +1,18 @@
 """자료끼리 엇갈린 곳을 사람에게 보여 주고 맞는 쪽을 받는다. 값은 고치지 않고 고른 쪽만 남긴다."""
 
 import json
-from uuid import uuid4
 
 from sqlalchemy import text
 
-from app.core import config, scope
+from app.core import scope
 from app.core.db import transaction
 from app.core.errors import ApiError
 from app.modules.consultations import ports as checks
-from app.modules.documents import compare_jobs
+from app.modules.documents import calendar, compare_jobs
 from app.modules.requests.events import record
 
 ROWS = """
-    SELECT c.id,c.facts,c.conflicts,c.choice,c.created_at FROM event_checks c
+    SELECT c.id,c.facts,c.conflicts,c.choice,c.created_at,c.resolved_by,c.resolved_at FROM event_checks c
     WHERE c.org_id=:org AND c.classroom_id IS NULL
 """
 
@@ -34,6 +33,17 @@ def _live(conn, org, rows):
     return kept
 
 
+def unsettled(conn, org):
+    """아직 고르지 않은 엇갈림. 원 일정은 이 줄에 걸린 행사를 확인 중으로 보인다."""
+    return _live(conn, org, conn.execute(text(ROWS + " AND c.choice IS NULL ORDER BY c.created_at,c.id"),
+                                         dict(org=org)).mappings())
+
+
+def settled(conn, org, doc):
+    """이 자료가 걸린 엇갈림 가운데 사람이 이미 고른 것. 일정을 다시 읽으면 장부에 다시 옮긴다."""
+    return _live(conn, org, _of(conn, org, doc, " AND c.choice IS NOT NULL ORDER BY c.resolved_at"))
+
+
 def _of(conn, org, doc, more="", **params):
     return conn.execute(text(ROWS + " AND c.facts @> CAST(:has AS jsonb)" + more), dict(
         params, org=org, has=json.dumps([{"document_id": str(doc)}]))).mappings().all()
@@ -49,7 +59,7 @@ def _visible(conn, user, row):
     return dict(row, facts=facts) if {f["side"] for f in facts} == {"new", "old"} else None
 
 
-def _can_choose(conn, user, row):
+def may_choose(conn, user, row):
     return user.role == "director" or any(scope._classroom(conn, user, room)
                                           for room in compare_jobs.rooms_to_choose(row, row["documents"]))
 
@@ -63,7 +73,7 @@ def _item(conn, user, row, doc):
                 value=mine["value"], location=mine["location"], other_document_id=other["document_id"],
                 other_document_title=titles[other["document_id"]], other_location=other["location"],
                 other_value=other["value"], side=side, closed=row["closed"], choice=row["choice"],
-                can_choose=row["choice"] is None and _can_choose(conn, user, row),
+                can_choose=row["choice"] is None and may_choose(conn, user, row),
                 lines=[dict(side=f["side"], document_id=f["document_id"], document_title=titles[f["document_id"]],
                             location=f["location"], quote=f["quote"], value=f["value"]) for f in row["facts"]])
 
@@ -71,16 +81,59 @@ def _item(conn, user, row, doc):
 STATES = {"open": "waiting", "failed": "failed", "done": "done"}
 
 
+def _lost(row):
+    """사람이 맞지 않다고 고른 쪽의 줄. 고른 쪽에도 같은 값이 있으면 맞는 값이라 뺀다."""
+    if row["choice"] not in ("new", "old"):
+        return []
+    kept = {f["key"] for f in row["facts"] if f["side"] == row["choice"]}
+    return [f for f in row["facts"] if f["side"] != row["choice"] and f["key"] not in kept]
+
+
+def reply_lines(row, readable):
+    """답 재료에 붙일 (줄의 자리, 사실). 안 골랐으면 양쪽 줄, 골랐으면 맞지 않는 줄이다. readable은 묻는 사람이 볼 수 있는 자료 번호다."""
+    if row["choice"] is None:
+        return [(f, dict(text=f["quote"], value=f["value"], state="원에 확인 중")) for f in row["facts"]]
+    now = next((dict(now=f["quote"], now_chunk_id=f["chunk_id"]) for f in row["facts"] if f["side"] == row["choice"]
+                and f["document_id"] in readable and f.get("chunk_id")), {})  # 파일 이름은 인용할 조각이 없어 뺀다
+    return [(f, dict(text=f["quote"], value=f["value"], state="바뀜", **now)) for f in _lost(row)]
+
+
+def annotate(conn, org, rows, *, parent, rooms):
+    """답 재료의 조각에 원이 확인 중인 줄과 바뀐 줄을 사실로 붙인다. 묻는 사람이 못 보는 자료의 이름과 값은 넘기지 않는다."""
+    if not rows:
+        return rows
+    lines, rooms = {}, set(map(str, rooms))
+    checks = _live(conn, org, conn.execute(
+        text(ROWS + " AND c.choice IS DISTINCT FROM 'both'"), dict(org=org)).mappings().all())
+    chosen = [f for check in checks for f in check["facts"] if f["side"] == check["choice"]]
+    chunks = {(str(c.document_id), c.chunk_index): c.id for c in conn.execute(text("""
+        SELECT id,document_id,chunk_index FROM document_chunks WHERE org_id=:org AND document_id=ANY(CAST(:ids AS uuid[]))
+    """), dict(org=org, ids=list({f["document_id"] for f in chosen})))} if chosen else {}
+    for fact in chosen:
+        fact["chunk_id"] = chunks.get((fact["document_id"], fact["chunk"]))
+    for check in checks:
+        readable = {str(d["id"]) for d in check["documents"] if not (parent and d["visibility"] == "staff")
+                    and (not d["room_ids"] or rooms & set(map(str, d["room_ids"])))}
+        for fact, line in reply_lines(check, readable):
+            lines.setdefault(fact["document_id"], []).append((fact["chunk"], line))
+    result = []
+    for row in rows:  # 자료가 고쳐져 원문에 없는 줄은 붙이지 않는다. -1은 파일 이름이라 그 자료의 모든 조각에 붙는다
+        found = [line for chunk, line in lines.get(str(row["document_id"]), ()) if chunk < 0 or line["text"] in row["content"]]
+        result.append(dict(row, open_lines=found) if found else row)
+    return result
+
+
 def view(user, doc):
-    """자료 응답에 더하는 칸. 학부모에게는 이 자료의 걸린 줄만 보내고 다른 자료 이야기는 하지 않는다."""
+    """자료 응답에 더하는 칸. 학부모에게는 이 자료의 걸린 줄과 바뀐 줄만 보내고 다른 자료 이야기는 하지 않는다."""
     if doc["ingest_status"] != "succeeded" or doc["status"] != "active":
         return dict(comparison=None, checking=[])
     with transaction() as conn:
         rows = _live(conn, user.org_id, _of(conn, user.org_id, doc["id"], " ORDER BY c.created_at,c.id"))
         if user.role == "parent":
             return dict(conflicts=[], comparison=None, checking=[
-                dict(index=f["chunk"], line=f["line"], value=f["value"]) for row in rows if row["choice"] is None
-                for f in row["facts"] if f["document_id"] == str(doc["id"]) and f["chunk"] >= 0])  # -1은 파일 이름이다
+                dict(index=f["chunk"], line=f["line"], value=f["value"], changed=row["choice"] is not None)
+                for row in rows for f in (row["facts"] if row["choice"] is None else _lost(row))
+                if f["document_id"] == str(doc["id"]) and f["chunk"] >= 0])  # -1은 파일 이름이다
         shown = [seen for row in rows if (seen := _visible(conn, user, row))]
         return dict(conflicts=[_item(conn, user, row, doc["id"]) for row in shown], checking=[],
                     comparison=STATES.get(compare_jobs.state(conn, user.org_id, doc["id"])))
@@ -88,9 +141,8 @@ def view(user, doc):
 
 def counts(conn, user, ids):
     """목록에 보일 '아직 안 고른 엇갈림' 수."""
-    rows = conn.execute(text(ROWS + " AND c.choice IS NULL"), dict(org=user.org_id)).mappings().all()
     result = dict.fromkeys(map(str, ids), 0)
-    for row in _live(conn, user.org_id, rows):
+    for row in unsettled(conn, user.org_id):
         for key in {f["document_id"] for f in (_visible(conn, user, row) or {"facts": ()})["facts"]} & set(result):
             result[key] += 1
     return result
@@ -101,8 +153,7 @@ def overview(conn, org):
     from app.modules.requests.commands import homeroom_teacher
 
     tasks = []
-    for row in _live(conn, org, conn.execute(text(ROWS + " AND c.choice IS NULL ORDER BY c.created_at,c.id"),
-                                             dict(org=org)).mappings().all()):
+    for row in unsettled(conn, org):
         if any(homeroom_teacher(conn, dict(org_id=org, classroom_id=room))
                for room in compare_jobs.rooms_to_choose(row, row["documents"])):
             continue
@@ -112,9 +163,9 @@ def overview(conn, org):
         tasks.append(dict(kind="choose", id=doc["id"], title=doc["title"], what=row["what"]))
     failed = conn.execute(text(f"""
         SELECT d.id,coalesce(d.display_title,d.title) AS title FROM documents d
-        JOIN agent_dispatch j ON j.org_id=d.org_id AND j.source_kind='doc_compare' AND j.source_id=d.id::text
-        WHERE {compare_jobs.USABLE} AND j.status='failed' ORDER BY d.created_at,d.id
-    """), dict(org=org, today=compare_jobs.today())).mappings()
+        JOIN agent_dispatch j ON j.org_id=d.org_id AND j.source_kind=ANY(:kinds) AND j.source_id=d.id::text
+        WHERE {compare_jobs.USABLE} GROUP BY d.id HAVING bool_or(j.status='failed') AND NOT bool_or(j.status='open') ORDER BY d.created_at,d.id
+    """), dict(org=org, today=compare_jobs.today(), kinds=list(compare_jobs.JOBS))).mappings()
     retries = [dict(kind="retry", what=None, **row) for row in failed]
     # 옛 점검이 아직 열려 있으면, 검토 생성 전 배정도 자료별로 남겨 이관 전에 사라지지 않게 한다.
     legacy = conn.execute(text(f"""
@@ -130,28 +181,30 @@ def overview(conn, org):
                               for row in legacy if row["id"] not in {r["id"] for r in retries}]
 
 
+def resolve(conn, user, doc, row, choice):
+    """고른 쪽을 남기고 원 일정에 옮긴다. 원 일정 잠금(calendar.lock)을 쥐고 부른다."""
+    by, at = checks.choose_document_check(conn, row["id"], choice, user.id)
+    record(conn, dict(org_id=user.org_id, id=None), "checked", actor_type="user", actor_id=user.id,
+           compared_document=str(doc), document_check=str(row["id"]), choice=choice)
+    calendar.settle(conn, user.org_id, dict(row, choice=choice, resolved_by=by, resolved_at=at))
+
+
 def choose(user, doc, check_id, choice):
     from app.modules.documents import ingest
-    from app.modules.documents.calendar import sync_reminders
 
     row = ingest.in_scope(user, doc)
     with transaction() as conn:
+        calendar.lock(conn, user.org_id)
         found = _of(conn, user.org_id, doc, " AND c.id=:id FOR UPDATE", id=check_id)
         live = _live(conn, user.org_id, found)
         if not found or (live and not _visible(conn, user, live[0])):
             raise ApiError(404, "NOT_FOUND")
         if not live or live[0]["choice"]:  # 자료가 바뀌었거나 다른 사람이 먼저 골랐다
             raise ApiError(409, "INVALID_TRANSITION")
-        if not _can_choose(conn, user, live[0]):
+        if not may_choose(conn, user, live[0]):
             raise ApiError(403, "FORBIDDEN_ROLE")
-        checks.choose_document_check(conn, check_id, choice, user.id)
-        from app.modules.documents import correction_jobs
-        correction_jobs.enqueue(conn, user.org_id, check_id)
-        record(conn, dict(org_id=user.org_id, id=None), "checked", actor_type="user", actor_id=user.id,
-               compared_document=str(doc), document_check=str(check_id), choice=choice)
-        if config.settings.agent_design == "a" and choice != "both":
-            # 고른 날로 교사 알림을 다시 맞춘다. 없는 번호를 주면 쓰고 있는 자료 전부를 읽는다.
-            sync_reminders(conn, user.org_id, ingest._others(conn, dict(org_id=user.org_id, id=uuid4()), None))
+        resolve(conn, user, doc, live[0], choice)
+        calendar.sync_reminders(conn, user.org_id)
     return row
 
 

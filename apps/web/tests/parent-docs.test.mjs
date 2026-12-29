@@ -20,7 +20,7 @@ const { list, notice, all } = await fixture(`
   '@/app/session': 'export const useSession = () => ({});',
   '@/app/theme': 'export const useTheme = () => ({}); export const setTheme = () => {};',
   '@/app/usePushOpen': 'export const usePushOpen = () => {};',
-  '@/api/notifications': 'export const useNotifications = () => ({}); export const useReadNotification = () => ({});',
+  '@/api/notifications': 'export const distinctNotifications = items => items; export const useNotifications = () => ({}); export const useReadNotification = () => ({});',
   '@/api/staff': `export const kstDate = () => '2026-12-28'; export const kstDay = kstDate; export const useCalendar = () => ({ data: [] });`,
   '@/config/features': 'export const SHOW_OPTIONAL_FEATURES = false;',
   '@/components/Brand': 'export const Buddy = () => null;',
@@ -28,7 +28,7 @@ const { list, notice, all } = await fixture(`
   '@/v2/parent/ParentV2Layout': `export const Ic = {}; export const Av = () => null;
     export const BackTop = ({ to, label, title, sub }) => <header><a href={to}>{label}</a><h1>{title}</h1><p>{sub}</p></header>;`,
   '@/v2/parent/WeekMeals': 'export const WeekMeals = () => null;',
-  '@/v2/parent/Todo': 'export const SchedRow = () => null; export const mergeEvents = (x) => x;',
+  '@/v2/parent/Todo': 'export const SchedRow = () => null; export const Checking = () => null;',
   '@/v2/parent/data': `export const md = (d) => d.slice(5).split('-').map(Number).join('월 ') + '일'; export const hm = md; export const findNote = md;
     export const useChild = () => ({ child: undefined, kids: [] }); export const useTodayBooking = () => undefined; export const useTodayRequests = () => ({});`,
 });
@@ -67,5 +67,9 @@ test("'전체 > 원'의 원 소식 다음에 줄이 있고 그 주소가 열려�
 test('원에서 확인 중인 줄에는 그 값 옆에 표시하고, 다른 줄은 그대로 보여 줘요', () => {
   globalThis.opened = { chunks: [{ index: 0, content: '재롱잔치 안내\n12월 17일에 해요\n12월 21일에 쉬어요' }], checking: [{ index: 0, line: 2, value: '12월 17일' }] };
   assert.match(notice('/parent/notice/m1'), /확인하고 있는 내용이 있어요.*12월 17일\(확인 중\)에 해요\n12월 21일에 쉬어요/s);
+  globalThis.opened.checking[0].changed = true; // 원에서 다른 자료가 맞다고 정한 뒤
+  const changed = notice('/parent/notice/m1');
+  assert.match(changed, /12월 17일\(바뀌었어요\)에 해요\n12월 21일에 쉬어요/);
+  assert.doesNotMatch(changed, /확인 중|확인하고 있는/);
   globalThis.opened = undefined;
 });

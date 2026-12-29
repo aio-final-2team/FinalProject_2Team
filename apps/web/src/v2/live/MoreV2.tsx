@@ -583,7 +583,7 @@ export function MeV2() {
 }
 
 /* ── 가정통신문: 원 자료를 올리는 단 한 곳(12/21 성주). 원 일정·식단표는 여기 올린 자료에서 채워지고 보기만 한다.
-   목록 = 자료 목록 API(GET documents), 올리기 = 팀 자료 올리기 시트(POST documents, 날짜가 다르면 게시 보류) ── */
+   목록 = 자료 목록 API(GET documents), 올리기 = 팀 자료 올리기 시트(POST documents, 다른 자료와 다르게 적힌 곳은 올린 뒤 고른다) ── */
 const DOC_ORDER = ["notice", "schedule", "menu", "policy"] as const;
 export function NoticesV2() {
   const { user, role } = useSession();

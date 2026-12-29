@@ -9,6 +9,7 @@ from agents.guardrails.sensitive import mask_sensitive
 from app.core.action_cards import ORDER, Offers, card, clock, day, day_text, field, span_text, word
 from app.core.calendar import CLOSED_DAY_ROLES
 from app.core.schedule import KST
+from app.modules.documents import ports as documents_port
 
 BUSY = {"class": "수업", "meeting": "회의", "duty": "당번", "off": "쉬는 날", "other": "기타"}  # 화면 BUSY_LABEL과 같아요
 MAX_LISTED = 80
@@ -20,7 +21,7 @@ WHOLE_ONLY = "쉬는 날은 원 전체 자료로만 정할 수 있어요."
 REFS = "그 말이 가리킬 수 있는 일정의 ref를 모두 적은 목록. 하나로 정해지면 하나만, 이름이 같은 일정이 여럿인데 어느 것인지 말하지 않았으면 전부 적는다. 없으면 빈 목록"
 DAY = "YYYY-MM-DD. 말하지 않았으면 빈 글"
 QUOTE = "그 자료에서 이 일정이 적힌 문장을 글자 그대로 옮긴 글. 앞부분(head)에 안 보이면 빈 글"
-NAME = "일정 이름만 짧게. quote에 적힌 이름 그대로"
+NAME = "보호자가 알아볼 짧은 일정 이름. 원문에 없는 사실은 더하지 않는다"
 END = "여러 날일 때만 끝나는 날 YYYY-MM-DD. 말하지 않았으면 빈 글"
 
 
@@ -89,7 +90,7 @@ class ScheduleOffers(Offers):
 
     @staticmethod
     def _key(event):
-        return event["event_id"] or (event["document_id"], event["date"], event["end_date"], event["title"])
+        return event["event_id"] or event["candidate_id"]
 
     def _refs(self, args, known):
         refs = args["refs"] or []
@@ -99,11 +100,11 @@ class ScheduleOffers(Offers):
         return list(dict.fromkeys(refs))
 
     def _one(self, refs, *new):
-        """고른 일정이 하나로 정해질 때만 돌려줘요. 이름이 같은 일정이 다른 날에도 있으면 고른 일정의 날이 질문에 적혀 있어야 해요.
+        """고른 일정이 하나로 정해질 때만 돌려줘요. 비슷한 일정(_alike)이 다른 날에도 있으면 고른 일정의 날이 질문에 적혀 있어야 해요.
         AI가 하나만 골랐거나 하나씩 나눠 불러도 여기서 막혀요. 새 날짜로 적은 숫자는 빼고 봐요."""
         rows = sorted((self.listed[ref] for ref in refs), key=lambda e: not e["confirmed"])
-        if len({(self._name(e["title"]), e["date"]) for e in rows}) == 1:
-            same = [e for e in self._all() if self._name(e["title"]) == self._name(rows[0]["title"])]
+        if len({e["date"] for e in rows}) == 1 and all(self._alike(rows[0], e) for e in rows):
+            same = [e for e in self._all() if self._alike(rows[0], e)]
             told = self.numbers - Counter(number for on in new if on for number in (on.month, on.day))
             if told[rows[0]["date"].day] or len({e["date"] for e in same}) < 2:
                 return rows[0]
@@ -139,30 +140,36 @@ class ScheduleOffers(Offers):
 
         body = {"document_id": str(event["document_id"]), "title": event["title"], "date": str(start),
                 "end_date": end and str(end), "closed": closed}
+        before = event["event_id"] or event["candidate_id"]
+        if before:
+            body["replaces"] = {"event_id": str(before), "date": str(old), "end_date": old_end and str(old_end),
+                                "closed": event["closed"]}
         if not event["confirmed"]:
-            note = (f"자료에는 {span_text(old, old_end, today)}로 적혀 있어요. 그 날짜는 확인 안 한 채로 남아요."
+            note = (f"자료에는 {span_text(old, old_end, today)}로 적혀 있어요."
                     if (start, end) != (old, old_end) else self._from(event["document_title"]))
+            note += "\n원문 · " + event["quote"] if event.get("quote") else ""
             return self.add(card("event_closed" if closed else "event_add", f"{event['title']} 넣기", None, shown(start, end, closed),
                                  "POST", "/calendar/events", body, note))
         if (start, end, closed) == (old, old_end, event["closed"]):
             return self.ask(f"‘{event['title']}’ 일정은 이미 {span_text(old, old_end, today)}이에요.")
-        if start != old and self._already(event["title"], start):
+        if start != old and any(e["confirmed"] and e["date"] == start and self._alike(event, e)
+                                for e in self.events(start, start)):
             return self.ask(f"‘{event['title']}’ 일정은 {day_text(start, today)}에 이미 하나 있어요. 원 일정에서 확인해 주세요.")
-        body["replaces"] = {"event_id": str(event["event_id"]), "date": str(old), "end_date": old_end and str(old_end),
-                            "closed": event["closed"]}
         turned = closed != event["closed"]
         return self.add(card("event_closed" if turned else "event_move",
                              f"{event['title']} " + ("쉬는 날로 정하기" if turned else "날짜 바꾸기"),
                              shown(old, old_end, event["closed"]), shown(start, end, closed),
                              "POST", "/calendar/events", body, self._from(event["document_title"])))
 
-    def _already(self, title, start):
-        return [e for e in self.events(start, start) if e["confirmed"] and e["date"] == start
-                and self._name(e["title"]) == self._name(title)]
+    @staticmethod
+    def _alike(one, other):
+        """같은 행사, 매주 하는 일의 다른 회, 이름이 글자까지 같아서 말로는 구분되지 않는 일정이에요. 뜻은 보지 않아요."""
+        return (one["occasion"] == other["occasion"] or one["title"] == other["title"]
+                or one["series"] is not None and one["series"] == other["series"])
 
     @staticmethod
-    def _name(title):
-        return "".join(title.split())
+    def _squeeze(words):
+        return "".join(words.split())
 
     @staticmethod
     def _end(start, end):
@@ -183,10 +190,14 @@ class ScheduleOffers(Offers):
             return self.ask("어떤 일정을 넣을까요?")
         if start is None:
             return self.ask(f"‘{title}’ 날짜는 몇 월 며칠인가요?")
-        # 자료에 정말 적힌 일정만 넣어요. 뜻은 보지 않고, 옮긴 문장이 그 조각에 그대로 있는지와 그 안에 이름이 있는지만 대조해요
-        chunk, quote = self.found.get(ref, {}), self._name(word(args, "quote", 500))
+        # 장부에서 읽은 이름은 원문 인용으로 잇고, 인용이 자료에 실제 있는지는 그대로 대조해요
+        raw_quote = word(args, "quote", 500)
+        chunk, quote = self.found.get(ref, {}), self._squeeze(raw_quote)
         source = self.sources.get(chunk.get("chunk_id"))
-        if source is None or self._name(title) not in quote or quote not in self._name(chunk["content"]):
+        event = next((e for e in self.events(start, start) if source and quote and e["date"] == start
+                      and any(s["document_id"] == source["document_id"] and self._squeeze(s.get("quote") or e["title"]) in quote
+                              for s in e["sources"])), None)
+        if source is None or not quote or quote not in self._squeeze(chunk["content"]):
             if "sources" in self.seen or not (sources := self.find(title)):
                 return self.ask(NO_DOCUMENT)
             self.looked.add("sources")
@@ -195,13 +206,15 @@ class ScheduleOffers(Offers):
         if closed and source["document_id"] in self.class_docs:
             return self.ask(WHOLE_ONLY)
         end = self._end(start, end)
-        same = self._already(title, start)
-        if same:
-            return self._change(same[0], start, end, True) if closed else self.ask(
-                f"‘{title}’ 일정은 이미 {day_text(start, self.today)}에 있어요.")
-        event = {"title": title, "date": start, "end_date": end, "closed": False, "confirmed": False, "event_id": None,
-                 "document_id": source["document_id"], "document_title": source["title"]}
-        return self._change(event, start, end, closed)
+        if event and event["confirmed"] and not closed:
+            return self.ask(f"‘{event['title']}’ 일정은 이미 {day_text(start, self.today)}에 있어요.")
+        event = event or {"title": title, "date": start, "end_date": end, "closed": False, "confirmed": False, "event_id": None,
+                          "candidate_id": None, "occasion": None, "series": None,
+                          "document_id": source["document_id"], "document_title": source["title"]}
+        show_source = self._squeeze(title) not in quote or not documents_port.has_written_date(
+            raw_quote, start, source.get("effective_date") or self.today)
+        event = dict(event, quote=raw_quote if show_source else "")
+        return self._change(event, start, end or event["end_date"], closed)
 
     def set_closed_day(self, args):
         cancel = str(args["cancel"]).lower() in ("yes", "true")

@@ -23,13 +23,13 @@ def test_only_this_child_in_models_and_saved_draft(db_client, seeded_db, teacher
     response = draft(db_client, teacher, [{"child_id": str(seed.CHILD), "memo": memo}])
     listed = notes(db_client, teacher, response)
     for model in models.values():
-        # 준비물 쓰기는 반 공통 준비물 원문만 받아요. 어느 호출에도 다른 아이 이름은 없어야 해요.
-        assert "노을" not in str(model.inputs) and "바다" not in str(model.inputs)
-        [data] = [value for value in model.inputs if "child_memo" in value]
-        assert all(set(value) == {"kind", "text"} for value in model.inputs if value is not data)
+        # 준비물 쓰기와 다시 묻기도 같은 자리로 나가요. 어느 호출에도 다른 아이 이름은 없어야 해요.
+        assert "노을" not in str(model.inputs + model.others) and "바다" not in str(model.inputs + model.others)
+        [data] = model.inputs
         first, second = data["child_memo"].removeprefix("[TEST] 하늘이가 ").split("에게 블록", 1)[0].split("과 ")
         assert first != second and all(t.startswith("⟪") and t.endswith("⟫") for t in (first, second))
         assert data["child_memo"] == f"[TEST] 하늘이가 {first}과 {second}에게 블록을 건넸어요."
+    assert "[가림1]과 [가림2]에게" in str(models["CHECKER"].others)
     note = next(n for n in listed if n["child_id"] == str(seed.CHILD))
     assert any(c["kind"] == "other_child" for c in note["open_checks"])
     with seeded_db.connect() as conn:

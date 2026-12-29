@@ -1,6 +1,6 @@
 """대표 문의 한 건을 접수부터 학부모가 답을 받기까지 DB 모드 API로 잇는다(Docs/Step2/대표요청_연동확인.md).
 
-팀 서버와 같은 조건: 요청 에이전트는 대역(agent_stub), 답변 작성기는 stub(ANSWER_WRITER 없음), 감독 모델 없음.
+옛 접수에서 작성기와 감독 모델을 끈 조건. 담임이 쓴 답만 보낼 수 있어요.
 요청은 시드의 가상 보호자 요청 GR-16(하람 보호자 "내일 준비물 있나요?")과 같은 내용이다.
 """
 
@@ -45,10 +45,11 @@ def test_inquiry_from_parent_to_teacher_approval_and_back_to_parent(db_client, m
     assert [(c["kind"], c["status"], c["status_label"]) for c in cards] == [("reply_draft", "pending", "확인 필요")]
     assert cards[0]["assignee"]["id"] == str(seed.TEACHER)
 
-    # 4 카드 상세: 대역 초안과 검사 결과, 요청 상태
+    # 4 카드 상세: 작성 실패와 검사 결과, 요청 상태
     detail = db_client.get(f"{BASE}/cards/{cards[0]['id']}", headers=teacher).json()
-    assert detail["card"]["draft"]["text"] == "(모의 초안) 말씀해 주셔서 감사합니다. 확인해서 다시 안내드릴게요."
-    assert detail["card"]["check_result"] == {"passed": True, "issues": [], "attempt": 1}
+    assert not detail["card"]["draft"].get("text")
+    check = detail["card"]["check_result"]
+    assert check["passed"] is False and check["attempt"] == 0 and check["issues"]
     assert detail["request"]["status"] == "awaiting_review"
 
     # 5 수정 승인(웹 '승인하고 보내기'는 고친 글을 edited_content로 보낸다)
@@ -61,6 +62,7 @@ def test_inquiry_from_parent_to_teacher_approval_and_back_to_parent(db_client, m
     mine = db_client.get(f"{BASE}/requests/{request_id}", headers=parent).json()
     assert (mine["request"]["status"], mine["request"]["status_label"]) == ("sent_or_booked", "답변 도착")
     assert [(m["sender_type"], m["body"]) for m in mine["messages"]] == [("user", BODY), ("user", EDITED)]
+    assert [t["stage"] for t in mine["timeline"]] == ["received", "review", "review", "review", "answered"]
     assert [t["label"] for t in mine["timeline"]] == [
         "접수됨", "선생님께 전달됨", "선생님 확인 중", "선생님 확인 완료", "답변 도착"]
     alerts = [n for n in db_client.get(BASE + "/notifications", headers=parent).json()["items"]

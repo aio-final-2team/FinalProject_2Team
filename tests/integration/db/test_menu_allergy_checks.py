@@ -11,6 +11,7 @@ from app.core import config, users, db
 from app.core.auth import issue_token
 from app.core.schedule import KST
 from app.mock import seed
+from app.modules.documents import menu_questions
 from app.modules.documents.menu_jobs import insert
 from app.modules.daily_notes import menu_allergy, stub_writer
 from tests.integration.db.test_daily_notes_runner import BASE, batch, draft, notes, set_writer
@@ -23,11 +24,11 @@ def teacher(db_client):
     return {"Authorization": "Bearer " + issue_token(users.get_user(seed.TEACHER))}
 
 
-def put_menu(engine, lunch, *, meal="점심", status="pending"):
+def put_menu(engine, lunch, *numbers, meal="점심", status="pending"):
     day = datetime.now(KST).date()
     with engine.begin() as conn:
         insert(conn, seed.ORG, seed.MENU, [dict(day=day, meal=meal, status=status,
-            dishes=[dict(name=lunch, marks="", numbers=[])] if lunch else [], legend={}, evidence={})])
+            dishes=[dict(name=lunch, marks="", numbers=list(numbers))], legend={}, evidence={})])
 
 
 @pytest.fixture(autouse=True)
@@ -35,11 +36,14 @@ def open_day(monkeypatch):
     monkeypatch.setattr(menu_allergy, "school_day", lambda day, closed: not any(s <= day <= (e or s) for s, e in closed))
 
     def ask(site, system, data, about, **kwargs):
-        assert not db.holding() and site == "음식 확인"
-        assert set(data) <= {"pairs", "no_number", "same_letters"} and "알레르기" not in str(data)
-        return {"answers": [name in ("달걀말이", "복숭아", "해물파전") for _, name, *_ in data["pairs"]]}
+        assert not db.holding() and "알레르기" not in str(data)
+        if site == "음식 이름 읽기":
+            assert set(data) == {"items", "foods"}
+            return {"foods": [dict(food=f["food"], items=[]) for f in data["foods"]]}
+        assert site == "품목 잇기" and set(data) == {"item", "names"}
+        return {"names": ["난류"], "beyond": False} if data["item"] == "달걀" else {"names": [], "beyond": True}
 
-    monkeypatch.setattr(menu_allergy, "ask", ask)
+    monkeypatch.setattr(menu_questions, "ask", ask)
     monkeypatch.setattr(menu_allergy, "settings", replace(config.settings, daily_note_writer="graph"))
 
 
@@ -59,20 +63,20 @@ def flagged(items):
 def test_check_blocks_until_teacher_confirms_and_never_reaches_guardian_or_ai(
         db_client, teacher, seeded_db, monkeypatch, design):
     monkeypatch.setattr(config, "settings", replace(config.settings, agent_design=design))
-    put_menu(seeded_db, "달걀말이")
+    put_menu(seeded_db, "달걀말이", 1)
     remember(seeded_db, "달걀 알레르기가 있어요.")
     seen = []
     set_writer(monkeypatch, lambda payload: seen.append(json.dumps(payload, ensure_ascii=False)) or stub_writer.write(payload))
     response = draft(db_client, teacher, supplies="없음", child_memos=[{"child_id": CHILD, "memo": "점심을 맛있게 다 먹었어요"}])
     first = flagged(notes(db_client, teacher))
-    assert set(first) == {CHILD} and "점심 ‘달걀말이’에 달걀 성분이 있는지" in first[CHILD]["problem"]
+    assert set(first) == {CHILD} and "점심 ‘달걀말이’에 ①난류 표시가 있어요" in first[CHILD]["problem"]
 
     again = db_client.post(f"{BASE}/daily-notes/drafts/{response.json()['input_id']}/regenerate", headers=teacher)
     assert again.status_code in (200, 202), again.text
     listed = notes(db_client, teacher)
     second = flagged(listed)
     assert set(second) == {CHILD} and second[CHILD]["id"] != first[CHILD]["id"]
-    assert len(seen) == 2 and not any(MARK in text_ or "달걀 성분이" in text_ for text_ in seen)
+    assert len(seen) == 2 and not any(MARK in text_ or "난류 표시" in text_ for text_ in seen)
 
     note = next(n for n in listed if n["child_id"] == CHILD)
     assert MARK not in json.dumps(note["content"], ensure_ascii=False)
@@ -95,13 +99,13 @@ def test_check_blocks_until_teacher_confirms_and_never_reaches_guardian_or_ai(
 
 
 @pytest.mark.parametrize("memo,lunch", [
-    (dict(content="달걀 알레르기가 있어요."), "쌀밥, 미역국"),
+    (dict(content="달걀 알레르기가 있어요."), "미역국"),
     (dict(content="달걀 알레르기가 있어요.", status="pending"), "달걀말이①"),
     (dict(content="달걀 알레르기가 있어요.", extra={"superseded_by": 1}), "달걀말이①"),
     (dict(content="달걀을 좋아해요.", category=None, extra={"category_checked": True}), "달걀말이①"),
     (dict(content="달걀 먹고 약을 먹어요.", category="투약"), "달걀말이①")])
 def test_other_days_and_other_memos_stay_quiet(db_client, teacher, seeded_db, caplog, memo, lunch):
-    put_menu(seeded_db, lunch)
+    put_menu(seeded_db, lunch, *([1] if "①" in lunch else [5]))
     remember(seeded_db, **memo)
     draft(db_client, teacher)
     assert not flagged(notes(db_client, teacher))
@@ -123,26 +127,31 @@ def test_uncategorized_memo_waits_for_its_items(db_client, teacher, seeded_db, m
     with seeded_db.begin() as conn:
         entry = conn.execute(text("SELECT * FROM daily_note_inputs ORDER BY created_at DESC LIMIT 1")).mappings().one()
         pairs, issue = menu_allergy.snapshot(conn, entry, [seed.CHILD])[seed.CHILD]
-    # 복숭아는 기본 19가지에 있지만, 번호가 하나도 없는 음식이라 표시를 근거로 쓰지 않아요.
-    assert not issue and {(meal, item, dish, listed) for meal, item, dish, _, listed in pairs} == {
-        ("오전 간식", "복숭아", "복숭아", "없음"), ("점심", "복숭아", "미역국", "없음")}
+    assert not issue and {(p.meal, p.item, p.dish) for p in pairs} == {
+        ("오전 간식", "복숭아", "복숭아"), ("점심", "복숭아", "미역국")}
 
 
-def test_other_meals_and_possible_ingredients(db_client, teacher, seeded_db):
-    put_menu(seeded_db, "미역국")
-    put_menu(seeded_db, "해물파전", meal="오전 간식")
-    remember(seeded_db, "새우 알레르기", items=["새우"])
+def test_other_meals_are_checked_and_an_answered_word_is_asked_once(db_client, teacher, seeded_db, monkeypatch):
+    put_menu(seeded_db, "미역국", 5)
+    put_menu(seeded_db, "빵", 1, meal="오전 간식")
+    remember(seeded_db, "달걀 알레르기")
     draft(db_client, teacher)
-    assert "오전 간식 ‘해물파전’" in flagged(notes(db_client, teacher))[CHILD]["problem"]
+    assert "오전 간식 ‘빵’에 ①난류" in flagged(notes(db_client, teacher))[CHILD]["problem"]
+    with seeded_db.connect() as conn:
+        assert conn.execute(text("SELECT * FROM menu_item_links")).one() == ("달걀", ["난류"], False)
+        assert conn.execute(text("SELECT * FROM menu_name_reads")).one() == ("달걀", "미역국", "대두", False)
+    monkeypatch.setattr(menu_questions, "ask", lambda *args, **kwargs: 1 / 0)
+    again = {("달걀", dish, ("대두",), tuple(menu_questions.NAMES)) for dish in ("미역국", "두부")}
+    assert menu_questions.learn(again) == {"달걀": (("난류",), False), ("달걀", "미역국", "대두"): False}
 
 
 @pytest.mark.parametrize("case", ["absent", "unread", "unknown", "changed", "timeout"])
 def test_missing_or_changed_data_requires_teacher(db_client, teacher, seeded_db, monkeypatch, case):
     if case != "absent":
-        put_menu(seeded_db, "쌀밥", status="unread" if case == "unread" else "pending")
-    remember(seeded_db, "우유 알레르기", items=None if case == "unknown" else ["우유"])
+        put_menu(seeded_db, "쌀밥", 5, status="unread" if case == "unread" else "pending")
+    remember(seeded_db, "달걀 알레르기", items=None if case == "unknown" else ["달걀"])
     if case == "timeout":
-        monkeypatch.setattr(menu_allergy, "ask", lambda *args, **kwargs: 1 / 0)
+        monkeypatch.setattr(menu_questions, "ask", lambda *args, **kwargs: 1 / 0)
     if case == "changed":
         def writing(payload):
             put_menu(seeded_db, "우유", meal="오후 간식")

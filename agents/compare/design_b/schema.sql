@@ -59,8 +59,9 @@ CREATE TABLE design_b.document_chunks (LIKE public.document_chunks, PRIMARY KEY 
 CREATE TABLE design_b.document_classrooms (LIKE public.document_classrooms, PRIMARY KEY (document_id,classroom_id));
 CREATE TABLE design_b.memories (LIKE public.memories, PRIMARY KEY (id));
 CREATE TABLE design_b.memory_rules (LIKE public.memory_rules, PRIMARY KEY (id));
+CREATE TABLE design_b.menu_book (LIKE public.menu_book, PRIMARY KEY (id));
 INSERT INTO design_b.documents SELECT * FROM public.documents;
-CREATE TABLE design_b.menu_book AS SELECT * FROM public.menu_book;
+INSERT INTO design_b.menu_book SELECT * FROM public.menu_book;
 INSERT INTO design_b.document_chunks SELECT * FROM public.document_chunks;
 INSERT INTO design_b.document_classrooms SELECT * FROM public.document_classrooms;
 INSERT INTO design_b.memories SELECT * FROM public.memories;

@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./client";
 
-/** 자료 (API 28·29, 문서 3.23). 상세에 본문 조각(chunks)이 온다. suspicious는 보안 검사에서 걸려 검색·답변에서 빠지는 조각 */
+/** 자료 (API 28·29, 문서 3.23). 상세에 본문 조각(chunks)이 온다. suspicious는 시키는 말처럼 보이는 문단이 있는 조각. 그 문단만 검색·답변에서 빠진다 */
 export type Chunk = { index: number; location: string | null; content: string; suspicious: boolean };
 /** 다른 자료와 다르게 적힌 곳. new는 나중에 올린 자료, old는 먼저 올린 자료 */
 export type DocConflict = {
@@ -17,9 +17,19 @@ export type MenuRow = {
   dishes: { name: string; marks: string }[];
   evidence: { reason?: string; lines?: { when: string; label: string; quote: string }[]; unused?: {token: string}[] };
 };
+export type MenuQuestion = { item: string; suggested: string[];
+  foods: { day: string; meal: string; name: string; absent: string | null; answer: "yes" | "no" | "unknown" | null }[] };
+/** questions가 null이면 서버가 알레르기 물음을 준비하는 중이에요 */
 export type MenuReview = { state: "reading" | "empty" | "ready"; rows: MenuRow[]; editable: boolean;
-  alternatives?: (Pick<MenuRow, "id" | "day" | "meal" | "dishes" | "legend"> & { title: string })[] };
-export type Doc = { menu_review?: MenuReview | null; id: string; title: string; display_title?: string | null; doc_type: string; status: string; effective_from: string; effective_to: string | null; ingest_status: string; chunk_count: number; classroom_ids?: string[]; chunks?: Chunk[]; conflicts?: DocConflict[]; comparison?: "waiting" | "failed" | "done" | null; open_conflicts?: number; checking?: { index: number; line: number; value: string }[]; error?: { code: string; message: string } | null };
+  alternatives?: (Pick<MenuRow, "id" | "day" | "meal" | "dishes" | "legend"> & { title: string })[]; questions?: MenuQuestion[] | null };
+/** AI가 자료에서 옮긴 일정 한 줄. unread는 날짜를 사람이 확인해야 하고, before는 앞 판에서 확인한 날이다 */
+export type EventRow = {
+  id: string; status: "pending" | "unread" | "confirmed"; title: string; date: string; end_date: string | null; closed: boolean; kind: "event" | "period";
+  quote: string; reason: string | null; weekdays: string[]; last_date: string | null; conflict: boolean; missing: boolean;
+  before: { event_id: string; date: string; end_date: string | null; closed: boolean } | null;
+};
+export type EventReview = { state: "reading" | "failed" | "empty" | "ready"; rows: EventRow[] };
+export type Doc = { menu_review?: MenuReview | null; event_review?: EventReview | null; id: string; title: string; display_title?: string | null; doc_type: string; status: string; effective_from: string; effective_to: string | null; ingest_status: string; chunk_count: number; classroom_ids?: string[]; chunks?: Chunk[]; conflicts?: DocConflict[]; comparison?: "waiting" | "failed" | "done" | null; open_conflicts?: number; checking?: { index: number; line: number; value: string; changed?: boolean }[]; error?: { code: string; message: string } | null };
 
 export const DOC_TYPE_LABEL: Record<string, string> = { notice: "가정통신문", menu: "식단표", schedule: "일정", policy: "운영 규정", consult_timetable: "상담 시간표", law: "법령", public_data: "공공 자료" };
 
@@ -28,12 +38,12 @@ export const useDocuments = (refresh = false) => useQuery({
   queryFn: () => api<{ items: Doc[] }>("/api/v1/documents?size=100&sort=-created_at").then((r) => r.items),
   refetchInterval: refresh ? 30_000 : false,
 });
-export const useDocument = (id?: string) => useQuery({ queryKey: ["document", id], queryFn: () => api<{ document: Doc }>(`/api/v1/documents/${id}`).then((r) => r.document), enabled: !!id, refetchInterval: q => q.state.data?.menu_review?.state === "reading" || q.state.data?.comparison === "waiting" ? 2000 : false });
+export const useDocument = (id?: string) => useQuery({ queryKey: ["document", id], queryFn: () => api<{ document: Doc }>(`/api/v1/documents/${id}`).then((r) => r.document), enabled: !!id, refetchInterval: q => { const r = q.state.data?.menu_review; return r?.state === "reading" || q.state.data?.comparison === "waiting" ? 2000 : r?.questions === null ? 5000 : false; } });
 
 export const VISIBILITY_LABEL: Record<string, string> = { all: "모두", parents: "보호자만", staff: "교직원만" };
-/** 서버가 읽을 수 있는 파일 (apps/api/app/core/document_text.py): .md·.markdown·.txt(UTF-8)·.pdf·.docx·.hwpx, 2MiB 이하. .hwp는 서버가 hwpx·PDF로 저장해 달라고 돌려보낸다 */
-export const DOC_FILE_TYPES = ".md,.markdown,.txt,.pdf,.docx,.hwpx";
-export const DOC_FILE_RE = /\.(md|markdown|txt|pdf|docx|hwpx)$/i;
+/** 서버가 읽을 수 있는 파일 (apps/api/app/core/document_text.py): .md·.markdown·.txt(UTF-8)·.pdf·.docx·.hwpx·.hwp(한글 5.0 뒤), 2MiB 이하. 한글 97 같은 옛 .hwp·암호 파일은 서버가 까닭을 적어 돌려보낸다 */
+export const DOC_FILE_TYPES = ".md,.markdown,.txt,.pdf,.docx,.hwpx,.hwp";
+export const DOC_FILE_RE = /\.(md|markdown|txt|pdf|docx|hwpx|hwp)$/i;
 export const MAX_DOC_BYTES = 2 * 1024 * 1024;
 
 /** 자료 올리기 (API 27). 새 자료는 202, 같은 파일이 이미 있으면 200 + 기존 자료. 적재 결과는 응답의 ingest_status(succeeded·failed) */

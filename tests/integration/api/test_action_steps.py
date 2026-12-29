@@ -146,7 +146,7 @@ def test_db_two_presses_at_the_same_time_and_a_broken_move(client, teacher, step
     real = calendar.transaction
 
     class Broken:
-        """옛 일정을 지우는 순간 끊긴 것처럼 만들어요."""
+        """새 날로 옮긴 뒤 남은 줄을 치우는 순간 끊긴 것처럼 만들어요."""
         def __init__(self, connection):
             self.connection = connection
 
@@ -154,7 +154,7 @@ def test_db_two_presses_at_the_same_time_and_a_broken_move(client, teacher, step
             return getattr(self.connection, name)
 
         def execute(self, sql, *args):
-            if str(sql).startswith("DELETE FROM org_events"):
+            if str(sql).strip().startswith("DELETE FROM org_events"):
                 raise RuntimeError("[TEST] 끊김")
             return self.connection.execute(sql, *args)
 

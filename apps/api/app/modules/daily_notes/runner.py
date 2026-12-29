@@ -18,7 +18,7 @@ from uuid import UUID, uuid4
 
 from sqlalchemy import text
 
-from agents.graphs.daily_note import closed_day_guard, common_lines
+from agents.graphs.daily_note import CLOSED_DAY_ID, closed_day_unread, common_lines
 from app.api.schemas.actions import NoteContent
 from app.api.schemas.views import OpenCheck
 from app.core import scope, users
@@ -29,14 +29,14 @@ from app.core.db import transaction
 from app.core.note_activities import activity_evidence
 from app.core.schedule import KST, next_school_day
 from app.modules.cards import commands as card_commands
-from app.modules.daily_notes import audit, menu_allergy, review
+from app.modules.daily_notes import audit, menu_allergy, review, supplies
 from app.modules.documents.ports import note_menu
 from app.modules.daily_notes.care_service import close_inputs
 from app.modules.daily_notes.events import edited_child_ids, record, run_state
 from app.modules.daily_notes.note_toolbox import NoteToolbox
 from app.modules.daily_notes.stub_writer import failed_child
 from app.modules.daily_records.records import with_record_memos
-from app.modules.orchestration.interfaces import CardDraft, Hold, HoldCode
+from app.modules.orchestration.interfaces import CardDraft
 from app.modules.orchestration.recovery import AUTO_RETRY_LIMIT
 from app.modules.requests import ports as requests_port
 
@@ -174,7 +174,7 @@ def _payload(connection, entry):
 def _validated(result, payload):
     if not isinstance(result, list):
         raise ValueError("writer 결과는 목록이어야 한다")
-    by_child = {}
+    by_child, sibling = {}, next((row for row in result if isinstance(row, dict) and row.get("day_read")), None)
     expected = {child["child_id"] for child in payload["children"]}
     for row in result:
         child_id = str(UUID(str(row["child_id"])))
@@ -212,10 +212,18 @@ def _validated(result, payload):
             if not child["memo"].strip():
                 content.items = [line for line in content.items if line.key != "child"]
             rows.append({"child_id": child["child_id"], "content": content.model_dump(mode="json", exclude_none=True),
-                         "open_checks": checks})
+                         "open_checks": checks, "day_read": row.get("day_read")})
         except (ValueError, KeyError, TypeError):
-            rows.append(failed_child(payload, child))
+            rows.append(_common_only(payload, child, sibling))
     return rows
+
+
+def _common_only(payload, child, read):
+    """아이 줄을 못 쓴 초안. 반 공통 글의 쉬는 날 확인은 이미 읽은 것(read)을 그대로 가져온다."""
+    row, read = failed_child(payload, child), read or {}
+    common = common_lines(payload)
+    return {**row, "day_read": read.get("day_read"), "open_checks": row["open_checks"] + [
+        check for check in read.get("open_checks", ()) if check["id"].startswith(CLOSED_DAY_ID) and check["item_key"] in common]}
 
 
 def batch_event(connection, input_id, action, actor_type, *, actor_id=None, **detail):
@@ -334,7 +342,7 @@ def requeue_daily_note_drafts(*, stale_only=False):
         """)).all()
 
 
-def _write(payload, run_token, *, toolbox_for):
+def _write(payload, run_token, *, toolbox_for, timeout=None):
     # 시간 초과 뒤 도착한 결과는 버린다. writer에는 DB 저장 책임이 없다.
     # 단 시간 안에 끝난 아이 것은 남긴다: 못 끝난 아이는 _validated가 아이별 실패(직접 쓰기·다시 만들기)로 채운다.
     future = Future()
@@ -361,57 +369,13 @@ def _write(payload, run_token, *, toolbox_for):
     from agents.llm import keep_trace
     Thread(target=keep_trace(invoke), name="daily-note-writer", daemon=True).start()
     try:
-        return future.result(timeout=settings.daily_note_writer_timeout)
+        return future.result(timeout=timeout or settings.daily_note_writer_timeout)
     except TimeoutError:
         finished = list(done)  # 시간 초과 순간의 사본. 이후 도착분은 쓰지 않는다
         if not finished:
             raise
         log.warning("알림장 초안 시간 초과 input_id=%s 끝난 아이 %d명만 저장", payload["input_id"], len(finished))
         return finished
-
-
-def _supplies_text(prepared, payload):
-    """준비물 원문 줄마다 AI를 한 번 불러 {원문: 다듬은 글} 표를 만든다. 트랜잭션 밖에서 부른다.
-
-    표의 값이 None이면 통신문에 챙길 것이 없어 줄을 만들지 않는다. 표에 없는 원문은 그대로 저장한다.
-    다듬지 못한 통신문 줄은 따로 돌려줘 선생님 확인을 붙인다. 선생님 줄은 원문 그대로가 곧 안전한 값이다.
-    """
-    from agents import supplies
-    from agents.ask import About
-
-    names = payload.get("mask_names") or ()
-    room = payload["classroom"].get("name")
-    about = About(names, () if room in names else (room,))
-    table, unpolished = {}, set()
-    for line in prepared:
-        kind, value = line["source"]["type"], line["value"]
-        if value in table or value in unpolished:
-            continue
-        try:
-            table[value] = supplies.polish(kind, value, about)
-        except Exception as error:  # noqa: BLE001 - 모델·답 모양·숫자 검사 실패는 모두 원문으로 돌린다
-            log.warning("준비물 다듬기 실패 kind=%s error_type=%s", kind, type(error).__name__)
-            if kind == "document":
-                unpolished.add(value)
-    return table, unpolished
-
-
-def _polished(prepared, polished):
-    """저장 직전 줄에 다듬은 글을 넣는다. 원문이 그사이 바뀌어 표에 없으면 원문 그대로 둔다."""
-    table, unpolished = polished
-    lines, checks = [], []
-    for line in prepared:
-        value = line["value"]
-        if value in table:
-            if table[value] is None:
-                continue
-            line = dict(line, value=table[value])
-        elif value in unpolished:
-            checks.append(dict(id=str(uuid4()), item_key="supplies", kind="check_failed",
-                               problem="준비물을 다듬지 못해 통신문 원문을 그대로 넣었어요.",
-                               action="보호자가 챙길 것만 남았는지 직접 읽고 확인해 주세요.", sentence=value, request_id=None))
-        lines.append(line)
-    return lines, checks
 
 
 @draft_run("daily_note", "daily_note_input")
@@ -435,7 +399,7 @@ def run_daily_note_drafts(input_id):
     trigger, queue_wait_ms = metadata.get("draft_trigger", "initial"), metadata["queue_wait_ms"]
     try:
         with transaction() as connection:
-            target = hold = inputs = prepared = None
+            target = inputs = material = None
             version = metadata.get("input_version", 1)
             if is_a:
                 event, _ = review.enqueue(connection, entry, version)
@@ -444,16 +408,25 @@ def run_daily_note_drafts(input_id):
             payload = audit.Batch(_payload(connection, entry), entry["org_id"])
             if is_a:
                 inputs = close_inputs(payload)
-                if any(inputs):
-                    prepared, hold = review.supplies_lines(connection, target, entry["note_date"], entry["supplies"])
-                    payload["supplies"] = "\n\n".join(line["value"] for line in prepared)
+            if any(inputs) if is_a else entry["supplies"].strip():
+                room = target or review.user_scope(connection, users.get_user(entry["author_id"], connection), entry["classroom_id"])
+                material = supplies.material(connection, room, entry["note_date"], entry["supplies"])
             confirmed = set(connection.scalars(text("""
                 SELECT child_id::text FROM daily_notes WHERE input_id=:id AND status IN ('ready','sent')
             """), {"id": input_id}))
             protected = confirmed | edited_child_ids(connection, input_id)
             payload["children"] = [c for c in payload["children"] if c["child_id"] not in protected]
             allergy_input = menu_allergy.snapshot(connection, entry, [c["child_id"] for c in payload["children"]])
-        allergy_answers = menu_allergy.compare(allergy_input)
+        from agents.llm import keep_trace
+
+        # 준비물은 반에서 한 번 정하고, 정한 글로 초안을 쓰고 검사한다. 식단 확인과 나란히 부른다.
+        live = settings.daily_note_writer == "graph"
+        with ThreadPoolExecutor(1, thread_name_prefix="daily-note-supplies") as pool:
+            pending = pool.submit(keep_trace(supplies.decide), material, payload, live=live and bool(payload["children"]))
+            allergy_answers = menu_allergy.compare(allergy_input)
+            decided = pending.result()
+        if material:
+            payload["supplies"] = "\n\n".join(line["value"] for line in decided["lines"])
 
         def toolbox_for(child):
             if not child["memo"].strip():
@@ -462,16 +435,12 @@ def run_daily_note_drafts(input_id):
                                activity_items=entry["activity_items"],
                                target=replace(target, child_id=UUID(child["child_id"])) if target else None)
 
-        rows, polished = [], ({}, set())
+        rows = []
         if payload["children"] and (not is_a or any(inputs)):
-            from agents.llm import keep_trace
-
-            # 준비물은 반 공통 줄이라 아이마다가 아니라 원문 줄마다 한 번, 알림장 쓰기와 나란히 부른다.
-            with ThreadPoolExecutor(1, thread_name_prefix="daily-note-supplies") as pool:
-                pending = (pool.submit(keep_trace(_supplies_text), prepared, payload)
-                           if prepared and settings.daily_note_writer == "graph" else None)
-                rows = _validated(_write(payload, entry["run_token"], toolbox_for=toolbox_for), payload)
-                polished = pending.result() if pending else polished
+            # 준비물을 읽는 데 쓴 시간만큼 초안을 덜 기다린다. 멈춘 실행으로 보고 다시 돌리는 시각은 그대로다.
+            limit = settings.daily_note_writer_timeout
+            left = max(limit / 2, limit - (monotonic() - started))
+            rows = _validated(_write(payload, entry["run_token"], toolbox_for=toolbox_for, timeout=left), payload)
         with transaction() as connection:
             current = connection.execute(text("SELECT xmin::text FROM daily_note_inputs WHERE id=:id FOR UPDATE"),
                                          {"id": input_id}).scalar_one_or_none()
@@ -487,19 +456,17 @@ def run_daily_note_drafts(input_id):
             counts = {"saved": 0, "needs_check": 0, "draft_failed": 0}
             if is_a and any(inputs):
                 inputs = close_inputs(latest)
-                if not hold and any(inputs):
-                    fresh, hold = review.supplies_lines(connection, target, entry["note_date"], entry["supplies"], lock=True)
-                    if prepared and not fresh and not hold:
-                        hold = Hold(HoldCode.ANSWER_GAP, "준비물 원문을 다시 확인해 주세요.")
-                    prepared = fresh
+            if material:
+                decided = supplies.settle(decided, material, supplies.material(
+                    connection, room, entry["note_date"], entry["supplies"], lock=True))
 
             def apply():
                 current_allergy = menu_allergy.snapshot(connection, entry, [r["child_id"] for r in rows])
                 allergy = menu_allergy.checks(allergy_input, allergy_answers, current_allergy)
-                _save_rows(connection, entry, payload, latest, rows, counts, metadata, trigger, hold, allergy, prepared, polished)
+                _save_rows(connection, entry, payload, latest, rows, counts, metadata, trigger, decided, allergy)
 
             if is_a:
-                reason = review.NoteReview(connection, entry, apply, hold).finish(version, inputs)
+                reason = review.NoteReview(connection, entry, apply, decided["hold"]).finish(version, inputs)
                 if reason:
                     connection.execute(text("UPDATE daily_note_inputs SET draft_status='failed' WHERE id=:id"), {"id": input_id})
                     batch_event(connection, input_id, "held", "agent", failure_reason=reason)
@@ -560,12 +527,17 @@ def _put_meal(items, meal):
         items.insert(at, meal)
 
 
-def _save_rows(connection, entry, payload, latest, rows, counts, metadata, trigger, hold, allergy_checks,
-               prepared=None, polished=None):
+def _put_supplies(items, lines):
+    """준비물 줄을 반에서 정한 줄로 바꾼다. 식사 줄 앞에 둔다."""
+    items[:] = [line for line in items if line["key"] != "supplies"]
+    at = next((i for i, line in enumerate(items) if line["key"] == "meal"), len(items))
+    items[at:at] = lines
+
+
+def _save_rows(connection, entry, payload, latest, rows, counts, metadata, trigger, decided, allergy_checks):
     input_id = entry["id"]
-    if not entry.get("target") and entry["supplies"].strip():
-        prepared, hold = review.supplies_lines(connection, review.user_scope(
-            connection, users.get_user(entry["author_id"], connection), entry["classroom_id"]), entry["note_date"], entry["supplies"])
+    # 작성기가 준비물 문구를 바꾸거나 더해도 반에서 한 번 정한 줄만 쓴다. 옛 방식의 빈 준비물만 작성기 줄을 그대로 둔다.
+    settled = bool(entry.get("target") or entry["supplies"].strip())
     edited = edited_child_ids(connection, input_id)
     current_children = {c["child_id"]: c for c in latest["children"]}
     input_children = {c["child_id"]: c for c in payload["children"]}
@@ -580,39 +552,25 @@ def _save_rows(connection, entry, payload, latest, rows, counts, metadata, trigg
         known = {r["request_id"]: r for r in child["requests"]}
         if entry.get("target") and current and child["memo"] != current["memo"]:
             # 지운 관찰이 원본이나 확인 문구에도 남지 않도록 이 아이만 공통 초안으로 돌린다.
-            row = failed_child(payload, current)
+            row = _common_only(payload, current, row)
             known = {}
         # c1 같은 writer 내부 ID는 저장 전에 바꾼다. 아이별 실패 확인에도 같은 규칙을 쓴다.
-        checks = [{**check, "id": str(uuid4()), "request_id": check.get("request_id")}
-                  for check in row["open_checks"]]
+        # 준비물 확인은 반에서 정한 것으로 바꾸고, 보낼 줄에 있는 문장의 쉬는 날 확인만 이어받는다.
+        checks = [{**check, "id": str(uuid4()), "request_id": check.get("request_id")} for check in row["open_checks"]
+                  if not settled or check["item_key"] != "supplies" or check["id"].startswith(CLOSED_DAY_ID)
+                  and any(check["sentence"] in line["value"] for line in decided["lines"])]
         # 모델이 읽은 뒤 접수·수정·취소된 요청도 최신 줄과 확인으로 맞춘다. AI 원본은 보존한다.
         original = json.dumps(row["content"], default=str)
         for request in current["requests"] if current else ():
             if request != known.get(request["request_id"]):
                 row["content"], checks = sync_request_note(row["content"], checks, request)
-        if entry.get("target") or entry["supplies"].strip():
-            if not prepared and not hold and entry["supplies"].strip() not in review.NO_SUPPLIES:
-                prepared, hold = review.supplies_lines(connection, entry.get("target") or review.user_scope(
-                    connection, users.get_user(entry["author_id"], connection), entry["classroom_id"]), entry["note_date"], entry["supplies"])
-                if not prepared and not hold:
-                    hold = Hold(HoldCode.ANSWER_GAP, "준비물 원문을 다시 확인해 주세요.")
-            # 작성기가 준비물 문구를 바꾸거나 추가해도 문서와 대조한 반 공통 줄만 허용한다.
-            items = row["content"]["items"]
-            items[:] = [line for line in items if line["key"] != "supplies"]
-            checks = [c for c in checks if c["item_key"] != "supplies"]
-            if prepared and not hold:
-                lines, failed = _polished(prepared, polished or ({}, set()))
-                position = next((i for i, line in enumerate(items) if line["key"] == "meal"), len(items))
-                items[position:position] = lines
-                checks += failed
-                if lines != prepared:
-                    # 다듬은 줄도 AI가 쓴 글이라 원본에 같이 남긴다. 선생님이 손대지 않으면 수정량이 0이다.
-                    kept = json.loads(original)
-                    kept["items"] = [line for line in kept.get("items", []) if line["key"] != "supplies"] + lines
-                    original = json.dumps(kept, default=str)
-            if hold:
-                checks.append(dict(id=str(uuid4()), item_key="supplies", kind="date_check",
-                                   problem=hold.reason, sentence=entry["supplies"], request_id=None))
+        if settled:
+            # 정한 줄도 AI가 쓴 글이라 원본에 같이 남긴다. 선생님이 손대지 않으면 수정량이 0이다.
+            kept = json.loads(original)
+            for lines in (row["content"]["items"], kept.setdefault("items", [])):
+                _put_supplies(lines, decided["lines"])
+            original = json.dumps(kept, default=str)
+            checks += [dict(check, id=str(uuid4())) for check in decided["checks"]]
         # 작성 도중 식단을 바꾼 경우에도 저장 직전 장부에서 고른 식사만 내보낸다.
         meal, items = common_lines(latest).get("meal"), row["content"]["items"]
         if [line for line in items if line["key"] == "meal"] != ([meal] if meal else []):
@@ -622,7 +580,9 @@ def _save_rows(connection, entry, payload, latest, rows, counts, metadata, trigg
                 _put_meal(lines, meal)
             original = json.dumps(kept, default=str)
         checks += [allergy_checks[row["child_id"]]] if row["child_id"] in allergy_checks else []
-        closed_day_guard(latest, {"content": row["content"], "open_checks": checks})
+        # 읽은 뒤에 바뀐 글과 대역이 쓴 글은 여기서 다시 묻지 않고 선생님 확인으로 남긴다. 대역은 휴원·방학이 낀 날만 본다.
+        closed_day_unread(latest, {"content": row["content"], "open_checks": checks}, row.get("day_read"),
+                          weekends=settings.daily_note_writer == "graph")
         if entry.get("target"):
             data = dict(content=row["content"], open_checks=checks, original=original)
             draft = CardDraft("daily_note", "daily_note", data, UUID(row["child_id"]))

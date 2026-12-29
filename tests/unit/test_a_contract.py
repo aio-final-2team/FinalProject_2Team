@@ -23,13 +23,17 @@ from app.modules.orchestration.scope import build_scope
 
 
 def test_routes_match_design_a():
-    assert len(ROUTES) == 13 and ROUTES == Design.routes
+    # 자료를 읽는 일은 감독이 고르지 않고 코드가 바로 맡겨서, 비교용 설계에는 없어요.
+    assert ROUTES == Design.routes | {"menu_read": "schedule", "event_read": "schedule", "doc_compare": "schedule"}
     assert set(get_args(WorkType)) == ROUTES.keys() == WRITE_KINDS.keys()
     assert set(get_args(Role)) == set(ROUTES.values()) == ROLE_TOOLS.keys()
 
 
 def test_role_tools_deny_other_owners_and_human_actions():
-    assert ROLE_TOOLS == {name: role.tools for name, role in Design.roles.items()}
+    # 비교판의 도구에 실제 보호자 문의의 확인 사진 조회만 추가해요.
+    assert {role: tuple(t for t in tools if t != "photo_activities") for role, tools in ROLE_TOOLS.items()} == {
+        name: role.tools for name, role in Design.roles.items()}
+    assert [role for role, tools in ROLE_TOOLS.items() if "photo_activities" in tools] == ["reply"]
     for job, role in ROUTES.items():
         for name in FORBIDDEN_TOOLS[role] | {"send", "publish", "book", "confirm"}:
             with pytest.raises(PermissionError):
@@ -40,8 +44,13 @@ def test_role_tools_deny_other_owners_and_human_actions():
         check_tool("reply", "inquiry", "write_card", {"kind": "needs_info", "payload": {"text": "[TEST]"}})
     with pytest.raises(PermissionError):
         check_tool("note", "pickup", "draft_daily_notes", {})
+    for kind in ("menu", "schedule", "notice", "policy"):
+        check_tool("reply", "complaint", "documents", {"doc_type": kind, "query": "[TEST]"})
+    for tool in ("child_records", "daily_notes", "photo_activities", "care", "forecast", "schedule_read"):
+        with pytest.raises(PermissionError):
+            check_tool("reply", "complaint", tool, {})
     with pytest.raises(PermissionError):
-        check_tool("reply", "complaint", "documents", {"doc_type": "menu", "query": "[TEST]"})
+        check_tool("reply", "complaint", "documents", {"doc_type": "consult_timetable", "query": "[TEST]"})
 
 
 def test_card_kind_and_target_are_bound_to_work():

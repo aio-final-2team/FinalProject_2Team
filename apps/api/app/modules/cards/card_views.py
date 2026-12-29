@@ -324,6 +324,7 @@ def detail(user, card_id):
         if instruction and card["kind"] == "reply_draft":
             # 지시에 아이 건강·가정 이야기가 들어갈 수 있어 AI에는 보내지 않고, 답을 고칠 선생님에게만 보여요.
             evidence.append(dict(document_title="원장님 지시", location="원장님 지시", quote=instruction["text"], is_current=True,
+                                 source_kind="director_instruction",
                                  effective_from=instruction["at"].astimezone(KST).date()))
         rule = (
             connection.execute(
@@ -405,9 +406,9 @@ def overview(user):
             k: int(row[k]) if row else 0
             for k in ("unassigned", "waiting", "delayed", "done_today", "completed_unconfirmed")
         }
-        from app.modules.documents import compare_review, menu_book
+        from app.modules.documents import compare_review, event_review, menu_book
         result["menu_tasks"] = menu_book.overview(connection, user.org_id)
-        result["document_tasks"] = compare_review.overview(connection, user.org_id)
+        result["document_tasks"] = event_review.tasks(connection, user.org_id) + compare_review.overview(connection, user.org_id)
         result["reassignments"] = [
             {"card_id": ev["card_id"], **ev["detail"], "at": ev["created_at"]}
             for ev in connection.execute(

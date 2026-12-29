@@ -1,4 +1,5 @@
 import { DocConflicts } from "@/components/DocConflicts";
+import { EventReview } from "@/components/EventReview";
 import { MenuReview } from "@/components/MenuReview";
 import { useState } from "react";
 import { ApiError } from "@/api/client";
@@ -11,7 +12,7 @@ import { MAX_DOC_TITLE, titleFromFile } from "@/domain/docTitle";
 const TYPES = ["notice", "menu", "schedule", "policy"] as const;
 
 /**
- * 자료 올리기 (API 27). 통신문·식단표·일정·운영 규정을 PDF·워드·한글(hwpx)·글 파일로 올린다. 올리면 서버가 조각으로 나눠 읽고,
+ * 자료 올리기 (API 27). 통신문·식단표·일정·운영 규정을 PDF·워드·한글(hwpx·hwp)·글 파일로 올린다. 올리면 서버가 조각으로 나눠 읽고,
  * 읽지 못하면 실패로 알려 준다. 담임은 우리 반 자료로, 원장은 원 전체 자료로 올라간다.
  */
 export function UploadSheet({ open, onClose, classroomId }: { open: boolean; onClose: () => void; classroomId?: string }) {
@@ -28,8 +29,7 @@ export function UploadSheet({ open, onClose, classroomId }: { open: boolean; onC
   const pick = (f: File | undefined) => {
     if (!f) return;
     if (f.size > MAX_DOC_BYTES) return setErr("파일은 2MB까지 올릴 수 있어요");
-    if (/\.hwp$/i.test(f.name)) return setErr("한글에서 hwpx나 PDF로 저장해 올려 주세요");
-    if (!DOC_FILE_RE.test(f.name)) return setErr("PDF·워드(docx)·한글(hwpx)·글(md, txt) 파일만 올릴 수 있어요");
+    if (!DOC_FILE_RE.test(f.name)) return setErr("PDF·워드(docx)·한글(hwpx, hwp)·글(md, txt) 파일만 올릴 수 있어요");
     setErr(""); setFile(f); setTitle(titleFromFile(f.name));
   };
   const close = () => { setFile(null); setErr(""); setUploaded(undefined); onClose(); };
@@ -41,7 +41,7 @@ export function UploadSheet({ open, onClose, classroomId }: { open: boolean; onC
         onSuccess: (d) => {
           if (d.ingest_status === "failed") toast({ kind: "error", title: "자료를 읽지 못했어요", sub: d.error?.message || "파일이 열리는지 확인해 주세요" });
           else toast({ kind: "ok", title: "자료를 올렸어요", sub: `${DOC_TYPE_LABEL[d.doc_type] ?? "자료"}로 올렸어요` });
-          if (d.menu_review || d.comparison) setUploaded(d.id);
+          if (d.menu_review || d.event_review || d.comparison) setUploaded(d.id);
           else if (d.ingest_status !== "failed") close();
         },
         onError: (e) => toast({ kind: "error", title: e instanceof ApiError && (e.status === 413 || e.status === 422) ? "자료를 올리지 못했어요" : "올리지 못했어요", sub: e instanceof ApiError && (e.status === 413 || e.status === 422) ? "파일 크기와 날짜를 확인해 주세요" : "연결을 확인하고 다시 눌러 주세요" }),
@@ -50,7 +50,7 @@ export function UploadSheet({ open, onClose, classroomId }: { open: boolean; onC
 
   if (uploaded) return (
     <Sheet open={open} onClose={close} title="자료 올리기">
-      <DocConflicts id={uploaded} /><MenuReview id={uploaded} /><button type="button" className="w-full p-3" onClick={close}>완료</button>
+      <DocConflicts id={uploaded} /><EventReview id={uploaded} /><MenuReview id={uploaded} /><button type="button" className="w-full p-3" onClick={close}>완료</button>
     </Sheet>
   );
 

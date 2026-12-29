@@ -16,8 +16,7 @@ class Design:
     routes = {
         "photo": "photo", "daily_note": "note", "medication": "note", "pickup": "note",
         "consultation": "schedule", "consult_prep": "schedule", "consult_summary": "schedule",
-        "event_check": "schedule", "menu_read": "schedule", "doc_compare": "schedule",
-        "inquiry": "reply", "complaint": "reply", "correction": "reply",
+        "event_check": "schedule", "inquiry": "reply", "complaint": "reply", "correction": "reply",
     }
     roles = {
         "photo": Role("photo_results를 한 번 호출한다. 사진별 공개 동의·품질 점검 결과와 불확실한 얼굴의 교사 확인 요청은 "

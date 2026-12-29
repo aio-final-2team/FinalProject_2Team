@@ -13,7 +13,7 @@ from app.api.schemas.auth import ChildList
 from app.api.schemas.views import (NotificationList, NotificationResponse, DraftResponse, NoteList, NoteResponse,
                                   SendResponse, DocumentResponse, DocumentDetailResponse, DocumentList,
                                   MemoryKind, MemoryList, RegenerateResponse, MemoryConfirmation, SavedAnswerResponse,
-                                  MealDays, MenuConfirmation, MenuReviewResponse)
+                                  MealDays, MenuAnswers, MenuConfirmation, MenuReviewResponse)
 from app.api.schemas.base import NulFreeString
 from app.api.schemas.common import errors
 from app.core.auth import CurrentUser, current_user as note_user, require_roles as note_roles
@@ -164,8 +164,9 @@ def send_notes(body: NoteBatchIn, user: CurrentUser = Depends(note_roles("teache
 
 
 def _document(user, row, **options):
-    """자료 응답 하나. 식단을 어디까지 확인했는지와 다른 자료와 다르게 적힌 곳도 같이 보내요."""
+    """자료 응답 하나. 식단·일정을 어디까지 확인했는지와 다른 자료와 다르게 적힌 곳도 같이 보내요."""
     document = {**backend.documents.view(row, **options), "menu_review": backend.documents.menu_review(user, row),
+                "event_review": backend.documents.event_review(user, row),
                 **backend.documents.comparison(user, row)}
     return {**document, "open_conflicts": sum(c.get("choice", "old") is None for c in document["conflicts"])}
 
@@ -193,7 +194,7 @@ def upload_document(response: Response, background_tasks: BackgroundTasks, file:
     document = _document(user, doc)
     if created:
         from app.core.jobs import dispatch
-        for find in (backend.documents.menu_job, backend.documents.compare_job):
+        for find in (backend.documents.menu_job, backend.documents.event_job, backend.documents.compare_job):
             if job := find(user.org_id, document["id"]):
                 dispatch("agent_dispatch", job, background_tasks)
     if document["ingest_status"] == "failed":
@@ -260,6 +261,17 @@ def meals(date_from: Date = Query(alias="from"), date_to: Date = Query(alias="to
 
 @router.put("/documents/{document_id}/menu", response_model=MenuReviewResponse,
             responses=errors(401, 403, 404, 409, 422), summary="식단 원문 대조와 확인")
-def confirm_menu(document_id: UUID, body: MenuConfirmation,
+def confirm_menu(document_id: UUID, body: MenuConfirmation, background_tasks: BackgroundTasks,
                  user: CurrentUser = Depends(require_roles("teacher", "director"))):
-    return {"menu_review": backend.documents.confirm_menu(user, document_id, body)}
+    review = backend.documents.confirm_menu(user, document_id, body)
+    if review["questions"] is None:  # 고친 음식 이름을 새로 읽어야 하면 다음 점검을 기다리지 않고 바로 준비해요
+        from app.core.jobs import isolated_step
+        background_tasks.add_task(isolated_step, "menu_questions", lambda: backend.documents.prepare_questions(user.org_id))
+    return {"menu_review": review}
+
+
+@router.put("/documents/{document_id}/menu/allergies", response_model=MenuReviewResponse,
+            responses=errors(401, 403, 404, 409, 422), summary="식단 번호로 가릴 수 없는 알레르기 물음에 답하기")
+def answer_menu(document_id: UUID, body: MenuAnswers,
+                user: CurrentUser = Depends(require_roles("teacher", "director"))):
+    return {"menu_review": backend.documents.answer_menu(user, document_id, body)}
