@@ -2,7 +2,7 @@
    12/22 성주: 홈은 아이에 대해 확인할 것 위주. 원 일정·원 소식은 전체로.
    위에서부터: 통학버스(운행 중일 때만 카드) → 지금 한 가지(상담 직전) → 확인할 일(요청 할 일 + 오늘 투약·귀가) → 오늘(알림장·사진) */
 import { useState } from "react";
-import { useQueries } from "@tanstack/react-query";
+import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { api } from "@/api/client";
 import { useNotifications } from "@/api/notifications";
@@ -139,26 +139,42 @@ function weeks(notes: DailyNote[]) {
   return out;
 }
 
-/** 지난 알림장: 최근 14일 받은 알림장을 날짜별 한 줄로. 항상 접어 두고 시작(12/22 성주) */
+/** 지난 알림장: 최근 2주부터, 이전 기록이 있는 날로 건너뛰어 한 달씩 이어 읽는다. */
 const PAST_DAYS = 14;
 function PastNotes({ childId }: { childId: string }) {
   const [open, setOpen] = useState(false);
-  /* 목록 API는 날짜를 꼭 받아서(date 없으면 422) 하루씩 묻는다. 접혀 있으면 묻지 않는다. 키는 useNotesOn과 같아 알림장 화면과 캐시를 나눈다 */
-  const qs = useQueries({
-    queries: Array.from({ length: PAST_DAYS }, (_, i) => kstDate(-(i + 1))).map((date) => ({
-      queryKey: ["parent-notes", date],
-      queryFn: () => api<{ items: DailyNote[] }>(`/api/v1/daily-notes?date=${date}&size=20`).then((r) => r.items.filter((n) => n.sent_at)),
-      enabled: open,
-      staleTime: 5 * 60_000,
-    })),
+  const qc = useQueryClient();
+  const qs = useInfiniteQuery({
+    queryKey: ["parent-notes", "history", childId],
+    initialPageParam: { date: kstDate(-1), days: PAST_DAYS },
+    queryFn: async ({ pageParam: { date, days } }) => {
+      const items: DailyNote[] = [];
+      let result: { items: DailyNote[]; total: number; previous_note_dates: Record<string, string> };
+      let page = 1;
+      do {
+        result = await api(`/api/v1/daily-notes?date=${date}&days=${days}&size=100&page=${page++}`);
+        items.push(...result.items);
+      } while (items.length < result.total);
+      const sent = items.filter((n) => n.sent_at);
+      /* 가족 전체를 날짜별로 채운다. 선택한 아이만 저장하면 형제의 알림장이 캐시에서 사라진다. */
+      for (let back = 0; back < days; back++) {
+        const day = new Date(`${date}T12:00:00Z`); day.setUTCDate(day.getUTCDate() - back);
+        const key = day.toISOString().slice(0, 10);
+        qc.setQueryData(["parent-notes", key], sent.filter((n) => n.note_date === key));
+      }
+      return { items: sent, previous: result.previous_note_dates?.[childId] };
+    },
+    getNextPageParam: (last) => last.previous ? { date: last.previous, days: 31 } : undefined,
+    enabled: open,
+    staleTime: 5 * 60_000,
   });
-  const notes = qs.map((q) => q.data?.find((n) => n.child_id === childId)).filter((n): n is DailyNote => !!n);
-  const loading = open && qs.some((q) => q.isPending);
-  const failed = open && qs.some((q) => q.isError);
+  const notes = (qs.data?.pages.flatMap((p) => p.items) ?? []).filter((n) => n.child_id === childId)
+    .sort((a, b) => b.note_date.localeCompare(a.note_date));
+  const loading = open && qs.isPending;
   return (
     <section className="grp" aria-label="지난 알림장">
       <button type="button" className="fold" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-        <span>지난 알림장</span><span className="fold-r">{open && !loading ? <small>최근 2주 {notes.length}개</small> : null}<span className={open ? "chev up" : "chev"}>{Ic.chev}</span></span>
+        <span>지난 알림장</span><span className="fold-r">{open && !loading ? <small>{(qs.data?.pages.length ?? 0) > 1 ? "불러온 알림장" : "최근 2주"} {notes.length}개</small> : null}<span className={open ? "chev up" : "chev"}>{Ic.chev}</span></span>
       </button>
       {open && (loading && !notes.length ? <div className="skel" style={{ height: 120 }} /> : notes.length ? (
         /* 12/23 성주 A안: 주별로 묶고, 줄은 날짜(숫자·요일) + 한 줄 내용으로 높이를 맞춘다. 달은 주 제목에서 한 번만 */
@@ -176,9 +192,15 @@ function PastNotes({ childId }: { childId: string }) {
             </div>
           </div>
         ))
-      ) : (
-        <p className="small" style={{ textAlign: "center", margin: 0 }}>{failed ? "지난 알림장을 다 불러오지 못했어요. 잠시 뒤 다시 펼쳐 주세요." : `최근 ${PAST_DAYS}일 동안 받은 알림장이 없어요.`}</p>
-      ))}
+      ) : !qs.isError ? (
+        <p className="small" style={{ textAlign: "center", margin: 0 }}>최근 {PAST_DAYS}일 동안 받은 알림장이 없어요.</p>
+      ) : null)}
+      {open && !loading && (qs.isError ? <>
+        <p className="small">지난 알림장을 다 불러오지 못했어요.</p>
+        <button type="button" className="btn ghost" disabled={qs.isFetching} onClick={() => qs.isFetchNextPageError ? qs.fetchNextPage() : qs.refetch()}>다시 불러오기</button>
+      </> : qs.hasNextPage ? (
+        <button type="button" className="btn ghost" disabled={qs.isFetching} onClick={() => qs.fetchNextPage()}>{qs.isFetching ? "불러오는 중…" : "더 보기"}</button>
+      ) : <p className="small" style={{ textAlign: "center", margin: 0 }}>더 지난 알림장은 없어요</p>)}
     </section>
   );
 }

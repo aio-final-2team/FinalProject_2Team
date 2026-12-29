@@ -3,7 +3,7 @@
 import json
 from contextlib import nullcontext
 from dataclasses import replace
-from datetime import datetime
+from datetime import date, datetime
 from uuid import UUID, uuid4
 
 from sqlalchemy import text
@@ -418,10 +418,11 @@ def regenerate(user, input_id, background_tasks):
     return {**draft_view(entry), "kept_edited": kept_edited}
 
 
-def list_notes(user, note_date, classroom_id, page, size, sort):
+def list_notes(user, note_date, classroom_id, page, size, sort, *, days=1):
     if user.role == "teacher" and classroom_id is None:
         raise ApiError(422, "VALIDATION_FAILED", fields=[{"field": "classroom_id", "problem": "담임은 반을 골라 주세요"}])
-    conditions = "n.org_id=:org AND n.note_date=:date"
+    start = date.fromordinal(max(1, note_date.toordinal() - days + 1))
+    conditions = "n.org_id=:org"
     if classroom_id is not None:
         conditions += " AND i.classroom_id=:class"
     if user.role == "parent":
@@ -432,16 +433,20 @@ def list_notes(user, note_date, classroom_id, page, size, sort):
                 ON (i.id, i.org_id, i.note_date)=(n.input_id, n.org_id, n.note_date)
                 JOIN children c ON (c.id, c.org_id)=(n.child_id, n.org_id) WHERE """ + conditions
     direction = "DESC" if sort.startswith("-") else "ASC"
-    values = {"org": user.org_id, "date": note_date, "class": classroom_id, "user": user.id,
+    values = {"org": user.org_id, "date": note_date, "start": start, "class": classroom_id, "user": user.id,
               "limit": size, "offset": (page-1)*size}
     with transaction() as connection:
         if classroom_id is not None and user.role != "parent":
             scope.classroom_in_scope(user, classroom_id, connection=connection)
+        history = {"previous_note_dates": dict(connection.execute(text(
+            "SELECT n.child_id, max(n.note_date)" + query + " AND n.note_date<:start GROUP BY n.child_id"
+        ), values).tuples().all())} if days > 1 else {}
+        query += " AND n.note_date BETWEEN :start AND :date"
         gaps = missing_fields.for_class(connection, user, classroom_id, note_date)
         total = connection.scalar(text("SELECT count(*)" + query), values)
         pending = None if user.role == "parent" else pending_medications(connection, user.org_id, note_date, classroom_id, user=user)
         if values["offset"] >= total:
-            return {"items": [], "total": total, "page": page, "size": size, "pending_medication_count": pending, **gaps}
+            return {"items": [], "total": total, "page": page, "size": size, "pending_medication_count": pending, **gaps, **history}
         items = connection.execute(text("SELECT n.*" + query +
                                    f" ORDER BY n.created_at {direction}, c.created_at {direction},"
                                    f" c.id {direction}, n.id {direction} LIMIT :limit OFFSET :offset"),
@@ -451,7 +456,7 @@ def list_notes(user, note_date, classroom_id, page, size, sort):
         return {"items": [{**view(row, connection=connection, requests=requests,
                                   photos=photos.get(row["id"], []), user=user),
                            "input_id": row["input_id"]} for row in items],
-                "total": total, "page": page, "size": size, "pending_medication_count": pending, **gaps}
+                "total": total, "page": page, "size": size, "pending_medication_count": pending, **gaps, **history}
 
 
 def pending_medications(connection, org_id, note_date, classroom_id, *, user=None):

@@ -3609,6 +3609,17 @@ paths:
           type: string
           default: -created_at
           title: Sort
+      - name: days
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 31
+          minimum: 1
+          description: date를 마지막 날로 포함하는 기간(최대 31일). 생략하면 기존 하루 조회
+          default: 1
+          title: Days
+        description: date를 마지막 날로 포함하는 기간(최대 31일). 생략하면 기존 하루 조회
       responses:
         '200':
           description: Successful Response
@@ -15026,6 +15037,17 @@ components:
             $ref: '#/components/schemas/NoteListItem'
           type: array
           title: Items
+        previous_note_dates:
+          anyOf:
+          - additionalProperties:
+              type: string
+              format: date
+            propertyNames:
+              format: uuid
+            type: object
+          - type: 'null'
+          title: Previous Note Dates
+          description: 기간 조회 때만 제공. 같은 열람 범위에서 기간 시작 전 마지막 알림장 날짜(아이별). 빈 객체면 더 없어요
         missing_fields:
           additionalProperties:
             items:
