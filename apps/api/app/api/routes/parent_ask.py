@@ -1,10 +1,13 @@
 """[제안] 학부모 '묻고 전하기': AI가 무엇을 언제 것으로 찾을지만 정하고, 내용은 화면이 기존 API로 보여 줘요."""
 
+from datetime import date as Date
+from uuid import UUID
+
 from fastapi import APIRouter, Depends
 
 from app import backend
 from app.api.schemas.common import errors
-from app.api.schemas.parent_ask import ParentAskIn, ParentAskOut
+from app.api.schemas.parent_ask import ParentAskIn, ParentAskOut, SuppliesOut
 from app.core import parent_ask
 from app.core.ai_runs import ai_run
 from app.core.auth import CurrentUser, require_roles
@@ -37,3 +40,10 @@ def parent_question(body: ParentAskIn, user: CurrentUser = Depends(require_roles
     with ai_run("request", "supervisor", org_id=user.org_id, child_id=body.child_id, target_type="parent_ask"):
         return parent_ask.plan(body.text, body.recent, body.opened_note_date, names=names,
                                previous=[(s.from_, s.to) for s in body.previous_look])
+
+
+@router.get("/children/{child_id}/supplies", response_model=SuppliesOut, responses=errors(401, 403, 404, 422, 503))
+def child_supplies(child_id: UUID, date: Date, user: CurrentUser = Depends(require_roles("parent"))):
+    from app.modules.daily_notes.parent_supplies import find
+
+    return find(user, child_id, date)

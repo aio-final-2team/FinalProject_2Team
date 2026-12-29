@@ -6695,6 +6695,66 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
       security:
       - HTTPBearer: []
+  /api/v1/children/{child_id}/supplies:
+    get:
+      tags:
+      - '[제안] 묻고 전하기'
+      summary: Child Supplies
+      operationId: child_supplies_api_v1_children__child_id__supplies_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: child_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Child Id
+      - name: date
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+          title: Date
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuppliesOut'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Service Unavailable
   /api/v1/staff/teachers:
     get:
       tags:
@@ -13432,6 +13492,12 @@ components:
           - consultation
           - bus
           title: What
+        need:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Need
         from:
           type: string
           format: date
@@ -16447,6 +16513,12 @@ components:
           - consultation
           - bus
           title: What
+        need:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Need
         from:
           anyOf:
           - type: string
@@ -18385,6 +18457,37 @@ components:
       required:
       - supplies_checked_at
       title: SuppliesCheckOut
+    SuppliesItem:
+      properties:
+        document_title:
+          type: string
+          title: Document Title
+        lines:
+          items:
+            type: string
+          type: array
+          title: Lines
+      type: object
+      required:
+      - document_title
+      - lines
+      title: SuppliesItem
+    SuppliesOut:
+      properties:
+        date:
+          type: string
+          format: date
+          title: Date
+        items:
+          items:
+            $ref: '#/components/schemas/SuppliesItem'
+          type: array
+          title: Items
+      type: object
+      required:
+      - date
+      - items
+      title: SuppliesOut
     SwitchIn:
       properties:
         user_id:

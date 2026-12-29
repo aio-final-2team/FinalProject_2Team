@@ -7,7 +7,7 @@
 
 import re
 from collections import Counter
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 from agents.ask import ask
@@ -26,12 +26,12 @@ def squeeze(text):
     return re.sub(r"\s+", "", text)
 
 
-@feature("준비물 쓰기")
-def read(material, about, *, model=None):
-    """줄마다 {value, conflict, quotes, document_id, document_title}을 돌려줘요. conflict가 None이면 AI도 모른다는 뜻이에요."""
+def numbered(material, *, original=False):
+    """두 경로가 같은 번호를 쓰고, 보호자에게는 원문 줄을 돌려줘요."""
     sources, documents = [], []  # sources[번호-1] = (문서, 원문 줄)
     for doc in material["documents"]:
-        rows = [text for line in doc["content"].splitlines() if (text := re.sub(r"\*\*|__", "", line).strip())]  # 굵은 글씨 표시는 뺀다
+        rows = ([line for line in doc["content"].splitlines() if line.strip()] if original else
+                [text for line in doc["content"].splitlines() if (text := re.sub(r"\*\*|__", "", line).strip())])  # 굵은 글씨 표시는 뺀다
         first = len(sources) + 1
         sources += [(doc, text) for text in rows]
         documents.append({"title": doc["title"], "kind": "가정통신문" if doc["source"] == "notice" else "일정표",
@@ -39,6 +39,13 @@ def read(material, about, *, model=None):
                           "lines": [{"no": no, "text": text} for no, text in enumerate(rows, first)]})
     if sum(len(text) for _, text in sources) > MAX_CHARS:
         raise ValueError("통신문이 길어 한 번에 읽지 못했어요")
+    return sources, documents
+
+
+@feature("준비물 쓰기")
+def read(material, about, *, model=None):
+    """줄마다 {value, conflict, quotes, document_id, document_title}을 돌려줘요. conflict가 None이면 AI도 모른다는 뜻이에요."""
+    sources, documents = numbered(material)
     teacher = [text for line in material["teacher"].splitlines() if (text := line.strip())]
     data = {"kind": "teacher_input" if teacher else "document", "note_day": dated(date.fromisoformat(material["day"])),
             "next_day": dated(date.fromisoformat(material["following"])),
@@ -97,3 +104,29 @@ def _documents(reply, material, sources):
         line["conflict"] = True if True in (line["conflict"], row["conflict"]) else (
             None if None in (line["conflict"], row["conflict"]) else False)
     return list(result.values())
+
+
+@feature("보호자 준비물 찾기")
+def lines_for(material, about, *, model=None):
+    """날짜와 공개 자료만 보고, 고른 원문 줄을 문서·원문 순서로 돌려줘요."""
+    sources, documents = numbered(material, original=True)
+    if not sources:
+        return []
+    day = date.fromisoformat(material["day"])
+    data = dict(day=dated(day), calendar=calendar(day - timedelta(days=1), material["closed_spans"], days=1),
+                documents=documents)
+    system = Path(__file__).with_name("prompts").joinpath("supplies_parent.md").read_text(encoding="utf-8")
+
+    def answer():
+        reply = ask("보호자 준비물 찾기", system, data, about, model=model)
+        rows = reply.get("lines") if isinstance(reply, dict) and set(reply) == {"lines"} else None
+        if not isinstance(rows, list) or any(type(no) is not int or not 1 <= no <= len(sources) for no in rows):
+            raise ModelError("준비물 줄 번호를 확인하지 못했어요", format=True)
+        selected, result = set(rows), {}
+        for no, (doc, text) in enumerate(sources, 1):
+            if no in selected:
+                result.setdefault(doc["document_id"], dict(document_id=doc["document_id"],
+                    document_title=doc["title"], lines=[]))["lines"].append(text)
+        return list(result.values())
+
+    return twice(answer)

@@ -32,6 +32,7 @@ class ParentAskIn(BaseModel):
 
 class Look(BaseModel):
     what: What
+    need: dt.date | None = Field(default=None, exclude_if=lambda value: value is None)
     from_: dt.date = Field(alias="from")
     to: dt.date
     model_config = ConfigDict(populate_by_name=True)
@@ -54,6 +55,7 @@ class Send(BaseModel):
 
 class Remaining(BaseModel):
     what: What
+    need: dt.date | None = Field(default=None, exclude_if=lambda value: value is None)
     from_: dt.date | None = Field(None, alias="from")
     to: dt.date | None = None
     reason: Literal["count", "period", "expired", "future", "invalid"]
@@ -66,3 +68,13 @@ class ParentAskOut(BaseModel):
     remaining: list[Remaining] = Field(default_factory=list)
     send: Send | None
     risk_level: Literal["normal", "urgent"]
+
+
+class SuppliesItem(BaseModel):
+    document_title: str
+    lines: list[str]
+
+
+class SuppliesOut(BaseModel):
+    date: dt.date
+    items: list[SuppliesItem]

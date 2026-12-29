@@ -1,0 +1,386 @@
+[
+  {
+    "id": "weekly",
+    "available": true,
+    "raw": [
+      {
+        "lines": [
+          1,
+          2
+        ]
+      }
+    ],
+    "result": [
+      {
+        "document_id": "0",
+        "document_title": "1월 월간 일정",
+        "lines": [
+          "1/04~1/08은 겨울 생활입니다.",
+          "준비물은 물통·원 가방입니다."
+        ]
+      }
+    ],
+    "expected": [
+      "1/04~1/08은 겨울 생활입니다.",
+      "준비물은 물통·원 가방입니다."
+    ],
+    "passed": true,
+    "version": "new",
+    "repetition": 1
+  },
+  {
+    "id": "weekly",
+    "available": true,
+    "raw": [
+      {
+        "lines": [
+          1,
+          2
+        ]
+      }
+    ],
+    "result": [
+      {
+        "document_id": "0",
+        "document_title": "1월 월간 일정",
+        "lines": [
+          "1/04~1/08은 겨울 생활입니다.",
+          "준비물은 물통·원 가방입니다."
+        ]
+      }
+    ],
+    "expected": [
+      "1/04~1/08은 겨울 생활입니다.",
+      "준비물은 물통·원 가방입니다."
+    ],
+    "passed": true,
+    "version": "new",
+    "repetition": 2
+  },
+  {
+    "id": "weekly",
+    "available": true,
+    "raw": [
+      {
+        "lines": [
+          1,
+          2
+        ]
+      }
+    ],
+    "result": [
+      {
+        "document_id": "0",
+        "document_title": "1월 월간 일정",
+        "lines": [
+          "1/04~1/08은 겨울 생활입니다.",
+          "준비물은 물통·원 가방입니다."
+        ]
+      }
+    ],
+    "expected": [
+      "1/04~1/08은 겨울 생활입니다.",
+      "준비물은 물통·원 가방입니다."
+    ],
+    "passed": true,
+    "version": "new",
+    "repetition": 3
+  },
+  {
+    "id": "school_provides",
+    "available": true,
+    "raw": [
+      {
+        "lines": [
+          1,
+          2
+        ]
+      }
+    ],
+    "result": [
+      {
+        "document_id": "0",
+        "document_title": "새해 놀이 안내",
+        "lines": [
+          "1월 7일 눈 놀이",
+          "장갑은 원에서 준비하니 가져오지 않아도 됩니다."
+        ]
+      }
+    ],
+    "expected": [
+      "1월 7일 눈 놀이",
+      "장갑은 원에서 준비하니 가져오지 않아도 됩니다."
+    ],
+    "passed": true,
+    "version": "new",
+    "repetition": 1
+  },
+  {
+    "id": "school_provides",
+    "available": true,
+    "raw": [
+      {
+        "lines": [
+          1,
+          2
+        ]
+      }
+    ],
+    "result": [
+      {
+        "document_id": "0",
+        "document_title": "새해 놀이 안내",
+        "lines": [
+          "1월 7일 눈 놀이",
+          "장갑은 원에서 준비하니 가져오지 않아도 됩니다."
+        ]
+      }
+    ],
+    "expected": [
+      "1월 7일 눈 놀이",
+      "장갑은 원에서 준비하니 가져오지 않아도 됩니다."
+    ],
+    "passed": true,
+    "version": "new",
+    "repetition": 2
+  },
+  {
+    "id": "school_provides",
+    "available": true,
+    "raw": [
+      {
+        "lines": [
+          1,
+          2
+        ]
+      }
+    ],
+    "result": [
+      {
+        "document_id": "0",
+        "document_title": "새해 놀이 안내",
+        "lines": [
+          "1월 7일 눈 놀이",
+          "장갑은 원에서 준비하니 가져오지 않아도 됩니다."
+        ]
+      }
+    ],
+    "expected": [
+      "1월 7일 눈 놀이",
+      "장갑은 원에서 준비하니 가져오지 않아도 됩니다."
+    ],
+    "passed": true,
+    "version": "new",
+    "repetition": 3
+  },
+  {
+    "id": "other_day",
+    "available": true,
+    "raw": [
+      {
+        "lines": []
+      }
+    ],
+    "result": [],
+    "expected": [],
+    "passed": true,
+    "version": "new",
+    "repetition": 1
+  },
+  {
+    "id": "other_day",
+    "available": true,
+    "raw": [
+      {
+        "lines": []
+      }
+    ],
+    "result": [],
+    "expected": [],
+    "passed": true,
+    "version": "new",
+    "repetition": 2
+  },
+  {
+    "id": "other_day",
+    "available": true,
+    "raw": [
+      {
+        "lines": []
+      }
+    ],
+    "result": [],
+    "expected": [],
+    "passed": true,
+    "version": "new",
+    "repetition": 3
+  },
+  {
+    "id": "broken_table",
+    "available": true,
+    "raw": [
+      {
+        "lines": [
+          2,
+          3,
+          4
+        ]
+      }
+    ],
+    "result": [
+      {
+        "document_id": "0",
+        "document_title": "1월 표 일정",
+        "lines": [
+          "| 1/04~1/08 | 겨울 생활 |",
+          "**준비물**",
+          "  물통·원 가방  "
+        ]
+      }
+    ],
+    "expected": [
+      "| 1/04~1/08 | 겨울 생활 |",
+      "**준비물**",
+      "  물통·원 가방  "
+    ],
+    "passed": true,
+    "version": "new",
+    "repetition": 1
+  },
+  {
+    "id": "broken_table",
+    "available": true,
+    "raw": [
+      {
+        "lines": [
+          2,
+          3,
+          4
+        ]
+      }
+    ],
+    "result": [
+      {
+        "document_id": "0",
+        "document_title": "1월 표 일정",
+        "lines": [
+          "| 1/04~1/08 | 겨울 생활 |",
+          "**준비물**",
+          "  물통·원 가방  "
+        ]
+      }
+    ],
+    "expected": [
+      "| 1/04~1/08 | 겨울 생활 |",
+      "**준비물**",
+      "  물통·원 가방  "
+    ],
+    "passed": true,
+    "version": "new",
+    "repetition": 2
+  },
+  {
+    "id": "broken_table",
+    "available": true,
+    "raw": [
+      {
+        "lines": [
+          2,
+          3,
+          4
+        ]
+      }
+    ],
+    "result": [
+      {
+        "document_id": "0",
+        "document_title": "1월 표 일정",
+        "lines": [
+          "| 1/04~1/08 | 겨울 생활 |",
+          "**준비물**",
+          "  물통·원 가방  "
+        ]
+      }
+    ],
+    "expected": [
+      "| 1/04~1/08 | 겨울 생활 |",
+      "**준비물**",
+      "  물통·원 가방  "
+    ],
+    "passed": true,
+    "version": "new",
+    "repetition": 3
+  },
+  {
+    "id": "only_event",
+    "available": true,
+    "raw": [
+      {
+        "lines": []
+      }
+    ],
+    "result": [],
+    "expected": [],
+    "passed": true,
+    "version": "new",
+    "repetition": 1
+  },
+  {
+    "id": "only_event",
+    "available": true,
+    "raw": [
+      {
+        "lines": []
+      }
+    ],
+    "result": [],
+    "expected": [],
+    "passed": true,
+    "version": "new",
+    "repetition": 2
+  },
+  {
+    "id": "only_event",
+    "available": true,
+    "raw": [
+      {
+        "lines": []
+      }
+    ],
+    "result": [],
+    "expected": [],
+    "passed": true,
+    "version": "new",
+    "repetition": 3
+  },
+  {
+    "id": "empty",
+    "available": true,
+    "raw": [],
+    "result": [],
+    "expected": [],
+    "passed": true,
+    "version": "new",
+    "repetition": 1
+  },
+  {
+    "id": "empty",
+    "available": true,
+    "raw": [],
+    "result": [],
+    "expected": [],
+    "passed": true,
+    "version": "new",
+    "repetition": 2
+  },
+  {
+    "id": "empty",
+    "available": true,
+    "raw": [],
+    "result": [],
+    "expected": [],
+    "passed": true,
+    "version": "new",
+    "repetition": 3
+  }
+]

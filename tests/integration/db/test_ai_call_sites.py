@@ -44,6 +44,7 @@ SITES = {  # 이름: (파일, 함수). 모델에 보낼 글을 만드는 함수�
     "알림장 쓰기": ("agents/graphs/daily_note.py", "write"),
     "알림장 검사": ("agents/graphs/daily_note.py", "review"),
     "준비물 쓰기": ("agents/supplies.py", "read.answer"),
+    "보호자 준비물 찾기": ("agents/supplies.py", "lines_for.answer"),
     "품목 잇기": (API + "modules/documents/menu_questions.py", "link"),
     "음식 이름 읽기": (API + "modules/documents/menu_questions.py", "doubt"),
     "음식 추천": (API + "modules/documents/menu_questions.py", "suggest"),
@@ -251,6 +252,14 @@ def 묻고_전하기(app):
     response = app.client.post(f"{BASE}/parent/ask", headers=auth(seed.PARENT), json=dict(
         child_id=str(seed.CHILD), text=BODY, recent=["[TEST] 안녕하세요"]))
     assert response.status_code == 200 and response.json()["source"] == "ai", response.text
+
+
+@route(보호자_준비물_찾기=Rule(("아이 이름", "건강 이야기", "반·나이")))
+def 보호자_앞날_준비물(app):
+    day = datetime.now(KST).date() + timedelta(days=1)
+    app.answers["보호자 준비물 찾기"] = dict(lines=[])
+    response = app.client.get(f"{BASE}/children/{seed.CHILD}/supplies?date={day}", headers=auth(seed.PARENT))
+    assert response.status_code == 200, response.text
 
 
 @route(분류=Rule(("반·나이",)), 투약·귀가_읽기=Rule())
