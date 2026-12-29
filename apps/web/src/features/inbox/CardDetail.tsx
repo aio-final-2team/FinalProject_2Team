@@ -294,6 +294,7 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
           <Icon name="urgent" className="mt-0.5 size-5" />
           <p className="text-[14px]">
             <b>긴급 · {c.urgentReason}</b>
+            {c.riskReason && <><br />{c.riskReason}</>}
             <br />
             초안 없이 바로 올라온 카드예요. 원장님께도 함께 알렸어요.
           </p>
