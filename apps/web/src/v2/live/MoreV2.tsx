@@ -7,7 +7,7 @@ import { dayWord, mdText, range } from "./when";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { useSession } from "@/app/session";
-import { canSetClosedDay } from "@/domain/calendar";
+import { calendarConflicts, canSetClosedDay } from "@/domain/calendar";
 import { Back, Chev, Pill } from "./Icons";
 import { useQuery } from "@tanstack/react-query";
 import { api, ApiError } from "@/api/client";
@@ -121,7 +121,7 @@ function CalendarDateComparison({ event, items, selected, role }: { event: CalIt
       <dl className="list" style={{ margin: 0 }}>
         {comparisonDates(event).map((date) => {
           const sources = new Map(items
-            .filter((item) => item.date === date && (event.conflict_group_id ? item.conflict_group_id === event.conflict_group_id : item === event))
+            .filter((item) => item.date === date)
             .flatMap((item) => item.sources?.length ? item.sources : [item])
             .map((source) => [source.document_id, source]));
           return (
@@ -161,16 +161,15 @@ export function CalendarV2() {
   const docs = useDocuments();
   /* 원 전체 일정은 원장님이, 우리 반 자료의 일정은 선생님도 날짜를 고친다. 서버와 화면이 같은 권한으로 막는다 */
   const canEdit = (e: CalItem) => !!e.event_id && (canClose || (!e.closed && !!docs.data?.find((d) => d.id === e.document_id)?.classroom_ids?.length));
-  const comparisons = new Map(items.filter((event) => event.conflict)
-    .map((event) => [event.conflict_group_id ?? event.candidate_id ?? `${event.document_id}:${event.location}`, event]));
+  const comparisons = calendarConflicts(items);
   return (
     <>
       <Head title="원 일정" sub="올린 자료의 날짜를 모았어요. 확정한 일정만 학부모님께 보여요." back={role === "director" ? "현황" : "전체"} to={home} right={<button type="button" className="btn sm" onClick={() => setAdding(true)}>일정 더하기</button>} />
       <main className="main">
-        {comparisons.size > 0 && (
+        {comparisons.length > 0 && (
           <Group title="먼저 확인할 일정">
             <div className="col" style={{ gap: 10 }}>
-              {[...comparisons].map(([key, event]) => <CalendarDateComparison key={key} event={event} items={items} selected={sel} role={role} />)}
+              {comparisons.map(({ key, event, items }) => <CalendarDateComparison key={key} event={event} items={items} selected={sel} role={role} />)}
             </div>
           </Group>
         )}

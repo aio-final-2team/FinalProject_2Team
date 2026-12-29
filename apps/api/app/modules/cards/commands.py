@@ -11,12 +11,12 @@ from app.core.errors import ApiError
 from app.core.schedule import due_at
 from app.modules.cards import ports
 from app.modules.cards.ports import get_card, open_cards
-from app.modules.cards.reviews import link, public_kind, reserve, review_payload, reviews, save_review
+from app.modules.cards.reviews import close_ask, link, public_kind, reserve, review_payload, reviews, save_review
 from app.modules.orchestration.interfaces import CardDraft
 from app.modules.requests import ports as requests
 from app.modules.requests.events import record
 
-__all__ = ["get_card", "open_cards", "reviews", "save_review", "save_card", "update_card",
+__all__ = ["get_card", "open_cards", "reviews", "save_review", "close_ask", "save_card", "update_card",
            "replace_evidence", "save_approval"]
 
 

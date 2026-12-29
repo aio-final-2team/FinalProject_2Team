@@ -5,7 +5,9 @@ from uuid import UUID, uuid5
 from app.mock.seed import ORG
 
 QA_ORGS = tuple({"tag": tag, "name": f"QA {name} 원", "login_prefix": f"{tag}."}
-                for tag, name in (("sj", "성주"), ("ym", "영민"), ("jh", "지혜"), ("ih", "인혜"), ("tw", "태웅")))
+                for tag, name in (("sj", "성주"), ("ym", "영민"), ("jh", "지혜"), ("ih", "인혜"), ("tw", "태웅"))) + (
+    {"tag": "film", "name": "햇살유치원", "login_prefix": "film.",
+     "names": {"teacher01": "손영민 선생님"}, "future_consultations": False},)
 
 
 def qa_id(tag, source):

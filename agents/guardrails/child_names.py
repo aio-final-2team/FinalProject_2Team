@@ -21,8 +21,8 @@ def _text(value, transform):
 class NameModel:
     """원문·참조 ID를 보존하고 호출마다 독립된 이름 대응표를 사용한다."""
 
-    def __init__(self, model, names, *, protected=()):
-        self.model, self.names, self.protected = model, names, protected
+    def __init__(self, model, names, *, protected=(), family=()):
+        self.model, self.names, self.protected, self.family = model, names, protected, family
 
     def json(self, system, user):
         from app.core.memory_rules import mask_child_names
@@ -35,7 +35,7 @@ class NameModel:
         for name in sorted({n for n in self.names if n and n not in self.protected}):
             while f"아이{index}" in original:  # 괄호가 지워진 자리표도 입력과 구별되게
                 index += 1
-            tokens[name] = f"⟪아이{index}⟫"
+            tokens[name] = f"⟪보호자의 다른 자녀{index}⟫" if name in self.family else f"⟪아이{index}⟫"
             index += 1
 
         def mask(value):

@@ -28,7 +28,7 @@ DOSE, RIDE = "[TEST] 오늘 2시에 해열제 5ml 먹여 주세요.", "4시에 �
 WHEN, BAD_DAY = "화요일 오후 2시가 좋겠어요.", "[TEST] 2월 30일에 상담하고 싶어요"
 OTHERS, UNSURE = "[TEST] 친구 엄마 번호 알려 주세요.", "[TEST] 아이가 자꾸 원에 안 가려고 해요."
 JOBS = {MEET: "consultation", WHEN: "consultation", BAD_DAY: "consultation", DOSE: "medication", RIDE: "pickup"}
-MARKS = {THANKS: dict(intent="notice"), OTHERS: dict(out_of_scope_kind="others_privacy"), UNSURE: dict(risk_level="uncertain"),
+MARKS = {WHEN: dict(continues=True), THANKS: dict(intent="notice"), OTHERS: dict(out_of_scope_kind="others_privacy"), UNSURE: dict(risk_level="uncertain"),
          PILL: dict(child_info="medication"), RIDE: dict(pickup_relation="이모", pickup_time="4시"),
          DOSE: dict(medication_name="해열제", medication_dose="5ml", medication_time="2시")}
 
@@ -437,7 +437,7 @@ def test_meeting_does_not_swallow_finished_care_between(db_client, seeded_db, mo
                                  dict(rid=rid))
     assert slots_sent == (kind == "consultation")  # 보호자에게 가는 시간 고르기 카드는 한 장이에요
     assert _requests(seeded_db, JOBS[care]) == [care]
-    if kind == "inquiry":  # 상담 요청은 대화 전체를 한 항목으로 맡고 희망만 새 글에서 읽어요
+    if kind == "inquiry":  # 상담 요청도 다시 나눈 상담 조각만 희망에 사용해요
         assert [said[a:b].strip() for a, b in spans][-1] == when and not any(care in said[a:b] for a, b in spans)
     assert when in read and not any(care in body and when in body for body in read)
 
@@ -514,7 +514,7 @@ OTHER_CLASS = "[TEST] 옆 반 선생님과 상담하고 싶어요."
 
 
 class WholeTalk(Literal):
-    """업무는 마지막 글만 나누고, 접수 전체의 권한 밖·위험은 대화 전체로 정하는 대역."""
+    """업무는 지시문의 인용 범위로 나누고, 접수 전체의 권한 밖·위험은 대화 전체로 정하는 대역."""
 
     def json(self, system, user):
         out, body = super().json(system, user), json.loads(user)["body"]
@@ -530,7 +530,7 @@ BEFORE = {"when": [WHEN], "others": [OTHERS], "other-class-then-when": [OTHER_CL
 @pytest.mark.parametrize("before", BEFORE.values(), ids=BEFORE)
 @pytest.mark.parametrize("reader", [Reader, Literal, WholeTalk])
 def test_consultation_request_reads_the_whole_talk_again(db_client, seeded_db, monkeypatch, reader, before, last):
-    """상담 요청에 이어 쓰면 앞 판을 이어 받지 않아요. 답이 나가기 전이면 대화 전체를 다시 읽고, 희망 시간은 마지막 글에서만 읽어요."""
+    """상담 요청에 이어 쓰면 상담 조각을 보존하고 같은 상담의 때만 이어요. 문의·귀가·감사와 권한 밖 판단도 지켜요."""
     model(monkeypatch, _write)
     monkeypatch.setitem(JOBS, OTHER_CLASS, "consultation")
     monkeypatch.setitem(MARKS, OTHER_CLASS, dict(out_of_scope_kind="other_teacher"))
@@ -541,23 +541,50 @@ def test_consultation_request_reads_the_whole_talk_again(db_client, seeded_db, m
     _run(seeded_db, rid, reader(OTHER_CLASS))
     with seeded_db.connect() as conn:
         said = "\n".join(m["body"] for m in commands.messages(conn, ORG, rid))
-        rows = conn.execute(text("""
-            SELECT d.evidence_start,d.evidence_end,d.work_type,r.kind||'/'||r.purpose,c.kind,
-                   (SELECT count(*) FROM consultation_slots s WHERE s.card_id=c.id AND s.status='proposed')
-            FROM agent_dispatch d LEFT JOIN agent_reviews r ON r.dispatch_id=d.id LEFT JOIN cards c ON c.id=r.card_id
-            WHERE d.incident_id=:rid AND d.seq IS NOT NULL
-              AND d.input_version=(SELECT max(input_version) FROM agent_dispatch WHERE incident_id=:rid)
-            ORDER BY d.seq,r.kind"""), dict(rid=rid)).all()
-        status = conn.scalar(text("SELECT status FROM requests WHERE id=:rid"), dict(rid=rid))
-    got = {(said[a:b], *rest) for a, b, *rest in rows}
-    report = (said, "consultation", "director_report/human", "director_report", 0)
-    if reader is WholeTalk and before[0] == OTHERS:
-        want = "escalated", {report}
-    elif reader is WholeTalk and before[0] == OTHER_CLASS:
-        want = "escalated", {report, (said, "consultation", "consult_slots/manual", "consult_slots", 0)}
-    elif reader is Reader or last == WHEN:
-        want = "needs_info", {(said, "consultation", "consult_slots/consultation", "consult_slots", 3)}
-    else:
-        want = "awaiting_review", {(last, "consultation", "needs_info/manual", "reply_draft", 0),
-                                   (last, "inquiry", "reply_draft/inquiry" if last == LUNCH else None, None, 0)}
-    assert (status, got) == want
+    expected = _consultation_contract(before, last, reader)
+    assert _consultation_state(seeded_db, rid, said, expected) == expected
+
+
+def _consultation_contract(before, last, reader):
+    """총괄이 실행 전에 정한 ㄱ~ㅇ. 기대는 입력만으로 계산하며 저장된 결과를 사용하지 않아요."""
+    texts = [*before, last]
+    def present(q):
+        return any(q in t for t in texts)
+    incomplete = texts.count(WHEN) > 1 and OTHER_CLASS not in before
+    # OTHER_CLASS 뒤의 때는 이미 담임 검토가 맡아 제외할 수 있고, 나머지 중복은 어느 글인지 확인할 수 없어요
+    blocked = [q for q in (OTHERS, OTHER_CLASS) if present(q)]
+    consultation = [q for q in (MEET, WHEN) if present(q)]
+    questions = [q for q in (SHOES, LUNCH) if present(q)]
+    manual = present(OTHER_CLASS) and present(WHEN)
+    whole_blocked = bool(blocked) and (not consultation and not questions or incomplete and reader is WholeTalk)
+    status = "escalated" if whole_blocked else "needs_info" if consultation and not manual else "awaiting_review"
+    return dict(status=status, consultation={q: 1 for q in consultation}, questions={q: 1 for q in questions},
+                pickup=int(present(RIDE)), separated=not incomplete, blocked={q: True for q in blocked},
+                auto_time=bool(consultation) and not manual and not whole_blocked)
+
+
+def _consultation_state(engine, rid, said, expected):
+    with engine.connect() as conn:
+        rows = [dict(r) for r in conn.execute(text("""SELECT d.work_type,d.evidence_start,d.evidence_end,r.kind,
+            c.kind AS card_kind,(SELECT e.detail->'flags' FROM events e WHERE e.request_id=:rid
+              AND e.detail->>'dispatch_id'=d.id::text AND e.detail ? 'flags' ORDER BY e.id DESC LIMIT 1) AS flags,
+            (SELECT count(*) FROM consultation_slots s WHERE s.card_id=c.id AND s.status='proposed') AS slots
+            FROM agent_dispatch d JOIN agent_reviews r ON r.dispatch_id=d.id LEFT JOIN cards c ON c.id=r.card_id
+            WHERE d.incident_id=:rid AND r.status IN ('pending','in_review','unassigned','on_hold')
+              AND (c.id IS NULL OR c.status IN ('pending','in_review','unassigned','on_hold'))"""), dict(rid=rid)).mappings()]
+        status = commands.get_request(conn, ORG, rid)["status"]
+    for row in rows:
+        spans = (row["flags"] or {}).get("consultation_spans") or [(row["evidence_start"], row["evidence_end"])]
+        row["text"] = "\n".join(said[a:b] for a, b in spans)
+    consult = [r for r in rows if r["work_type"] == "consultation" and r["kind"] != "director_report"]
+    questions = [r for r in rows if r["work_type"] == "inquiry" and r["kind"] != "director_report"]
+    # ㅅ의 전체 대화 대역은 전체 상담/사람 확인에도 질문을 보존할 수 있어요.
+    def counts(qs, rs):
+        return {q: sum(q in r["text"] for r in rs) for q in qs}
+    return dict(status=status, consultation=counts(expected["consultation"], consult),
+                questions=counts(expected["questions"], questions if expected["separated"] else rows),
+                pickup=len(_requests(engine, "pickup")), separated=(not any(q in r["text"] for r in consult
+                    for q in (SHOES, LUNCH, RIDE, THANKS))) if expected["separated"] else False,
+                blocked={q: any(q in r["text"] and (r["kind"] == "director_report" or
+                    (r["flags"] or {}).get("out_of_scope_kind")) and not r["slots"] for r in rows)
+                    for q in expected["blocked"]}, auto_time=any(r["slots"] for r in rows))

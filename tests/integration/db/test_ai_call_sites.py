@@ -93,6 +93,7 @@ WRAPPERS = {
     (API + "modules/orchestration/staff_instructions.py", "_Planner.json"),
     (API + "modules/requests/supervisor.py", "_split_items.Planner.json"),
     (API + "modules/requests/supervisor.py", "SupervisorModel.json"),
+    (API + "modules/requests/supervisor.py", "ask_changes"),
 }
 
 PHONE, NOTE, ILLNESS = "010-1234-5678", "[TEST] 견과류와 새우를 먹으면 안 돼요", "천식 진단"

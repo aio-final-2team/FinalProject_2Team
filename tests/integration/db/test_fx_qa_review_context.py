@@ -19,6 +19,7 @@ def test_request_context_uses_masked_assigned_span(db_client, seeded_db):
     start = body.index("상담")
     with seeded_db.begin() as conn:
         conn.execute(text("UPDATE requests SET body=:body WHERE id=:id"), dict(body=body, id=source))
+        conn.execute(text("UPDATE request_messages SET body=:body WHERE request_id=:id"), dict(body=body, id=source))
         conn.execute(text("""UPDATE agent_dispatch SET evidence_start=:start,evidence_end=:end
                              WHERE id=(SELECT dispatch_id FROM agent_reviews WHERE id=:id)"""),
                      dict(start=start, end=len(body), id=review))
