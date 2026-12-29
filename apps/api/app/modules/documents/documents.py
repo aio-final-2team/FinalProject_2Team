@@ -7,6 +7,7 @@ from sqlalchemy import text
 
 from app.core import page_images
 from app.core.db import transaction
+from app.core.document_withdraw import WITHDRAWN
 from app.core.schedule import KST
 from app.modules.documents import compare_review
 from app.modules.documents.public_title import public_title
@@ -55,7 +56,7 @@ PARENT_DOC_TYPES = ("notice", "menu")
 def list_documents(user, page, size, sort):
     if user.role == "parent":
         return _parent_documents(user, page, size, sort)
-    conditions = """ FROM documents d WHERE d.org_id=:org AND d.status='active' AND (
+    conditions = """ FROM documents d WHERE d.org_id=:org AND right(d.content_sha256,10)<>:withdrawn AND (
         :director OR NOT EXISTS (
             SELECT 1 FROM document_classrooms dc WHERE (dc.document_id,dc.org_id)=(d.id,d.org_id))
         OR EXISTS (
@@ -64,7 +65,7 @@ def list_documents(user, page, size, sort):
             WHERE (dc.document_id,dc.org_id)=(d.id,d.org_id) AND cs.user_id=:user
               AND (cs.valid_from IS NULL OR cs.valid_from<=:today)
               AND (cs.valid_to IS NULL OR cs.valid_to>=:today)))"""
-    values = {"org": user.org_id, "user": user.id, "director": user.role == "director",
+    values = {"org": user.org_id, "user": user.id, "director": user.role == "director", "withdrawn": WITHDRAWN,
               "today": datetime.now(KST).date(), "limit": size, "offset": (page-1)*size}
     listing = _page(conditions, values, page, size, sort)
     with transaction() as connection:

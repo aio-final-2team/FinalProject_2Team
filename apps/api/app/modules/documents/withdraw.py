@@ -51,8 +51,10 @@ def withdraw(user, document_id):
             conn.execute(text("""
                 UPDATE org_events SET status='confirmed',confirmed_by=:who,confirmed_at=:at WHERE id=:id AND org_id=:org
             """), dict(org=user.org_id, id=target["id"], who=source["confirmed_by"], at=source["confirmed_at"]))
-        conn.execute(text("UPDATE documents SET status='superseded' WHERE org_id=:org AND id=:id"),
-                     dict(org=user.org_id, id=document_id))
+        digest = conn.scalar(text("SELECT content_sha256 FROM documents WHERE org_id=:org AND id=:id"),
+                             dict(org=user.org_id, id=document_id))
+        conn.execute(text("UPDATE documents SET status='superseded',content_sha256=:sha WHERE org_id=:org AND id=:id"),
+                     dict(org=user.org_id, id=document_id, sha=rules.released(document_id, digest)))
         # checked는 자료를 사람이 확인한 이력에도 쓰는 기존 종류다. 내리기는 operation으로 구분한다.
         conn.execute(text("""
             INSERT INTO events(org_id,actor_type,actor_id,action,detail) VALUES (:org,'user',:who,'checked',CAST(:detail AS jsonb))

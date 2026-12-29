@@ -4,6 +4,13 @@ from datetime import timedelta
 from app.core.calendar import check_closed_day, check_event_change
 from app.core.errors import ApiError
 
+WITHDRAWN = ":withdrawn"
+
+
+def released(document_id, digest):
+    """내린 자료의 파일 지문에 표시를 붙여요. 같은 파일을 다시 올리면 새 자료로 받고, 목록에서는 내린 자료만 빠져요."""
+    return f"{digest}:{document_id}{WITHDRAWN}"
+
 
 def permission(user, document, events):
     check_event_change(user, document["classroom_ids"])

@@ -130,6 +130,16 @@ def test_withdraw_class_material_once_with_actor(client, teacher, teacher_other,
     assert len(rows) == 1 and rows[0]['actor_id'] == seed.TEACHER and rows[0]['created_at']
 
 
+def test_withdrawn_material_can_be_uploaded_again(client, teacher, title_backend):
+    first = upload(client, teacher, '[TEST] 다시 올릴 자료.txt', '[TEST] 다시 올릴 자료 원문')
+    assert client.delete(f"{BASE}/documents/{first['id']}", headers=teacher).status_code == 204
+    second = upload(client, teacher, '[TEST] 다시 올릴 자료.txt', '[TEST] 다시 올릴 자료 원문')
+    assert second['id'] != first['id'] and second['status'] == 'active'
+    listed = {d['id'] for d in client.get(BASE+'/documents', headers=teacher).json()['items']}
+    assert second['id'] in listed and first['id'] not in listed
+    assert client.delete(f"{BASE}/documents/{second['id']}", headers=teacher).status_code == 204
+
+
 def test_withdraw_org_material_requires_director(client, teacher, director):
     doc = upload(client, director, '[TEST] 원 전체.txt', '[TEST] 원 전체 자료', room=None)
     path = f"{BASE}/documents/{doc['id']}"

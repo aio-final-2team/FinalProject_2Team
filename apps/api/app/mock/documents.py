@@ -6,6 +6,7 @@ from uuid import uuid4
 
 from app.core import config
 from app.core.errors import ApiError
+from app.core.document_withdraw import WITHDRAWN
 from app.core.document_text import IMAGE_SUFFIXES, UNREAD_DOCUMENT, extract_text
 from app.modules.documents.parsing import DocumentFormatError, split_chunks
 from app.modules.documents.public_title import new_display_title, public_title
@@ -46,7 +47,7 @@ def visible(user):
                 and (not store.state().document_classrooms.get(d.id)
                      or classes.intersection(store.state().document_classrooms[d.id]))]
     allowed = set(store.classroom_ids_of(user.id))
-    return [d for d in store.state().documents.values() if d.org_id == user.org_id and d.status == "active" and (user.role == "director"
+    return [d for d in store.state().documents.values() if d.org_id == user.org_id and not d.content_sha256.endswith(WITHDRAWN) and (user.role == "director"
             or not store.state().document_classrooms.get(d.id)
             or allowed.intersection(store.state().document_classrooms[d.id]))]
 
@@ -279,7 +280,7 @@ def withdraw_info(user, doc):
 
 
 def withdraw(user, document_id):
-    from app.core.document_withdraw import permission
+    from app.core.document_withdraw import permission, released
     from app.mock.calendar import sync_reminders
     with store._lock:
         doc = in_scope(user, document_id)
@@ -289,7 +290,7 @@ def withdraw(user, document_id):
             return
         for source, target in transfers:
             store.state().org_events[target["id"]].update(status="confirmed", confirmed_by=source["confirmed_by"], confirmed_at=source.get("confirmed_at"))
-        doc.status = "superseded"
+        doc.status, doc.content_sha256 = "superseded", released(doc.id, doc.content_sha256)
         state = store.state()
         state.events.append(store.Event(state.next_int(), user.org_id, "checked", actor_type="user", actor_id=user.id,
                             detail=dict(operation="document_withdrawn", document_id=str(document_id), **counts)))

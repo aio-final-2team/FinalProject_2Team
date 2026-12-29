@@ -16,7 +16,7 @@ from app.modules.documents import reading_review
 def test_parent_detail_keeps_null_and_nested_defaults(monkeypatch):
     doc=uuid4()
     row=dict(id=doc,title="[TEST]",display_title=None,doc_type="notice",visibility="all",classroom_ids=[],effective_from=date(2027,1,1),effective_to=None,status="active",ingest_status="succeeded",supersedes_id=None,conflicts=[],chunk_count=1,error=None,chunks=[])
-    service=SimpleNamespace(in_scope=lambda *a:row,view=lambda row,**k:row,menu_review=lambda *a:None,event_review=lambda *a:None,comparison=lambda *a:dict(checking=[dict(index=0,line=1,value="[TEST]")]))
+    service=SimpleNamespace(in_scope=lambda *a:row,view=lambda row,**k:row,menu_review=lambda *a:None,event_review=lambda *a:None,withdraw_info=lambda *a:None,comparison=lambda *a:dict(checking=[dict(index=0,line=1,value="[TEST]")]))
     monkeypatch.setattr(resources.backend,"documents",service)
     route=next(r for r in resources.router.routes if getattr(r,"path",None)=="/documents/{document_id}" and "GET" in r.methods)
     app=FastAPI()
