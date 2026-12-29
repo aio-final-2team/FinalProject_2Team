@@ -58,7 +58,7 @@ function Editor({ doc, review }: {doc: Doc; review: Review}) {
       {rows.map((r,i) => {
         const original = dated.find(o => o.id === r.id);
         return (
-          <details key={r.id ?? i} className="rounded-md bg-fill p-2">
+          <details key={r.id ?? i} className="rounded-md border border-line p-2">
             <summary style={{padding: 10}}>{when(r)} · {r.foods.map(([name,mark]) => name+mark).join(", ") || "채우기"}</summary>
             <div className="mt-2 grid gap-2">
               {original?.evidence.lines?.map((line,j) => <p className="break-words text-footnote" key={j}>{line.quote}</p>)}
@@ -75,14 +75,14 @@ function Editor({ doc, review }: {doc: Doc; review: Review}) {
                   <input className={field+" flex-1"} aria-label="끼니 원문" placeholder="예) 점심" value={r.label} onChange={e=>patch(i,{label:e.target.value})}/>
                 </div>
                 <Pairs values={r.foods} labels={["음식","표시 원문"]} onChange={foods=>patch(i,{foods})}/>
-                <button type="button" onClick={()=>setRows(rows.filter((_,k)=>k!==i))}>이 끼니 제외</button>
+                <button type="button" style={{minHeight:44}} className="text-footnote font-semibold text-danger" onClick={()=>setRows(rows.filter((_,k)=>k!==i))}>이 끼니 제외</button>
               </>}
             </div>
           </details>
         );
       })}
       {review.editable && <>
-        <button className="text-accent-ink" type="button" onClick={()=>setRows([...rows,editable()])}>+ 빠진 날짜·끼니 채우기</button>
+        <button className="rounded-md bg-tint p-2 font-semibold text-accent-ink" style={{minHeight:44}} type="button" onClick={()=>setRows([...rows,editable()])}>+ 빠진 날짜·끼니 채우기</button>
         <details><summary>알레르기 번호 풀이 {legend.length}개</summary>
           <Pairs values={legend} labels={["번호","품목"]} onChange={setLegend} />
         </details>
@@ -90,7 +90,7 @@ function Editor({ doc, review }: {doc: Doc; review: Review}) {
           {doc.chunks?.map(c=><p className="whitespace-pre-wrap break-words" key={c.index}>{c.content}</p>)}
         </details>
         {!rows.length && !legend.length && <label><input type="checkbox" checked={noMenu} onChange={e=>setNoMenu(e.target.checked)}/> 옮길 식단이 없어요</label>}
-        <button type="button" style={{minHeight:44}} className="rounded-md bg-ink p-3 text-card" disabled={save.isPending}
+        <button type="button" style={{minHeight:44}} className="rounded-md bg-accent p-3 font-semibold text-on-accent disabled:opacity-50" disabled={save.isPending}
           onClick={()=>save.mutate()}>{save.isPending ? "저장 중" : other.length ? "이 자료가 맞아요" : "식단 확인"}</button>
         {save.isError && <p role="alert">{save.error instanceof ApiError && save.error.status===409 ?
           "자료가 바뀌었어요. 다시 열어 주세요." : "날짜·끼니·음식과 번호를 원문에 맞춰 주세요."}</p>}
@@ -102,12 +102,12 @@ function Editor({ doc, review }: {doc: Doc; review: Review}) {
 export function MenuReview({id}: {id:string}) {
   const q = useDocument(id);
   const review = q.data?.menu_review;
-  if (q.isError) return <button type="button" onClick={()=>void q.refetch()}>식단 다시 불러오기</button>;
-  if (q.isLoading || review?.state==="reading") return <p role="status">식단을 읽는 중이에요. 창을 닫아도 자료에서 다시 볼 수 있어요.</p>;
+  if (q.isError) return <button type="button" style={{minHeight:44}} className="rounded-md bg-tint p-2 font-semibold text-accent-ink" onClick={()=>void q.refetch()}>식단 다시 불러오기</button>;
+  if (q.isLoading || review?.state==="reading") return <p role="status" className="text-footnote text-ink2">식단을 읽는 중이에요. 창을 닫아도 자료에서 다시 볼 수 있어요.</p>;
   if (!q.data || !review || review.state === "empty") return null;
   const asks = review.questions;
   return <>
-    {asks === null && <p role="status">알레르기 물음을 준비하는 중이에요.</p>}
+    {asks === null && <p role="status" className="text-footnote text-ink2">알레르기 물음을 준비하는 중이에요.</p>}
     {!!asks?.length && <AllergyQuestions key={asks.map(a=>a.item+a.foods.map(f=>f.day+f.meal+f.name)).join()} doc={q.data} questions={asks}/>}
     <Editor key={review.rows.map(r=>r.id).join()} doc={q.data} review={review}/>
   </>;
