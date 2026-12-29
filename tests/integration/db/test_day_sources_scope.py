@@ -102,3 +102,21 @@ def test_no_meal_is_read_for_a_closed_day(menu, db_client):
     assert confirm(db_client, doc, "겨울 휴원", "2032-12-24", closed=True).status_code == 201
     assert found("meals") == {}
     assert "원이 쉬는 날" in next(iter(found("calendar")))
+
+
+def test_calendar_tool_preserves_open_lines_and_drops_losing_day(db_client):
+    old = upload(db_client, "- 재롱잔치: 2032-12-17", "- 산타 행사: 2032-12-23")
+    new = upload(db_client, "- 재롱잔치: 2032-12-18")
+    def read():
+        with transaction() as conn:
+            return ports.calendar(conn, seed.ORG, PARENT, "inquiry", TODAY, date(2033,1,31))
+    rows = read()
+    marks = [line for row in rows for line in row.get("open_lines", [])]
+    assert {line["value"] for line in marks} == {"2032-12-17", "2032-12-18"}
+    assert all(line["state"] == "원에 확인 중" for line in marks)
+    assert any("산타 행사" in row["content"] for row in rows)
+    check, = show(db_client, new)["conflicts"]
+    assert choose(db_client, new, check["id"], "new").status_code == 200
+    rows = read()
+    assert "2032-12-17" not in str([(r["content"],r["day_lines"]) for r in rows])
+    assert any("2032-12-18" in row["content"] for row in rows) and old
