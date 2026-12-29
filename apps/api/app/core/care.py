@@ -5,7 +5,7 @@ import json
 import re
 from uuid import uuid4
 
-from agents.graphs.daily_note import care_lines
+from agents.graphs.daily_note import care_lines, source_request_ids
 from agents.guardrails.sensitive import mask_sensitive
 from app.core.errors import ApiError
 from app.core.constants import CARE_REQUEST_TYPES, MEDICATION_FIELDS
@@ -82,7 +82,7 @@ def sync_request_note(content, checks, request, *, remove=False, existing_only=F
             missed_request_check(request["type"], rid)]
     def belongs(line):
         source = line.get("source") or {}
-        return source.get("type") == "request" and str(source.get("request_id")) == rid
+        return source.get("type") == "request" and rid in source_request_ids(source)
 
     if existing_only and not any(belongs(line) for line in content["items"]):
         return content, checks
@@ -92,10 +92,18 @@ def sync_request_note(content, checks, request, *, remove=False, existing_only=F
             line["value"] for line in content["items"] if belongs(line)]:
         return content, checks
     result = deepcopy(content)
-    result["items"] = [line for line in result["items"] if not belongs(line)]
+    kept = []
+    for line in result["items"]:
+        if belongs(line):
+            remaining = [other for other in source_request_ids(line["source"]) if other != rid]
+            if not remaining:
+                continue
+            line["source"].update(request_id=remaining[0], request_ids=remaining)
+        kept.append(line)
+    result["items"] = kept
     checks = [c for c in checks if str(c.get("request_id")) != rid]
     if lines:
-        result["items"].extend(lines)
+        result["items"] = care_lines([request], existing=result["items"])
         checks.append(missed_request_check(request["type"], rid, lines[0]["value"]))
         if change == "care_message":
             checks[-1].update(problem="보호자가 요청에 글을 더 남겼어요.",
@@ -215,9 +223,13 @@ def note_content(content, requests):
     result = deepcopy(content)
     for line in result["items"]:
         line.pop("request_status", None)
+        line.pop("request_statuses", None)
         source = line.get("source", {})
         req = requests.get(str(source.get("request_id")))
         if (line["key"] in CARE_REQUEST_TYPES and source.get("type") == "request"
                 and req and req["type"] == line["key"]):
             line["request_status"] = req["status"]
+            if source.get("request_ids"):
+                line["request_statuses"] = {rid: requests[rid]["status"] for rid in source_request_ids(source)
+                                            if rid in requests and requests[rid]["type"] == line["key"]}
     return result

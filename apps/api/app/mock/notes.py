@@ -4,6 +4,7 @@ from copy import deepcopy
 from datetime import datetime
 from uuid import UUID, uuid4
 
+from agents.graphs.daily_note import source_request_ids
 from app.core.photos import profile_view
 from app.core.errors import ApiError
 from app.core.note_content import restore_supplies, validate_content
@@ -291,10 +292,11 @@ def _check_sources(user, content, child_id):
             if document.visibility not in ("parents", "all"):
                 raise ApiError(422, "VALIDATION_FAILED", field="content.items[].source.document_id")
         if line.source.type == "request":
-            request = store.request_in_scope(user, line.source.request_id)
-            if request.child_id != child_id or (
-                    line.key in ("medication", "pickup") and request.type != line.key):
-                raise ApiError(422, "VALIDATION_FAILED", field="content.items[].source.request_id")
+            for rid in source_request_ids(line.source.model_dump(mode="json")):
+                request = store.request_in_scope(user, UUID(rid))
+                if request.child_id != child_id or (
+                        line.key in ("medication", "pickup") and request.type != line.key):
+                    raise ApiError(422, "VALIDATION_FAILED", field="content.items[].source.request_id")
 
 
 def patch(user, note_id, body):

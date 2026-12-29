@@ -9,6 +9,7 @@ import { PrimaryButton, SubButton } from "@/components/Dock";
 import { Sheet } from "@/components/Sheet";
 import { useToast } from "@/components/Toast";
 import { MAX_DOC_TITLE, titleFromFile } from "@/domain/docTitle";
+import { ro } from "@/domain/wording";
 
 const TYPES = ["notice", "menu", "schedule", "policy"] as const;
 
@@ -49,7 +50,7 @@ export function UploadSheet({ open, onClose, classroomId }: { open: boolean; onC
       {
         onSuccess: (d) => {
           if (d.ingest_status === "failed") toast({ kind: "error", title: "자료를 읽지 못했어요", sub: d.error?.message || "파일이 열리는지 확인해 주세요" });
-          else toast({ kind: "ok", title: "자료를 올렸어요", sub: `${DOC_TYPE_LABEL[d.doc_type] ?? "자료"}로 올렸어요` });
+          else toast({ kind: "ok", title: "자료를 올렸어요", sub: `${DOC_TYPE_LABEL[d.doc_type] ?? "자료"}${ro(DOC_TYPE_LABEL[d.doc_type] ?? "자료")} 올렸어요` });
           if (d.menu_review || d.event_review || d.comparison) setUploaded(d.id);
           else if (d.ingest_status !== "failed") close();
         },
