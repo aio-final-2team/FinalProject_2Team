@@ -110,8 +110,6 @@ def allergy_answer(rows, named=None):
     lines = [f"보호자가 확인한 알레르기 메모가 있는 아이는 {len(rows)}명이에요."] if rows else [
         "보호자가 확인한 알레르기 메모가 없어요. 적지 않았을 수도 있으니 보호자께 한 번 더 확인해 주세요."]
     lines.extend(f"· {row['child_name']} · {' / '.join(row['notes'])}" for row in rows)
-    if named is not None:
-        lines.append("맡은 반의 기록만 보여요.")
     if named and named.get("other"):
         lines.append(OTHER_ALLERGY_NOTE)
     return "\n".join(lines)
