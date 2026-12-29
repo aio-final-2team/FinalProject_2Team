@@ -191,15 +191,13 @@ class ScheduleOffers(Offers):
         if start is None:
             return self.ask(f"‘{title}’ 날짜는 몇 월 며칠인가요?")
         # 장부에서 읽은 이름은 원문 인용으로 잇고, 인용이 자료에 실제 있는지는 그대로 대조해요
-        chunk, quote = self.found.get(ref, {}), self._squeeze(word(args, "quote", 500))
+        raw_quote = word(args, "quote", 500)
+        chunk, quote = self.found.get(ref, {}), self._squeeze(raw_quote)
         source = self.sources.get(chunk.get("chunk_id"))
         event = next((e for e in self.events(start, start) if source and quote and e["date"] == start
                       and any(s["document_id"] == source["document_id"] and self._squeeze(s.get("quote") or e["title"]) in quote
                               for s in e["sources"])), None)
-        if (source is None or not quote or quote not in self._squeeze(chunk["content"])
-                or event is None and not any(event_extract._on(m[0], start, source.get("effective_date") or self.today, {start.month})
-                    and (not (w := event_extract._weekday(quote, m[0], m[0])) or w == event_extract.WEEK[start.weekday()])
-                    for m in event_extract.TOKEN.finditer(quote))):
+        if source is None or not quote or quote not in self._squeeze(chunk["content"]):
             if "sources" in self.seen or not (sources := self.find(title)):
                 return self.ask(NO_DOCUMENT)
             self.looked.add("sources")
@@ -213,7 +211,11 @@ class ScheduleOffers(Offers):
         event = event or {"title": title, "date": start, "end_date": end, "closed": False, "confirmed": False, "event_id": None,
                           "candidate_id": None, "occasion": None, "series": None,
                           "document_id": source["document_id"], "document_title": source["title"]}
-        event = dict(event, quote=word(args, "quote", 500) if self._squeeze(title) not in quote else "")
+        show_source = self._squeeze(title) not in quote or not any(
+            event_extract._on(m[0], start, source.get("effective_date") or self.today, {start.month})
+            and (not (w := event_extract._weekday(raw_quote, m[0], m[0])) or w == event_extract.WEEK[start.weekday()])
+            for m in event_extract.TOKEN.finditer(raw_quote))
+        event = dict(event, quote=raw_quote if show_source else "")
         return self._change(event, start, end or event["end_date"], closed)
 
     def set_closed_day(self, args):

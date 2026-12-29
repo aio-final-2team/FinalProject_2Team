@@ -70,8 +70,9 @@ def test_friday_to_monday_moves_only_linked_reminders(seeded_db, design):
     source = {"document_id": current["id"], "document_title": "[TEST] 행사", "location": "본문"}
     found = calendar.listing(teacher, FRIDAY, MONDAY)
     assert [shown(row) for row in found["items"]] == [
-        {**CANDIDATE, "date": day, "end_date": None, "title": name, **source, "sources": [source], "series": None}
-        for name, day in [("음악회", FRIDAY), ("숲소풍", MONDAY)]]
+        {**CANDIDATE, "date": day, "end_date": None, "title": name, **source, "quote": quote,
+         "sources": [source | {"quote": quote}], "series": None}
+        for name, day, quote in [("음악회", FRIDAY, extra), ("숲소풍", MONDAY, f"- 숲소풍: {MONDAY} 준비물 물병")]]
     assert found["closed_days"] == [FRIDAY + timedelta(days=1), FRIDAY + timedelta(days=2)] and found["checking"] == []
     with seeded_db.connect() as conn:
         assert conn.scalar(text("SELECT count(*) FROM agent_dispatch WHERE source_kind='event_check'")) == (

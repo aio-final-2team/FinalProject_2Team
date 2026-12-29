@@ -186,14 +186,13 @@ def test_add_event_uses_the_document_the_ai_picked(monkeypatch):
     assert card["steps"][0]["body"]["document_id"] == "doc-7" and card["note"] == "‘[TEST] 1월 안내’에 있는 일정이에요."
 
 
-@pytest.mark.parametrize("when,accepted", [("1월 21일(목)", True), ("1월 22일", False), ("1월 21일(금)", False), ("날짜 미정", False)])
-def test_new_event_name_can_be_reworded_but_its_date_and_quote_must_agree(monkeypatch, when, accepted):
+@pytest.mark.parametrize("when", ["1월 21일(목)", "1월 22일", "1월 21일(금)", "날짜 미정"])
+def test_new_event_name_and_date_doubts_show_the_source_for_a_person(monkeypatch, when):
     body = f"[TEST] 신청서를 {when}까지 내 주세요."
     args = {"ref": "d1", "quote": body, "title": "신청서 제출", "date": "2027-01-21"}
     _, cards, _ = ask(monkeypatch, FIND, [("add_event", args)], found={"notice": [DOC | {"content": body}]})
-    assert bool(cards) == accepted
-    if accepted:
-        assert body in cards[0]["note"] and cards[0]["steps"][0]["body"]["title"] == args["title"]
+    assert len(cards) == 1 and body in cards[0]["note"]
+    assert cards[0]["steps"][0]["body"]["title"] == args["title"]
 
 
 def test_new_reworded_name_still_requires_an_actual_source_quote(monkeypatch):
@@ -201,10 +200,23 @@ def test_new_reworded_name_still_requires_an_actual_source_quote(monkeypatch):
     assert ask(monkeypatch, FIND, [("add_event", args)])[1] == []
 
 
+@pytest.mark.parametrize("body,quote,accepted,show_source", [
+    ("[TEST] | 목 | 17 | 산타 잔치 |", "산타 잔치", True, True),
+    ("[TEST] 산타 잔치 12/17 10:30", "산타 잔치 12/17 10:30", True, False),
+    ("[TEST] 산타 잔치 12/17 10:30", "원문에 없는 12/17 안내", False, False),
+])
+def test_new_card_checks_raw_quote_and_leaves_date_doubts_to_a_person(monkeypatch, body, quote, accepted, show_source):
+    args = {"ref": "d1", "quote": quote, "title": "산타 잔치", "date": "2026-12-17"}
+    _, cards, _ = ask(monkeypatch, FIND, [("add_event", args)], found={"notice": [DOC | {"content": body}]})
+    assert bool(cards) == accepted
+    if cards:
+        assert ("원문 · " in cards[0]["note"]) == show_source
+        assert not show_source or quote in cards[0]["note"]
+
+
 @pytest.mark.parametrize("first", [
     {"ref": "d1", "quote": "", "title": "눈썰매 체험"},                          # 문장을 안 옮김
     {"ref": "d1", "quote": "1월 21일 눈썰매 체험", "title": "눈썰매 체험"},       # 다른 자료에 있는 문장 (12/28 측정 A5)
-    {"ref": "d1", "quote": "겨울방학은 12월 30일부터예요", "title": "눈썰매 체험"},  # 그 자료 문장이지만 다른 일
     {"ref": "", "quote": "", "title": "눈썰매 체험"},                            # 한 종류만 찾고 없다고 함
 ])
 def test_add_event_needs_the_line_that_names_it(monkeypatch, first):
