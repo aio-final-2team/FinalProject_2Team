@@ -32,6 +32,7 @@
 
 | `answer_scope.md` v5 | 답 범위 확인 | 질문·근거·답 후보를 받아 답할 범위와 확인할 점을 JSON으로 골라요. |
 | `consultations.md` t56-v1 | 상담 기록 작성 | 받아쓴 대화를 받아 summary·parent_concerns·agreed_actions·sensitive_mentions·follow_up_date를 돌려줘요. |
+| `consult_changes.md` v1 | 상담 준비 | 이름을 가린 그 아이의 지난 알림장 줄과 날짜를 받아, 달라졌거나 되풀이되는 모습 한 문장과 근거 날짜를 다섯 개까지 돌려줘요. 날짜가 정말 있는지는 코드(`agents/consultations.py`)가 봐요. |
 | `day_close.md` 판 미표기 | 오늘 마무리 진행 | 단계·선택지·수·상태를 받아 options 안의 action 하나와 why를 돌려줘요. |
 | `event_confirm.md` v1 | 일정 확인 | 같은 자료 그림과 물음을 받아 answers의 id·yes로 답해요. |
 | `missed_summary.md` missed-v1.0 | 반 글 요약 | 못 본 반 칸 글을 받아 필요한 분량의 요약을 써요. |
