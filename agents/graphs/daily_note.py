@@ -12,6 +12,7 @@
 - 아이들은 동시에 처리한다. 동시 실행 수는 NOTE_DRAFT_CONCURRENCY(기본 5)로 묶는다(흐름 문서 5장).
 """
 
+from copy import deepcopy
 import json
 import logging
 import os
@@ -444,18 +445,25 @@ def masked_requests(child) -> list[dict]:
             for req in child.get("requests") or [] if req["type"] not in CARE_REQUEST_TYPES]
 
 
-def care_lines(requests) -> list[dict]:
+def source_request_ids(source) -> list[str]:
+    return list(dict.fromkeys(str(rid) for rid in [source.get("request_id"), *(source.get("request_ids") or [])]
+                              if rid is not None))
+
+
+def care_lines(requests, *, existing=()) -> list[dict]:
     """보호자 입력과 완료 기록만 옮긴다. 미완료 투약을 실시한 것으로 쓰지 않는다."""
-    lines = []
+    lines = deepcopy(list(existing))
     for req in requests:
         if req["type"] not in CARE_REQUEST_TYPES:
             continue
         care = req.get("care") or {}
         if care.get("cancelled_by_parent") or care.get("rejection"):
             continue
+        complete = False
         if req["type"] == "medication":
             fields = [care.get(k) for k in MEDICATION_FIELDS]
-            if care.get("missing_fields") or not all(fields):
+            complete = not care.get("missing_fields") and all(fields)
+            if not complete:
                 value = "투약 요청이 있어요. 정보를 확인해 주세요."
             else:
                 value = f"{fields[0]} {fields[1]}, {fields[2]}"
@@ -471,6 +479,7 @@ def care_lines(requests) -> list[dict]:
                 period = "낮" if hour == 12 else "오전" if hour < 12 else "오후"
                 display_hour = hour % 12 or 12
                 time_label = f"{period} {display_hour}시" + (f" {minute}분" if minute else "")
+            complete = bool(name)
             if name:
                 identity = f"{name}{f'({relation})' if relation else ''}"
                 value = f"{identity} {time_label} 인계 요청이 있었어요" if time_label else f"{identity} 인계 요청이 있었어요"
@@ -480,6 +489,11 @@ def care_lines(requests) -> list[dict]:
                     value += f" 희망 시각은 {time_label}예요."
         if care.get("completed_at") and care.get("result_line") and not care.get("missing_fields"):
             value += f" — {care['result_line']}"
+        same = next((line for line in lines if complete and line["key"] == REQUEST_KEY[req["type"]]
+                     and line["value"] == value and line.get("source", {}).get("type") == "request"), None)
+        if same is not None:
+            same["source"]["request_ids"] = list(dict.fromkeys([*source_request_ids(same["source"]), str(req["request_id"])]))
+            continue
         lines.append({"key": REQUEST_KEY[req["type"]], "label": "보호자 요청", "value": value,
                       "source": {"type": "request", "request_id": req["request_id"]}})
     return lines
@@ -608,7 +622,7 @@ def code_checks(own: list[dict], child: dict, found_data=None) -> list[dict]:
                 found.append(new_check(line["key"], GENERAL_KIND, sentence=line["value"], why="photo_unverified"))
             elif photos[photo_id].get("tag") == "auto":
                 found.append(new_check(line["key"], GENERAL_KIND, sentence=line["value"], why="photo_auto_tag"))
-    covered = {line["source"].get("request_id") for line in own if line["source"]["type"] == "request"}
+    covered = {rid for line in own if line["source"]["type"] == "request" for rid in source_request_ids(line["source"])}
     for req in child.get("requests") or []:
         care = req.get("care") or {}
         if care.get("cancelled_by_parent") or care.get("rejection"):

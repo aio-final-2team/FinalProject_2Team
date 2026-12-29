@@ -1,4 +1,4 @@
-import { term } from "@/domain/wording";
+import { pickupCheck, term } from "@/domain/wording";
 import { RELATION_LABEL } from "@/api/account";
 import { Fail, LoadFail } from "./OnState";
 import { ListRow } from "./ListRow";
@@ -180,7 +180,7 @@ export function CareSheet({ c, busy, fail, onClose, onAct }: { c: CareItem; busy
               {changed.size > 0 && <p className="cap" style={{ marginTop: 6 }}>이 글을 보낸 뒤 보호자가 칸을 고쳤어요. 고친 내용은 위 칸에 있어요.</p>}
             </section>
             {(c.care_checks ?? []).map((k) => <p key={k} className="ai"><img src="/v2/on.svg" alt="" /><span>{CHECK_LABEL[k] ?? k}</span></p>)}
-            {c.unregistered_pickup && <p className="ai"><img src="/v2/on.svg" alt="" /><span>등록되지 않은 분이 데리러 와요. 원에 먼저 확인해 주세요.</span></p>}
+            {c.unregistered_pickup && <p className="ai"><img src="/v2/on.svg" alt="" /><span>{pickupCheck(c)}</span></p>}
             {c.missing_fields.length > 0 && <p className="ai"><img src="/v2/on.svg" alt="" /><span>{c.missing_fields.map((f) => MISSING_LABEL[f] ?? f).join(", ")} 칸이 비어 있어요. 보호자 글을 보고 확인해 주세요.</span></p>}
             {reject ? (
               <RejectBox why={why} setWhy={setWhy} kind={c.type} busy={busy} onCancel={() => setReject(false)} onDone={(why) => onAct("reject", why)} />

@@ -8,6 +8,7 @@ from uuid import UUID, uuid4
 
 from sqlalchemy import text
 
+from agents.graphs.daily_note import source_request_ids
 from app.api.schemas.actions import NoteBatchIn, NoteDraftIn
 from app.core import config, note_activities, scope
 from app.core.config import settings
@@ -307,8 +308,8 @@ def photos_by_note(connection, org_id, notes):
 
 def _note_requests(conn, user, items):
     def source_ids(notes):
-        return {UUID(str(line["source"]["request_id"])) for n in notes
-                for line in n["content"]["items"] if line.get("source", {}).get("request_id")}
+        return {UUID(rid) for n in notes for line in n["content"]["items"]
+                for rid in source_request_ids(line.get("source", {}))}
 
     org = user.org_id
     rooms = conn.execute(text("""
@@ -477,10 +478,11 @@ def _check_sources(user, content, child_id, connection):
     child_room = None
     for line in content.items:
         if line.source.type == "request":
-            request = scope.request_in_scope(user, line.source.request_id, connection=connection)
-            if request["child_id"] != child_id or (
-                    line.key in ("medication", "pickup") and request["type"] != line.key):
-                raise ApiError(422, "VALIDATION_FAILED", field="content.items[].source.request_id")
+            for rid in source_request_ids(line.source.model_dump(mode="json")):
+                request = scope.request_in_scope(user, rid, connection=connection)
+                if request["child_id"] != child_id or (
+                        line.key in ("medication", "pickup") and request["type"] != line.key):
+                    raise ApiError(422, "VALIDATION_FAILED", field="content.items[].source.request_id")
         if line.source.type == "document":
             row = audit.document(connection, user, line.source.document_id, child_id)
             rooms = row["classroom_ids"]

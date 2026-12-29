@@ -61,7 +61,7 @@ function Line({ doc, r, closes, busy, save }: { doc: Doc; r: EventRow; closes: b
         : edit ? <Edit doc={doc} r={r} closes={closes} busy={busy} save={save} onClose={() => setEdit(false)} /> : (
           <div className="flex flex-wrap gap-2">
             <button type="button" style={{ minHeight: 44 }} className={`${button} flex-1`} disabled={busy} onClick={() => save({ add: [asIs(doc, r)] })}>{r.closed && !r.missing ? "쉬는 날로 정하기" : yes}</button>
-            {(closes || !r.missing || !whole) && <button type="button" style={{ minHeight: 44 }} className={button} disabled={busy} onClick={() => setEdit(true)}>고치기</button>}
+            {(closes || !r.missing || !whole) && <button type="button" style={{ minHeight: 44, paddingInline: 12 }} className={`${button} shrink-0 whitespace-nowrap`} disabled={busy} onClick={() => setEdit(true)}>고치기</button>}
             {(closes || !r.missing) && <button type="button" style={{ minHeight: 44 }} className="p-2 text-footnote text-ink2" disabled={busy} onClick={() => save({ remove: r.id })}>{no}</button>}
           </div>
         )}

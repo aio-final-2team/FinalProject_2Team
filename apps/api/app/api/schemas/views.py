@@ -426,6 +426,7 @@ class OpenCheck(BaseModel):
 
 
 class NoteLineOut(NoteLine):
+    request_statuses: dict[str, RequestStatus] | None = None
     # 지난 판의 빈 줄도 읽어서 고칠 수 있어요. 쓰기는 NoteLine이 검사해요.
     validate_nonblank = False
     value: str

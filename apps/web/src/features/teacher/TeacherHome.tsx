@@ -17,6 +17,7 @@ import { BellLink } from "@/components/BellLink";
 import { Icon } from "@/components/Icon";
 import { QueryState } from "@/components/QueryState";
 import { dateLabel, todayKST } from "@/domain/notes";
+import { pickupCheckShort } from "@/domain/wording";
 
 const careTime = (item: CareItem) => item.type === "medication" ? item.medication_time : item.pickup_time;
 const careLabel = (item: CareItem) => item.type === "medication" ? "투약" : "하원";
@@ -86,7 +87,7 @@ export function TeacherHome() {
                     <Link to={`/teacher/care?${params}`} className="grid h-full min-h-14 content-start gap-0.5 rounded-xl bg-fill px-2 py-2">
                       <span className="text-callout font-bold tabular-nums">{time ?? "시간 미정"}</span>
                       <span className="break-words text-footnote">{item.child_name ? `${item.child_name} · ` : ""}{careLabel(item)}</span>
-                      {item.unregistered_pickup && <span className="text-caption font-semibold text-danger">미등록 인계자</span>}
+                      {item.unregistered_pickup && <span className="text-caption font-semibold text-danger">{pickupCheckShort(item)}</span>}
                     </Link>
                   </li>
                 );
