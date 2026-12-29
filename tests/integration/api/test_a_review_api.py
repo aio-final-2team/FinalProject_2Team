@@ -177,7 +177,7 @@ def test_consult_risk_releases_without_booking(client, teacher, mode):
             assert len(commands.messages(conn, ORG, source)) == 1
 
 
-def test_new_parent_input_invalidates_followup(client, teacher, mode):
+def test_new_parent_input_keeps_followup(client, teacher, mode):
     source = request_source(mode)
     rid = prepare("consultation", "consult_slots", source=source)
     if mode == "mock":
@@ -186,8 +186,35 @@ def test_new_parent_input_invalidates_followup(client, teacher, mode):
     else:
         with transaction() as conn:
             commands.append_message(conn, ORG, source, seed.PARENT, "[TEST] 변경")
-    assert client.get(URL, headers=teacher).json()["total"] == 0
-    err(decide(client, teacher, rid, "create_followup"), 409, "CARD_VERSION_CONFLICT")
+    item, = client.get(URL, headers=teacher).json()["items"]
+    assert item["id"] == str(rid) and "create_followup" in item["allowed_actions"]
+    result = decide(client, teacher, rid, "create_followup")
+    assert result.status_code == 200, result.text
+    linked = UUID(result.json()["followup_request_id"])
+    if mode == "mock":
+        assert [m.body for m in store.messages_of(linked)] == ["[TEST] 상담도 해주세요"]
+    else:
+        with transaction() as conn:
+            assert [m["body"] for m in commands.messages(conn, ORG, linked)] == ["[TEST] 상담도 해주세요"]
+
+
+@pytest.mark.parametrize("mode", ["mock"], indirect=True)
+@pytest.mark.parametrize("kind,work", [("inquiry", "consultation"), ("consultation", "inquiry")])
+def test_mock_unclear_risk_goes_on_without_losing_the_original(client, teacher, mode, kind, work):
+    source = request_source(mode, kind)
+    rid = prepare(work, "consult_slots" if work == "consultation" else "reply_draft", hold=HoldCode.RISK, source=source)
+    before, = client.get(URL, headers=teacher).json()["items"]
+    assert ("create_followup" in before["allowed_actions"]) == (kind == "consultation")
+    state = store.state()
+    state.messages.append(store.Message(state.next_int(), source, "user", seed.PARENT, "[TEST] 새 글"))
+    row, = client.get(URL, headers=teacher).json()["items"]
+    assert "create_followup" in row["allowed_actions"]
+    response = decide(client, teacher, rid, "create_followup")
+    assert response.status_code == 200, response.text
+    linked = UUID(response.json()["followup_request_id"])
+    assert [m.body for m in store.messages_of(linked)] == ["[TEST] 상담도 해주세요"]
+    assert not state.agent_reviews[rid]["holds"] and not store.confirmed_booking_of(source)
+    assert decide(client, teacher, rid, "create_followup").json() == response.json()
 
 
 def test_concurrent_followup_once(client, teacher, director, mode):

@@ -1,6 +1,6 @@
 """[TEST] A의 상담 후보·빈 날·장애가 접수 판마다 실제 검토 한 건으로 이어지는지 확인한다."""
 
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 import pytest
 from sqlalchemy import text
@@ -12,6 +12,18 @@ from tests.integration.db.test_a_reply import model, run, run_all
 from tests.integration.db.test_a_sources import ORG, upload
 from tests.integration.db.test_consultations import future_day
 from tests.integration.db.test_fx_fail_replies import COLOR, FIRST, cite, links, request, split
+
+
+def run_parts(engine, rid, proposal):
+    results, save = [], entry._save
+
+    def capture(*args):
+        results.append(args[3])
+        return save(*args)
+
+    with patch.object(entry, "_save", capture):
+        run_all(engine, rid, proposal)
+    return tuple(results)
 
 
 @pytest.fixture
@@ -40,12 +52,16 @@ def test_one_consultation_one_result(seeded_db, schedule, mode, attempts):
         schedule.return_value = []
     elif mode != "slots":
         schedule.side_effect = TimeoutError if mode == "timeout" else RuntimeError
-    run_all(seeded_db, rid, split(first, second, kind="consultation"))  # 새 글에 밀린 첫 판은 건너뛴다
-    results = run(seeded_db, rid, split(first, second, kind="consultation"))
+    run_all(seeded_db, rid, split(first, dict(work_type="consultation", quote=second, continues=True), kind="consultation"))  # 새 글에 밀린 첫 판은 건너뛴다
+    results = run_parts(seeded_db, rid, split(first, dict(work_type="consultation", quote=second, continues=True), kind="consultation"))
     assert schedule.call_count == attempts
     with seeded_db.connect() as conn:
         row, = links(conn, rid)
-        assert (row.evidence_start, row.evidence_end) == (0, len(f"{first}\n{second}"))
+        assert (row.evidence_start, row.evidence_end) == (0, len(first))
+        flags = conn.scalar(text("""SELECT e.detail->'flags' FROM events e JOIN agent_dispatch d
+            ON e.detail->>'dispatch_id'=d.id::text WHERE d.incident_id=:id AND d.seq=1
+              AND e.detail ? 'flags' ORDER BY e.id DESC LIMIT 1"""), dict(id=rid))
+        assert [f"{first}\n{second}"[a:b] for a, b in flags["consultation_spans"]] == [first, second]
         assert len(commands.messages(conn, ORG, rid)) == 2
         assert not conn.scalar(text("SELECT 1 FROM consultation_bookings WHERE request_id=:id"), dict(id=rid))
         count = conn.scalar(text("SELECT count(*) FROM cards WHERE request_id=:id"), dict(id=rid))
@@ -88,7 +104,7 @@ def test_same_condition_in_new_parent_message_is_a_new_input(seeded_db, schedule
     run(seeded_db, rid, split(ask, kind="consultation"))
     with seeded_db.begin() as conn:
         mid = commands.append_message(conn, ORG, rid, seed.PARENT, ask)
-    run(seeded_db, rid, split(ask, ask, kind="consultation"))
+    run_all(seeded_db, rid, split(ask, dict(work_type="consultation", quote=ask, continues=True), kind="consultation"))
     assert schedule.call_count == 2
     with seeded_db.connect() as conn:
         reviews = conn.execute(text("""
@@ -118,7 +134,7 @@ def test_two_distinct_dates_are_offered_in_their_own_requests(seeded_db, monkeyp
         return slots.checked_preference(dict(date_from=wished, date_to=wished))
 
     monkeypatch.setattr(slots, "read_preference", read_preference)
-    run(seeded_db, rid, split(first, second, kind="consultation"))
+    run(seeded_db, rid, split(first, dict(work_type="consultation", quote=second, continues=False), kind="consultation"))
     assert [call.args[-2] for call in schedule.call_args_list] == [day, later]
     with seeded_db.connect() as conn:
         one, two = links(conn, rid)

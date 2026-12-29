@@ -1,5 +1,6 @@
 """[TEST] QA 원의 격리·재시드·트랜잭션과 안전한 진단 계약."""
 
+import json
 import secrets
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
@@ -76,15 +77,10 @@ def create(client, headers, tag="sj", trace=None):
               "child_id": str(qa_id(tag, seed.CHILD) if tag else seed.CHILD)})
 
 
-def test_five_orgs_match_seed_and_second_boot_preserves_edits(client, qa_db):
+def test_qa_orgs_match_seed_and_second_boot_preserves_edits(client, qa_db):
     from app.modules.feed import feed
     from unittest.mock import patch
 
-    with patch.object(backend, "feed", feed):
-        for org in QA_ORGS:
-            rows = client.get(BASE + "/feed/neighborhood", headers=login(client, org["tag"], "parent01")).json()
-            assert rows["total"] == 2
-            assert {p["author_label"] for p in rows["items"]} == {org["name"] + " 이웃원 학부모"}
     with transaction() as connection:
         actual = set(connection.scalars(text("""SELECT c.table_name FROM information_schema.columns c
             JOIN information_schema.tables t USING(table_catalog,table_schema,table_name)
@@ -92,7 +88,7 @@ def test_five_orgs_match_seed_and_second_boot_preserves_edits(client, qa_db):
         assert set(qa_orgs.DELETE_ORDER) == actual - set(qa_orgs.KEPT_TABLES)
     demo = snapshot(seed.ORG)
     rooms = {r["video_room"] for r in demo["consultation_bookings"] if r["mode"] == "video"}
-    for org in QA_ORGS:
+    for org in QA_ORGS[:5]:
         current = snapshot(qa_id(org["tag"], seed.ORG))
         current_rooms = {r["video_room"] for r in current["consultation_bookings"] if r["mode"] == "video"}
         assert len(current_rooms) == 1 and rooms.isdisjoint(current_rooms)
@@ -102,15 +98,86 @@ def test_five_orgs_match_seed_and_second_boot_preserves_edits(client, qa_db):
         stable = lambda rows: sum(r.get("action") != "notification_deferred" for r in rows)  # noqa: E731
         assert {t: stable(rows) for t, rows in current.items()} == {t: stable(rows) + SIGNUP_ROWS.get(t, 0) for t, rows in demo.items()}
         assert {u["display_name"] for u in current["users"] if u["account_id"] is None} == {u["display_name"] for u in demo["users"]}
+    # 로그인은 갱신 토큰을 저장하므로 시드끼리의 행 수를 견준 뒤에 해요.
+    with patch.object(backend, "feed", feed):
+        for org in QA_ORGS:
+            rows = client.get(BASE + "/feed/neighborhood", headers=login(client, org["tag"], "parent01")).json()
+            assert rows["total"] == 2
+            assert {p["author_label"] for p in rows["items"]} == {org["name"] + " 이웃원 학부모"}
     with transaction() as connection:
         connection.execute(text("UPDATE children SET display_name='[TEST] 유지' WHERE id=:id"),
                            {"id": qa_id("sj", seed.CHILD)})
-    before = snapshot(qa_id("sj", seed.ORG))
+    before = {qa_id(o["tag"], seed.ORG): snapshot(qa_id(o["tag"], seed.ORG)) for o in QA_ORGS}
     with transaction() as connection:
         qa_orgs.seed_qa_orgs(connection)
-        assert connection.scalar(text("SELECT count(*) FROM organizations")) == 12
-    assert snapshot(qa_id("sj", seed.ORG)) == before
+        assert connection.scalar(text("SELECT count(*) FROM organizations")) == 14
+    assert {org: snapshot(org) for org in before} == before
     assert snapshot(seed.ORG) == demo
+
+
+def test_qa_org_order_and_signup_identifiers_are_unique():
+    from db.seeds.signup_states import code, phone
+
+    assert [(o["tag"], o["name"], o["login_prefix"]) for o in QA_ORGS] == [
+        (tag, f"QA {name} 원", f"{tag}.") for tag, name in
+        (("sj", "성주"), ("ym", "영민"), ("jh", "지혜"), ("ih", "인혜"), ("tw", "태웅"))
+    ] + [("film", "햇살유치원", "film.")]
+    assert len({phone(o["tag"], slot) for o in QA_ORGS for slot in range(1, 13)}) == 72
+    assert phone("film", 1) == "01000000601"
+    assert len({code(o["tag"], "TCHR") for o in QA_ORGS}) == 6
+
+
+@pytest.mark.parametrize("tag,name,bookings", [("film", "손영민 선생님", 0), ("sj", "별빛반 선생님", 1)])
+def test_film_reset_keeps_name_and_january_seventh_afternoon_free(client, qa_db, monkeypatch, tag, name, bookings):
+    from datetime import date, datetime
+    from app.core.schedule import KST, school_day
+    from app.modules.documents.calendar import closed_spans
+    from db.seeds import consultations, daily_records, demo, history
+
+    class FilmingDay(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            value = cls(2027, 1, 4, 10, tzinfo=KST)
+            return value.astimezone(tz) if tz else value.replace(tzinfo=None)
+
+    for module in (seed, demo, consultations, daily_records, history):
+        monkeypatch.setattr(module, "datetime", FilmingDay)
+    headers = login(client, tag)
+    assert client.get(BASE + "/me", headers=headers).json()["user"]["display_name"] == name
+    org, teacher = qa_id(tag, seed.ORG), qa_id(tag, seed.TEACHER)
+    others = {qa_id(o["tag"], seed.ORG): snapshot(qa_id(o["tag"], seed.ORG))
+              for o in QA_ORGS if o["tag"] != tag}
+    others[seed.ORG] = snapshot(seed.ORG)
+    with transaction() as connection:
+        connection.execute(text("UPDATE users SET display_name='[TEST] 바꾼 이름' WHERE id=:id"), {"id": teacher})
+    for _ in range(2):
+        response = client.post(RESET, headers=headers)
+        assert response.status_code == 200, response.text
+        assert response.json()["org_name"] == ("햇살유치원" if tag == "film" else "QA 성주 원")
+        assert client.get(BASE + "/me", headers=headers).json()["user"]["display_name"] == name
+        state = snapshot(org)
+        if tag == "film":
+            assert "별빛반 선생님" not in json.dumps(state, ensure_ascii=False, default=str)
+        guardian = next(u for u in state["users"] if u["login_id"] == f"{tag}.parent-c4-12")
+        child = next(c for c in state["children"] if c["display_name"] == "지아")
+        assert child["classroom_id"] == qa_id(tag, seed.CLASS_STAR)
+        assert any(g["child_id"] == child["id"] and g["user_id"] == guardian["id"] for g in state["child_guardians"])
+        assert any(g["child_id"] == child["id"] for g in state["face_gallery"])
+        assert any(s["classroom_id"] == child["classroom_id"] and s["user_id"] == teacher for s in state["classroom_staff"])
+        assert all(any(d["title"].startswith(title) for d in state["documents"])
+                   for title in ("1월 가정통신문", "1월 월간 일정"))
+        assert len(state["daily_notes"]) == 400 and len(state["class_photos"]) == 36
+        assert {n["note_date"] for n in state["daily_notes"]} == set(history.school_days(date(2027, 1, 4), 10))
+        start, end = (FilmingDay(2027, 1, 7, hour, tzinfo=KST) for hour in (14, 17))
+        with transaction() as connection:
+            assert school_day(start.date(), closed_spans(connection, org))
+            args = {"org": org, "teacher": teacher, "room": qa_id(tag, seed.ROOM), "start": start, "end": end}
+            assert connection.scalar(text("""SELECT count(*) FROM consultation_bookings WHERE org_id=:org
+                AND status='confirmed' AND (teacher_id=:teacher OR room_id=:room)
+                AND period && tstzrange(:start,:end,'[)')"""), args) == bookings
+            assert connection.scalar(text("""SELECT count(*) FROM staff_busy_blocks WHERE org_id=:org
+                AND user_id=:teacher AND period && tstzrange(:start,:end,'[)')"""), args) == 0
+    assert {o: snapshot(o) for o in others} == others
 
 
 def test_existing_qa_org_gets_new_terms_consents_on_next_boot(client, qa_db):
@@ -158,8 +225,11 @@ def test_reset_restores_all_tables_and_keeps_other_org_rows_and_token(client, qa
     assert counted(body["deleted"]) == {table: len(rows) for table, rows in before.items()}
     assert body["seeded"] == {table: len(initial[table]) for table in ("users", "children", "documents")}
     after = snapshot(org)
-    assert {t: len(r) for t, r in after.items()} == {t: len(r) + (t == "events") for t, r in initial.items()}
+    assert {t: len(r) for t, r in after.items()} == {
+        t: 0 if t == "refresh_tokens" else len(r) + (t == "events") for t, r in initial.items()}
     for table in initial:
+        if table == "refresh_tokens":
+            continue  # 되돌리면 기존 갱신 토큰은 지우고 시드로 다시 만들지 않아요.
         # 가입 중간 상태의 이력·알림은 실제 가입 길로 새로 써서 번호가 새로 매겨져요. 견본에서 복사한 행만 견줘요.
         copied = lambda rows: {r["id"] for r in rows if "id" in r and not (type(r["id"]) is int and r["id"] < 10**12)}  # noqa: E731
         assert copied(initial[table]) <= copied(after[table])
@@ -194,9 +264,9 @@ def test_qa_reset_clears_fixed_meetup_rsvps_and_missed_reads(client, qa_db, monk
         assert fixed.status_code == 200 and fixed.json()["status"] == "fixed", fixed.text
         read = client.post(classroom + "/missed/read", headers=parent)
         assert read.status_code == 200 and read.json()["read_at"], read.text
+    headers = login(client)
     before = snapshot(org)
     others = {o: snapshot(o) for o in (seed.ORG, qa_id("ym", seed.ORG))}
-    headers = login(client)
     with monkeypatch.context() as failed:
         def fail(*args):
             raise RuntimeError("[TEST] 확정 모임 초기화 실패")
@@ -213,7 +283,7 @@ def test_qa_reset_clears_fixed_meetup_rsvps_and_missed_reads(client, qa_db, monk
         assert [row.get("id") for row in after[table]] == [row.get("id") for row in initial[table]]
     assert [m["status"] for m in after["class_meetups"]].count("fixed") == 1
     assert {t: len(rows) for t, rows in after.items()} == {
-        t: len(rows) + (t == "events") for t, rows in initial.items()}
+        t: 0 if t == "refresh_tokens" else len(rows) + (t == "events") for t, rows in initial.items()}
     assert {o: snapshot(o) for o in others} == others
     assert client.get(f"{BASE}/classrooms/{qa_id('sj', seed.CLASS_STAR)}/children", headers=headers).status_code == 200
 
@@ -353,7 +423,7 @@ def test_info_is_public_allowlisted_and_reports_deployment(client, qa_db, monkey
     info = response.json()
     assert info["commit"] == "[TEST] abc123" and info["migration"] == "0076"
     assert info["deployed_at"] == "2026-11-27T12:00:00+09:00" and info["data_backend"] == "db"
-    assert info["qa_orgs"] == list(QA_ORGS)
+    assert info["qa_orgs"] == [{key: org[key] for key in ("tag", "name", "login_prefix")} for org in QA_ORGS]
     assert not any(word in response.text.lower() for word in ("password", "secret", "key", "postgresql"))
 
 
@@ -473,15 +543,16 @@ def test_qa_reset_signup_rows_orphan_accounts_and_shared_account_isolation(clien
                 connection.execute(text("""INSERT INTO join_requests(org_id,invite_id,account_id,child_id,relation)
                     VALUES (:org,:invite,:account,:child,'mother')"""), {"org": qa_id(tag, seed.ORG),
                     "invite": invite_id, "account": account.id, "child": qa_id(tag, seed.CHILD)})
+    headers = login(client)
     before, other_before = snapshot(org), snapshot(other)
     shared_before = accounts.get_account(shared.id)
     with monkeypatch.context() as failed:
         def fail(*args):
             raise RuntimeError("[TEST] 가입 자료 초기화 뒤 재시드 실패")
         failed.setattr(qa_orgs, "populate", fail)
-        assert client.post(RESET, headers=login(client)).status_code == 500
+        assert client.post(RESET, headers=headers).status_code == 500
     assert snapshot(org) == before and accounts.get_account(only.id) is not None
-    response = client.post(RESET, headers=login(client))
+    response = client.post(RESET, headers=headers)
     assert response.status_code == 200, response.text
     deleted = response.json()["deleted"]
     assert deleted["invites"] == 2 + SIGNUP_ROWS["invites"] and deleted["join_requests"] == 1 + SIGNUP_ROWS["join_requests"]

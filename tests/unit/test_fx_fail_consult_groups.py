@@ -37,9 +37,9 @@ def offers(p):
 def test_condition_boundaries(p, first, second):
     """한 글 안에서 AI가 나눈 상담은 늘 따로 찾아요. 시간 카드는 첫 상담만 만들고 둘째는 이어 갈 검토로 남겨요.
 
-    답 전에 이어 쓴 글이면 마지막 글의 때로 한 번만 제안해요."""
+    이 시험의 AI 대역은 다음 글을 같은 상담의 변경(continues=true)으로 정해요."""
     supervisor = Mock()
-    supervisor.json.return_value = dict(items=[dict(work_type="consultation", quote=q) for q in (first, second)])
+    supervisor.json.return_value = dict(items=[dict(work_type="consultation", quote=q, continues=i > 0) for i, q in enumerate((first, second))])
     run(p, "consultation", f"{first} {second}", supervisor=supervisor)
     assert offers(p) == (2, 1, 2)
     p.schedule.consult_slots.reset_mock()
@@ -59,7 +59,8 @@ def test_separate_consultations_without_a_time_are_not_folded(p, texts, cards):
     quotes = [q for text in texts for q in text.replace("요. ", "요.|").split("|")]
     supervisor = Mock()
     supervisor.json.return_value = dict(items=[
-        dict(work_type="consultation", quote=q, slot_quote="내일 오후" if "내일" in q else None) for q in quotes])
+        dict(work_type="consultation", quote=q, slot_quote="내일 오후" if "내일" in q else None,
+             continues=q == "내일 오후요.") for q in quotes])
     run(p, "consultation", talk(*texts), supervisor=supervisor)
     assert offers(p) == (cards, 1, cards)
 
@@ -112,7 +113,7 @@ def test_repeated_consultation_on_both_sides_of_an_inquiry(p, followed):
     consult = "상담을 신청해요."
     question = "준비물은요?"
     parts = [dict(work_type="consultation", quote=consult), dict(work_type="inquiry", quote=question),
-             dict(work_type="consultation", quote=consult)]
+             dict(work_type="consultation", quote=consult, continues=True)]
     supervisor = Mock()
     supervisor.json.return_value = dict(items=parts)
     body = talk(consult, f"{question} {consult}") if followed else f"{consult} {question} {consult}"
@@ -127,11 +128,25 @@ def test_context_time_is_not_a_consultation_preference(p):
     meeting = "내일 면담할 수 있을까요?"
     supervisor = Mock()
     parts = [dict(work_type="consultation", quote=context, slot_quote=None),
-             dict(work_type="consultation", quote=meeting, slot_quote="내일")]
+             dict(work_type="consultation", quote=meeting, slot_quote="내일", continues=True)]
     supervisor.json.return_value = dict(items=parts)
     run(p, "consultation", talk(context, meeting), supervisor=supervisor)
     assert [c.args[-2] for c in p.schedule.consult_slots.call_args_list] == [TOMORROW]
     assert "slot_quote" in supervisor.json.call_args.args[0]
+
+
+@pytest.mark.parametrize("first,second,quotes,wanted", [
+    ("화요일 3시에 상담 되나요?", "아니다 수요일로 할게요", ("화요일 3시", "수요일"), "화요일 3시에 상담 되나요? 아니다 수요일로 할게요"),
+    ("면담 부탁드려요", "화요일 2시요", (None, "화요일 2시"), "화요일 2시"),
+    ("다음 주쯤 상담하고 싶어요", "네 감사합니다", ("다음 주쯤", None), "다음 주쯤"),
+])
+def test_a_time_changed_in_the_next_message_is_read_with_the_words_that_changed_it(p, first, second, quotes, wanted):
+    supervisor = Mock()
+    supervisor.json.return_value = dict(items=[
+        dict(work_type="consultation", quote=first, slot_quote=quotes[0]),
+        dict(work_type="consultation", quote=second, slot_quote=quotes[1], continues=True)])
+    run(p, "consultation", talk(first, second), supervisor=supervisor)
+    assert [c.args[4] for c in p.schedule.read_wish.call_args_list] == [wanted]
 
 
 @pytest.mark.parametrize("bad", ["없는 인용", " ", ["내일"], True])
@@ -160,7 +175,7 @@ def test_disjoint_times_survive_even_if_the_quoted_day_matches(p, first, second,
 def test_non_adjacent_conditions_do_not_steal_followup_sequence(p):
     supervisor, reply = Mock(), Mock()
     parts = [dict(work_type="consultation", quote="면담이요."),
-             dict(work_type="consultation", quote="시간은요?"),
+             dict(work_type="consultation", quote="시간은요?", continues=True),
              dict(work_type="inquiry", quote="식단은요?")]
     supervisor.json.return_value = dict(items=parts)
     reply.json.return_value = dict(tool="draft_answer")
@@ -172,7 +187,7 @@ def test_non_adjacent_conditions_do_not_steal_followup_sequence(p):
 def test_worker_reuses_the_same_day_for_a_following_time_question(p):
     supervisor, worker = Mock(), Mock()
     pieces = ["내일 오후에 상담 신청해요.", "몇 시가 좋을까요?"]
-    supervisor.json.return_value = dict(items=[dict(work_type="consultation", quote=q) for q in pieces])
+    supervisor.json.return_value = dict(items=[dict(work_type="consultation", quote=q, continues=i > 0) for i, q in enumerate(pieces)])
 
     def action(system, user):
         if not json.loads(user)["history"]:

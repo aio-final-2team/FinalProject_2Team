@@ -489,11 +489,13 @@ def seed_requests(connection, on, days, relative):
         steps.close()
 
 
-def seed_consultations(connection, on, now):
+def seed_consultations(connection, on, now, *, future=True):
     from db.seeds.consultations import seed_case
 
     ahead, back = school_days(on, 8, 1), school_days(on, 8)
     for spec in COMMUNITY["consultations"]:
+        if not future and spec["day"] > 0:
+            continue  # 촬영용 원은 지난 상담만 두고 앞으로 예약할 시간은 비워요.
         child, teacher = CHILDREN[spec["child"]], USERS[spec["teacher"]]["id"]
         parents = guardians(connection, child["id"])
         if not parents:
@@ -609,7 +611,7 @@ def seed_bus(connection, days):
                            read=due + timedelta(minutes=10))
 
 
-def seed_history(connection, *, on=None, write_media=True, relative_requests=False):
+def seed_history(connection, *, on=None, write_media=True, relative_requests=False, future_consultations=True):
     """relative_requests: 고정 날짜 보호자 요청도 오늘 기준으로 옮겨요(QA 원 전용. 데모 원은 기존 날짜를 지켜요)."""
     now = datetime.now(KST)
     now = datetime.combine(on, now.timetz()) if on else now  # 기준일을 주면 '지금'도 그날로 봐요.
@@ -623,7 +625,7 @@ def seed_history(connection, *, on=None, write_media=True, relative_requests=Fal
     seed_notes(connection, days)
     seed_feed(connection, now, write_media)
     seed_requests(connection, on, days, relative_requests)
-    seed_consultations(connection, on, now)
+    seed_consultations(connection, on, now, future=future_consultations)
     seed_meetups(connection, on, now)
     seed_bus(connection, days)
 

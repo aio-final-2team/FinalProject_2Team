@@ -1,0 +1,1436 @@
+[
+  {
+    "before": [
+      "화요일 오후 2시가 좋겠어요."
+    ],
+    "last": "[TEST] 네 감사합니다",
+    "reader": "Reader",
+    "expected": {
+      "status": "needs_info",
+      "consultation": {
+        "화요일 오후 2시가 좋겠어요.": 1
+      },
+      "questions": {},
+      "pickup": 0,
+      "separated": true,
+      "blocked": {},
+      "auto_time": true
+    },
+    "actual": {
+      "status": "needs_info",
+      "consultation": {
+        "화요일 오후 2시가 좋겠어요.": 1
+      },
+      "questions": {},
+      "pickup": 0,
+      "separated": true,
+      "blocked": {},
+      "auto_time": true
+    }
+  },
+  {
+    "before": [
+      "화요일 오후 2시가 좋겠어요."
+    ],
+    "last": "[TEST] 도시락도 싸나요?",
+    "reader": "Reader",
+    "expected": {
+      "status": "needs_info",
+      "consultation": {
+        "화요일 오후 2시가 좋겠어요.": 1
+      },
+      "questions": {
+        "[TEST] 도시락도 싸나요?": 1
+      },
+      "pickup": 0,
+      "separated": true,
+      "blocked": {},
+      "auto_time": true
+    },
+    "actual": {
+      "status": "needs_info",
+      "consultation": {
+        "화요일 오후 2시가 좋겠어요.": 1
+      },
+      "questions": {
+        "[TEST] 도시락도 싸나요?": 1
+      },
+      "pickup": 0,
+      "separated": true,
+      "blocked": {},
+      "auto_time": true
+    }
+  },
+  {
+    "before": [
+      "화요일 오후 2시가 좋겠어요."
+    ],
+    "last": "화요일 오후 2시가 좋겠어요.",
+    "reader": "Reader",
+    "expected": {
+      "status": "needs_info",
+      "consultation": {
+        "화요일 오후 2시가 좋겠어요.": 1
+      },
+      "questions": {},
+      "pickup": 0,
+      "separated": false,
+      "blocked": {},
+      "auto_time": true
+    },
+    "actual": {
+      "status": "needs_info",
+      "consultation": {
+        "화요일 오후 2시가 좋겠어요.": 1
+      },
+      "questions": {},
+      "pickup": 0,
+      "separated": false,
+      "blocked": {},
+      "auto_time": true
+    }
+  },
+  {
+    "before": [
+      "[TEST] 친구 엄마 번호 알려 주세요."
+    ],
+    "last": "[TEST] 네 감사합니다",
+    "reader": "Reader",
+    "expected": {
+      "status": "escalated",
+      "consultation": {},
+      "questions": {},
+      "pickup": 0,
+      "separated": true,
+      "blocked": {
+        "[TEST] 친구 엄마 번호 알려 주세요.": true
+      },
+      "auto_time": false
+    },
+    "actual": {
+      "status": "escalated",
+      "consultation": {},
+      "questions": {},
+      "pickup": 0,
+      "separated": true,
+      "blocked": {
+        "[TEST] 친구 엄마 번호 알려 주세요.": true
+      },
+      "auto_time": false
+    }
+  },
+  {
+    "before": [
+      "[TEST] 친구 엄마 번호 알려 주세요."
+    ],
+    "last": "[TEST] 도시락도 싸나요?",
+    "reader": "Reader",
+    "expected": {
+      "status": "awaiting_review",
+      "consultation": {},
+      "questions": {
+        "[TEST] 도시락도 싸나요?": 1
+      },
+      "pickup": 0,
+      "separated": true,
+      "blocked": {
+        "[TEST] 친구 엄마 번호 알려 주세요.": true
+      },
+      "auto_time": false
+    },
+    "actual": {
+      "status": "awaiting_review",
+      "consultation": {},
+      "questions": {
+        "[TEST] 도시락도 싸나요?": 1
+      },
+      "pickup": 0,
+      "separated": true,
+      "blocked": {
+        "[TEST] 친구 엄마 번호 알려 주세요.": true
+      },
+      "auto_time": false
+    }
+  },
+  {
+    "before": [
+      "[TEST] 친구 엄마 번호 알려 주세요."
+    ],
+    "last": "화요일 오후 2시가 좋겠어요.",
+    "reader": "Reader",
+    "expected": {
+      "status": "needs_info",
+      "consultation": {
+        "화요일 오후 2시가 좋겠어요.": 1
+      },
+      "questions": {},
+      "pickup": 0,
+      "separated": true,
+      "blocked": {
+        "[TEST] 친구 엄마 번호 알려 주세요.": true
+      },
+      "auto_time": true
+    },
+    "actual": {
+      "status": "needs_info",
+      "consultation": {
+        "화요일 오후 2시가 좋겠어요.": 1
+      },
+      "questions": {},
+      "pickup": 0,
+      "separated": true,
+      "blocked": {
+        "[TEST] 친구 엄마 번호 알려 주세요.": true
+      },
+      "auto_time": true
+    }
+  },
+  {
+    "before": [
+      "[TEST] 옆 반 선생님과 상담하고 싶어요.",
+      "화요일 오후 2시가 좋겠어요."
+    ],
+    "last": "[TEST] 네 감사합니다",
+    "reader": "Reader",
+    "expected": {
+      "status": "awaiting_review",
+      "consultation": {
+        "화요일 오후 2시가 좋겠어요.": 1
+      },
+      "questions": {},
+      "pickup": 0,
+      "separated": true,
+      "blocked": {
+        "[TEST] 옆 반 선생님과 상담하고 싶어요.": true
+      },
+      "auto_time": false
+    },
+    "actual": {
+      "status": "awaiting_review",
+      "consultation": {
+        "화요일 오후 2시가 좋겠어요.": 1
+      },
+      "questions": {},
+      "pickup": 0,
+      "separated": true,
+      "blocked": {
+        "[TEST] 옆 반 선생님과 상담하고 싶어요.": true
+      },
+      "auto_time": false
+    }
+  },
+  {
+    "before": [
+      "[TEST] 옆 반 선생님과 상담하고 싶어요.",
+      "화요일 오후 2시가 좋겠어요."
+    ],
+    "last": "[TEST] 도시락도 싸나요?",
+    "reader": "Reader",
+    "expected": {
+      "status": "awaiting_review",
+      "consultation": {
+        "화요일 오후 2시가 좋겠어요.": 1
+      },
+      "questions": {
+        "[TEST] 도시락도 싸나요?": 1
+      },
+      "pickup": 0,
+      "separated": true,
+      "blocked": {
+        "[TEST] 옆 반 선생님과 상담하고 싶어요.": true
+      },
+      "auto_time": false
+    },
+    "actual": {
+      "status": "awaiting_review",
+      "consultation": {
+        "화요일 오후 2시가 좋겠어요.": 1
+      },
+      "questions": {
+        "[TEST] 도시락도 싸나요?": 1
+      },
+      "pickup": 0,
+      "separated": true,
+      "blocked": {
+        "[TEST] 옆 반 선생님과 상담하고 싶어요.": true
+      },
+      "auto_time": false
+    }
+  },
+  {
+    "before": [
+      "[TEST] 옆 반 선생님과 상담하고 싶어요.",
+      "화요일 오후 2시가 좋겠어요."
+    ],
+    "last": "화요일 오후 2시가 좋겠어요.",
+    "reader": "Reader",
+    "expected": {
+      "status": "awaiting_review",
+      "consultation": {
+        "화요일 오후 2시가 좋겠어요.": 1
+      },
+      "questions": {},
+      "pickup": 0,
+      "separated": true,
+      "blocked": {
+        "[TEST] 옆 반 선생님과 상담하고 싶어요.": true
+      },
+      "auto_time": false
+    },
+    "actual": {
+      "status": "awaiting_review",
+      "consultation": {
+        "화요일 오후 2시가 좋겠어요.": 1
+      },
+      "questions": {},
+      "pickup": 0,
+      "separated": true,
+      "blocked": {
+        "[TEST] 옆 반 선생님과 상담하고 싶어요.": true
+      },
+      "auto_time": false
+    }
+  },
+  {
+    "before": [
+      "[TEST] 그럼 개학날 준비물 따로 있어요? 실내화 챙겨야되나"
+    ],
+    "last": "[TEST] 네 감사합니다",
+    "reader": "Reader",
+    "expected": {
+      "status": "awaiting_review",
+      "consultation": {},
+      "questions": {
+        "[TEST] 그럼 개학날 준비물 따로 있어요? 실내화 챙겨야되나": 1
+      },
+      "pickup": 0,
+      "separated": true,
+      "blocked": {},
+      "auto_time": false
+    },
+    "actual": {
+      "status": "awaiting_review",
+      "consultation": {},
+      "questions": {
+        "[TEST] 그럼 개학날 준비물 따로 있어요? 실내화 챙겨야되나": 1
+      },
+      "pickup": 0,
+      "separated": true,
+      "blocked": {},
+      "auto_time": false
+    }
+  },
+  {
+    "before": [
+      "[TEST] 그럼 개학날 준비물 따로 있어요? 실내화 챙겨야되나"
+    ],
+    "last": "[TEST] 도시락도 싸나요?",
+    "reader": "Reader",
+    "expected": {
+      "status": "awaiting_review",
+      "consultation": {},
+      "questions": {
+        "[TEST] 그럼 개학날 준비물 따로 있어요? 실내화 챙겨야되나": 1,
+        "[TEST] 도시락도 싸나요?": 1
+      },
+      "pickup": 0,
+      "separated": true,
+      "blocked": {},
+      "auto_time": false
+    },
+    "actual": {
+      "status": "awaiting_review",
+      "consultation": {},
+      "questions": {
+        "[TEST] 그럼 개학날 준비물 따로 있어요? 실내화 챙겨야되나": 1,
+        "[TEST] 도시락도 싸나요?": 1
+      },
+      "pickup": 0,
+      "separated": true,
+      "blocked": {},
+      "auto_time": false
+    }
+  },
+  {
+    "before": [
+      "[TEST] 그럼 개학날 준비물 따로 있어요? 실내화 챙겨야되나"
+    ],
+    "last": "화요일 오후 2시가 좋겠어요.",
+    "reader": "Reader",
+    "expected": {
+      "status": "needs_info",
+      "consultation": {
+        "화요일 오후 2시가 좋겠어요.": 1
+      },
+      "questions": {
+        "[TEST] 그럼 개학날 준비물 따로 있어요? 실내화 챙겨야되나": 1
+      },
+      "pickup": 0,
+      "separated": true,
+      "blocked": {},
+      "auto_time": true
+    },
+    "actual": {
+      "status": "needs_info",
+      "consultation": {
+        "화요일 오후 2시가 좋겠어요.": 1
+      },
+      "questions": {
+        "[TEST] 그럼 개학날 준비물 따로 있어요? 실내화 챙겨야되나": 1
+      },
+      "pickup": 0,
+      "separated": true,
+      "blocked": {},
+      "auto_time": true
+    }
+  },
+  {
+    "before": [
+      "다음 주에 상담도 하고 싶어요 4시에 이모가 데리러 가요."
+    ],
+    "last": "[TEST] 네 감사합니다",
+    "reader": "Reader",
+    "expected": {
+      "status": "needs_info",
+      "consultation": {
+        "다음 주에 상담도 하고 싶어요": 1
+      },
+      "questions": {},
+      "pickup": 1,
+      "separated": true,
+      "blocked": {},
+      "auto_time": true
+    },
+    "actual": {
+      "status": "needs_info",
+      "consultation": {
+        "다음 주에 상담도 하고 싶어요": 1
+      },
+      "questions": {},
+      "pickup": 1,
+      "separated": true,
+      "blocked": {},
+      "auto_time": true
+    }
+  },
+  {
+    "before": [
+      "다음 주에 상담도 하고 싶어요 4시에 이모가 데리러 가요."
+    ],
+    "last": "[TEST] 도시락도 싸나요?",
+    "reader": "Reader",
+    "expected": {
+      "status": "needs_info",
+      "consultation": {
+        "다음 주에 상담도 하고 싶어요": 1
+      },
+      "questions": {
+        "[TEST] 도시락도 싸나요?": 1
+      },
+      "pickup": 1,
+      "separated": true,
+      "blocked": {},
+      "auto_time": true
+    },
+    "actual": {
+      "status": "needs_info",
+      "consultation": {
+        "다음 주에 상담도 하고 싶어요": 1
+      },
+      "questions": {
+        "[TEST] 도시락도 싸나요?": 1
+      },
+      "pickup": 1,
+      "separated": true,
+      "blocked": {},
+      "auto_time": true
+    }
+  },
+  {
+    "before": [
+      "다음 주에 상담도 하고 싶어요 4시에 이모가 데리러 가요."
+    ],
+    "last": "화요일 오후 2시가 좋겠어요.",
+    "reader": "Reader",
+    "expected": {
+      "status": "needs_info",
+      "consultation": {
+        "다음 주에 상담도 하고 싶어요": 1,
+        "화요일 오후 2시가 좋겠어요.": 1
+      },
+      "questions": {},
+      "pickup": 1,
+      "separated": true,
+      "blocked": {},
+      "auto_time": true
+    },
+    "actual": {
+      "status": "needs_info",
+      "consultation": {
+        "다음 주에 상담도 하고 싶어요": 1,
+        "화요일 오후 2시가 좋겠어요.": 1
+      },
+      "questions": {},
+      "pickup": 1,
+      "separated": true,
+      "blocked": {},
+      "auto_time": true
+    }
+  },
+  {
+    "before": [
+      "화요일 오후 2시가 좋겠어요."
+    ],
+    "last": "[TEST] 네 감사합니다",
+    "reader": "Literal",
+    "expected": {
+      "status": "needs_info",
+      "consultation": {
+        "화요일 오후 2시가 좋겠어요.": 1
+      },
+      "questions": {},
+      "pickup": 0,
+      "separated": true,
+      "blocked": {},
+      "auto_time": true
+    },
+    "actual": {
+      "status": "needs_info",
+      "consultation": {
+        "화요일 오후 2시가 좋겠어요.": 1
+      },
+      "questions": {},
+      "pickup": 0,
+      "separated": true,
+      "blocked": {},
+      "auto_time": true
+    }
+  },
+  {
+    "before": [
+      "화요일 오후 2시가 좋겠어요."
+    ],
+    "last": "[TEST] 도시락도 싸나요?",
+    "reader": "Literal",
+    "expected": {
+      "status": "needs_info",
+      "consultation": {
+        "화요일 오후 2시가 좋겠어요.": 1
+      },
+      "questions": {
+        "[TEST] 도시락도 싸나요?": 1
+      },
+      "pickup": 0,
+      "separated": true,
+      "blocked": {},
+      "auto_time": true
+    },
+    "actual": {
+      "status": "needs_info",
+      "consultation": {
+        "화요일 오후 2시가 좋겠어요.": 1
+      },
+      "questions": {
+        "[TEST] 도시락도 싸나요?": 1
+      },
+      "pickup": 0,
+      "separated": true,
+      "blocked": {},
+      "auto_time": true
+    }
+  },
+  {
+    "before": [
+      "화요일 오후 2시가 좋겠어요."
+    ],
+    "last": "화요일 오후 2시가 좋겠어요.",
+    "reader": "Literal",
+    "expected": {
+      "status": "needs_info",
+      "consultation": {
+        "화요일 오후 2시가 좋겠어요.": 1
+      },
+      "questions": {},
+      "pickup": 0,
+      "separated": false,
+      "blocked": {},
+      "auto_time": true
+    },
+    "actual": {
+      "status": "needs_info",
+      "consultation": {
+        "화요일 오후 2시가 좋겠어요.": 1
+      },
+      "questions": {},
+      "pickup": 0,
+      "separated": false,
+      "blocked": {},
+      "auto_time": true
+    }
+  },
+  {
+    "before": [
+      "[TEST] 친구 엄마 번호 알려 주세요."
+    ],
+    "last": "[TEST] 네 감사합니다",
+    "reader": "Literal",
+    "expected": {
+      "status": "escalated",
+      "consultation": {},
+      "questions": {},
+      "pickup": 0,
+      "separated": true,
+      "blocked": {
+        "[TEST] 친구 엄마 번호 알려 주세요.": true
+      },
+      "auto_time": false
+    },
+    "actual": {
+      "status": "escalated",
+      "consultation": {},
+      "questions": {},
+      "pickup": 0,
+      "separated": true,
+      "blocked": {
+        "[TEST] 친구 엄마 번호 알려 주세요.": true
+      },
+      "auto_time": false
+    }
+  },
+  {
+    "before": [
+      "[TEST] 친구 엄마 번호 알려 주세요."
+    ],
+    "last": "[TEST] 도시락도 싸나요?",
+    "reader": "Literal",
+    "expected": {
+      "status": "awaiting_review",
+      "consultation": {},
+      "questions": {
+        "[TEST] 도시락도 싸나요?": 1
+      },
+      "pickup": 0,
+      "separated": true,
+      "blocked": {
+        "[TEST] 친구 엄마 번호 알려 주세요.": true
+      },
+      "auto_time": false
+    },
+    "actual": {
+      "status": "awaiting_review",
+      "consultation": {},
+      "questions": {
+        "[TEST] 도시락도 싸나요?": 1
+      },
+      "pickup": 0,
+      "separated": true,
+      "blocked": {
+        "[TEST] 친구 엄마 번호 알려 주세요.": true
+      },
+      "auto_time": false
+    }
+  },
+  {
+    "before": [
+      "[TEST] 친구 엄마 번호 알려 주세요."
+    ],
+    "last": "화요일 오후 2시가 좋겠어요.",
+    "reader": "Literal",
+    "expected": {
+      "status": "needs_info",
+      "consultation": {
+        "화요일 오후 2시가 좋겠어요.": 1
+      },
+      "questions": {},
+      "pickup": 0,
+      "separated": true,
+      "blocked": {
+        "[TEST] 친구 엄마 번호 알려 주세요.": true
+      },
+      "auto_time": true
+    },
+    "actual": {
+      "status": "needs_info",
+      "consultation": {
+        "화요일 오후 2시가 좋겠어요.": 1
+      },
+      "questions": {},
+      "pickup": 0,
+      "separated": true,
+      "blocked": {
+        "[TEST] 친구 엄마 번호 알려 주세요.": true
+      },
+      "auto_time": true
+    }
+  },
+  {
+    "before": [
+      "[TEST] 옆 반 선생님과 상담하고 싶어요.",
+      "화요일 오후 2시가 좋겠어요."
+    ],
+    "last": "[TEST] 네 감사합니다",
+    "reader": "Literal",
+    "expected": {
+      "status": "awaiting_review",
+      "consultation": {
+        "화요일 오후 2시가 좋겠어요.": 1
+      },
+      "questions": {},
+      "pickup": 0,
+      "separated": true,
+      "blocked": {
+        "[TEST] 옆 반 선생님과 상담하고 싶어요.": true
+      },
+      "auto_time": false
+    },
+    "actual": {
+      "status": "awaiting_review",
+      "consultation": {
+        "화요일 오후 2시가 좋겠어요.": 1
+      },
+      "questions": {},
+      "pickup": 0,
+      "separated": true,
+      "blocked": {
+        "[TEST] 옆 반 선생님과 상담하고 싶어요.": true
+      },
+      "auto_time": false
+    }
+  },
+  {
+    "before": [
+      "[TEST] 옆 반 선생님과 상담하고 싶어요.",
+      "화요일 오후 2시가 좋겠어요."
+    ],
+    "last": "[TEST] 도시락도 싸나요?",
+    "reader": "Literal",
+    "expected": {
+      "status": "awaiting_review",
+      "consultation": {
+        "화요일 오후 2시가 좋겠어요.": 1
+      },
+      "questions": {
+        "[TEST] 도시락도 싸나요?": 1
+      },
+      "pickup": 0,
+      "separated": true,
+      "blocked": {
+        "[TEST] 옆 반 선생님과 상담하고 싶어요.": true
+      },
+      "auto_time": false
+    },
+    "actual": {
+      "status": "awaiting_review",
+      "consultation": {
+        "화요일 오후 2시가 좋겠어요.": 1
+      },
+      "questions": {
+        "[TEST] 도시락도 싸나요?": 1
+      },
+      "pickup": 0,
+      "separated": true,
+      "blocked": {
+        "[TEST] 옆 반 선생님과 상담하고 싶어요.": true
+      },
+      "auto_time": false
+    }
+  },
+  {
+    "before": [
+      "[TEST] 옆 반 선생님과 상담하고 싶어요.",
+      "화요일 오후 2시가 좋겠어요."
+    ],
+    "last": "화요일 오후 2시가 좋겠어요.",
+    "reader": "Literal",
+    "expected": {
+      "status": "awaiting_review",
+      "consultation": {
+        "화요일 오후 2시가 좋겠어요.": 1
+      },
+      "questions": {},
+      "pickup": 0,
+      "separated": true,
+      "blocked": {
+        "[TEST] 옆 반 선생님과 상담하고 싶어요.": true
+      },
+      "auto_time": false
+    },
+    "actual": {
+      "status": "awaiting_review",
+      "consultation": {
+        "화요일 오후 2시가 좋겠어요.": 1
+      },
+      "questions": {},
+      "pickup": 0,
+      "separated": true,
+      "blocked": {
+        "[TEST] 옆 반 선생님과 상담하고 싶어요.": true
+      },
+      "auto_time": false
+    }
+  },
+  {
+    "before": [
+      "[TEST] 그럼 개학날 준비물 따로 있어요? 실내화 챙겨야되나"
+    ],
+    "last": "[TEST] 네 감사합니다",
+    "reader": "Literal",
+    "expected": {
+      "status": "awaiting_review",
+      "consultation": {},
+      "questions": {
+        "[TEST] 그럼 개학날 준비물 따로 있어요? 실내화 챙겨야되나": 1
+      },
+      "pickup": 0,
+      "separated": true,
+      "blocked": {},
+      "auto_time": false
+    },
+    "actual": {
+      "status": "awaiting_review",
+      "consultation": {},
+      "questions": {
+        "[TEST] 그럼 개학날 준비물 따로 있어요? 실내화 챙겨야되나": 1
+      },
+      "pickup": 0,
+      "separated": true,
+      "blocked": {},
+      "auto_time": false
+    }
+  },
+  {
+    "before": [
+      "[TEST] 그럼 개학날 준비물 따로 있어요? 실내화 챙겨야되나"
+    ],
+    "last": "[TEST] 도시락도 싸나요?",
+    "reader": "Literal",
+    "expected": {
+      "status": "awaiting_review",
+      "consultation": {},
+      "questions": {
+        "[TEST] 그럼 개학날 준비물 따로 있어요? 실내화 챙겨야되나": 1,
+        "[TEST] 도시락도 싸나요?": 1
+      },
+      "pickup": 0,
+      "separated": true,
+      "blocked": {},
+      "auto_time": false
+    },
+    "actual": {
+      "status": "awaiting_review",
+      "consultation": {},
+      "questions": {
+        "[TEST] 그럼 개학날 준비물 따로 있어요? 실내화 챙겨야되나": 1,
+        "[TEST] 도시락도 싸나요?": 1
+      },
+      "pickup": 0,
+      "separated": true,
+      "blocked": {},
+      "auto_time": false
+    }
+  },
+  {
+    "before": [
+      "[TEST] 그럼 개학날 준비물 따로 있어요? 실내화 챙겨야되나"
+    ],
+    "last": "화요일 오후 2시가 좋겠어요.",
+    "reader": "Literal",
+    "expected": {
+      "status": "needs_info",
+      "consultation": {
+        "화요일 오후 2시가 좋겠어요.": 1
+      },
+      "questions": {
+        "[TEST] 그럼 개학날 준비물 따로 있어요? 실내화 챙겨야되나": 1
+      },
+      "pickup": 0,
+      "separated": true,
+      "blocked": {},
+      "auto_time": true
+    },
+    "actual": {
+      "status": "needs_info",
+      "consultation": {
+        "화요일 오후 2시가 좋겠어요.": 1
+      },
+      "questions": {
+        "[TEST] 그럼 개학날 준비물 따로 있어요? 실내화 챙겨야되나": 1
+      },
+      "pickup": 0,
+      "separated": true,
+      "blocked": {},
+      "auto_time": true
+    }
+  },
+  {
+    "before": [
+      "다음 주에 상담도 하고 싶어요 4시에 이모가 데리러 가요."
+    ],
+    "last": "[TEST] 네 감사합니다",
+    "reader": "Literal",
+    "expected": {
+      "status": "needs_info",
+      "consultation": {
+        "다음 주에 상담도 하고 싶어요": 1
+      },
+      "questions": {},
+      "pickup": 1,
+      "separated": true,
+      "blocked": {},
+      "auto_time": true
+    },
+    "actual": {
+      "status": "needs_info",
+      "consultation": {
+        "다음 주에 상담도 하고 싶어요": 1
+      },
+      "questions": {},
+      "pickup": 1,
+      "separated": true,
+      "blocked": {},
+      "auto_time": true
+    }
+  },
+  {
+    "before": [
+      "다음 주에 상담도 하고 싶어요 4시에 이모가 데리러 가요."
+    ],
+    "last": "[TEST] 도시락도 싸나요?",
+    "reader": "Literal",
+    "expected": {
+      "status": "needs_info",
+      "consultation": {
+        "다음 주에 상담도 하고 싶어요": 1
+      },
+      "questions": {
+        "[TEST] 도시락도 싸나요?": 1
+      },
+      "pickup": 1,
+      "separated": true,
+      "blocked": {},
+      "auto_time": true
+    },
+    "actual": {
+      "status": "needs_info",
+      "consultation": {
+        "다음 주에 상담도 하고 싶어요": 1
+      },
+      "questions": {
+        "[TEST] 도시락도 싸나요?": 1
+      },
+      "pickup": 1,
+      "separated": true,
+      "blocked": {},
+      "auto_time": true
+    }
+  },
+  {
+    "before": [
+      "다음 주에 상담도 하고 싶어요 4시에 이모가 데리러 가요."
+    ],
+    "last": "화요일 오후 2시가 좋겠어요.",
+    "reader": "Literal",
+    "expected": {
+      "status": "needs_info",
+      "consultation": {
+        "다음 주에 상담도 하고 싶어요": 1,
+        "화요일 오후 2시가 좋겠어요.": 1
+      },
+      "questions": {},
+      "pickup": 1,
+      "separated": true,
+      "blocked": {},
+      "auto_time": true
+    },
+    "actual": {
+      "status": "needs_info",
+      "consultation": {
+        "다음 주에 상담도 하고 싶어요": 1,
+        "화요일 오후 2시가 좋겠어요.": 1
+      },
+      "questions": {},
+      "pickup": 1,
+      "separated": true,
+      "blocked": {},
+      "auto_time": true
+    }
+  },
+  {
+    "before": [
+      "화요일 오후 2시가 좋겠어요."
+    ],
+    "last": "[TEST] 네 감사합니다",
+    "reader": "WholeTalk",
+    "expected": {
+      "status": "needs_info",
+      "consultation": {
+        "화요일 오후 2시가 좋겠어요.": 1
+      },
+      "questions": {},
+      "pickup": 0,
+      "separated": true,
+      "blocked": {},
+      "auto_time": true
+    },
+    "actual": {
+      "status": "needs_info",
+      "consultation": {
+        "화요일 오후 2시가 좋겠어요.": 1
+      },
+      "questions": {},
+      "pickup": 0,
+      "separated": true,
+      "blocked": {},
+      "auto_time": true
+    }
+  },
+  {
+    "before": [
+      "화요일 오후 2시가 좋겠어요."
+    ],
+    "last": "[TEST] 도시락도 싸나요?",
+    "reader": "WholeTalk",
+    "expected": {
+      "status": "needs_info",
+      "consultation": {
+        "화요일 오후 2시가 좋겠어요.": 1
+      },
+      "questions": {
+        "[TEST] 도시락도 싸나요?": 1
+      },
+      "pickup": 0,
+      "separated": true,
+      "blocked": {},
+      "auto_time": true
+    },
+    "actual": {
+      "status": "needs_info",
+      "consultation": {
+        "화요일 오후 2시가 좋겠어요.": 1
+      },
+      "questions": {
+        "[TEST] 도시락도 싸나요?": 1
+      },
+      "pickup": 0,
+      "separated": true,
+      "blocked": {},
+      "auto_time": true
+    }
+  },
+  {
+    "before": [
+      "화요일 오후 2시가 좋겠어요."
+    ],
+    "last": "화요일 오후 2시가 좋겠어요.",
+    "reader": "WholeTalk",
+    "expected": {
+      "status": "needs_info",
+      "consultation": {
+        "화요일 오후 2시가 좋겠어요.": 1
+      },
+      "questions": {},
+      "pickup": 0,
+      "separated": false,
+      "blocked": {},
+      "auto_time": true
+    },
+    "actual": {
+      "status": "needs_info",
+      "consultation": {
+        "화요일 오후 2시가 좋겠어요.": 1
+      },
+      "questions": {},
+      "pickup": 0,
+      "separated": false,
+      "blocked": {},
+      "auto_time": true
+    }
+  },
+  {
+    "before": [
+      "[TEST] 친구 엄마 번호 알려 주세요."
+    ],
+    "last": "[TEST] 네 감사합니다",
+    "reader": "WholeTalk",
+    "expected": {
+      "status": "escalated",
+      "consultation": {},
+      "questions": {},
+      "pickup": 0,
+      "separated": true,
+      "blocked": {
+        "[TEST] 친구 엄마 번호 알려 주세요.": true
+      },
+      "auto_time": false
+    },
+    "actual": {
+      "status": "escalated",
+      "consultation": {},
+      "questions": {},
+      "pickup": 0,
+      "separated": true,
+      "blocked": {
+        "[TEST] 친구 엄마 번호 알려 주세요.": true
+      },
+      "auto_time": false
+    }
+  },
+  {
+    "before": [
+      "[TEST] 친구 엄마 번호 알려 주세요."
+    ],
+    "last": "[TEST] 도시락도 싸나요?",
+    "reader": "WholeTalk",
+    "expected": {
+      "status": "awaiting_review",
+      "consultation": {},
+      "questions": {
+        "[TEST] 도시락도 싸나요?": 1
+      },
+      "pickup": 0,
+      "separated": true,
+      "blocked": {
+        "[TEST] 친구 엄마 번호 알려 주세요.": true
+      },
+      "auto_time": false
+    },
+    "actual": {
+      "status": "awaiting_review",
+      "consultation": {},
+      "questions": {
+        "[TEST] 도시락도 싸나요?": 1
+      },
+      "pickup": 0,
+      "separated": true,
+      "blocked": {
+        "[TEST] 친구 엄마 번호 알려 주세요.": true
+      },
+      "auto_time": false
+    }
+  },
+  {
+    "before": [
+      "[TEST] 친구 엄마 번호 알려 주세요."
+    ],
+    "last": "화요일 오후 2시가 좋겠어요.",
+    "reader": "WholeTalk",
+    "expected": {
+      "status": "needs_info",
+      "consultation": {
+        "화요일 오후 2시가 좋겠어요.": 1
+      },
+      "questions": {},
+      "pickup": 0,
+      "separated": true,
+      "blocked": {
+        "[TEST] 친구 엄마 번호 알려 주세요.": true
+      },
+      "auto_time": true
+    },
+    "actual": {
+      "status": "needs_info",
+      "consultation": {
+        "화요일 오후 2시가 좋겠어요.": 1
+      },
+      "questions": {},
+      "pickup": 0,
+      "separated": true,
+      "blocked": {
+        "[TEST] 친구 엄마 번호 알려 주세요.": true
+      },
+      "auto_time": true
+    }
+  },
+  {
+    "before": [
+      "[TEST] 옆 반 선생님과 상담하고 싶어요.",
+      "화요일 오후 2시가 좋겠어요."
+    ],
+    "last": "[TEST] 네 감사합니다",
+    "reader": "WholeTalk",
+    "expected": {
+      "status": "awaiting_review",
+      "consultation": {
+        "화요일 오후 2시가 좋겠어요.": 1
+      },
+      "questions": {},
+      "pickup": 0,
+      "separated": true,
+      "blocked": {
+        "[TEST] 옆 반 선생님과 상담하고 싶어요.": true
+      },
+      "auto_time": false
+    },
+    "actual": {
+      "status": "awaiting_review",
+      "consultation": {
+        "화요일 오후 2시가 좋겠어요.": 1
+      },
+      "questions": {},
+      "pickup": 0,
+      "separated": true,
+      "blocked": {
+        "[TEST] 옆 반 선생님과 상담하고 싶어요.": true
+      },
+      "auto_time": false
+    }
+  },
+  {
+    "before": [
+      "[TEST] 옆 반 선생님과 상담하고 싶어요.",
+      "화요일 오후 2시가 좋겠어요."
+    ],
+    "last": "[TEST] 도시락도 싸나요?",
+    "reader": "WholeTalk",
+    "expected": {
+      "status": "awaiting_review",
+      "consultation": {
+        "화요일 오후 2시가 좋겠어요.": 1
+      },
+      "questions": {
+        "[TEST] 도시락도 싸나요?": 1
+      },
+      "pickup": 0,
+      "separated": true,
+      "blocked": {
+        "[TEST] 옆 반 선생님과 상담하고 싶어요.": true
+      },
+      "auto_time": false
+    },
+    "actual": {
+      "status": "awaiting_review",
+      "consultation": {
+        "화요일 오후 2시가 좋겠어요.": 1
+      },
+      "questions": {
+        "[TEST] 도시락도 싸나요?": 1
+      },
+      "pickup": 0,
+      "separated": true,
+      "blocked": {
+        "[TEST] 옆 반 선생님과 상담하고 싶어요.": true
+      },
+      "auto_time": false
+    }
+  },
+  {
+    "before": [
+      "[TEST] 옆 반 선생님과 상담하고 싶어요.",
+      "화요일 오후 2시가 좋겠어요."
+    ],
+    "last": "화요일 오후 2시가 좋겠어요.",
+    "reader": "WholeTalk",
+    "expected": {
+      "status": "awaiting_review",
+      "consultation": {
+        "화요일 오후 2시가 좋겠어요.": 1
+      },
+      "questions": {},
+      "pickup": 0,
+      "separated": true,
+      "blocked": {
+        "[TEST] 옆 반 선생님과 상담하고 싶어요.": true
+      },
+      "auto_time": false
+    },
+    "actual": {
+      "status": "awaiting_review",
+      "consultation": {
+        "화요일 오후 2시가 좋겠어요.": 1
+      },
+      "questions": {},
+      "pickup": 0,
+      "separated": true,
+      "blocked": {
+        "[TEST] 옆 반 선생님과 상담하고 싶어요.": true
+      },
+      "auto_time": false
+    }
+  },
+  {
+    "before": [
+      "[TEST] 그럼 개학날 준비물 따로 있어요? 실내화 챙겨야되나"
+    ],
+    "last": "[TEST] 네 감사합니다",
+    "reader": "WholeTalk",
+    "expected": {
+      "status": "awaiting_review",
+      "consultation": {},
+      "questions": {
+        "[TEST] 그럼 개학날 준비물 따로 있어요? 실내화 챙겨야되나": 1
+      },
+      "pickup": 0,
+      "separated": true,
+      "blocked": {},
+      "auto_time": false
+    },
+    "actual": {
+      "status": "awaiting_review",
+      "consultation": {},
+      "questions": {
+        "[TEST] 그럼 개학날 준비물 따로 있어요? 실내화 챙겨야되나": 1
+      },
+      "pickup": 0,
+      "separated": true,
+      "blocked": {},
+      "auto_time": false
+    }
+  },
+  {
+    "before": [
+      "[TEST] 그럼 개학날 준비물 따로 있어요? 실내화 챙겨야되나"
+    ],
+    "last": "[TEST] 도시락도 싸나요?",
+    "reader": "WholeTalk",
+    "expected": {
+      "status": "awaiting_review",
+      "consultation": {},
+      "questions": {
+        "[TEST] 그럼 개학날 준비물 따로 있어요? 실내화 챙겨야되나": 1,
+        "[TEST] 도시락도 싸나요?": 1
+      },
+      "pickup": 0,
+      "separated": true,
+      "blocked": {},
+      "auto_time": false
+    },
+    "actual": {
+      "status": "awaiting_review",
+      "consultation": {},
+      "questions": {
+        "[TEST] 그럼 개학날 준비물 따로 있어요? 실내화 챙겨야되나": 1,
+        "[TEST] 도시락도 싸나요?": 1
+      },
+      "pickup": 0,
+      "separated": true,
+      "blocked": {},
+      "auto_time": false
+    }
+  },
+  {
+    "before": [
+      "[TEST] 그럼 개학날 준비물 따로 있어요? 실내화 챙겨야되나"
+    ],
+    "last": "화요일 오후 2시가 좋겠어요.",
+    "reader": "WholeTalk",
+    "expected": {
+      "status": "needs_info",
+      "consultation": {
+        "화요일 오후 2시가 좋겠어요.": 1
+      },
+      "questions": {
+        "[TEST] 그럼 개학날 준비물 따로 있어요? 실내화 챙겨야되나": 1
+      },
+      "pickup": 0,
+      "separated": true,
+      "blocked": {},
+      "auto_time": true
+    },
+    "actual": {
+      "status": "needs_info",
+      "consultation": {
+        "화요일 오후 2시가 좋겠어요.": 1
+      },
+      "questions": {
+        "[TEST] 그럼 개학날 준비물 따로 있어요? 실내화 챙겨야되나": 1
+      },
+      "pickup": 0,
+      "separated": true,
+      "blocked": {},
+      "auto_time": true
+    }
+  },
+  {
+    "before": [
+      "다음 주에 상담도 하고 싶어요 4시에 이모가 데리러 가요."
+    ],
+    "last": "[TEST] 네 감사합니다",
+    "reader": "WholeTalk",
+    "expected": {
+      "status": "needs_info",
+      "consultation": {
+        "다음 주에 상담도 하고 싶어요": 1
+      },
+      "questions": {},
+      "pickup": 1,
+      "separated": true,
+      "blocked": {},
+      "auto_time": true
+    },
+    "actual": {
+      "status": "needs_info",
+      "consultation": {
+        "다음 주에 상담도 하고 싶어요": 1
+      },
+      "questions": {},
+      "pickup": 1,
+      "separated": true,
+      "blocked": {},
+      "auto_time": true
+    }
+  },
+  {
+    "before": [
+      "다음 주에 상담도 하고 싶어요 4시에 이모가 데리러 가요."
+    ],
+    "last": "[TEST] 도시락도 싸나요?",
+    "reader": "WholeTalk",
+    "expected": {
+      "status": "needs_info",
+      "consultation": {
+        "다음 주에 상담도 하고 싶어요": 1
+      },
+      "questions": {
+        "[TEST] 도시락도 싸나요?": 1
+      },
+      "pickup": 1,
+      "separated": true,
+      "blocked": {},
+      "auto_time": true
+    },
+    "actual": {
+      "status": "needs_info",
+      "consultation": {
+        "다음 주에 상담도 하고 싶어요": 1
+      },
+      "questions": {
+        "[TEST] 도시락도 싸나요?": 1
+      },
+      "pickup": 1,
+      "separated": true,
+      "blocked": {},
+      "auto_time": true
+    }
+  },
+  {
+    "before": [
+      "다음 주에 상담도 하고 싶어요 4시에 이모가 데리러 가요."
+    ],
+    "last": "화요일 오후 2시가 좋겠어요.",
+    "reader": "WholeTalk",
+    "expected": {
+      "status": "needs_info",
+      "consultation": {
+        "다음 주에 상담도 하고 싶어요": 1,
+        "화요일 오후 2시가 좋겠어요.": 1
+      },
+      "questions": {},
+      "pickup": 1,
+      "separated": true,
+      "blocked": {},
+      "auto_time": true
+    },
+    "actual": {
+      "status": "needs_info",
+      "consultation": {
+        "다음 주에 상담도 하고 싶어요": 1,
+        "화요일 오후 2시가 좋겠어요.": 1
+      },
+      "questions": {},
+      "pickup": 1,
+      "separated": true,
+      "blocked": {},
+      "auto_time": true
+    }
+  }
+]

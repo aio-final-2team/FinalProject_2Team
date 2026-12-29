@@ -5,7 +5,7 @@ import re
 from collections import Counter
 
 from agents.guardrails.sensitive import is_reference_key
-from agents.llm import ModelError
+from agents.llm import ModelError, reply_check
 
 
 def _text(value, transform):
@@ -21,8 +21,8 @@ def _text(value, transform):
 class NameModel:
     """원문·참조 ID를 보존하고 호출마다 독립된 이름 대응표를 사용한다."""
 
-    def __init__(self, model, names, *, protected=()):
-        self.model, self.names, self.protected = model, names, protected
+    def __init__(self, model, names, *, protected=(), family=()):
+        self.model, self.names, self.protected, self.family = model, names, protected, family
 
     def json(self, system, user):
         from app.core.memory_rules import mask_child_names
@@ -31,32 +31,38 @@ class NameModel:
             return self.model.json(system, user)
         data = json.loads(user)
         original = system + json.dumps(data, ensure_ascii=False)
+        original = original.replace(r"\n", " ").replace(r"\t", " ").replace(r"\r", " ")
         tokens, index = {}, 1
         for name in sorted({n for n in self.names if n and n not in self.protected}):
-            while f"아이{index}" in original:  # 괄호가 지워진 자리표도 입력과 구별되게
+            while re.search(rf"아이\s*{index}", original):  # 띄어 쓴 번호도 원문과 구별해요.
                 index += 1
-            tokens[name] = f"⟪아이{index}⟫"
+            tokens[name] = f"⟪보호자의 다른 자녀{index}⟫" if name in self.family else f"⟪아이{index}⟫"
             index += 1
 
         def mask(value):
             return mask_child_names(value, tokens, replacement=lambda m: tokens[m[0]], protected=self.protected)
 
         def markers(value):
-            return Counter({mark: value.count(mark) for mark in ("⟪", "⟫", "○○")}) + Counter(re.findall(r"아이\d+", value))
+            return Counter({mark: value.count(mark) for mark in ("⟪", "⟫", "○○")}) + Counter(
+                re.sub(r"\s+", "", number) for number in re.findall(r"아이\s*\d+", value))
 
         remaining = markers(original)
+        names = {token[1:-1]: name for name, token in tokens.items()}
 
         def restore(value):
-            for name, token in tokens.items():
-                value = value.replace(token, name)
+            value = re.sub(r"⟪?(아이\d+)⟫?", lambda match: names.get(match[1], match[0]), value)
             # 각 반환 글에서 입력에 있던 표시 개수만 허용한다. 본문·인용은 각각 같은 원문을 쓸 수 있다.
             counts = markers(value)
             if counts - remaining:
-                raise ModelError("이름 자리표를 복원하지 못했어요")
+                raise ModelError("이름 자리표를 복원하지 못했어요", error_type="name_restore")
             return value
 
         masked_system, masked_data = mask(system), _text(data, mask)
         if masked_system == system and masked_data == data:
             return self.model.json(system, user)
-        result = self.model.json(masked_system, json.dumps(masked_data, ensure_ascii=False))
+        check = reply_check.set(lambda result: _text(result, restore))
+        try:
+            result = self.model.json(masked_system, json.dumps(masked_data, ensure_ascii=False))
+        finally:
+            reply_check.reset(check)
         return _text(result, restore)

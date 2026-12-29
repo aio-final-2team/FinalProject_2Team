@@ -71,6 +71,7 @@ class About:
 
     names: tuple = ()
     protected: tuple = ()
+    family: tuple = ()  # 검증된 형제 이름도 가리되 관계를 자리표로 전해요
 
     def __post_init__(self):
         # 반 이름이 다른 아이 이름과 같으면 가리는 쪽을 따라요.
@@ -115,7 +116,9 @@ class Door:
             if (masked := mask_nested(data)) != data:
                 user = json.dumps(masked, ensure_ascii=False)
         outside = self._outside()
-        return NameModel(_Images(outside, images, image_detail) if images else outside, self.about.names, protected=self.about.protected).json(system, user)
+        return NameModel(_Images(outside, images, image_detail) if images else outside, self.about.names,
+                         protected=self.about.protected, family=self.about.family).json(system, user)
+
 
 class _Images:
     def __init__(self, model, images, detail=None):
@@ -127,6 +130,7 @@ class _Images:
             "url": "data:image/jpeg;base64," + base64.b64encode(image).decode("ascii"),
             **({"detail": self.detail} if self.detail is not None else {})}} for image in self.images]
         return self.model.json(system, content)
+
 
 def ask(site, system, data, about, *, model=None, images=(), image_detail=None):
     return Door(site, about, model=model).json(system, json.dumps(data, ensure_ascii=False), images=images,
