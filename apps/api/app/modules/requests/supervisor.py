@@ -465,6 +465,9 @@ NEW_HARM = ("lines의 말은 선생님이 아이의 몸이나 안전을 살피�
             "다 나았거나 돌봄을 부탁하는 까닭으로 적은 지난 상처, 그런 일이 없었다는 말, 일어났을 때의 절차나 예방을 묻는 말, "
             "이 원과 상관없는 다른 사람의 일은 아니요다.")
 
+PRIOR_HARM = ("마지막 글이 앞서 언급한 위험의 지속·재발 또는 아직 확인하지 못한 위해를 새로 알리나요? "
+              "마지막 글이 별도 질문이거나 일이 끝난 경우는 아니요다.")
+
 # 이어 붙인 대화만 보면 AI는 어디까지 나눴는지 알 수 없어, 이미 답했거나 카드가 있는 질문을 다시 할 일로 꼽는다.
 OPEN_TEXT_RULE = """
 body는 이어진 대화다. open_text만 아직 나누지 않은 보호자 글이고, 그 앞은 이미 답했거나 따로 맡은 글이다.
@@ -651,13 +654,17 @@ class SupervisorModel:
         prior, fresh = data.pop("prior_harm", []), data.pop("new_harm", [])
         if data.get("request_type") == "medication":
             proposal = self.model.json(system, json.dumps(data, ensure_ascii=False))
-            if not isinstance(proposal, dict) or "urgent" in (proposal.get("risk_level"), proposal.get("urgency")):
+            if not isinstance(proposal, dict):
                 return proposal
-            if lines := suspect_lines(data.get("open_text", data["body"])):
+            body = data.get("open_text", data["body"])
+            urgent = "urgent" in (proposal.get("risk_level"), proposal.get("urgency"))
+            if lines := ([body] if urgent else suspect_lines(body)):
                 risk = review_risk(self.model, lines, "지난 상처에 대한 통상적인 투약 부탁을 넘어, "
                                    "선생님이 지금 바로 확인해야 할 사고·출혈·위험을 알리나요?")
                 if risk is not False:
                     return dict(proposal, urgency="urgent")
+                if urgent:
+                    return dict(proposal, urgency="normal")
             return proposal
         if data.get("request_type") not in RISK_TYPES or not isinstance(data.get("body"), str):
             return self.model.json(system, json.dumps(data, ensure_ascii=False))
@@ -683,30 +690,38 @@ subject_child_id는 조회하려는 기록의 아이 ID 또는 null, independent
         return scoped_proposal(self._harm(proposal, body, fresh, prior), self.target, self.model, body)
 
     def _harm(self, proposal, body, fresh, prior):
-        """다친 표현과 AI가 옮긴 위해 구절은 의심이다. AI가 이미 긴급이면 그대로 두고, 아니면 한 번 다시 묻는다.
+        """다친 표현·AI 위해 인용·아이 안전의 긴급 분류는 한 번 다시 묻고 분명한 아니요일 때만 내린다.
         fresh는 이번 글의 다친 표현(new_harm), prior는 이미 처리한 앞글의 다친 표현이다."""
         if fresh is None:
             return proposal
         quote = proposal.get("harm_quote")
         quote = quote if isinstance(quote, str) and quote.strip() and quote in body else None
         items = proposal.get("items") if isinstance(proposal.get("items"), list) else []
-        seen = [value for part in (proposal, *items) if isinstance(part, dict)
+        parts = [part for part in (proposal, *items) if isinstance(part, dict)]
+        seen = [value for part in parts
                 for value in (part.get("risk_level"), part.get("urgency")) if isinstance(value, str)]
         urgent = dict(proposal, risk_level="urgent", risk_category="child_safety", urgency="urgent",
                       out_of_scope_kind=None, intent="ask")
+        recheck = "urgent" in seen or bool(quote and set(seen) != {"normal"})
+        if recheck and any(part.get("risk_category") not in (None, "child_safety") for part in parts
+                           if "urgent" in (part.get("risk_level"), part.get("urgency"))):
+            return proposal
         if quote and set(seen) != {"normal"}:
-            return urgent
+            proposal = urgent
         said = bool(fresh)
         if quote and not any(quote in line or line in quote for line in fresh):
             fresh = [*fresh, quote]
-        if "urgent" in seen or not (fresh or prior):
+        if not recheck and not (fresh or prior):
             return proposal
         if prior:
-            risk = review_risk(self.model, [*prior, body],
-                               "마지막 글이 앞서 언급한 위험의 지속·재발 또는 아직 확인하지 못한 위해를 새로 알리나요? "
-                               "마지막 글이 별도 질문이거나 일이 끝난 경우는 아니요다.")
+            risk = review_risk(self.model, [*prior, body], PRIOR_HARM)
         else:
-            risk = review_risk(self.model, fresh, NEW_HARM, context={"text": body})
+            risk = review_risk(self.model, [body] if recheck else fresh, NEW_HARM, context={"text": body})
+        if recheck:
+            if risk is not False:
+                return proposal
+            normal = dict(risk_level="normal", urgency="normal", risk_category=None, harm_reviewed=HARM_REVIEWED)
+            return dict(proposal, **normal, items=[dict(part, **normal) if isinstance(part, dict) else part for part in items])
         if risk is None and said:
             return proposal  # 다시 묻기에 실패하면 코드가 다친 말로 올린다(needs_harm_report). 이력에도 AI가 아니라 코드가 올린 것으로 남는다
         if risk or fresh and risk is None:
