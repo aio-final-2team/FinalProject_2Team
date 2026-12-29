@@ -1,5 +1,5 @@
 /* 식단표·가정통신문 고르는 칸(선생님 .v2, 학부모 .pv2 공용). 색은 각 화면 값, 빠르기와 누름 깊이는 v2.css 모션과 같다 */
-:is(.wp-tabs,.wp-days,.wp-in){--wp-card:var(--surface,var(--card));--wp-page:var(--bg,var(--page));--wp-red:#C9302C;--wp-red-on:#FFA3A0;--wp-ease:cubic-bezier(.32,.72,0,1)}
+:is(.wp-tabs,.wp-days,.wp-in,.wp-docs){--wp-card:var(--surface,var(--card));--wp-page:var(--bg,var(--page));--wp-red:#C9302C;--wp-red-on:#FFA3A0;--wp-ease:cubic-bezier(.32,.72,0,1)}
 :root[data-theme="dark"] :is(.wp-tabs,.wp-days,.wp-in){--wp-red:#FF9490;--wp-red-on:#B3261E}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) :is(.v2,.pv2) :is(.wp-tabs,.wp-days,.wp-in){--wp-red:#FF9490;--wp-red-on:#B3261E}}
 .wp-tabs{position:relative;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:4px;padding:4px;border-radius:14px;box-shadow:inset 0 0 0 1px var(--line)}
@@ -40,4 +40,26 @@
 .wp-meals dd p{margin:0;font-size:16px;font-weight:500;line-height:24px;color:var(--ink);word-break:keep-all;overflow-wrap:anywhere}
 .wp-meals dd small{margin-left:4px;font-size:13px;font-weight:400;color:var(--ink2)}
 .wp-note{margin:0;font-size:12px;color:var(--ink2)}
+/* 식단표 원문: 접힌 한 줄, 펼치면 최신순 */
+.wp-docs{border-radius:16px;background:var(--wp-card);box-shadow:var(--shadow);overflow:hidden;color:var(--ink)}
+.wp-docs :is(summary,a){display:flex;align-items:center;gap:8px;min-height:52px;padding:8px 16px;color:inherit;text-decoration:none;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background-color .14s var(--wp-ease)}
+.wp-docs summary{list-style:none}
+.wp-docs summary::-webkit-details-marker{display:none}
+.wp-docs summary>b{flex:1;font-size:15px;font-weight:700}
+.wp-docs summary>span{font-size:13px;color:var(--ink2)}
+.wp-docs svg{flex:none;color:var(--ink3);transition:transform .24s var(--wp-ease)}
+.wp-docs[open] summary svg{transform:rotate(90deg)}
+.wp-docs ul{margin:0;padding:0;list-style:none;animation:wp-fade .24s var(--wp-ease)}
+.wp-docs li{margin:0 16px;border-top:.5px solid var(--sep)}
+.wp-docs a{margin:0 -16px}
+.wp-docs a>span{flex:1;min-width:0;display:grid;gap:2px}
+.wp-docs a b{font-size:15px;font-weight:500;overflow-wrap:anywhere}
+.wp-docs a small{font-size:13px;color:var(--ink2)}
+.wp-docs :is(summary,a):active{background:color-mix(in srgb,var(--now,var(--blue)) 12%,var(--wp-card))}
+.wp-docs :is(summary,a):focus-visible{outline:2px solid var(--now,var(--blue));outline-offset:-2px}
+@media (hover:hover){.wp-docs :is(summary,a):hover{background:color-mix(in srgb,var(--now,var(--blue)) 6%,var(--wp-card))}}
+.wp-docs li button{width:100%;min-height:48px;border:0;background:none;font:inherit;font-size:14px;font-weight:700;color:var(--now-ink,var(--blue-ink));cursor:pointer}
+.wp-retry{border:0;min-height:52px;font:inherit;font-weight:700;cursor:pointer}
+@keyframes wp-fade{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.wp-docs :is(summary,a,svg){transition:none}.wp-docs ul{animation:none}}
 @media (prefers-reduced-motion:reduce){.wp-thumb,:is(.wp-tabs,.wp-days) button{transition:none}.wp-in{animation:none}:is(.wp-tabs,.wp-days) button:active{transform:none}}

@@ -6,7 +6,7 @@ import { range } from "../live/when";
 import { useChild } from "./data";
 import { MealPhotoOf } from "./NoteV2";
 import { BackTop } from "./ParentV2Layout";
-import { DaySlide, DayTabs, MealList, useWeekDays, WeekTabs } from "../WeekPlan";
+import { DaySlide, DayTabs, MealList, MenuDocs, useWeekDays, WeekTabs } from "../WeekPlan";
 
 const WEEKS = ["지난주", "이번 주", "다음 주"];
 
@@ -45,6 +45,7 @@ export default function WeekMeals() {
             </section>
           </DaySlide>
         </>}
+        {child && <MenuDocs classroom={child.classroom_id} to={(id) => `/parent/notice/${id}?from=meals`} />}
       </main>
     </>
   );

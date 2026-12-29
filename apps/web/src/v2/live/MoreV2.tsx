@@ -1,6 +1,6 @@
 import { LoadFail, LoadFailLine, Fail, OnState } from "./OnState";
 import { useToast } from "@/components/Toast";
-import { DaySlide, DayTabs, MealList, useWeekDays, WeekTabs } from "../WeekPlan";
+import { DaySlide, DayTabs, MealList, MenuDocs, useWeekDays, WeekTabs } from "../WeekPlan";
 import { dayWord, mdText, range } from "./when";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
@@ -52,6 +52,7 @@ const Row = ({ t, m, to, right }: { t: React.ReactNode; m?: React.ReactNode; to?
 
 /* ── 식단표 (기존 ClassPage). 식단표 파일 목록은 가정통신문 화면으로(12/21) ── */
 export function MealsV2() {
+  const classId = useClassId();
   const { today, from: mon } = thisWeek();
   const [wk, setWk] = useState("0");
   const from = addDays(mon, Number(wk) * 7), to = addDays(from, 4);
@@ -91,6 +92,7 @@ export function MealsV2() {
             </section></DaySlide>
           )
         )}
+        <MenuDocs classroom={classId} to={(id) => `/teacher/class/${id}`} />
       </main>
     </>
   );

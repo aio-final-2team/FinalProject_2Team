@@ -1,8 +1,11 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
+import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
+import { useDocuments } from "@/api/documents";
 import { addDays, type Meal } from "@/api/meals";
 import { calendarQuery } from "@/api/staff";
 import { closedName } from "@/domain/closedDay";
+import { docKind, docTitle } from "@/domain/docTitle";
 
 /* 식단표·가정통신문의 고르는 칸. 선생님·학부모가 같은 부품을 쓴다(12/29 성주) */
 
@@ -71,5 +74,29 @@ export function MealList({ meals, unknown }: { meals: Meal[]; unknown: string })
       </dl>
       {meals.some((m) => m.dishes.some((d) => d.numbers.length > 0)) && <p className="wp-note">음식 옆 작은 글씨는 알레르기 재료예요.</p>}
     </>
+  );
+}
+
+const Arrow = () => <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>;
+
+/** 식단 아래 접어 둔 식단표 원문(12/29 성주). 자료에 끝나는 날이 없어 어느 주 것인지 고르지 않고, 우리 반이 보는 식단표를 시작일 최신순으로 */
+export function MenuDocs({ classroom, to }: { classroom?: string; to: (id: string) => string }) {
+  const docs = useDocuments();
+  const [all, setAll] = useState(false);
+  const list = (docs.data ?? [])
+    .filter((d) => d.doc_type === "menu" && d.status === "active" && (!d.classroom_ids?.length || (!!classroom && d.classroom_ids.includes(classroom))))
+    .sort((a, b) => b.effective_from.localeCompare(a.effective_from));
+  if (docs.isError) return <button type="button" className="wp-docs wp-retry" onClick={() => void docs.refetch()}>식단표 원문 다시 불러오기</button>;
+  if (!list.length) return null;
+  return (
+    <details className="wp-docs">
+      <summary><b>식단표 원문</b><span>{list.length}개</span><Arrow /></summary>
+      <ul>
+        {(all ? list : list.slice(0, 5)).map((d) => (
+          <li key={d.id}><Link to={to(d.id)}><span><b>{docTitle(d)}</b>{docKind(d) && <small>{docKind(d)}</small>}</span><Arrow /></Link></li>
+        ))}
+        {!all && list.length > 5 && <li><button type="button" onClick={() => setAll(true)}>{list.length - 5}개 더 보기</button></li>}
+      </ul>
+    </details>
   );
 }

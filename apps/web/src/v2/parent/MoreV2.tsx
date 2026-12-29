@@ -224,15 +224,16 @@ function dropTitle(text: string, titles: string[]) {
 export function NoticeV2() {
   const { id } = useParams();
   const q = useDocument(id);
-  const back = useSearchParams()[0].get("from") === "docs" ? { to: "/parent/all/docs", label: "가정통신문" } : { to: "/parent/schedule", label: "원 일정" };
+  const from = useSearchParams()[0].get("from");
+  const back = from === "meals" ? { to: "/parent/all/meals", label: "식단표" } : from === "docs" ? { to: "/parent/all/docs", label: "가정통신문" } : { to: "/parent/schedule", label: "원 일정" };
   const d = q.data;
   const chunks = (d?.chunks ?? []).filter((c) => !c.suspicious && c.content.trim());
   return (
     <>
-      <BackTop {...back} title={d ? docTitle(d) : "통신문"} sub={(d && docKind(d)) ?? undefined} />
+      <BackTop {...back} title={d ? docTitle(d) : from === "meals" ? "식단표" : "가정통신문"} sub={(d && docKind(d)) ?? undefined} />
       <main className="body">
         {q.isPending ? <div className="skel" /> : q.isError || !d ? (
-          <BState face="sorry"><h3>통신문을 열지 못했어요</h3></BState>
+          <BState face="sorry"><h3>자료를 열지 못했어요</h3></BState>
         ) : (
           <section className="card" style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr)", gap: 12, padding: 16 }}>
             {d.checking?.some((at) => !at.changed) && <p className="small" role="note" style={{ margin: 0 }}>원에서 확인하고 있는 내용이 있어요. 아래에 '확인 중'이라고 적힌 곳이에요.</p>}

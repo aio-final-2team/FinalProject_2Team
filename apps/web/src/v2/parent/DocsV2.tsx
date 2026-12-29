@@ -1,26 +1,20 @@
 import { Link } from "react-router";
 import { useState } from "react";
-import { DOC_TYPE_LABEL, useDocuments } from "@/api/documents";
+import { useDocuments } from "@/api/documents";
 import { addDays, mondayOf } from "@/api/meals";
 import { kstDate } from "@/api/staff";
 import { docKind, docTitle } from "@/domain/docTitle";
 import { BackTop, Ic } from "./ParentV2Layout";
 import { BState } from "./BState";
 import { range } from "../live/when";
-import { WeekTabs } from "../WeekPlan";
 
-const DOC_ORDER = ["notice", "schedule", "menu", "policy"];
-
-/** 가정통신문 목록(12/28). 식단은 식단표 화면(WeekMeals)에서 본다. GET /documents가 학부모에게는 우리 아이가 볼 수 있는 통신문·식단표만 준다. 누르면 원문(NoticeV2).
+/** 가정통신문 목록(12/28). 식단표 파일은 식단표 화면(WeekMeals) 아래에 모은다(12/29 성주). GET /documents가 학부모에게는 우리 아이가 볼 수 있는 통신문·식단표만 준다. 누르면 원문(NoticeV2).
     선생님 가정통신문(NoticesV2)과 같은 정렬: 적용 시작일 최신순, 다음 주·이번 주·지난주로 나눔(12/21 성주, 학부모도 12/29에 맞춤) */
 export default function DocsV2() {
   const docs = useDocuments();
-  const [kind, setKind] = useState("all");
   const [more, setMore] = useState(false);
   const mon = mondayOf(kstDate()), last = addDays(mon, -7), next = addDays(mon, 7), later = addDays(mon, 14);
-  const items = [...(docs.data ?? [])].sort((a, b) => b.effective_from.localeCompare(a.effective_from));
-  const kinds = DOC_ORDER.filter((t) => items.some((d) => d.doc_type === t));
-  const shown = items.filter((d) => kind === "all" || d.doc_type === kind);
+  const items = (docs.data ?? []).filter((d) => d.doc_type !== "menu").sort((a, b) => b.effective_from.localeCompare(a.effective_from));
   const spans: [string, (d: string) => boolean][] = [
     ["그 뒤", (d) => d >= later],
     [`다음 주 (${range(next, addDays(later, -1))})`, (d) => d >= next && d < later],
@@ -35,12 +29,11 @@ export default function DocsV2() {
         {docs.isPending ? <div className="skel" /> : docs.isError ? (
           <BState face="sorry"><h3>가정통신문을 불러오지 못했어요</h3><button type="button" className="btn ghost" onClick={() => void docs.refetch()}>다시 불러오기</button></BState>
         ) : items.length === 0 ? (
-          <BState face="guide"><h3>아직 올라온 자료가 없어요</h3></BState>
+          <BState face="guide"><h3>아직 올라온 가정통신문이 없어요</h3></BState>
         ) : (
           <>
-            {kinds.length > 1 && <WeekTabs label="자료 종류" value={kind} onPick={setKind} items={[{ k: "all", label: "전체" }, ...kinds.map((k) => ({ k, label: DOC_TYPE_LABEL[k] ?? "자료" }))]} />}
             {spans.map(([label, has]) => {
-              const rows = shown.filter((d) => has(d.effective_from));
+              const rows = items.filter((d) => has(d.effective_from));
               const cut = label === "그 전" && !more && rows.length > 3;
               return rows.length > 0 && (
                 <section key={label} className="pweek">

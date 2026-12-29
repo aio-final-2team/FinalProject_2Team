@@ -11,11 +11,13 @@ const { draw, closedName } = await fixture(`
   export const draw = (s) => { Object.assign(globalThis, s); return renderToStaticMarkup(<WeekMeals />); };
 `, {
   '@tanstack/react-query': 'export const useQuery = () => ({ data: globalThis.cal });',
+  'react-router': 'export const Link = ({ to, children }) => <a href={to}>{children}</a>;',
+  '@/api/documents': `export const DOC_TYPE_LABEL = { menu: '식단표' }; export const useDocuments = () => ({ data: globalThis.docs ?? [] });`,
   '@/api/staff': `export const kstDate = () => '2026-12-25'; export const calendarQuery = () => ({});`,
   '@/api/meals': `export const addDays = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
     export const mondayOf = () => '2026-12-21'; export const useMeals = () => ({ data: globalThis.menu });`,
   '@/domain/notes': 'export const dateLabel = (d) => d;',
-  '@/v2/parent/data': `export const md = (d) => d; export const useChild = () => ({ child: { id: 'c', display_name: '하늘' } });`,
+  '@/v2/parent/data': `export const md = (d) => d; export const useChild = () => ({ child: { id: 'c', classroom_id: 'room', display_name: '하늘' } });`,
   '@/v2/parent/NoteV2': 'export const MealPhotoOf = () => null;',
   '@/v2/parent/ParentV2Layout': 'export const BackTop = () => null;',
 });
@@ -49,4 +51,15 @@ test('음식 옆에는 알레르기 재료 이름만, 모르는 번호는 번호
   const dishes = [{ name: '스파게티', numbers: [2, 6], names: { 2: '우유', 6: '밀' } }, { name: '수프', numbers: [19], names: { 19: null } }, { name: '사과', numbers: [], names: {} }];
   const html = draw({ cal, menu: [{ date: '2026-12-21', missing: [], meals: [{ meal: '점심', dishes }] }] });
   assert.match(html, /<dt>점심<\/dt>.*스파게티<small> 우유, 밀<\/small>.*수프<small> 19번 원에 확인 중<\/small>.*<p>사과<\/p>.*알레르기 재료예요/);
+});
+
+test('식단표 원문은 우리 반이 보는 식단표만 최신순으로 접어 두고, 없으면 줄도 없어요', () => {
+  const doc = (id, effective_from, more) => ({ id, doc_type: 'menu', status: 'active', title: id, effective_from, classroom_ids: [], ...more });
+  const html = draw({ cal, menu, docs: [doc('old', '2026-12-01'), doc('new', '2027-01-04', { classroom_ids: ['room'] }), doc('other', '2026-12-28', { classroom_ids: ['x'] }), doc('letter', '2026-12-28', { doc_type: 'notice' })] });
+  assert.match(html, /<details[^>]*><summary><b>식단표 원문<\/b><span>2개.*notice\/new\?from=meals.*notice\/old\?from=meals/);
+  assert.doesNotMatch(html, /notice\/(other|letter)/);
+  const many = [1, 2, 3, 4, 5, 6, 7].map((n) => doc(`d${n}`, `2026-12-0${n}`));
+  assert.match(draw({ cal, menu, docs: many }), /notice\/d3\?.*2개 더 보기/);
+  assert.doesNotMatch(draw({ cal, menu, docs: many }), /notice\/d2\?/);
+  assert.doesNotMatch(draw({ cal, menu, docs: [] }), /식단표 원문/);
 });

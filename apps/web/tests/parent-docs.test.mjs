@@ -34,8 +34,9 @@ const { list, notice, all } = await fixture(`
 const doc = (id, doc_type, display_title, effective_from, title = '가정통신문 · 12/28') => ({ id, doc_type, title, display_title, effective_from });
 
 test('목록은 시작일이 최근인 것부터 종류·제목·날짜를 보여 주고, 누르면 원문으로 가요', () => {
-  const html = list({ data: [doc('n1', 'notice', '[TEST] 겨울방학 안내', '2026-12-14'), doc('m1', 'menu', '[TEST] 1월 식단표', '2027-01-04')] });
-  assert.match(html, /href="\/parent\/notice\/m1\?from=docs".*\[TEST\] 1월 식단표.*식단표 · 1\/4.*href="\/parent\/notice\/n1\?from=docs".*\[TEST\] 겨울방학 안내.*가정통신문 · 12\/14/);
+  const html = list({ data: [doc('n1', 'notice', '[TEST] 겨울방학 안내', '2026-12-14'), doc('n2', 'notice', '[TEST] 새해 안내', '2027-01-04'), doc('m1', 'menu', '[TEST] 1월 식단표', '2027-01-04')] });
+  assert.doesNotMatch(html, /식단표/); /* 식단표 파일은 식단표 화면에 */
+  assert.match(html, /href="\/parent\/notice\/n2\?from=docs".*\[TEST\] 새해 안내.*가정통신문 · 1\/4.*href="\/parent\/notice\/n1\?from=docs".*\[TEST\] 겨울방학 안내.*가정통신문 · 12\/14/);
 });
 
 test('같은 날 통신문 두 건은 제목으로 갈리고, 제목이 없는 예전 자료는 종류·날짜를 한 번만 보여 줘요', () => {
@@ -49,12 +50,13 @@ test('원문도 목록과 같은 제목 아래에 종류·날짜를 보여 줘�
 });
 
 test('올라온 자료가 없으면 없다고, 못 불러오면 다시 불러오기를 보여 줘요', () => {
-  assert.match(list({ data: [] }), /아직 올라온 자료가 없어요/);
+  assert.match(list({ data: [] }), /아직 올라온 가정통신문이 없어요/);
   assert.match(list({ isError: true }), /불러오지 못했어요.*다시 불러오기/);
 });
 
 test('원문의 뒤로는 목록에서 왔을 때만 목록으로, 그 밖에는 원 일정으로 가요', () => {
   assert.match(notice('/parent/notice/m1?from=docs'), /<a href="\/parent\/all\/docs">가정통신문</);
+  assert.match(notice('/parent/notice/m1?from=meals'), /<a href="\/parent\/all\/meals">식단표</);
   assert.match(notice('/parent/notice/m1'), /<a href="\/parent\/schedule">원 일정</);
 });
 
@@ -86,7 +88,7 @@ test('원문 제목은 머리글에 한 번만 나오고, 확인 중 표시는 �
 
 test('목록은 선생님 화면처럼 다음 주·이번 주·지난주로 나누고, 그 전은 세 건만 먼저 보여요', () => {
   const old = ['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04'].map((d, i) => doc(`o${i}`, 'notice', `[TEST] 지난 안내 ${i}`, d));
-  const html = list({ data: [...old, doc('p', 'notice', '[TEST] 지난주 안내', '2026-12-27'), doc('t', 'notice', '[TEST] 이번 주 안내', '2026-12-28'), doc('s', 'notice', '[TEST] 일요일 안내', '2027-01-03'), doc('n', 'menu', '[TEST] 1월 식단표', '2027-01-04'), doc('f', 'notice', '[TEST] 2월 안내', '2027-01-11')] });
-  assert.match(html, /aria-label="자료 종류".*그 뒤.*2월 안내.*다음 주 \(.*1월 식단표.*이번 주 \(.*일요일 안내.*이번 주 안내.*지난주 \(.*지난주 안내.*그 전.*지난 안내 3.*지난 안내 1.*1개 더 보기/);
+  const html = list({ data: [...old, doc('p', 'notice', '[TEST] 지난주 안내', '2026-12-27'), doc('t', 'notice', '[TEST] 이번 주 안내', '2026-12-28'), doc('s', 'notice', '[TEST] 일요일 안내', '2027-01-03'), doc('n', 'notice', '[TEST] 새해 안내', '2027-01-04'), doc('f', 'notice', '[TEST] 2월 안내', '2027-01-11')] });
+  assert.match(html, /그 뒤.*2월 안내.*다음 주 \(.*새해 안내.*이번 주 \(.*일요일 안내.*이번 주 안내.*지난주 \(.*지난주 안내.*그 전.*지난 안내 3.*지난 안내 1.*1개 더 보기/);
   assert.doesNotMatch(html, /지난 안내 0/);
 });
