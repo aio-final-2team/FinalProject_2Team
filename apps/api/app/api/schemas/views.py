@@ -669,7 +669,15 @@ class ReadingReviewResponse(BaseModel):
     reading_review: ReadingReview | None
 
 
+class DocumentWithdraw(BaseModel):
+    allowed: bool
+    events: int
+    closed_days: int
+    menu_days: int
+
+
 class DocumentView(BaseModel):
+    withdraw: DocumentWithdraw | None = None
     reading_review: ReadingReview | None = None
     menu_review: MenuReview | None = None
     event_review: DocumentEventReview | None = None  # AI가 이 자료에서 옮긴 일정이에요. 학부모와 이 기능 전 자료는 null

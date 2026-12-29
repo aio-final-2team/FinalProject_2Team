@@ -46,7 +46,7 @@ def visible(user):
                 and (not store.state().document_classrooms.get(d.id)
                      or classes.intersection(store.state().document_classrooms[d.id]))]
     allowed = set(store.classroom_ids_of(user.id))
-    return [d for d in store.state().documents.values() if d.org_id == user.org_id and (user.role == "director"
+    return [d for d in store.state().documents.values() if d.org_id == user.org_id and d.status == "active" and (user.role == "director"
             or not store.state().document_classrooms.get(d.id)
             or allowed.intersection(store.state().document_classrooms[d.id]))]
 
@@ -258,3 +258,38 @@ def search_chunks(docs, chunks, kind, query, *, top_k=8):
             found.append({"chunk_id": c.id, "document_title": doc.title, "location": c.location or "본문",
                           "effective_from": doc.effective_from, "content": content, "score": value})
     return sorted(found, key=lambda c: (-c["score"], c["chunk_id"]))[:top_k]
+
+
+def _withdraw_materials(user, doc):
+    from app.core.document_withdraw import plan
+    state = store.state()
+    rows = [e for e in state.org_events.values() if e["org_id"] == user.org_id and e["status"] != "replaced"
+            and (e["document_id"] == doc.id or state.documents[e["document_id"]].status == "active")]
+    document = dict(id=doc.id, status=doc.status, classroom_ids=state.document_classrooms.get(doc.id, []))
+    return document, rows, plan(user, document, rows)
+
+
+def withdraw_info(user, doc):
+    with store._lock:
+        return _withdraw_materials(user, doc)[2][0]
+
+
+def withdraw(user, document_id):
+    from app.core.document_withdraw import permission
+    from app.mock.calendar import sync_reminders
+    with store._lock:
+        doc = in_scope(user, document_id)
+        document, rows, (counts, transfers) = _withdraw_materials(user, doc)
+        permission(user, document, rows)
+        if doc.status == "superseded":
+            return
+        for source, target in transfers:
+            target.update(status="confirmed", confirmed_by=source["confirmed_by"], confirmed_at=source.get("confirmed_at"))
+        doc.status = "superseded"
+        state = store.state()
+        state.events.append(store.Event(state.next_int(), user.org_id, "checked", actor_type="user", actor_id=user.id,
+                            detail=dict(operation="document_withdrawn", document_id=str(document_id), **counts)))
+        state.notifications = {k: n for k, n in state.notifications.items() if not (
+            n.org_id == user.org_id and n.status == "pending" and any(n.dedupe_key.startswith(f"{kind}:{document_id}:")
+            for kind in ("event_read", "menu_read", "doc_compare")))}
+        sync_reminders(user.org_id)

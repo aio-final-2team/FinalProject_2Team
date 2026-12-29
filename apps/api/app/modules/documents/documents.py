@@ -55,7 +55,7 @@ PARENT_DOC_TYPES = ("notice", "menu")
 def list_documents(user, page, size, sort):
     if user.role == "parent":
         return _parent_documents(user, page, size, sort)
-    conditions = """ FROM documents d WHERE d.org_id=:org AND (
+    conditions = """ FROM documents d WHERE d.org_id=:org AND d.status='active' AND (
         :director OR NOT EXISTS (
             SELECT 1 FROM document_classrooms dc WHERE (dc.document_id,dc.org_id)=(d.id,d.org_id))
         OR EXISTS (
@@ -132,3 +132,5 @@ from app.modules.documents.event_review import view as event_review  # noqa: E40
 # 자료 맞춰 보기: 올린 뒤 돌릴 작업, 자료 응답의 엇갈린 곳, 맞는 쪽 고르기, 실패한 것 다시 하기
 from app.modules.documents.compare_jobs import pending as compare_job  # noqa: E402,F401
 from app.modules.documents.compare_review import choose as choose_conflict, retry as compare_again, view as comparison  # noqa: E402,F401
+
+from app.modules.documents.withdraw import info as withdraw_info, withdraw  # noqa: E402,F401
