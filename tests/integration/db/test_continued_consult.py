@@ -66,10 +66,10 @@ def test_unread_messages_are_all_split_and_intervening_question_is_not_copied(se
 
 
 def test_prior_date_and_new_time_reach_time_reader_together(seeded_db, db_client):
-    from app.core.schedule import KST
+    from app.core.schedule import KST, school_day
     from datetime import datetime, timedelta
     day = datetime.now(KST).date() + timedelta(days=3)
-    while day.weekday() > 4:
+    while not school_day(day):  # 공휴일에는 상담 시간을 내지 않아요
         day += timedelta(days=1)
     first = f"[TEST] {day.isoformat()}에 상담하고 싶어요."
     with seeded_db.begin() as conn:
@@ -130,7 +130,7 @@ def test_a_plan_fully_claimed_by_old_reviews_finishes(seeded_db, db_client, monk
     assert len(asks(db_client)) == 1
 
 
-def test_one_quote_across_two_messages_uses_whole_request_fallback(seeded_db, db_client):
+def test_one_quote_across_two_messages_keeps_one_consult_with_both_places(seeded_db, db_client):
     with seeded_db.begin() as conn:
         rid = start(conn, "consultation", FIRST)
         commands.append_message(conn, ORG, rid, seed.PARENT, SECOND)
@@ -140,5 +140,5 @@ def test_one_quote_across_two_messages_uses_whole_request_fallback(seeded_db, db
         row, = conn.execute(text("""SELECT d.evidence_start,d.evidence_end,e.detail->'flags' AS flags
             FROM agent_dispatch d JOIN events e ON e.detail->>'dispatch_id'=d.id::text AND e.detail ? 'flags'
             WHERE d.incident_id=:r AND d.seq IS NOT NULL"""), dict(r=rid)).all()
-    assert (row.evidence_start, row.evidence_end) == (0, len(together))
-    assert "consultation_spans" not in row.flags and offered(db_client, rid)
+    assert (row.evidence_start, row.evidence_end) == (0, len(FIRST))
+    assert len(row.flags["consultation_spans"]) == 2 and offered(db_client, rid)

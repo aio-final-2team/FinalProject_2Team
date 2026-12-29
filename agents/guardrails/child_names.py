@@ -34,7 +34,7 @@ class NameModel:
         original = original.replace(r"\n", " ").replace(r"\t", " ").replace(r"\r", " ")
         tokens, index = {}, 1
         for name in sorted({n for n in self.names if n and n not in self.protected}):
-            while re.search(rf"아이\s*{index}", original):  # 띄어 쓴 번호도 원문과 구별해요.
+            while re.search(rf"(?:아이|다른 자녀)\s*{index}", original):  # 띄어 쓴 번호도 원문과 구별해요.
                 index += 1
             tokens[name] = f"⟪보호자의 다른 자녀{index}⟫" if name in self.family else f"⟪아이{index}⟫"
             index += 1
@@ -44,13 +44,13 @@ class NameModel:
 
         def markers(value):
             return Counter({mark: value.count(mark) for mark in ("⟪", "⟫", "○○")}) + Counter(
-                re.sub(r"\s+", "", number) for number in re.findall(r"아이\s*\d+", value))
+                re.sub(r"\s+", "", number) for number in re.findall(r"(?:아이|보호자의 다른 자녀)\s*\d+", value))
 
         remaining = markers(original)
         names = {token[1:-1]: name for name, token in tokens.items()}
 
         def restore(value):
-            value = re.sub(r"⟪?(아이\d+)⟫?", lambda match: names.get(match[1], match[0]), value)
+            value = re.sub(r"⟪?((?:아이|보호자의 다른 자녀)\d+)⟫?", lambda match: names.get(match[1], match[0]), value)
             # 각 반환 글에서 입력에 있던 표시 개수만 허용한다. 본문·인용은 각각 같은 원문을 쓸 수 있다.
             counts = markers(value)
             if counts - remaining:

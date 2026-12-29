@@ -197,3 +197,21 @@ def test_name_restoration_failure_updates_the_single_ai_run(monkeypatch, reply, 
     assert (rows[0][1]["outcome"], rows[0][1]["error"]) == expected
     assert "하늘" not in str(rows) and reply not in str(rows)
     assert reply_check.get() is None
+
+
+@pytest.mark.parametrize("damage", [("", ""), ("⟫", ""), ("⟪", "")])
+def test_family_placeholder_restores_like_other_children(damage):
+    seen = []
+
+    def respond(system, user):
+        data = json.loads(user)
+        seen.append(data["body"])
+        return dict(text=data["body"].replace(*damage) if damage[0] else data["body"])
+
+    model = Door("답 쓰기", About(["노을", "바다"], family=("바다",)), model=SimpleNamespace(json=respond))
+    body = "[TEST] 바다도 입학 상담을 부탁드려요. 노을이와 놀았어요."
+    assert model.json("[TEST]", json.dumps(dict(body=body)))["text"] == body
+    assert "보호자의 다른 자녀" in seen[0] and "바다" not in seen[0] and "노을" not in seen[0]
+    unknown = SimpleNamespace(json=lambda *_: dict(text="보호자의 다른 자녀99도 와요."))
+    with pytest.raises(ModelError, match="자리표"):
+        Door("답 쓰기", About(["바다"], family=("바다",)), model=unknown).json("[TEST]", json.dumps(dict(body="바다도 와요.")))
