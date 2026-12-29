@@ -396,3 +396,27 @@ def test_short_lines_still_split_at_eighty_with_the_title():
     parts = list(event_extract._parts([0, "[TEST] 제목"], [(n, "안내") for n in range(1, 91)], START))
     assert [len(part) for part in parts] == [80, 12]
     assert [n for part in parts for n, _ in part if n] == list(range(1, 91))
+
+
+@pytest.mark.parametrize("ending", [False, True])
+@pytest.mark.parametrize("correct", [False, True])
+def test_wrapped_date_and_weekday_are_checked_together(read, ending, correct):
+    first = "3월 5일(금)"
+    last = "3월 8일(" + ("월" if correct else "화") + ")"
+    when = first if ending else "3월 5일(" + ("금" if correct else "목") + ")"
+    body = (f"신청서 {first}부터 3월 8일\n{last[5:]}까지" if ending else f"신청서 3월 5일\n{when[5:]}까지")
+    item = event("신청서", 1, "2027-03-05", when, kind="period",
+                 **(dict(last="2027-03-08", last_text=last) if ending else {}))
+    rows, asked = read(body, [item], start=date(2027, 3, 1))
+    assert rows[0][4] == ("pending" if correct else "unread") and len(asked) == 1
+    assert correct or "요일" in rows[0][5]
+
+
+@pytest.mark.parametrize("body,when", [
+    ("| 신청서 | 3월 5일 |\n(금) 다음 표 행", "3월 5일(금)"),
+    ("신청서 마감\n3월 5일(금)", "마감3월 5일(금)"),
+])
+def test_wrapped_date_cannot_borrow_a_table_row_or_start_its_digits_on_the_next_line(read, body, when):
+    rows, asked = read(body, [event("신청서", 1, "2027-03-05", when)], start=date(2027, 3, 1))
+    assert rows[0][4] == "unread" and len(asked) == 2
+    assert "이 날짜 글자가" in asked[-1]["wrong_cells"][0][1]

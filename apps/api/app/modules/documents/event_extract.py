@@ -51,8 +51,14 @@ def _parts(title, lines, start):
     yield [title, *part]
 
 
+def _joined(lines, n):
+    here, after = lines.get(n, ""), lines.get(n + 1, "")
+    return "".join((here + ("" if here.rstrip().endswith("|") or after.lstrip().startswith("|") else after)).split())
+
+
 def _weekday(line, text, token):
     """원문 글자(text) 안의 날짜(token) 바로 뒤에 적힌 요일."""
+    line, text, token = ("".join(part.split()) for part in (line, text, token))
     at = line.find(text)
     found = WEEKDAY.match(line, at + text.find(token) + len(token)) if at >= 0 else None
     return found and (found[1] or found[2])
@@ -71,7 +77,7 @@ def _on(token, day, start, months):
 
 def _dated(event, lines, start, months, end):
     """원문이 이 날을 말하지 않는 까닭. '옮김'이면 AI에게 다시 묻고, 나머지는 사람에게 묻는다."""
-    line, tokens = lines[event.when_line], [m[0].strip() for m in TOKEN.finditer(event.when)]
+    line, tokens = _joined(lines, event.when_line), [m[0].strip() for m in TOKEN.finditer(event.when)]
     if not tokens and re.fullmatch(r"[0-9]{1,2}", event.when):
         title = lines[0]
         if (end and (end.year, end.month) != (start.year, start.month)
@@ -99,14 +105,14 @@ def _ends(event, lines, start):
         return None
     if not 0 <= (event.last - event.first).days <= 366:
         return "옮김"
-    text = event.last_text
-    if not any(text and text in line for line in lines.values()):
+    text, joined = "".join(event.last_text.split()), [_joined(lines, n) for n in lines]
+    if not any(text and text in line for line in joined):
         return "옮김"
     tokens = [m[0].strip() for m in TOKEN.finditer(text)]
     near = {event.first.month, (event.first + timedelta(days=31)).month}
     for token in tokens:
         if _on(token, event.last, start, near):
-            weekday = next((w for line in lines.values() if (w := _weekday(line, text, token))), None)
+            weekday = next((w for line in joined if (w := _weekday(line, text, token))), None)
             return "끝나는 날짜와 요일이 달력과 맞지 않아요" if weekday and weekday != WEEK[event.last.weekday()] else None
     # '1박 2일', '3일간'은 날짜가 아니라 날수다
     if (event.last - event.first).days + 1 in map(int, re.findall(r"\d+", text)):
@@ -117,7 +123,10 @@ def _ends(event, lines, start):
 def _problem(event, lines, start, months, rooms, end):
     if event.name_line not in lines:
         return f"{event.name_line}번에 이 이름의 줄 번호가 없다", event.name
-    if event.when_line not in lines or event.when not in lines[event.when_line]:
+    when = "".join(event.when.split())
+    at, digit = _joined(lines, event.when_line).find(when), re.search(r"\d", when)
+    if (event.when_line not in lines or at < 0
+            or at + (digit.start() if digit else 0) >= len("".join(lines[event.when_line].split()))):
         return f"{event.when_line}번 줄에 이 날짜 글자가 그대로 없다", event.when
     if abs((event.first - start).days) > 400:
         return "적용 시작일과 너무 멀다", str(event.first)
