@@ -18,7 +18,9 @@ def values(check):
     """일정표를 고르지 않는다. 사람이 고른 side의 값이 언제나 뒤 값이다."""
     chosen = check["choice"]
     return dict(name=check["conflicts"][0]["what"], **{
-        key: ", ".join(dict.fromkeys(f["value"] for f in check["facts"] if (f["side"] == chosen) == keep))
+        # 문장째 온 값을 이을 때 "받습니다., 필요한"이 되지 않게 끝 마침표와 굵은 글씨 기호를 뺀다.
+        key: ", ".join(dict.fromkeys(f["value"].replace("**", "").strip().rstrip(".")
+                                     for f in check["facts"] if (f["side"] == chosen) == keep))
         for key, keep in (("before", False), ("after", True))})
 
 
