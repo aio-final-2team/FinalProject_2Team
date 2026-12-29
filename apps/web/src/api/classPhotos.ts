@@ -7,7 +7,7 @@ export type PhotoFace = { id: string; box: number[]; det?: number; decided_by?: 
 export type ClassPhoto = { id: string; status: "processing" | "blurry" | "ready" | "published" | "removed" | "failed"; file_url: string; faces: PhotoFace[] };
 export type FamilyClassPhoto = { id: string; classroom_id?: string; taken_on: string; file_url: string; media_type: string; size_bytes: number; status: "published" };
 export type PhotoDay = { items: ClassPhoto[]; children: { child_id: string; photo_ids: string[] }[]; blurry: string[]; review: (PhotoFace & { photo_id: string })[]; unclassified: string[]; no_children?: string[] };
-export type SuggestedActivity = Omit<ActivityItem, "sources"> & { sources: Exclude<ActivitySource, "teacher">[] };
+export type SuggestedActivity = Omit<ActivityItem, "sources"> & { candidate_id: string; sources: Exclude<ActivitySource, "teacher">[] };
 export type ActivitySuggestions = { activities: SuggestedActivity[]; unused_photo_ids: string[]; skipped_photos: { photo_id: string; reason: string }[]; skipped_photo_count: number };
 
 /** 올린 장 수와 못 올린 사진(고른 파일·원래 이름·까닭). 폰에서 바로 찍으면 이름이 모두 image.jpg일 수 있어 file로 가린다 */

@@ -53,6 +53,7 @@ def test_teacher_day_from_record_to_sent_note(web, client, width):
     page.wait_for_url("**/teacher/notes/check", timeout=60000)
     # 3) 짚은 아이는 한 명씩, 나머지는 묶어서 [N명 확인했어요]로 마친 뒤 반 전체에 보내기
     send = page.get_by_role("button", name="명에게 보내기").first  # 확인이 남으면 꺼져 있다
+    page.get_by_text("모두 확인하면 보낼 수 있어요").wait_for()  # 알림장을 다 불러온 뒤부터 짚은 아이가 있는지 본다
     for _ in range(30):
         if send.count() and send.is_enabled():
             break
@@ -63,6 +64,7 @@ def test_teacher_day_from_record_to_sent_note(web, client, width):
         else:
             page.get_by_role("button", name="명 확인했어요").first.click()
         page.wait_for_timeout(600)
+        page.get_by_role("button", name="확인 저장 중").wait_for(state="detached")  # 아이마다 이어서 저장하는 동안은 기다린다
     send.click()
     ask = page.get_by_role("dialog", name="알림장 보내기 확인")
     ask.wait_for()

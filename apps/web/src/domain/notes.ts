@@ -37,6 +37,8 @@ export function careStatusText(it: { key: string; request_status?: string | null
 
 export type ActivitySource = "teacher_text" | "daily_record" | "photo" | "teacher";
 export type ActivityItem = {
+  /** 후보 선택·복원 번호. 기기 임시 저장에만 남기고 초안 본문에는 보내지 않아요. */
+  candidate_id?: string;
   title: string;
   text: string;
   sources: ActivitySource[];

@@ -343,7 +343,7 @@ export function ConsentsV2() {
 /* ── 내 AI 기억 = 말투 기억 (기존 MemoryPage). GET /memories, 지우기 DELETE /memories/{id} ── */
 /* 서버의 title은 승인한 답만 질문이고 나머지는 묶음 이름("말투"·"선호")이라, 기억한 말은 content예요.
    보호자 이유 글이 없는 거절은 content가 코드 글이라 위의 이유 이름만 보여요 */
-const memoryText = (i: Memory) => (i.kind === "saved_answer" ? i.title ?? i.content : i.content === `거절 이유: ${i.reason_code}` ? "" : i.content);
+const memoryText = (i: Memory) => (i.kind === "saved_answer" ? i.title ?? i.content : i.structured.reason_generated === true ? "" : i.content);
 export function MemoryV2() {
   const q = useMemories();
   const del = useDeleteMemory();
