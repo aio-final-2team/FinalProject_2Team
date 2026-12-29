@@ -90,16 +90,36 @@ def _dated(line):
     return "|" in line and sum(bool(DAY_CELL.fullmatch(cell)) for cell in line.split("|")) > 1
 
 
+def _week_row(row, lines):
+    """이 칸 바로 위 날짜 줄에 적힌 날짜들. 날짜 줄이 없거나 한 칸에 여러 날을 적은 표면 비어 있다."""
+    n = row.line
+    while (line := lines.get(n)) and line.strip().startswith("|"):
+        if _dated(line):
+            cells = [[m[0].strip() for m in DATE.finditer(cell)] for cell in line.split("|") if DAY_CELL.fullmatch(cell)]
+            return [token for token, in cells] if all(len(found) == 1 for found in cells) else []
+        n -= 1
+    return []
+
+
 def _other_week(row, lines):
     """바로 위 날짜 줄에 없는 날짜로 옮긴 답인지. 다른 주의 날짜 줄에서 빌려 온 날짜는 받지 않는다."""
-    if not DATE.search(row.when):  # 요일로 적은 답은 기간과 함께 대조한다
-        return False
+    if not DATE.search(row.when):  # 날짜 줄이 없는 표의 요일은 기간과 함께 대조한다. 있는데 요일만 남았으면 어느 주인지 모른다
+        return bool(_week_row(row, lines))
     n = row.line
     while (line := lines.get(n)) and line.strip().startswith("|"):
         if _dated(line):
             return not re.search(rf"(?<!\d){re.escape(row.when)}", line)
         n -= 1
     return False
+
+
+def _own_day(row, lines, start):
+    """요일만 옮긴 답을 바로 위 날짜 줄의 그 요일 하루로 맞춘다. 그대로 두면 한 주의 음식이 다른 주의 같은 요일에도 붙는다."""
+    when = row.when.removesuffix("요일")
+    if len(when) != 1 or when not in WEEK or not (tokens := _week_row(row, lines)):
+        return row
+    own = [(token, day) for token in tokens if (day := _day_of(token, start)) and day.weekday() == WEEK.index(when)]
+    return row.model_copy(update=dict(when=own[0][0], day=own[0][1])) if len(own) == 1 else row
 
 
 def source(title, start, chunks, names=(), *, person=False, menu=False):
@@ -370,12 +390,15 @@ def _part(data, lines):
 
 def _reading(part, lines, model, stats, until):
     """칸 하나 때문에 자료 한 판이나 한 끼를 버리지 않는다. 어긋난 칸을 알려 주고 한 번만 더 묻는다."""
+    start = date.fromisoformat(part["effective_from"])
+
     def ask(problems=()):
         before = monotonic()
         if before > until:
             raise TimeoutError("식단 읽기 시간 초과")
         try:
-            return menu_book.read(part, model=model, problems=problems)
+            reading = menu_book.read(part, model=model, problems=problems)
+            return reading.model_copy(update=dict(rows=[_own_day(row, lines, start) for row in reading.rows]))
         finally:
             stats["seconds"].append(round(monotonic() - before, 3))
 
