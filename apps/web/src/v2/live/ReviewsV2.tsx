@@ -36,6 +36,8 @@ export const reviewLine = (r: StaffReview, type?: string | null) => {
   const why = !r.child_name && holdMessages(r)[0];
   return why ? why.replace(/\.$/, "") : `${heading(r).replace(" · ", " ")} 확인`;
 };
+/** 목록 둘째 줄. 정정 안내가 여럿이면 무슨 행사인지 글 앞부분으로 가른다 */
+export const rowLine = (r: StaffReview) => (r.target.work_type === "correction" && r.request_preview) || reasonText(r);
 const workLink = (r: StaffReview) => original("teacher", r)?.to ?? null;
 
 /** '확인을 기다리는 일' 목록은 없앴다(12/28 성주: 한 가지 일은 한 화면에서만). 옛 주소는 그 일을 하는 곳으로 보낸다 */
@@ -123,7 +125,7 @@ function ReviewDetail({ ids, also, reviewId, onPick, onClose }: { ids: string[];
             <button key={r.id} type="button" className="li" style={{ gap: 10, minHeight: 64, width: "100%", textAlign: "left" }} onClick={() => onPick(r.id)}>
               <div className="f1" style={{ minWidth: 0 }}>
                 <p className="t">{heading(r)}</p>
-                <p className="m" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{reasonText(r)}</p>
+                <p className="m" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{rowLine(r)}</p>
               </div>
               {!r.allowed_actions.length && <span className="cap">다른 담당</span>}
               <span className="chev"><Chev /></span>

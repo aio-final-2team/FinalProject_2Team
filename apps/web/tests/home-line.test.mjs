@@ -19,7 +19,7 @@ test("새 화면 어디에도 없앤 '확인을 기다리는 일'로 가는 길�
     assert.doesNotMatch(readFileSync(`src/v2/live/${f}`, 'utf8'), /["'`]\/teacher\/checks/, f);
 });
 
-const { reviewLine, correctionHtml } = await fixture(`import { createElement } from 'react'; import { renderToStaticMarkup } from 'react-dom/server'; import { CorrectionCopy } from '@/v2/live/ReviewsV2'; export { reviewLine } from '@/v2/live/ReviewsV2'; export const correctionHtml = (text) => renderToStaticMarkup(createElement(CorrectionCopy, { text }));`, { '@/components/Icon': 'export const Icon = () => null;', '@/components/Brand': `export const Buddy = () => null; export const BuddyMotion = () => null; export const SymbolMark = () => null; export const Wordmark = () => null; export const MainLogo = () => null;`, '@/v2/live/media': `export const useKids = () => ({}); export const useClassId = () => ''; export const EvidenceChips = () => null;` });
+const { reviewLine, rowLine, correctionHtml } = await fixture(`import { createElement } from 'react'; import { renderToStaticMarkup } from 'react-dom/server'; import { CorrectionCopy } from '@/v2/live/ReviewsV2'; export { reviewLine, rowLine } from '@/v2/live/ReviewsV2'; export const correctionHtml = (text) => renderToStaticMarkup(createElement(CorrectionCopy, { text }));`, { '@/components/Icon': 'export const Icon = () => null;', '@/components/Brand': `export const Buddy = () => null; export const BuddyMotion = () => null; export const SymbolMark = () => null; export const Wordmark = () => null; export const MainLogo = () => null;`, '@/v2/live/media': `export const useKids = () => ({}); export const useClassId = () => ''; export const EvidenceChips = () => null;` });
 const review = (work_type, more = {}) => ({ id: 'r', version: 1, kind: 'needs_info', reason: '', child_name: null, allowed_actions: ['confirm', 'recheck'], target: { work_type, source_kind: 'x', source_id: 's', card_id: null }, ...more });
 
 test('드문 확인은 서버가 준 종류와 이유로 무슨 일인지 적어요', () => {
@@ -54,4 +54,9 @@ test('정정 글은 저절로 나가지 않는다고 말하고 복사할 수 있
   assert.match(html, /보호자에게 저절로 보내지 않아요/);
   assert.match(html, /<button type="button" class="btn sm gray">글 복사<\/button>/);
   assert.match(correctionHtml(''), /<button[^>]*disabled/);
+});
+
+test('정정 안내가 여럿이면 목록에서 어느 행사인지 보여요', () => {
+  assert.equal(rowLine(review('correction', { request_preview: '겨울 별 축제 날짜를 정정합니다.' })), '겨울 별 축제 날짜를 정정합니다.');
+  assert.notEqual(rowLine(review('consultation', { request_preview: '상담하고 싶어요.' })), '상담하고 싶어요.');
 });
