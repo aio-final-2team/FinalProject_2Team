@@ -165,26 +165,27 @@ export function useStaffReviews() {
 
 export type PlacedCard = CardItem & { filter: string };
 /** 요청 번호로 받은함의 글을 찾는다. 지금 할 일부터 끝난 글까지 차례로 읽고, 모두 찾으면 멈춘다. 글이 없는 요청은 결과에 없다 */
+export async function findCardsOf(ids: string[], signal: AbortSignal = new AbortController().signal) {
+  const found = new Map<string, PlacedCard>();
+  for (const filter of ["needs_review", "uncertain", "in_progress", "on_hold", "done"]) {
+    if (found.size === ids.length) break;
+    const cards = await readAll<CardItem>(`/api/v1/cards?filter=${filter}&`, signal);
+    for (const id of ids) {
+      if (found.has(id)) continue;
+      const mine = cards.filter((c) => c.request_id === id);
+      const card = mine.find((c) => c.kind !== "director_report") ?? mine[0];
+      if (card) found.set(id, { ...card, filter });
+    }
+  }
+  return found;
+}
 export function useCardsOf(requestIds: string[]) {
   const ids = [...new Set(requestIds)].sort();
   return useQuery({
     queryKey: ["v2-inbox", "cards-of", ...ids],
     enabled: ids.length > 0,
     refetchInterval: 30_000,
-    queryFn: async ({ signal }) => {
-      const found = new Map<string, PlacedCard>();
-      for (const filter of ["needs_review", "uncertain", "in_progress", "on_hold", "done"]) {
-        if (found.size === ids.length) break;
-        const cards = await readAll<CardItem>(`/api/v1/cards?filter=${filter}&`, signal);
-        for (const id of ids) {
-          if (found.has(id)) continue;
-          const mine = cards.filter((c) => c.request_id === id);
-          const card = mine.find((c) => c.kind !== "director_report") ?? mine[0];
-          if (card) found.set(id, { ...card, filter });
-        }
-      }
-      return found;
-    },
+    queryFn: ({ signal }) => findCardsOf(ids, signal),
   });
 }
 

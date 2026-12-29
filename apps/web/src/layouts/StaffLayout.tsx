@@ -1,5 +1,5 @@
 import { ASK_TITLE } from "@/domain/agentNames";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router";
 import { MeSheet } from "@/components/MeSheet";
 import { TabBar, tabOn } from "@/components/TabBar";
@@ -40,6 +40,11 @@ function useNavMotion() {
 export function StaffLayout({ role }: { role: Exclude<Role, "parent"> }) {
   const { signOut, user } = useSession();
   useNavMotion();
+  useEffect(() => {
+    const prior = window.history.scrollRestoration;
+    window.history.scrollRestoration = "manual";
+    return () => { window.history.scrollRestoration = prior; };
+  }, []);
   const nav = useNavigate();
   const { data } = useCards("review");
   const notes = useNotes(role === "teacher" ? user?.classroom_ids[0] : undefined, todayKST());

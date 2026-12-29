@@ -8,16 +8,13 @@ import { kstDate, kstDay } from "@/api/staff";
 import { PARENT_LABEL, type Status } from "@/domain/status";
 import { AuthPhoto } from "@/components/AuthPhoto";
 import PhotoZoom from "./PhotoZoom";
-import { itemLabel, nameI, noMd, type DailyNote, type NoteItem } from "@/domain/notes";
+import { isCareLine, noMd, noteSections, receivedLabel, receivedLines, type DailyNote, type NoteItem } from "@/domain/notes";
 import { BackTop, useBackTo } from "./ParentV2Layout";
 import { hm, md, useChild, useMealPhoto, useNotesOn } from "./data";
 import { mealLegend } from "./allergy";
 import { BState } from "./BState";
+import { CareLines } from "../CareLines";
 import { KidPick } from "./KidPick";
-
-const ORDER = ["day", "child", "medication", "pickup", "inquiry", "meal", "supplies"];
-/* 목록에 없는 줄 종류는 맨 위가 아니라 맨 아래로(indexOf가 -1이면 맨 위로 올라간다) */
-const order = (key: string) => (ORDER.includes(key) ? ORDER.indexOf(key) : ORDER.length);
 
 export default function NoteV2() {
   const { date = "" } = useParams();
@@ -26,8 +23,7 @@ export default function NoteV2() {
   const notes = useNotesOn(date, !!date);
   const note = notes.data?.find((n) => n.child_id === child?.id);
   const check = useSuppliesCheck(note?.id);
-  const items = [...(note?.content.items ?? [])].filter((i) => i.value?.trim()).sort((a, b) => order(a.key) - order(b.key));
-  const label = (key: string, l: string) => (key === "day" ? "오늘 반 활동" : key === "child" ? `${child ? nameI(child.display_name) : "아이"} 이야기` : key === "meal" ? "오늘 식단" : key === "medication" || key === "pickup" ? "보호자 요청" : l);
+  const items = receivedLines(note?.content.items ?? []);
   const checked = note?.supplies_checked_at || check.data?.supplies_checked_at;
   /* 12/23 성주: 지난 알림장은 받은 그대로 보는 기록. 답장·챙겼어요 버튼은 오늘 알림장에만 두고, 지난 것엔 내가 보낸 답장만 함께 보인다 */
   const past = !!date && date < kstDate(0);
@@ -47,11 +43,11 @@ export default function NoteV2() {
             {/* #681 9번: 알림장 사진을 모두 보이고, 누르면 크게 본다(넘겨 보기·Esc 닫기) */}
             {!!note.photos?.length && <NotePhotos key={note.id} photos={note.photos} />}
             <article className="card" style={{ gap: 12 }}>
-              {items.map((i, k) => (
+              {noteSections(items).map((lines, k) => { const i = lines[0]; return (
                 <div key={k} className="nsec">
-                  <b>{label(i.key, itemLabel(i))}</b>
-                  {i.key === "medication" || i.key === "pickup" ? (
-                    <div className="between"><p style={{ fontSize: 14.5, margin: 0 }}>{noMd(i.value)}</p><span className="pill ok">{i.key === "pickup" ? "하원" : itemLabel(i)}</span></div>
+                  <b>{receivedLabel(i, child?.display_name)}</b>
+                  {isCareLine(i) ? (
+                    <CareLines items={lines} />
                   ) : i.key === "supplies" ? (
                     <div className="between" style={{ alignItems: "flex-start" }}>
                       <p style={{ fontSize: 14.5, margin: 0 }}>{noMd(i.value)}</p>
@@ -64,7 +60,7 @@ export default function NoteV2() {
                   {i.key === "meal" && <MealPhotoOf date={note.note_date} />}
                   <SourceLine i={i} />
                 </div>
-              ))}
+              ); })}
               {check.isError && <p className="err">챙겼다고 알리지 못했어요. 다시 눌러 주세요.</p>}
             </article>
             {note.corrected_at && <p className="small" style={{ margin: "0 4px" }}>선생님이 {kstDay(note.corrected_at) === note.note_date ? "" : `${md(kstDay(note.corrected_at))} `}{hm(note.corrected_at)}에 내용을 고쳤어요.</p>}

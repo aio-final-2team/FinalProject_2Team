@@ -19,7 +19,7 @@ const question = (more) => ({ comparison: 'done', conflicts: [{ id: 'q', label: 
 test('두 자료의 원문 줄과 고르는 단추 셋을 보여 줘요', () => {
   const html = draw(question());
   assert.match(html, /새 자료 · \[TEST\] 새 안내.*재롱잔치는 <b>12월 17일<\/b>이에요.*원래 자료 · \[TEST\] 12월 일정.*<b>12\/18\(금\)<\/b>/);
-  assert.match(html, /새 자료가 맞아요.*원래 게 맞아요.*둘 다 맞아요, 다른 행사예요/);
+  assert.match(html, /새 자료가 맞아요.*원래 자료가 맞아요.*다른 행사라 둘 다 맞아요/);
 });
 
 test('고를 수 없는 사람에게는 원장님이 고른다고 알려요', () => {
