@@ -146,12 +146,17 @@ export default function CareV2() {
 
 /** 투약·하원 처리 시트. 오늘 케어와 아이 화면이 같이 쓴다(12/21) */
 export function CareSheet({ c, busy, fail, onClose, onAct }: { c: CareItem; busy: boolean; fail?: string; onClose: () => void; onAct: CareAct }) {
-  useSheetBack(true, onClose);
   const photoOf = useKidPhotos();
   const [reject, setReject] = useState(false);
   const [undo, setUndo] = useState(false);
   const [why, setWhy] = useState("");
   const sc = useSheetDrag(onClose, (reject || undo) && !!why.trim());
+  useSheetBack(true, () => { void sc.close(); }, true);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); void sc.close(); } };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [sc.close]);
   /* 보호자가 쓴 글 전체는 상세에만 있다(목록의 title은 40자) */
   const detail = useRequest(c.id);
   const said = (detail.data?.messages ?? []).filter((m) => m.sender_role === "parent" || (m.sender_type === "user" && !m.sender_role)).map((m) => m.body);

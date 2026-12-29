@@ -1,5 +1,5 @@
 import { useSheetDrag } from "./useSheetDrag";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ApiError } from "@/api/client";
 import { DOC_FILE_RE, DOC_FILE_TYPES, DOC_TYPE_LABEL, MAX_DOC_BYTES, VISIBILITY_LABEL, useUploadDocument, type Doc } from "@/api/documents";
@@ -32,7 +32,6 @@ function Choice<T extends string>({ label, items, value, onPick }: { label: stri
 
 export default function DocUploadSheet({ classroomId, onClose, onDone }: { classroomId?: string; onClose: () => void; onDone: (msg: string) => void }) {
   const up = useUploadDocument();
-  useSheetBack(true, onClose);
   const input = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [title, setTitle] = useState("");
@@ -45,6 +44,12 @@ export default function DocUploadSheet({ classroomId, onClose, onDone }: { class
   const [uploaded, setUploaded] = useState<Doc | null>(null);
 
   const sc = useSheetDrag(onClose, !!file && !uploaded);
+  useSheetBack(true, () => { void sc.close(); }, true);
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") void sc.close(); };
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [sc.close]);
   const pick = (f: File | undefined) => {
     if (!f) return;
     if (f.size > MAX_DOC_BYTES) return setErr("파일은 2MB까지 올릴 수 있어요");
