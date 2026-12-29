@@ -705,7 +705,8 @@ subject_child_id는 조회하려는 기록의 아이 ID 또는 null, independent
         recheck = "urgent" in seen or bool(quote and set(seen) != {"normal"})
         if recheck and any(part.get("risk_category") not in (None, "child_safety") for part in parts
                            if "urgent" in (part.get("risk_level"), part.get("urgency"))):
-            return proposal
+            return urgent if quote else proposal  # 다른 위험과 섞인 글은 다시 묻지 않고 급함으로 둔다
+        before = proposal
         if quote and set(seen) != {"normal"}:
             proposal = urgent
         said = bool(fresh)
@@ -721,7 +722,7 @@ subject_child_id는 조회하려는 기록의 아이 ID 또는 null, independent
             if risk is not False:
                 return proposal
             normal = dict(risk_level="normal", urgency="normal", risk_category=None, harm_reviewed=HARM_REVIEWED)
-            return dict(proposal, **normal, items=[dict(part, **normal) if isinstance(part, dict) else part for part in items])
+            return dict(before, **normal, items=[dict(part, **normal) if isinstance(part, dict) else part for part in items])
         if risk is None and said:
             return proposal  # 다시 묻기에 실패하면 코드가 다친 말로 올린다(needs_harm_report). 이력에도 AI가 아니라 코드가 올린 것으로 남는다
         if risk or fresh and risk is None:

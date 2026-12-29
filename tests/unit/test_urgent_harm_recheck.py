@@ -57,9 +57,19 @@ def test_yes_unclear_or_failed_review_preserves_the_first_urgent_answer(answer):
 
 @pytest.mark.parametrize("category", ["privacy_leak", "staff_attack", "legal_external"])
 def test_other_urgent_risks_are_not_asked_or_lowered(category):
-    first = dict(URGENT, risk_category=category, harm_quote=BODY)
+    first = dict(URGENT, risk_category=category)
     result, calls = read(first)
     assert result == first and len(calls) == 1
+    # 다친 일까지 옮겼으면 다시 묻지 않고 아이 안전으로 올린다
+    result, calls = read(dict(first, harm_quote=BODY))
+    assert (result["risk_level"], result["risk_category"], len(calls)) == ("urgent", "child_safety", 1)
+
+
+def test_lowering_a_quoted_harm_keeps_what_the_first_answer_said_about_scope():
+    first = dict(NORMAL, risk_level="uncertain", harm_quote=BODY, out_of_scope_kind="other_family", intent="record")
+    result, calls = read(first)
+    assert len(calls) == 2 and result["risk_level"] == "normal"
+    assert (result["out_of_scope_kind"], result["intent"]) == ("other_family", "record")
 
 
 @pytest.mark.parametrize("field", ["risk_level", "urgency"])
