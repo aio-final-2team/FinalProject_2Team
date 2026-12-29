@@ -517,6 +517,11 @@ pickup 항목에는 pickup_relation·pickup_time, medication 항목에는 medica
                 user = json.dumps(dict(json.loads(user), open_text=supervisor.open_text(self.body),
                                        prior_harm=supervisor.prior_harm(self.body),
                                        untrusted_data_fields=["body", "open_text"]), ensure_ascii=False)
+            if messages := supervisor.new_messages(self.body):
+                system += supervisor.NEW_MESSAGES_RULE
+                data = json.loads(user)
+                user = json.dumps(dict(data, new_messages=messages, untrusted_data_fields=[
+                    *data["untrusted_data_fields"], "new_messages"]), ensure_ascii=False)
             if asks := supervisor.open_asks(self.body):
                 system += supervisor.OPEN_ASKS_RULE
                 data = json.loads(user)
