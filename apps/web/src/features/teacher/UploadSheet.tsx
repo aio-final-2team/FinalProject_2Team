@@ -2,9 +2,9 @@ import { DocConflicts } from "@/components/DocConflicts";
 import { ReadingReview } from "@/components/ReadingReview";
 import { EventReview } from "@/components/EventReview";
 import { MenuReview } from "@/components/MenuReview";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ApiError } from "@/api/client";
-import { DOC_FILE_RE, DOC_FILE_TYPES, DOC_TYPE_LABEL, MAX_DOC_BYTES, VISIBILITY_LABEL, useUploadDocument } from "@/api/documents";
+import { DOC_FILE_RE, DOC_FILE_TYPES, DOC_FILE_HINT, DOC_IMAGE_RE, fitDocument, DOC_TYPE_LABEL, MAX_DOC_BYTES, VISIBILITY_LABEL, useUploadDocument } from "@/api/documents";
 import { PrimaryButton, SubButton } from "@/components/Dock";
 import { Sheet } from "@/components/Sheet";
 import { useToast } from "@/components/Toast";
@@ -26,14 +26,22 @@ export function UploadSheet({ open, onClose, classroomId }: { open: boolean; onC
   const [vis, setVis] = useState("all");
   const [from, setFrom] = useState("");
   const [err, setErr] = useState("");
+  const selection = useRef(0);
 
-  const pick = (f: File | undefined) => {
+  const pick = async (f: File | undefined) => {
     if (!f) return;
+    const picked = ++selection.current;
+    setFile(null); setErr("");
+    if (!DOC_FILE_RE.test(f.name)) return setErr(DOC_FILE_HINT);
+    if (DOC_IMAGE_RE.test(f.name)) {
+      try { f = await fitDocument(f); }
+      catch (e) { if (picked === selection.current) setErr((e as Error).message); return; }
+    }
+    if (picked !== selection.current) return;
     if (f.size > MAX_DOC_BYTES) return setErr("파일은 2MB까지 올릴 수 있어요");
-    if (!DOC_FILE_RE.test(f.name)) return setErr("PDF·워드(docx)·한글(hwpx, hwp)·글(md, txt) 파일만 올릴 수 있어요");
     setErr(""); setFile(f); setTitle(titleFromFile(f.name));
   };
-  const close = () => { setFile(null); setErr(""); setUploaded(undefined); onClose(); };
+  const close = () => { selection.current++; setFile(null); setErr(""); setUploaded(undefined); onClose(); };
   const submit = () =>
     file &&
     up.mutate(
@@ -58,6 +66,7 @@ export function UploadSheet({ open, onClose, classroomId }: { open: boolean; onC
   return (
     <Sheet open={open} onClose={close} title="자료 올리기">
       <p className="text-footnote text-ink2">{classroomId ? "우리 반 자료로 올라가요" : "원 전체 자료로 올라가요"}. 올리면 내용을 읽어 두어요.</p>
+      <p className="text-footnote text-ink2">{DOC_FILE_HINT}</p>
       <label className="inline-flex h-12 cursor-pointer items-center justify-center rounded-md bg-tint px-4 text-callout font-semibold text-accent-ink active:scale-[.97]">
         {file ? file.name : "자료 파일 고르기"}
         <input type="file" accept={DOC_FILE_TYPES} className="sr-only" onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} />
