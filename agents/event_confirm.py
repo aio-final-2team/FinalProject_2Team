@@ -8,12 +8,17 @@ from agents.photos import jev
 
 CLOSED_PASS = 0.9  # 쉬는 날 문턱은 별도 보정 전까지 같은 값으로 둬요.
 QUESTIONS = json.loads((event_book.PROMPTS / "event_questions.json").read_text())
-THRESHOLD = 0.9  # 틀린 날짜가 달력에 올라가지 않게, 높은 확신만 먼저 통과시켜요.
+THRESHOLD = 0.9  # 끝날이 틀린 요약도 0.84까지 올라가므로 이 문턱은 낮추지 않아요.
 
 def confirm(images, items, *, model=None):
-    scores = jev.probabilities(images, {q["id"]: q["question"] for q in items}) if items else {}
+    questions = {q["id"]: q["question"] for q in items}
+    if items:
+        questions["all"] = QUESTIONS["all"] + "\n" + "\n".join(q.get("summary", q["question"]) for q in items if not q.get("closed"))
+    scores = jev.probabilities(images, questions) if items else {}
+    all_score = scores.get("all")
     logging.getLogger(__name__).info("event_confirm_scores=%s", list(scores.values()))
-    passed = {q["id"] for q in items if scores.get(str(q["id"]), 0) >= (CLOSED_PASS if q.get("closed") else THRESHOLD)}
+    passed = {q["id"] for q in items if ((all_score or 0) >= THRESHOLD and not q.get("closed"))
+              or scores.get(str(q["id"]), 0) >= (CLOSED_PASS if q.get("closed") else THRESHOLD)}
     if remaining := [q for q in items if q["id"] not in passed]:
         try:
             answer = ask("원 자료 옮기기", (event_book.PROMPTS / "event_confirm.md").read_text(),
@@ -22,4 +27,4 @@ def confirm(images, items, *, model=None):
             passed |= {c.id for c in cells if c.yes} - {c.id for c in cells if not c.yes}
         except (ModelError, TimeoutError):
             pass
-    return {q["id"]: {"passed": q["id"] in passed, "score": scores.get(str(q["id"]))} for q in items}
+    return {q["id"]: {"passed": q["id"] in passed, "score": scores.get(str(q["id"])), "all_score": all_score} for q in items}

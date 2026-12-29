@@ -43,8 +43,8 @@ def test_jev_fallback(monkeypatch, mode, value):
     monkeypatch.setattr(httpx.AsyncClient, "post", post)
     seen = []
     monkeypatch.setattr(event_confirm, "ask", lambda *a, **kw: seen.append(kw["images"]) or {"answers": [{"id": 4, "yes": True}]})
-    assert event_confirm.confirm([b"jpeg", b"jpeg2"], [{"id": 4, "question": "[TEST] 날짜가 맞나", "closed": mode == "closed"}]) == {4: {"passed": True, "score": value if mode in ("ok", "closed") else None}} and len(seen) == (0 if value >= 0.9 and mode != "closed" else 1)
-    assert mode == "no_key" or (len((body := json.loads(post.await_args.kwargs["files"]["request"][1]))["assets"]) == 2 and set(body["questions"]) == {"4"})
+    assert event_confirm.confirm([b"jpeg", b"jpeg2"], [{"id": 4, "question": "[TEST] 날짜가 맞나", "closed": mode == "closed"}]) == {4: {"passed": True, "score": value if mode in ("ok", "closed") else None, "all_score": None}} and len(seen) == (0 if value >= 0.9 and mode != "closed" else 1)
+    assert mode == "no_key" or (len((body := json.loads(post.await_args.kwargs["files"]["request"][1]))["assets"]) == 2 and set(body["questions"]) == {"4", "all"})
 
 def test_alternative_dates_ask_which_day_is_current(monkeypatch):
     rows = [dict(title="[TEST] 소풍", date=date(2027, 1, n), end_date=None, closed=False, status="pending", evidence={}) for n in (7, 8)]
@@ -58,3 +58,25 @@ def test_visual_path_does_not_use_text_grid_guesses(monkeypatch):
     for name in ("_grid_month", "_same_cell", "_doubt", "GRID_DAY"):
         monkeypatch.setattr(event_extract, name, None)
     test_calendar_and_picture_only(monkeypatch, True, "7", True, "pending")
+
+@pytest.mark.parametrize("all_score,closed,count,expected_ai", [(0.9, False, 2, []), (0.9, True, 2, [2]), (0.89, False, 2, [1]), (None, False, 2, [0, 1]), (0.9, False, 1, [])])
+def test_summary_first_confirmation(monkeypatch, all_score, closed, count, expected_ai):
+    rows = [dict(title=f"[TEST] 일정{i}", date=date(2026, 10, 15+i), end_date=date(2026, 10, 16) if i == 0 else None, closed=closed and i == 0, status="pending", evidence={}) for i in range(count)]
+    requests, ai = [], []
+    def probabilities(images, questions):
+        requests.append((images, questions))
+        return {} if all_score is None else {"all": all_score, "0": 0.91 if count > 1 else 0.89, "1": 0.89, "2": 0.89}
+    def outside(*args, **kwargs):
+        assert kwargs["images"] == [b"[TEST] jpeg"]
+        ai.extend(q["id"] for q in args[2]["questions"])
+        return {"answers": [{"id": q["id"], "yes": True} for q in args[2]["questions"]]}
+    monkeypatch.setattr(jev, "probabilities", probabilities)
+    monkeypatch.setattr(event_confirm, "ask", outside)
+    event_extract._confirm(rows, [b"[TEST] jpeg"], None)
+    assert ai == expected_ai
+    assert len(requests) == 1 and requests[0][0] == [b"[TEST] jpeg"]
+    question = requests[0][1]["all"]
+    assert question == "AI가 안내문 그림을 보고 요약한 일정이다. 그림에 적힌 내용과 모두 맞는가?\n" + "\n".join(f"- [TEST] 일정{i}: 2026년 10월 {15+i}일({'목' if i == 0 else '금'})" + (" ~ 2026년 10월 16일(금)" if i == 0 else "") for i in range(count))
+    assert len(requests[0][1]) == count + 1 + int(closed)
+    assert all(r["status"] == "pending" and r["evidence"]["all_score"] == all_score for r in rows)
+    assert rows[0]["evidence"]["check_score"] == (None if all_score is None else 0.91 if count > 1 else 0.89)

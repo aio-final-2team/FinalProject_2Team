@@ -448,13 +448,14 @@ def _confirm(rows, images, model):
     for i, row in candidates:
         repeated = len({r["date"] for r in rows if r["title"] == row["title"]}) > 1
         question = words["day"].format(name=row["title"], date=when(row["date"]), alternative=words["alternative"] if repeated else "")
-        questions.append(dict(id=i, question=question + (words["end"].format(date=when(row["end_date"])) if row["end_date"] else "")))
+        summary = f"- {row['title']}: {when(row['date'])}" + (f" ~ {when(row['end_date'])}" if row["end_date"] else "")
+        questions.append(dict(id=i, summary=summary, question=question + (words["end"].format(date=when(row["end_date"])) if row["end_date"] else "")))
         if row["closed"]:
             questions.append(dict(id=len(rows)+i, closed=True, question=words["closed"].format(name=row["title"], date=when(row["date"]))))
     answers = event_confirm.confirm(images, questions, model=model)
     for i, row in candidates:
         check, closed = answers.get(i, {}), answers.get(len(rows)+i, {})
-        row["evidence"].update(check_score=check.get("score"), closed_score=closed.get("score"))
+        row["evidence"].update(check_score=check.get("score"), closed_score=closed.get("score"), all_score=check.get("all_score"))
         if not check.get("passed") or row["closed"] and not closed.get("passed"):
             row.update(status="unread", evidence=dict(row["evidence"], reason="이름과 날짜의 짝을 확인해 주세요"))
     return len(candidates)
