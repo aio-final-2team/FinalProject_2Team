@@ -50,12 +50,12 @@ export const dayText = (iso: string) => mdDow(`${iso.slice(0, 10)}T00:00:00+09:0
 /** 화면 맨 아래 시트(v2 .scrim + .sheet) */
 export function Sheet({ label, onClose, dirty, children }: { label: string; onClose: () => void; dirty?: boolean; children: ReactNode }) {
   const sc = useSheetDrag(onClose, dirty);
-  useSheetBack(true, onClose); /* 휴대폰 뒤로 가기는 이 시트만 닫는다 */
+  useSheetBack(true, () => { void sc.close(); }, true); /* 뒤로 가기도 쓰던 글 확인을 거친다 */
   useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") void sc.close(); };
     window.addEventListener("keydown", esc);
     return () => window.removeEventListener("keydown", esc);
-  }, [onClose]);
+  }, [sc.close]);
   /* 12/24 QA: 창이 올라오는 동안(.44s) 누르면 단추 대신 뒤 배경이 눌려 창이 닫혔다. 다 올라온 뒤부터 누름을 받는다 */
   const [ready, setReady] = useState(false);
   useEffect(() => { const t = window.setTimeout(() => setReady(true), 460); return () => window.clearTimeout(t); }, []);
