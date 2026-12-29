@@ -204,9 +204,10 @@ export default function NoteCheckV2() {
                           ? <span className="chip">{n.open_checks[0].item_key === "pickup" ? "하원 요청" : "투약 요청"}</span>
                           : n.open_checks.length > 0 ? <span className="chip"><img src="/v2/on.svg" alt="" width="14" height="14" />초안 검사</span> : <span className="chip">초안</span>}
                       </div>
-                      <p className="m" style={{ color: "var(--ink)", marginTop: 4 }}>
+                      {/* 펼치면 까닭이 그 줄 아래에 모두 보이므로 제목 줄에서는 뺀다 */}
+                      {(n.id !== pick || n.open_checks.length === 0) && <p className="m" style={{ color: "var(--ink)", marginTop: 4 }}>
                         {n.open_checks[0]?.problem ?? "내용을 읽고 확인해 주세요."}{n.open_checks.length > 1 && <span className="cap"> 외 {n.open_checks.length - 1}건</span>}
-                      </p>
+                      </p>}
                     </div>
                     <span className="row s-now" style={{ flexShrink: 0, gap: 3, fontSize: 13 }}>
                       {n.id === pick ? "접기" : "확인"}
