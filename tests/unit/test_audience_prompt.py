@@ -82,6 +82,17 @@ def test_the_rule_for_disagreeing_lines_is_attached_to_writer_and_checker_only_w
     assert "open_lines" not in str(result["evidence"])
 
 
+def test_the_rule_for_calendar_facts_is_attached_to_writer_and_checker_only_with_day_lines():
+    """설명이 없으면 AI가 사실 줄을 원문처럼 인용해 버려지고, 원장이 확인한 쉬는 날의 답이 빈칸이 된다."""
+    rule = answer._prompt("day_lines.md", "## 원 일정과 식단").rstrip()
+    plain = {k: v for k, v in CHUNK.items() if k != "audience_lines"}
+    facts = ["개천절: 2025-10-03(금) 원이 쉬는 날. 원이 확인했다"]
+    (_, w_plain, c_plain), (_, w_day, c_day) = (run(chunk) for chunk in (plain, plain | {"day_lines": facts}))
+    for without, with_rule in ((w_plain, w_day), (c_plain, c_day)):
+        assert "day_lines" not in without.system and with_rule.system.replace("\n" + rule + "\n", "", 1) == without.system
+        assert with_rule.payloads[0]["chunks"][0]["day_lines"] == facts
+
+
 def test_a_line_the_school_is_choosing_is_not_left_as_a_blank_conflict_card():
     lines = [{"text": QUILT, "value": "금요일", "state": "원에 확인 중"}]
     evidence = [{"chunk_id": 7, "quote": QUILT}]

@@ -13,7 +13,7 @@ ROLE_TOOLS: Mapping[Role, tuple[str, ...]] = MappingProxyType({
     "note": (*_CONTROL, *_READ, "photo_status", "draft_daily_notes"),
     "schedule": (*_CONTROL, *_READ, "forecast", "consult_slots", "consult_history",
                  "summarize_consultation"),
-    "reply": (*_CONTROL, *_READ, "photo_activities", "forecast", "law_article", "draft_answer", "group_inquiries"),
+    "reply": (*_CONTROL, *_READ, "meals", "photo_activities", "forecast", "law_article", "draft_answer", "group_inquiries"),
 })
 _ALL = frozenset().union(*ROLE_TOOLS.values())
 FORBIDDEN_TOOLS = MappingProxyType({role: _ALL.difference(tools) for role, tools in ROLE_TOOLS.items()})
@@ -44,7 +44,7 @@ _DEDICATED = {
 _COMPLAINT_DENIED = {"child_records", "daily_notes", "care", "schedule_read", "forecast"}
 _ARGUMENTS = {
     "write_card": ("kind", "payload"), "hold": ("reason",), "report_to_supervisor": ("reason", "needed"),
-    "documents": ("doc_type", "query"), "calendar": ("query",),
+    "documents": ("doc_type", "query"), "calendar": ("date", "until"), "meals": ("date", "until"),
     "draft_daily_notes": ("supplies",), "law_article": ("key",),
     **{tool: ("date",) for tool in ("child_records", "daily_notes", "photo_activities", "care", "forecast", "consult_slots")},
 }

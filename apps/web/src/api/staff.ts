@@ -33,6 +33,7 @@ export const calendarQuery = (from: string, to: string) => ({
 export const useCalendar = (from: string, to: string) => useQuery({ ...calendarQuery(from, to), select: (r: CalendarOut) => r.items });
 export const useChecking = (from: string, to: string) => useQuery({ ...calendarQuery(from, to), select: (r: CalendarOut) => r.checking ?? [] }).data ?? [];
 /** 선생님·원장이 자료를 보고 일정을 확인하거나(closed=쉬는 날) 확인을 취소한다 */
+/** replaces: 화면이 본 바꾸기 전 일정. 그사이 바뀌었으면 서버가 409를 준다 */
 export type EventIn = { document_id: string; title: string; date: string; end_date: string | null; closed: boolean; kind?: "event" | "period"; replaces?: { event_id: string; date: string; end_date: string | null; closed: boolean } };
 export function useConfirmEvent() {
   const qc = useQueryClient();

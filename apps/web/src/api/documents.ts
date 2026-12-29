@@ -29,7 +29,7 @@ export type EventRow = {
   before: { event_id: string; date: string; end_date: string | null; closed: boolean } | null;
 };
 export type EventReview = { state: "reading" | "failed" | "empty" | "ready"; rows: EventRow[] };
-export type Doc = { menu_review?: MenuReview | null; event_review?: EventReview | null; id: string; title: string; display_title?: string | null; doc_type: string; status: string; effective_from: string; effective_to: string | null; ingest_status: string; chunk_count: number; classroom_ids?: string[]; chunks?: Chunk[]; conflicts?: DocConflict[]; comparison?: "waiting" | "failed" | "done" | null; open_conflicts?: number; checking?: { index: number; line: number; value: string; changed?: boolean }[]; error?: { code: string; message: string } | null };
+export type Doc = { menu_review?: MenuReview | null; event_review?: EventReview | null; visibility?: string; id: string; title: string; display_title?: string | null; doc_type: string; status: string; effective_from: string; effective_to: string | null; ingest_status: string; chunk_count: number; classroom_ids?: string[]; chunks?: Chunk[]; conflicts?: DocConflict[]; comparison?: "waiting" | "failed" | "done" | null; open_conflicts?: number; checking?: { index: number; line: number; value: string; changed?: boolean }[]; error?: { code: string; message: string } | null };
 
 export const DOC_TYPE_LABEL: Record<string, string> = { notice: "가정통신문", menu: "식단표", schedule: "일정", policy: "운영 규정", consult_timetable: "상담 시간표", law: "법령", public_data: "공공 자료" };
 

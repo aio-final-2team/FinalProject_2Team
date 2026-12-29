@@ -36,8 +36,16 @@ def _items(chunks):
     """요약에 실을 조각: 제목과 앞부분. 주입 의심 조각은 결과에서도 빠지니 요약에도 싣지 않는다."""
     return [{**({"ref": chunk["ref"]} if chunk.get("ref") else {}), "title": mask_sensitive(_title(chunk)) if chunk.get("source") in PERSONAL else _title(chunk),
              "head": (mask_sensitive(" ".join(chunk["content"].split()))
-                      if chunk.get("source") in PERSONAL else " ".join(chunk["content"].split()))[:HEAD]}
+                      if chunk.get("source") in PERSONAL else " ".join(chunk["content"].split()))[:HEAD],
+             **({"day_lines": chunk["day_lines"]} if chunk.get("day_lines") else {})}
             for chunk in chunks if not suspicious_chunk(chunk["content"])]
+
+
+def with_days(chunk, other):
+    """같은 조각을 두 번 찾았으면 날짜로 찾은 사실을 합치고, 본문은 더 많이 담은 쪽을 쓴다."""
+    facts = list(dict.fromkeys([*chunk.get("day_lines", ()), *other.get("day_lines", ())]))
+    longer = max(chunk, other, key=lambda one: len(one["content"]))
+    return {**chunk, "content": longer["content"], **({"day_lines": facts} if facts else {})}
 
 
 def pick_candidates(results):
@@ -46,16 +54,20 @@ def pick_candidates(results):
     AI가 다음 차례에 좁혀 찾은 근거(예: "토요일 휴원")가 잘려요. 개인 근거는 지금처럼 앞에 둬요."""
     lists = [sorted((c for c in chunks if not suspicious_chunk(c["content"])), key=lambda c: c["score"], reverse=True)
              for chunks in results]
-    picked, seen = [], set()
+    seen = {}
     for rank in range(max(map(len, lists), default=0)):
         for chunks in lists:
-            if rank < len(chunks) and (key := _evidence_key(chunks[rank])) not in seen:
-                seen.add(key)
-                picked.append(chunks[rank])
+            if rank < len(chunks):
+                key = _evidence_key(chunks[rank])
+                seen[key] = with_days(seen[key], chunks[rank]) if key in seen else chunks[rank]
+    picked = list(seen.values())
     personal = [c for c in picked if c.get("source") in PERSONAL]
     if len(personal) > MAX_PERSONAL:
         missed("같은 날 여러 건인 아이 기록 일부")
-    return personal[:MAX_PERSONAL] + [c for c in picked if c.get("source") not in PERSONAL][:MAX_CANDIDATES]
+    # 기간으로 찾은 일정과 식단은 도구가 이미 줄 수를 정해 줘서 자르지 않아요. 자르면 물은 기간의 가운데가 말없이 빠져요.
+    documents = [c for c in picked if c.get("source") not in PERSONAL]
+    kept = {id(c) for c in [c for c in documents if not c.get("day_lines")][:MAX_CANDIDATES]}
+    return personal[:MAX_PERSONAL] + [c for c in documents if c.get("day_lines") or id(c) in kept]
 
 
 # 시험판에서도 쓰는 기존 이름을 유지한다.

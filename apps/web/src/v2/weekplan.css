@@ -1,0 +1,111 @@
+/* 식단표·가정통신문 고르는 칸(선생님 .v2, 학부모 .pv2 공용). 색은 각 화면 값, 빠르기와 누름 깊이는 v2.css 모션과 같다 */
+:is(.wp-tabs,.wp-days,.wp-in,.wp-docs){--wp-card:var(--surface,var(--card));--wp-page:var(--bg,var(--page));--wp-red:#C9302C;--wp-red-on:#FFA3A0;--wp-ease:cubic-bezier(.32,.72,0,1)}
+:root[data-theme="dark"] :is(.wp-tabs,.wp-days,.wp-in){--wp-red:#FF9490;--wp-red-on:#B3261E}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) :is(.v2,.pv2) :is(.wp-tabs,.wp-days,.wp-in){--wp-red:#FF9490;--wp-red-on:#B3261E}}
+.wp-tabs{position:relative;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:4px;padding:4px;border-radius:14px;box-shadow:inset 0 0 0 1px var(--line)}
+.wp-thumb{position:absolute;top:4px;bottom:4px;left:4px;width:calc((100% - 8px - (var(--n) - 1)*4px)/var(--n));border-radius:10px;background:var(--wp-card);box-shadow:var(--shadow);transform:translateX(calc(var(--at)*(100% + 4px)));transition:transform .32s var(--wp-ease)}
+:is(.wp-tabs,.wp-days) button{position:relative;display:flex;flex-direction:column;align-items:center;min-width:0;border:0;font:inherit;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .14s var(--wp-ease),background-color .24s var(--wp-ease),color .24s var(--wp-ease),opacity .24s var(--wp-ease)}
+.wp-tabs button{justify-content:center;gap:1px;min-height:44px;padding:7px 0;border-radius:10px;background:none}
+.wp-tabs b{font-size:14px;font-weight:700}
+.wp-tabs button span{font-size:11px;color:var(--ink2);white-space:nowrap}
+.wp-days{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.wp-days button{gap:2px;padding:8px 4px;border-radius:14px;background:var(--wp-card);box-shadow:var(--shadow)}
+.wp-days span{font-size:12px;opacity:.75;white-space:nowrap}
+.wp-days b{font-size:17px;font-weight:700}
+.wp-days small{max-width:100%;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wp-days .off{color:var(--wp-red)}
+.wp-days button[aria-selected="true"]{background:var(--ink);color:var(--wp-page);box-shadow:none}
+.wp-days .off[aria-selected="true"]{color:var(--wp-red-on)}
+.wp-off{color:var(--wp-red);font-weight:700}
+:is(.wp-tabs,.wp-days) button:active{transform:scale(.97)}
+:is(.wp-tabs,.wp-days) button:focus-visible{outline:2px solid var(--now,var(--blue));outline-offset:2px}
+@media (hover:hover){
+  .wp-tabs button[aria-selected="false"]:hover{background:color-mix(in srgb,var(--now,var(--blue)) 6%,transparent)}
+  .wp-days button[aria-selected="false"]:hover{background:color-mix(in srgb,var(--now,var(--blue)) 7%,var(--wp-card))}
+}
+.wp-in{animation:wp-in .28s var(--wp-ease)}
+@keyframes wp-in{from{opacity:0;transform:translateX(calc(var(--dir)*14px))}to{opacity:1;transform:none}}
+/* 학부모 식단 사진: 카드 맨 위, 선생님 화면과 같은 '참고 사진' 표시. 사진이 없으면 자리도 없다 */
+.wp-photo{position:relative;justify-self:start;width:100%;max-width:360px}
+.wp-photo:empty{display:none}
+.wp-photo .nmeal{margin-top:0;aspect-ratio:auto}
+.wp-photo .nmeal .photo{height:auto;object-fit:contain;display:block}
+.wp-photo:has(.nmeal)::after{content:"참고 사진";position:absolute;left:8px;bottom:8px;padding:3px 10px;border-radius:999px;background:rgba(255,255,255,.92);color:#0B1F3A;font-size:12px;font-weight:600;pointer-events:none}
+/* 식단 글자: 끼니(굵게) → 음식(본문) → 알레르기 재료(작게) */
+.wp-meals{margin:0;display:grid}
+.wp-meals>div{display:grid;grid-template-columns:68px minmax(0,1fr);gap:12px;padding:14px 0;border-top:.5px solid var(--sep)}
+.wp-meals>div:last-child{padding-bottom:0}
+.wp-meals dt{font-size:14px;font-weight:700;line-height:24px;color:var(--ink)}
+.wp-meals dd{margin:0;display:grid;gap:6px}
+.wp-meals dd p{margin:0;font-size:16px;font-weight:500;line-height:24px;color:var(--ink);word-break:keep-all;overflow-wrap:anywhere}
+.wp-meals dd small{margin-left:4px;font-size:13px;font-weight:400;color:var(--ink2)}
+.wp-note{margin:0;font-size:12px;color:var(--ink2)}
+/* 식단표 원문: 접힌 한 줄, 펼치면 최신순 */
+.wp-docs{border-radius:16px;background:var(--wp-card);box-shadow:var(--shadow);overflow:hidden;color:var(--ink)}
+.wp-docs :is(summary,a){display:flex;align-items:center;gap:8px;min-height:52px;padding:8px 16px;color:inherit;text-decoration:none;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background-color .14s var(--wp-ease)}
+.wp-docs summary{list-style:none}
+.wp-docs summary::-webkit-details-marker{display:none}
+.wp-docs summary>b{flex:1;font-size:15px;font-weight:700}
+.wp-docs summary>span{font-size:13px;color:var(--ink2)}
+.wp-docs svg{flex:none;color:var(--ink3);transition:transform .24s var(--wp-ease)}
+.wp-docs[open] summary svg{transform:rotate(90deg)}
+.wp-docs ul{margin:0;padding:0;list-style:none;animation:wp-fade .24s var(--wp-ease)}
+.wp-docs li{margin:0 16px;border-top:.5px solid var(--sep)}
+.wp-docs a{margin:0 -16px}
+.wp-docs a>span{flex:1;min-width:0;display:grid;gap:2px}
+.wp-docs a b{font-size:15px;font-weight:500;overflow-wrap:anywhere}
+.wp-docs a small{font-size:13px;color:var(--ink2)}
+.wp-docs :is(summary,a):active{background:color-mix(in srgb,var(--now,var(--blue)) 12%,var(--wp-card))}
+.wp-docs :is(summary,a):focus-visible{outline:2px solid var(--now,var(--blue));outline-offset:-2px}
+@media (hover:hover){.wp-docs :is(summary,a):hover{background:color-mix(in srgb,var(--now,var(--blue)) 6%,var(--wp-card))}}
+.wp-docs li button{width:100%;min-height:48px;border:0;background:none;font:inherit;font-size:14px;font-weight:700;color:var(--now-ink,var(--blue-ink));cursor:pointer}
+.wp-retry{border:0;min-height:52px;font:inherit;font-weight:700;cursor:pointer}
+@keyframes wp-fade{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.wp-docs :is(summary,a,svg){transition:none}.wp-docs ul{animation:none}}
+@media (prefers-reduced-motion:reduce){.wp-thumb,:is(.wp-tabs,.wp-days) button{transition:none}.wp-in{animation:none}:is(.wp-tabs,.wp-days) button:active{transform:none}}
+
+/* 원 일정 달력과 목록(MonthCal). 선생님·학부모 공용 */
+:is(.mc,.mc-lists){--wp-card:var(--surface,var(--card));--wp-page:var(--bg,var(--page));--wp-red:#C9302C;--wp-red-on:#FFA3A0;--wp-ease:cubic-bezier(.32,.72,0,1);--mc-blue:var(--now-ink,var(--blue-ink));--mc-soft:color-mix(in srgb,var(--now,var(--blue)) 12%,var(--wp-card))}
+:root[data-theme="dark"] :is(.mc,.mc-lists){--wp-red:#FF9490;--wp-red-on:#B3261E}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) :is(.v2,.pv2) :is(.mc,.mc-lists){--wp-red:#FF9490;--wp-red-on:#B3261E}}
+.mc.card{padding:12px 12px 14px;display:block;touch-action:pan-y;overflow:hidden}
+.mc-h{display:flex;align-items:center;justify-content:center;gap:4px;position:relative;margin-bottom:4px}
+.mc-h h2{margin:0;min-width:116px;text-align:center;font-size:18px;font-variant-numeric:tabular-nums}
+.mc button{border:0;background:none;font:inherit;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.mc-h button{width:44px;height:44px;display:grid;place-items:center;border-radius:12px;transition:transform .14s var(--wp-ease),background-color .14s}
+.mc-h .mc-today{position:absolute;right:0;width:auto;padding:0 12px;font-size:14px;font-weight:700;color:var(--mc-blue)}
+.mc-g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));row-gap:2px;text-align:center}
+.mc-w{font-size:12px;color:var(--ink2);padding:4px 0 6px}
+.mc .red{color:var(--wp-red)}
+.mc-g button{height:46px;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;transition:transform .14s var(--wp-ease)}
+.mc-g b{width:32px;height:32px;display:grid;place-items:center;border-radius:50%;font-size:15px;font-weight:500;font-variant-numeric:tabular-nums;transition:background-color .2s var(--wp-ease),color .2s var(--wp-ease)}
+.mc-g .today b{font-weight:700;box-shadow:inset 0 0 0 1.5px var(--now,var(--blue))}
+.mc-g button[aria-pressed="true"] b{background:var(--ink);color:var(--wp-page);font-weight:700;box-shadow:none}
+.mc-g button.red[aria-pressed="true"] b{color:var(--wp-red-on)}
+.mc-g i{width:5px;height:5px;border-radius:50%}
+.mc-g .has i{background:var(--now,var(--blue-fill))}
+.mc-g .warn i{background:var(--lav,var(--ai))}
+.mc button:active{transform:scale(.94)}
+.mc button:focus-visible{outline:2px solid var(--now,var(--blue));outline-offset:-2px;border-radius:12px}
+.mc-lists{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;animation:wp-fade .24s var(--wp-ease)}
+.mc-m{margin:4px 4px 8px;font-size:13px;font-weight:700;color:var(--ink2)}
+.mc-list{border-radius:16px;background:var(--wp-card);box-shadow:var(--shadow);overflow:hidden}
+.mc-r{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:12px;align-items:start;padding:12px 16px;min-height:60px;color:var(--ink);text-decoration:none;position:relative;transition:background-color .14s var(--wp-ease)}
+.mc-r+.mc-r::before{content:"";position:absolute;top:0;left:64px;right:16px;border-top:.5px solid var(--sep)}
+.mc-d{display:grid;justify-items:center;line-height:1.2}
+.mc-d b{font-size:18px;font-weight:700;font-variant-numeric:tabular-nums}
+.mc-d small{font-size:12px;color:var(--ink2)}
+.mc-d.red,.mc-d.red small{color:var(--wp-red)}
+.mc-t{display:grid;gap:3px;min-width:0;align-self:center}
+.mc-t>b{font-size:15px;font-weight:600;line-height:1.4;word-break:keep-all;overflow-wrap:anywhere}
+.mc-t>small{font-size:13px;line-height:1.45;color:var(--ink2);word-break:keep-all;overflow-wrap:anywhere}
+.mc-t>.mc-warn{color:var(--mc-blue)}
+.mc-act{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:5px}
+.mc-l{font-size:12px;font-weight:700;line-height:22px;color:var(--ink2);white-space:nowrap}
+.mc-l.now{box-shadow:none;padding:0 8px;border-radius:999px;color:var(--mc-blue);background:var(--mc-soft)}
+.mc-more{min-height:44px;border:0;background:none;font:inherit;font-size:14px;font-weight:700;color:var(--mc-blue);cursor:pointer}
+.mc-none{margin:4px;font-size:14px;color:var(--ink2)}
+a.mc-r:active{background:var(--mc-soft)}
+a.mc-r:focus-visible,.mc-more:focus-visible{outline:2px solid var(--now,var(--blue));outline-offset:-2px}
+@media (hover:hover){.mc-h button:hover,.mc-g button:not([aria-pressed="true"]):hover b,a.mc-r:hover{background:color-mix(in srgb,var(--now,var(--blue)) 7%,var(--wp-card))}}
+@media (prefers-reduced-motion:reduce){.mc button,.mc-g b,.mc-r{transition:none}.mc button:active{transform:none}.mc-lists{animation:none}}
