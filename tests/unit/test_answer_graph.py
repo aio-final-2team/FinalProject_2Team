@@ -635,6 +635,8 @@ def test_no_personal_reads_without_a_plan(body, monkeypatch):
     for name in ("daily_notes", "child_records", "photo_activities"):
         monkeypatch.setattr(reply.notes, name, lambda *_: pytest.fail("[TEST] 선택하지 않은 아이 자료 조회"))
     monkeypatch.setattr(reply, "documents", lambda *_: [])
+    monkeypatch.setattr(reply.ports, "closed_events", lambda *_: [])
+    monkeypatch.setattr(reply.ports, "nearby", lambda *_: [])
     monkeypatch.setattr(reply, "selected", lambda *args: args[-1])
     scope = SimpleNamespace(org_id="org", child_id="child", today=date(2026, 12, 28))
     assert reply._candidates(None, scope, dict(type="inquiry", body=body), []) == []

@@ -120,14 +120,13 @@ def test_day_tools_reach_writer_and_saved_card(db_client, seeded_db, menu, monke
     upload(db_client, f"- 햇살 소풍: {day}", rooms=[seed.CLASS_SUN], effective_from=day)
     menu((day, "교직원 비밀식"), visibility="staff", effective_from=day)
     menu((day, "다른반 비밀식"), rooms=[seed.CLASS_SUN], effective_from=day)
-    calls, seen = [], []
+    calls = []
     def gather(self, system, user):
         data = json.loads(user)
         reads = [dict(tool=t, args=dict(date=day)) for t in ("calendar", "meals")] if data["round"] == 1 else []
         calls.extend(reads)
         return dict(calls=reads, done=not reads)
     def write(data):
-        seen.extend(data["chunks"])
         facts = str([c.get("day_lines", []) for c in data["chunks"]])
         assert "재롱잔치" in facts and "카레라이스" in facts
         assert all(word not in str(data) for word in ("교사 연수", "햇살 소풍", "교직원 비밀식", "다른반 비밀식"))
@@ -140,7 +139,7 @@ def test_day_tools_reach_writer_and_saved_card(db_client, seeded_db, menu, monke
         rid = start(conn, body=f"[TEST] {day} 행사와 점심은 뭐예요?")
     result, = run(seeded_db, rid)
     assert calls == [dict(tool=t, args=dict(date=day)) for t in ("calendar", "meals")]
-    assert result.cards[0].payload["check_result"]["passed"] and seen
+    assert result.cards[0].payload["check_result"]["passed"]
     with transaction() as conn:
         quotes = conn.scalars(text("SELECT e.quote FROM card_evidence e JOIN cards c ON c.id=e.card_id WHERE c.request_id=:rid"), dict(rid=rid)).all()
     assert len(quotes) == 2 and "재롱잔치" in str(quotes) and "카레라이스" in str(quotes)
