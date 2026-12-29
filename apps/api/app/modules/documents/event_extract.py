@@ -37,16 +37,22 @@ def _possible(token, start):
             and (not year or len(year) != 2 or int(year) in {(start.year + n) % 100 for n in (-1, 0, 1)}))
 
 
-def _parts(title, lines, start):
-    """긴 자료는 줄에서 나눈다. 제목과 표 머리는 다음 묶음에도 보낸다."""
+def _parts(title, lines, start, *, at_headings=True):
+    """긴 자료는 줄에서 나눈다. 묶음의 뒤쪽 절반에 새 제목이 있으면 그 앞에서 끊어, 어느 반 안내인지 적힌 머리와 그 아래 줄을 함께 보낸다.
+    그런 제목이 없으면 찬 자리에서 끊고, 제목과 표 머리는 다음 묶음에도 보낸다."""
+    def dated(rows):
+        return sum(_possible(m[0].strip(), start) for _, line in rows for m in TOKEN.finditer(line))
+
     part, head, size, dates = [], [], 0, 0
     for n, line in lines:
         head = [*head, [n, line]] if line.lstrip().startswith("|") else []
-        more = sum(_possible(m[0].strip(), start) for m in TOKEN.finditer(line))
+        more = dated([(n, line)])
         if part and (len(part) + 2 > MAX_LINES or size + len(line) > MAX_CHARS or dates + more > MAX_REFS):
-            yield [title, *part]
-            part = [pair for pair in head[:2] if pair[0] != n]
-            size, dates = sum(len(text) for _, text in part), 0
+            here = line.startswith("## ")
+            cut = 0 if here or not at_headings else max((i for i, (_, text) in enumerate(part) if text.startswith("## ") and 2*i >= len(part)), default=0)
+            yield [title, *(part[:cut] if cut else part)]
+            part = part[cut:] if cut else [pair for pair in head[:2] if pair[0] != n]
+            size, dates = sum(len(text) for _, text in part), dated(part)
         part.append([n, line])
         size, dates = size + len(line), dates + more
     yield [title, *part]
@@ -416,6 +422,8 @@ def extract(title, start, chunks, names=(), *, rooms=(), model=None, stats=None,
     stats.update(seconds=[], reasked=0, paired=0)
     head, *lines = data["lines"]
     parts = list(_parts(head, lines, start)) if lines else []
+    if len(parts) > MAX_PARTS:  # 제목마다 끊어 묶음이 늘었으면 가득 채워 나눈다
+        parts = list(_parts(head, lines, start, at_headings=False))
     if len(parts) > MAX_PARTS:
         raise ValueError("자료가 너무 길어요")
     months = {start.month, (start + timedelta(days=31)).month, *(int(m[1]) for _, line in data["lines"] for m in MONTH.finditer(line)),

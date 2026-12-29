@@ -545,6 +545,16 @@ def test_short_lines_still_split_at_eighty_with_the_title():
     assert [n for part in parts for n, _ in part if n] == list(range(1, 91))
 
 
+def test_a_long_notice_is_split_before_a_heading_so_the_room_stays_with_its_dates():
+    lines = [(n, "안내") for n in range(1, 101)]
+    lines[59], lines[60], lines[89] = (60, "## [TEST] 놀이 안내"), (61, "해·달친구반"), (90, "흙놀이 12/2")
+    parts = list(event_extract._parts([0, "[TEST] 제목"], lines, START))
+    assert [[part[1][0], part[-1][0]] for part in parts] == [[1, 59], [60, 100]] and all(part[0][0] == 0 for part in parts)
+    assert [len(part) for part in event_extract._parts([0, "[TEST] 제목"], lines, START, at_headings=False)] == [80, 22]
+    lines[1], lines[59] = (2, "## [TEST] 맨 위 제목 다음"), (60, "안내")
+    assert [len(part) for part in event_extract._parts([0, "[TEST] 제목"], lines, START)] == [80, 22]  # 앞쪽 제목에서 끊으면 맨 위 제목이 홀로 남는다
+
+
 @pytest.mark.parametrize("ending", [False, True])
 @pytest.mark.parametrize("correct", [False, True])
 def test_wrapped_date_and_weekday_are_checked_together(read, ending, correct):
