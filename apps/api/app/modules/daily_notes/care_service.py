@@ -72,10 +72,13 @@ def _proposal(kind, snapshot, target):
     _, status, detail, body, sent = snapshot
     # 추가 글은 새 판이다. 지난 글의 읽음 표시만 제외하고 사람이 입력한 값은 그대로 둔다.
     fields = care_read.empty_fields(kind, {k: v for k, v in detail.items() if k != care_read.READ_MARK})
-    if not fields or status != "received" or not body or not os.getenv("LLM_MODEL_SUPERVISOR"):
+    if status != "received" or not body or not os.getenv("LLM_MODEL_SUPERVISOR"):
         return {}
     with transaction() as conn:
         family, about = care_read.reading_about(conn, target)
+    # 등록된 보호자를 눌러 보내면 빈 칸이 없다. 그래도 형제가 있으면 "둘 다 데리러 가요"인지 글을 읽어야 그 아이 칸도 생긴다.
+    if not fields and (detail.get("copied_from") or len(family) < 2):
+        return {}
     # 지시로 보이는 문장만 가리고 나머지 칸은 읽는다. 글자 위치가 그대로라 인용 대조도 같다.
     return care_read.propose(kind, hide_suspicious(body), fields, Door("투약·귀가 읽기", about),
                              sent=sent.astimezone(KST).date(), children=family)
