@@ -165,6 +165,39 @@ def covered(text, parts):
     return bool(parts) and "".join("".join(str(p.get("quote")) for p in parts).split()) == "".join(text.split())
 
 
+def message_items(body, parts):
+    """여러 보호자 글에 유일하게 대응하는 상담 인용만 글마다 나눈다. 뜻과 AI 입력은 바꾸지 않는다."""
+    if not isinstance(parts, list) or any(not isinstance(p, dict) or not isinstance(p.get("quote"), str) for p in parts):
+        return parts
+    masked, spans, result, changed = safe_body(body), parent_spans(body), [], False
+    for p in parts:
+        quote, chunks = p["quote"], []
+        if p.get("work_type") == "consultation" and not any(quote in masked[a:b] for a, b in spans):
+            for line in quote.split("\n"):
+                matches = [(masked.find(line, a, b), (a, b)) for a, b in spans if line and line in masked[a:b]]
+                if len(matches) != 1:
+                    break
+                at, span = matches[0]
+                if at != masked.rfind(line, *span):
+                    break
+                if chunks and chunks[-1][1] == span and at == chunks[-1][0] + len(chunks[-1][2]) + 1:
+                    start, _, before = chunks.pop()
+                    chunks.append((start, span, before + "\n" + line))
+                else:
+                    chunks.append((at, span, line))
+            else:
+                if len(chunks) > 1 and len({span for _, span, _ in chunks}) == len(chunks) and chunks == sorted(chunks):
+                    for i, (_, _, fragment) in enumerate(chunks):
+                        slot = p.get("slot_quote")
+                        result.append(dict(p, quote=fragment, slot_quote=slot if isinstance(slot, str) and slot in fragment else None,
+                                           **({"continues": True} if i else {})))
+                    changed = True
+                    continue
+        result.append(p)
+    return sorted(result, key=lambda p: next((masked.find(p["quote"], a, b) for a, b in spans
+                                              if p["quote"] in masked[a:b]), len(masked))) if changed else parts
+
+
 def placed(text, spans, quotes):
     """인용을 원문 순서대로 보호자 글에 하나씩 맞춘 (시작, 글 위치). 맞지 않거나, 인용이 없는 글이 남거나, 어느 글의 인용인지
     두 가지로 읽히면 빈 목록이다. 같은 말이 두 글에 있으면 인용 하나로 두 글을 읽은 것처럼 보이기 때문이다."""

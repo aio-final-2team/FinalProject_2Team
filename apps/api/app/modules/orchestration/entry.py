@@ -713,6 +713,9 @@ pickup 항목에는 pickup_relation·pickup_time, medication 항목에는 medica
                     who = pick("classify_care", who)
                 proposal = supervisor.classify_request(kind, dialogue_window(supervisor.safe_body(self.body))[1],
                                                        planner, asked, who)
+                parts = supervisor.message_items(self.body, proposal.get("items"))
+                if parts is not proposal.get("items"):
+                    proposal = dict(proposal, items=parts)
                 whole, pieces = mixed_items(kind, self.body, proposal)
                 if pieces:
                     pieces = supervisor.with_carried(kind, self.body, whole, pieces)
