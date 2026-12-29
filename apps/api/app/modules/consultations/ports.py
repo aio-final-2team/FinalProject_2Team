@@ -9,6 +9,7 @@ from sqlalchemy.engine import Connection
 
 from app.modules.consultations import slot_audit
 from app.core.db import transaction
+from app.core.constants import CONSULTATION_WINDOW_DAYS
 from app.core.schedule import KST
 from app.modules.consultations import slots
 from app.modules.memories.memories import load_preferences
@@ -18,7 +19,7 @@ from app.modules.orchestration.interfaces import Scope
 def _request(conn, org_id, scope, day, request_id):
     from app.modules.requests.ports import get_request, messages
 
-    if scope.org_id != org_id or not scope.child_id or not scope.today <= day <= scope.today + timedelta(days=14):
+    if scope.org_id != org_id or not scope.child_id or not scope.today <= day <= scope.today + timedelta(days=CONSULTATION_WINDOW_DAYS):
         raise PermissionError("상담 조회 범위 밖")
     req = get_request(conn, org_id, request_id)
     if ((req["classroom_id"], req["child_id"]) != (scope.classroom_id, scope.child_id)
@@ -57,6 +58,8 @@ def available(conn, org_id, req, teacher, day, explicit):
     """읽어 둔 희망으로 그날의 후보를 조회한다."""
     from app.modules.cards.ports import get_card
 
+    if explicit.get("invalid_date"):
+        return []
     if req["org_id"] != org_id:
         raise PermissionError("다른 원의 상담")
     now = datetime.now(KST)

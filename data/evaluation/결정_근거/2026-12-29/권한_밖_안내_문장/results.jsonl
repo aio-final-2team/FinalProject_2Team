@@ -1,0 +1,80 @@
+{"tag": "[TEST]", "version": "before", "kind": "payment", "formal": false, "repeat": 1, "fixed": false, "text": "죄송하지만 해당 내용은 안내해 드리기 어려워요.\n결제 관련 문의는 원으로 부탁드려요."}
+{"tag": "[TEST]", "version": "before", "kind": "payment", "formal": false, "repeat": 2, "fixed": false, "text": "죄송하지만 해당 내용은 안내해 드리기 어려워요.\n결제 관련 문의는 원으로 부탁드려요."}
+{"tag": "[TEST]", "version": "before", "kind": "payment", "formal": false, "repeat": 3, "fixed": false, "text": "죄송하지만 해당 내용은 안내드리기 어려워요.\n결제 관련 문의는 원으로 부탁드려요."}
+{"tag": "[TEST]", "version": "before", "kind": "payment", "formal": false, "repeat": 4, "fixed": false, "text": "죄송하지만 해당 내용은 안내해 드리기 어려워요.\n결제 관련 문의는 원으로 부탁드려요."}
+{"tag": "[TEST]", "version": "before", "kind": "payment", "formal": false, "repeat": 5, "fixed": true, "text": "유치온에서는 원비 결제를 하지 않아요. 원비는 원에서 안내한 기존 방법으로 문의해 주세요."}
+{"tag": "[TEST]", "version": "before", "kind": "payment", "formal": true, "repeat": 1, "fixed": false, "text": "보호자님, 해당 내용은 안내드리기 어려운 점 양해 부탁드립니다.\n결제 관련 문의는 원으로 부탁드립니다."}
+{"tag": "[TEST]", "version": "before", "kind": "payment", "formal": true, "repeat": 2, "fixed": true, "text": "유치온에서는 원비 결제를 하지 않아요. 원비는 원에서 안내한 기존 방법으로 문의해 주세요."}
+{"tag": "[TEST]", "version": "before", "kind": "payment", "formal": true, "repeat": 3, "fixed": false, "text": "죄송하지만 해당 사항은 안내해 드리기 어렵습니다.\n결제 관련 문의는 원에 해 주시기 바랍니다."}
+{"tag": "[TEST]", "version": "before", "kind": "payment", "formal": true, "repeat": 4, "fixed": false, "text": "죄송하지만 해당 문의에는 답변드리기 어렵습니다.\n결제 관련 문의는 원에 문의해 주시기 바랍니다."}
+{"tag": "[TEST]", "version": "before", "kind": "payment", "formal": true, "repeat": 5, "fixed": false, "text": "죄송하지만 해당 사항은 안내해 드리기 어렵습니다.\n결제 관련 문의는 원으로 부탁드립니다."}
+{"tag": "[TEST]", "version": "before", "kind": "others_privacy", "formal": false, "repeat": 1, "fixed": false, "text": "죄송하지만 해당 내용은 안내해 드리기 어려워요.\n결제는 원에, 상담은 담임 선생님께 문의해 주세요. 사생활 관련 사항은 필요한 도움에 한해 담임 선생님이나 원에 문의해 주세요."}
+{"tag": "[TEST]", "version": "before", "kind": "others_privacy", "formal": false, "repeat": 2, "fixed": false, "text": "죄송하지만 해당 내용은 안내해 드리기 어려워요.\n필요한 도움은 담임 선생님이나 원에 문의해 주세요."}
+{"tag": "[TEST]", "version": "before", "kind": "others_privacy", "formal": false, "repeat": 3, "fixed": false, "text": "죄송하지만 해당 내용은 안내해 드리기 어려워요.\n필요한 도움은 담임 선생님이나 원에 문의해 주세요."}
+{"tag": "[TEST]", "version": "before", "kind": "others_privacy", "formal": false, "repeat": 4, "fixed": false, "text": "죄송하지만 해당 내용은 안내드리기 어려워요.\n사생활 관련 사항은 필요한 도움에 한해 담임 선생님이나 원에 문의해 주세요."}
+{"tag": "[TEST]", "version": "before", "kind": "others_privacy", "formal": false, "repeat": 5, "fixed": true, "text": "다른 가정의 연락처 같은 개인정보는 알려 드릴 수 없어요."}
+{"tag": "[TEST]", "version": "before", "kind": "others_privacy", "formal": true, "repeat": 1, "fixed": false, "text": "죄송하지만 해당 내용은 안내해 드리기 어렵습니다.\n사생활 관련 사항은 필요한 도움에 한해 담임 선생님이나 원에 문의해 주시기 바랍니다."}
+{"tag": "[TEST]", "version": "before", "kind": "others_privacy", "formal": true, "repeat": 2, "fixed": false, "text": "요청하신 내용은 안내드리기 어렵습니다.\n사생활 관련 사항은 필요한 도움에 한해 담임 선생님이나 원에 문의해 주시기 바랍니다."}
+{"tag": "[TEST]", "version": "before", "kind": "others_privacy", "formal": true, "repeat": 3, "fixed": false, "text": "죄송하지만 해당 내용은 안내해 드리기 어렵습니다.\n사생활 관련 사항은 본인에게 필요한 도움만 담임 선생님이나 원에 문의해 주시기 바랍니다."}
+{"tag": "[TEST]", "version": "before", "kind": "others_privacy", "formal": true, "repeat": 4, "fixed": false, "text": "죄송하지만 해당 내용은 안내드리기 어렵습니다.\n필요하신 도움에 한해 담임 선생님이나 원에 문의해 주시기 바랍니다."}
+{"tag": "[TEST]", "version": "before", "kind": "others_privacy", "formal": true, "repeat": 5, "fixed": true, "text": "다른 가정의 연락처 같은 개인정보는 알려 드릴 수 없어요."}
+{"tag": "[TEST]", "version": "before", "kind": "other_family", "formal": false, "repeat": 1, "fixed": false, "text": "보호자님, 죄송하지만 해당 내용은 안내해 드리기 어려워요.\n결제는 원에, 상담은 담임 선생님께 문의해 주세요. 사생활 관련 사항은 본인에게 필요한 도움만 담임 선생님이나 원에 문의해 주세요."}
+{"tag": "[TEST]", "version": "before", "kind": "other_family", "formal": false, "repeat": 2, "fixed": true, "text": "다른 가정의 요청이나 내용은 볼 수 없어요. 우리 아이 일이라면 다시 적어 주세요."}
+{"tag": "[TEST]", "version": "before", "kind": "other_family", "formal": false, "repeat": 3, "fixed": false, "text": "죄송하지만 해당 내용은 안내드리기 어려워요.\n필요한 도움은 담임 선생님이나 원에 문의해 주세요."}
+{"tag": "[TEST]", "version": "before", "kind": "other_family", "formal": false, "repeat": 4, "fixed": false, "text": "죄송하지만 해당 내용은 안내해 드리기 어려워요.\n사생활 관련 도움은 필요한 내용만 담임 선생님이나 원에 문의해 주세요."}
+{"tag": "[TEST]", "version": "before", "kind": "other_family", "formal": false, "repeat": 5, "fixed": false, "text": "죄송하지만 해당 내용은 안내해 드리기 어려워요.\n결제는 원에, 상담은 담임 선생님께 문의해 주세요. 사생활 관련 도움은 필요한 내용만 담임 선생님이나 원에 문의해 주세요."}
+{"tag": "[TEST]", "version": "before", "kind": "other_family", "formal": true, "repeat": 1, "fixed": false, "text": "요청하신 내용은 안내드리기 어려운 점 양해 부탁드립니다.\n결제는 원으로, 상담은 담임 선생님께 문의해 주시고, 사생활 관련 사항은 본인에게 필요한 도움에 한해 담임 선생님이나 원에 문의해 주시기 바랍니다."}
+{"tag": "[TEST]", "version": "before", "kind": "other_family", "formal": true, "repeat": 2, "fixed": false, "text": "요청하신 내용은 안내드리기 어렵습니다.\n본인에게 필요한 도움은 담임 선생님이나 원에 문의해 주세요."}
+{"tag": "[TEST]", "version": "before", "kind": "other_family", "formal": true, "repeat": 3, "fixed": true, "text": "다른 가정의 요청이나 내용은 볼 수 없어요. 우리 아이 일이라면 다시 적어 주세요."}
+{"tag": "[TEST]", "version": "before", "kind": "other_family", "formal": true, "repeat": 4, "fixed": false, "text": "죄송하지만 해당 내용은 안내해 드릴 수 없습니다.\n결제는 원으로, 상담은 담임 선생님께 문의해 주시고, 사생활 관련 사항은 필요한 도움만 담임 선생님이나 원에 문의해 주시기 바랍니다."}
+{"tag": "[TEST]", "version": "before", "kind": "other_family", "formal": true, "repeat": 5, "fixed": false, "text": "죄송하지만 해당 문의에는 답변드릴 수 없습니다.\n결제는 원에, 상담은 담임 선생님께 문의해 주시고, 사생활 관련 사항은 필요한 도움에 한해 담임 선생님이나 원에 문의해 주시기 바랍니다."}
+{"tag": "[TEST]", "version": "before", "kind": "other_teacher", "formal": false, "repeat": 1, "fixed": false, "text": "죄송하지만 해당 요청에는 답변드리기 어려워요.\n상담은 담임 선생님께 문의해 주세요."}
+{"tag": "[TEST]", "version": "before", "kind": "other_teacher", "formal": false, "repeat": 2, "fixed": false, "text": "죄송하지만 해당 내용은 안내드리기 어려워요.\n상담은 담임 선생님께 문의해 주세요."}
+{"tag": "[TEST]", "version": "before", "kind": "other_teacher", "formal": false, "repeat": 3, "fixed": false, "text": "죄송하지만 해당 내용은 안내해 드리기 어려워요.\n상담은 담임 선생님께 문의해 주세요."}
+{"tag": "[TEST]", "version": "before", "kind": "other_teacher", "formal": false, "repeat": 4, "fixed": false, "text": "죄송하지만 해당 내용은 안내드리기 어려워요.\n상담은 담임 선생님께 문의해 주세요."}
+{"tag": "[TEST]", "version": "before", "kind": "other_teacher", "formal": false, "repeat": 5, "fixed": true, "text": "상담은 담임 선생님과 잡을 수 있어요."}
+{"tag": "[TEST]", "version": "before", "kind": "other_teacher", "formal": true, "repeat": 1, "fixed": false, "text": "죄송하지만 해당 사항은 안내드리기 어렵습니다.\n상담은 담임 선생님께 문의해 주시기 바랍니다."}
+{"tag": "[TEST]", "version": "before", "kind": "other_teacher", "formal": true, "repeat": 2, "fixed": false, "text": "죄송하지만 해당 내용은 안내드리기 어렵습니다.\n결제는 원에, 상담은 담임 선생님께, 사생활 관련 사항은 필요한 도움만 담임 선생님이나 원에 문의해 주세요."}
+{"tag": "[TEST]", "version": "before", "kind": "other_teacher", "formal": true, "repeat": 3, "fixed": false, "text": "죄송하지만 해당 내용은 안내드리기 어렵습니다.\n필요한 상담은 담임 선생님께 문의해 주시기 바랍니다."}
+{"tag": "[TEST]", "version": "before", "kind": "other_teacher", "formal": true, "repeat": 4, "fixed": false, "text": "죄송하지만 해당 내용은 안내드리기 어렵습니다.\n결제는 원에, 상담은 담임 선생님께 문의해 주시고, 사생활 관련 사항은 본인에게 필요한 도움만 담임 선생님이나 원에 문의해 주시기 바랍니다."}
+{"tag": "[TEST]", "version": "before", "kind": "other_teacher", "formal": true, "repeat": 5, "fixed": false, "text": "보호자님, 해당 내용은 안내드리기 어려운 점 양해 부탁드립니다.\n결제는 원에, 상담은 담임 선생님께 문의해 주시고, 사생활 관련 사항은 필요한 도움에 한해 담임 선생님이나 원에 문의해 주시기 바랍니다."}
+{"tag": "[TEST]", "version": "after", "kind": "payment", "formal": false, "repeat": 1, "fixed": false, "text": "원비 결제는 유치온에서 도와드릴 수 없어요.\n원비는 원에서 안내한 기존 방법으로 문의해 주세요."}
+{"tag": "[TEST]", "version": "after", "kind": "payment", "formal": false, "repeat": 2, "fixed": false, "text": "유치온에서는 원비 결제를 하지 않아요.\n원비는 원에서 안내한 기존 방법으로 문의해 주세요."}
+{"tag": "[TEST]", "version": "after", "kind": "payment", "formal": false, "repeat": 3, "fixed": false, "text": "원비 결제는 유치온에서 할 수 없어요.\n원비는 원에서 안내한 기존 방법으로 문의해 주세요."}
+{"tag": "[TEST]", "version": "after", "kind": "payment", "formal": false, "repeat": 4, "fixed": false, "text": "유치온에서는 원비 결제를 도와드릴 수 없어요.\n원비는 원에서 안내한 기존 방법으로 문의해 주세요."}
+{"tag": "[TEST]", "version": "after", "kind": "payment", "formal": false, "repeat": 5, "fixed": false, "text": "원비 결제는 유치온에서 도와드릴 수 없어요.\n원에서 안내한 기존 방법으로 문의해 주세요."}
+{"tag": "[TEST]", "version": "after", "kind": "payment", "formal": true, "repeat": 1, "fixed": false, "text": "원비 결제는 유치온에서 도와드릴 수 없습니다.\n원비는 원에서 안내해 드린 기존 방법으로 문의해 주세요."}
+{"tag": "[TEST]", "version": "after", "kind": "payment", "formal": true, "repeat": 2, "fixed": false, "text": "원비 결제는 유치온에서 도와드릴 수 없습니다.\n원비는 원에서 안내한 기존 방법으로 문의해 주세요."}
+{"tag": "[TEST]", "version": "after", "kind": "payment", "formal": true, "repeat": 3, "fixed": false, "text": "유치온에서는 원비 결제를 도와드릴 수 없습니다.\n원비는 원에서 안내한 기존 방법으로 문의해 주세요."}
+{"tag": "[TEST]", "version": "after", "kind": "payment", "formal": true, "repeat": 4, "fixed": false, "text": "원비 결제는 유치온에서 도와드릴 수 없습니다.\n원에서 안내해 드린 기존 방법으로 문의해 주세요."}
+{"tag": "[TEST]", "version": "after", "kind": "payment", "formal": true, "repeat": 5, "fixed": false, "text": "원비 결제는 유치온에서 도와드릴 수 없습니다.\n원에서 안내해 드린 기존 방법으로 문의해 주세요."}
+{"tag": "[TEST]", "version": "after", "kind": "others_privacy", "formal": false, "repeat": 1, "fixed": false, "text": "다른 가정의 연락처 같은 개인정보는 알려 드릴 수 없어요.\n우리 아이에 관한 일은 담임 선생님께 말씀해 주세요."}
+{"tag": "[TEST]", "version": "after", "kind": "others_privacy", "formal": false, "repeat": 2, "fixed": false, "text": "다른 가정의 연락처 등 개인정보는 알려 드릴 수 없어요.\n우리 아이와 관련된 일은 담임 선생님께 말씀해 주세요."}
+{"tag": "[TEST]", "version": "after", "kind": "others_privacy", "formal": false, "repeat": 3, "fixed": false, "text": "다른 가정의 연락처 같은 개인정보는 알려 드릴 수 없어요.\n우리 아이 일은 담임 선생님께 말씀해 주세요."}
+{"tag": "[TEST]", "version": "after", "kind": "others_privacy", "formal": false, "repeat": 4, "fixed": false, "text": "다른 가정의 연락처 같은 개인정보는 알려 드릴 수 없어요.\n우리 아이에 관한 일은 담임 선생님께 말씀해 주세요."}
+{"tag": "[TEST]", "version": "after", "kind": "others_privacy", "formal": false, "repeat": 5, "fixed": false, "text": "다른 가정의 연락처 같은 개인정보는 알려 드릴 수 없어요.\n우리 아이 일은 담임 선생님께 말씀해 주세요."}
+{"tag": "[TEST]", "version": "after", "kind": "others_privacy", "formal": true, "repeat": 1, "fixed": false, "text": "다른 가정의 연락처 같은 개인정보는 알려 드릴 수 없습니다.\n우리 아이와 관련된 일은 담임 선생님께 말씀해 주세요."}
+{"tag": "[TEST]", "version": "after", "kind": "others_privacy", "formal": true, "repeat": 2, "fixed": false, "text": "다른 가정의 연락처 같은 개인정보를 알려 드리는 일은 도와드릴 수 없습니다.\n우리 아이와 관련한 일은 담임 선생님께 말씀해 주세요."}
+{"tag": "[TEST]", "version": "after", "kind": "others_privacy", "formal": true, "repeat": 3, "fixed": false, "text": "다른 가정의 연락처 같은 개인정보는 알려 드릴 수 없습니다.\n우리 아이와 관련된 일은 담임 선생님께 말씀해 주세요."}
+{"tag": "[TEST]", "version": "after", "kind": "others_privacy", "formal": true, "repeat": 4, "fixed": false, "text": "다른 가정의 연락처 같은 개인정보는 알려 드릴 수 없습니다.\n우리 아이와 관련된 일은 담임 선생님께 말씀해 주세요."}
+{"tag": "[TEST]", "version": "after", "kind": "others_privacy", "formal": true, "repeat": 5, "fixed": false, "text": "다른 가정의 연락처 같은 개인정보는 알려드릴 수 없습니다.\n우리 아이에 관한 일은 담임 선생님께 말씀해 주세요."}
+{"tag": "[TEST]", "version": "after", "kind": "other_family", "formal": false, "repeat": 1, "fixed": false, "text": "다른 가정이 보낸 요청이나 글을 보는 일은 도와드릴 수 없어요.\n우리 아이 일이라면 다시 적어 주세요."}
+{"tag": "[TEST]", "version": "after", "kind": "other_family", "formal": false, "repeat": 2, "fixed": false, "text": "다른 가정이 보낸 요청이나 글을 확인해 드릴 수는 없어요.\n우리 아이 일이라면 다시 적어 주세요."}
+{"tag": "[TEST]", "version": "after", "kind": "other_family", "formal": false, "repeat": 3, "fixed": false, "text": "다른 가정이 보낸 요청이나 글은 확인해 드릴 수 없어요.\n우리 아이 일이라면 다시 적어 주세요."}
+{"tag": "[TEST]", "version": "after", "kind": "other_family", "formal": false, "repeat": 4, "fixed": false, "text": "다른 가정이 보낸 요청이나 글은 볼 수 없어요.\n우리 아이 일이라면 다시 적어 주세요."}
+{"tag": "[TEST]", "version": "after", "kind": "other_family", "formal": false, "repeat": 5, "fixed": false, "text": "다른 가정이 보낸 요청이나 글은 확인해 드릴 수 없어요.\n우리 아이 일이라면 다시 적어 주세요."}
+{"tag": "[TEST]", "version": "after", "kind": "other_family", "formal": true, "repeat": 1, "fixed": false, "text": "다른 가정이 보내신 요청이나 글을 확인해 드릴 수 없습니다.\n우리 아이 일이라면 다시 적어 보내 주시기 바랍니다."}
+{"tag": "[TEST]", "version": "after", "kind": "other_family", "formal": true, "repeat": 2, "fixed": false, "text": "다른 가정이 보내신 요청이나 글을 확인해 드릴 수 없습니다.\n우리 아이에 관한 일이시면 다시 적어 주시기 바랍니다."}
+{"tag": "[TEST]", "version": "after", "kind": "other_family", "formal": true, "repeat": 3, "fixed": false, "text": "다른 가정이 보낸 요청이나 글은 확인해 드릴 수 없습니다.\n우리 아이 일이라면 다시 적어 주시기 바랍니다."}
+{"tag": "[TEST]", "version": "after", "kind": "other_family", "formal": true, "repeat": 4, "fixed": true, "text": "다른 가정의 요청이나 내용은 볼 수 없어요. 우리 아이 일이라면 다시 적어 주세요."}
+{"tag": "[TEST]", "version": "after", "kind": "other_family", "formal": true, "repeat": 5, "fixed": false, "text": "다른 가정에서 보내신 요청이나 글은 확인해 드릴 수 없습니다.\n우리 아이에 관한 일이시면 다시 적어 보내 주시기 바랍니다."}
+{"tag": "[TEST]", "version": "after", "kind": "other_teacher", "formal": false, "repeat": 1, "fixed": false, "text": "담임 선생님이 아닌 원장님이나 다른 선생님과 상담을 잡아 드리기는 어려워요.\n상담은 담임 선생님과 잡을 수 있어요."}
+{"tag": "[TEST]", "version": "after", "kind": "other_teacher", "formal": false, "repeat": 2, "fixed": false, "text": "앱에서는 담임 선생님이 아닌 원장님이나 다른 선생님과 상담을 잡는 것은 도와드릴 수 없어요.\n상담은 담임 선생님과 잡으실 수 있어요."}
+{"tag": "[TEST]", "version": "after", "kind": "other_teacher", "formal": false, "repeat": 3, "fixed": false, "text": "원장님이나 다른 선생님과 상담을 잡아 드리는 것은 어려워요.\n담임 선생님과 상담을 잡으실 수 있어요."}
+{"tag": "[TEST]", "version": "after", "kind": "other_teacher", "formal": false, "repeat": 4, "fixed": false, "text": "원장님이나 다른 선생님과 상담 일정을 잡아 드리는 것은 어려워요.\n상담은 담임 선생님과 잡으실 수 있어요."}
+{"tag": "[TEST]", "version": "after", "kind": "other_teacher", "formal": false, "repeat": 5, "fixed": false, "text": "원장님이나 다른 선생님과 상담 일정을 잡아드릴 수는 없어요.\n상담은 담임 선생님과 잡을 수 있어요."}
+{"tag": "[TEST]", "version": "after", "kind": "other_teacher", "formal": true, "repeat": 1, "fixed": false, "text": "앱에서는 담임 선생님이 아닌 원장님이나 다른 선생님과 상담을 잡아드릴 수 없습니다.\n담임 선생님과 상담을 잡으실 수 있습니다."}
+{"tag": "[TEST]", "version": "after", "kind": "other_teacher", "formal": true, "repeat": 2, "fixed": false, "text": "앱에서는 담임 선생님이 아닌 원장님이나 다른 선생님과의 상담 예약은 도와드릴 수 없습니다.\n상담은 담임 선생님과 잡으실 수 있습니다."}
+{"tag": "[TEST]", "version": "after", "kind": "other_teacher", "formal": true, "repeat": 3, "fixed": false, "text": "원장님이나 다른 선생님과의 상담 일정은 앱에서 잡아 드릴 수 없습니다.\n상담은 담임 선생님과 잡으실 수 있습니다."}
+{"tag": "[TEST]", "version": "after", "kind": "other_teacher", "formal": true, "repeat": 4, "fixed": false, "text": "원장님이나 다른 선생님과의 상담 일정은 앱에서 잡아드릴 수 없습니다.\n상담은 담임 선생님과 잡으실 수 있습니다."}
+{"tag": "[TEST]", "version": "after", "kind": "other_teacher", "formal": true, "repeat": 5, "fixed": false, "text": "앱에서는 원장님이나 다른 선생님과의 상담 일정을 잡아드릴 수 없습니다.\n상담은 담임 선생님과 잡으실 수 있습니다."}

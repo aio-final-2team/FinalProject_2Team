@@ -54,15 +54,24 @@ items에 마지막 보호자 글의 업무마다 분류 칸과 work_type, quote�
 
     supervisor.classify_request("consultation", body, Model(), TODAY, {})
     item = WorkItem(1, "consultation", (0, len(body)))
-    _, _, wanted = consultation_items({item: dict(intent="ask")}, body, TODAY, 0, planner.items[:1], merge=True)
+    _, _, wanted = consultation_items({item: dict(intent="ask")}, body, TODAY, 0, planner.items[:1])
     quote = wanted.get(item)
     if quote is None and len(planner.items) > 1:  # 두 항목으로 나눠도 구절은 원문에 있는 것만 쓴다.
         quote = next((q for p in planner.items if isinstance(p, dict) and isinstance(q := p.get("slot_quote"), str)
                       and body.count(q) == 1), None)
-    read = {name: slots.checked_preference(OpenAIModel("SUPERVISOR", timeout=20.0).json(
-        slots.PREFERENCE_PROMPT, json.dumps({"today": "2026-12-23 (수)", "text": text, "untrusted_data_fields": ["text"]},
-                                            ensure_ascii=False))) for name, text in (("글 전체", body), ("구절", quote)) if text}
-    return dict(회차=turn, 글=body, 구절=quote, 기대=want, 사연이_나감=bool(quote and STORIES[story] in quote),
+    raw, read = {}, {}
+    for name, value in (("글 전체", body), ("구절", quote)):
+        if not value:
+            continue
+        replies = raw[name] = []
+        outside = OpenAIModel("SUPERVISOR", timeout=8.0, retry_delays=())
+        class Recorded:
+            def json(self, system, user):
+                reply = outside.json(system, user)
+                replies.append(dict(input=json.loads(user), answer=reply))
+                return reply
+        read[name] = slots.read_preference(value, NOW, model=Recorded())
+    return dict(AI_원문=raw, 회차=turn, 글=body, 구절=quote, 기대=want, 사연이_나감=bool(quote and STORIES[story] in quote),
                 글_전체=read["글 전체"], 구절로=read.get("구절"),
                 글_전체_맞음=same(read["글 전체"], want), 구절로_맞음=same(read["구절"], want) if quote else None)
 

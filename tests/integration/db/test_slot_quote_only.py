@@ -1,5 +1,6 @@
 """[TEST] 상담 희망 시간은 접수 때 뽑은 구절만 다시 읽고, 다시 잡을 때는 읽어 둔 값을 써요."""
 
+import json
 from datetime import datetime, timedelta
 
 import pytest
@@ -120,3 +121,38 @@ def test_a_day_the_parent_did_not_ask_for_is_not_kept(seeded_db, db_client, sent
         starts = [s.astimezone(KST) for s in conn.scalars(text(
             "SELECT lower(period) FROM consultation_slots WHERE card_id=:id AND status='proposed'"), dict(id=card.card_id))]
     assert starts and all(s.date() != day and (not wish or s.hour >= 15) for s in starts)
+
+
+@pytest.mark.parametrize("path", ["intake", "legacy"])
+def test_conflicting_date_never_proposes_slots_and_keeps_the_parent_text(seeded_db, monkeypatch, path):
+    from types import SimpleNamespace
+    from app.modules.requests import agent_stub
+    wish = "[TEST] 목요일 오후 5시에 상담 부탁드려요."
+    day = future()
+    wrong = dict(date_from=str(day), date_to=str(day), weekdays=[(day.weekday() + 1) % 7])
+    seen = []
+    def answer(system, user):
+        seen.append(user)
+        return wrong
+    monkeypatch.setenv("LLM_MODEL_SUPERVISOR", "[TEST]")
+    monkeypatch.setattr("agents.ask.OpenAIModel", lambda *a, **k: SimpleNamespace(json=answer))
+    if path == "intake":
+        rid = request(seeded_db, wish, kind="consultation")
+        planner = split(dict(quote=wish, work_type="consultation", slot_quote=wish))
+        model = SimpleNamespace(json=lambda system, user: answer(system, user) if "text" in json.loads(user)
+                                else planner.json(system, user))
+        run(seeded_db, rid, model)
+    else:
+        from uuid import uuid4
+        from app.core import users
+        with seeded_db.begin() as conn:
+            req, _ = commands.intake(conn, users.get_user(seed.PARENT), design="legacy", type="consultation",
+                                    trace_id="[TEST]", client_request_id=str(uuid4()), child_id=seed.CHILD, body=wish)
+        rid = req["id"]
+        fields = dict(topic_key="other", urgency="normal", risk_level="normal", risk_category=None,
+                      intent="ask", out_of_scope_kind=None)
+        agent_stub.run_request(rid, prepared_answer={}, prepared_fields=fields)
+    assert len(seen) == 2 and all('"calendar"' in user for user in seen)
+    with seeded_db.connect() as conn:
+        assert not conn.scalar(text("SELECT count(*) FROM consultation_slots s JOIN cards c ON c.id=s.card_id WHERE c.request_id=:id"), dict(id=rid))
+        assert wish in [m["body"] for m in commands.messages(conn, ORG, rid)]
