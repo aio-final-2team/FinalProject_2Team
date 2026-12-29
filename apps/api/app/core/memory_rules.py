@@ -123,18 +123,20 @@ def time_fields(raw):
 def parent_candidates(candidates, body, names, existing=(), *, review=None):
     """기억 AI가 고른 후보에서 선만 지켜요. 반복인지·어떤 종류인지는 AI 판단을 따라요.
 
-    원문 구절인지 확인하고, 돌봄을 선호로 저장할 우려가 있으면 한 번 더 물어요.
+    원문 구절인지 확인하고, 돌봄을 선호로 저장할 우려가 있거나 이어진 두 문장을 함께 고른 후보는 한 번 더 물어요.
     덧붙인 칸이나 모양이 틀린 칸은 그 칸만 빼요. 칸 때문에 보호자의 부탁을 버리지 않아요.
     """
     if not isinstance(candidates, list) or len(candidates) > 2:
         raise ValueError("보호자 기억 후보 형식 오류")
+    flat = " ".join(body.split())
     for item in candidates:
         if not isinstance(item, dict) or item.get("kind") not in ("preference", "care_note"):
             continue
         content = item.get("content")
-        if (not isinstance(content, str) or not content.strip() or len(content) > TONE_MAX_LENGTH
-                or content.strip() not in body or SENSITIVE.search(content) or "[비공개]" in content
-                or re.search(r"[\r\n]|[.!?。！？].*\S", content)
+        content = " ".join(content.split()) if isinstance(content, str) else ""
+        content = re.sub(r"^(?:우리 )?○○\S* ", "", content)  # AI가 본 글의 가린 이름이에요. 떼어 낸 나머지로 원문을 대조해요
+        if (not content or len(content) > TONE_MAX_LENGTH
+                or content not in flat or SENSITIVE.search(content) or "[비공개]" in content
                 or mask_child_names(content, names) != content):
             continue
         raw = item.get("structured") if isinstance(item.get("structured"), dict) else {}
@@ -146,10 +148,11 @@ def parent_candidates(candidates, body, names, existing=(), *, review=None):
                 pass  # 모르는 종류는 미정으로 두고 따로 물어요
         care_risk = item["kind"] == "preference" and (
             raw.get("category") not in (None, "", "일반") or re.search(CARE_WORDS, content))
-        if care_risk or needs_review(content.strip(), body):
-            if review is None or not review(item["kind"], content.strip()):
+        joined = re.search(r"[.!?。！？].*\S", content)  # "먹으면 빨개져요. 빼 주세요"처럼 이어진 말은 버리지 않고 물어요
+        if care_risk or joined or needs_review(content, body):
+            if review is None or not review(item["kind"], content):
                 continue
-        candidate = {"kind": item["kind"], "content": content.strip(), "structured": data}
+        candidate = {"kind": item["kind"], "content": content, "structured": data}
         old = item.get("replaces")
         if type(old) is int and any(m["id"] == old and m["kind"] == item["kind"] for m in existing):
             candidate["replaces"] = old

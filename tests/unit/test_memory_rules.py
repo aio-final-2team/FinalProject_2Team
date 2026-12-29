@@ -49,6 +49,23 @@ def test_model_absent_fallback_picks_care_and_repeat_preference_with_times():
     assert list(parent_candidates(found, f"{CARE} {PREF}", [])) == found
 
 
+def test_two_joined_sentences_are_asked_not_dropped():
+    """[TEST] 먹고 난 반응과 빼 달라는 부탁을 이어 적은 글이 메모에서 사라지지 않아요."""
+    from app.core.memory_rules import parent_candidates
+    body = "하늘이는 복숭아를 먹으면 입 주변이 빨개져요.\n복숭아 간식은 앞으로 빼 주세요. 내일은 늦게 가요."
+    note = "복숭아를 먹으면 입 주변이 빨개져요. 복숭아 간식은 앞으로 빼 주세요."
+    item, asked = dict(kind="care_note", content=note), []
+    kept, = parent_candidates([item], body, ["하늘"], review=lambda *a: asked.append(a) or True)
+    assert kept["content"] == note and asked == [("care_note", note)]
+    for named in ("○○이는 ", "우리 ○○이는 "):
+        kept, = parent_candidates([dict(item, content=named + note)], body, ["하늘"], review=lambda *a: True)
+        assert kept["content"] == note
+    assert list(parent_candidates([item], body, ["하늘"], review=lambda *a: False)) == []
+    assert list(parent_candidates([item], body, ["하늘"])) == []  # 물을 수 없으면 남기지 않아요
+    assert list(parent_candidates([dict(item, content="복숭아를 먹으면 입 주변이 빨개져요. 내일은 늦게 가요.")], body, ["하늘"],
+                                  review=lambda *a: True)) == []  # 떨어진 문장을 이어 붙인 것은 원문이 아니에요
+
+
 def test_parent_candidates_follow_ai_kind_but_keep_lines():
     """[TEST] AI가 고른 종류는 따르고, 원문·진단·민감정보·돌봄 가장 선호는 코드가 막아요."""
     from app.core.memory_rules import parent_candidates
