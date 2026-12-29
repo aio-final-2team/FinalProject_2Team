@@ -20,7 +20,7 @@ def _page(number, image, states, until, model, reasoning_effort):
             if monotonic() >= until:
                 return
             answer = ask("원 자료 옮기기", (PROMPTS / "page_read.md").read_text(),
-                         dict(before=before, doubt=doubt), MASKED, images=[image],
+                         dict(before=before, doubt=doubt), MASKED, images=[image], image_detail="high",
                          model=model or OpenAIModel("DOCUMENT", timeout=max(.01, until-monotonic()), retry_delays=(), reasoning_effort=reasoning_effort))
             raw = [*raw, dict(answer=answer)]
             if not isinstance(content := answer.get("text"), str) or not content.strip():
@@ -44,14 +44,14 @@ def _page(number, image, states, until, model, reasoning_effort):
                 states[number] = dict(states[number], raw=raw)
                 return
             low = [i for i in lines if scores[i] < .5] or sorted(lines, key=lambda i: scores[i])[:3]
-            doubt = [dict(page=number, text=lines[i], score=scores[i], box=scores.get("box"+i)) for i in low]
+            doubt = [dict(page=number, text=content.splitlines()[int(i)], score=scores[i], box=scores.get("box"+i)) for i in low]
             states[number] = dict(text=content, doubt=doubt, marks=["doubt"], raw=raw)
             before = content
     except Exception as error:
         logging.getLogger(__name__).warning("page_read_failed error_type=%s", type(error).__name__)
         states[number] = dict(states[number], raw=raw)
 
-def read(filename, data, names, *, enabled=True, model=None, reasoning_effort=None):
+def read(filename, data, names, *, enabled=True, model=None, reasoning_effort="low"):
     """글(text)·의심 줄(doubt)·초(seconds)·AI 원답(raw), 가린 그림과 안내를 반환해요."""
     started = monotonic()
     result = dict(skipped=[], unread=[], partial=[], texts=[])

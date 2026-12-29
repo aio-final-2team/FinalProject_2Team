@@ -43,7 +43,7 @@ def masked_pages(data, names, *, skipped=None, unread=None, partial=None):
                 mask_child_names(text, names, spaced=True, replacement=lambda m: spans.append(m.span()) or "○○")
                 spans += [m.span() for m in SENSITIVE.finditer(text)]
                 boxes = [c for a, b in spans for _, c in chars[a:b] if "x0" in c]
-                render = page.to_image(resolution=110)
+                render = page.to_image(resolution=200)  # 낱말 2,497개에서 틀리거나 빠진 것이 110dpi 39개→200dpi 15개였어요.
                 scale, draw = render.scale, ImageDraw.Draw(image := render.original.convert("RGB"))
                 for box in boxes:
                     draw.rectangle(((box["x0"]-render.bbox[0]-3)*scale, (box["top"]-render.bbox[1]-3)*scale,

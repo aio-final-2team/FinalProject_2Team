@@ -108,18 +108,18 @@ def _doubt(event, events, lines, start, end):
         or event.name_line != event.when_line or not _same_cell(event.name, event.when, line))
 
 
-def _dated(event, lines, start, months, end, images=()):
+def _dated(event, lines, start, months, end):
     """원문이 이 날을 말하지 않는 까닭. '옮김'이면 AI에게 다시 묻고, 나머지는 사람에게 묻는다."""
     line, tokens = _joined(lines, event.when_line), [m[0].strip() for m in TOKEN.finditer(event.when)]
     if not tokens and re.fullmatch(r"[0-9]{1,2}", event.when):
         # 표의 칸이 풀려 숫자만 늘어선 줄은 어느 숫자가 이 일의 날인지 아무도 알 수 없다
         row = lines[event.when_line]
-        if not images and "|" not in row and event.name_line != event.when_line and len(re.findall(r"(?<!\d)\d{1,2}(?!\d)", row)) > 1:
+        if "|" not in row and event.name_line != event.when_line and len(re.findall(r"(?<!\d)\d{1,2}(?!\d)", row)) > 1:
             return "달력의 칸이 풀려 어느 날의 일인지 확인해 주세요"
         if any(int(y) != event.first.year for y in re.findall(r"(?<!\d)(\d{4})(?:년|[-./])", lines[0])):
             return "날 숫자만 있어 어느 연월인지 확인해 주세요"
         if (not _bare(event.when, lines[event.when_line]) or event.first.day != int(event.when)
-                or not images and not _grid_month(event.first, lines[0], start, end)):
+                or not _grid_month(event.first, lines[0], start, end)):
             return "옮김"
         tokens = [event.when]
     if not tokens:
@@ -134,14 +134,14 @@ def _dated(event, lines, start, months, end, images=()):
     return None
 
 
-def _ends(event, lines, start, end, images=()):
+def _ends(event, lines, start, end):
     if event.last is None:
         return None
     if not 0 <= (event.last - event.first).days <= 366:
         return "옮김"
     if re.fullmatch(r"[0-9]{1,2}", event.last_text):
-        return None if (event.last.day == int(event.last_text) and (images or _grid_month(event.last, lines[0], start, end))
-                        and any((images or "|" in line) and _bare(event.last_text, line) for line in lines.values())) else "옮김"
+        return None if (event.last.day == int(event.last_text) and _grid_month(event.last, lines[0], start, end)
+                        and any("|" in line and _bare(event.last_text, line) for line in lines.values())) else "옮김"
     text, joined = "".join(event.last_text.split()), [_joined(lines, n) for n in lines]
     if not any(text and text in line for line in joined):
         return "옮김"
@@ -157,7 +157,7 @@ def _ends(event, lines, start, end, images=()):
     return "옮김" if tokens else "끝나는 날이 숫자로 적혀 있지 않아요"
 
 
-def _problem(event, lines, start, months, rooms, end, images=()):
+def _problem(event, lines, start, months, rooms, end):
     if event.name_line not in lines:
         return f"{event.name_line}번에 이 이름의 줄 번호가 없다", event.name
     when = "".join(event.when.split())
@@ -167,9 +167,9 @@ def _problem(event, lines, start, months, rooms, end, images=()):
         return f"{event.when_line}번 줄에 이 날짜 글자가 그대로 없다", event.when
     if abs((event.first - start).days) > 400:
         return "적용 시작일과 너무 멀다", str(event.first)
-    if (why := _dated(event, lines, start, months, end, images)) == "옮김":
+    if (why := _dated(event, lines, start, months, end)) == "옮김":
         return "first가 when에 적힌 날과 다르다", str(event.first)
-    if not why and (why := _ends(event, lines, start, end, images)) == "옮김":
+    if not why and (why := _ends(event, lines, start, end)) == "옮김":
         return "last가 last_text에 적힌 날과 다르거나 last_text가 원문에 없다", f"{event.last} {event.last_text}"
     if not why and event.kind == "closed":
         if rooms:
@@ -219,7 +219,7 @@ def _left(ref, lines, positions, start):
                 status="unread", key=None, evidence=dict(positions[n], quote=line[:QUOTE], when=token, reason="일정인지 확인해 주세요"))
 
 
-def _check(events, dates, wrong, refs, lines, positions, start, months, rooms, end, images=()):
+def _check(events, dates, wrong, refs, lines, positions, start, months, rooms, end):
     """(장부에 넣을 줄들, 다시 물을 칸들, 짝을 확인할 행사들)."""
     rows, wrong, ids = [], list(wrong), {event.id for event in events}
     days = {}
@@ -227,16 +227,12 @@ def _check(events, dates, wrong, refs, lines, positions, start, months, rooms, e
         days.setdefault(event.id, set()).add((event.first, event.last, tuple(event.weekdays)))
     far = []
     for i, event in enumerate(events):
-        if images and (event.name_line is None or event.when_line is None):
-            rows.append(_row(event, event.first, event.last, "unread", positions, lines,
-                             dict(reason="그림에만 적혀 있어요. 원문을 보고 확인해 주세요")))
-            continue
-        problem, why = _problem(event, lines, start, months, rooms, end, images)
+        problem, why = _problem(event, lines, start, months, rooms, end)
         why, calendar_mismatch = why if isinstance(why, tuple) else (why, False)
         if problem:
             wrong.append([f"events.{i}", problem, why])
             why = "원문과 맞춰 보지 못했어요"
-        elif not why and not images and _doubt(event, events, lines, start, end):
+        elif not why and _doubt(event, events, lines, start, end):
             far.append(event)
         spans, weekly = _expand(event) if not why else ([(event.first, event.last)], {})
         why = why or weekly.get("reason")
@@ -291,7 +287,7 @@ def _pairs(far, multiple, lines, model):
             {key for i, key in enumerate(multiple, len(far)) if i not in yes})
 
 
-def _weekly(rows, lines, start, months, model, images=()):
+def _weekly(rows, lines, start, months, model):
     """요일만 적힌 되풀이 중 늘 하는 생활(수업·버스 시간표 등)은 달력에 싣지 않는다. 모르면 한 줄로 사람에게 묻는다."""
     groups = {}
     for row in rows:
@@ -301,7 +297,7 @@ def _weekly(rows, lines, start, months, model, images=()):
     tokens = [m[0].strip() for line in lines.values() for m in TOKEN.finditer(line)]
     groups = {series: days for series, days in groups.items()
               if not all(any(_on(token, row["date"], start, months) for token in tokens)
-                         or not images and any(_same_cell(row["title"], str(row["date"].day), line) for line in lines.values() if "|" in line) for row in days)}
+                         or any(_same_cell(row["title"], str(row["date"].day), line) for line in lines.values() if "|" in line) for row in days)}
     if not groups:
         return rows
     firsts = [days[0] for days in groups.values()]
@@ -309,7 +305,7 @@ def _weekly(rows, lines, start, months, model, images=()):
               for i, row in enumerate(firsts)]
     listed = [[str(row["date"]), row["title"]] for row in rows if "series" not in row["evidence"] and row["status"] == "pending"]
     try:
-        special = event_book.special(weekly, listed=listed, lines=[[n, line] for n, line in lines.items()], model=model, **({"images": images} if images else {}))
+        special = event_book.special(weekly, listed=listed, lines=[[n, line] for n, line in lines.items()], model=model)
     except (ModelError, TimeoutError):
         special = {}
     known = {series: special.get(i) for i, series in enumerate(groups)}
@@ -322,7 +318,7 @@ def _weekly(rows, lines, start, months, model, images=()):
     return kept
 
 
-def _read(part, start, positions, months, rooms, model, until, stats, end, images=()):
+def _read(part, start, positions, months, rooms, model, until, stats, end):
     lines = dict(part)
     refs = {}
     for n, line in part:
@@ -331,7 +327,7 @@ def _read(part, start, positions, months, rooms, model, until, stats, end, image
                 refs[len(refs)] = (n, match[0].strip())
     asked = dict(refs)
     # 글이 적힌 달력 칸도 무엇이었는지 묻는다. 묻지 않으면 빠뜨려도 흔적이 없다. 답이 없다고 사람을 부르지는 않는다.
-    asked |= {len(refs) + i: cell for i, cell in enumerate((n, m[0]) for n, line in (() if images else part) for m in GRID_DAY.finditer(line))}
+    asked |= {len(refs) + i: cell for i, cell in enumerate((n, m[0]) for n, line in part for m in GRID_DAY.finditer(line))}
     data = dict(effective_from=str(start), lines=part, date_refs=[[i, n, token] for i, (n, token) in asked.items()])
 
     def ask(problems=()):
@@ -339,10 +335,10 @@ def _read(part, start, positions, months, rooms, model, until, stats, end, image
         if before > until:
             raise TimeoutError("일정 읽기 시간 초과")
         try:
-            answer = event_book.read(data, model=model, problems=problems, **({"images": images} if images else {}))
+            answer = event_book.read(data, model=model, problems=problems)
         finally:
             stats["seconds"].append(round(monotonic() - before, 3))
-        return _check(*answer, refs, lines, positions, start, months, rooms, end, images)
+        return _check(*answer, refs, lines, positions, start, months, rooms, end)
 
     def good(rows):
         return {(row["title"], row["date"]) for row in rows if row["status"] == "pending"}
@@ -365,11 +361,11 @@ def _read(part, start, positions, months, rooms, model, until, stats, end, image
                 raise
     if any(not where for where, *_ in wrong):  # 두 번 다 답을 통째로 못 받았다
         raise ValueError("일정 읽기 답의 꼴이 틀려요")
-    rows = _weekly(rows, lines, start, months, model, images)
+    rows = _weekly(rows, lines, start, months, model)
     left = {(row["key"], row["evidence"]["when"]) for row in rows}
     far = [event for event in far if (event.id, event.when) in left]
     multiple = {key: events for key, events in multiple.items() if any((key, event.when) in left for event in events)}
-    if (far or multiple) and not images:
+    if far or multiple:
         stats["paired"] += len(far) + len(multiple)
         doubt, mixed = _pairs(far, multiple, lines, model)
         for row in rows:
@@ -425,7 +421,7 @@ def extract(title, start, chunks, names=(), *, rooms=(), model=None, stats=None,
     rows, until = [], monotonic() + 150
     for number, part in enumerate(parts):
         found = [dict(row, key=None if row["key"] is None else (number, row["key"]))
-                 for row in _read(part, start, positions, months, rooms, model, until, stats, end, images)]
+                 for row in _read(part, start, positions, months, rooms, model, until, stats, end)]
         rows = _joined_parts(rows, found, data["lines"][0][1], until, stats, model)
     # AI에 보내지 않은 문단의 날짜는 사람이 원문을 보고 정한다
     hidden = {}

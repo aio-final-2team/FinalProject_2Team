@@ -32,14 +32,14 @@ def test_white_pixels_and_fallbacks(tmp_path, monkeypatch):
     data = pdf(picture=70)
     with pdfplumber.open(BytesIO(data)) as doc:
         chars = doc.pages[0].chars
-        original = doc.pages[0].to_image(resolution=110).original.convert("RGB")
+        original = doc.pages[0].to_image(resolution=200).original.convert("RGB")
     masked = Image.open(BytesIO(page_images.masked_pages(data, ["김하늘", "하늘"])[0]))
     private = [c for c in chars if (60 < c["top"] < 75 or c["top"] > 150) and c["text"].strip()]
     assert len(private) == 20
     for char in private:
-        box = tuple(fn(v * 110/72) for fn, v in zip((math.ceil, math.ceil, math.floor, math.floor), (char["x0"], char["top"], char["x1"], char["bottom"])))
+        box = tuple(fn(v * 200/72) for fn, v in zip((math.ceil, math.ceil, math.floor, math.floor), (char["x0"], char["top"], char["x1"], char["bottom"])))
         assert original.crop(box).getextrema()[0][0] < 240 and masked.crop(box).getextrema()[0][0] >= 250
-    assert masked.getpixel((60, 510)) == (255, 255, 255)
+    assert masked.getpixel((109, 927)) == (255, 255, 255)
     for value in (pdf(scan=True), pdf(pages=7), pdf(picture=350), b"broken pdf"):
         assert page_images.masked_pages(value, []) == []
     monkeypatch.setattr(page_images.media, "path", lambda name: tmp_path / name)
@@ -49,10 +49,10 @@ def test_white_pixels_and_fallbacks(tmp_path, monkeypatch):
     assert page_images.load("doc") == []
 def test_pagewise_faces_and_background(monkeypatch, tmp_path):
     monkeypatch.setattr(faces, "real", lambda: True)
-    monkeypatch.setattr(faces, "boxes", lambda image: [(40, 495, 60, 515)])
+    monkeypatch.setattr(faces, "boxes", lambda image: [tuple(v*200/110 for v in (40, 495, 60, 515))])
     skipped = []
     image = Image.open(BytesIO(page_images.masked_pages(pdf(picture=350), [], skipped=skipped)[0]))
-    assert skipped == [] and image.getpixel((48, 505)) == (255, 255, 255) and max(image.getpixel((100, 505))) < 10
+    assert skipped == [] and image.getpixel((87, 918)) == (255, 255, 255) and max(image.getpixel((182, 918))) < 10
     output = BytesIO()
     with pdfium.PdfDocument(pdf()) as text, pdfium.PdfDocument(pdf(scan=True)) as scan, pdfium.PdfDocument.new() as mixed:
         mixed.import_pages(text)

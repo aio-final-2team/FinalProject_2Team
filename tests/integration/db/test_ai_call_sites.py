@@ -67,6 +67,7 @@ SITES = {  # 이름: (파일, 함수). 모델에 보낼 글을 만드는 함수�
 # 한 자리에서 지시문만 바꿔 더 부르는 곳이에요. 나가는 글은 같은 자리의 ROUTES가 같이 봐요.
 MORE = {("agents/event_book.py", "read"): "원 자료 옮기기", ("agents/event_book.py", "confirm"): "원 자료 옮기기",
         ("agents/event_book.py", "special"): "원 자료 옮기기",
+        ("agents/page_read.py", "_page"): "원 자료 옮기기", ("agents/event_confirm.py", "confirm"): "원 자료 옮기기",
         ("agents/event_match.py", "match"): "자료 맞춰 보기", ("agents/event_match.py", "confirm"): "자료 맞춰 보기"}
 # 의심 문장만 같은 자리에 예/아니요로 다시 묻는 글을 만드는 곳이에요. 알림장 초안과 정정 글이 함께 써요.
 AGAIN = {("agents/note_recheck.py", "judge"): "알림장 검사"}
@@ -76,6 +77,7 @@ UNUSED = {("agents/graphs/role_worker.py", "run_worker")}
 WRAPPERS = {
     ("agents/llm.py", "OpenAIModel._call"), ("agents/guardrails/child_names.py", "NameModel.json"),
     ("agents/ask.py", "ask"), ("agents/ask.py", "Door.json"),
+    ("agents/ask.py", "_Images.json"),
     ("agents/graphs/daily_note.py", "_ChildModel.ask"),
     ("agents/graphs/role_tools.py", "SourceClassifier.json"),
     (API + "core/request_rules.py", "review_risk"),
@@ -126,7 +128,7 @@ class Edge:
     """바깥으로 나가는 통신을 대신 받아요. 어느 자리에서 왔는지는 부른 함수로 알아내요."""
 
     def __init__(self):
-        self.calls, self.answers = [], {}
+        self.calls, self.answers, self.image_details = [], {}, []
 
     def take(self, system, data):
         frame, places = sys._getframe(1), {place: name for name, place in SITES.items()} | MORE | AGAIN
@@ -145,6 +147,8 @@ class Edge:
 
     def chat(self, *, messages, **_):
         system, user = (m["content"] for m in messages)
+        if isinstance(user, list):
+            self.image_details.append([part["image_url"].get("detail") for part in user if part["type"] == "image_url"])
         data = user if isinstance(user, str) else user[0]["text"]
         output = json.dumps(self.take(system, data), ensure_ascii=False)
         return SimpleNamespace(usage=None, choices=[SimpleNamespace(message=SimpleNamespace(content=output))])
@@ -499,6 +503,27 @@ def 자료_올리기(app):
     entry.run_dispatch(event_jobs.pending(ORG, doc["id"]))
 
 
+@route(원_자료_옮기기=Rule(("아이 이름", "반·나이", "건강 이야기", "물어본 글")))
+def 그림_자료_옮기고_확인(app):
+    from datetime import date
+    from agents.photos import jev
+    from app.core import page_images
+    from app.modules.documents import event_extract
+    from tests.unit.test_page_images import pdf
+
+    app.patch.setattr(jev, "probabilities", lambda *a: {})
+    app.answers["원 자료 옮기기"] = lambda data: ({"text": "## [TEST]\n- 소풍: 2026-12-18"} if "before" in data
+        else {"answers": [dict(id=q["id"], yes=True) for q in data["questions"]]})
+    with transaction() as conn:
+        conn.execute(text("UPDATE children SET display_name='김하늘' WHERE id=:id"), dict(id=seed.CHILD))
+    response = app.client.post(BASE + "/documents", headers=auth(seed.DIRECTOR), files={"file": ("[TEST].pdf", pdf(), "application/pdf")},
+                              data=dict(doc_type="notice", visibility="all", effective_from="2026-12-01"))
+    assert response.status_code == 202, response.text
+    rows = [dict(title="[TEST] 소풍", date=date(2026, 12, 18), end_date=None, status="pending", closed=False, evidence={})]
+    event_extract._confirm(rows, page_images.load(response.json()["document"]["id"]), None)
+    assert app.edge.image_details == [["high"], [None]] and rows[0]["status"] == "pending"
+
+
 # 새 자료와 쓰고 있는 자료의 제목·본문·받는 반 이름이 나가요. 아이 이름과 전화번호는 두 자료 모두 가려요.
 @route(원_자료_옮기기=Rule(("아이 이름", "반·나이")), 자료_맞춰_보기=Rule(("아이 이름", "반·나이")))
 def 자료끼리_맞춰_보기(app):
@@ -569,7 +594,7 @@ def call_places():
                 places[path, ".".join(inner)] += 1
             if isinstance(child, ast.Call) and isinstance(child.func, ast.Attribute):
                 size, called = len(child.args) + len(child.keywords), ast.unparse(child.func)
-                if ((child.func.attr in ("json", "_call") or called.endswith(").ask")) and size == 2
+                if ((child.func.attr in ("json", "_call") or called.endswith(").ask")) and (size == 2 or path == "agents/ask.py")
                         or re.search(r"(completions|transcriptions|embeddings|responses|messages)\.create$", called)
                         or child.func.attr == "post" and any("https://" in ast.unparse(arg) for arg in child.args)):
                     places[path, ".".join(inner)] += 1

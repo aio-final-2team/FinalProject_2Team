@@ -19,22 +19,23 @@ def test_text_identity_and_image_transport(monkeypatch):
     door.json("지시", raw, images=())
     assert sent == [("지시", raw)] * 2
     door.json("지시", '{"body":"010-1234-5678"}', images=[b"jpeg"])
+    assert "detail" not in sent[-1][1][1]["image_url"]
     assert sent[-1][1][0]["text"] == '{"body": "[전화번호]"}' and sent[-1][1][1]["image_url"]["url"] == "data:image/jpeg;base64,anBlZw=="
-@pytest.mark.parametrize("visual,number,yes,expected", [(False, "7", True, "unread"), (True, "7", True, "pending"), (True, "7", False, "unread"), (True, "11", True, "unread"), (True, None, True, "unread")])
-def test_calendar_and_picture_only(monkeypatch, visual, number, yes, expected):
-    calls = []
+@pytest.mark.parametrize("visual,number,yes,expected", [(False, "1/7", True, "pending"), (True, "1/7", True, "pending"), (True, "1/7", False, "unread"), (True, "1/11", True, "unread")])
+def test_text_reading_then_picture_confirmation(monkeypatch, visual, number, yes, expected):
+    reads, confirmations = [], []
     def outside(site, system, data, about, **options):
-        calls.append(options.get("images", ()))
-        if "questions" in data:
-            return {"answers": [dict(id=q["id"], yes=yes) for q in data["questions"]]}
-        return dict(events=[dict(id=1, name="눈꽃놀이", name_line=2 if number else None, first="2027-01-07", kind="event", when=number or "7", when_line=1 if number else None)], not_dates=[r[0] for r in data["date_refs"]])
+        reads.append(options.get("images", ()))
+        return dict(events=[dict(id=1, name="눈꽃놀이", name_line=1, first="2027-01-07", kind="event", when=number, when_line=1)], not_dates=[r[0] for r in data["date_refs"]])
+    def confirm(site, system, data, about, **options):
+        confirmations.append(options["images"])
+        return {"answers": [dict(id=q["id"], yes=yes) for q in data["questions"]]}
     monkeypatch.setattr(event_book, "ask", outside)
-    monkeypatch.setattr(event_confirm, "ask", outside)
+    monkeypatch.setattr(event_confirm, "ask", confirm)
     monkeypatch.setattr(jev, "probabilities", lambda *a: {})
-    rows = event_extract.extract("[TEST] 2027년 1월", date(2027, 1, 1), [(0, "7 8 9 10\n눈꽃놀이")], images=[b"jpeg"] if visual else ())
-    assert rows[0]["status"] == expected
-    assert number is not None or rows[0]["evidence"]["reason"] == "그림에만 적혀 있어요. 원문을 보고 확인해 주세요"
-    assert all(c == ([b"jpeg"] if visual else ()) for c in calls)
+    rows = event_extract.extract("[TEST] 2027년 1월", date(2027, 1, 1), [(0, "1/7 눈꽃놀이")], images=[b"jpeg"] if visual else ())
+    assert rows[0]["status"] == expected and reads and all(c == () for c in reads)
+    assert not confirmations or visual and all(c == [b"jpeg"] for c in confirmations)
 @pytest.mark.parametrize("mode,value", [("ok", 0.9), ("ok", 0.89), ("timeout", 0), ("bad", 0), ("no_key", 0), ("closed", 0.9)])
 def test_jev_fallback(monkeypatch, mode, value):
     monkeypatch.setenv("TYPESAFE_API_KEY", "" if mode == "no_key" else "[TEST]")
@@ -54,10 +55,14 @@ def test_alternative_dates_ask_which_day_is_current(monkeypatch):
     assert all("(바뀌기 전 날이나 미뤄질 때의 날이 아니라)" in q["question"] for q in seen)
     assert [r["status"] for r in rows] == ["pending", "unread"] and rows[1]["evidence"]["check_score"] == 0.89
 
-def test_visual_path_does_not_use_text_grid_guesses(monkeypatch):
-    for name in ("_grid_month", "_same_cell", "_doubt", "GRID_DAY"):
-        monkeypatch.setattr(event_extract, name, None)
-    test_calendar_and_picture_only(monkeypatch, True, "7", True, "pending")
+def test_read_and_weekly_require_text_lines_and_send_no_images(monkeypatch):
+    calls = []
+    monkeypatch.setattr(event_book, "ask", lambda *a, **kw: calls.append(kw) or {"events": [], "answers": []})
+    event_book.read({"lines": []})
+    event_book.special([], listed=[], lines=[])
+    assert len(calls) == 2 and all("images" not in c for c in calls)
+    events, wrong = event_book._items(event_book.Event, [dict(id=1, name="[TEST]", name_line=None, kind="event", first="2027-01-07", when="1/7", when_line=None)], "events")
+    assert events == [] and wrong
 
 @pytest.mark.parametrize("all_score,closed,count,expected_ai", [(0.9, False, 2, []), (0.9, True, 2, [2]), (0.89, False, 2, [1]), (None, False, 2, [0, 1]), (0.9, False, 1, [])])
 def test_summary_first_confirmation(monkeypatch, all_score, closed, count, expected_ai):

@@ -11,7 +11,7 @@ from agents import page_read
 from app.core import db, page_images
 from tests.unit.test_page_images import pdf
 
-@pytest.mark.parametrize("mode,reads,checks,mark", [("pass", 1, 1, None), ("retry", 2, 2, None), ("doubt", 2, 2, "doubt"), ("fail", 1, 0, "text_only"), ("jev_fail", 1, 1, "unverified"), ("missing_lines", 1, 1, "unverified")])
+@pytest.mark.parametrize("mode,reads,checks,mark", [("pass", 1, 1, None), ("retry", 2, 2, None), ("doubt", 2, 2, "doubt"), ("header", 2, 2, "doubt"), ("fail", 1, 0, "text_only"), ("jev_fail", 1, 1, "unverified"), ("missing_lines", 1, 1, "unverified")])
 def test_transcribe_check_retry(monkeypatch, mode, reads, checks, mark):
     sent, verified = [], []
     monkeypatch.setattr(page_images, "pages", lambda *a, **k: [b"[TEST] jpeg"])
@@ -26,8 +26,8 @@ def test_transcribe_check_retry(monkeypatch, mode, reads, checks, mark):
         verified.append(questions)
         if mode == "jev_fail":
             return {}
-        score = .3 if mode in ("doubt", "missing_lines") or mode == "retry" and len(verified) == 1 else .2
-        return {"diff": score} | ({} if mode == "missing_lines" else {"0": .8, "1": .4, "box1": dict(top=.1, bottom=.2, left=.3, right=.4)})
+        score = .3 if mode in ("doubt", "header", "missing_lines") or mode == "retry" and len(verified) == 1 else .2
+        return {"diff": score} | ({} if mode == "missing_lines" else {"0": .4 if mode == "header" else .8, "1": .8 if mode == "header" else .4, "box1": dict(top=.1, bottom=.2, left=.3, right=.4)})
     monkeypatch.setattr(page_read, "ask", ask)
     monkeypatch.setattr(page_read.jev, "probabilities", jev)
     result = page_read.read("[TEST].pdf", b"pdf", [])
@@ -38,6 +38,8 @@ def test_transcribe_check_retry(monkeypatch, mode, reads, checks, mark):
     if reads == 2:
         assert sent[1]["before"] == result["text"] and sent[1]["doubt"][0]["score"] == .4
         assert verified[1]["box1"]["type"] == "box"
+    if mode == "header":
+        assert result["doubt"][0]["text"] == "## [TEST]"
     if mode == "doubt":
         assert result["doubt"] == [dict(page=1, text="10월 15일(목): 소풍", score=.4, box=dict(top=.1, bottom=.2, left=.3, right=.4))]
 
@@ -87,9 +89,10 @@ def test_sent_pixels_mask_names_and_phone(monkeypatch):
     class Outside:
         def json(self, system, user):
             received.append(user)
+            assert user[1]["image_url"]["detail"] == "high"
             image = Image.open(BytesIO(base64.b64decode(user[1]["image_url"]["url"].split(",")[1])))
             for c in private:
-                box = tuple(fn(v*110/72) for fn,v in zip((math.ceil,math.ceil,math.floor,math.floor),(c["x0"],c["top"],c["x1"],c["bottom"])))
+                box = tuple(fn(v*200/72) for fn,v in zip((math.ceil,math.ceil,math.floor,math.floor),(c["x0"],c["top"],c["x1"],c["bottom"])))
                 assert image.crop(box).getextrema()[0][0] >= 250
             assert json.loads(user[0]["text"]) == dict(before="", doubt=[])
             return {"text": "[TEST] ○○\n10월 15일: 소풍"}
@@ -97,7 +100,7 @@ def test_sent_pixels_mask_names_and_phone(monkeypatch):
     result = page_read.read("[TEST].pdf", data, ["김하늘", "하늘"], model=Outside())
     assert received and result["text"].startswith("[TEST] ○○")
 
-@pytest.mark.parametrize("effort", [None, "low"])
+@pytest.mark.parametrize("effort", [None, "low", "default"])
 def test_optional_reasoning_effort_wire(monkeypatch, effort):
     from types import SimpleNamespace as NS
     import openai
@@ -112,8 +115,9 @@ def test_optional_reasoning_effort_wire(monkeypatch, effort):
     monkeypatch.setattr(ai_runs, "record", lambda **k: None)
     monkeypatch.setattr(page_images, "pages", lambda *a, **k: [b"[TEST] jpeg"])
     monkeypatch.setattr(page_read.jev, "probabilities", lambda *a, **k: {"diff": .8 if len(sent) == 1 else .1, "0": .2})
-    result = page_read.read("[TEST].pdf", b"pdf", [], **({"reasoning_effort": effort} if effort else {}))
+    result = page_read.read("[TEST].pdf", b"pdf", [], **({"reasoning_effort": effort} if effort != "default" else {}))
     assert result["text"] == "[TEST] 옮긴 글" and len(sent) == 2
-    assert all(("reasoning_effort" not in s if effort is None else s["reasoning_effort"] == effort) for s in sent)
+    assert all(("reasoning_effort" not in s if effort is None else s["reasoning_effort"] == ("low" if effort == "default" else effort)) for s in sent)
+    assert all(s["messages"][1]["content"][1]["image_url"]["detail"] == "high" for s in sent)
     llm.OpenAIModel("CHECKER")._call("[TEST] system", "[TEST] user")
     assert "reasoning_effort" not in sent[-1]
