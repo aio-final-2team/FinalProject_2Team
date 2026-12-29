@@ -7,7 +7,7 @@ import { Link } from "react-router";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useAlbum } from "@/api/feed";
 import { onePerFile, useFamilyClassPhotos } from "@/api/classPhotos";
-import { useMeals, type Dish } from "@/api/meals";
+import { NO_MARK, noMark, useMeals, type Dish } from "@/api/meals";
 import { useMyRequests, type CareInput, type RequestSummary, type RequestType } from "@/api/requests";
 import { calendarQuery, kstDate, kstDay, kstHm, useCalendar } from "@/api/staff";
 import { AuthPhoto } from "@/components/AuthPhoto";
@@ -144,7 +144,7 @@ function MealFound({ look, child, name, onAsk, onEmpty }: Props) {
       {links}
       {shown.map((d) => (
         <Link key={d.date} className="src" to="/parent/all/meals"><b>{md(d.date)}({weekday(d.date)}) 식단표</b>
-          {d.meals.map((m) => <span key={m.meal}>{m.meal} · {m.dishes.map(dishText).join(", ")}</span>)}
+          {d.meals.map((m) => <span key={m.meal}>{m.meal} · {m.dishes.map(dishText).join(", ")}{noMark(m) && ` (${NO_MARK})`}</span>)}
           {d.missing.length > 0 && <span>{d.missing.join(", ")} · 원에 확인 중이에요</span>}
         </Link>
       ))}
