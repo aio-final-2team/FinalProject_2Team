@@ -9953,6 +9953,11 @@ components:
           anyOf:
           - $ref: '#/components/schemas/RuleView'
           - type: 'null'
+        escalation_note:
+          anyOf:
+          - $ref: '#/components/schemas/InstructionView'
+          - type: 'null'
+          description: 같은 업무에서 교직원이 원장에게 마지막으로 물은 말·작성자·시각. 보호자·AI에는 제공하지 않아요.
         director_instruction:
           anyOf:
           - $ref: '#/components/schemas/InstructionView'

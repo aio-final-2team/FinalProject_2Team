@@ -7,7 +7,7 @@
 | 작업 | T13 API 설계 문서(FastAPI·Function Calling 도구 계약)·모의 API (#170) |
 | 작성 · 검토 | 태웅 · 인혜 |
 | 계약을 쓰는 쪽 | 화면 T12·T32(성주), 알림장 그래프 T32(프롬프트 검토 영민), 요청 처리 에이전트·자료·근거 검색 T29·T20·T33(영민) |
-| 판 | v0.22.57 · 2026-12-29 (판마다 바뀐 내용은 맨 끝 변경 이력 참고. 계약을 바꾸면 예시·모의 응답·시험도 함께 고친다) |
+| 판 | v0.22.59 · 2026-12-29 (판마다 바뀐 내용은 맨 끝 변경 이력 참고. 계약을 바꾸면 예시·모의 응답·시험도 함께 고친다) |
 | 2차 검토 링크 | `develop` 브랜치의 [API 설계 문서](https://github.com/aio-final-2team/FinalProject_2Team/blob/develop/Docs/Step2/API_설계_문서.md). 기존 API 상태(2장)는 develop `24258f2` 코드로 판정했고, 새 API 136은 알림장 사진 0033의 로컬 mock·DB 시험으로, 137은 로그인 유지 로컬 mock·DB 시험으로 확인했다. develop 커밋은 기존 상태 칸의 기준이고, 시연에 쓰는 커밋은 다음 줄에 따로 적는다 |
 | 시연 코드 기준 커밋 | 레포 [README](../../README.md#2차-검토-문서)의 '시연 코드 기준 커밋' 한 줄을 본다(11/24 밤 기준 develop `641591f`, 흐름 고치기 #338까지 팀 서버에 배포). 팀 서버를 다시 배포하면 README 그 한 줄만 고친다 |
 | 함께 보는 문서 | 아래 기준 판 표의 문서들, T04 흐름·권한 명세 |
@@ -847,6 +847,7 @@ T12 화면 지도에 나온 화면들이 조회 응답에서 쓰는 칸을 여�
 | `warnings[]` | string[] | 항상(없으면 빈 목록) | 화면 경고. `stale_evidence`(옛 판 근거가 있음) · `no_evidence`(근거 없음) · `law_unchecked`(법령 확인 못 함) · `check_unavailable`(검사 못 함) · `notify_failed`(교직원 알림을 못 만듦) | `evidence[].is_current`, 자료 AI 결과(`cards.draft`), `cards.check_result` |
 | `parent_choices[] { slot_id, period, room, chosen_at, hold_expires_at }` | 목록 | 상담 후보 카드 | 학부모가 체크한 시간. `hold_expires_at` = `chosen_at` + 24시간 | `consultation_slots`(`chosen_by_parent`) |
 | `rule { id, reason_code, rule_text, status }` | 객체 | `kind = rule_proposal` | 개인 규칙 제안 내용. 켜기·거절은 20번 API | `cards.subject_id` → `memory_rules` |
+| `escalation_note { text, by, at }` | 객체 또는 null | 교직원 카드 상세 | 같은 업무에서 마지막으로 원장님께 물은 말·작성자(id, display_name)·시각. 입력은 결정 API의 선택 reason_text(최대 500자), 비웠으면 null. 앞 승인은 보존하고 보호자 응답·AI 입력·근거에는 넣지 않아요 | 같은 요청·같은 배정의 `approvals`(`decision = escalate`) |
 | `director_instruction { text, by, at }` | 객체 | 원장 지시가 있는 원장 보고·담임 카드 상세 | 원장 지시 메모 | 같은 요청에 딸린 원장 보고 카드에 남은 `approvals`(`decision = instruct`)의 `reason_text`·`decided_by`·`created_at` |
 
 **요청 상세(학부모)** (`GET /api/v1/requests/{request_id}`, 3.2 응답의 칸)
@@ -3923,4 +3924,5 @@ MVP 설정값은 서버 설정(`.env`)으로 관리한다. `.env.example`에는 
 | v0.22.53 | 2026-12-29 | [제안] 다른 자료와 다르게 적힌 곳(3.23.2): 자료를 세우지 않고 그 줄만 물어요. 3.22·3.23의 `conflicts[]`에 칸을 더하고 `comparison`·`open_conflicts`·`checking`, 3.18의 `document_tasks`, API 159·160를 더해요. 새로 올린 자료는 `conflict_pending`이 되지 않아요. DB 0075. | 태웅 |
 | v0.22.55 | 2026-12-29 | 3.19 준비물: 쓴 글은 통신문과 어긋나도 지우지 않고 확인을 함께 붙여요. 비우면 통신문 전체에서 다음 등원일 것을 찾아요. 보낸 알림장의 정정 글에 다른 아이 이름과 같은 글자가 있으면 AI가 문장을 보고 정하며, 다른 아이 이야기이거나 확인하지 못했을 때만 422예요. 3.65 활동 후보는 그날 한 활동 수만큼 나와요. 주소·응답 칸은 그대로예요. | 태웅 |
 | v0.22.56 | 2026-12-29 | #793: 알림장은 결석 여부와 관계없이 반 전체에 보내요. 모든 아이 초안을 확인한 뒤 한 번에 보내고, 준비물 챙김 표시는 유지해요 | 태웅 |
-| v0.22.57 | 2026-12-29 | 3.25에 서버 생성 제목·사유 표시, 3.65에 서버가 부여한 후보 번호를 더해요. 직접 쓴 글과 표시가 없는 옛 기억은 보존하며 같은 제목의 활동도 별개로 골라요. | 태웅 |
+| v0.22.58 | 2026-12-29 | 3.7 교직원 카드 상세에 `escalation_note {text, by, at}`를 더해요. 보고할 때 선택으로 쓴 말이 원장 카드와 받은함 글에 보이고, 보호자 응답과 AI 입력에는 넣지 않아요. 결정 API의 기존 `reason_text`·500자 한도를 써요. 새 표·마이그레이션은 없어요. | 태웅 |
+| v0.22.59 | 2026-12-29 | 3.25에 서버 생성 제목·사유 표시, 3.65에 서버가 부여한 후보 번호를 더해요. 직접 쓴 글과 표시가 없는 옛 기억은 보존하며 같은 제목의 활동도 별개로 골라요. | 태웅 |

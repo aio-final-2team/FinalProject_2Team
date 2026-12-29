@@ -39,6 +39,7 @@ type CardDetail = {
   /** 보호자가 신청 때 고른 방식. 확정하면 서버가 이 방식으로 잡는다 */
   requested_mode?: "in_person" | "video" | null;
   director_instruction: null | { text: string; by: Person; at: string };
+  escalation_note?: null | { text: string; by: Person; at: string };
   timeline: Array<{ action: string; actor_type: string; agent_name: string | null; created_at: string; detail?: { dispatch_id?: string; hold_id?: string; code?: string } }>;
 };
 
@@ -122,6 +123,7 @@ const cardFromDetail = (data: CardDetail): CardWithReason => {
     summary: data.card.summary || undefined, draft: draft || undefined, sources,
     messages: data.messages?.map((m) => ({ id: m.id, fromParent: m.sender_role === "parent", from: m.sender_role === "parent" ? "parent" : m.sender_type === "agent" ? "ai" : m.sender_type === "system" ? "system" : "teacher", body: m.body, at: m.created_at })),
     rule: data.rule ? { id: data.rule.id, reasonCode: data.rule.reason_code, text: data.rule.rule_text, status: data.rule.status } : undefined,
+    escalationNote: data.escalation_note ?? undefined,
     previousText: typeof data.card.draft.previous_text === "string" && data.card.draft.previous_text ? data.card.draft.previous_text : undefined,
     check: data.card.check_result ? { passed: !!data.card.check_result.passed, note: data.card.check_result.note, issues: (data.card.check_result.issues ?? []).map(issueText).filter(Boolean), attempt: data.card.check_result.attempt } : undefined,
     teacherNote: typeof data.card.draft.teacher_note === "string" && data.card.draft.teacher_note.trim() ? data.card.draft.teacher_note.trim() : undefined,
@@ -230,6 +232,7 @@ export function useCardAction(id: string, _role: Role) {
       if (body.action === "approve_send" && body.draft) payload.edited_content = { text: body.draft };
       if (body.action === "reject" || body.action === "reject_time") Object.assign(payload, { reason_code: body.reasonCode, reason_text: body.reason });
       if (body.action === "hold") Object.assign(payload, { reason_text: body.reason, hold_until: body.until });
+      if (body.action === "escalate" && body.reason) payload.reason_text = body.reason;
       if (body.action === "complete" && body.reason) payload.reason_text = body.reason;
       return api<ActionResponse>(`/api/v1/cards/${id}/decisions`, { method: "POST", body: JSON.stringify(payload) });
     },

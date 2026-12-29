@@ -1,0 +1,17 @@
+yc-esc-before2-1229-131345-8872.log
+[TEST] FAILED tests/integration/api/test_escalation_note.py::test_last_note_keeps_author_time_and_previous_approval
+[TEST] FAILED tests/integration/api/test_escalation_note.py::test_empty_note_keeps_the_existing_card_and_overlong_note_is_rejected
+[TEST] FAILED tests/integration/api/test_escalation_note.py::test_write_save_then_read_as_director_on_both_screens[390-thread]
+[TEST] FAILED tests/integration/api/test_escalation_note.py::test_write_save_then_read_as_director_on_both_screens[390-card]
+[TEST] FAILED tests/integration/api/test_escalation_note.py::test_write_save_then_read_as_director_on_both_screens[1280-thread]
+[TEST] FAILED tests/integration/api/test_escalation_note.py::test_write_save_then_read_as_director_on_both_screens[1280-card]
+[TEST] 6 failed, 1 warning in 27.55s
+yc-esc-after-1229-131737-2823.log
+✓ built in 1.92s
+[TEST] 6 passed, 1 warning in 12.13s
+[TEST] 1 passed, 7 warnings in 4.76s
+yc-esc-photos-1229-132317-1325.log
+[TEST] 6 passed, 1 warning in 12.19s
+
+yc-esc-photo-ready-1229-132710-7613.log
+[TEST] 4 passed, 2 deselected, 1 warning in 14.33s
