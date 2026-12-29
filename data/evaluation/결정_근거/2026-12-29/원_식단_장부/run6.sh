@@ -1,7 +1,7 @@
 #!/bin/bash
 # run6.sh <small|eye|big> <새 판> — 앱 코드가 있는 최상위에서 실행한다. 묶음을 JOBS개씩 나란히 돌리고 끝나면 바로 채점한다.
 # ROOT = 이 폴더를 붙인 곳. 결과는 $ROOT/run6_out/<단계> 에 쓴다. 이미 있는 파일은 덮어쓰지 않고 멈춘다(다시 잴 땐 OUT을 바꾼다).
-# big의 옛 판은 3차(run3_out)와 5차(run5_out/r5_old.json) 결과를 다시 쓴다.
+# big의 옛 판은 raw/allergy/old.json을 다시 쓴다.
 set -u
 export STEP=$1 NEW=$2 ROOT=${ROOT:-/probe} PY=${PY:-python}
 export OUT=${OUT:-$ROOT/run6_out}/$STEP

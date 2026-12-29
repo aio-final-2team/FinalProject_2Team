@@ -154,8 +154,7 @@ def eye(out):
 
 def big(out):
     new = observations(out, "new")
-    before = [o for p in ("main_allergy", "recheck3", "legend3") for o in json.loads((HERE / f"run3_out/{p}.json").read_text())["observations"] if o["version"] == "old"]
-    before += [o for o in json.loads((HERE / "run5_out/r5_old.json").read_text())["observations"] if o["version"] == "old"]
+    before = observations(HERE / "raw/allergy", "old")
     ids, rounds = {o["id"] for o in new}, len({o["repeat"] for o in new})
     print(f"# 6차 큰 재기 · 새 판 {len(ids)}문항 × {rounds}회 = {len(new)}번, 옛 판 {len({o['id'] for o in before})}문항 {len(before)}번\n")
     print("## 실제 식단 94주\n")
