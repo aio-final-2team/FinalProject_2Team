@@ -232,7 +232,7 @@ def memory_page(items, saved, rules, kind, page, size, sort):
         items.append(dict(id=row["id"], kind="saved_answer", title=row["question"], content=row["answer"],
                           reason_code=None, structured={"status": row["status"]}, created_at=row["approved_at"], source="saved_answer"))
     for row in rules:
-        items.append(dict(id=row["id"], kind="rule", title="상담·답변 규칙", content=row["rule_text"],
+        items.append(dict(id=row["id"], kind="rule", title="상담·답변 규칙", title_generated=True, content=row["rule_text"],
                           reason_code=row["reason_code"], structured={"status": row["status"], **row["rule_json"]},
                           created_at=row["created_at"], source="rule"))
     items = [row for row in items if kind is None or row["kind"] == kind]

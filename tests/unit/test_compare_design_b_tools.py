@@ -199,6 +199,12 @@ def test_photo_review_scope_consent_and_child_photo_input(engine):
 
 def test_dossier_collects_once_and_daily_notes_keep_child_scope(engine, monkeypatch):
     monkeypatch.setenv("NOTE_GATHER", "1")
+    with engine.begin() as conn:
+        conn.execute(text("""INSERT INTO design_b.menu_book
+            (id,org_id,document_id,day,meal,dishes,legend,evidence,status)
+            VALUES (gen_random_uuid(),:org,:doc,:day,'점심',
+                '[{"name":"밥","marks":"","numbers":[]}]','{}','{}','pending')"""),
+                     dict(org=seed.ORG, doc=seed.MENU, day=STAFF.today))
     tools = box(engine, "note", "daily_note", replace(STAFF, activities="산책했어요."))
     dossier = tools.call("note_dossier", {})
     assert dossier["counts"]["activities"] == 1 and dossier["counts"]["care"] > 0

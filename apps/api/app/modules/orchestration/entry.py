@@ -40,7 +40,7 @@ from app.modules.requests.ports import latest_parent_version
 
 log = logging.getLogger(__name__)
 INTERVAL = timedelta(minutes=5)
-SOURCES = ("request", "consult_prep", "consult_summary", "event_check")
+SOURCES = ("request", "consult_prep", "consult_summary", "event_check", "menu_read", "doc_compare")
 # LangSmith에서 한 건의 모델 호출을 묶어 보여 줄 이름이다. 상담 준비와 행사 점검은 모델을 부르지 않아 뺀다.
 TRACE_NAMES = dict(request="요청 처리", consult_summary="상담 요약")
 FEE_REPLY_REASON = "원비·환불 글이라 원장님이 직접 답해 주세요."
@@ -960,9 +960,10 @@ def _item(row):
 _RECHECK_SOURCES = ("photo", "daily_note")
 
 
-def _recheck(conn, row):
+def _recheck(conn, row, asked=None):
+    """asked는 이 배정의 준비물을 밖에서 AI에게 물은 (읽은 자료, 판단)이다. 없으면 자료를 들고 나가 묻고 다시 들어온다."""
     from app.core import scope
-    from app.modules.daily_notes import review, runner
+    from app.modules.daily_notes import review, runner, supplies
 
     org, key = row["org_id"], row["id"]
     claim = store.claim(conn, org, key, datetime.now(KST) + INTERVAL)
@@ -1015,8 +1016,12 @@ def _recheck(conn, row):
     target = build_scope(conn, org, teacher, classroom_id=row["classroom_id"])
     payload = runner._payload(conn, dict(batch, target=target))
     result = stopped(RoleResult(item), holds.empty_close(*runner.close_inputs(payload)))
-    if not result.holds and (hold := review.supplies_check(conn, target, batch["note_date"], payload["supplies"])):
-        result = RoleResult(item, holds=(hold,))
+    if not result.holds and payload["supplies"].strip():
+        material = supplies.material(conn, target, batch["note_date"], payload["supplies"])
+        if material and not asked:
+            raise supplies.Undecided(material, payload)
+        if material and (hold := supplies.settle(asked[1], asked[0], material)["hold"]):
+            result = RoleResult(item, holds=(hold,))
     store.complete(conn, org, claim, result)
 
 
@@ -1090,15 +1095,23 @@ def _expired_recheck_limit(conn, row):
 
 
 def run_dispatch(dispatch_id, *, handoff=False, expected_attempt=None, inputs=None):
+    from app.core.config import settings
+    from app.modules.daily_notes import supplies
+
+    options = dict(handoff=handoff, expected_attempt=expected_attempt, inputs=inputs)
     try:
-        return _run_dispatch_once(dispatch_id, handoff=handoff, expected_attempt=expected_attempt, inputs=inputs)
+        try:
+            return _run_dispatch_once(dispatch_id, **options)
+        except supplies.Undecided as need:
+            decided = supplies.decide(need.material, need.payload, live=settings.daily_note_writer == "graph")
+            return _run_dispatch_once(dispatch_id, **options, asked=(need.material, decided))
     except Exception as error:
         if _record_recheck_failure(dispatch_id, expected_attempt, error):
             return
         raise
 
 
-def _run_dispatch_once(dispatch_id, *, handoff=False, expected_attempt=None, inputs=None):
+def _run_dispatch_once(dispatch_id, *, handoff=False, expected_attempt=None, inputs=None, asked=None):
     from app.modules.requests import runner
 
     if expected_attempt is None and isinstance(dispatch_id, str) and ":" in dispatch_id:
@@ -1117,27 +1130,37 @@ def _run_dispatch_once(dispatch_id, *, handoff=False, expected_attempt=None, inp
             if _lock_attempt(conn, row):
                 if handoff and _expired_recheck_limit(conn, row):
                     return _finish_recheck_handoff(conn, row)
-                return _recheck(conn, row)
+                return _recheck(conn, row, asked)
             return
         if row["source_kind"] not in SOURCES:
             return
-        event = _incident(conn, row)
-        org, inputs, body = event.org_id, dict(inputs or {}), ""
-        if event.request_type:
-            req, body = _request(conn, event, lock=True)
-        if not _lock_attempt(conn, row):
-            return
-        claim = store.claim(conn, org, row["id"], datetime.now(KST) + INTERVAL)
-        if not claim:
-            return
-        if event.request_type and not req:
-            if row["seq"] is None:
-                store.register_items(conn, org, claim, ())
-            else:
-                _pass_over(conn, org, claim, _item(row))
-            return
-        if event.source_kind == "event_check" and not handoff:
-            return _run_events(conn, event, claim, row)
+        if row["source_kind"] in ("menu_read", "doc_compare"):
+            if not _lock_attempt(conn, row):
+                return
+            claim = store.claim(conn, row["org_id"], row["id"], datetime.now(KST) + INTERVAL)
+        else:
+            event = _incident(conn, row)
+            org, inputs, body = event.org_id, dict(inputs or {}), ""
+            if event.request_type:
+                req, body = _request(conn, event, lock=True)
+            if not _lock_attempt(conn, row):
+                return
+            claim = store.claim(conn, org, row["id"], datetime.now(KST) + INTERVAL)
+            if not claim:
+                return
+            if event.request_type and not req:
+                if row["seq"] is None:
+                    store.register_items(conn, org, claim, ())
+                else:
+                    _pass_over(conn, org, claim, _item(row))
+                return
+            if event.source_kind == "event_check" and not handoff:
+                return _run_events(conn, event, claim, row)
+    if row["source_kind"] in ("menu_read", "doc_compare"):
+        from app.modules.documents import compare_jobs, menu_jobs
+        if claim:
+            (menu_jobs if row["source_kind"] == "menu_read" else compare_jobs).run(row, claim, handoff=handoff)
+        return
     token = active_trace_id.set(event.trace_id)
     run = None
     try:
@@ -1327,6 +1350,7 @@ def _retry_followup(row):
 def sweep(now, mode):
     """각 배정의 재전달 시각을 같은 잠금 아래 남긴다. 전송 실패도 다음 회차에 인계한다."""
     from app.core.jobs import isolated_step, publish
+    from app.modules.documents.answer import graph_enabled
     from app.modules.notifications.notifications import missing_followups
 
     pending = []
@@ -1343,7 +1367,8 @@ def sweep(now, mode):
     for row in followups:
         isolated_step("parent_message", lambda: _retry_followup(row))
     with transaction() as conn:
-        args = dict(kinds=list(SOURCES), rechecks=list(_RECHECK_SOURCES), now=now, before=now - INTERVAL)
+        args = dict(kinds=list(SOURCES), rechecks=list(_RECHECK_SOURCES), now=now, before=now - INTERVAL,
+                    comparing=graph_enabled())
         for org in conn.scalars(text("""
             SELECT DISTINCT org_id FROM agent_dispatch WHERE source_kind=ANY(:kinds)
               AND status='open' AND lease_until<=:now ORDER BY org_id
@@ -1353,6 +1378,10 @@ def sweep(now, mode):
             SELECT * FROM agent_dispatch WHERE status='open'
               AND (source_kind=ANY(:kinds) OR (source_kind=ANY(:rechecks) AND seq IS NOT NULL AND attempt>1))
               AND lease_until IS NULL AND (created_at<=:before OR source_kind<>'request' OR attempt>1)
+              -- 자료 맞춰 보기가 찾을 엇갈림을 행사 점검이 먼저 묻지 않게, 원에 도는 것이 있으면 다음 차례에 본다
+              AND NOT (:comparing AND source_kind='event_check' AND EXISTS (
+                  SELECT FROM agent_dispatch c WHERE c.org_id=agent_dispatch.org_id
+                    AND c.source_kind='doc_compare' AND c.status='open'))
             ORDER BY id FOR UPDATE SKIP LOCKED
         """), args).mappings():
             key, org = row["id"], row["org_id"]

@@ -1,4 +1,4 @@
-"""[TEST] 빈 마감 준비물은 반·다음 등원일의 확정 안내를 그대로 보존해요."""
+"""[TEST] 준비물은 반·다음 등원일에 맞는 확정 안내만 AI에게 보내고, 정한 줄을 모든 아이에게 같게 저장해요."""
 
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
@@ -11,12 +11,13 @@ import pytest
 from fastapi import BackgroundTasks
 from sqlalchemy import text
 
+from agents import supplies as ai
 from app.api.schemas import actions
 from app.api.schemas.actions import NoteDraftIn
 from app.core import config, schedule, users
 from app.core.errors import ApiError
 from app.mock import seed
-from app.modules.daily_notes import notes, review, runner, stub_writer
+from app.modules.daily_notes import notes, runner, stub_writer, supplies
 from app.modules.documents.parsing import parse_document
 from app.modules.orchestration.scope import build_scope
 
@@ -61,6 +62,22 @@ def start(monkeypatch, day, room=seed.CLASS_STAR, design="a", supplies=""):
     return result["input_id"]
 
 
+def supplies_ai(monkeypatch, read):
+    """준비물 AI가 읽은 자료(material)를 받아 줄을 돌려주는 가짜예요."""
+    decide = supplies.decide
+    monkeypatch.setattr(ai, "read", lambda material, about: read(material))
+    monkeypatch.setattr(supplies, "decide", lambda material, payload, live: decide(material, payload, live=True))
+
+
+def notice_lines(*words):
+    """다음 등원일 것을 정한 말이 든 줄만 골라 준비물로 옮기는 답이에요."""
+    def read(material):
+        return [dict(value="\n".join(found), conflict=False, quotes=found, document_id=doc["document_id"], document_title=doc["title"])
+                for doc in material["documents"]
+                if (found := [line for line in doc["content"].splitlines() if any(word in line for word in words)])]
+    return read
+
+
 def saved(engine, key):
     with engine.connect() as conn:
         assert conn.scalar(text("SELECT draft_status FROM daily_note_inputs WHERE id=:id"), dict(id=key)) == "succeeded"
@@ -83,7 +100,7 @@ def saved(engine, key):
     ("b4/seed/docs/B4-NT-01.md", date(2026, 12, 18), seed.CLASS_STAR,
      ("12/21(월)", "빈 종이봉투 한 장", "씨앗은 원에서 준비")),
 ])
-def test_blank_supplies_preserves_confirmed_notice_for_every_child(seeded_db, monkeypatch, fixture, day, room, expected):
+def test_blank_supplies_reads_the_whole_notice_for_every_child(seeded_db, monkeypatch, fixture, day, room, expected):
     parsed = parse_document((DATA / fixture).read_text())
     with seeded_db.begin() as conn:
         if room == seed.CLASS_SUN:
@@ -91,6 +108,13 @@ def test_blank_supplies_preserves_confirmed_notice_for_every_child(seeded_db, mo
                 SELECT :org,:room,'[TEST] 아이 ' || i FROM generate_series(1,19) i"""), dict(org=seed.ORG, room=room))
         key = upload(conn, "\n\n".join(c.content for c in parsed.chunks), room,
                      title=parsed.meta.title, effective=parsed.meta.effective_from)
+    asked = []
+
+    def read(material):
+        asked.append(material)
+        return notice_lines(*expected)(material)
+
+    supplies_ai(monkeypatch, read)
     run = start(monkeypatch, day, room)
 
     def write(payload, *_args, **_kwargs):
@@ -103,32 +127,35 @@ def test_blank_supplies_preserves_confirmed_notice_for_every_child(seeded_db, mo
     monkeypatch.setattr(runner, "_write", write)
     runner.run_daily_note_drafts(run)
     rows, holds = saved(seeded_db, run)
-    assert not holds
+    assert not holds and len(asked) == 1  # 아이마다가 아니라 반에서 한 번
+    doc = next(d for d in asked[0]["documents"] if d["document_id"] == str(key))
+    assert all(c.content.strip() in doc["content"] for c in parsed.chunks), "[TEST] 통신문 일부를 골라 보냈어요"
     for row in rows:
         lines = [line for line in row["content"]["items"] if line["key"] == "supplies"]
         body = "\n".join(line["value"] for line in lines)
-        assert all(word in body for word in expected), "[TEST] 확정 안내의 가정 준비·원 제공 내용이 빠졌어요"
-        assert "근거 없는" not in body and "구름막극장" not in body and "색실공방" not in body
+        assert all(word in body for word in expected) and "근거 없는" not in body
         assert all(line["source"] == dict(type="document", document_id=str(key), document_title=parsed.meta.title)
                    for line in lines)
 
 
-@pytest.mark.parametrize("change,code", [("withdraw", "H3"), ("replace", None), ("weekday", "H1")])
-def test_save_rechecks_document_after_writer(seeded_db, monkeypatch, change, code):
+@pytest.mark.parametrize("change", ["withdraw", "replace", None])
+@pytest.mark.parametrize("written", ["", "이름 쓴 수건"])
+def test_notice_changed_while_writing_goes_to_the_teacher(seeded_db, monkeypatch, change, written):
     old = "- 12/18(금) 별빛공방\n- 이름 쓴 수건은 가정에서 보내 주세요."
     new = "- 12/18(금) 별빛공방\n- 수건은 원에서 준비하니 가정에서 보내지 마세요."
     with seeded_db.begin() as conn:
         doc = upload(conn, old)
-    run = start(monkeypatch, date(2026, 12, 17))
+    supplies_ai(monkeypatch, lambda material: [dict(value=written, conflict=False, quotes=[])] if written else
+                notice_lines("수건")(material))
+    run = start(monkeypatch, date(2026, 12, 17), supplies=written)
 
     def write(payload, *_args, **_kwargs):
-        assert "이름 쓴 수건" in payload["supplies"]
+        assert "이름 쓴 수건" in payload["supplies"]  # 정한 줄로 초안을 쓰고 검사한다
         with seeded_db.begin() as conn:
             if change == "withdraw":
                 conn.execute(text("UPDATE documents SET status='superseded' WHERE id=:id"), dict(id=doc))
-            else:
-                conn.execute(text("UPDATE document_chunks SET content=:body WHERE document_id=:id"),
-                             dict(id=doc, body=new if change == "replace" else new.replace("(금)", "(목)")))
+            elif change:
+                conn.execute(text("UPDATE document_chunks SET content=:body WHERE document_id=:id"), dict(id=doc, body=new))
         rows = stub_writer.write(payload)
         for row in rows:
             row["open_checks"] = []
@@ -137,11 +164,12 @@ def test_save_rechecks_document_after_writer(seeded_db, monkeypatch, change, cod
     monkeypatch.setattr(runner, "_write", write)
     runner.run_daily_note_drafts(run)
     rows, holds = saved(seeded_db, run)
-    assert holds == ([code] if code else [])
+    assert holds == (["H3"] if change else [])
     for row in rows:
-        body = "\n".join(line["value"] for line in row["content"]["items"] if line["key"] == "supplies")
-        assert body == (new if change == "replace" else "")
-        assert any(c["item_key"] == "supplies" for c in row["open_checks"]) == bool(code)
+        body = [line["value"] for line in row["content"]["items"] if line["key"] == "supplies"]
+        # 이미 바뀐 통신문에서 만든 줄은 빼고, 선생님이 쓴 글은 남긴다.
+        assert body == ([written] if written else [] if change else ["- 이름 쓴 수건은 가정에서 보내 주세요."])
+        assert [c["kind"] for c in row["open_checks"] if c["item_key"] == "supplies"] == (["check_failed"] if change else [])
 
 
 def test_legacy_blank_input_and_writer_lines_survive_design_switch(seeded_db, monkeypatch):
@@ -167,59 +195,38 @@ def test_legacy_blank_input_and_writer_lines_survive_design_switch(seeded_db, mo
     assert {str(r["child_id"]): r["content"] for r in rows} == {r["child_id"]: r["content"] for r in expected}
 
 
-@pytest.mark.parametrize("day,body,expected", [
-    (date(2026, 12, 9), "- 12/10(목) 과학관 견학" +
-     "\n- 물병·운동화·원가방을 챙겨 주세요. 도시락은 원에서 준비합니다.", ("물병", "운동화", "원가방", "도시락은 원에서")),
-    (date(2026, 12, 17), "## 일시\n- 일시: 2026년 12월 18일(금) 재롱잔치\n\n## 준비\n- 의상은 원에서 준비합니다. 흰 양말만 챙겨 주세요.",
-     ("의상은 원에서", "흰 양말만")),
-])
-def test_corrected_notice_keeps_separate_preparation_section(seeded_db, monkeypatch, day, body, expected):
-    with seeded_db.begin() as conn:
-        upload(conn, body)
-        upload(conn, body.replace("목", "화").replace("금", "수"), status="superseded")
-    run = start(monkeypatch, day)
-    monkeypatch.setattr(runner, "_write", lambda payload, *_args, **_kwargs: stub_writer.write(payload))
-    runner.run_daily_note_drafts(run)
-    rows, holds = saved(seeded_db, run)
-    assert not holds
-    assert all(all(word in "\n".join(line["value"] for line in row["content"]["items"] if line["key"] == "supplies")
-                   for word in expected) for row in rows)
-
-
 def target(conn):
     return build_scope(conn, seed.ORG, users.get_user(seed.TEACHER), classroom_id=seed.CLASS_STAR)
 
 
-def test_only_public_active_applicable_notices_are_used(seeded_db):
+def test_only_public_active_applicable_documents_are_sent_whole(seeded_db):
     day = date(2026, 12, 17)
+    # 행사 줄과 준비 줄이 다른 절에 있어도 문서 전체가 한 덩어리로 간다.
+    body = "## 일시\n- 12/18(금) 별빛공방\n\n## 준비\n- [TEST] 흰 양말만 챙겨 주세요."
     with seeded_db.begin() as conn:
-        upload(conn, "- 12/18(금) 별빛공방\n- [TEST] 올바른 안내")
+        upload(conn, body)
+        plan = upload(conn, "- 12/21(월) 별빛공방\n- [TEST] 일정표")
+        conn.execute(text("UPDATE documents SET doc_type='schedule' WHERE id=:id"), dict(id=plan))
         for options in (dict(room=seed.CLASS_SUN), dict(effective=day + timedelta(days=2)),
                         dict(until=day), dict(visibility="staff"), dict(status="conflict_pending"),
                         dict(status="superseded"), dict(ingest="failed")):
             upload(conn, "- 12/18(금) 다른공방\n- [TEST] 범위 밖 안내", **options)
-        lines, hold = review.supplies_lines(conn, target(conn), day, "")
-    assert hold is None and len(lines) == 1
-    assert "올바른 안내" in lines[0]["value"] and "범위 밖" not in str(lines)
+        found = [doc for doc in supplies.material(conn, target(conn), day, "")["documents"] if "[TEST]" in doc["content"]]
+    assert sorted((doc["source"], doc["content"].strip()) for doc in found) == [
+        ("notice", body.replace("\n\n", "\n")), ("schedule", "- 12/21(월) 별빛공방\n- [TEST] 일정표")]
+
+
+def test_no_supplies_words_ask_nothing(seeded_db):
+    with seeded_db.begin() as conn:
+        upload(conn, "- 12/18(금) 별빛공방\n- 수건을 보내 주세요.")
+        assert supplies.material(conn, target(conn), date(2026, 12, 17), " 없음 ") is None
 
 
 def test_next_attendance_skips_weekends_and_configured_holidays(seeded_db, monkeypatch):
     monkeypatch.setattr(schedule, "settings", replace(schedule.settings, holidays=frozenset({date(2026, 12, 21)})))
     with seeded_db.begin() as conn:
-        upload(conn, "- 12/21(월) 휴일공방\n- [TEST] 휴일 준비물")
-        upload(conn, "- 12/22(화) 별빛공방\n- [TEST] 다음 등원 준비물")
-        lines, hold = review.supplies_lines(conn, target(conn), date(2026, 12, 18), "")
-    assert hold is None and len(lines) == 1 and "다음 등원" in lines[0]["value"]
-
-
-@pytest.mark.parametrize("other_type", ["notice", "schedule"])
-def test_conflicting_event_dates_hold_instead_of_publishing(seeded_db, other_type):
-    with seeded_db.begin() as conn:
-        upload(conn, "- 12/18(금) 별빛공방\n- 가정에서 수건을 보내 주세요.")
-        other = upload(conn, "- 12/21(월) 별빛공방\n- 원에서 수건을 준비합니다.")
-        conn.execute(text("UPDATE documents SET doc_type=:kind WHERE id=:id"), dict(id=other, kind=other_type))
-        lines, hold = review.supplies_lines(conn, target(conn), date(2026, 12, 17), "")
-    assert lines == [] and hold.code == "H1"
+        found = supplies.material(conn, target(conn), date(2026, 12, 18), "")
+    assert (found["day"], found["following"]) == ("2026-12-18", "2026-12-22")
 
 
 def test_final_notice_lock_protects_until_save_transaction_ends(seeded_db):
@@ -228,8 +235,7 @@ def test_final_notice_lock_protects_until_save_transaction_ends(seeded_db):
     with seeded_db.connect() as checking, seeded_db.connect() as editing, ThreadPoolExecutor(1) as pool:
         pid = editing.scalar(text("SELECT pg_backend_pid()"))
         editing.rollback()
-        lines, hold = review.supplies_lines(checking, target(checking), date(2026, 12, 17), "", lock=True)
-        assert lines and hold is None
+        assert supplies.material(checking, target(checking), date(2026, 12, 17), "", lock=True)["documents"]
 
         def withdraw():
             with editing.begin():

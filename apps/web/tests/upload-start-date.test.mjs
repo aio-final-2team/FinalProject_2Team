@@ -17,6 +17,8 @@ test('시작일을 고르기 전에는 올리기를 막고 안내해요', async 
     '@/components/Dock': `export const PrimaryButton=({children,disabled})=><button disabled={disabled}>{children}</button>;
       export const SubButton=({children})=><button>{children}</button>;`,
     '@/components/Sheet': `export const Sheet=({children})=><section>{children}</section>;`,
+    '@/components/MenuReview': 'export const MenuReview = () => null;',
+    '@/components/DocConflicts': 'export const DocConflicts = () => null;',
     '@/components/Toast': `export const useToast=()=>()=>{};`,
     '@/domain/notes': `export const dateLabel=(d)=>d; export const todayKST=()=> '2026-12-28';`,
   });

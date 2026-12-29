@@ -19,9 +19,11 @@ from tests.integration.api.test_resources import draft, note_list
 @pytest.fixture(autouse=True, params=["mock", "db"])
 def note_backend(request, monkeypatch):
     if request.param == "db":
-        request.getfixturevalue("seeded_db")
         from app.core import users
         from app.modules.daily_notes import notes
+        from tests.integration.db.test_daily_notes_runner import booked_lunch
+        with request.getfixturevalue("seeded_db").begin() as conn:
+            booked_lunch(conn, seed.MENU, store.now().date(), "카레라이스")
         monkeypatch.setattr(backend, "users", users)
         monkeypatch.setattr(backend, "notes", notes)
     else:
@@ -543,6 +545,19 @@ def test_batch_card_shows_missing_child_and_regenerate_only_creates_unprotected_
     assert {c["status"] for c in done["note_batch"]["children"]} == {"sent"}
     assert client.post(BASE + "/daily-notes/send", headers=teacher, json=batch()).json()["sent_count"] == 0
     assert batch_card(client, teacher, done=True)["version"] == done["version"]
+
+
+def test_send_ignores_obsolete_child_selection_and_sends_whole_class(client, teacher):
+    schema = client.get("/openapi.json").json()["components"]["schemas"]["NoteBatchIn"]
+    field = "skip_" + "child_ids"
+    assert field not in schema["properties"]
+
+    draft(client, teacher, activities="[TEST] 반 전체 발송")
+    confirm_all(client, teacher, note_list(client, teacher).json()["items"])
+    sent = client.post(BASE + "/daily-notes/send", headers=teacher,
+                       json={**batch(), field: [str(seed.CHILD)]})
+    assert sent.status_code == 200 and sent.json() == {"sent_count": 20}
+    assert len(note_list(client, teacher).json()["items"]) == 20
 
 
 @pytest.mark.parametrize("status,label", [("queued", "만드는 중"), ("running", "만드는 중"),

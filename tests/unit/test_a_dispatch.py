@@ -57,7 +57,12 @@ def p():
     return ports
 
 
-@pytest.mark.parametrize("job,role", ROUTES.items())
+# 자료 읽기(menu_read)와 맞춰 보기(doc_compare)는 아이·담임이 없어 이 실행기를 거치지 않는다.
+# 배정을 선점한 자리에서 documents의 menu_jobs·compare_jobs가 바로 한다.
+WORK = {job: role for job, role in ROUTES.items() if job not in ("menu_read", "doc_compare")}
+
+
+@pytest.mark.parametrize("job,role", WORK.items())
 def test_routes(p, job, role):
     worker = Mock()
     worker.json.return_value = dict(tool="report_to_supervisor", args={"reason": "[TEST]"})
@@ -69,7 +74,7 @@ def test_budget(p):
     workers = {r: Mock() for r in set(ROUTES.values())}
     for worker in workers.values():
         worker.json.return_value = {"tool": "send"}
-    results = run(p, None, triggers=tuple(ROUTES), workers=workers)
+    results = run(p, None, triggers=tuple(WORK), workers=workers)
     assert len(results) == 11 and all(r.reports for r in results)
     assert {r: w.json.call_count for r, w in workers.items()} == {"photo": 8, "note": 24, "schedule": 24, "reply": 24}
 

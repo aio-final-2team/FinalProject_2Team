@@ -9,7 +9,7 @@ import os
 from pathlib import Path
 from threading import Thread
 from typing import Literal
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from PIL import Image, ImageOps
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator
@@ -101,6 +101,7 @@ class ActivitySuggestIn(InputModel):
 
 
 class SuggestedActivity(BaseModel):
+    candidate_id: UUID
     title: str = Field(min_length=1, max_length=50, pattern=r"\S")
     text: str = Field(min_length=1, max_length=500, pattern=r"\S")
     photo_ids: list[UUID]
@@ -207,20 +208,17 @@ def bounded_openai(payload, photos):
 
 
 def mock_suggest(payload):
+    """대역은 사진을 읽지 못해요. 적은 글마다 하나, 글이 없으면 고른 사진 전체를 한 후보로 내요."""
     ids = payload["photo_ids"]
-    evidence = []
-    if payload["teacher_text"]:
-        evidence.append(("선생님이 남긴 활동", payload["teacher_text"], "teacher_text"))
-    evidence.extend(("관찰 기록 속 활동", value, "daily_record") for value in payload["daily_records"])
+    rows = [("선생님이 남긴 활동", payload["teacher_text"], "teacher_text")] if payload["teacher_text"] else []
+    rows += [("관찰 기록 속 활동", value, "daily_record") for value in payload["daily_records"]]
+    rows = rows[:6] or [("오늘의 활동 장면", "오늘 반에서 함께 활동했어요.", "photo")]
     activities = []
-    count = max(3, min(6, len(ids)))
-    for index in range(count):
-        group = ids[index::count] or [ids[index % len(ids)]]
-        title, text, source = evidence[index] if index < len(evidence) else (
-            ("오늘의 활동 장면", "함께한 활동 기록", "활동 돌아보기")[index % 3],
-            "오늘 반에서 함께 활동했어요.", "photo")
+    for index, (title, text, source) in enumerate(rows):
+        group = ids[index::len(rows)]
         activities.append({"title": title, "text": text[:500], "photo_ids": group,
-                           "cover_photo_id": group[0], "sources": [source], "confirmed": source != "photo"})
+                           "cover_photo_id": group[0] if group else None, "sources": [source],
+                           "confirmed": source != "photo"})
     return {"activities": activities}
 
 
@@ -233,7 +231,7 @@ def normalize_suggestions(answer, payload):
                 raise ValueError("사진 ID 목록이 아니에요.")
             raw = {**raw, "photo_ids": [p for p in raw["photo_ids"] if str(p) in allowed],
                    "cover_photo_id": raw["cover_photo_id"] if str(raw["cover_photo_id"]) in allowed else None}
-            item = SuggestedActivity.model_validate(raw)
+            item = SuggestedActivity.model_validate({**raw, "candidate_id": uuid4()})
         except (ValueError, KeyError, TypeError):
             continue
         item.photo_ids = list(dict.fromkeys(item.photo_ids))

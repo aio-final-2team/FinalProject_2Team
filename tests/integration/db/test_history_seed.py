@@ -154,7 +154,9 @@ def test_notes_are_sent_on_past_school_days_and_today_stays_empty(lived):
         assert len(lines) == 40 == len(set(lines))  # 아이마다 다른 글
         meal = [line for note in notes if note["note_date"] == day for line in note["content"]["items"]
                 if line["key"] == "meal"]
-        assert len(meal) == 40 and all("점심" in line["value"] for line in meal)
+        assert len(meal) == 40
+        # 반마다 점심이 다르게 적힌 날(11/26)은 선생님이 확인할 때까지 간식만 실어요.
+        assert all(("점심: " in line["value"]) == (day != date(2026, 11, 26)) and "간식: " in line["value"] for line in meal)
     # 햇님반도 대표 사진이 붙은 보낸 알림장이 있고, 그 사진은 같은 반·같은 날 사진이에요.
     covered = [note for note in notes if note["classroom_id"] == seed.CLASS_SUN and note["activity_items"]]
     assert covered

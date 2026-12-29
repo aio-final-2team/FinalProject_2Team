@@ -4,7 +4,7 @@
 | --- | --- |
 | 작업 | T09 데이터베이스 스키마 설계서 (#166) |
 | 작성 · 검토 | 태웅 · 영민 |
-| 판 | v0.60 · 2026-12-29 (판마다 바뀐 내용은 맨 끝 변경 이력에 있다) |
+| 판 | v0.62 · 2026-12-29 (판마다 바뀐 내용은 맨 끝 변경 이력에 있다) |
 | 2차 검토 링크 | `develop` 브랜치의 [DB 스키마 설계서](https://github.com/aio-final-2team/FinalProject_2Team/blob/develop/Docs/Step2/DB_스키마_설계서.md) |
 | 시연 코드 기준 커밋 | 레포 [README](../../README.md#2차-검토-문서)의 '시연 코드 기준 커밋' 한 줄을 본다(11/24 밤 기준 develop `641591f`, 흐름 고치기 #338까지 팀 서버에 배포). 팀 서버를 다시 배포하면 README 그 한 줄만 고친다 |
 | 대상 DB | PostgreSQL 16 + pgvector 0.8 (`compose.yaml`의 `pgvector/pgvector:pg16`). Supabase를 쓰지 않는 이유는 5.1에 있다 |
@@ -473,6 +473,7 @@ erDiagram
 | 99 | `daily_notes` | 0..1 : N | `agent_reviews` | `agent_reviews.(daily_note_id, org_id)` → `daily_notes.(id, org_id)` · 부모를 지우면 이 칸만 비움 |
 | 100 | `agent_dispatch` | 1 : N | `agent_reviews` | `agent_reviews.(dispatch_id, org_id, incident_id, input_version, seq, classroom_id, role)` → `agent_dispatch.(id, org_id, incident_id, input_version, seq, classroom_id, role)` |
 | 101 | `agent_dispatch` | 1 : N | `event_checks` | `event_checks.(dispatch_id, org_id, classroom_id)` → `agent_dispatch.(id, org_id, classroom_id)` |
+| 101-1 | `agent_dispatch` | 1 : N | `event_checks` | `event_checks.(dispatch_id, org_id)` → `agent_dispatch.(id, org_id)` · 반이 빈 줄도 같은 원의 배정만 가리키게 한다(0075) |
 | 102 | `users` | 0..1 : N | `event_checks` | `event_checks.(resolved_by, org_id)` → `users.(id, org_id)` · 부모를 지우면 이 칸만 비움 |
 | 103 | `daily_notes` | 1 : N | `daily_note_revisions` | `daily_note_revisions.(note_id, org_id)` → `daily_notes.(id, org_id)` · 부모를 지우면 같이 지움 |
 | 104 | `agent_reviews` | 1 : 0..1 | `daily_note_revisions` | `daily_note_revisions.review_id` → `agent_reviews.id` · 부모를 지우면 같이 지움 |
@@ -831,7 +832,7 @@ FK를 걸 수 없는 참조도 있다. `cards.subject_id`와 `notifications.subj
 
 - `visibility`: `staff`(교직원만) · `parents`(학부모) · `all`. 검색할 때 묻는 사람의 역할에 따라 거른다(3.3).
 
-- `status = 'conflict_pending'`: 다른 자료와 날짜·숫자가 달라 확인을 기다리는 자료다. 이 상태인 동안에는 답변 근거로 쓰지 않는다(FR-13).
+- `status = 'conflict_pending'`: 0075 전에 다른 자료와 날짜·숫자가 달라 세워 둔 자료다. 이 상태인 동안에는 답변 근거로 쓰지 않는다(FR-13). 0075부터는 자료를 세우지 않고 다르게 적힌 줄만 `event_checks`에 남긴다. 남아 있는 자료는 옛 자료 명령(`app.maintenance.doc_compare`)이 풀어 준다.
 - `api_called_at`: 공공 API를 실제로 불러 온 시각이다. 목록만 확인한 API는 이 칸을 비워 두어, "연동 완료"로 보이지 않게 한다(FR-13, FR-27).
 - `content_sha256`: 같은 파일을 두 번 올리면 거부한다.
 - `document_chunk_audiences`(0063): 한 조각 안에 반마다 다른 말이 섞인 안내(낮잠은 만 3세만 / 이불은 금요일에)에서 **문장마다** 대상을 적는 표다. 줄 하나 = 조각 원문을 서버가 나눈 문장 하나(표는 한 줄, `line_text`, 1~500자, 조각당 같은 문장 한 줄 UNIQUE) + AI 제안(`proposed`·`proposed_reason`·`proposed_at`) + 사람이 확인한 값(`confirmed`·`confirmed_by`·`confirmed_at`, 셋이 함께 있거나 함께 비어야 하고 제안과 확인 중 하나는 있어야 한다). 대상 값은 JSON 객체 하나: `{"kind":"all"}` 원 전체 · `{"kind":"classrooms","classroom_ids":[...]}` 반 목록 · `{"kind":"age","ages":[3]}` 만 나이. **답에는 `confirmed`만 쓰고 제안은 쓰지 않는다.** 줄이 없는 문장은 '정해지지 않음'으로 지금과 같이 쓴다. 조각이 지워지면(자료 삭제·다시 적재) 줄도 같이 지워져서 새 판은 처음부터 다시 확인한다. 확인한 사람·시각은 이 표에 남기고 `events` 종류는 늘리지 않는다.
@@ -2250,7 +2251,7 @@ events.action CHECK에 `note_activities_suggested`를 더해요. 성공 이력 d
 | `agent_dispatch` · 감독 | 원·사건·입력 판·순번·업무별 한 건. 순번·업무·담당이 모두 NULL이면 분류 행이다. 원본 ID는 UUID와 정수를 문자열로 저장한다. 반·아이·교사·후속 요청은 같은 원만 참조한다. 근거는 원문에서 시작 위치와 끝 위치(미포함)로 남긴다. |
 | `agent_holds` · 감독 | 배정별 H1~H8 중 같은 사유는 해제 전 한 건만 허용한다. 사유와 근거는 가린 값만 쓴다. 해제자와 해제 시각은 함께 기록한다. 카드의 기한 보류와 별개다. |
 | `agent_reviews` · 감독 카드 | 배정의 사건·입력 판·순번·반·담당을 복합 FK로 대조한다. 원·사건·입력 판·순번·반·아이·종류·서버 지정 용도는 아이가 NULL이어도 한 건이다. 편집판은 별도다. 담당자·공개 카드·알림장·상담 기록은 선택 참조다. 민감 원문·녹취는 복사하지 않는다. |
-| `event_checks` · 스케줄 | 배정과 같은 원·반에서 행사 키, 날짜 사실과 충돌 목록, 자료판을 남긴다. 충돌 목록이 비지 않고 해제 시각이 없는 정정은 사건이 달라도 원·반·행사별 한 건이다. 해결한 사람은 `resolved_by`에 남긴다(0046). |
+| `event_checks` · 스케줄 | 배정과 같은 원·반에서 행사 키, 날짜 사실과 충돌 목록, 자료판을 남긴다. 충돌 목록이 비지 않고 해제 시각이 없는 정정은 사건이 달라도 원·반·행사별 한 건이다. 해결한 사람은 `resolved_by`에 남긴다(0046). 반이 비어 있으면 자료끼리 다르게 적힌 곳이다([0075](#자료끼리-다르게-적힌-곳-0075)). |
 
 배정은 `open`에서 시도 수와 선점 만료로 실행을 구분하며 결과는 `done`·`held`·`failed`·`escalated`로 남긴다. 검토 상태는 8.2의 카드 상태와 같다. 상담 기록의 원 확인을 위해 `consultation_notes(id, org_id)`에 유일키를 더하고, 카드·알림장이 삭제되거나 상담 기록이 만료되면 검토 행에서 해당 참조 ID만 비운다. 0036으로 내리면 행사 점검·검토와 이 유일키가, 0034로 내리면 보류·배정도 사라진다.
 
@@ -2289,6 +2290,70 @@ events.action CHECK에 `note_activities_suggested`를 더해요. 성공 이력 d
 
 - 같은 자료·날짜·이름은 한 줄이에요(UNIQUE). 다시 확인하면 끝날·쉬는 날만 고쳐요.
 - 원 삭제·QA 초기화(`DELETE_ORDER`의 `document_classrooms` 앞)에서 함께 지워요.
+
+## 식단 장부 (0074)
+
+교직원이 올린 자료에서 읽은 식단을 날짜·끼니마다 한 줄로 두고, 보호자 식단·선생님 식단표·알림장 식사·알레르기 확인이 이 표만 읽어요. 자료가 바뀌거나 내려가면 볼 수 있는 범위도 `documents`·`document_classrooms`를 따라 같이 바뀌어요. 표 추가와 `agent_dispatch.classroom_id`의 NOT NULL 풀기라 무중단으로 올릴 수 있어요.
+
+| 열 | 타입 | 제약 | 뜻 |
+| --- | --- | --- | --- |
+| `id` | uuid | PK | 한 끼. 확인 화면이 이 값으로 바뀐 판을 알아채요 |
+| `org_id`, `document_id` | uuid | NOT NULL, FK `(documents.id, org_id)` ON DELETE CASCADE | 식단이 나온 자료 |
+| `day`, `meal` | date, text | `day`가 NULL이면 `meal`은 '' | 제공일과 끼니. 날짜 없는 줄은 번호 풀이만 있거나 자료 전체를 못 읽었다는 표시예요 |
+| `dishes` | jsonb | 배열 | 음식마다 이름 `name`, 원문 표시 `marks`, 번호 `numbers` |
+| `legend` | jsonb | 객체 | 이 자료의 번호 풀이. 확인이 필요한 번호는 값이 null |
+| `evidence` | jsonb | NOT NULL | 원문 조각·줄 번호와 인용, 못 읽은 까닭 |
+| `status` | text | 값: pending·confirmed·unread·conflict·empty·replaced | 검사 통과(확인 전)·확인함·못 읽음·엇갈림·식단 없음·다른 자료로 바꿈 |
+| `confirmed_by`, `confirmed_at` | uuid, timestamptz | 둘 다 있거나 둘 다 NULL, FK `(users.id, org_id)` | 확인한 교직원과 시각. confirmed면 있어야 해요 |
+
+- 같은 자료·날짜·끼니는 한 줄이에요(UNIQUE, NULL도 같은 값으로 봄).
+- 자료 읽기 배정(`agent_dispatch`의 `menu_read`)은 자료 한 판에 하나이고 반이 없어요. 다른 배정은 지금처럼 반이 꼭 있어야 해요(`dispatch_room_or_document`).
+- 원 삭제·QA 초기화(`DELETE_ORDER`의 `org_events` 앞)에서 함께 지우고, QA 초기화는 시연 원의 장부를 복사해요.
+- 0074 downgrade는 아래 세 표까지 네 표와 자료 읽기 배정을 지워요.
+
+**알레르기 품목 잇기 `menu_item_links`** — 보호자가 적은 품목이나 자료가 다르게 적은 풀이 이름을 19가지 식품에 이어 둔 것이에요. 이름의 뜻은 어느 원에서나 같아서 이름 하나에 한 번만 AI에 묻고 모든 원이 같이 써요. 어느 원, 어느 아이의 품목인지는 담지 않아요.
+
+| 열 | 타입 | 제약 | 뜻 |
+| --- | --- | --- | --- |
+| `item` | text | PK | 품목이나 풀이에 적힌 이름 글자 |
+| `names` | jsonb | 배열 | 19가지 가운데 이 이름이 가리키는 것 |
+| `beyond` | boolean | NOT NULL | 19가지 밖의 식품도 가리키는지. true면 번호만으로 알 수 없어요 |
+
+**음식 이름 읽기 `menu_name_reads`** — 이름으로 보면 그 품목이 들어 있을 만한데 번호가 안 적힌 음식인지 AI가 읽어 둔 답이에요. 품목·음식 이름·표시가 모두 같으면 다시 읽지 않아요. 어느 원, 어느 아이의 품목인지는 담지 않아요.
+
+| 열 | 타입 | 제약 | 뜻 |
+| --- | --- | --- | --- |
+| `item` | text | PK 1 | 품목 글자 |
+| `dish` | text | PK 2 | 음식 이름 |
+| `marks` | text | PK 3 | 그 음식에 적힌 번호의 풀이 이름. 번호가 바뀌면 새로 읽어요 |
+| `doubt` | boolean | NOT NULL | true면 올린 사람에게 물어요. 줄이 없으면 아직 못 읽은 것이라 그때도 물어요 |
+
+**알레르기 물음의 답 `menu_answers`** — 식단을 올린 사람에게 보인 추천과 그 답이에요. 물음 자체는 저장하지 않고 볼 때마다 셈해요.
+
+| 열 | 타입 | 제약 | 뜻 |
+| --- | --- | --- | --- |
+| `org_id`, `document_id`, `item` | uuid, uuid, text | PK, FK `(documents.id, org_id)` ON DELETE CASCADE | 자료와 품목 |
+| `suggested` | jsonb | 배열 | 추천한 음식 이름. 답으로 쓰지 않아요 |
+| `foods` | jsonb | 객체 | `날짜 끼니 음식`마다 yes·no·unknown |
+| `answered_by`, `answered_at` | uuid, timestamptz | 둘 다 있거나 둘 다 NULL, FK `(users.id, org_id)` | 답한 교직원과 시각 |
+
+## 자료끼리 다르게 적힌 곳 (0075)
+
+새 자료를 올리면 스케줄 담당이 쓰고 있는 다른 자료와 맞춰 보고, 서로 다른 말을 하는 곳을 `event_checks`에 한 줄로 남겨요. 예를 들어 통신문은 재롱잔치를 12월 18일이라고, 새 안내는 12월 17일이라고 적은 경우예요. 자료는 세우지 않아요. 새 표를 만들지 않은 까닭은 이 표가 이미 '엇갈린 사실과 푼 때'를 담고 있고, 반별 행사 점검을 나중에 걷으면 비슷한 표가 둘 남기 때문이에요.
+
+| 열 | 반별 행사 점검(지금까지) | 자료끼리 다르게 적힌 곳 |
+| --- | --- | --- |
+| `classroom_id` | 점검한 반 | NULL. 받는 반은 두 자료를 따라요 |
+| `event_key` | 행사 이름 | 두 쪽 원문 자리와 값으로 만든 고정 번호. 아직 안 고른 줄은 원마다 하나예요 |
+| `facts` | 날짜와 요일 | 원문 줄마다 쪽 `side`(new는 나중에 올린 자료, old는 먼저 올린 자료), `document_id`, 조각 `chunk`, 줄 `line`, 위치 `location`, 원문 `quote`, 값 `value`, 견줄 값 `key`. 아이 이름과 연락처는 가린 글이에요 |
+| `conflicts` | 충돌 종류 | 무엇이 다른지 `what`, 쉬는 날 이야기인지 `closed` |
+| `choice` | 비어 있어야 해요 | 맞다고 고른 쪽 new·old·both. `resolved_at`과 같이 채워요 |
+
+- 한쪽 자료가 새 판으로 바뀌거나 내려가면 읽을 때 빠져요. 따로 치우지 않아요.
+- 같은 줄의 같은 값이 겹치면 한 줄에 원문만 보태요. 고른 뒤 진 값을 새로 적은 자료가 올라오면 새 줄이 생겨요.
+- 새 줄이 생기면 두 자료를 근거로 저장해 둔 답(`saved_answers`)은 `invalidated`(까닭 `document_question`)로 바뀌어요.
+- 맞춰 보기 배정(`agent_dispatch`의 `doc_compare`)은 `menu_read`처럼 자료 한 판에 하나이고 반이 없어요.
+- 0075 downgrade는 아직 안 고른 줄의 새 자료를 `conflict_pending`으로 세우고, 반이 빈 줄과 맞춰 보기 배정을 지운 뒤 칸을 되돌려요. 옛 코드는 반이 빈 줄을 몰라서 코드보다 먼저 내려요.
 
 ## 휴대폰 알림 기기 (0065)
 
@@ -2371,6 +2436,8 @@ events.action CHECK에 `note_activities_suggested`를 더해요. 성공 이력 d
 | v0.58 | 2026-12-28 | [제안] 0071에서 알림 종류 `care_undone`(투약·귀가 완료 되돌림 → 요청한 보호자)을 더해요. 표·열 수는 그대로예요. head가 0071이 돼요 | 태웅 |
 | v0.59 | 2026-12-28 | [제안] 0072에서 자료 공통 제목 `documents.display_title`(1열)을 더해요. 파일 이름 `title`은 글을 뽑을 때 확장자를 읽어서 그대로 두고, 이미 올린 자료는 비워 둬요(표 71·FK 162·컬럼 700). head가 0072가 돼요 | 태웅 |
 | v0.60 | 2026-12-29 | 0073에서 반 글 요약 `class_missed_reads.summary`의 CHECK를 "세 줄"에서 "한 줄 이상"으로 풀어요. 내리면 세 줄이 아닌 요약만 비우고 읽음 시각은 남겨요(표·FK·컬럼 수 그대로). head가 0073이 돼요 | 태웅 |
+| v0.61 | 2026-12-29 | [제안] 0074에서 식단 장부 `menu_book`(11열·FK 2)과 알레르기 품목 잇기 `menu_item_links`(3열), 음식 이름 읽기 `menu_name_reads`(4열), 물음의 답 `menu_answers`(7열·FK 2)를 더해요. 보호자 식단·선생님 식단표·알림장 식사·알레르기 확인이 이 표만 읽어요. 자료 읽기 배정 `menu_read`는 반이 없어 `agent_dispatch.classroom_id`가 NULL을 받아요(표 75·FK 166·컬럼 725). head가 0074이 돼요 | 태웅 |
+| v0.62 | 2026-12-29 | [제안] 0075에서 `event_checks`에 자료끼리 다르게 적힌 곳을 담아요. `classroom_id`가 NULL을 받고 고른 쪽 `choice`(1열)와 배정 FK 1개를 더해요. 맞춰 보기 배정 `doc_compare`도 반이 없어요(표 75·FK 167·컬럼 726). head가 0075가 돼요 | 태웅 |
 
 ## 부록. 가이드 제출 전 체크리스트
 

@@ -3,7 +3,7 @@
 import json
 from collections import defaultdict
 
-from agents.guardrails.injection import suspicious_chunk
+from app.modules.documents.menu_book import note_menu
 from app.core.care import care_view
 from app.core.note_activities import activity_evidence
 
@@ -33,19 +33,9 @@ def _care(box):
 
 
 def _menu(box):
-    rows = box._rows(r"""
-        SELECT d.id AS document_id,d.title,string_agg(c.content,E'\n' ORDER BY c.chunk_index) AS text
-        FROM design_b.documents d JOIN design_b.document_chunks c ON (c.document_id,c.org_id)=(d.id,d.org_id)
-        WHERE d.org_id=:org AND d.doc_type='menu' AND d.status='active' AND d.ingest_status='succeeded'
-          AND d.visibility IN ('parents','all') AND (d.effective_from IS NULL OR d.effective_from<=:today)
-          AND (d.effective_to IS NULL OR d.effective_to>=:today)
-          AND (NOT EXISTS (SELECT 1 FROM design_b.document_classrooms dc WHERE dc.document_id=d.id AND dc.org_id=:org)
-               OR EXISTS (SELECT 1 FROM design_b.document_classrooms dc
-                          WHERE dc.document_id=d.id AND dc.org_id=:org AND dc.classroom_id=:class))
-        GROUP BY d.id ORDER BY bool_or(c.content ~ ('\|\s*' || :mmdd || '([^0-9]|$)')) DESC,
-                 d.effective_from DESC NULLS LAST,d.created_at DESC,d.id LIMIT 1
-    """, mmdd=str(box.s.today)[5:])
-    return rows[0] if rows and not suspicious_chunk(rows[0]["text"]) else None
+    with box.engine.begin() as conn:
+        conn.exec_driver_sql("SET LOCAL search_path TO design_b, public")
+        return note_menu(conn, box.s.org_id, box.s.classroom_id, box.s.today)
 
 
 def day_dossier(box):

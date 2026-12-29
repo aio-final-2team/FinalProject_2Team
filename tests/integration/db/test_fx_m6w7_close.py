@@ -11,7 +11,8 @@ from sqlalchemy import text
 
 from app.api.schemas.actions import NoteBatchIn, NoteCorrectIn, NoteDraftIn
 from app.api.schemas.agent_reviews import ReviewDecision
-from app.core import users
+from agents.llm import ModelError
+from app.core import db, users
 from app.core.errors import ApiError
 from app.core.schedule import KST
 from app.mock import seed
@@ -191,65 +192,93 @@ def test_repeated_revision_appends_after_prior_correction(sent, seeded_db):
     assert day == f"{original}\n[TEST] 첫 추가 활동\n[TEST] 두 번째 추가 활동"
 
 
-def test_class_revision_rejects_child_name_before_creating_any_candidate(sent, seeded_db):
+class NameAI:
+    """다른 아이 이름과 글자가 겹친 문장만 받아 예/아니요로 답하는 가짜예요. 부를 때 DB 연결을 쥐고 있으면 안 돼요."""
+
+    def __init__(self, answer, during=lambda: None):
+        self.answer, self.during, self.sent = answer, during, []
+
+    def json(self, system, user):
+        assert db.get_engine().pool.checkedout() == 0
+        self.sent.append(json.loads(user))
+        self.during()
+        if isinstance(self.answer, Exception):
+            raise self.answer
+        return {"answers": [{"no": row["no"], "answer": self.answer} for row in self.sent[-1]["sentences"]]}
+
+
+def names_ai(monkeypatch, *args):
+    model = NameAI(*args)
+    monkeypatch.setattr("agents.ask.OpenAIModel", lambda *_, **__: model)
+    return model
+
+
+@pytest.fixture
+def names(sent, seeded_db):
+    with seeded_db.connect() as conn:
+        return conn.scalars(text("SELECT display_name FROM children WHERE classroom_id=:room "
+                                 "AND withdrawn_at IS NULL ORDER BY id"), dict(room=ROOM)).all()
+
+
+def unsaved(engine, key):
+    with engine.connect() as conn:
+        return not conn.scalar(text("SELECT count(*) FROM daily_note_revisions WHERE org_id=:org AND note_id IN "
+                                    "(SELECT id FROM daily_notes WHERE input_id=:key)"), dict(org=seed.ORG, key=key)) \
+            and not conn.scalar(text("SELECT count(*) FROM agent_dispatch WHERE source_kind='daily_note_revision' "
+                                     "AND source_id=:key"), dict(key=str(key)))
+
+
+@pytest.mark.parametrize("child", [None, seed.CHILD])
+def test_revision_asks_only_the_sentence_that_looks_like_a_name(sent, seeded_db, names, monkeypatch, child):
+    key, _ = sent
+    user, other = users.get_user(seed.TEACHER), names[1]
+    model = names_ai(monkeypatch, False)
+    assert signal(user, f"[TEST] 블록 놀이를 했어요. {other}이 붉게 물든 하늘을 봤어요.", child=child) == key
+    data, = model.sent
+    assert len(data["sentences"]) == 1 and other not in str(data) and "[가림1]" in data["sentences"][0]["text"]
+    assert not unsaved(seeded_db, key)
+
+
+@pytest.mark.parametrize("answer, message", [
+    (True, "다른 아이 이야기가 들어 있어요. 그 부분을 빼고 다시 적어 주세요."),
+    (None, "다른 아이 이름일 수 있는 말이 있어요. 그 말을 바꿔 적어 주세요."),
+    (ModelError("[TEST]"), "다른 아이 이름인지 확인하지 못했어요. 잠시 뒤 다시 눌러 주세요.")])
+def test_revision_with_another_child_or_no_answer_saves_nothing(sent, seeded_db, names, monkeypatch, answer, message):
+    key, _ = sent
+    user, other = users.get_user(seed.TEACHER), names[1]
+    names_ai(monkeypatch, answer)
+    with pytest.raises(ApiError) as exc:
+        signal(user, f"[TEST] {other}가 블록 놀이를 했어요.", child=None)
+    assert exc.value.status == 422 and exc.value.code == "VALIDATION_FAILED" and message == exc.value.message and other not in exc.value.message
+    assert unsaved(seeded_db, key)
+
+
+def test_revision_without_name_letters_asks_nothing(sent, names, monkeypatch):
     key, _ = sent
     user = users.get_user(seed.TEACHER)
-    with seeded_db.connect() as conn:
-        name = conn.scalar(text("SELECT display_name FROM children WHERE id=:id"), dict(id=seed.CHILD))
+    model = names_ai(monkeypatch, True)
+    assert signal(user, f"[TEST] {names[0]}가 블록 놀이를 했어요.", child=seed.CHILD) == key  # 이 아이 이름은 다른 아이가 아니다
+    assert model.sent == []
+
+
+@pytest.mark.parametrize("changed", ["note", "roster"])
+def test_revision_is_refused_when_note_or_roster_changed_while_asking(sent, seeded_db, names, monkeypatch, changed):
+    key, note = sent
+    user, other = users.get_user(seed.TEACHER), names[1]
+
+    def change():
+        with seeded_db.begin() as conn:
+            if changed == "note":
+                conn.execute(text("UPDATE daily_notes SET version=version+1 WHERE id=:id"), dict(id=note))
+            else:
+                conn.execute(text("INSERT INTO children(org_id,classroom_id,display_name) VALUES (:org,:room,'[TEST] 새 아이')"),
+                             dict(org=seed.ORG, room=ROOM))
+
+    names_ai(monkeypatch, False, change)
     with pytest.raises(ApiError) as exc:
-        signal(user, f"[TEST] {name}가 블록 놀이를 했어요.", child=None)
-    assert exc.value.status == 422
-    assert exc.value.message == f"다른 아이 이름과 같은 말이 있어요: '{name}'. 다른 말로 바꿔 적어 주세요."
-    with seeded_db.connect() as conn:
-        assert not conn.scalar(text("SELECT count(*) FROM daily_note_revisions WHERE org_id=:org AND note_id IN "
-                                    "(SELECT id FROM daily_notes WHERE input_id=:key)"), dict(org=seed.ORG, key=key))
-        assert not conn.scalar(text("SELECT count(*) FROM agent_dispatch WHERE source_kind='daily_note_revision' "
-                                    "AND source_id=:key"), dict(key=str(key)))
-    assert signal(user, "[TEST] 블록 놀이를 했어요.", child=None) == key
-
-
-def test_single_child_revision_allows_own_name_and_rejects_another(sent, seeded_db):
-    key, _ = sent
-    user = users.get_user(seed.TEACHER)
-    with seeded_db.connect() as conn:
-        names = conn.scalars(text("SELECT display_name FROM children WHERE classroom_id=:room "
-                                  "AND withdrawn_at IS NULL ORDER BY id"), dict(room=ROOM)).all()
-    own, other = names[:2]
-    assert signal(user, f"[TEST] {own}가 블록 놀이를 했어요.", child=seed.CHILD) == key
-    before = len(reviews_for(user, key))
-    with pytest.raises(ApiError) as exc:
-        signal(user, f"[TEST] {other}가 블록 놀이를 했어요.", child=seed.CHILD)
-    assert exc.value.status == 422
-    assert len(reviews_for(user, key)) == before
-
-
-def test_class_revision_distinguishes_names_from_compound_words(sent, seeded_db):
-    key, _ = sent
-    user = users.get_user(seed.TEACHER)
-    with seeded_db.connect() as conn:
-        name = conn.scalar(text("SELECT display_name FROM children WHERE id=:id"), dict(id=seed.CHILD))
-    assert signal(user, f"[TEST] {name}빛이 예뻤어요.", child=None) == key
-    before = len(reviews_for(user, key))
-    with pytest.raises(ApiError) as exc:
-        signal(user, f"[TEST] {name}이가 블록 놀이를 했어요.", child=None)
-    assert exc.value.status == 422
-    assert len(reviews_for(user, key)) == before
-
-
-def test_class_revision_reports_names_in_text_order_once(sent, seeded_db):
-    key, _ = sent
-    user = users.get_user(seed.TEACHER)
-    with seeded_db.connect() as conn:
-        names = conn.scalars(text("SELECT display_name FROM children WHERE classroom_id=:room "
-                                  "AND withdrawn_at IS NULL ORDER BY id"), dict(room=ROOM)).all()
-    first, second, unused = names[:3]
-    with pytest.raises(ApiError) as exc:
-        signal(user, f"[TEST] {second}와 {first}가 {second} 노래를 불렀어요.", child=None)
-    assert exc.value.status == 422
-    assert exc.value.message == (f"다른 아이 이름과 같은 말이 있어요: '{second}', '{first}'. "
-                                 "다른 말로 바꿔 적어 주세요.")
-    assert unused not in exc.value.message
-    assert signal(user, "[TEST] 아이들이 블록 놀이를 했어요.", child=None) == key
+        signal(user, f"[TEST] {other}이 붉게 물들었어요.", child=seed.CHILD)
+    assert exc.value.status == 422 and "바뀌었어요" in exc.value.message
+    assert unsaved(seeded_db, key)
 
 
 @pytest.mark.parametrize(("kind", "activity", "memo", "detail", "line", "request_id"), [

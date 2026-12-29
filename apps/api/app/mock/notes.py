@@ -223,7 +223,7 @@ def draft(user, body, background_tasks=None):
 
 
 def _generate(entry, children, *, regenerated_by=None):
-    from agents.graphs.daily_note import care_lines, closed_day_guard, code_checks
+    from agents.graphs.daily_note import care_lines, closed_day_unread, code_checks
     from app.mock.memories import load_tones
     from app.modules.daily_notes.stub_writer import common_content, other_child_checks
 
@@ -239,45 +239,13 @@ def _generate(entry, children, *, regenerated_by=None):
                "activity_items": note_activities.activity_evidence(entry.activity_items),
                "memories": load_tones(entry.org_id, entry.author_id),
                "roster_names": [c.display_name for c in children], "children": [],
-               "menu": {"document_id": menu.id, "title": menu.title, "text": meal}}
-    from app.modules.daily_notes.review import teacher_supplies_check, next_attendance, notice_supplies
-    from app.modules.documents import ports as documents
-
-    def lookup(query, day=entry.note_date):
-        state = store.state()
-        rows = [dict(id=c.id, chunk_id=c.id, document_id=c.document_id, source=doc.doc_type, content=c.content,
-                     document_title=doc.title, location=c.location, effective_from=doc.effective_from, vector_score=None)
-                for c in state.chunks.values() if (doc := state.documents[c.document_id])
-                and doc.org_id == entry.org_id and doc.doc_type in ("notice", "schedule")
-                and doc.status == "active" and doc.ingest_status == "succeeded"
-                and doc.visibility in ("parents", "all") and (doc.effective_from is None or doc.effective_from <= day)
-                and (doc.effective_to is None or day <= doc.effective_to)
-                and (not (rooms := state.document_classrooms.get(doc.id)) or entry.classroom_id in rooms)
-                ]
-        if not query:
-            return rows
-        ranked = documents.rank_chunks(rows, query, day, len(rows))
-        selected = {r["chunk_id"] for r in ranked if r["score"] == ranked[0]["score"]}
-        return [row for row in rows if row["id"] in selected]
-
-    prepared = []
-    hold = teacher_supplies_check(entry.note_date, entry.supplies, lookup)
-    if not entry.supplies.strip():
-        from app.mock.calendar import closed_spans
-
-        following = next_attendance(entry.note_date, closed_spans(entry.org_id))
-        prepared, hold = notice_supplies(lookup("", following), following)
+               "menu": {"day": entry.note_date, "document_id": menu.id, "title": menu.title, "text": meal}}
+    # 모의 서버는 바깥 AI를 부르지 않는다. 선생님이 쓴 준비물은 그대로 두고, 비워 두면 통신문을 읽지 못해 줄이 없다.
     for child in children:
         existing = next((n for n in store.state().notes.values() if n.input_id == entry.id and n.child_id == child.id), None)
         if existing is not None and (existing.status in ("ready", "sent") or _edited(existing)):
             continue
-        checks = [{"id": "c1", "item_key": "supplies", "kind": "date_check",
-                   "problem": "준비물 날짜를 확인해 주세요", "sentence": entry.supplies}] if hold else []
-        content = common_content(payload)
-        if prepared:
-            content["items"][1:1] = prepared
-        if hold:
-            content["items"] = [line for line in content["items"] if line["key"] != "supplies"]
+        checks, content = [], common_content(payload)
         memo = memos.get(child.id, "")
         if memo.strip():
             content["items"].append({"key": "child", "label": "아이 메모", "value": memo,
@@ -289,9 +257,9 @@ def _generate(entry, children, *, regenerated_by=None):
                 content["items"].append({"key": req["type"], "label": "보호자 요청", "value": req["text"],
                                          "source": {"type": "request", "request_id": req["request_id"]}})
         checks.extend({"id": f"care-{i}", **check} for i, check in enumerate(code_checks(
-            content["items"], {"display_name": child.display_name, "requests": requests}, [])))
+            content["items"], {"display_name": child.display_name, "requests": requests})))
         checks.extend(other_child_checks(payload, {"display_name": child.display_name, "memo": memo}, content))
-        closed_day_guard(payload, {"content": content, "open_checks": checks})
+        closed_day_unread(payload, {"content": content, "open_checks": checks}, weekends=False)
         note = Note(uuid4(), entry.org_id, entry.id, child.id, entry.note_date, content,
                     "needs_check" if checks else "draft", checks)
         previous_status = existing.status if existing else None

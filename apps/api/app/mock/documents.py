@@ -105,7 +105,7 @@ def upload(user, filename, data, doc_type, visibility, classroom_ids, effective_
         store.state().documents[doc.id] = doc
         store.state().document_classrooms[doc.id] = classroom_ids
         check_events = config.settings.agent_design == "a" and doc_type in ("schedule", "notice")
-        if old and not failed and not check_events:  # A의 새 판은 날짜 충돌까지 확인한 뒤 옛 판을 바꾼다
+        if old and not failed:
             old.status = "superseded"
         if failed:
             store.add_event(None, "tool_failed", org_id=user.org_id, document_id=doc.id,
@@ -140,25 +140,11 @@ def rename(user, document_id, display_title):
 def _check_events(doc, rooms):
     from app.mock import agent_reviews, notifications
     from app.modules.consultations import event_checks
-    from app.modules.documents.ingest import _meta, event_calendar
-    from app.modules.documents.parsing import Chunk as ParsedChunk, ParsedDocument
-    from app.modules.documents.conflicts import find_conflicts
+    from app.modules.documents.ingest import event_calendar
 
     state, today, org = store.state(), store.now().date(), doc.org_id
 
-    def parsed(other):
-        meta = _meta(dict(vars(other), is_virtual=True, classroom_ids=state.document_classrooms.get(other.id, [])))
-        return ParsedDocument(meta, "", other.content_sha256, tuple(
-            ParsedChunk(c.chunk_index, c.location, c.content) for c in chunks(other)))
-
-    conflicts = [c.to_dict() for c in find_conflicts(parsed(doc), [parsed(d) for d in state.documents.values()
-                 if d.org_id == org and d.id not in (doc.id, doc.supersedes_id)
-                 and d.status == "active" and d.ingest_status == "succeeded"])]
-    if conflicts:
-        doc.status, doc.supersedes_id = "conflict_pending", None
-    elif doc.supersedes_id:
-        state.documents[doc.supersedes_id].status = "superseded"
-    store.add_event(None, "checked", org_id=org, document_id=doc.id, conflicts=conflicts)
+    store.add_event(None, "checked", org_id=org, document_id=doc.id)
     for room in set(rooms) or {c.id for c in state.classrooms.values() if c.org_id == org}:
         rows = []
         for other in state.documents.values():
@@ -170,7 +156,7 @@ def _check_events(doc, rooms):
             rows.extend(dict(document_id=other.id, source=other.doc_type, document_title=other.title,
                              chunk_id=c.id, location=c.location, effective_from=other.effective_from,
                              content=c.content) for c in chunks(other))
-        for seq, (key, sources) in enumerate(event_calendar(rows, doc.id, today, conflicts).items(), 1):
+        for seq, (key, sources) in enumerate(event_calendar(rows, doc.id, today).items(), 1):
             data = event_checks.compare_calendar(sources, key, today) if any(s["document_id"] == doc.id for s in sources) else {}
             payload = event_checks.review_payload(key, data)
             holds = {"H3": payload} if not data else {"H1": payload} if data["conflicts"] else {}
@@ -192,9 +178,7 @@ def view(doc, *, include_chunks=False, parent=False):
             "classroom_ids": store.state().document_classrooms.get(doc.id, []), "status": doc.status,
             "effective_from": doc.effective_from, "effective_to": doc.effective_to,
             "ingest_status": doc.ingest_status, "supersedes_id": doc.supersedes_id,
-            "conflicts": next((e.detail["conflicts"] for e in reversed(store.state().events)
-                               if e.detail.get("document_id") == doc.id and "conflicts" in e.detail), []),
-            "chunk_count": len(chunks(doc)),
+            "conflicts": [], "chunk_count": len(chunks(doc)),
             "error": {k: error[k] for k in ("code", "message")} if error and doc.ingest_status == "failed" else None}
     if parent:
         item["title"] = public_title(doc.doc_type, doc.effective_from)
@@ -205,6 +189,49 @@ def view(doc, *, include_chunks=False, parent=False):
                            "suspicious": suspicious_chunk(c.content)}
                           for c in sorted(chunks(doc), key=lambda c: c.chunk_index)]
     return item
+
+
+# 모의에는 식단 장부가 없어요. 확인할 식단과 읽기 작업이 없는 것으로 답해요.
+def menu_review(user, doc):
+    return None
+
+
+def menu_job(org_id, document_id):
+    return None
+
+
+# 모의는 AI로 자료를 맞춰 보지 않아요. 다르게 적힌 곳과 다시 맞춰 볼 자료가 없는 것으로 답해요.
+def comparison(user, doc):
+    return {"comparison": None, "checking": []}
+
+
+def compare_job(org_id, document_id):
+    return None
+
+
+def choose_conflict(user, document_id, check_id, choice):
+    raise ApiError(404, "NOT_FOUND")
+
+
+def compare_again(user, document_id):
+    in_scope(user, document_id)
+    raise ApiError(409, "INVALID_TRANSITION")
+
+
+def meals(user, first, last, child_id, classroom_id):
+    return {"items": []}
+
+
+def confirm_menu(user, document_id, change):
+    raise ApiError(404, "NOT_FOUND")
+
+
+def answer_menu(user, document_id, change):
+    raise ApiError(404, "NOT_FOUND")
+
+
+def prepare_questions(org_id):
+    """대역에는 식단 장부가 없어 준비할 물음도 없다."""
 
 
 def attach_evidence(card):

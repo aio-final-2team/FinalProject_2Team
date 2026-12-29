@@ -39,12 +39,14 @@ def run_api_maintenance():
             from app.core.log_policy import purge_expired
             from app.maintenance.purge_withdrawn import purge_due
             from app.modules.photos.class_photos import pending, run
+            from app.modules.documents import menu_questions
             from app.modules.documents.embedding import sweep_missing
             from app.modules.requests.care_read import sweep_unread_care
             isolated_step("expired_requests", sweep_expired_requests)
             isolated_step("missing_cards", lambda: sweep_missing_cards(datetime.now(KST)))
             isolated_step("unread_care", sweep_unread_care)
             isolated_step("document_vectors", sweep_missing)
+            isolated_step("menu_questions", menu_questions.sweep)
             for photo_id in isolated_step("class_photos", pending) or []:
                 run(photo_id)
             isolated_step("consultation_drafts", expire_unconfirmed)
@@ -98,12 +100,13 @@ def dispatch(job, object_id, background_tasks):
     if settings.run_in == "worker" and not (job == "growth_video" and settings.data_backend == "mock"):
         background_tasks.add_task(publish, job, object_id)
     else:
+        from app.modules.orchestration.entry import run_dispatch
         from app.modules.daily_notes.runner import run_daily_note_drafts
         from app.modules.requests.redraft import redraft_request
         from app.modules.requests.runner import run_request
         from app.modules.photos.class_photos import run as run_class_photo
         from app.core.growth_videos import run as run_growth_video
-        run = {"daily_note": run_daily_note_drafts, "request": run_request, "redraft": redraft_request,
+        run = {"agent_dispatch": run_dispatch, "daily_note": run_daily_note_drafts, "request": run_request, "redraft": redraft_request,
                "class_photo": run_class_photo, "growth_video": run_growth_video,
                "consultation_note": run_consultation_note}[job]
         sent = time()

@@ -1,11 +1,10 @@
-"""문서끼리 같은 항목의 날짜·숫자가 다른지 찾는다(FR-13, NFR-07).
+"""자료 글에서 날짜·숫자가 적힌 줄을 찾는다. 달력과 행사 점검이 쓴다.
 
 규칙 기반이라 모델을 부르지 않는다. 찾는 사실은 두 가지다.
 - 날짜: `- 겨울방학: 2026년 12월 24일 ~ …` 같은 목록 줄, `| 12-18(금) | 재롱잔치 | 전체 |` 같은 표 줄
 - 숫자: `- 이름: 37.5℃` 처럼 목록 줄에 단위(℃·원·분·명)가 붙은 값
 
-항목 이름(label)을 정규화해 **이름이 같고 대상 반이 겹치는데 값이 다르면** 충돌이다.
-충돌이 있으면 새 문서는 `conflict_pending`이 되고 사람이 확인한다(T04 합의 7, 계약표 1.1 규칙 12).
+자료끼리 다르게 적힌 곳은 스케줄 담당이 원문을 같이 보고 찾는다(`compare_check`).
 """
 
 from __future__ import annotations
@@ -44,67 +43,6 @@ class Fact:
     kind: str  # "date" | "number"
     value: str  # 비교용 정규화 값(날짜는 ISO, 기간은 "시작~끝", 숫자는 "값+단위")
     text: str  # 원문 줄
-
-
-@dataclass(frozen=True)
-class Conflict:
-    label: str
-    kind: str
-    value: str
-    location: str
-    other_document_id: str | None
-    other_document_title: str
-    other_location: str
-    other_value: str
-
-    def to_dict(self) -> dict[str, str | None]:
-        """API `document.conflicts[]` 한 항목(모양은 T13과 맞출 제안)."""
-        return {
-            "label": self.label,
-            "kind": self.kind,
-            "value": self.value,
-            "location": self.location,
-            "other_document_id": self.other_document_id,
-            "other_document_title": self.other_document_title,
-            "other_location": self.other_location,
-            "other_value": self.other_value,
-        }
-
-
-def find_conflicts(new: ParsedDocument, others: list[ParsedDocument]) -> list[Conflict]:
-    """새 문서와 이미 있는(사용 중인) 문서들을 비교해 충돌 목록을 돌려준다."""
-    new_facts = extract_facts(new)
-    conflicts: list[Conflict] = []
-    seen: set[tuple[str, str, str | None, str]] = set()
-    for other in others:
-        if other.meta.id is not None and other.meta.id == new.meta.id:
-            continue
-        if not _scopes_overlap(new, other):
-            continue
-        other_facts = extract_facts(other)
-        for fact in new_facts:
-            same = [o for o in other_facts if o.kind == fact.kind and o.label == fact.label]
-            # 다른 문서에 같은 이름의 값이 하나라도 같으면 충돌로 보지 않는다(같은 행사가 여러 번 적힌 경우)
-            if not same or any(_same_value(fact, o) for o in same):
-                continue
-            for o in same:
-                key = (fact.label, fact.value, o.document_id, o.value)
-                if key in seen:
-                    continue
-                seen.add(key)
-                conflicts.append(
-                    Conflict(
-                        label=fact.label,
-                        kind=fact.kind,
-                        value=fact.value,
-                        location=fact.location,
-                        other_document_id=o.document_id,
-                        other_document_title=o.document_title,
-                        other_location=o.location,
-                        other_value=o.value,
-                    )
-                )
-    return conflicts
 
 
 def extract_facts(doc: ParsedDocument) -> list[Fact]:
@@ -209,20 +147,3 @@ def _safe_date(y: int, m: int, d: int) -> date | None:
         return date(y, m, d)
     except ValueError:
         return None
-
-
-def _same_value(a: Fact, b: Fact) -> bool:
-    if a.value == b.value:
-        return True
-    if a.kind == "date":
-        # 한쪽만 기간이면 시작일만 비교한다('12-18' vs '12-18~12-18 10:30')
-        return a.value.split("~")[0] == b.value.split("~")[0] and ("~" not in a.value or "~" not in b.value)
-    return False
-
-
-def _scopes_overlap(a: ParsedDocument, b: ParsedDocument) -> bool:
-    if a.meta.kindergarten_id != b.meta.kindergarten_id:
-        return False
-    if a.meta.is_org_wide or b.meta.is_org_wide:
-        return True
-    return bool(set(a.meta.classroom_keys) & set(b.meta.classroom_keys))

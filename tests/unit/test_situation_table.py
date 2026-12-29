@@ -91,7 +91,7 @@ def test_card_table_and_every_model_file_have_a_declared_ai():
     assert all(value in {"required", "optional", "never"} for card in CARDS.values() for value in card.values())
     assert set(NO_CARD) == {"activity_photos", "tone_memory", "care_read", "consultation_time", "dictation",
                             "out_of_scope", "assignment", "missed_summary", "answer_score", "memory",
-                            "refusal", "day_close", "audience_proposal", "supplies_text", "parent_ask"}
+                            "refusal", "day_close", "menu_allergy", "menu_book", "doc_compare", "audience_proposal", "supplies_text", "note_recheck", "parent_ask"}
     assert all(isinstance(reason, str) and reason for reason in NO_CARD.values())
     root = Path(__file__).resolve().parents[2]
     model_files = {path.relative_to(root).as_posix() for base in (root / "agents", root / "apps/api/app")
@@ -176,7 +176,12 @@ def test_actual_product_calls_send_the_card_for_each_ai(monkeypatch):
                                  toolbox_for=lambda _: NoteToolbox(), gather_model=note_gather)
     systems["note_gather"] = note_gather.calls[-1]
     systems["note_writer"] = note_writer.calls[-1]
-    systems["note_checker"] = note_checker.calls[-1]
+    systems["note_checker"] = note_checker.calls[0]
+    # 검사 뒤의 다시 보기는 의심 문장과 질문에 필요한 사실만 받는다(NO_CARD의 note_recheck).
+    assert len(note_checker.calls) > 1
+    for system, user in note_checker.calls[1:]:
+        assert user.keys() == {"facts", "sentences"} and user["facts"] == {"child": "새봄"}
+        assert "- 이 아이의 반:" not in system and "바다" not in json.dumps(user, ensure_ascii=False)
 
     consult_model = Recorder({"summary": "상담 내용", "parent_concerns": [], "agreed_actions": [],
                               "sensitive_mentions": [], "follow_up_date": None})

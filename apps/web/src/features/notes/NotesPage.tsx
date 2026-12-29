@@ -164,8 +164,8 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
   const saved = useMemo(() => loadCompose(cid, date), [cid, date]);
   const [manual, setManual] = useState(saved.activities);
   const [selection, setSelection] = useState<ActivityItem[]>(saved.activityItems ?? []);
-  /* 확인 안내는 후보에서만 읽는다. 이전 임시 저장본도 다시 저장하거나 초안을 만들기 전에 분리한다. */
-  const items = useMemo(() => selection.map(({ check_note: _checkNote, ...item }) => item), [selection]);
+  /* 후보 번호는 선택·기기 복원에만 쓰고, 확인 안내와 함께 초안 본문에서 뺀다. */
+  const items = useMemo(() => selection.map(({ check_note: _checkNote, candidate_id: _candidateId, ...item }) => item), [selection]);
   const [supplies, setSupplies] = useState(saved.supplies);
   const [photoIds, setPhotoIds] = useState<string[]>([]);
   /* 대표 사진은 맨 처음 오늘 모인 사진에서 1장 고른다(12/04 성주). 서버는 같은 반·같은 날 사진이면 받는다(validate_covers) */
@@ -179,7 +179,7 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
   const [back, setBack] = useState(false);
   const setStage = (next: "gather" | "pick" | "confirm") => { setBack(ORDER[next] < ORDER[stage]); setStageRaw(next); window.scrollTo({ top: 0 }); };
   /* 적는 대로 이 기기에 임시 저장해서, 다른 화면에 다녀와도 내용이 남는다 */
-  useEffect(() => { saveCompose(cid, date, { activities: manual, supplies, activityItems: items, coverPhotoId: cover }); }, [cid, date, manual, supplies, items, cover]);
+  useEffect(() => { saveCompose(cid, date, { activities: manual, supplies, activityItems: selection.map(({ check_note: _checkNote, ...item }) => item), coverPhotoId: cover }); }, [cid, date, manual, supplies, selection, cover]);
   const [err, setErr] = useState("");
   const navigate = useNavigate();
   const dayCount = (day.data?.items ?? []).filter((p) => p.status !== "removed").length;
@@ -234,7 +234,7 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
     return (
       <Frame title="알림장 만들기" step={1} stage="pick" back={back} head={{ back: () => setStage("gather"), label: AGENT.photo, text: <>오늘 활동 <Hl>{cands.length}개</Hl>를 찾았어요</>, sub, on: "blink" }}>
         {skipNotice && <p role="status" className="text-footnote text-ink2">{skipNotice}</p>}
-        <PickCard cid={cid} date={date} cands={cands} cover={cover} initial={items} onBack={() => setStage("gather")} onConfirm={(v) => { setSelection(v); setStage("confirm"); }} />
+        <PickCard cid={cid} date={date} cands={cands} cover={cover} initial={selection} onBack={() => setStage("gather")} onConfirm={(v) => { setSelection(v); setStage("confirm"); }} />
       </Frame>
     );
   }
@@ -261,13 +261,13 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
             </span>
           </div>
           <ul>
-            {/* 12/18: 준비물은 공통 내용 확인에서 한 번만 적는다(선택). 적으면 서버가 통신문 날짜와 대조하고, 맞지 않으면 확인 단계에서 보류로 알려 준다 */}
+            {/* 12/18: 준비물은 공통 내용 확인에서 한 번만 적는다(선택). 적은 글은 그대로 두고, 통신문과 어긋나면 확인 단계에서 이유를 함께 보인다 */}
             <li className="grid gap-1.5 border-b border-sep py-3">
               <label htmlFor="note-supplies" className="flex items-baseline justify-between text-footnote">
                 <b>가정에 부탁할 준비물</b><span className="font-semibold text-ink2">선택</span>
               </label>
               <input id="note-supplies" value={supplies} maxLength={2000} onChange={(e) => setSupplies(e.target.value)} placeholder="예: 금요일 숲 체험에 운동화를 보내 주세요" className={`${field} h-12`} />
-              <p className="text-footnote text-ink2">준비물이 없으면 비워 두세요.</p>
+              <p className="text-footnote text-ink2">비워 두면 다음 등원일 가정통신문에서 찾아요. 준비물이 없으면 ‘없음’이라고 적어 주세요.</p>
             </li>
             <li className="flex gap-2 pt-3 text-callout">
               <span className="w-16 shrink-0 text-footnote text-ink2">식단</span>

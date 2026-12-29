@@ -4043,6 +4043,317 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Unprocessable Entity
+  /api/v1/documents/{document_id}/conflicts/{check_id}:
+    post:
+      tags:
+      - 알림장·자료
+      summary: 다르게 적힌 곳에서 맞는 쪽 고르기
+      description: new는 나중에 올린 자료, old는 먼저 올린 자료, both는 서로 다른 행사라 둘 다 맞다는 뜻이에요. 두
+        자료가 모두 반 자료고 쉬는 날 이야기가 아니면 겹치는 반 담임도 골라요. 이미 골랐거나 자료가 바뀌었으면 409예요.
+      operationId: choose_conflict_api_v1_documents__document_id__conflicts__check_id__post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: document_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Document Id
+      - name: check_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Check Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConflictChoiceIn'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentResponse'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+  /api/v1/documents/{document_id}/comparison:
+    post:
+      tags:
+      - 알림장·자료
+      summary: 맞춰 보지 못한 자료 다시 맞춰 보기
+      operationId: compare_again_api_v1_documents__document_id__comparison_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: document_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Document Id
+      responses:
+        '202':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentResponse'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+  /api/v1/meals:
+    get:
+      tags:
+      - 알림장·자료
+      summary: 기간별 식단과 확인할 끼니
+      operationId: meals_api_v1_meals_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: from
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+          title: From
+      - name: to
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+          title: To
+      - name: child_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Child Id
+      - name: classroom_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Classroom Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MealDays'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+  /api/v1/documents/{document_id}/menu:
+    put:
+      tags:
+      - 알림장·자료
+      summary: 식단 원문 대조와 확인
+      operationId: confirm_menu_api_v1_documents__document_id__menu_put
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: document_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Document Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MenuConfirmation'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MenuReviewResponse'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+  /api/v1/documents/{document_id}/menu/allergies:
+    put:
+      tags:
+      - 알림장·자료
+      summary: 식단 번호로 가릴 수 없는 알레르기 물음에 답하기
+      operationId: answer_menu_api_v1_documents__document_id__menu_allergies_put
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: document_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Document Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MenuAnswers'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MenuReviewResponse'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
   /api/v1/documents/{document_id}/audience:
     get:
       tags:
@@ -8730,6 +9041,76 @@ components:
       - size
       - items
       title: Album
+    AskedFood:
+      properties:
+        day:
+          type: string
+          maxLength: 10
+          minLength: 1
+          title: Day
+        meal:
+          type: string
+          maxLength: 10
+          minLength: 1
+          title: Meal
+        name:
+          type: string
+          maxLength: 100
+          minLength: 1
+          title: Name
+        answer:
+          type: string
+          enum:
+          - 'yes'
+          - 'no'
+          - unknown
+          title: Answer
+      type: object
+      required:
+      - day
+      - meal
+      - name
+      - answer
+      title: AskedFood
+    AskedFoodView:
+      properties:
+        day:
+          type: string
+          maxLength: 10
+          minLength: 1
+          title: Day
+        meal:
+          type: string
+          maxLength: 10
+          minLength: 1
+          title: Meal
+        name:
+          type: string
+          maxLength: 100
+          minLength: 1
+          title: Name
+        answer:
+          anyOf:
+          - type: string
+            enum:
+            - 'yes'
+            - 'no'
+            - unknown
+          - type: 'null'
+          title: Answer
+        absent:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Absent
+      type: object
+      required:
+      - day
+      - meal
+      - name
+      - answer
+      - absent
+      title: AskedFoodView
     AssignmentResult:
       properties:
         child_id:
@@ -9023,6 +9404,25 @@ components:
       - visibility
       - effective_from
       title: Body_upload_document_api_v1_documents_post
+    BookedDish:
+      properties:
+        name:
+          type: string
+          title: Name
+        marks:
+          type: string
+          title: Marks
+        numbers:
+          items:
+            type: integer
+          type: array
+          title: Numbers
+      type: object
+      required:
+      - name
+      - marks
+      - numbers
+      title: BookedDish
     BookingIn:
       properties:
         version:
@@ -9553,6 +9953,11 @@ components:
           anyOf:
           - $ref: '#/components/schemas/RuleView'
           - type: 'null'
+        escalation_note:
+          anyOf:
+          - $ref: '#/components/schemas/InstructionView'
+          - type: 'null'
+          description: 같은 업무에서 교직원이 원장에게 마지막으로 물은 말·작성자·시각. 보호자·AI에는 제공하지 않아요.
         director_instruction:
           anyOf:
           - $ref: '#/components/schemas/InstructionView'
@@ -10350,6 +10755,27 @@ components:
       - passed
       - issue_count
       title: CheckSummary
+    CheckingLine:
+      properties:
+        index:
+          type: integer
+          title: Index
+        line:
+          type: integer
+          title: Line
+        value:
+          type: string
+          title: Value
+        changed:
+          type: boolean
+          title: Changed
+          default: false
+      type: object
+      required:
+      - index
+      - line
+      - value
+      title: CheckingLine
     ChildCareNote:
       properties:
         id:
@@ -10852,6 +11278,19 @@ components:
       required:
       - request
       title: ConfirmResponse
+    ConflictChoiceIn:
+      properties:
+        choice:
+          type: string
+          enum:
+          - new
+          - old
+          - both
+          title: Choice
+      type: object
+      required:
+      - choice
+      title: ConflictChoiceIn
     ConsentIn:
       properties:
         items:
@@ -11483,6 +11922,29 @@ components:
       title: DocumentDetailResponse
     DocumentDetailView:
       properties:
+        menu_review:
+          anyOf:
+          - $ref: '#/components/schemas/MenuReview'
+          - type: 'null'
+        comparison:
+          anyOf:
+          - type: string
+            enum:
+            - waiting
+            - failed
+            - done
+          - type: 'null'
+          title: Comparison
+        checking:
+          items:
+            $ref: '#/components/schemas/CheckingLine'
+          type: array
+          title: Checking
+          default: []
+        open_conflicts:
+          type: integer
+          title: Open Conflicts
+          default: 0
         id:
           type: string
           format: uuid
@@ -11612,8 +12074,58 @@ components:
       required:
       - document
       title: DocumentResponse
+    DocumentTask:
+      properties:
+        kind:
+          type: string
+          enum:
+          - choose
+          - retry
+          title: Kind
+        id:
+          type: string
+          format: uuid
+          title: Id
+        title:
+          type: string
+          title: Title
+        what:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: What
+      type: object
+      required:
+      - kind
+      - id
+      - title
+      - what
+      title: DocumentTask
     DocumentView:
       properties:
+        menu_review:
+          anyOf:
+          - $ref: '#/components/schemas/MenuReview'
+          - type: 'null'
+        comparison:
+          anyOf:
+          - type: string
+            enum:
+            - waiting
+            - failed
+            - done
+          - type: 'null'
+          title: Comparison
+        checking:
+          items:
+            $ref: '#/components/schemas/CheckingLine'
+          type: array
+          title: Checking
+          default: []
+        open_conflicts:
+          type: integer
+          title: Open Conflicts
+          default: 0
         id:
           type: string
           format: uuid
@@ -12745,6 +13257,70 @@ components:
       required:
       - user
       title: MeOut
+    MealDay:
+      properties:
+        date:
+          type: string
+          format: date
+          title: Date
+        meals:
+          items:
+            $ref: '#/components/schemas/MealView'
+          type: array
+          title: Meals
+        missing:
+          items:
+            type: string
+          type: array
+          title: Missing
+      type: object
+      required:
+      - date
+      - meals
+      - missing
+      title: MealDay
+    MealDays:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/MealDay'
+          type: array
+          title: Items
+      type: object
+      required:
+      - items
+      title: MealDays
+    MealDish:
+      properties:
+        name:
+          type: string
+          title: Name
+        marks:
+          type: string
+          title: Marks
+        numbers:
+          items:
+            type: integer
+          type: array
+          title: Numbers
+        names:
+          additionalProperties:
+            anyOf:
+            - type: string
+            - type: 'null'
+          type: object
+          title: Names
+        uncertain:
+          type: boolean
+          title: Uncertain
+      type: object
+      required:
+      - name
+      - marks
+      - numbers
+      - names
+      - uncertain
+      title: MealDish
     MealPhoto:
       properties:
         meal_date:
@@ -12775,6 +13351,29 @@ components:
       required:
       - items
       title: MealPhotoList
+    MealView:
+      properties:
+        meal:
+          type: string
+          title: Meal
+        dishes:
+          items:
+            $ref: '#/components/schemas/MealDish'
+          type: array
+          title: Dishes
+        status:
+          anyOf:
+          - type: string
+            enum:
+            - pending
+            - confirmed
+          - type: 'null'
+          title: Status
+      type: object
+      required:
+      - meal
+      - dishes
+      title: MealView
     MeetupIn:
       properties:
         title:
@@ -13066,6 +13665,10 @@ components:
         title:
           type: string
           title: Title
+        title_generated:
+          type: boolean
+          title: Title Generated
+          default: false
         child_id:
           anyOf:
           - type: string
@@ -13109,6 +13712,360 @@ components:
       - title
       - source
       title: MemoryView
+    MenuAlternative:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        day:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Day
+        meal:
+          type: string
+          title: Meal
+        dishes:
+          items:
+            $ref: '#/components/schemas/BookedDish'
+          type: array
+          title: Dishes
+        legend:
+          additionalProperties:
+            anyOf:
+            - type: string
+            - type: 'null'
+          type: object
+          title: Legend
+        title:
+          type: string
+          title: Title
+      type: object
+      required:
+      - id
+      - day
+      - meal
+      - dishes
+      - legend
+      - title
+      title: MenuAlternative
+    MenuAnswer:
+      properties:
+        item:
+          type: string
+          maxLength: 100
+          minLength: 1
+          title: Item
+        foods:
+          items:
+            $ref: '#/components/schemas/AskedFood'
+          type: array
+          maxItems: 2000
+          minItems: 1
+          title: Foods
+      type: object
+      required:
+      - item
+      - foods
+      title: MenuAnswer
+    MenuAnswers:
+      properties:
+        answers:
+          items:
+            $ref: '#/components/schemas/MenuAnswer'
+          type: array
+          maxItems: 200
+          minItems: 1
+          title: Answers
+      type: object
+      required:
+      - answers
+      title: MenuAnswers
+    MenuConfirmation:
+      properties:
+        version:
+          items:
+            type: string
+            format: uuid
+          type: array
+          maxItems: 320
+          minItems: 1
+          title: Version
+        rows:
+          items:
+            $ref: '#/components/schemas/MenuCorrection'
+          type: array
+          maxItems: 310
+          title: Rows
+        legend:
+          items:
+            prefixItems:
+            - type: integer
+            - type: string
+            type: array
+            maxItems: 2
+            minItems: 2
+          type: array
+          maxItems: 99
+          title: Legend
+        no_menu:
+          type: boolean
+          title: No Menu
+          default: false
+        replace:
+          items:
+            type: string
+            format: uuid
+          type: array
+          maxItems: 400
+          title: Replace
+      type: object
+      required:
+      - version
+      - rows
+      - legend
+      title: MenuConfirmation
+    MenuCorrection:
+      properties:
+        id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Id
+        day:
+          type: string
+          format: date
+          title: Day
+        meal:
+          type: string
+          enum:
+          - 아침
+          - 오전 간식
+          - 점심
+          - 오후 간식
+          - 저녁
+          title: Meal
+        when:
+          type: string
+          maxLength: 100
+          minLength: 1
+          title: When
+        label:
+          type: string
+          maxLength: 100
+          minLength: 1
+          title: Label
+        foods:
+          items:
+            prefixItems:
+            - type: string
+            - type: string
+            type: array
+            maxItems: 2
+            minItems: 2
+          type: array
+          maxItems: 40
+          minItems: 1
+          title: Foods
+      type: object
+      required:
+      - day
+      - meal
+      - when
+      - label
+      - foods
+      title: MenuCorrection
+    MenuQuestion:
+      properties:
+        item:
+          type: string
+          title: Item
+        suggested:
+          items:
+            type: string
+          type: array
+          title: Suggested
+        foods:
+          items:
+            $ref: '#/components/schemas/AskedFoodView'
+          type: array
+          title: Foods
+      type: object
+      required:
+      - item
+      - suggested
+      - foods
+      title: MenuQuestion
+    MenuQuestionTask:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        title:
+          type: string
+          title: Title
+        count:
+          type: integer
+          title: Count
+      type: object
+      required:
+      - id
+      - title
+      - count
+      title: MenuQuestionTask
+    MenuReview:
+      properties:
+        state:
+          type: string
+          enum:
+          - reading
+          - empty
+          - ready
+          title: State
+        rows:
+          items:
+            $ref: '#/components/schemas/MenuRow'
+          type: array
+          title: Rows
+        editable:
+          type: boolean
+          title: Editable
+        alternatives:
+          items:
+            $ref: '#/components/schemas/MenuAlternative'
+          type: array
+          title: Alternatives
+          default: []
+        questions:
+          anyOf:
+          - items:
+              $ref: '#/components/schemas/MenuQuestion'
+            type: array
+          - type: 'null'
+          title: Questions
+          default: []
+      type: object
+      required:
+      - state
+      - rows
+      - editable
+      title: MenuReview
+    MenuReviewResponse:
+      properties:
+        menu_review:
+          anyOf:
+          - $ref: '#/components/schemas/MenuReview'
+          - type: 'null'
+      type: object
+      required:
+      - menu_review
+      title: MenuReviewResponse
+    MenuRow:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        day:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Day
+        meal:
+          type: string
+          title: Meal
+        dishes:
+          items:
+            $ref: '#/components/schemas/BookedDish'
+          type: array
+          title: Dishes
+        legend:
+          additionalProperties:
+            anyOf:
+            - type: string
+            - type: 'null'
+          type: object
+          title: Legend
+        status:
+          type: string
+          enum:
+          - pending
+          - confirmed
+          - unread
+          - conflict
+          - empty
+          title: Status
+        evidence:
+          additionalProperties: true
+          type: object
+          title: Evidence
+        confirmed_by:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Confirmed By
+        confirmed_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Confirmed At
+      type: object
+      required:
+      - id
+      - day
+      - meal
+      - dishes
+      - legend
+      - status
+      - evidence
+      - confirmed_by
+      - confirmed_at
+      title: MenuRow
+    MenuTask:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        title:
+          type: string
+          title: Title
+      type: object
+      required:
+      - id
+      - title
+      title: MenuTask
+    MenuTasks:
+      properties:
+        documents:
+          items:
+            $ref: '#/components/schemas/MenuTask'
+          type: array
+          title: Documents
+        missing:
+          items:
+            type: string
+            format: date
+          type: array
+          title: Missing
+        questions:
+          items:
+            $ref: '#/components/schemas/MenuQuestionTask'
+          type: array
+          title: Questions
+          default: []
+      type: object
+      required:
+      - documents
+      - missing
+      title: MenuTasks
     MessageIn:
       properties:
         body:
@@ -14317,6 +15274,16 @@ components:
       title: OpenCheck
     Overview:
       properties:
+        menu_tasks:
+          anyOf:
+          - $ref: '#/components/schemas/MenuTasks'
+          - type: 'null'
+        document_tasks:
+          items:
+            $ref: '#/components/schemas/DocumentTask'
+          type: array
+          title: Document Tasks
+          default: []
         unassigned:
           type: integer
           title: Unassigned
@@ -15926,6 +16893,8 @@ components:
           - consult_prep
           - consult_summary
           - event_check
+          - menu_read
+          - doc_compare
           - inquiry
           - complaint
           - correction
@@ -17141,6 +18110,10 @@ components:
       title: StopOut
     SuggestedActivity:
       properties:
+        candidate_id:
+          type: string
+          format: uuid
+          title: Candidate Id
         title:
           type: string
           maxLength: 50
@@ -17185,6 +18158,7 @@ components:
           title: Check Note
       type: object
       required:
+      - candidate_id
       - title
       - text
       - photo_ids

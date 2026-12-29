@@ -63,7 +63,7 @@ def test_note_sources_and_care_at_small_width(web):
             "open_checks": [{**check, "item_key": "pickup", "kind": "request_missed", "sentence": None}]}
     page.route("**/daily-notes?*", lambda r: r.fulfill(json={"items": [note, care], "total": 2, "page": 1, "size": 100}))
     open_page("teacher", "/teacher/notes/check")
-    page.get_by_text("초안 준비 결과").wait_for()
+    page.get_by_text("먼저 확인할 아이").wait_for()
     reasons = page.get_by_role("region", name="아이별 확인 사유").get_by_role("button")
     assert "초안 검사" in reasons.first.inner_text()
     assert "하원 요청" in reasons.last.inner_text() and "초안 검사" not in reasons.last.inner_text()

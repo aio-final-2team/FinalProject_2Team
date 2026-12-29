@@ -19,6 +19,7 @@ from app.core.schedule import KST
 from app.mock import seed
 from app.modules.daily_notes import runner
 from app.modules.daily_notes.note_toolbox import NoteToolbox
+from tests.integration.db.test_daily_note_graph_writer import side_answer
 
 BASE = "/api/v1"
 DAY = datetime.now(KST).date()
@@ -166,6 +167,8 @@ def models(monkeypatch):
 
         def json(self, system, user):
             value = json.loads(user)
+            if (reply := side_answer(system, value)) is not None:
+                return reply
             seen[self.role].append(value)
             if self.role == "GATHER":
                 return {"calls": [{"tool": "child_photos", "args": {}}], "done": True}

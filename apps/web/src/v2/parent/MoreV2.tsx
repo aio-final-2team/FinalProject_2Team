@@ -5,7 +5,7 @@ import { setTheme, useTheme } from "@/app/theme";
 import { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
-import { useDocument } from "@/api/documents";
+import { useDocument, type Chunk, type Doc } from "@/api/documents";
 import { docKind, docTitle } from "@/domain/docTitle";
 import { Markdown } from "@/components/Markdown";
 import { useSession } from "@/app/session";
@@ -42,9 +42,10 @@ export function AllV2() {
         { to: "/parent/child", ic: "photo", t: `${name} 사진`, d: "선생님이 보낸 사진과 성장 영상" },
       ] },
       { name: "원", rows: [
+        /* 선생님 전체와 같은 이름·순서. 원 소식은 피드 탭에 있어 여기서 뺌(12/29 성주) */
+        { to: "/parent/all/meals", ic: "menu", t: "식단표" },
+        { to: "/parent/all/docs", ic: "letter", t: "가정통신문" },
         { to: "/parent/schedule", ic: "tConsult", t: "원 일정", d: next ? `${md(next.date)} ${next.title}` : "선생님이 확인한 원 일정" },
-        { to: "/parent/feed?tab=org", ic: "news", t: "원 소식", d: "원에서 올린 소식" },
-        { to: "/parent/all/docs", ic: "news", t: "가정통신문·식단표", d: "원에서 보낸 안내문과 식단" },
       ] },
       { name: "설정", rows: [
         { to: "/parent/memory", ic: "spark", tone: "blue", t: "유치온이 기억한 내용", d: "돌봄 메모, 상담과 연락" },
@@ -205,22 +206,38 @@ export function ScheduleV2() {
   );
 }
 
+/** 원에서 확인 중인 값 뒤에 '확인 중'을, 맞지 않다고 정한 값 뒤에 '바뀌었어요'를 붙인다. 이름을 가린 줄이라 값을 못 찾으면 줄 끝에 붙인다 */
+const markChecking = (c: Chunk, checking: Doc["checking"] = []) => c.content.split("\n").map((text, i) => checking
+  .filter((at) => at.index === c.index && at.line === i + 1)
+  .reduce((line, { value, changed }) => {
+    const mark = changed ? "(바뀌었어요)" : "(확인 중)";
+    return line.includes(value) ? line.replace(value, () => value + mark) : `${line} ${mark}`;
+  }, text)).join("\n");
+
+/** 본문 첫 줄이 제목과 같으면 뺀다(선생님 DocumentV2와 같은 규칙). '확인 중' 표시는 원문 줄 번호로 붙으므로 표시를 붙인 글에서 뺀다 */
+function dropTitle(text: string, titles: string[]) {
+  const [first, ...rest] = text.trimStart().split("\n");
+  return titles.includes(first.replace(/^#+\s*/, "").trim()) ? rest.join("\n").trim() : text;
+}
+
 /** 원 일정의 출처 통신문 원문(12/24). 데이터는 GET /documents/{id}: 보호자가 볼 수 있는 사용 중 자료만 서버가 준다 */
 export function NoticeV2() {
   const { id } = useParams();
   const q = useDocument(id);
-  const back = useSearchParams()[0].get("from") === "docs" ? { to: "/parent/all/docs", label: "목록" } : { to: "/parent/schedule", label: "원 일정" };
+  const from = useSearchParams()[0].get("from");
+  const back = from === "meals" ? { to: "/parent/all/meals", label: "식단표" } : from === "docs" ? { to: "/parent/all/docs", label: "가정통신문" } : { to: "/parent/schedule", label: "원 일정" };
   const d = q.data;
+  const chunks = (d?.chunks ?? []).filter((c) => !c.suspicious && c.content.trim());
   return (
     <>
-      <BackTop {...back} title={d ? docTitle(d) : "통신문"} sub={(d && docKind(d)) ?? undefined} />
+      <BackTop {...back} title={d ? docTitle(d) : from === "meals" ? "식단표" : "가정통신문"} sub={(d && docKind(d)) ?? undefined} />
       <main className="body">
         {q.isPending ? <div className="skel" /> : q.isError || !d ? (
-          <BState face="sorry"><h3>통신문을 열지 못했어요</h3></BState>
+          <BState face="sorry"><h3>자료를 열지 못했어요</h3></BState>
         ) : (
           <section className="card" style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr)", gap: 12, padding: 16 }}>
-            <h2 className="sec" style={{ margin: 0 }}>{docTitle(d)}</h2>
-            {(d.chunks ?? []).filter((c) => !c.suspicious && c.content.trim()).map((c) => <Markdown key={c.index} text={c.content} />)}
+            {d.checking?.some((at) => !at.changed) && <p className="small" role="note" style={{ margin: 0 }}>원에서 확인하고 있는 내용이 있어요. 아래에 '확인 중'이라고 적힌 곳이에요.</p>}
+            {chunks.map((c, i) => ({ index: c.index, text: i ? markChecking(c, d.checking) : dropTitle(markChecking(c, d.checking), [d.title, docTitle(d)]) })).filter((c) => c.text.trim()).map((c) => <Markdown key={c.index} text={c.text} />)}
           </section>
         )}
       </main>
