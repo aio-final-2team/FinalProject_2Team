@@ -44,7 +44,7 @@ def test_teacher_sees_only_confirmed_allergy_notes_in_current_class(seeded_db, m
 
     result = ask(users.get_user(seed.TEACHER), "알레르기 메모", AllergyToolModel(), AllergyToolModel())
 
-    assert result["answer"] == "보호자가 확인한 알레르기 메모가 있는 아이는 1명이에요.\n· 하늘 · 땅콩 알레르기\n맡은 반의 기록만 보여요."
+    assert result["answer"] == "보호자가 확인한 알레르기 메모가 있는 아이는 1명이에요.\n· 하늘 · 땅콩 알레르기"
     assert "우유 알레르기" not in result["answer"] and "호두 알레르기" not in result["answer"]
     assert all("하늘" not in call and "땅콩 알레르기" not in call for call in AllergyToolModel.calls)
 

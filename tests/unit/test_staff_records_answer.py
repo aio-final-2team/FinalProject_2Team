@@ -1,5 +1,6 @@
 """선생님 기록 답변은 코드가 쓰고, AI는 기록 원문을 받지 않아요."""
 
+from datetime import timedelta
 from types import SimpleNamespace
 import re
 
@@ -18,13 +19,25 @@ def test_care_answer_scopes_named_children_and_explains_other_class():
     ]
     answer = staff_ask.care_answer(requests, {"mine": [], "other": True})
     assert "물어보신 아이는 지금 맡은 반에 없어요." in answer
-    assert "아직 안 끝난 투약 요청은 없어요." not in answer
-    assert "아직 안 끝난 귀가 요청은 없어요." not in answer
+    assert "요청은 없어요." not in answer
 
     answer = staff_ask.care_answer(requests, {"mine": ["하늘"], "other": True})
     assert "· 하늘 ·" in answer and "새봄" not in answer
     assert answer.endswith("물어보신 아이는 지금 맡은 반에 없어요. 다른 반 아이의 요청은 볼 수 없으니 담당 선생님께 확인해 주세요.")
-    assert "맡은 반의 요청만 보여요." in answer
+    assert "오늘 남은 하원 요청은 없어요." in answer
+
+
+def test_care_answer_is_short_and_tells_missed_days_apart():
+    now = staff_ask.datetime.now(staff_ask.KST)
+    row = lambda kind, name, days: {"type": kind, "child_name": name, "title": "[TEST] 부탁", "status": "received", "created_at": now,  # noqa: E731
+                                    "care_date": now.date() + timedelta(days)}
+    assert staff_ask.care_answer([]) == "오늘 남은 투약·하원 요청은 없어요."
+    assert staff_ask.care_answer([], {"mine": [], "other": False}) == "오늘 남은 투약·하원 요청은 없어요."
+    late = now.date() - timedelta(1)
+    assert staff_ask.care_answer([row("pickup", "하늘", 0), row("medication", "새봄", -1), row("medication", "나무", 2)]) == (
+        "하원 1건\n· 하늘 · “[TEST] 부탁” · 확인 전\n\n오늘 남은 투약 요청은 없어요.\n\n"
+        f"날이 지났는데 완료하지 않은 투약 1건\n· {late.month}월 {late.day}일 · 새봄 · “[TEST] 부탁” · 확인 전\n\n"
+        "날이 지난 요청은 아이 화면에서 완료할 수 있어요.\n\n앞으로 할 투약·하원 요청 1건은 아이 화면에서 볼 수 있어요.")
 
 
 def test_allergy_answer_handles_rows_empty_access_and_names():
@@ -32,7 +45,7 @@ def test_allergy_answer_handles_rows_empty_access_and_names():
         {"child_name": "하늘", "notes": ["땅콩 알레르기"]},
         {"child_name": "새봄", "notes": ["우유 알레르기"]},
     ], {"mine": ["하늘"], "other": False})
-    assert answer == "보호자가 확인한 알레르기 메모가 있는 아이는 1명이에요.\n· 하늘 · 땅콩 알레르기\n맡은 반의 기록만 보여요."
+    assert answer == "보호자가 확인한 알레르기 메모가 있는 아이는 1명이에요.\n· 하늘 · 땅콩 알레르기"
     assert "보호자가 확인한 알레르기 메모가 없어요." in staff_ask.allergy_answer([])
     assert staff_ask.allergy_answer(None) == "알레르기 메모는 담임 선생님만 볼 수 있어요."
 
