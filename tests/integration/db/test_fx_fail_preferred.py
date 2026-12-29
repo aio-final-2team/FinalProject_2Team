@@ -52,7 +52,7 @@ def test_korean_date_reaches_schedule_and_saved_proposal(seeded_db, monkeypatch,
     body = f"{first} {second}"
     proposal = split(dict(quote=body, work_type="consultation", slot_quote=label(day)))
     if mode == "followed":
-        proposal = split(first, second, kind="consultation")
+        proposal = split(first, dict(work_type="consultation", quote=second, continues=True), kind="consultation")
     elif mode == "no_model":
         proposal = None
     monkeypatch.setattr(slots, "read_preference", fake_supervisor.rule_preference)
@@ -61,7 +61,10 @@ def test_korean_date_reaches_schedule_and_saved_proposal(seeded_db, monkeypatch,
         with seeded_db.begin() as conn:
             commands.append_message(conn, ORG, rid, seed.PARENT, second)
         run_all(seeded_db, rid, proposal)
-    run(seeded_db, rid, proposal)
+    if mode == "followed":
+        run_all(seeded_db, rid, proposal)
+    else:
+        run(seeded_db, rid, proposal)
     assert [c.args[-2] for c in schedule.call_args_list] == [day]
     with seeded_db.connect() as conn:
         check_slots(conn, rid, day, messages=2 if mode == "followed" else 1)
@@ -94,7 +97,7 @@ def test_only_requested_day_then_new_parent_choice(seeded_db, monkeypatch, sched
         other = future(9)
         new = f"[TEST] 대신 {label(other)}로 다시 신청할게요."
         commands.append_message(conn, ORG, rid, seed.PARENT, new)
-    run(seeded_db, rid, split(f"{first}\n{new}", kind="consultation"))
+    run_all(seeded_db, rid, split(first, dict(work_type="consultation", quote=new, continues=True), kind="consultation"))
     assert schedule.call_args.args[-2] == other
     with seeded_db.connect() as conn:
         check_slots(conn, rid, other, messages=2)

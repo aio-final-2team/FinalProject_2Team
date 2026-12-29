@@ -128,3 +128,17 @@ def test_a_plan_fully_claimed_by_old_reviews_finishes(seeded_db, db_client, monk
         assert not conn.scalar(text("SELECT 1 FROM agent_dispatch WHERE incident_id=:r AND status='open'"), dict(r=rid))
         assert commands.get_request(conn, ORG, rid)["status"] in ("needs_info", "awaiting_review")
     assert len(asks(db_client)) == 1
+
+
+def test_one_quote_across_two_messages_uses_whole_request_fallback(seeded_db, db_client):
+    with seeded_db.begin() as conn:
+        rid = start(conn, "consultation", FIRST)
+        commands.append_message(conn, ORG, rid, seed.PARENT, SECOND)
+    together = f"{FIRST}\n{SECOND}"
+    drain(seeded_db, rid, Items(together))
+    with seeded_db.connect() as conn:
+        row, = conn.execute(text("""SELECT d.evidence_start,d.evidence_end,e.detail->'flags' AS flags
+            FROM agent_dispatch d JOIN events e ON e.detail->>'dispatch_id'=d.id::text AND e.detail ? 'flags'
+            WHERE d.incident_id=:r AND d.seq IS NOT NULL"""), dict(r=rid)).all()
+    assert (row.evidence_start, row.evidence_end) == (0, len(together))
+    assert "consultation_spans" not in row.flags and offered(db_client, rid)
