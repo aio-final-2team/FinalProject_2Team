@@ -14,7 +14,7 @@ const { page } = await fixture(`import {NoticesV2,CalendarV2} from '@/v2/live/Mo
   '@/api/staff': `const date='2026-12-24',s=(document_id,document_title)=>({document_id,document_title,location:''});
     export const calendarQuery=()=>({queryKey:['calendar'],queryFn:()=>null,initialData:{items:[{...s('d1','겨울방학 안내'),date,end_date:null,title:'방학',conflict:true,conflict_dates:[date]}]}}),useConfirmEvent=()=>({});
     export const BUSY_LABEL={},kstDate=()=>'',kstDay=()=>'',kstHm=()=>'',useBusyBlocks=()=>({}),useCreateBusyBlock=()=>({}),useDeleteBusyBlock=()=>({}),useNotificationSettings=()=>({}),useSaveNotificationSettings=()=>({});`,
-  '@/v2/live/media': `export const ALLERGY_RE=/.^/,dayLong=d=>d,dayShort=d=>d,Face=()=>null,MealImg=()=>null,thisWeek=()=>({today:'2026-12-24',from:'2026-12-21'}),
+  '@/v2/live/media': `export const AiLine = () => null; export const ALLERGY_RE=/.^/,dayLong=d=>d,dayShort=d=>d,Face=()=>null,MealImg=()=>null,thisWeek=()=>({today:'2026-12-24',from:'2026-12-21'}),
     useAllergyNames=()=>({}),useClassId=()=>'c',useKids=()=>({}),useMealPhotos=()=>({}),useWeekMenu=()=>({});`,
   '@/v2/live/OnState': 'export const LoadFail=()=>null,LoadFailLine=LoadFail,Fail=LoadFail,OnState=LoadFail;',
   '@/v2/live/InboxV2': 'export const Empty=()=>null;', '@/v2/live/AudienceCard': 'export default ()=>null;', '@/v2/live/DocUploadSheet': 'export default ()=>null;',

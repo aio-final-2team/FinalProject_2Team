@@ -4,6 +4,7 @@ import { api, ApiError } from "@/api/client";
 import { useDocument, type Doc, type MenuReview as Review, type MenuRow } from "@/api/documents";
 import { AllergyQuestions } from "./AllergyQuestions";
 import { fmtDate } from "@/domain/datetime";
+import { AGENT } from "@/domain/agentNames";
 
 const meals = ["아침", "오전 간식", "점심", "오후 간식", "저녁"];
 const when = (r: { day?: string | null; meal?: string | null }) => [r.day && fmtDate(r.day), r.meal].filter(Boolean).join(" ");
@@ -107,8 +108,9 @@ function Editor({ doc, review }: {doc: Doc; review: Review}) {
   ) : (
     <section className={box} aria-label="식단 확인">
       <details>
-        <summary className="font-semibold" style={{padding: "14px 16px", cursor: "pointer"}}>읽은 식단 고치기
-          {review.rows.every(r => r.status === "confirmed") && <span className="ml-2 text-footnote font-normal text-ink2">확인함</span>}</summary>
+        <summary className="font-semibold" style={{padding: "14px 16px", cursor: "pointer"}}>{AGENT.schedule}가 읽은 식단
+          {review.rows.every(r => r.status === "confirmed") ? <span className="ml-2 text-footnote font-normal text-ink2">확인함</span>
+            : <span className="block text-footnote font-normal text-ink2">원문과 맞는지 보고, 다르면 고쳐 주세요.</span>}</summary>
         <div className="grid gap-3" style={{padding: "0 16px 16px", gap: 12}}>{body}</div>
       </details>
     </section>

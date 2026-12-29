@@ -17,9 +17,9 @@ const row = { id: 'r', day: '2027-01-11', meal: '점심', status: 'pending', leg
 const review = (more) => ({ state: 'ready', editable: true, questions: [], rows: [row], ...more });
 
 test('잘 읽은 식단은 한 줄로 접어 두고, 알레르기 물음은 그대로 보여요', () => {
-  assert.match(draw(review()), /^<section[^>]*><details><summary[^>]*>읽은 식단 고치기/);
+  assert.match(draw(review()), /^<section[^>]*><details><summary[^>]*>스케줄 에이전트가 읽은 식단.*원문과 맞는지 보고, 다르면 고쳐 주세요/);
   assert.doesNotMatch(draw(review()), /확인 전|확인함/);
-  assert.match(draw(review({ rows: [{ ...row, status: 'confirmed' }] })), /<summary[^>]*>읽은 식단 고치기.*확인함/);
+  assert.match(draw(review({ rows: [{ ...row, status: 'confirmed' }] })), /<summary[^>]*>스케줄 에이전트가 읽은 식단.*확인함/);
   assert.match(draw(review({ questions: [{ item: '키위', foods: [] }] })), /^<p>알레르기 물음/);
   assert.equal(draw(review({ editable: false })), '');
 });

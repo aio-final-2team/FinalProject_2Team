@@ -19,7 +19,8 @@ import { useNotifications, useReadNotification, type Notification } from "@/api/
 import { TYPE_LABEL } from "@/api/requests";
 import { failedPhotoPath } from "@/features/notes/photos/photoDate";
 import DocUploadSheet from "./DocUploadSheet";
-import { dayLong, dayShort, Face, MealImg, thisWeek, useClassId, useKids, useMealPhotos, useWeekMenu } from "./media";
+import { AGENT } from "@/domain/agentNames";
+import { AiLine, dayLong, dayShort, Face, MealImg, thisWeek, useClassId, useKids, useMealPhotos, useWeekMenu } from "./media";
 
 /**
  * 캔버스 v2에 시안이 없던 '전체' 안 화면들(12/18 성주 "없는 내용은 만들어줘").
@@ -92,6 +93,8 @@ export function MealsV2() {
             </section></DaySlide>
           )
         )}
+        {/* 사람이 원문과 맞춰 보기 전인 식단만(#815). 끼니마다 붙이지 않고 한 줄로(12/29 성주) */}
+        {day?.meals.some((m) => m.status === "pending") && <AiLine who={AGENT.schedule}>식단표를 읽고 옮긴 식단이에요. 아래 원문과 맞춰 볼 수 있어요.</AiLine>}
         <MenuDocs classroom={classId} to={(id) => `/teacher/class/${id}`} />
       </main>
     </>
@@ -569,8 +572,9 @@ export function NoticesV2() {
   const [more, setMore] = useState<string[]>([]);
   const [kind, setKind] = useState("all");
   const { from: mon } = thisWeek();
-  const SPANS = [["later", "그 뒤"], ["next", `다음 주 (${range(addDays(mon, 7), addDays(mon, 13))})`], ["this", `이번 주 (${range(mon, addDays(mon, 6))})`], ["last", `지난주 (${range(addDays(mon, -7), addDays(mon, -1))})`], ["older", "그 전"]] as const;
-  const spanOf = (d: string) => (d > addDays(mon, 13) ? "later" : d > addDays(mon, 6) ? "next" : d >= mon ? "this" : d >= addDays(mon, -7) ? "last" : "older");
+  const monthStart = `${kstDate().slice(0, 7)}-01`; /* 이번 달 1일에 시작한 월간 일정·간식표가 그 전에 묻히지 않게(#835 태웅님) */
+  const SPANS = [["later", "그 뒤"], ["next", `다음 주 (${range(addDays(mon, 7), addDays(mon, 13))})`], ["this", `이번 주 (${range(mon, addDays(mon, 6))})`], ["last", `지난주 (${range(addDays(mon, -7), addDays(mon, -1))})`], ["month", "이번 달"], ["older", "그 전"]] as const;
+  const spanOf = (d: string) => (d > addDays(mon, 13) ? "later" : d > addDays(mon, 6) ? "next" : d >= mon ? "this" : d >= addDays(mon, -7) ? "last" : d >= monthStart ? "month" : "older");
   const list = (docs.data ?? []).filter((d) => (DOC_ORDER as readonly string[]).includes(d.doc_type) && d.status === "active")
     .sort((a, b) => b.effective_from.localeCompare(a.effective_from));
   const asking = list.filter((d) => d.open_conflicts);

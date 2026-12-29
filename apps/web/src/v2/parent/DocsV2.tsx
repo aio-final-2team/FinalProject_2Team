@@ -13,6 +13,7 @@ import { range } from "../live/when";
 export default function DocsV2() {
   const docs = useDocuments();
   const [more, setMore] = useState(false);
+  const month = `${kstDate().slice(0, 7)}-01`; /* 이번 달 1일에 시작한 안내가 그 전에 묻히지 않게(#835 태웅님) */
   const mon = mondayOf(kstDate()), last = addDays(mon, -7), next = addDays(mon, 7), later = addDays(mon, 14);
   const items = (docs.data ?? []).filter((d) => d.doc_type !== "menu").sort((a, b) => b.effective_from.localeCompare(a.effective_from));
   const spans: [string, (d: string) => boolean][] = [
@@ -20,7 +21,8 @@ export default function DocsV2() {
     [`다음 주 (${range(next, addDays(later, -1))})`, (d) => d >= next && d < later],
     [`이번 주 (${range(mon, addDays(next, -1))})`, (d) => d >= mon && d < next],
     [`지난주 (${range(last, addDays(mon, -1))})`, (d) => d >= last && d < mon],
-    ["그 전", (d) => d < last],
+    ["이번 달", (d) => d >= month && d < last],
+    ["그 전", (d) => d < last && d < month],
   ];
   return (
     <>
