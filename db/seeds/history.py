@@ -19,14 +19,13 @@ from agents.photos import faces, quality
 from app.core import media
 from app.core.class_photos import pack, seed_gallery, unpack
 from app.core.constants import CARE_REQUEST_TYPES, notification_title
-from app.core.schedule import KST, due_at
+from app.core.schedule import KST, due_at, school_day
 from app.mock import seed
 from app.modules.requests.events import record, set_status
 
 DATA = seed.fixtures_dir() / "history"
 NOTES = json.loads((DATA / "notes.json").read_text())["days"]
 COMMUNITY = json.loads((DATA / "community.json").read_text())
-HOLIDAYS = {date(2026, 12, 25), date(2027, 1, 1)}
 USERS = {user["login_id"]: user for user in seed.USERS}
 CHILDREN = {child["display_name"]: child for child in seed.CHILDREN}
 CLASSES = {"star": (seed.CLASS_STAR, seed.TEACHER), "sun": (seed.CLASS_SUN, seed.TEACHER_OTHER)}
@@ -42,7 +41,7 @@ def school_days(on, count, step=-1):
     days, day = [], on
     while len(days) < count:
         day += timedelta(days=step)
-        if day.weekday() < 5 and day not in HOLIDAYS:
+        if school_day(day):
             days.append(day)
     return days
 
@@ -399,7 +398,7 @@ def seed_requests(connection, on, days, relative):
     director = seed.DIRECTOR
     if relative:
         # 고정 날짜(11/16~20) 요청을 오늘로 끝나는 등원일 닷새로 옮겨요. 지난 날의 투약·귀가는 처리 끝난 것으로 둬요.
-        window = sorted(([on] if on.weekday() < 5 and on not in HOLIDAYS else []) + days)[-5:]
+        window = sorted(([on] if school_day(on) else []) + days)[-5:]
         dated = [r for r in seed.DEMO_NOTE_REQUESTS if "created_at" in r]
         slots = dict(zip(sorted({r["created_at"].astimezone(KST).date() for r in dated}), window, strict=True))
         for source in dated:

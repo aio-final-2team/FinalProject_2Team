@@ -89,6 +89,8 @@ def care_answer(requests, named=None):
             none.append(label)
         if late:
             past.append("\n".join([f"날이 지났는데 완료하지 않은 {label} {len(late)}건", *told(kind, late, days=True)]))
+    if past:  # '오늘 케어' 화면에는 오늘 것만 있어요.
+        past.append("날이 지난 요청은 아이 화면에서 완료할 수 있어요.")
     later = sum(on(row) > today for row in requests)
     parts = [*now, *([f"오늘 남은 {'·'.join(none)} 요청은 없어요."] if none else []), *past]
     if later:
@@ -108,8 +110,6 @@ def allergy_answer(rows, named=None):
     lines = [f"보호자가 확인한 알레르기 메모가 있는 아이는 {len(rows)}명이에요."] if rows else [
         "보호자가 확인한 알레르기 메모가 없어요. 적지 않았을 수도 있으니 보호자께 한 번 더 확인해 주세요."]
     lines.extend(f"· {row['child_name']} · {' / '.join(row['notes'])}" for row in rows)
-    if named is not None:
-        lines.append("맡은 반의 기록만 보여요.")
     if named and named.get("other"):
         lines.append(OTHER_ALLERGY_NOTE)
     return "\n".join(lines)
