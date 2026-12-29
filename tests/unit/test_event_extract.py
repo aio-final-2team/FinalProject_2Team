@@ -101,6 +101,11 @@ def test_wrong_copies_are_asked_once_more_and_then_left_to_a_person(read):
     for again in (dict(events=[], other_dates=[0, 1]), ModelError("끊김")):
         rows, _ = read(body, [good, more], again)
         assert ("소풍", "pending") in [(r[0], r[4]) for r in rows]
+    # 다시 받은 답이 나아도, 처음에 바르게 읽은 날이 거기 없으면 사람에게 묻는다
+    body, off = body + "\n근로자의 날 1/1", event("근로자의 날", 3, "2027-01-01", "1/1", id=3, kind="closed")
+    fixed = event("잔치", 2, "2026-12-18", "12/18", id=2)
+    rows, _ = read(body, [good, more, off], dict(events=[good, fixed], event_dates=[dict(ref=0, id=1), dict(ref=1, id=2)], other_dates=[2]))
+    assert [(r[0], r[4]) for r in rows] == [("소풍", "pending"), ("잔치", "pending"), ("근로자의 날", "unread")]
     with pytest.raises(ModelError):
         read(body, ModelError("끊김"))
     with pytest.raises(ValueError):
