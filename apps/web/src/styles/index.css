@@ -221,3 +221,13 @@ nav[data-bottom-bar]:not(.tabs) .inline-block:has(> svg[width="100%"]) { margin-
 @media (max-width: 1023.98px) {
   :root[style*="--ui-icon-scale"] main:has(.v2.v2-in) { --tabh: calc(66px * var(--ui-icon-scale) + max(8px, env(safe-area-inset-bottom))); }
 }
+/* WebView 글자 확대는 em 길이를 키우지 않으므로 배지는 상한 없는 실측 글자 배율을 쓴다. */
+/* 메뉴를 늘린 22px은 캐릭터 칸에서 빼서 기본 배치·그림 크기를 유지한다. */
+:root[style*="--ui-icon-scale"] .pv2 .tab.ctr { height: calc(100% - 22px); }
+:root[style*="--ui-icon-scale"] :is(.count-badge, .pv2 .tab .nb, .pv2 .side-nb, .v2 .tabs .nb, .v2 .side .nb, .v2 .ib44 .bd) {
+  height: calc(var(--count-size, 16px) * var(--ui-text-scale)); min-width: calc(var(--count-size, 16px) * var(--ui-text-scale));
+  padding-inline: calc(var(--count-pad, 4px) * var(--ui-text-scale));
+  line-height: 1; letter-spacing: 0; border-radius: 999px; flex-shrink: 0;
+}
+.v2 :is(.tabs .nb, .ib44 .bd) { --count-size: 18px; --count-pad: 5px; }
+:is(.pv2 .side-nb, .v2 .side .nb) { --count-size: 20px; --count-pad: 6px; }

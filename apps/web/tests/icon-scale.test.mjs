@@ -19,6 +19,7 @@ function browser(height = 100) {
 test('[TEST] 그려진 100px 글자가 130px이면 아이콘도 1.3배예요', () => {
   const b = browser(130); watchIconScale();
   assert.equal(b.values.get('--ui-icon-scale'), '1.3');
+  assert.equal(b.values.get('--ui-text-scale'), '1.3');
   assert.match(b.probes[0].style.cssText, /visibility:hidden.*font:100px\/1/);
   assert.equal(b.probes[0].removed, true);
 });
@@ -26,6 +27,7 @@ test('[TEST] 그려진 100px 글자가 130px이면 아이콘도 1.3배예요', (
 test('[TEST] 최대 글자와 작은 글자는 아이콘을 1~1.5배 안에 둬요', () => {
   const b = browser(200); watchIconScale();
   assert.equal(b.values.get('--ui-icon-scale'), '1.5');
+  assert.equal(b.values.get('--ui-text-scale'), '2');
   b.height(80); b.events.pageshow(); assert.equal(b.values.size, 0);
   b.height(100); b.events.pageshow(); assert.equal(b.values.size, 0);
 });

@@ -10,11 +10,14 @@ export function watchIconScale() {
     probe.textContent = "M";
     probe.style.cssText = "position:fixed;visibility:hidden;pointer-events:none;display:inline-block;font:100px/1 monospace;padding:0;border:0;white-space:nowrap";
     document.body.append(probe);
-    const scale = Math.min(1.5, Math.max(1, probe.getBoundingClientRect().height / 100));
+    const textScale = Math.max(1, probe.getBoundingClientRect().height / 100);
+    const scale = Math.min(1.5, textScale);
     probe.remove();
     const style = document.documentElement.style;
     if (scale > 1.01) style.setProperty("--ui-icon-scale", String(scale));
     else style.removeProperty("--ui-icon-scale");
+    if (scale > 1.01) style.setProperty("--ui-text-scale", String(textScale));
+    else style.removeProperty("--ui-text-scale");
   };
   update();
   document.addEventListener("visibilitychange", update);
