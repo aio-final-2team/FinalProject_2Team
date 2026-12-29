@@ -320,7 +320,7 @@ function Answer({ turn, onRetry, onResult, onOther }: { turn: Turn; onRetry: (id
   if (turn.pending || turn.a === undefined) return <OnGroup><Dots /></OnGroup>;
   return (
     <OnGroup>
-      {turn.conflict && <span className="chip ai in">자료끼리 날짜가 달라요</span>}
+      {turn.conflict && <span className="chip ai in">자료끼리 내용이 달라요</span>}
       {turn.a && <div className="bub ans in" style={{ whiteSpace: "pre-line" }}><Typed text={turn.a} onDone={() => setTyped(true)} /></div>}
       {typed && turn.evidence && turn.evidence.length > 0 && <div className="in"><EvidenceChips items={turn.evidence} /></div>}
       {typed && turn.actions && turn.actions.length > 0 && <ActionCards cards={turn.actions} results={turn.results} onResult={onResult} onOther={onOther} />}

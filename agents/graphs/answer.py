@@ -495,7 +495,7 @@ def _review(model, question, draft, candidates, attempt, trace, today=None, who=
                    "자료(chunks)에 없는 사실·날짜·숫자·준비물을 답처럼 말하거나 추측을 섞었으면 통과시키지 않는다. "
                    "확인해서 알려 주겠다는 말만 있으면 통과다.")
     if draft.get("conflict"):
-        prompt += "\nconflict=true인 draft는 질문의 답이 아니라 자료끼리 어떻게 다른지 쓴 설명이다. 자료마다 적힌 내용을 인용 그대로 옮겼는지 대조한다."
+        prompt += "\nconflict=true인 draft는 질문의 답이 아니라 자료끼리 어떻게 다른지 쓴 설명이다. 자료마다 적힌 내용을 뜻이 바뀌지 않게 옮겼는지 대조한다. 말을 줄이거나 날짜를 다른 꼴로 적은 것은 괜찮다."
     if "rest" in draft and not draft.get("conflict"):
         prompt += REST_CHECK
     payload = {"question": mask_sensitive(question), "asked_on": day_label(today), "draft": draft["text"],
