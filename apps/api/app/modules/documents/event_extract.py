@@ -12,7 +12,9 @@ from app.modules.documents.menu_check import DATE, WEEK, _matches_day, source
 
 # 달 없이 '19(금)', '30 일 ( 화 )', '(11.금)'처럼 요일을 붙인 날도 날짜 꼴이다
 SHORT_DATE = re.compile(r"(?<![\d.])(\d{2})\.\s?(\d{1,2})\.\s?(\d{1,2})(?!\.?\d)")
-TOKEN = re.compile(SHORT_DATE.pattern + "|(?:" + DATE.pattern + r")(?!\.\d)|(?<![\d./:-])\d{1,2}(?=\s*일?\s*\(\s*[월화수목금토일]\s*\)|\.[월화수목금토일](?![가-힣]))")
+# '4. 10월 23일'의 4는 순서 번호라 4월 10일로 읽지 않는다
+NUMBERED_MONTH = r"(?!\d{1,2}\.(?:\s+\d{1,2}\s*|\d{1,2})월(?!요일))"
+TOKEN = re.compile(SHORT_DATE.pattern + "|" + NUMBERED_MONTH + "(?:" + DATE.pattern + r")(?!\.\d)|(?<![\d./:-])\d{1,2}(?=\s*일?\s*\(\s*[월화수목금토일]\s*\)|\.[월화수목금토일](?![가-힣]))")
 GRID_DAY = re.compile(r"(?<=\| )\d{1,2}(?=<br>)")  # 달력 표에서 글이 적힌 날의 칸
 WEEKDAY = re.compile(r"\s*[.일]?\s*(?:\(([월화수목금토일])(?:요일)?\)|([월화수목금토일])요일)|\.([월화수목금토일])(?![가-힣])")
 MONTH = re.compile(r"(\d{1,2})\s*월(?!요일)")
@@ -215,20 +217,37 @@ def _row(event, day, last, status, positions, lines, more):
                               **({"until": event.last_text} if event.last and event.last_text else {}), **more))
 
 
-def _left(ref, lines, positions, start):
+def _left(ref, lines, positions, start, event=None):
     """행사인지 아닌지 답을 받지 못한 날짜. 날은 사람이 고치기 쉽게 가장 그럴듯한 날로 둔다."""
     n, token = ref
     line = lines[n]
-    days = (start + timedelta(days=i) for i in range(-31, 366))
-    day = next((d for d in days if _on(token, d, start, range(1, 13))), start)
-    return dict(title=line.strip(" |-*#")[:TITLE] or token, date=day, end_date=None, closed=False, kind="event",
-                status="unread", key=None, evidence=dict(positions[n], quote=line[:QUOTE], when=token, reason="일정인지 확인해 주세요"))
+    # 달을 안 적은 날은 적힌 요일이 맞고, 그 일이 있는 달(모르면 적용 시작일의 달)부터 가까운 날로 짐작한다
+    near, weekday = event.first if event else start, _weekday(line, token, token)
+    days = [d for d in (start + timedelta(days=i) for i in range(-31, 366)) if _on(token, d, start, range(1, 13))]
+    day = min(days, key=lambda d: (bool(weekday) and weekday != WEEK[d.weekday()], d < near.replace(day=1), abs(d - near)), default=start)
+    return dict(title=(event.name if event else line.strip(" |-*#"))[:TITLE] or token, date=day, end_date=None, closed=False, kind="event",
+                status="unread", key=None, evidence=dict(positions[n], quote=line[:QUOTE], when=token,
+                              reason="이 날에도 하는 일인지 확인해 주세요" if event else "일정인지 확인해 주세요"))
+
+
+def _told(ref, spans, start, months):
+    """이 날짜를 이은 일에 그 날의 줄이 있는지. 줄이 적은 바로 그 글자는 _problem이 따로 맞춰 보므로 여기서는 있는 것으로 본다."""
+    n, token = ref
+    for event, days in spans:
+        first, until = (next((m[0].strip() for m in TOKEN.finditer(text)), "") for text in (event.when, event.last_text))
+        if token == until or token == first and n == event.when_line or any(
+                _on(token, day, start, months) for day in (event.first, event.last) if day):
+            return True
+        if any(_on(token, begin + timedelta(days=i), start, months)
+               for begin, end in days for i in range(min(((end or begin) - begin).days, 366) + 1)):
+            return True
+    return False
 
 
 def _check(events, dates, wrong, refs, lines, positions, start, months, rooms, end):
     """(장부에 넣을 줄들, 다시 물을 칸들, 짝을 확인할 행사들)."""
     rows, wrong, ids = [], list(wrong), {event.id for event in events}
-    days = {}
+    days, told = {}, {}
     for event in events:
         days.setdefault(event.id, set()).add((event.first, event.last, tuple(event.weekdays)))
     far = []
@@ -241,6 +260,7 @@ def _check(events, dates, wrong, refs, lines, positions, start, months, rooms, e
         elif not why and _doubt(event, events, lines, start, end):
             far.append(event)
         spans, weekly = _expand(event) if not why else ([(event.first, event.last)], {})
+        told.setdefault(event.id, []).append((event, spans))
         why = why or weekly.get("reason")
         extra = weekly | (dict(reason=why, calendar_mismatch=calendar_mismatch) if why else {})
         rows += [_row(event, day, last, "unread" if why else "pending", positions, lines, extra) for day, last in spans]
@@ -248,6 +268,11 @@ def _check(events, dates, wrong, refs, lines, positions, start, months, rooms, e
         if number not in dates or dates[number] is not None and dates[number] not in ids:
             wrong.append([f"date_refs {number}", "이 날짜가 무엇인지 답이 없거나 그 id의 행사가 없다", ref[1]])
             rows.append(_left(ref, lines, positions, start))
+        elif dates[number] is not None and not _told(ref, told[dates[number]], start, months):
+            event = told[dates[number]][0][0]
+            wrong.append([f"date_refs {number}", f"이 날짜를 id {dates[number]} '{event.name}'에 이었는데 events에 그 일의 이 날 줄이 없다. "
+                          "이 날도 그 일을 하는 날이면 이 날의 줄을 더 적고, 따로 챙길 날이 아니면 other_dates에, 날짜가 아니면 not_dates에 적는다", ref[1]])
+            rows.append(_left(ref, lines, positions, start, event))
     multiple = {key: [e for e in events if e.id == key] for key, spans in days.items() if len(spans) > 1}
     return rows, wrong, [e for e in far if e.id not in multiple], multiple
 

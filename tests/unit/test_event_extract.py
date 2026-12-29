@@ -127,9 +127,10 @@ def test_every_date_like_number_needs_an_answer(read):
 def test_far_apart_name_and_date_are_checked_as_a_pair(read):
     body = "재롱잔치 안내\n신청은 12/10까지\n장소는 강당\n12/18(금) 열 시"
     show = event("재롱잔치", 1, "2026-12-18", "12/18(금)", when_line=4)
-    rows, asked = read(body, [show], yes=[0])
+    answer = dict(events=[show], event_dates=[dict(ref=1, id=1)], other_dates=[0])
+    rows, asked = read(body, answer, yes=[0])
     assert rows[0][4] == "pending" and asked[-1]["questions"][0]["date"] == "2026-12-18"
-    assert read(body, [show])[0][0][4:] == ("unread", "이름과 날짜의 짝을 확인해 주세요")
+    assert read(body, answer)[0][0][4:] == ("unread", "이름과 날짜의 짝을 확인해 주세요")
 
 
 def test_weekly_event_is_spread_over_the_calendar_and_keeps_one_group(monkeypatch):
@@ -325,8 +326,8 @@ def test_day_and_weekday_written_apart_are_a_date_and_the_weekday_is_checked(rea
     ("| 03-10 나들이 |", "2028-02-10", "10"),
 ])
 def test_bare_calendar_day_cannot_borrow_a_digit_month_or_year(read, body, day, when):
-    (row,), asked = read(body, [event("나들이", 1, day, when)], start=date(2028, 2, 1), title="[TEST] 2월 달력")
-    assert row[4] == "unread" and len(asked) == 2
+    rows, asked = read(body, [event("나들이", 1, day, when)], start=date(2028, 2, 1), title="[TEST] 2월 달력")
+    assert {row[4] for row in rows} == {"unread"} and len(asked) == 2
     assert "first가 when" in asked[1]["wrong_cells"][0][1]
 
 
@@ -376,7 +377,8 @@ def test_two_days_in_one_line_with_the_first_event_named_in_the_title(read):
     first = event("봄방학", 0, "2027-02-15", "2월 15일", when_line=1,
                   kind="closed", last="2027-02-19", last_text="2월 19일")
     second = event("다시 만나는 날", 1, "2027-02-22", "2월 22일", id=2)
-    rows, asked = read(body, [first, second], title="[TEST] 봄방학 안내", start=date(2027, 2, 1), yes=[0])
+    linked = [dict(ref=n, id=id) for n, id in enumerate((1, 1, 2))]
+    rows, asked = read(body, dict(events=[first, second], event_dates=linked), title="[TEST] 봄방학 안내", start=date(2027, 2, 1), yes=[0])
     assert [(r[0], r[1], r[4]) for r in rows] == [
         ("봄방학", "2027-02-15", "pending"), ("다시 만나는 날", "2027-02-22", "pending")]
     assert len(asked) == 2 and "questions" in asked[1]
@@ -414,7 +416,8 @@ def test_pair_and_multiple_date_questions_use_one_call(read):
     events = [event("흙 놀이", 1, "2026-12-04", "12/4", when_line=3),
               event("흙 놀이", 4, "2026-12-11", "12/11"),
               event("별빛 모임", 5, "2026-12-18", "12/18", when_line=7, id=2)]
-    rows, asked = read("흙 놀이\n신청 12/2\n12/4\n흙 놀이 12/11\n별빛 모임\n신청 12/8\n12/18", events, yes=[0, 1])
+    rows, asked = read("흙 놀이\n신청 12/2\n12/4\n흙 놀이 12/11\n별빛 모임\n신청 12/8\n12/18",
+                       dict(events=events, event_dates=[dict(ref=n, id=id) for n, id in ((1, 1), (2, 1), (4, 2))], other_dates=[0, 3]), yes=[0, 1])
     assert all(r[4] == "pending" for r in rows)
     assert len(asked) == 2 and len(asked[-1]["questions"]) == 2
 
@@ -641,3 +644,39 @@ def test_duplicate_end_weekday_mismatch_is_left_for_a_person(read):
              event("겨울공연", 1, "2026-12-24", "12/24", last="2026-12-25", last_text="12/25(월)")]
     rows, _ = read("겨울공연 12/24~12/25(월)", items, title="[TEST] 겨울공연 12월 24일부터 12월 25일")
     assert len(rows) == 1 and rows[0][4:] == ("unread", "끝나는 날짜와 요일이 달력과 맞지 않아요")
+
+
+SAND = "※ 12월 모래 놀이 : 1일(화), 8일(화), 9일(수)-하늘반"
+
+
+def test_a_date_tied_to_an_event_without_that_day_is_asked_again(read):
+    days = [event("하늘반 모래 놀이", 1, f"2026-12-{day:02}", f"{day}일({week})") for day, week in ((1, "화"), (8, "화"), (9, "수"))]
+    linked = [dict(ref=n, id=1) for n in range(3)]
+    rows, asked = read(SAND, dict(events=days[:1], event_dates=linked), dict(events=days, event_dates=linked), yes=[0])
+    assert [(r[1], r[4]) for r in rows] == [("2026-12-01", "pending"), ("2026-12-08", "pending"), ("2026-12-09", "pending")]
+    wrong = asked[1]["wrong_cells"]
+    assert [(w[0], w[2]) for w in wrong] == [("date_refs 1", "8일"), ("date_refs 2", "9일")]
+    assert "하늘반 모래 놀이" in wrong[0][1] and "이 날 줄이 없다" in wrong[0][1]
+
+
+def test_a_tied_day_still_missing_goes_to_a_person_with_the_event_name(read):
+    first = event("하늘반 모래 놀이", 1, "2026-12-01", "1일(화)")
+    rows, asked = read(SAND, dict(events=[first], event_dates=[dict(ref=n, id=1) for n in range(3)]), yes=[0])
+    assert sum("date_refs" in data for data in asked) == 2 and rows == [
+        ("하늘반 모래 놀이", "2026-12-01", None, "event", "pending", None),
+        *(("하늘반 모래 놀이", f"2026-12-0{day}", None, "event", "unread", "이 날에도 하는 일인지 확인해 주세요") for day in (8, 9))]
+
+
+@pytest.mark.parametrize("body,item", [
+    ("방학 12/28~1/5, 1월 1일은 새해", event("방학", 1, "2026-12-28", "12/28", kind="period", last="2027-01-05", last_text="1/5")),
+    ("신청은 1월 3일까지예요. 마감 1/3", event("신청 마감", 1, "2027-01-03", "1월 3일", kind="period")),
+    ("12/1~12/24 매주 수요일 숲 놀이. 12/2, 12/9에는 장화", event("숲 놀이", 1, "2026-12-01", "12/1", last="2026-12-24", last_text="12/24", weekdays=["수"])),
+])
+def test_days_covered_by_a_period_a_repeat_or_a_deadline_are_not_asked_again(read, body, item):
+    rows, asked = read(body, [item], yes=[0])
+    assert not any("wrong_cells" in data for data in asked) and all(r[4] == "pending" for r in rows)
+
+
+def test_a_section_number_before_a_month_is_not_a_date(read):
+    rows, asked = read("4. 10월 23일(금) 사진 촬영\n5. 11월 행사", [event("사진 촬영", 1, "2026-10-23", "10월 23일(금)")], start=date(2026, 10, 1))
+    assert [token for *_, token in asked[0]["date_refs"]] == ["10월 23일"] and [r[4] for r in rows] == ["pending"]
