@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { fixture } from './render.mjs';
-const { draw } = await fixture(`
+const { draw, readingLineInput } = await fixture(`
  import { renderToStaticMarkup } from 'react-dom/server';
+ export { readingLineInput } from '@/components/ReadingReview';
  import { ReadingReview } from '@/components/ReadingReview';
  export const draw = (review) => { globalThis.review = review; return renderToStaticMarkup(<ReadingReview id="[TEST]" />); };
 `, {
@@ -28,4 +29,9 @@ test('맞춰 보지 못한 쪽 안내는 줄이 없어도 남아요',()=>{
  const html=draw({lines:[],notes:['2쪽은 그림과 맞춰 보지 못했어요. 원문을 봐 주세요.']});
  assert.match(html,/2쪽은 그림과 맞춰 보지 못했어요/);
  assert.doesNotMatch(html,/0군데|<button/);
+});
+
+test('붙여 넣은 줄바꿈을 빈칸으로 바꾸고 다른 글자는 그대로 둬요',()=>{
+ assert.equal(readingLineInput('첫줄\r\n둘째\n셋째\r넷째\u2028다섯째\u2029끝'), '첫줄 둘째 셋째 넷째 다섯째 끝');
+ assert.equal(readingLineInput('## [TEST]  준비물: 물통'), '## [TEST]  준비물: 물통');
 });

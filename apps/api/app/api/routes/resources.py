@@ -170,7 +170,9 @@ def _document(user, row, **options):
                 "event_review": backend.documents.event_review(user, row),
                 **backend.documents.comparison(user, row)}
     if user.role != "parent":
-        document["reading_review"] = reading_review.view(user, row) if config.settings.data_backend == "db" else None
+        review = document.get("event_review") or {}
+        hidden = {*review.get("unread_pages", []), *review.get("partial_pages", [])}
+        document["reading_review"] = reading_review.view(user, row, hidden=hidden) if config.settings.data_backend == "db" else None
     return {**document, "open_conflicts": sum(c.get("choice", "old") is None for c in document["conflicts"])}
 
 
@@ -215,7 +217,7 @@ def document_list(page: int = Query(1, ge=1), size: int = Query(20, ge=1, le=100
     return listing
 
 
-@router.get("/documents/{document_id}", response_model=DocumentDetailResponse, response_model_exclude_unset=True, responses=errors(401, 403, 404, 422))
+@router.get("/documents/{document_id}", response_model=DocumentDetailResponse, responses=errors(401, 403, 404, 422))
 def document_detail(document_id: UUID, user: CurrentUser = Depends(require_roles("teacher", "director", "parent"))):
     # 학부모는 원 일정의 출처 통신문을 열 때 와요. 보호자용 사용 중 자료 중 원 전체·아이 반 것만 봐요(in_scope).
     row = backend.documents.in_scope(user, document_id)

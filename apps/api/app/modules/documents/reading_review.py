@@ -6,13 +6,14 @@ from tempfile import NamedTemporaryFile
 from zipfile import BadZipFile, ZipFile
 from PIL import Image
 from sqlalchemy import text
-from app.core import media, page_images
+from app.core import media
 from app.core.db import transaction
 from app.core.errors import ApiError
 from agents.guardrails.injection import suspicious_chunk
 from app.modules.requests.events import record
 from app.modules.orchestration import store
 from . import audience, embedding
+from .parsing import _clean
 
 
 def _allowed(user, doc):
@@ -24,12 +25,13 @@ def _allowed(user, doc):
     return row
 
 
-def _archive(doc):
+def _archive(doc, *, metadata_only=False):
     path = media.path(f"_document_pages/{doc}.zip")
     try:
         with ZipFile(path) as z:
-            entries = {name: z.read(name) for name in z.namelist()}
-        return path, entries, json.loads(entries.get("read.json", b"{}"))
+            data = json.loads(z.read("read.json"))
+            entries = {} if metadata_only else {name: z.read(name) for name in z.namelist()}
+        return path, entries, data
     except (OSError, ValueError, KeyError, BadZipFile):
         raise ApiError(404, "NOT_FOUND") from None
 
@@ -43,17 +45,16 @@ def _line(data, line):
     return item
 
 
-def view(user, row):
+def view(user, row, *, hidden=()):
     if user.role == "parent" or row["status"] != "active" or row["ingest_status"] != "succeeded":
         return None
     try:
         _allowed(user, row["id"])
-        _, _, data = _archive(row["id"])
+        _, _, data = _archive(row["id"], metadata_only=True)
     except ApiError as error:
         if error.status in (403, 404):
             return None
         raise
-    hidden = set(page_images.missing(row["id"])) | set(page_images.missing(row["id"], kind="partial"))
     notes = []
     messages = {"unverified": "그림과 맞춰 보지 못했어요", "text_only": "글자만 읽었어요", "timeout": "시간 안에 모두 옮기지 못했어요"}
     for mark in data.get("marks", []):
@@ -67,10 +68,12 @@ def view(user, row):
 
 def image(user, doc, line):
     _allowed(user, doc)
-    _, entries, data = _archive(doc)
+    path, _, data = _archive(doc, metadata_only=True)
     item = _line(data, line)
     try:
-        with Image.open(BytesIO(entries[f"{item['page']}.jpg"])) as source:
+        with ZipFile(path) as archive:
+            jpeg = archive.read(f"{item['page']}.jpg")
+        with Image.open(BytesIO(jpeg)) as source:
             box = item.get("box")
             if box:
                 source = source.crop((0, max(0, int((box["top"]-.03)*source.height)), source.width,
@@ -82,19 +85,54 @@ def image(user, doc, line):
         raise ApiError(404, "NOT_FOUND") from None
 
 
-def _replace(conn, org, doc, old, value):
+def _positions(data, chunks):
+    locations = [(c["id"], n, line) for c in chunks for n, line in enumerate(c["content"].splitlines())]
+    order = sorted(range(len(data["doubt"])), key=lambda i: (data["doubt"][i]["page"], i))
+    # 같은 쪽의 같은 글은 있는 box의 위→아래 순서로만 순번을 정해요.
+    groups = {}
+    for i in order:
+        item = data["doubt"][i]
+        groups.setdefault((item["page"], _clean([item["text"]])), []).append(i)
+    for group in groups.values():
+        if all(data["doubt"][i].get("box") for i in group):
+            sorted_group = iter(sorted(group, key=lambda i: data["doubt"][i]["box"]["top"]))
+            order = [next(sorted_group) if i in group else i for i in order]
+    candidates = {}
+    for i in order:
+        item = data["doubt"][i]
+        saved = item.get("target")
+        candidates[i] = [n for n, (chunk, line, content) in enumerate(locations)
+                         if ([chunk, line] == saved if saved is not None else _clean([content]) == _clean([item["text"]]))]
+    order = [i for i in order if candidates[i]]
+    earliest, latest, before, after = {}, {}, -1, len(locations)
+    for i in order:
+        before = next((n for n in candidates[i] if n > before), len(locations))
+        earliest[i] = before
+    for i in reversed(order):
+        after = next((n for n in reversed(candidates[i]) if n < after), -1)
+        latest[i] = after
+    for i in order:
+        if earliest[i] == latest[i] and 0 <= earliest[i] < len(locations):
+            chunk, line, _ = locations[earliest[i]]
+            data["doubt"][i]["target"] = [chunk, line]
+    return locations
+
+
+def _replace(conn, org, doc, data, item, value):
     chunks = conn.execute(text("SELECT id,location,content FROM document_chunks WHERE org_id=:org AND document_id=:doc ORDER BY chunk_index"), dict(org=org, doc=doc)).mappings().all()
-    matches = [(c, n) for c in chunks for n, line in enumerate(c["content"].splitlines()) if line == old]
-    if len(matches) != 1:
-        raise ApiError(409, "INVALID_TRANSITION", "원문 줄의 위치가 달라졌어요. 다시 확인해 주세요.")
-    chunk, n = matches[0]
+    _positions(data, chunks)
+    target = item.get("target")
+    if target is None:
+        raise ApiError(409, "INVALID_TRANSITION", "원문 줄의 위치를 정하지 못했어요. 다시 확인해 주세요.")
+    chunk = next(c for c in chunks if c["id"] == target[0])
+    n = target[1]
     lines = chunk["content"].splitlines(keepends=True)
+    old = lines[n].splitlines()[0]
     if old.startswith("## "):
         value = "## " + value.removeprefix("## ")
     lines[n] = value + lines[n][len(old):]
     conn.execute(text("UPDATE document_chunks SET content=:body,location=:location,embedding=NULL WHERE id=:id"),
                  dict(id=chunk["id"], body="".join(lines), location=value[3:].strip() if old.startswith("## ") else chunk["location"]))
-
     return suspicious_chunk("".join(lines))
 
 
@@ -138,11 +176,11 @@ def decide(user, doc, line, value):
             if value.splitlines() != [value] or not value.strip():
                 raise ApiError(422, "VALIDATION_FAILED")
             jobs = _reread(conn, user.org_id, doc)
-            suspicious = _replace(conn, user.org_id, doc, item["text"], value)
+            suspicious = _replace(conn, user.org_id, doc, data, item, value)
         record(conn, dict(org_id=user.org_id, id=None), "checked", actor_type="user", actor_id=user.id,
                document_id=str(doc), page=item["page"], reading_decision="corrected" if value is not None else "confirmed", suspicious=suspicious)
         item["resolved"] = True
         _save(path, entries, data)
     if value is not None:
         embedding.index_document(doc)
-    return view(user, row), jobs
+    return view(user, row, hidden={*json.loads(entries.get("unread.json", b"[]")), *json.loads(entries.get("partial.json", b"[]"))}), jobs

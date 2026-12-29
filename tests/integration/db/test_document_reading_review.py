@@ -41,7 +41,7 @@ def test_agree_disappears_and_second_decision_conflicts(db_client, seeded_db, no
     url = f"{BASE}/documents/{doc}"
     review = db_client.get(url, headers=headers(seed.TEACHER)).json()["document"]["reading_review"]
     assert len(review["lines"]) == 1 and len(review["notes"]) == 1
-    assert "reading_review" not in db_client.get(url, headers=headers(seed.PARENT)).json()["document"]
+    assert db_client.get(url, headers=headers(seed.PARENT)).json()["document"]["reading_review"] is None
     response = db_client.post(url+"/reading/0", headers=headers(seed.TEACHER), json={"text": None})
     assert response.status_code == 200 and response.json()["reading_review"]["lines"] == [], response.text
     assert db_client.post(url+"/reading/0", headers=headers(seed.TEACHER), json={"text": None}).status_code == 409
