@@ -228,7 +228,8 @@ def waiting_asks(conn: Connection, org_id: UUID, incident_id: UUID, before: int)
         SELECT d.id,d.work_type,d.evidence_start,d.evidence_end FROM agent_dispatch d
         WHERE d.org_id=:org AND d.incident_id=:incident AND d.input_version<:before AND d.evidence_start IS NOT NULL
           AND d.followup_request_id IS NULL AND {OPEN_ASK}
-          AND NOT EXISTS (SELECT FROM agent_holds h WHERE (h.org_id,h.dispatch_id)=(d.org_id,d.id) AND h.released_at IS NULL)
+          AND NOT EXISTS (SELECT FROM agent_holds h WHERE (h.org_id,h.dispatch_id)=(d.org_id,d.id) AND h.released_at IS NULL
+            AND h.code<>'H3')
           AND EXISTS (SELECT FROM agent_reviews r WHERE (r.org_id,r.dispatch_id)=(d.org_id,d.id) AND r.kind<>'director_report'
             AND (SELECT e.detail->>'review_action' FROM events e WHERE (e.org_id,e.request_id)=(r.org_id,d.incident_id) AND e.action='checked'
                    AND e.detail->>'review_id'=r.id::text AND e.detail ? 'review_result' ORDER BY e.id DESC LIMIT 1)

@@ -77,7 +77,7 @@ def actions(user, row):
     result = ["recheck"] if row["confirmed"] else ["confirm", "recheck"]
     ask = row.get("ask", False)
     # 부탁의 위험이 애매하면(H6) 새 접수에서 다시 가린다. 여기서 먼저 풀게 하면 부탁이 목록에서 사라진다.
-    if (user.role == "teacher" and (not row["holds"] or ask and can_release_risk(user, row))
+    if (user.role == "teacher" and (not row["holds"] or ask and settles(user, row))
             and not row["card_id"] and not row["followup_request_id"] and row["kind"] != "director_report"
             and commands.followup_allowed(row["request_type"], row["work_type"], ask)):
         result.append("create_followup")
@@ -93,9 +93,15 @@ def can_release_risk(user, row):
     return row.get("ask", False) and (row.get("passed", False) or row["request_type"] not in RECLASSIFY_TYPES)
 
 
+def settles(user, row):
+    """담임의 결정과 함께 풀리는 보류뿐인가요. 근거를 못 찾은 보류(H3)는 답을 보낼 때의 일이라, 이어 갈지 정하는 부탁은 막지 않는다."""
+    holds = {code: hold for code, hold in row["holds"].items() if code != "H3" or not row.get("ask", False)}
+    return not holds or can_release_risk(user, dict(row, holds=holds))
+
+
 def confirm_resolves(user, row):
     """지금 확인을 누르면 이 검토가 끝나나요. 확인으로 풀리지 않는 보류가 남으면 아니에요."""
-    return "confirm" in actions(user, row) and (not row["holds"] or can_release_risk(user, row))
+    return "confirm" in actions(user, row) and settles(user, row)
 
 
 def can_resolve_in_inbox(user, row):
@@ -352,8 +358,8 @@ def decide(user, review_id, body):
                 linked = commands.create_followup(conn, user.org_id, item["id"], confirmed_by=user.id)
             except PermissionError:
                 raise ApiError(404, "NOT_FOUND") from None
-            if row["holds"]:
-                store.release_hold(conn, user.org_id, UUID(row["holds"]["H6"]["id"]), user.id, reason="confirm")
+            for hold in row["holds"].values():
+                store.release_hold(conn, user.org_id, UUID(hold["id"]), user.id, reason="confirm")
         elif body.action == "recheck":
             if (item["source_kind"] == item["work_type"] == "event_check" and "H1" in row["holds"]
                     and row["kind"] == "director_report" and user.role == "director"):
@@ -362,8 +368,9 @@ def decide(user, review_id, body):
                 recheck = event_recheck(conn, user, item)
             elif not store.reopen_dispatch(conn, user.org_id, item["id"]):
                 raise ApiError(409, "INVALID_TRANSITION")
-        elif can_release_risk(user, row):
-            store.release_hold(conn, user.org_id, UUID(row["holds"]["H6"]["id"]), user.id, reason="confirm")
+        elif settles(user, row):
+            for hold in row["holds"].values():
+                store.release_hold(conn, user.org_id, UUID(hold["id"]), user.id, reason="confirm")
         result = ReviewResult(id=review_id, version=body.version+1, action=body.action, followup_request_id=linked)
         review_audit.decision(conn, req, user, body, draft_version, result, **recheck)
         return result

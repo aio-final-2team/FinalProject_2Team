@@ -339,8 +339,9 @@ def _advance(conn, req, claim, result, notices=None):
         return
     notice = _scope_notice(conn, req, result, notices, key)
     ask = store.is_ask(conn, org, key)
-    if notice == "other_teacher" and req["type"] == result.item.work_type == "consultation" and not ask:
+    if notice == "other_teacher" and req["type"] == result.item.work_type == "consultation":
         # 타 교사 지목을 담임 예약 동의로 바꾸지 않는다. H7 아래 담임 확인 카드만 연결한다.
+        # 따로 부탁한 둘째 상담은 새 카드를 만들지 않는다. 만들면 첫 상담의 시간 고르기가 막힌다.
         draft = CardDraft("consult_slots", "manual", {})
         # 접수 잠금 안에서 같은 입력의 H7 확인 카드를 공유하고 항목별 검토 연결은 남긴다.
         confirmation = conn.scalar(text("""
@@ -351,7 +352,7 @@ def _advance(conn, req, claim, result, notices=None):
         """), dict(org=org, key=key))
         if confirmation:
             cards.save_review(conn, org, key, draft, card_id=confirmation)
-        else:
+        elif not ask:
             cards.save_card(conn, org, key, draft)
     reviews = cards.reviews(conn, org, key)
     _notify_followup(conn, req, key, reviews)
@@ -748,8 +749,6 @@ pickup 항목에는 pickup_relation·pickup_time, medication 항목에는 medica
                     reason=f"{label}은 오늘 케어에서 확인해 주세요.", evidence_ids=[str(event.source_id)])),))
             elif reason := BY_HAND.get(fields.get("by_hand")):
                 result = _to_teacher(item, event.request_type, reason)
-            elif item.work_type == "inquiry" and event.request_type == "consultation":
-                result = RoleResult(item, cards=(CardDraft("reply_draft", "inquiry", {}),))
             else:
                 result, = run_worker(self.ports, event, [(item, part, fields)],
                                      dict(self.inputs, claims={item: self.root}), None)
