@@ -43,7 +43,8 @@ def test_booking_enqueues_preparation_once(db_client, seeded_db):
     with seeded_db.connect() as conn:
         assert conn.scalar(text("""
             SELECT count(*) FROM agent_dispatch WHERE org_id=:org AND source_id=:id AND source_kind='consult_prep'
-        """), dict(org=seed.ORG, id=response.json()["booking"]["id"])) == 1
+              AND seq IS NULL
+        """), dict(org=seed.ORG, id=response.json()["booking"]["id"])) == 1  # 확정하면 바로 처리해서 결과 행은 따로 생긴다
 
 
 def test_dismiss_keeps_other_reply_actionable(db_client, seeded_db):
