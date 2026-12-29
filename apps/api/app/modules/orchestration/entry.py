@@ -380,10 +380,10 @@ class _Superseded(Exception):
 def _pass_over(conn, event, claim, item):
     """새 글에 밀렸거나 접수가 끝난 항목을 닫는다.
 
-    문의·민원 접수의 끝나지 않은 부탁은 새 판이 이어 받는다(_request). 상담 접수는 이어 받지 않으므로 담임이 이어 갈 검토를 남긴다."""
+    접수 종류와 다른 부탁은 원래 판에 담임 검토를 남기고, 접수 자체의 답장은 새 판이 이어 받는다(_request)."""
     org, key = event.org_id, claim.dispatch_id
     store.complete(conn, org, claim, RoleResult(item))
-    if (event.request_type == "consultation" and store.is_ask(conn, org, key)
+    if (event.request_type and store.is_ask(conn, org, key)
             and all(row["kind"] == "director_report" for row in cards.reviews(conn, org, key))):
         kind = "consult_slots" if item.work_type == "consultation" else "reply_draft"
         cards.save_review(conn, org, key, CardDraft(kind, "manual", {}))
