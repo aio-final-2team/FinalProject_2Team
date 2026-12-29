@@ -18,7 +18,7 @@ import { REASON_LABEL, useRuleDecision } from "@/api/memory";
 import { CheckLine } from "@/components/AiNote";
 import { TYPE_LABEL } from "@/domain/status";
 import type { Card, CardAction, RejectionCode, RiskCategory, Role } from "@/domain/types";
-import { fmtDateTime } from "@/domain/datetime";
+import { dayKST, fmtDateTime } from "@/domain/datetime";
 import { dateLabel, todayKST } from "@/domain/notes";
 import { WARNING } from "@/domain/cardWarnings";
 import { BackLink } from "./InboxPage";
@@ -232,11 +232,7 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
   const isOpen = active || (!reviewConsult && (c.parentConfirmedAt || c.type === "complaint") && c.status === "sent_or_booked");
   /* 원장 보고 카드는 원장만 처리한다(API 결정 403). 교사는 내용만 본다 */
   const reportOnly = !director && c?.kind === "director_report";
-  const holdDates = [1, 2, 7].map((days) => {
-    const d = new Date();
-    d.setDate(d.getDate() + days);
-    return d.toISOString().slice(0, 10);
-  });
+  const holdDates = [1, 2, 7].map((days) => dayKST(Date.now() + days * 86400_000));
 
   return (
     <article className="mx-auto grid max-w-[720px] gap-5 px-4 pb-40 pt-[max(8px,env(safe-area-inset-top))] lg:px-8 lg:pt-4">

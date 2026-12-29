@@ -1,3 +1,4 @@
+import { formatKST } from "@/domain/datetime";
 import { showText } from "@/domain/wording";
 import { useEffect } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
@@ -274,7 +275,7 @@ export function InboxPage({ role, base: baseProp }: { role: Exclude<Role, "paren
         )}
         {isLoading && <SkeletonRows />}
         {isError && (
-          <StateView kind="error" audience="staff" title="카드를 불러오지 못했어요" sub={dataUpdatedAt ? `마지막으로 불러온 시각 ${new Date(dataUpdatedAt).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })}` : "연결을 확인해 주세요"} action={{ label: "다시 시도", run: () => refetch() }} />
+          <StateView kind="error" audience="staff" title="카드를 불러오지 못했어요" sub={dataUpdatedAt ? `마지막으로 불러온 시각 ${formatKST(dataUpdatedAt, { hour: "2-digit", minute: "2-digit" })}` : "연결을 확인해 주세요"} action={{ label: "다시 시도", run: () => refetch() }} />
         )}
         {data && list.length === 0 && <StateView kind="empty" audience="staff" title={EMPTY[filter]} sub="새 요청이 오면 숫자로 알려 드려요" />}
         {teacher && <TeacherList list={list} moving={filter === "review" ? moving : []} base={base} q={q} cardId={cardId} aiCount={filter === "done" ? 0 : aiAnswered.length} />}
