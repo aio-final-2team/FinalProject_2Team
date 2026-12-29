@@ -363,13 +363,17 @@ def create_followup(conn: Connection, org_id: UUID, dispatch_id: UUID, confirmed
 
 
 def create_care_split(conn: Connection, org_id: UUID, item: dict) -> UUID | None:
-    """다른 요청 글에 함께 적힌 투약·귀가를 그 아이의 케어 요청(확인 전)으로 만든다. 선생님 확인을 기다리지 않는다.
+    """함께 적힌 투약·귀가와, 케어 글에 섞인 질문을 보호자의 별도 요청으로 만든다.
 
     문의 답장 카드의 '검토 확인'과 상관없이 오늘 케어에 남는다. 빈 칸·할 날은 새 요청의 돌봄 읽기가 채운다.
     같은 글의 같은 항목은 한 번만 만든다(재시도해도 같은 제출 키)."""
-    if item["source_kind"] != "request" or item["seq"] is None or item["work_type"] not in CARE_REQUEST_TYPES:
+    if item["source_kind"] != "request" or item["seq"] is None:
         return None
     req = get_request(conn, org_id, UUID(item["source_id"]), lock=True)
+    if (item["work_type"] not in CARE_REQUEST_TYPES
+            and not (req["type"] in CARE_REQUEST_TYPES and item["work_type"] in ("inquiry", "complaint", "consultation"))
+            or (item.get("flags") or {}).get("intent") == "notice"):
+        return None
     if req["type"] == item["work_type"] or (req["child_id"], req["classroom_id"]) != (item["child_id"], item["classroom_id"]):
         return None
     parent = _user(conn, org_id, req["requester_id"], "parent")

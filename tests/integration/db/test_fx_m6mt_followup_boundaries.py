@@ -15,13 +15,11 @@ from tests.integration.db import test_fx_m6mt_requests as mixed
 scenario = mixed.scenario
 
 
-@pytest.mark.parametrize("primary", ["complaint", "pickup", "medication"])
+# 하원·투약 글의 질문은 접수 때 바로 따로 남아요(test_care_questions.py). 여기서는 사람이 나누는 글만 봐요.
 @pytest.mark.parametrize("secondary,quote", [mixed.X15[1], mixed.X14[1]], ids=["inquiry", "consultation"])
-def test_human_followup_preserves_scope_quote_and_primary(seeded_db, scenario, primary, secondary, quote):
+def test_human_followup_preserves_scope_quote_and_primary(seeded_db, scenario, secondary, quote):
     create, _, _, _ = scenario
-    primary_quote = {"complaint": mixed.X14[0][1], "pickup": mixed.X15[0][1],
-                     "medication": "[TEST] 오늘 투약도 부탁드려요."}[primary]
-    rid = create([(primary, primary_quote), (secondary, quote)])
+    rid = create([("complaint", mixed.X14[0][1]), (secondary, quote)])
     teacher = users.get_user(seed.TEACHER)
     rows = review_actions.listing(teacher, None, None, 1, 100)["items"]
     row, = [r for r in rows if r["target"]["source_id"] == str(rid)
