@@ -51,7 +51,7 @@ export function OverviewPage() {
             ))}
             {o.document_tasks?.map((task, i) => (
               <Link key={i} className="mt-3 block rounded-lg bg-card p-3 shadow-card" to={`/director/class/${task.id}`}>
-                <b className="block text-headline">{task.kind === "choose" ? `${task.what} · 맞는 쪽을 골라 주세요` : "다른 자료와 맞춰 보지 못했어요"}</b><span className="text-footnote text-ink2">{task.title}</span>
+                <b className="block text-headline">{task.kind === "choose" ? `${task.what} · 맞는 쪽을 골라 주세요` : task.what ?? "다른 자료와 맞춰 보지 못했어요"}</b><span className="text-footnote text-ink2">{task.title}</span>
               </Link>
             ))}
             {reports > 0 && (

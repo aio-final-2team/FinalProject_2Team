@@ -17,7 +17,9 @@ def test_old_tools_are_not_exposed_or_callable(role, job, tool):
 
 
 def test_old_event_review_is_not_actionable():
-    assert review_actions.active(dict(work_type="event_check")) is False
+    row = dict(work_type="event_check", status="pending", stale=False, holds={"H1": {}}, confirmed=False, card_id=None)
+    assert review_actions.active(row) is True
+    assert review_actions.actions(None, row) == []
 
 
 def test_retired_dispatch_does_not_call_old_incident_or_claim(monkeypatch):

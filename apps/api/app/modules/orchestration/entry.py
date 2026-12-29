@@ -1221,6 +1221,7 @@ def sweep(now, mode):
         for row in conn.execute(text("""
             SELECT * FROM agent_dispatch WHERE status='open'
               AND (source_kind=ANY(:kinds) OR (source_kind=ANY(:rechecks) AND seq IS NOT NULL AND attempt>1))
+              AND NOT (source_kind='event_check' AND work_type IS DISTINCT FROM 'correction')
               AND lease_until IS NULL AND (created_at<=:before OR source_kind<>'request' OR attempt>1)
               -- 자료 맞춰 보기가 찾을 엇갈림을 행사 점검이 먼저 묻지 않게, 원에 도는 것이 있으면 다음 차례에 본다
               AND NOT (:comparing AND source_kind='event_check' AND EXISTS (

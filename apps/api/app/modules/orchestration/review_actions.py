@@ -65,6 +65,8 @@ def _current_target(conn, row, *, lock=False):
 
 
 def actions(user, row):
+    if row["work_type"] == "event_check":
+        return []  # 이관 전 원문 확인은 보이되, 없어진 옛 재점검을 다시 열지는 않는다.
     if row["dispatch_status"] == "open":
         return []
     if row["status"] == "unassigned":
@@ -86,8 +88,6 @@ def can_release_risk(user, row):
 
 
 def active(row):
-    if row["work_type"] == "event_check":
-        return False
     if row["status"] not in ("pending", "in_review", "unassigned", "on_hold") or row["stale"]:
         return False
     if row["holds"]:
@@ -116,6 +116,8 @@ def view(user, row):
     payload, reply = row["payload"], False
     if row["kind"] == "director_report":
         reason = payload.get("summary") or "보고 확인이 필요해요"
+        if row["work_type"] == "event_check":
+            reason += " · 장부로 옮기기 전 원문을 확인해 주세요."
         if row["holds"]:
             reason = f"{', '.join(row['holds'])} · {reason}"
     else:
