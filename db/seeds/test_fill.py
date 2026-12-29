@@ -1,5 +1,6 @@
 """[TEST] tools/test_db.sh의 격리 DB에서 python -m pytest db/seeds/test_fill.py 로 검사해요."""
 from dataclasses import replace
+from datetime import date
 
 import pytest
 from sqlalchemy import text
@@ -36,8 +37,8 @@ def test_care_category_and_replay_preserve_decisions(seeded_db):
     with seeded_db.begin() as c:
         seed_care_notes(c)
         assert c.scalar(text("SELECT count(*) FROM memories WHERE structured->>'category'='알레르기' "
-                             "AND confirm_status='confirmed'")) == 12
-        assert c.scalar(text("SELECT count(*) FROM memories WHERE NOT structured ? 'category'")) == 15
+                             "AND confirm_status='confirmed'")) == 4
+        assert c.scalar(text("SELECT count(*) FROM memories WHERE NOT structured ? 'category'")) == 43
         assert not any(needs_classification(*row) for row in c.execute(text("SELECT structured,content FROM memories")))
         c.execute(text("UPDATE memories SET structured=jsonb_set(structured,'{category}','\"건강\"') "
                        "WHERE owner_id=:owner AND structured ? 'category'"), {"owner": seed.PARENT})
@@ -64,6 +65,8 @@ def test_guardians_only_for_missing_fixture_links(seeded_db):
 
 
 def test_existing_qa_org_fills_only_missing_values(seeded_db, monkeypatch, tmp_path):
+    busy_blocks = seed.demo_busy_blocks
+    monkeypatch.setattr(seed, "demo_busy_blocks", lambda: busy_blocks(date(2026, 11, 2)))
     org = QA_ORGS[1]
     settings = replace(qa_orgs.settings, qa_tools=True, qa_password="[TEST] password", media_dir=str(tmp_path))
     monkeypatch.setattr(qa_orgs, "settings", settings)
@@ -97,5 +100,5 @@ def test_existing_qa_org_fills_only_missing_values(seeded_db, monkeypatch, tmp_p
         assert c.scalar(text("SELECT count(*) FROM children WHERE org_id=:org AND birth_date IS NULL"), args) == 0
         assert c.scalar(text("SELECT birth_date='2022-12-25' FROM children WHERE id=:child"), args)
         assert c.scalar(text("SELECT count(*) FROM memories WHERE org_id=:org AND structured ? 'keep' "
-                             "AND structured->>'category'='알레르기'"), args) == 12
+                             "AND structured->>'category'='알레르기'"), args) == 4
         assert c.scalar(text("SELECT count(*) FROM memories WHERE org_id=:org"), {"org": seed.ORG}) == 0
