@@ -17,15 +17,17 @@ import hashlib
 import json
 import logging
 from datetime import datetime
+from pathlib import PurePath
 
 from sqlalchemy import text
 
 from app.core import config, page_images, scope
 from app.core.db import transaction
-from app.core.document_text import extract_text
+from app.core.document_text import IMAGE_SUFFIXES, UNREAD_DOCUMENT, extract_text
 from app.core.errors import ApiError
 from app.core.schedule import KST
 from agents.guardrails.injection import suspicious_chunk
+from agents.guardrails.sensitive import mask_sensitive
 
 from . import conflicts, embedding
 from .calendar import carry_events, lock, sync_reminders
@@ -157,7 +159,9 @@ def rename(user, document_id, display_title):
 
 
 def _parsed_from_upload(row, data: bytes, content=None) -> ParsedDocument:
-    content = extract_text(row["title"], data) if content is None else content
+    content = extract_text(row["title"], data) if content is None else "".join(mask_sensitive(line) for line in content.splitlines(keepends=True))
+    if not content.strip() and PurePath(row["title"]).suffix.lower() in IMAGE_SUFFIXES:
+        raise DocumentFormatError(UNREAD_DOCUMENT)
     if content.lstrip().startswith("---"):
         parsed = parse_document(content)
         body, chunks = parsed.body, parsed.chunks
@@ -187,6 +191,8 @@ def run_ingest(document_id, data: bytes, replaces, *, prior_type=None):
         from agents import page_read
         from .answer import graph_enabled
         reading = page_read.read(row["title"], data, names, enabled=graph_enabled()) if row["doc_type"] in ("notice", "schedule", "menu", "policy") else None
+        if reading:
+            page_images.finish(reading)
         parsed = _parsed_from_upload(row, data, reading["text"]) if reading and reading["text"] is not None else _parsed_from_upload(row, data)
         if reading:
             page_images.store(document_id, data, names, result=reading)

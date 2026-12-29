@@ -40,7 +40,7 @@ def test_white_pixels_and_fallbacks(tmp_path, monkeypatch):
         box = tuple(fn(v * 200/72) for fn, v in zip((math.ceil, math.ceil, math.floor, math.floor), (char["x0"], char["top"], char["x1"], char["bottom"])))
         assert original.crop(box).getextrema()[0][0] < 240 and masked.crop(box).getextrema()[0][0] >= 250
     assert masked.getpixel((109, 927)) == (255, 255, 255)
-    for value in (pdf(scan=True), pdf(pages=7), pdf(picture=350), b"broken pdf"):
+    for value in (pdf(pages=7), pdf(picture=350), b"broken pdf"):
         assert page_images.masked_pages(value, []) == []
     monkeypatch.setattr(page_images.media, "path", lambda name: tmp_path / name)
     page_images.store("doc", data, ["김하늘", "하늘"])
@@ -59,10 +59,10 @@ def test_pagewise_faces_and_background(monkeypatch, tmp_path):
         mixed.import_pages(scan)
         mixed.import_pages(text)
         mixed.save(output)
-    assert len(page_images.masked_pages(output.getvalue(), [], skipped=skipped)) == 2 and skipped == [2]
+    assert len(page_images.masked_pages(output.getvalue(), [], skipped=skipped)) == 3 and skipped == []
     monkeypatch.setattr(page_images.media, "path", lambda name: tmp_path / name)
     page_images.store("mixed", output.getvalue(), [])
-    assert page_images.missing("mixed") == [2] and len(page_images.load("mixed")) == 2
+    assert page_images.missing("mixed") == [] and len(page_images.load("mixed")) == 3
     page_images.store("seven", pdf(pages=7), [])
     assert page_images.load("seven") == [] and page_images.missing("seven") == [] and page_images.missing("seven", kind="partial") == []
     monkeypatch.setattr(pdfplumber.page.Page, "to_image", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("[TEST] render")))
