@@ -104,12 +104,23 @@ def test_pickup_keeps_unsent_fields_and_prefers_new_server_values(scene):
     card = say(page, "[TEST] 이가을이 가요")
     assert card.get_by_label("오는 분", exact=True).input_value() == "[TEST] 이가을"
     assert card.get_by_role("button", name="[TEST] 김봄", exact=True).get_attribute("aria-pressed") == "false"
+    assert card.get_by_label("관계", exact=True).input_value() == ""  # 앞사람의 관계는 새 사람에게 붙지 않는다
+    state["care"] = dict(pickup_relation="할머니")
+    card = say(page, "[TEST] 할머니가 가요")
+    assert card.get_by_label("오는 분", exact=True).input_value() == "" and card.get_by_label("관계", exact=True).input_value() == "할머니"
+    state["care"] = {}
+    card.get_by_label("시간", exact=True).fill("23:50")
+    card = say(page, "[TEST] 3시에서 4시 사이에 가요")
+    assert card.get_by_label("시간", exact=True).input_value() == ""  # 다 못 읽은 시간은 앞 시간으로 채우지 않고 묻는다
+    card.get_by_label("시간", exact=True).fill("23:55")
+    state["care"] = dict(pickup_name="[TEST] 이가을")
+    card = say(page, "[TEST] 이가을이 가요")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     card.get_by_role("button", name="선생님께 보내기", exact=True).click()
     card.wait_for(state="detached")
     assert state["writes"][0]["pickup_name"] == "[TEST] 이가을"
     assert state["writes"][0]["pickup_time"] == "23:55"
-    assert "pickup_guardian_id" not in state["writes"][0]
+    assert "pickup_guardian_id" not in state["writes"][0] and not state["writes"][0].get("pickup_relation")
 
 
 def test_kind_and_child_changes_never_inherit(scene):

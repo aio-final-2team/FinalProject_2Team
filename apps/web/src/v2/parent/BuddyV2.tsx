@@ -304,8 +304,12 @@ function Draft({ kind: first, body: firstBody, date, fill, keep, onCare, pick, p
       if (t) c.pickup_time = t;
     }
     if (first === "medication" && said && !c.medication_time) c.medication_time = said;
-    return { ...(kind === first ? keep : {}), ...c, ...(c.pickup_name ? { pickup_guardian_id: undefined } : {}), ...typed };
-  }, [body, fill, first, kind, keep, said, typed]);
+    /* 앞 카드 값은 새 글과 섞여도 되는 것만 잇는다. 사람이 바뀌면 앞사람의 이름·관계·등록 번호를, 시간을 다시 말했으면 앞 시간을, 새 약 값이 있으면 앞 약을 모두 뺀다 */
+    const old: CareInput = kind !== first || (first === "medication" && Object.values(c).some(Boolean)) ? {} : { ...keep };
+    if (c.pickup_name || c.pickup_relation) { delete old.pickup_name; delete old.pickup_relation; delete old.pickup_guardian_id; }
+    if (unread) delete old.pickup_time;
+    return { ...old, ...c, ...typed };
+  }, [body, fill, first, kind, keep, said, typed, unread]);
   useEffect(() => { onCare({ childId, kind, care }); }, [childId, kind, care, onCare]);
   /* 누르거나 쓴 칸은 미리 채운 값과 같아도 보호자가 정한 값으로 남긴다. 오는 분의 이름과 등록 번호는 늘 같이 바뀐다(이름은 비고 번호만 숨어서 가지 않게) */
   const setCare = (v: CareInput) => setTyped((t) => ({ ...t, ...v }));
