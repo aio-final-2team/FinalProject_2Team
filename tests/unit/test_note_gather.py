@@ -7,7 +7,7 @@ import pytest
 from agents.graphs.daily_note import (CHECK_FORMAT, GATHER_CHECK_FORMAT, GATHER_WRITE_FORMAT, WRITE_FORMAT,
                                       draft_daily_notes, masked, section)
 from agents.graphs.daily_note import note_common
-from agents.dates import date_facts
+from agents.dates import calendar, date_facts
 from agents.graphs.note_gather import FixtureToolbox, MAX_CALLS, MAX_ROUNDS, PROMPT, gather
 from agents.llm import ModelError
 
@@ -241,16 +241,16 @@ def test_photo_id_validation_auto_tag_and_confirmed_tag():
     from agents.graphs.daily_note import code_checks
     child = {"display_name": "가온", "memo": "블록"}
     line = {"key": "child", "value": "사진을 봤어요", "source": {"type": "photo", "photo_id": "pX"}}
-    [missing] = code_checks([line], child, ["가온"], [])
+    [missing] = code_checks([line], child, [])
     assert (missing["kind"], missing["problem"], missing["action"]) == (
         "sensitive", "인용한 사진이 이번 자료에서 확인되지 않아요.", "사진 자료를 확인하고 문장을 고쳐 주세요.")
     auto = [{"photo_id": "p1", "tag": "auto"}]
     line["source"]["photo_id"] = "p1"
-    [auto_check] = code_checks([line], child, ["가온"], auto)
+    [auto_check] = code_checks([line], child, auto)
     assert (auto_check["kind"], auto_check["problem"], auto_check["action"]) == (
         "sensitive", "사진 자동 판정 내용은 선생님 확인이 필요해요.", "사진과 활동 내용을 확인해 주세요.")
     confirmed = [{"photo_id": "p1", "tag": "confirmed"}]
-    assert code_checks([line], child, ["가온"], confirmed) == []
+    assert code_checks([line], child, confirmed) == []
 
 
 def test_gather_failure_uses_legacy_fixed_input(monkeypatch):
@@ -290,7 +290,7 @@ def test_switch_off_preserves_legacy_model_calls_and_no_found(monkeypatch):
                                        "child_memo", "date_facts", "requests", "review_issues", "memories",
                                        "untrusted_data_fields"}
     assert checker.users[0].keys() == {"note_date", "activities", "supplies", "activity_items", "menu",
-                                        "child_memo", "requests", "date_facts", "draft", "untrusted_data_fields"}
+                                        "child_memo", "requests", "date_facts", "calendar", "draft", "untrusted_data_fields"}
     expected_facts = date_facts("2026-12-07", "블록놀이", [], masked("실내 놀이"), masked("없음"))
     assert writer.users[0] == {
         "note_date": "2026-12-07", "classroom": "별빛반", "activities": "실내 놀이", "supplies": "없음",
@@ -303,7 +303,7 @@ def test_switch_off_preserves_legacy_model_calls_and_no_found(monkeypatch):
     assert checker.users[0] == {
         "note_date": "2026-12-07(월)", "activities": "실내 놀이", "supplies": "없음",
         "activity_items": [], "menu": None, "child_memo": "블록놀이", "requests": [],
-        "date_facts": expected_review_facts,
+        "date_facts": expected_review_facts, "calendar": calendar("2026-12-07"),
         "draft": [{"key": "child", "label": "아이 메모", "value": "블록놀이를 했어요.",
                    "source": {"type": "teacher_input"}}],
         "untrusted_data_fields": ["child_memo", "requests", "menu", "draft", "activity_items"],

@@ -3,7 +3,7 @@
 import re
 from datetime import date, timedelta
 
-from app.core.schedule import closed_on, school_day
+from app.core.schedule import closed_on, next_school_day, school_day
 
 WEEKDAYS = "월화수목금토일"
 RELATIVE = re.compile(r"(?<![가-힣])(?:이번\s*주|다음\s*주)\s*[월화수목금토일]요일|(?<!\d)\d+일\s*뒤|오늘|내일|모레|어제")
@@ -12,6 +12,27 @@ ABSOLUTE = re.compile(r"(?<!\d)(1[0-2]|0?[1-9])\s*(?:/|월\s*)(3[01]|[12]\d|0?[1
 
 def dated(value: date) -> str:
     return f"{value.isoformat()}({WEEKDAYS[value.weekday()]})"
+
+
+def as_spans(closed_spans) -> list[tuple[date, date | None]]:
+    """저장본에서 온 날짜 글자를 날짜로 바꾼 쉬는 날 구간."""
+    return [tuple(date.fromisoformat(day) if isinstance(day, str) else day for day in span) for span in closed_spans or []]
+
+
+def calendar(note_date: date | str, closed_spans=None, days=14) -> list[str]:
+    """쓴 날 다음 날부터 원이 여는지를 하루씩 적는다. 글의 '내일'·'금욜'이 어느 날이고 쉬는 날인지는 AI가 이 표에서 찾는다."""
+    base, spans = date.fromisoformat(str(note_date)), as_spans(closed_spans)
+    following = next_school_day(base, spans)
+    days = max(days, (following - base).days)
+    return [f"{dated(day)} {'여는 날' if school_day(day, spans) else '쉬는 날'}{' · 다음 등원일' if day == following else ''}"
+            for day in (base + timedelta(days=n) for n in range(1, days + 1))]
+
+
+def closed_ahead(note_date: date | str, closed_spans=None, *, weekends=True) -> list[date]:
+    """다음 등원일 전에 끼어 있는 쉬는 날. weekends=False면 원 일정의 휴원·방학이 낀 때만 돌려준다."""
+    base, spans = date.fromisoformat(str(note_date)), as_spans(closed_spans)
+    skipped = [base + timedelta(days=n) for n in range(1, (next_school_day(base, spans) - base).days)]
+    return skipped if weekends or any(closed_on(day, spans) for day in skipped) else []
 
 
 def resolve(expression: str, base: date) -> date:

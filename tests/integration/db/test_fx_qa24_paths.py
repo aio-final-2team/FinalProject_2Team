@@ -9,6 +9,7 @@ from app.core.care import sync_request_note
 from app.mock import seed
 from app.modules.daily_notes import runner, notes, stub_writer
 from tests.integration.db.test_fx_note_supplies import start, saved, upload
+from tests.integration.db.test_fx_qa24_fixtures import differing, supplies_ai
 
 
 @pytest.mark.parametrize("mode", ["omit", "invent", "missing_child", "invalid_child"])
@@ -38,38 +39,29 @@ def test_writer_and_failed_child_preserve_teacher_supplies(seeded_db, monkeypatc
         assert content == row["content"]
 
 
-def test_one_conflicting_line_restores_entire_multiline_input(seeded_db, monkeypatch):
+@pytest.mark.parametrize("failed", [False, True])
+def test_no_answer_can_remove_teacher_supplies(seeded_db, monkeypatch, failed):
+    """어긋난 줄이 하나 있어도, 확인하지 못했어도 여러 줄 입력은 그대로 남고 선생님이 닫을 수 있어요."""
     sentence = "[TEST] 개인 물통\n내일 별빛축제 수건"
     with seeded_db.begin() as conn:
         upload(conn, "12/21(월) 별빛축제 수건")
+
+    def read(material):
+        if failed:
+            raise TimeoutError("[TEST]")
+        return differing(material)
+
+    supplies_ai(monkeypatch, read)
     key = start(monkeypatch, date(2026, 12, 17), supplies=sentence)
     runner.run_daily_note_drafts(key)
     rows, holds = saved(seeded_db, key)
-    assert holds == ["H1"]
+    assert holds == ["H3" if failed else "H1"]
     for row in rows:
-        checks = [c for c in row["open_checks"] if c["item_key"] == "supplies"]
-        assert checks and checks[0]["sentence"] == sentence
-        updated = notes.patch(users.get_user(seed.TEACHER), row["id"], NotePatchIn(
-            resolved_checks=[c["id"] for c in checks]))["note"]
-        assert next(line["value"] for line in updated["content"]["items"] if line["key"] == "supplies") == sentence
-
-
-@pytest.mark.parametrize("code", ["H1", "H2", "H3", "H7", None])
-def test_any_supplies_hold_keeps_resolvable_teacher_sentence(seeded_db, monkeypatch, code):
-    from app.modules.daily_notes import review
-    from app.modules.orchestration.interfaces import Hold, HoldCode
-    sentence = "[TEST] 수건과 물통"
-    monkeypatch.setattr(review, "supplies_lines", lambda *_args, **_kwargs: ([], Hold(HoldCode(code), "[TEST] 확인") if code else None))
-    key = start(monkeypatch, date(2026, 12, 17), supplies=sentence)
-    runner.run_daily_note_drafts(key)
-    rows, holds = saved(seeded_db, key)
-    assert holds == ([code] if code else [])
-    for row in rows:
-        checks = [c for c in row["open_checks"] if c["item_key"] == "supplies"]
-        assert checks and checks[0]["sentence"] == sentence
-        updated = notes.patch(users.get_user(seed.TEACHER), row["id"], NotePatchIn(
-            resolved_checks=[c["id"] for c in checks]))["note"]
-        assert next(line["value"] for line in updated["content"]["items"] if line["key"] == "supplies") == sentence
+        check, = [c for c in row["open_checks"] if c["item_key"] == "supplies"]
+        assert (check["kind"], check["sentence"]) == (("check_failed", None) if failed else ("date_check", "내일 별빛축제 수건"))
+        updated = notes.patch(users.get_user(seed.TEACHER), row["id"], NotePatchIn(resolved_checks=[check["id"]]))["note"]
+        assert [[line["value"] for line in content["items"] if line["key"] == "supplies"]
+                for content in (row["content"], updated["content"])] == [[sentence], [sentence]]
 
 
 def test_care_sync_preserves_teacher_supplies():

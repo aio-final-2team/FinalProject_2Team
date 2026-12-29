@@ -41,7 +41,13 @@ def test_actions_without_schema_probe(db_client, teacher, seeded_db):
         assert not any("pg_constraint" in q for q in queries)
 
 
-def test_graph_attempts_by_child(level, db_client, teacher, seeded_db, monkeypatch, sdk):
+@pytest.fixture
+def open_days(monkeypatch):
+    """주말이나 쉬는 날 앞에 돌려도 쉬는 날 다시 묻기가 호출 수에 섞이지 않게 해요."""
+    monkeypatch.setattr("agents.graphs.daily_note.closed_ahead", lambda *_, **__: [])
+
+
+def test_graph_attempts_by_child(level, db_client, teacher, seeded_db, monkeypatch, sdk, open_days):
     monkeypatch.setattr(runner, "settings", replace(runner.settings, daily_note_writer="graph"))
     monkeypatch.setenv("NOTE_DRAFT_CONCURRENCY", "2")
     monkeypatch.delenv("NOTE_GATHER", raising=False)
@@ -51,6 +57,8 @@ def test_graph_attempts_by_child(level, db_client, teacher, seeded_db, monkeypat
     def call(model, system, user):
         nonlocal retried, checked
         value = json.loads(user)
+        if "documents" in value:  # 비운 준비물을 통신문에서 찾는 호출
+            return response('{"items": []}')
         first = value["child_memo"] == INPUT
         if model.role == "DOCUMENT":
             if first and not retried:
@@ -78,6 +86,8 @@ def test_graph_attempts_by_child(level, db_client, teacher, seeded_db, monkeypat
         ids = dict(conn.execute(text("SELECT child_id,id::text FROM daily_notes WHERE input_id=:id"),
                                 {"id": result.json()["input_id"]}).all())
     rows = records(seeded_db)
+    shared, rows = [r for r in rows if r.child_id is None], [r for r in rows if r.child_id]
+    assert [r.role for r in shared] == (["writer"] if level == "debug" else [])  # A는 비운 준비물을 반에서 한 번 찾는다
     assert len(ids) == 20 and len(rows) == 6
     for row in rows:
         assert (row.feature, row.org_id, row.trace_id) == ("daily_note", seed.ORG, "test-draft")
@@ -125,7 +135,7 @@ def test_activity_context(level, seeded_db, monkeypatch, sdk, tmp_path):
     assert detail["elapsed_ms"] >= row.latency_ms and "manual_switch" not in detail
 
 
-def test_malformed_check_and_link_failure_keep_the_note(db_client, teacher, seeded_db, monkeypatch, sdk, caplog):
+def test_malformed_check_and_link_failure_keep_the_note(db_client, teacher, seeded_db, monkeypatch, sdk, caplog, open_days):
     monkeypatch.setattr(runner, "settings", replace(runner.settings, daily_note_writer="graph"))
     monkeypatch.delenv("NOTE_GATHER", raising=False)
     sdk.chat.completions.create.side_effect = [

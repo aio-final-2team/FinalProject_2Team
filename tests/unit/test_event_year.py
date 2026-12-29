@@ -5,7 +5,6 @@ import pytest
 
 from agents.compare.design_a.ports import event_check
 from agents.dates import nearest
-from app.modules.daily_notes.review import teacher_supplies_check
 
 NOTICE, PLAN = date(2026, 12, 15), date(2026, 3, 1)
 
@@ -48,14 +47,6 @@ def test_wrong_weekday_is_still_caught(line, today, since):
 @pytest.mark.parametrize("day", ["1월 32일", "13월 5일", "2월 29일"])
 def test_impossible_date_is_still_caught(day, since):
     assert [c["kind"] for c in check(f"{day} 현장학습", date(2026, 12, 22), since)["conflicts"]] == ["invalid_date"]
-
-
-@pytest.mark.parametrize("today", [date(2026, 12, 22), date(2026, 12, 31), date(2027, 1, 1)])
-@pytest.mark.parametrize(("written", "held"), [("1월 5일(화)", False), ("1월 5일", False), ("1월 5일(월)", True), ("1월 6일", True)])
-def test_teacher_supplies_for_a_january_event(today, written, held):
-    row = dict(id=1, chunk_id=1, document_id=1, source="notice", content="- 1월 5일(화) 눈썰매 현장학습", effective_from=NOTICE)
-    hold = teacher_supplies_check(today, f"{written} 눈썰매 현장학습 장갑", lambda query: [row])
-    assert bool(hold) is held
 
 
 def test_nearest_year():

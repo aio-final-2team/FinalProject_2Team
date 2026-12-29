@@ -205,7 +205,7 @@ class Batch(note_audit.Batch):
         self.called = set()
 
     def scope(self, child, role):
-        child_id = child["child_id"]
+        child_id = child and child["child_id"]  # 반 공통 글을 읽는 호출은 아이가 없다
         self.called.add(child_id)
         return ai_runs.ai_run("daily_note", role, org_id=self.org_id, child_id=child_id, trace_id=self.trace_id,
                               target_type="note", target_id=self.pending)

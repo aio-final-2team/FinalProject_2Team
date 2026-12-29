@@ -19,10 +19,10 @@ from tests.integration.db.test_pr2fix_int import design_a as design_a
 from tests.integration.db.test_r2fix_e import recheck, reviews_for
 
 
-def test_sent_batch_recheck_does_not_reopen_supplies_hold(db_client, seeded_db):
+def test_sent_batch_recheck_does_not_reopen_supplies_hold(db_client, seeded_db, monkeypatch):
     teacher = users.get_user(seed.TEACHER)
     headers = auth(teacher.id)
-    conflicting_supplies_notice(seeded_db)
+    conflicting_supplies_notice(seeded_db, monkeypatch)
     key = draft(db_client, headers, supplies="내일 별빛축제 수건").json()["input_id"]
     rows = reviews_for(teacher, key)
     assert len(rows) == 20 and all("H1" in row["reason"] for row in rows)
