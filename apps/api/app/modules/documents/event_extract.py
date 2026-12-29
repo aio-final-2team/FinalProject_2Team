@@ -265,6 +265,7 @@ def _pairs(far, multiple, lines, model):
     def detail(event):
         return dict(name=event.name, date=str(event.first), end_date=event.last and str(event.last),
                     name_line=event.name_line, when_line=event.when_line,
+                    **({"weekdays": event.weekdays} if event.weekdays else {}),
                     kind={"event": "하는 날", "period": "내거나 신청하는 기한·이어지는 기간", "closed": "쉬는 날"}[event.kind])
 
     meaning = "이 이름이 원문에 적힌 일을 맞게 부르고, 그 일의 챙길 날이 적힌 날짜인가요? "
