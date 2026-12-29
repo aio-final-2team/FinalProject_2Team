@@ -169,7 +169,7 @@ class NoteSource(BaseModel):
     document_title: str | None = None
     request_id: UUID | None = None
     photo_id: UUID | None = None
-    request_ids: list[UUID] = Field(default_factory=list)
+    request_ids: list[UUID] | None = None
 
     @model_validator(mode="after")
     def source_fields(self):

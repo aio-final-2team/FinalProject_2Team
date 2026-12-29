@@ -15397,10 +15397,12 @@ components:
           - type: 'null'
           title: Photo Id
         request_ids:
-          items:
-            type: string
-            format: uuid
-          type: array
+          anyOf:
+          - items:
+              type: string
+              format: uuid
+            type: array
+          - type: 'null'
           title: Request Ids
       type: object
       required:
