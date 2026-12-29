@@ -89,6 +89,8 @@ def care_answer(requests, named=None):
             none.append(label)
         if late:
             past.append("\n".join([f"날이 지났는데 완료하지 않은 {label} {len(late)}건", *told(kind, late, days=True)]))
+    if past:  # '오늘 케어' 화면에는 오늘 것만 있어요.
+        past.append("날이 지난 요청은 아이 화면에서 완료할 수 있어요.")
     later = sum(on(row) > today for row in requests)
     parts = [*now, *([f"오늘 남은 {'·'.join(none)} 요청은 없어요."] if none else []), *past]
     if later:

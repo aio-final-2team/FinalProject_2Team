@@ -37,7 +37,7 @@ def test_care_answer_is_short_and_tells_missed_days_apart():
     assert staff_ask.care_answer([row("pickup", "하늘", 0), row("medication", "새봄", -1), row("medication", "나무", 2)]) == (
         "하원 1건\n· 하늘 · “[TEST] 부탁” · 확인 전\n\n오늘 남은 투약 요청은 없어요.\n\n"
         f"날이 지났는데 완료하지 않은 투약 1건\n· {late.month}월 {late.day}일 · 새봄 · “[TEST] 부탁” · 확인 전\n\n"
-        "앞으로 할 투약·하원 요청 1건은 아이 화면에서 볼 수 있어요.")
+        "날이 지난 요청은 아이 화면에서 완료할 수 있어요.\n\n앞으로 할 투약·하원 요청 1건은 아이 화면에서 볼 수 있어요.")
 
 
 def test_allergy_answer_handles_rows_empty_access_and_names():
