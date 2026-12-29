@@ -36,6 +36,7 @@ class ClassPhoto(BaseModel):
     size_bytes: int
     blur_score: float | None
     file_url: str
+    same_file_key: str | None = Field(default=None, description="같은 원에서 파일이 같으면 값이 같아요. 반 사진과 소식에 같은 파일이 있으면 앨범에서 한 번만 보여요")
 
 
 class TeacherPhoto(ClassPhoto):
