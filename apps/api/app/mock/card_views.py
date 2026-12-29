@@ -15,6 +15,9 @@ FILTERS = ("unassigned", "needs_review", "uncertain", "on_hold", "in_progress", 
 
 def inbox_filter(card):
     req = store.state().requests.get(card.request_id)
+    if (card.kind == "consult_slots" and card.status == "done" and card.assignee_id is None
+            and req and req.status == "sent_or_booked"):
+        return "unassigned"  # 상담을 잡은 뒤 담임이 빠졌어요(DB의 _bucket·overview와 같은 판정)
     # 회신 카드는 발송 뒤 done이어도 민원의 확인·처리 완료 차례를 계속 표시한다.
     waiting_completion = req and req.type == "complaint" and req.status == "sent_or_booked" and card.kind == "reply_draft" and card.status != "rejected"
     if (card.status in ("rejected", "done") and not waiting_completion) or (req and req.status in ("completed", "rejected")):
@@ -86,9 +89,6 @@ def listing(user, filter, request_type, risk_level, kind, assignee, page, size):
     def bucket(card):  # 담당이 바뀐 글은 옛 담임에게 '대기 중'이에요(DB와 같은 판정)
         found = inbox_filter(card)
         req = store.state().requests.get(card.request_id)
-        if (card.kind == "consult_slots" and card.status == "done" and card.assignee_id is None
-                and req and req.status == "sent_or_booked"):
-            return "unassigned"  # 상담을 잡은 뒤 담임이 빠졌어요(DB와 같은 판정)
         if (found == "done" and req and req.type == "inquiry" and req.status == "sent_or_booked"
                 and card.kind == "reply_draft" and card.status == "done" and wrap_up_left(req.type, card.draft)):
             found = "needs_review"  # 나머지를 알려 드리기로 하고 보낸 문의(DB와 같은 판정)

@@ -212,8 +212,10 @@ def test_booked_consultation_goes_to_the_new_teacher(client, parent, teacher, di
     booked = book(client, teacher, cid, slots[0])
     assert booked.status_code == 200, booked.text
     if way == "director":
+        waiting = client.get(BASE + "/overview", headers=director).json()["unassigned"]
         remove(client, director, seed.TEACHER)
-        assert cid in ids(client, director, filter="unassigned")
+        left = ids(client, director, filter="unassigned")
+        assert cid in left and client.get(BASE + "/overview", headers=director).json()["unassigned"] == len(left) > waiting
         assert reassign(client, director, cid, seed.TEACHER_AIDE).status_code == 200
         put(client, director, seed.TEACHER_AIDE)
     else:

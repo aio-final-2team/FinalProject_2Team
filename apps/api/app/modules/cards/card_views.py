@@ -414,6 +414,12 @@ def overview(user):
             k: int(row[k]) if row else 0
             for k in ("unassigned", "waiting", "delayed", "done_today", "completed_unconfirmed")
         }
+        # 상담을 잡은 뒤 담임이 빠진 카드도 받은함 '미배정'과 같이 세요(_bucket).
+        result["unassigned"] += connection.scalar(text("""
+            SELECT count(*) FROM cards c JOIN requests r ON (r.id,r.org_id)=(c.request_id,c.org_id)
+            WHERE c.org_id=:org AND c.kind='consult_slots' AND c.status='done' AND c.assignee_id IS NULL
+              AND r.status='sent_or_booked'
+        """), {"org": user.org_id})
         from app.modules.documents import compare_review, event_review, menu_book
         result["menu_tasks"] = menu_book.overview(connection, user.org_id)
         result["document_tasks"] = event_review.tasks(connection, user.org_id) + compare_review.overview(connection, user.org_id)
