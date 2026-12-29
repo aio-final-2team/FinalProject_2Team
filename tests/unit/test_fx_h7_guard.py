@@ -28,7 +28,8 @@ def models(monkeypatch, draft, verdict):
 def test_checked_only(monkeypatch, kind, formal):
     guard, writer, checker = models(monkeypatch, REPLY, {"passed": True, "issues": []})
     assert guard.compose(kind, formal=formal) == REPLY
-    assert json.loads(writer.json.call_args.args[1]) == {"out_of_scope_kind": kind, "formal": formal}
+    assert json.loads(writer.json.call_args.args[1]) == {"asked": refusal.ASKED[kind], "fact": OUT_OF_SCOPE_MESSAGES[kind], "formal": formal}
+    assert refusal.ASKED[kind] in checker.json.call_args.args[0]
     assert json.loads(checker.json.call_args.args[1])["draft"] == REPLY
 
 
