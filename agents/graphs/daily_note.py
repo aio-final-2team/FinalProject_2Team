@@ -268,7 +268,7 @@ def common_lines(payload: dict) -> dict:
         lines["supplies"] = {"key": "supplies", "label": "준비물", "value": payload["supplies"],
                              "source": {"type": "teacher_input"}}
     menu = payload.get("menu")
-    if menu and (meal := meal_text(menu["text"], payload["note_date"])).strip():
+    if menu and (meal := menu_for_day(payload)):
         lines["meal"] = {"key": "meal", "label": "식사", "value": meal,
                          "source": {"type": "document", "document_id": menu["document_id"], "document_title": menu["title"]}}
     return lines
@@ -299,31 +299,10 @@ def closed_day_guard(payload: dict, note: dict) -> dict:
     return note
 
 
-def menu_day(note_date) -> str:
-    """식단표 첫 칸에서 그날을 찾는 정규식. '12-24'·'12/24(목)'·'12월 24일'·'2026-12-24'를 읽는다. SQL에서도 같이 쓴다."""
-    month, day = (int(part) for part in str(note_date)[5:10].split("-"))
-    return rf"(?:\d{{4}}\s*[-/.년]\s*)?0?{month}\s*[-/.월]\s*0?{day}(?!\d)"
-
-
-def menu_row(text: str, note_date: str) -> tuple[list, list] | None:
-    """날짜별 식단표에서 (표 머리, 그날 줄)."""
-    rows = [[cell.strip() for cell in line.strip().strip("|").split("|")]
-            for line in text.splitlines() if line.strip().startswith("|")]
-    first = re.compile(menu_day(note_date))
-    row = next((row for row in rows if first.match(row[0])), None)
-    return row and (rows[0] if rows[0] is not row else [], row)
-
-
-def meal_text(text: str, note_date: str) -> str:
-    """주간 식단표에서 그날 줄만 '점심: … / 오후 간식: …'으로. 표가 아닌 글은 그대로 쓴다.
-    표에 그날 줄이 없으면(방학·휴원) 빈 글이다. 표 원문이나 다른 날 식단이 알림장에 실리지 않게 한다."""
-    found = menu_row(text, note_date)
-    if found is None:
-        return "" if any(line.strip().startswith("|") for line in text.splitlines()) else text
-    header, row = found
-    values = row[1:]
-    names = header[1:] if len(header) == len(row) else [""] * len(values)
-    return " / ".join(f"{name}: {value}" if name else value for name, value in zip(names, values) if value)
+def menu_for_day(payload):
+    """서버가 장부에서 고른 날짜와 초안의 날짜가 일치할 때만 읽는다."""
+    menu = payload.get("menu")
+    return menu["text"] if menu and str(menu.get("day")) == str(payload["note_date"]) else None
 
 
 @note_child
@@ -476,7 +455,7 @@ def write(model: JsonModel, payload, child, issues, found_data=None) -> list[dic
     user_data = {
         "note_date": payload["note_date"], "classroom": room.get("name"),
         "activities": masked(payload["activities"]), "supplies": masked(payload.get("supplies")),
-        "menu": masked((payload.get("menu") or {}).get("text")),
+        "menu": masked(menu_for_day(payload)),
         "child_name": child["display_name"], "child_memo": masked(child.get("memo") or ""),
         "date_facts": facts,
         "requests": masked_requests(child), "review_issues": issues,
@@ -635,7 +614,7 @@ def review(model: JsonModel, payload, child, own, found_data=None) -> tuple[list
         "activities": masked(payload["activities"]), "supplies": masked(payload.get("supplies")),
         "activity_items": [{key: masked(item[key]) for key in ("title", "text", "sources", "confirmed")}
                            for item in payload.get("activity_items", [])],
-        "menu": masked((payload.get("menu") or {}).get("text")),
+        "menu": masked(menu_for_day(payload)),
         "child_memo": masked(child.get("memo") or ""), "requests": masked_requests(child),
         "date_facts": facts,
         "draft": [{**line, "value": masked(line.get("value"))} for line in own if line["key"] not in CARE_REQUEST_TYPES],

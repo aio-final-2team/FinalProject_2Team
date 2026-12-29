@@ -14,11 +14,13 @@ from tests.integration.api.helpers import BASE, err
 @pytest.fixture(autouse=True, params=["mock", "db"])
 def care_backend(request, monkeypatch):
     if request.param == "db":
-        request.getfixturevalue("seeded_db")
         from app.core import users
         from app.modules.daily_notes import notes as db_notes
         from app.modules.notifications import notifications as db_notifications
         from app.modules.requests import requests
+        from tests.integration.db.test_daily_notes_runner import booked_lunch
+        with request.getfixturevalue("seeded_db").begin() as conn:
+            booked_lunch(conn, seed.MENU, store.now().date(), "카레라이스")
         modules = users, requests, db_notes, db_notifications
     else:
         modules = store, request_actions, notes, notifications

@@ -14,7 +14,7 @@ from uuid import UUID, uuid5
 import numpy as np
 from sqlalchemy import text
 
-from agents.graphs.daily_note import meal_text
+from app.modules.documents.menu_book import note_menu
 from agents.photos import faces, quality
 from app.core import media
 from app.core.class_photos import pack, seed_gallery, unpack
@@ -176,16 +176,10 @@ def seed_class_photos(connection, days, write_media):
                 log(connection, teacher, "class_photo_uploaded", at(day, "15:10"), photo_ids=added)
 
 
-def menu_line(connection, day):
-    """그날 식단표 행이 있으면 알림장 '식사' 줄을 실제 흐름과 같은 모양으로 만들어요."""
-    row = connection.execute(text(r"""
-        SELECT d.id,d.title,ch.content FROM documents d JOIN document_chunks ch
-          ON (ch.document_id,ch.org_id)=(d.id,d.org_id)
-        WHERE d.org_id=:org AND d.doc_type='menu' AND d.status='active' AND ch.content ~ ('\|\s*' || :mmdd || '\(')
-          AND d.title LIKE '%식단표%' ORDER BY abs(coalesce(d.effective_from, :day) - :day), d.title LIMIT 1
-    """), {"org": seed.ORG, "mmdd": f"{day:%m-%d}", "day": day}).mappings().one_or_none()
-    return row and {"key": "meal", "label": "식사", "value": meal_text(row["content"], day.isoformat()),
-                    "source": {"type": "document", "document_id": str(row["id"]), "document_title": row["title"]}}
+def menu_line(connection, classroom, day):
+    menu = note_menu(connection, seed.ORG, classroom, day)
+    return menu and {"key": "meal", "label": "식사", "value": menu["text"],
+                     "source": {"type": "document", "document_id": menu["document_id"], "document_title": menu["title"]}}
 
 
 def seed_notes(connection, days):
@@ -196,8 +190,8 @@ def seed_notes(connection, days):
     notes, events, notices = [], [], []
     for recent, day in enumerate(days):
         template = ((day.toordinal() - 1) // 7 * 5 + day.weekday()) % len(NOTES)
-        meal = menu_line(connection, day)
         for key, (classroom, teacher) in CLASSES.items():
+            meal = menu_line(connection, classroom, day)
             plan, input_id = NOTES[template][key], hid("input", key, day)
             children = [c for c in seed.CHILDREN if c["classroom_id"] == classroom and c["id"] in present]
             lines = plan["lines"]

@@ -40,7 +40,7 @@ def pending(monkeypatch):
         jobs.append(incident)
         return uuid4()
 
-    monkeypatch.setitem(sys.modules, "app.modules.orchestration.store", SimpleNamespace(enqueue=enqueue))
+    monkeypatch.setattr("app.modules.orchestration.store.enqueue", enqueue)
     return jobs
 
 

@@ -1,0 +1,593 @@
+{
+ "made": "총괄 2, 12/29 08:4x, c182107a5 0-b에서 뽑아 한 줄씩 읽음",
+ "must_ask": [
+  {
+   "item": "난류",
+   "dish": "메추리알볼어묵볶음",
+   "marks": "",
+   "weeks": [
+    "public-shinchon-2026-11-09"
+   ],
+   "seen": 3,
+   "asked_c182": 3
+  },
+  {
+   "item": "난류",
+   "dish": "메추리알장조림",
+   "marks": "",
+   "weeks": [
+    "public-shinchon-2026-06-08",
+    "public-shinchon-2026-08-24"
+   ],
+   "seen": 6,
+   "asked_c182": 6
+  },
+  {
+   "item": "난류",
+   "dish": "새우계란볶음밥",
+   "marks": "",
+   "weeks": [
+    "public-shinchon-2026-06-01",
+    "public-shinchon-2026-07-13",
+    "public-shinchon-2026-09-07"
+   ],
+   "seen": 9,
+   "asked_c182": 9
+  },
+  {
+   "item": "난류",
+   "dish": "새우살계란찜",
+   "marks": "",
+   "weeks": [
+    "public-shinchon-2026-11-02"
+   ],
+   "seen": 3,
+   "asked_c182": 3
+  },
+  {
+   "item": "난류",
+   "dish": "쇠고기메추리알장조림",
+   "marks": "",
+   "weeks": [
+    "public-seocho-2026-08-10"
+   ],
+   "seen": 3,
+   "asked_c182": 3
+  },
+  {
+   "item": "난류",
+   "dish": "야채계란말이",
+   "marks": "",
+   "weeks": [
+    "public-shinchon-2026-08-31",
+    "public-shinchon-2026-11-16"
+   ],
+   "seen": 6,
+   "asked_c182": 6
+  },
+  {
+   "item": "난류",
+   "dish": "야채계란찜",
+   "marks": "",
+   "weeks": [
+    "public-shinchon-2026-06-01",
+    "public-shinchon-2026-07-06",
+    "public-shinchon-2026-08-10"
+   ],
+   "seen": 9,
+   "asked_c182": 9
+  },
+  {
+   "item": "난류",
+   "dish": "치즈계란말이",
+   "marks": "",
+   "weeks": [
+    "public-shinchon-2026-06-15"
+   ],
+   "seen": 3,
+   "asked_c182": 3
+  },
+  {
+   "item": "난류",
+   "dish": "크래미계란말이",
+   "marks": "",
+   "weeks": [
+    "public-shinchon-2026-10-12"
+   ],
+   "seen": 3,
+   "asked_c182": 3
+  },
+  {
+   "item": "난류",
+   "dish": "토마토스크램블에그",
+   "marks": "",
+   "weeks": [
+    "public-shinchon-2026-10-05"
+   ],
+   "seen": 3,
+   "asked_c182": 3
+  },
+  {
+   "item": "돼지고기",
+   "dish": "간장돼지불백",
+   "marks": "",
+   "weeks": [
+    "public-shinchon-2026-10-26"
+   ],
+   "seen": 3,
+   "asked_c182": 3
+  },
+  {
+   "item": "돼지고기",
+   "dish": "돈까스",
+   "marks": "",
+   "weeks": [
+    "public-seocho-2026-09-28",
+    "public-seocho-2026-10-26",
+    "public-seocho-2026-11-30"
+   ],
+   "seen": 9,
+   "asked_c182": 9
+  },
+  {
+   "item": "돼지고기",
+   "dish": "돈육김치찜",
+   "marks": "",
+   "weeks": [
+    "public-shinchon-2026-09-14"
+   ],
+   "seen": 3,
+   "asked_c182": 3
+  },
+  {
+   "item": "돼지고기",
+   "dish": "돈육수육",
+   "marks": "",
+   "weeks": [
+    "public-shinchon-2026-06-22",
+    "public-shinchon-2026-07-13",
+    "public-shinchon-2026-09-21"
+   ],
+   "seen": 9,
+   "asked_c182": 9
+  },
+  {
+   "item": "돼지고기",
+   "dish": "돈육양념구이",
+   "marks": "닭고기, 대두",
+   "weeks": [
+    "public-seocho-2026-11-02"
+   ],
+   "seen": 3,
+   "asked_c182": 3
+  },
+  {
+   "item": "돼지고기",
+   "dish": "동그랑땡",
+   "marks": "",
+   "weeks": [
+    "public-shinchon-2026-09-14"
+   ],
+   "seen": 3,
+   "asked_c182": 3
+  },
+  {
+   "item": "돼지고기",
+   "dish": "돼지갈비찜",
+   "marks": "쇠고기",
+   "weeks": [
+    "public-arista-2026-10-26"
+   ],
+   "seen": 3,
+   "asked_c182": 3
+  },
+  {
+   "item": "돼지고기",
+   "dish": "돼지고기수육",
+   "marks": "대두, 밀",
+   "weeks": [
+    "public-arista-2026-10-26"
+   ],
+   "seen": 3,
+   "asked_c182": 3
+  },
+  {
+   "item": "돼지고기",
+   "dish": "돼지김치찜",
+   "marks": "",
+   "weeks": [
+    "public-shinchon-2026-10-19"
+   ],
+   "seen": 3,
+   "asked_c182": 3
+  },
+  {
+   "item": "돼지고기",
+   "dish": "바삭탕수육",
+   "marks": "",
+   "weeks": [
+    "public-shinchon-2026-06-08"
+   ],
+   "seen": 3,
+   "asked_c182": 3
+  },
+  {
+   "item": "돼지고기",
+   "dish": "베이컨양송이볶음밥",
+   "marks": "",
+   "weeks": [
+    "public-shinchon-2026-06-15",
+    "public-shinchon-2026-10-05"
+   ],
+   "seen": 6,
+   "asked_c182": 6
+  },
+  {
+   "item": "돼지고기",
+   "dish": "별이내리는찹쌀탕수육",
+   "marks": "",
+   "weeks": [
+    "public-shinchon-2026-11-23"
+   ],
+   "seen": 3,
+   "asked_c182": 3
+  },
+  {
+   "item": "돼지고기",
+   "dish": "제육볶음",
+   "marks": "",
+   "weeks": [
+    "public-shinchon-2026-06-22",
+    "public-shinchon-2026-08-31",
+    "public-shinchon-2026-10-12"
+   ],
+   "seen": 9,
+   "asked_c182": 9
+  },
+  {
+   "item": "돼지고기",
+   "dish": "탕수육",
+   "marks": "",
+   "weeks": [
+    "public-yongin-2026-11-30"
+   ],
+   "seen": 3,
+   "asked_c182": 3
+  },
+  {
+   "item": "돼지고기",
+   "dish": "피자돈까스",
+   "marks": "",
+   "weeks": [
+    "public-shinchon-2026-09-07",
+    "public-shinchon-2026-11-16"
+   ],
+   "seen": 6,
+   "asked_c182": 6
+  },
+  {
+   "item": "돼지고기",
+   "dish": "한방돼지갈비찜",
+   "marks": "",
+   "weeks": [
+    "public-shinchon-2026-07-06",
+    "public-shinchon-2026-09-07",
+    "public-shinchon-2026-11-16"
+   ],
+   "seen": 9,
+   "asked_c182": 9
+  },
+  {
+   "item": "돼지고기",
+   "dish": "햄구이",
+   "marks": "",
+   "weeks": [
+    "public-mangpo-2026-10-05"
+   ],
+   "seen": 3,
+   "asked_c182": 3
+  },
+  {
+   "item": "돼지고기",
+   "dish": "햄김치볶음",
+   "marks": "",
+   "weeks": [
+    "public-shinchon-2026-06-08",
+    "public-shinchon-2026-08-17"
+   ],
+   "seen": 6,
+   "asked_c182": 6
+  },
+  {
+   "item": "복숭아",
+   "dish": "천도복숭아",
+   "marks": "",
+   "weeks": [
+    "public-shinchon-2026-07-13",
+    "public-shinchon-2026-08-24"
+   ],
+   "seen": 6,
+   "asked_c182": 6
+  },
+  {
+   "item": "새우",
+   "dish": "건새우아욱국",
+   "marks": "",
+   "weeks": [
+    "public-shinchon-2026-11-16"
+   ],
+   "seen": 3,
+   "asked_c182": 3
+  },
+  {
+   "item": "새우",
+   "dish": "새우계란볶음밥",
+   "marks": "",
+   "weeks": [
+    "public-shinchon-2026-06-01",
+    "public-shinchon-2026-07-13",
+    "public-shinchon-2026-09-07"
+   ],
+   "seen": 9,
+   "asked_c182": 9
+  },
+  {
+   "item": "새우",
+   "dish": "새우살계란찜",
+   "marks": "",
+   "weeks": [
+    "public-shinchon-2026-11-02"
+   ],
+   "seen": 3,
+   "asked_c182": 3
+  },
+  {
+   "item": "새우",
+   "dish": "새우살카레라이스",
+   "marks": "",
+   "weeks": [
+    "public-arista-2026-11-09"
+   ],
+   "seen": 3,
+   "asked_c182": 3
+  },
+  {
+   "item": "새우",
+   "dish": "새우완자전",
+   "marks": "",
+   "weeks": [
+    "public-shinchon-2026-06-08"
+   ],
+   "seen": 3,
+   "asked_c182": 3
+  },
+  {
+   "item": "새우",
+   "dish": "새우튀김",
+   "marks": "난류, 대두, 밀",
+   "weeks": [
+    "public-arista-2026-11-16"
+   ],
+   "seen": 3,
+   "asked_c182": 1
+  },
+  {
+   "item": "새우",
+   "dish": "통통새우볼",
+   "marks": "",
+   "weeks": [
+    "public-shinchon-2026-08-10",
+    "public-shinchon-2026-10-19"
+   ],
+   "seen": 6,
+   "asked_c182": 6
+  },
+  {
+   "item": "우유",
+   "dish": "단호박크림스프",
+   "marks": "",
+   "weeks": [
+    "public-shinchon-2026-08-10"
+   ],
+   "seen": 3,
+   "asked_c182": 3
+  },
+  {
+   "item": "우유",
+   "dish": "떠먹는요구르트",
+   "marks": "",
+   "weeks": [
+    "public-arista-2026-11-09",
+    "public-arista-2026-11-23"
+   ],
+   "seen": 6,
+   "asked_c182": 6
+  },
+  {
+   "item": "우유",
+   "dish": "모짜렐라치즈볼",
+   "marks": "",
+   "weeks": [
+    "public-shinchon-2026-08-03"
+   ],
+   "seen": 3,
+   "asked_c182": 3
+  },
+  {
+   "item": "우유",
+   "dish": "블랙올리브치즈치아바타",
+   "marks": "",
+   "weeks": [
+    "public-shinchon-2026-10-26"
+   ],
+   "seen": 3,
+   "asked_c182": 3
+  },
+  {
+   "item": "우유",
+   "dish": "생크림빵",
+   "marks": "",
+   "weeks": [
+    "public-arista-2026-10-26"
+   ],
+   "seen": 3,
+   "asked_c182": 3
+  },
+  {
+   "item": "우유",
+   "dish": "생크림빵",
+   "marks": "난류, 대두, 밀",
+   "weeks": [
+    "public-arista-2026-11-30"
+   ],
+   "seen": 3,
+   "asked_c182": 3
+  },
+  {
+   "item": "우유",
+   "dish": "요구르트",
+   "marks": "",
+   "weeks": [
+    "public-seocho-2026-07-27",
+    "public-seocho-2026-08-10",
+    "public-seocho-2026-09-14",
+    "public-seocho-2026-10-26",
+    "public-seocho-2026-11-23"
+   ],
+   "seen": 15,
+   "asked_c182": 15
+  },
+  {
+   "item": "우유",
+   "dish": "찹쌀고구마치즈볼",
+   "marks": "",
+   "weeks": [
+    "public-shinchon-2026-06-29"
+   ],
+   "seen": 3,
+   "asked_c182": 3
+  },
+  {
+   "item": "우유",
+   "dish": "초당콘치즈함박스테이크",
+   "marks": "",
+   "weeks": [
+    "public-shinchon-2026-11-02"
+   ],
+   "seen": 3,
+   "asked_c182": 3
+  },
+  {
+   "item": "우유",
+   "dish": "치즈계란말이",
+   "marks": "",
+   "weeks": [
+    "public-shinchon-2026-06-15"
+   ],
+   "seen": 3,
+   "asked_c182": 3
+  },
+  {
+   "item": "우유",
+   "dish": "치즈소스",
+   "marks": "",
+   "weeks": [
+    "public-shinchon-2026-10-05"
+   ],
+   "seen": 3,
+   "asked_c182": 3
+  },
+  {
+   "item": "우유",
+   "dish": "크림수프",
+   "marks": "",
+   "weeks": [
+    "public-arista-2026-10-12"
+   ],
+   "seen": 3,
+   "asked_c182": 3
+  }
+ ],
+ "not_required": [
+  {
+   "item": "돼지고기",
+   "dish": "보쌈김치",
+   "marks": "새우",
+   "weeks": [
+    "public-mangpo-2026-06-22",
+    "public-mangpo-2026-06-29",
+    "public-mangpo-2026-10-12",
+    "public-mangpo-2026-11-16"
+   ],
+   "seen": 12,
+   "asked_c182": 1,
+   "why": "김치 이름"
+  },
+  {
+   "item": "돼지고기",
+   "dish": "수제육전",
+   "marks": "난류, 밀, 쇠고기",
+   "weeks": [
+    "public-mangpo-2026-10-19"
+   ],
+   "seen": 3,
+   "asked_c182": 0,
+   "why": "육전=쇠고기, 쇠고기 번호 있음"
+  },
+  {
+   "item": "난류",
+   "dish": "(달걀제외)두부부침",
+   "marks": "대두, 밀",
+   "weeks": [
+    "public-seocho-2026-08-31"
+   ],
+   "seen": 3,
+   "asked_c182": 0,
+   "why": "달걀을 뺐다고 적힘"
+  },
+  {
+   "item": "돼지고기",
+   "dish": "리아햄버거",
+   "marks": "",
+   "weeks": [
+    "public-shinchon-2026-10-12"
+   ],
+   "seen": 3,
+   "asked_c182": 0,
+   "why": "패티 재료가 이름에 안 보임"
+  },
+  {
+   "item": "돼지고기",
+   "dish": "해물동그랑땡",
+   "marks": "난류, 대두, 밀, 오징어",
+   "weeks": [
+    "public-seocho-2026-06-29"
+   ],
+   "seen": 3,
+   "asked_c182": 0,
+   "why": "해물로 만든 동그랑땡"
+  },
+  {
+   "item": "돼지고기",
+   "dish": "닭보쌈",
+   "marks": "닭고기, 아황산류",
+   "weeks": [
+    "public-mangpo-2026-06-29"
+   ],
+   "seen": 3,
+   "asked_c182": 0,
+   "why": "닭고기"
+  },
+  {
+   "item": "돼지고기",
+   "dish": "닭고기탕수육",
+   "marks": "난류, 닭고기, 대두, 밀",
+   "weeks": [
+    "public-arista-2026-09-14"
+   ],
+   "seen": 3,
+   "asked_c182": 0,
+   "why": "닭고기"
+  }
+ ]
+}

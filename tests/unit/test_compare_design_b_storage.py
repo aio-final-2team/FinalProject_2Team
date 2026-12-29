@@ -20,6 +20,7 @@ COPIES = {
     **{name: name for name in (
         "face_gallery", "growth_videos", "daily_records", "daily_notes", "daily_note_inputs",
         "saved_answers", "saved_answer_sources", "rooms", "documents", "document_chunks", "document_classrooms",
+        "menu_book",
         "memories", "memory_rules", "cards", "card_evidence", "approvals",
     )},
     "care_events": "events",

@@ -21,8 +21,18 @@ from app.modules.daily_notes import runner, stub_writer
 BASE = "/api/v1"
 
 
+def booked_lunch(connection, document, day, name):
+    from app.modules.documents.menu_jobs import insert
+    connection.execute(text("DELETE FROM menu_book WHERE org_id=:org AND document_id=:doc"),
+                       dict(org=seed.ORG, doc=document))
+    insert(connection, seed.ORG, document, [dict(day=day, meal="점심", status="pending", legend={},
+        dishes=[dict(name=name, marks="", numbers=[])], evidence={"lines": []})])
+
+
 @pytest.fixture
-def teacher(db_client):
+def teacher(db_client, seeded_db):
+    with seeded_db.begin() as conn:
+        booked_lunch(conn, seed.MENU, datetime.now(KST).date(), "카레라이스")
     return {"Authorization": "Bearer " + issue_token(users.get_user(seed.TEACHER))}
 
 
@@ -525,6 +535,7 @@ def test_menu_with_that_days_row_wins_over_newer_preview(db_client, teacher, see
                            {"id": seed.MENU, "day": today - timedelta(days=3)})
         connection.execute(text("UPDATE document_chunks SET content=:content WHERE document_id=:id"), {
             "id": seed.MENU, "content": f"| 날짜 | 점심 |\n| --- | --- |\n| {today:%m-%d}(오늘) | [TEST] 그날 점심 |"})
+        booked_lunch(connection, seed.MENU, today, "[TEST] 그날 점심")
         preview = connection.scalar(text("""
             INSERT INTO documents (org_id,title,doc_type,source,effective_from,ingest_status,content_sha256)
             VALUES (:org,'[TEST] 다음 주 식단 미리보기','menu','virtual',:day,'succeeded','test-preview') RETURNING id
@@ -532,6 +543,7 @@ def test_menu_with_that_days_row_wins_over_newer_preview(db_client, teacher, see
         connection.execute(text("INSERT INTO document_chunks (document_id,org_id,chunk_index,content) VALUES (:id,:org,0,:content)"),
                            {"id": preview, "org": seed.ORG,
                             "content": f"| 날짜 | 점심 |\n| --- | --- |\n| {today + timedelta(days=7):%m-%d}(다음 주) | [TEST] 다음 주 점심 |"})
+        booked_lunch(connection, preview, today + timedelta(days=7), "[TEST] 다음 주 점심")
     draft(db_client, teacher)
     meals = [l for n in notes(db_client, teacher) for l in n["content"]["items"] if l["key"] == "meal"]
     assert meals and all(l["source"]["document_id"] == str(seed.MENU) and l["value"] == "점심: [TEST] 그날 점심"
@@ -544,6 +556,7 @@ def test_menu_day_written_differently_or_missing(db_client, teacher, seeded_db, 
     today = datetime.now(KST).date()
     day = written.format(today) if written else f"{today + timedelta(days=7):%m-%d}"
     with seeded_db.begin() as connection:
+        booked_lunch(connection, seed.MENU, today if written else today + timedelta(days=7), "[TEST] 카레")
         connection.execute(text("UPDATE document_chunks SET content=:content WHERE document_id=:id"), {
             "id": seed.MENU, "content": f"## [TEST] 주간 식단표\n| 날짜 | 점심 |\n| --- | --- |\n| {day} | [TEST] 카레 |\n- 원산지 안내"})
     draft(db_client, teacher)
