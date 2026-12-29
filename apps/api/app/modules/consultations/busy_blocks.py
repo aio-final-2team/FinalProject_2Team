@@ -27,6 +27,11 @@ def create(user, body):
         connection.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"),
                            {"key": f"consult:staff:{user.id}"})
         values = {"org": user.org_id, "user": user.id, **body.model_dump()}
+        if getattr(body, "once", False) and (same := connection.execute(text(f"""
+            SELECT {VIEW} FROM staff_busy_blocks WHERE org_id=:org AND user_id=:user AND kind=:kind
+              AND period=tstzrange(:start_at,:end_at,'[)') ORDER BY id LIMIT 1
+        """), values).mappings().one_or_none()):
+            return dict(same)
         if connection.scalar(text("""
             SELECT EXISTS (SELECT 1 FROM consultation_bookings
             WHERE org_id=:org AND teacher_id=:user AND status='confirmed'

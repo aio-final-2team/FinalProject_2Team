@@ -2,6 +2,7 @@
 
 from copy import deepcopy
 import json
+import re
 from uuid import uuid4
 
 from agents.graphs.daily_note import care_lines
@@ -10,6 +11,24 @@ from app.core.errors import ApiError
 from app.core.constants import CARE_REQUEST_TYPES, MEDICATION_FIELDS
 
 RESULT_DONE = {"medication": "투약 완료 처리했어요", "pickup": "귀가 요청을 완료 처리했어요"}
+
+
+def sort_minute(value):
+    """시각 칸 전체가 시계 표기일 때만 정렬해요. 자유 문장의 일부를 시각으로 쓰지 않아요."""
+    value = (value or "").strip()
+    clock = re.fullmatch(r"([01]?[0-9]|2[0-3]):([0-5][0-9])(?::[0-5][0-9])?", value)
+    if clock:
+        return int(clock[1]) * 60 + int(clock[2])
+    clock = re.fullmatch(r"(오전|오후)?\s*([0-9]{1,2})시(?:\s*(?:([0-9]{1,2})분|(반)))?", value)
+    if not clock:
+        return None
+    period, hour, minute, half = clock.groups()
+    h, m = int(hour), 30 if half else int(minute or 0)
+    if m > 59 or not (1 <= h <= 12 if period else 12 <= h <= 23):
+        return None
+    if period:
+        h = h % 12 + (12 if period == "오후" else 0)
+    return h * 60 + m
 
 
 def request_intent(req_type, intent):
@@ -25,10 +44,10 @@ def result_line(req_type, text):
     return (text or "").strip() or RESULT_DONE[req_type]
 
 
-def care_line(req_type, day, status, *, name=None, cancelled=False, result=None):
+def care_line(req_type, day, status, *, name=None, cancelled=False, result=None, when=None):
     """문의 답에 코드가 쓰는 상태 한 줄. 확인과 완료를 섞지 않고, 완료를 누른 시각은 쓰지 않아요."""
     label, done = ("투약", "투약 완료") if req_type == "medication" else ("귀가", "인계 완료")
-    subject = f"{day.month}월 {day.day}일에 접수된 {label} 요청{f'({name})' if name else ''}은"
+    subject = f"{when or f'{day.month}월 {day.day}일'}에 접수된 {label} 요청{f'({name})' if name else ''}은"
     if status is None:
         return f"{subject} 없어요."
     if status == "completed":

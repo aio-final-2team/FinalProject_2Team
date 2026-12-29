@@ -70,8 +70,8 @@ def test_class_and_complaint_scope(seeded_db, pending):
     with seeded_db.begin() as conn:
         assert len(ports.documents(conn, ORG, STAFF, "daily_note", "notice", EVENT)) == 1
         rows = ports.calendar(conn, ORG, PARENT, "complaint", EVENT)
-        assert [r["content"] for r in rows] == [f"{EVENT} 통신문"]
-        for kind in ("schedule", "menu", "child_records", "daily_notes", "care"):
+        assert {r["content"] for r in rows} == {f"{EVENT} 통신문", f"{EVENT} 일정"}
+        for kind in ("child_records", "daily_notes", "care", "consult_timetable"):
             with pytest.raises(ValueError):
                 ports.documents(conn, ORG, PARENT, "complaint", kind, EVENT)
         with pytest.raises(PermissionError):
@@ -92,11 +92,13 @@ def test_validate_entire_replacement_before_card_write(seeded_db, monkeypatch, p
         notice, schedule = sorted(ports.calendar(conn, ORG, PARENT, "inquiry", EVENT), key=lambda r: r["source"])
         good = dict(chunk_id=notice["id"], quote="수건", score=1.0)
         args = conn, ORG, PARENT, "complaint", card
-        for bad in (dict(good, quote="없는 구절"), dict(good, chunk_id=schedule["id"], quote=EVENT),
+        for bad in (dict(good, quote="없는 구절"), dict(good, chunk_id=schedule["id"], quote="수건"),
                     dict(good, chunk_id=None, source="daily_record")):
             with pytest.raises(ValueError):
                 ports.replace_evidence(*args, [good, bad])
         assert not writes
+        schedule_ref = dict(good, chunk_id=schedule["id"], quote=EVENT)
+        assert ports.verified_evidence(conn, ORG, PARENT, "complaint", [schedule_ref]) == [schedule_ref]
         ports.replace_evidence(*args, [good, good])
         assert writes == [(conn, ORG, card, [good], PARENT)]
         req = dict(id=uuid4(), org_id=ORG, classroom_id=ROOM, requester_id=seed.PARENT, child_id=seed.CHILD,

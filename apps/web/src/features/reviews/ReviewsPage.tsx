@@ -36,20 +36,22 @@ const REASONS = new Map([
   ["H4", "사진 공개 동의 여부를 확인해 주세요."],
   ["H5", "알림장에 쓸 활동과 관찰 기록, 돌봄 요청이 비어 있어요."],
   ["H6", "요청의 위험도를 확인해 주세요."],
-  ["H6 · uncertain", "AI 판단이 확실하지 않아 선생님 확인이 필요해요"],
-  ["H6 · 긴급", "긴급한 요청이에요. 바로 확인해 주세요."],
   ["H7", "AI가 처리할 수 없는 요청이에요. 내용을 확인해 주세요."],
   ["H8", "최종 결정은 담당자가 직접 해 주세요."],
-  ["긴급", "긴급한 요청이에요. 바로 확인해 주세요."],
-  ["반복 민원", "같은 내용의 민원이 여러 번 들어왔어요."],
-  ["담당 결과 미완료", "AI가 작업을 마치지 못했어요. 내용을 직접 확인해 주세요."],
 ]);
-export function reasonText({ reason, reason_note }: Pick<StaffReview, "reason" | "reason_note">) {
-  const coded = reason.split(" / ").flatMap((part) =>
-    REASONS.get(part) ?? part.split(" · ")[0].split(", ").flatMap((code) => REASONS.get(code) ?? []));
-  const notes = (reason_note ?? "").split("\n").filter((line) => line.trim())
-    .map((line) => REASONS.get(line) ?? (/[.?!]$/.test(line.trim()) ? line.trim() : `${line.trim()}.`));
-  return [...new Set([...notes, ...coded])].join(" ") || "선생님 확인이 필요해요";
+export function holdMessages({ hold_codes = [], risk_level }: Pick<StaffReview, "hold_codes" | "risk_level">) {
+  return hold_codes.flatMap((code) => {
+    if (code === "H6" && risk_level === "urgent") return ["긴급한 요청이에요. 바로 확인해 주세요."];
+    if (code === "H6" && risk_level === "uncertain") return ["AI 판단이 확실하지 않아 선생님 확인이 필요해요"];
+    const message = REASONS.get(code);
+    return message ? [message] : [];
+  });
+}
+
+export function reasonText(r: StaffReview) {
+  const notes = (r.reason_note ?? "").split("\n").map((line) => line.trim()).filter(Boolean)
+    .map((line) => /[.?!]$/.test(line) ? line : `${line}.`);
+  return [...new Set([...notes, ...holdMessages(r)])].join(" ") || "선생님 확인이 필요해요";
 }
 
 export function title(r: StaffReview, cards: ReturnType<typeof useReviewConsultations>["data"]) {
@@ -163,6 +165,8 @@ export function ReviewsPage({ role }: { role: StaffRole }) {
   const panel = useRef<HTMLDivElement>(null);
   const rows = list.data ?? [];
   const actionable = rows.filter((r) => r.allowed_actions.length);
+  /* 12/24 QA: "전체 27건"만으로는 무엇이 쌓였는지 알 수 없어 업무별로 나눠 보인다 */
+  const kinds = [...rows.reduce((m, r) => { const k = WORK[r.target.work_type] ?? "그 밖의 업무"; return m.set(k, (m.get(k) ?? 0) + 1); }, new Map<string, number>())].sort((a, b) => b[1] - a[1]);
   const first = actionable[0] ?? rows[0];
   const item = selected ? rows.find((r) => r.id === selected) : first;
   // 일반 진입 때도 첫 상세를 고정한다. 새로 읽을 때 다른 상담으로 바뀌면 안 된다.
@@ -199,7 +203,7 @@ export function ReviewsPage({ role }: { role: StaffRole }) {
 
   return (
     <div className="mx-auto max-w-5xl px-4 pb-14 lg:px-8">
-      <ScreenTop title="검토함" sub={list.isSuccess && `내가 확인할 항목 ${actionable.length}건 · 전체 ${rows.length}건`}
+      <ScreenTop title="검토함" sub={list.isSuccess && `내가 확인할 항목 ${actionable.length}건, 다른 담당자를 기다리는 항목 ${rows.length - actionable.length}건`}
         right={<Button variant="plain" icon="retry" disabled={busy} onClick={() => {
           decide.reset();
           void list.refetch();
@@ -241,7 +245,8 @@ export function ReviewsPage({ role }: { role: StaffRole }) {
               </div>
             )}
             {consultations.isLoading && rows.length > 0 ? <SkeletonRows n={3} /> : rows.length > 0 && <section aria-label="검토 목록" className="min-w-0 lg:col-start-1 lg:row-start-1">
-              <h2 className="mb-2 px-1 text-headline font-bold">검토 목록</h2>
+              <h2 className="px-1 text-headline font-bold">검토 목록</h2>
+              <p className="mb-2 mt-0.5 break-keep px-1 text-footnote text-ink2">{kinds.map(([k, n]) => `${k} ${n}건`).join(", ")}</p>
               <ul className="overflow-hidden rounded-2xl bg-card shadow-card">
                 {rows.map((row) => (
                   <li key={row.id} className="[&+&]:border-t [&+&]:border-sep">

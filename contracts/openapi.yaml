@@ -3983,6 +3983,66 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Unprocessable Entity
+    patch:
+      tags:
+      - 알림장·자료
+      summary: Rename Document
+      description: 모든 화면에 보일 공통 제목을 고쳐요. 파일 이름(title)은 그대로예요. 담임은 자기 반 자료만, 원 전체 자료는
+        원장만 해요.
+      operationId: rename_document_api_v1_documents__document_id__patch
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: document_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Document Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DocumentPatchIn'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentResponse'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
   /api/v1/documents/{document_id}/audience:
     get:
       tags:
@@ -5593,7 +5653,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/BusyBlockIn'
+              $ref: '#/components/schemas/BusyBlockCreate'
       responses:
         '201':
           description: Successful Response
@@ -5741,7 +5801,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/DailyRecordIn'
+              $ref: '#/components/schemas/DailyRecordCreate'
       responses:
         '201':
           description: Successful Response
@@ -5975,7 +6035,9 @@ paths:
       tags:
       - '[제안] 원 일정'
       summary: Confirm Event
-      description: 선생님·원장이 자료를 보고 일정을 확인해요. 같은 자료·날짜·이름이면 끝날·쉬는 날만 고쳐요.
+      description: '선생님·원장이 자료를 보고 일정을 확인해요. 같은 자료·날짜·이름이면 끝날·쉬는 날만 고쳐요.
+
+        replaces를 보내면 그 일정을 새 값으로 한 번에 옮겨요. 이미 옮겼으면 같은 결과를, 그사이 바뀌었으면 409를 줘요.'
       operationId: confirm_event_api_v1_calendar_events_post
       requestBody:
         content:
@@ -6008,6 +6070,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '422':
           description: Unprocessable Entity
           content:
@@ -6021,6 +6089,7 @@ paths:
       tags:
       - '[제안] 원 일정'
       summary: Remove Event
+      description: if_date를 보내면 세 값이 지금과 같을 때만 지워요. 다르면 409와 지금 값을 줘요.
       operationId: remove_event_api_v1_calendar_events__event_id__delete
       security:
       - HTTPBearer: []
@@ -6032,6 +6101,31 @@ paths:
           type: string
           format: uuid
           title: Event Id
+      - name: if_date
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: If Date
+      - name: if_end_date
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: If End Date
+      - name: if_closed
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+          title: If Closed
       responses:
         '204':
           description: Successful Response
@@ -6053,6 +6147,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
         '422':
           description: Validation Error
           content:
@@ -8417,6 +8517,96 @@ components:
       - who
       - when
       title: Action
+    ActionCard:
+      properties:
+        kind:
+          type: string
+          enum:
+          - event_move
+          - event_add
+          - event_closed
+          - record_add
+          - busy_add
+          title: Kind
+        title:
+          type: string
+          title: Title
+        before:
+          anyOf:
+          - items:
+              $ref: '#/components/schemas/ActionField'
+            type: array
+          - type: 'null'
+          title: Before
+        after:
+          items:
+            $ref: '#/components/schemas/ActionField'
+          type: array
+          title: After
+        steps:
+          items:
+            $ref: '#/components/schemas/ActionStep'
+          type: array
+          title: Steps
+        note:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Note
+      type: object
+      required:
+      - kind
+      - title
+      - before
+      - after
+      - steps
+      - note
+      title: ActionCard
+      description: 말로 시킨 일의 확인 카드예요. 서버는 아직 바꾸지 않았고, 화면이 누른 사람 권한으로 steps를 불러요.
+    ActionField:
+      properties:
+        key:
+          type: string
+          title: Key
+        label:
+          type: string
+          title: Label
+        text:
+          type: string
+          title: Text
+        value:
+          type: string
+          title: Value
+      type: object
+      required:
+      - key
+      - label
+      - text
+      - value
+      title: ActionField
+    ActionStep:
+      properties:
+        method:
+          type: string
+          enum:
+          - POST
+          - DELETE
+          title: Method
+        path:
+          type: string
+          title: Path
+        body:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Body
+      type: object
+      required:
+      - method
+      - path
+      - body
+      title: ActionStep
     ActivityItem:
       properties:
         title:
@@ -8820,6 +9010,12 @@ components:
             format: uuid
           - type: 'null'
           title: Replaces Document Id
+        display_title:
+          anyOf:
+          - type: string
+            maxLength: 60
+          - type: 'null'
+          title: Display Title
       type: object
       required:
       - file
@@ -9028,7 +9224,7 @@ components:
       - mine
       title: BusWaitingStop
       description: 운행 전에 보여 주는 정류장 하나. 시각·좌표·정류장 ID·누가 타는지는 주지 않아요.
-    BusyBlockIn:
+    BusyBlockCreate:
       properties:
         start_at:
           type: string
@@ -9047,13 +9243,17 @@ components:
           - 'off'
           - other
           title: Kind
+        once:
+          type: boolean
+          title: Once
+          default: false
       additionalProperties: false
       type: object
       required:
       - start_at
       - end_at
       - kind
-      title: BusyBlockIn
+      title: BusyBlockCreate
     BusyBlockOut:
       properties:
         start_at:
@@ -9829,6 +10029,15 @@ components:
       title: CareOut
     CareRequestItem:
       properties:
+        resolution:
+          anyOf:
+          - type: string
+            enum:
+            - cancelled
+            - rejected
+          - type: 'null'
+          title: Resolution
+          description: 현재 요청의 취소 또는 거절 결과
         id:
           type: string
           format: uuid
@@ -9904,6 +10113,14 @@ components:
           format: date
           title: Care Date
           description: 투약·귀가를 할 날(KST). 오늘 케어·알림장·AI 답은 이 날짜로 걸러요
+        sort_minute:
+          anyOf:
+          - type: integer
+            exclusiveMaximum: 1440.0
+            minimum: 0.0
+          - type: 'null'
+          title: Sort Minute
+          description: 정렬용 한국 시각. 자정부터 분, 미정이면 null
         medication_time:
           anyOf:
           - type: string
@@ -10886,6 +11103,12 @@ components:
           - type: string
           - type: 'null'
           title: Failure Reason
+        failure_message:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Failure Message
+          description: 담임에게 보여 줄 안내. 예외 이름과 내부 사유는 포함하지 않아요
         created_by:
           type: string
           format: uuid
@@ -10948,7 +11171,7 @@ components:
       required:
       - slots
       title: ConsultationOut
-    DailyRecordIn:
+    DailyRecordCreate:
       properties:
         child_id:
           type: string
@@ -10963,12 +11186,16 @@ components:
           type: string
           format: date
           title: Note Date
+        once:
+          type: boolean
+          title: Once
+          default: false
       additionalProperties: false
       type: object
       required:
       - child_id
       - body
-      title: DailyRecordIn
+      title: DailyRecordCreate
     DailyRecordOut:
       properties:
         child_id:
@@ -11011,6 +11238,11 @@ components:
       title: DailyRecordOut
     DailyRecordsOut:
       properties:
+        quick_options:
+          items:
+            $ref: '#/components/schemas/QuickOption'
+          type: array
+          title: Quick Options
         items:
           items:
             $ref: '#/components/schemas/DailyRecordOut'
@@ -11258,6 +11490,11 @@ components:
         title:
           type: string
           title: Title
+        display_title:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Display Title
         doc_type:
           type: string
           title: Doc Type
@@ -11319,6 +11556,7 @@ components:
       required:
       - id
       - title
+      - display_title
       - doc_type
       - visibility
       - classroom_ids
@@ -11355,6 +11593,17 @@ components:
       - size
       - items
       title: DocumentList
+    DocumentPatchIn:
+      properties:
+        display_title:
+          type: string
+          maxLength: 60
+          minLength: 1
+          title: Display Title
+      type: object
+      required:
+      - display_title
+      title: DocumentPatchIn
     DocumentResponse:
       properties:
         document:
@@ -11372,6 +11621,11 @@ components:
         title:
           type: string
           title: Title
+        display_title:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Display Title
         doc_type:
           type: string
           title: Doc Type
@@ -11428,6 +11682,7 @@ components:
       required:
       - id
       - title
+      - display_title
       - doc_type
       - visibility
       - classroom_ids
@@ -11602,6 +11857,32 @@ components:
       - total
       - started_at
       title: EvalView
+    EventBefore:
+      properties:
+        event_id:
+          type: string
+          format: uuid
+          title: Event Id
+        date:
+          type: string
+          format: date
+          title: Date
+        end_date:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: End Date
+        closed:
+          type: boolean
+          title: Closed
+          default: false
+      type: object
+      required:
+      - event_id
+      - date
+      title: EventBefore
+      description: 화면이 보여 준 '바꾸기 전' 일정이에요. 지금 값과 다르면 바꾸지 않고 409를 줘요.
     EventIn:
       properties:
         document_id:
@@ -11627,6 +11908,10 @@ components:
           type: boolean
           title: Closed
           default: false
+        replaces:
+          anyOf:
+          - $ref: '#/components/schemas/EventBefore'
+          - type: 'null'
       type: object
       required:
       - document_id
@@ -11744,6 +12029,14 @@ components:
         is_current:
           type: boolean
           title: Is Current
+        source_kind:
+          type: string
+          enum:
+          - document
+          - director_instruction
+          title: Source Kind
+          description: 원 자료 인용인지, 선생님에게만 보이는 원장님 지시인지
+          default: document
       type: object
       required:
       - document_title
@@ -12829,6 +13122,12 @@ components:
       title: MessageIn
     MessageOut:
       properties:
+        scope_notice_kind:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Scope Notice Kind
+          description: 교직원 전용. 실제로 나간 권한 밖 안내의 종류
         id:
           type: integer
           title: Id
@@ -13887,6 +14186,7 @@ components:
           - class_photo_published
           - join_approved
           - care_handled
+          - care_undone
           title: Kind
         title:
           type: string
@@ -13946,6 +14246,13 @@ components:
           - type: 'null'
           title: Request Title
           description: 요청에 매인 알림이면 보호자 글 첫 줄(요청 제목). 폰 푸시 글에는 넣지 않아요
+        photo_date:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Photo Date
+          description: 정리하지 못한 사진의 활동 날짜. class_photo_failed 목록에만 있어요
       type: object
       required:
       - id
@@ -14074,7 +14381,7 @@ components:
           items:
             $ref: '#/components/schemas/Shown'
           type: array
-          maxItems: 3
+          maxItems: 4
           title: Previous Look
           description: 바로 앞 답에서 보여 준 기간. 이어 묻는 말이면 이 기간을 이어 써요
       additionalProperties: false
@@ -14096,6 +14403,11 @@ components:
             $ref: '#/components/schemas/Look'
           type: array
           title: Look
+        remaining:
+          items:
+            $ref: '#/components/schemas/Remaining'
+          type: array
+          title: Remaining
         send:
           anyOf:
           - $ref: '#/components/schemas/Send'
@@ -14361,10 +14673,20 @@ components:
         display_name:
           type: string
           title: Display Name
+        relation:
+          type: string
+          enum:
+          - mother
+          - father
+          - grandparent
+          - other
+          title: Relation
+          description: 아이와의 관계. 이름이 같은 인계자를 가를 때 써요
       type: object
       required:
       - id
       - display_name
+      - relation
       title: PickupGuardian
     PickupGuardiansOut:
       properties:
@@ -14712,6 +15034,24 @@ components:
       - name
       - login_prefix
       title: QAOrg
+    QuickOption:
+      properties:
+        key:
+          type: string
+          title: Key
+        label:
+          type: string
+          title: Label
+        source:
+          type: string
+          const: common
+          title: Source
+          default: common
+      type: object
+      required:
+      - key
+      - label
+      title: QuickOption
     RSVPIn:
       properties:
         attendance:
@@ -14915,6 +15255,49 @@ components:
       required:
       - reason_code
       title: RejectionOut
+    Remaining:
+      properties:
+        what:
+          type: string
+          enum:
+          - photos
+          - supplies
+          - child_day
+          - meal
+          - medication
+          - pickup
+          - calendar
+          - notices
+          - my_requests
+          - consultation
+          - bus
+          title: What
+        from:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: From
+        to:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: To
+        reason:
+          type: string
+          enum:
+          - count
+          - period
+          - expired
+          - future
+          - invalid
+          title: Reason
+      type: object
+      required:
+      - what
+      - reason
+      title: Remaining
     RequestAccepted:
       properties:
         id:
@@ -15098,6 +15481,15 @@ components:
       description: 학부모용. 위험 등급·보류 이유·도구 호출·처리한 교직원은 넣지 않는다(계약표 2.1).
     RequestItem:
       properties:
+        resolution:
+          anyOf:
+          - type: string
+            enum:
+            - cancelled
+            - rejected
+          - type: 'null'
+          title: Resolution
+          description: 현재 요청의 취소 또는 거절 결과
         id:
           type: string
           format: uuid
@@ -15250,6 +15642,15 @@ components:
       title: RequestState
     RequestView:
       properties:
+        resolution:
+          anyOf:
+          - type: string
+            enum:
+            - cancelled
+            - rejected
+          - type: 'null'
+          title: Resolution
+          description: 현재 요청의 취소 또는 거절 결과
         id:
           type: string
           format: uuid
@@ -16134,6 +16535,25 @@ components:
       title: StaffAskIn
     StaffAskOut:
       properties:
+        task_keys:
+          items:
+            type: string
+            enum:
+            - today
+            - left
+            - notes
+            - consult
+          type: array
+          title: Task Keys
+        show_care_link:
+          type: boolean
+          title: Show Care Link
+          default: false
+        display_answer:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Display Answer
         answer:
           type: string
           title: Answer
@@ -16146,6 +16566,12 @@ components:
           type: boolean
           title: Conflict
           default: false
+        actions:
+          items:
+            $ref: '#/components/schemas/ActionCard'
+          type: array
+          title: Actions
+          default: []
       type: object
       required:
       - answer
@@ -16206,6 +16632,15 @@ components:
       title: StaffOut
     StaffRequest:
       properties:
+        resolution:
+          anyOf:
+          - type: string
+            enum:
+            - cancelled
+            - rejected
+          - type: 'null'
+          title: Resolution
+          description: 현재 요청의 취소 또는 거절 결과
         id:
           type: string
           format: uuid
@@ -16339,6 +16774,15 @@ components:
       title: StaffRequest
     StaffRequestItem:
       properties:
+        resolution:
+          anyOf:
+          - type: string
+            enum:
+            - cancelled
+            - rejected
+          - type: 'null'
+          title: Resolution
+          description: 현재 요청의 취소 또는 거절 결과
         id:
           type: string
           format: uuid
@@ -16518,6 +16962,27 @@ components:
         reason:
           type: string
           title: Reason
+        hold_codes:
+          items:
+            type: string
+          type: array
+          title: Hold Codes
+        risk_level:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Risk Level
+        can_resolve_in_inbox:
+          type: boolean
+          title: Can Resolve In Inbox
+          description: 받은함의 그 글에서 답장·위험 정하기로 끝낼 수 있으면 true. 같은 카드의 보류를 모두 봐요. 없으면
+            false예요
+          default: false
+        confirm_resolves:
+          type: boolean
+          title: Confirm Resolves
+          description: confirm을 누르면 이 검토가 끝나면 true. 없으면 false예요
+          default: false
         target:
           $ref: '#/components/schemas/ReviewTarget'
         allowed_actions:
@@ -16876,6 +17341,16 @@ components:
       title: TeachersOut
     TimelineItem:
       properties:
+        stage:
+          anyOf:
+          - type: string
+            enum:
+            - received
+            - review
+            - answered
+            - closed
+          - type: 'null'
+          title: Stage
         label:
           type: string
           title: Label

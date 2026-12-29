@@ -1,5 +1,6 @@
 /* 학부모 v2 상담 방: 확정된 상담 하나를 연다. 캔버스 '화상 상담' 줄(열리기 전 → 들어가기 전 → 화상 중)과 예외(권한 거부·시간 지남·대면으로 바뀜·들어갈 수 없음)를 따른다.
    화상 접속은 POST /consultations/{booking_id}/join. 시작 10분 전부터 끝난 뒤 30분까지 열리고, 방 주소는 앱 안(iframe)에 띄운다(12/22 태웅님 답: 우리 Jitsi 서버는 끊김 제한 없음). */
+import { isCancelled } from "@/domain/status";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -42,8 +43,7 @@ export function ConsultRoomV2() {
 
   if (!d) return <><BackTop {...back} title="상담" /><main className="body"><div className="skel" /></main></>;
   const st = d.request.status;
-  /* 취소한 상담도 서버 상태는 rejected다. 취소인지는 서버가 준 상태 글로 안다(12/28 서버값 대조) */
-  const cancelled = d.request.status_label === "상담 취소됨";
+  const cancelled = isCancelled(d.request);
   if (st === "rejected") return (
     <><BackTop {...back} title={title} />
       <main className="body"><State img={guideUrl} title={cancelled ? "상담이 취소됐어요" : "이번 상담은 진행하지 않아요"} body="자세한 내용은 상담 대화에서 확인해 주세요." />

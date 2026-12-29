@@ -11,6 +11,7 @@ from app.core.db import transaction
 from app.core.errors import ApiError
 from app.mock import seed
 from app.modules.photos import class_photos, ports, review
+from tests.integration.db.test_cards import auth
 from tests.integration.db.test_pr2fix_b import design, revoke, teacher as teacher, upload  # noqa: F401
 
 DAY = date(2026, 11, 30)
@@ -69,6 +70,25 @@ def test_expired_photo_is_failed_and_teacher_is_told(expired_photo):
     notices = notice_rows()
     assert len(notices) == 1
     assert "다시 올려 주세요" in notices[0]["body"]
+
+
+def test_notice_carries_the_photo_day_from_its_own_event(db_client, expired_photo):
+    """W-8: 알림 글을 바꿔도 활동 날짜는 알림을 만든 이력에서 와요. 이력을 못 찾으면 비워요."""
+    class_photos.expire_failed()
+    headers = auth(seed.TEACHER)
+
+    def failed():
+        items = db_client.get("/api/v1/notifications", headers=headers).json()["items"]
+        return next(n for n in items if n["kind"] == "class_photo_failed")
+
+    with transaction() as conn:
+        taken_on = conn.scalar(text("SELECT taken_on FROM class_photos WHERE id=:id"), {"id": expired_photo})
+        conn.execute(text("""UPDATE notifications SET body='[TEST] 어제 올린 1월 1일 사진',deliver_after=now()
+            WHERE kind='class_photo_failed'"""))
+    assert failed()["photo_date"] == taken_on.isoformat()
+    with transaction() as conn:
+        conn.execute(text("UPDATE notifications SET dedupe_key=dedupe_key||'0' WHERE kind='class_photo_failed'"))
+    assert "photo_date" not in failed()
 
 
 def test_photo_before_one_day_stays_in_retry(teacher, seeded_db, monkeypatch):

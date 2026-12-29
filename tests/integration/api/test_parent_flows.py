@@ -22,7 +22,7 @@ def test_consultation_pick_two_times_teacher_books_parent_sees_room(tour, client
     rid, cid, slots = prepare(client, parent, teacher)
     posts = writes_of(page)
     page.goto(f"http://localhost/parent/requests/{rid}")
-    page.get_by_text("선생님이 보낸 시간 중 1~3개 골라 주세요").wait_for()
+    page.get_by_text("고를 수 있는 시간이에요. 1~3개 골라 주세요").wait_for()
     chips = page.get_by_role("group", name="후보 시간").get_by_role("button")
     assert chips.count() == 3
     send = page.get_by_role("button", name="이 시간으로 보내기")
@@ -53,7 +53,7 @@ def test_consultation_no_time_fits_sends_wish(tour, client, parent, teacher, con
     page, seen = tour
     rid, cid, slots = prepare(client, parent, teacher)
     page.goto(f"http://localhost/parent/requests/{rid}")
-    page.get_by_text("선생님이 보낸 시간 중 1~3개 골라 주세요").wait_for()
+    page.get_by_text("고를 수 있는 시간이에요. 1~3개 골라 주세요").wait_for()
     page.get_by_role("button", name="맞는 시간이 없어요").click()
     page.get_by_label("원하는 때").fill("[TEST] 다음 주 화요일 오후")
     page.get_by_role("button", name="이때로 알리기").click()
@@ -61,7 +61,7 @@ def test_consultation_no_time_fits_sends_wish(tour, client, parent, teacher, con
     assert not seen["console"] and not seen["http"], (seen["console"], seen["http"])
 
 
-def test_complaint_answer_parent_confirms_and_writes_more(tour, client, parent, teacher, consultation_backend):
+def test_complaint_answer_parent_confirms_and_writes_more(tour, client, parent, teacher, consultation_backend, ai_draft):
     page, seen = tour
     rid, cid = make_card(client, parent, teacher)
     assert decision(client, teacher, cid).status_code == 200
@@ -118,7 +118,7 @@ def test_parent_cancels_the_consultation(tour, client, parent, teacher, consulta
     assert client.get(f"{BASE}/requests/{rid}", headers=parent).json()["request"]["status"] == "rejected"
     # 취소한 상담의 방 주소는 취소됐다고 말하고 다시 취소 버튼이 없다
     page.goto(f"http://localhost/parent/consultations/{rid}/room")
-    page.get_by_text("이번 상담은 진행하지 않아요").wait_for()
+    page.get_by_text("상담이 취소됐어요").wait_for()
     assert not page.get_by_role("button", name="시간 바꾸기·취소").count()
 
 
@@ -160,15 +160,17 @@ def test_started_consultation_cannot_be_changed_and_screen_says_why(tour, client
 def test_home_pickup_form_with_empty_text_is_sent_and_teacher_sees_time_and_relation(tour, client, parent, teacher, consultation_backend):
     """홈 [하원 알리기](form=1): 칸만 채우고 보낼 말을 비워도 접수되고, 선생님 케어 화면에 오는 분·관계·시간이 보인다."""
     import json as _json
+    from app.core.parent_ask import kst_today
     page, seen = tour
     posts = writes_of(page)
+    page.clock.set_fixed_time(f"{kst_today()}T09:00:00+09:00")  # 지난 시각이면 화면이 한 번 되물으니 아침으로 맞춘다
     page.goto("http://localhost/parent/buddy?type=pickup&form=1")
     page.get_by_label("오는 분", exact=True).fill("김미영")
     page.get_by_label("관계", exact=True).fill("이모")
     page.get_by_role("group", name="시간 고르기").get_by_role("button", name="16:30").click()
     assert page.get_by_label("선생님께 보낼 말").input_value() == ""
     page.get_by_role("button", name="선생님께 보내기").click()
-    page.get_by_text("귀가로 선생님께 전했어요").wait_for()
+    page.get_by_text("하원으로 선생님께 전했어요").wait_for()
     assert ("POST", f"{BASE}/requests") in posts
     items = client.get(f"{BASE}/care-requests?size=50", headers=teacher).json()["items"]
     mine = next(i for i in items if i["type"] == "pickup" and "김미영" in (i.get("body") or i.get("title") or ""))
@@ -212,7 +214,7 @@ def test_old_request_detail_still_works(tour, client, parent, teacher, consultat
     page, seen = tour
     rid, cid, slots = prepare(client, parent, teacher)
     page.goto(f"http://localhost/parent/old/requests/{rid}")
-    page.get_by_text("선생님이 보낸 시간 중 1~3개 골라 주세요").wait_for()
+    page.get_by_text("고를 수 있는 시간이에요. 1~3개 골라 주세요").wait_for()
     page.get_by_role("group", name="후보 시간").get_by_role("button").first.click()
     page.get_by_role("button", name="이 시간으로 보내기").click()
     page.get_by_text("고른 시간을 선생님께 전했어요").wait_for()
@@ -222,9 +224,13 @@ def test_old_request_detail_still_works(tour, client, parent, teacher, consultat
 from tests.integration.api.test_signup_invites import BIRTH, PASSWORD, child as new_child, invite, invite_backend as invite_backend  # noqa: E402
 
 
-def test_anon_signup_join_pending_approval_login_consents_home(tour, client, teacher, director, invite_backend):
+def test_anon_signup_join_pending_approval_login_consents_home(tour, client, teacher, director, invite_backend, monkeypatch):
     """처음 온 보호자: 휴대폰 가입 → 초대 코드·아이 생년월일 → 담임 승인 대기 → 승인 뒤 로그인 → 필수 동의 → 홈."""
     page, seen = tour
+    if invite_backend == "db":  # 가입한 아이가 DB에만 있으니 얼굴 등록 상태도 DB에서 읽는다
+        from app import backend
+        from app.modules.photos import face_enrollment
+        monkeypatch.setattr(backend, "face_enrollment", face_enrollment)
     phone = "010-1111-3333"
     sent = invite(client, teacher, "01011113333", kind="guardian", child_id=new_child(client, director), relation="mother")
     page.goto("http://localhost/login")

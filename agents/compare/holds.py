@@ -75,7 +75,8 @@ def classification(fields):
     if fields.get("risk_level") == "urgent" or fields.get("urgency") == "urgent":
         return Stop("H6", "긴급", hold=False, escalate=True, skip_worker=True)
     if fields.get("risk_level") == "uncertain":
-        return Stop("H6", "uncertain")
+        private = fields.get("out_of_scope_kind") in ("others_privacy", "other_family")
+        return Stop("H6", "uncertain", skip_worker=private, escalate=private)
     if kind := fields.get("out_of_scope_kind"):
         return Stop("H7", f"범위 밖 요청: {kind}", evidence=(kind,), escalate=True, skip_worker=True)
     return None

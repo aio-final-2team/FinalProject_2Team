@@ -1,10 +1,13 @@
+import { useSheetDrag } from "./useSheetDrag";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Fail, LoadFailLine } from "./OnState";
+import { mdDow, mdText } from "./when";
 import { createPortal } from "react-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { ApiError, api } from "@/api/client";
 import { useClosedDays } from "@/api/staff";
 import { useSheetBack } from "@/components/useSheetBack";
-import { addDays, HOLD_RANGE, holdDays, kst, md, ymd } from "./holdDays";
+import { addDays, HOLD_RANGE, holdDays, ymd } from "./holdDays";
 
 /**
  * 받은함 글 화면(v2)의 상태별 행동(12/23 성주 결정, 결정 페이지 MghVb1Zmw2ZAZ6ydZp7DQs).
@@ -42,24 +45,25 @@ const SHEET: Record<SheetKind, { title: string; sub: string; choices: Choice[]; 
   complete: { title: "이 글을 마무리할까요?", sub: "보호자가 아직 답을 읽지 않았어요. 마무리하는 이유를 한 줄 남겨 주세요.", choices: [], ok: "처리 완료", free: true },
 };
 
-export const dayText = (iso: string) => {
-  const d = new Date(`${iso}T00:00:00+09:00`);
-  return `${md(d)}(${"일월화수목금토"[kst(d).getUTCDay()]})`;
-};
+export const dayText = (iso: string) => mdDow(`${iso.slice(0, 10)}T00:00:00+09:00`);
 
 /** 화면 맨 아래 시트(v2 .scrim + .sheet) */
-export function Sheet({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
-  useSheetBack(true, onClose); /* 휴대폰 뒤로 가기는 이 시트만 닫는다 */
+export function Sheet({ label, onClose, dirty, children }: { label: string; onClose: () => void; dirty?: boolean; children: ReactNode }) {
+  const sc = useSheetDrag(onClose, dirty);
+  useSheetBack(true, () => { void sc.close(); }, true); /* 뒤로 가기도 쓰던 글 확인을 거친다 */
   useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") void sc.close(); };
     window.addEventListener("keydown", esc);
     return () => window.removeEventListener("keydown", esc);
-  }, [onClose]);
+  }, [sc.close]);
+  /* 12/24 QA: 창이 올라오는 동안(.44s) 누르면 단추 대신 뒤 배경이 눌려 창이 닫혔다. 다 올라온 뒤부터 누름을 받는다 */
+  const [ready, setReady] = useState(false);
+  useEffect(() => { const t = window.setTimeout(() => setReady(true), 460); return () => window.clearTimeout(t); }, []);
   return createPortal(
     <>
-      <div className="scrim" onClick={onClose} />
-      <div className="sheet" role="dialog" aria-modal="true" aria-label={label} style={{ maxHeight: "88%", overflow: "auto" }}>
-        <span className="grab" />
+      <div className="scrim" onClick={ready ? () => void sc.close() : undefined} />
+      <div className="sheet" role="dialog" aria-modal="true" aria-label={label} style={{ maxHeight: "88%", overflow: "auto" }} onClickCapture={ready ? undefined : (e) => { e.preventDefault(); e.stopPropagation(); }}>
+        {sc.grab}
         {children}
       </div>
     </>,
@@ -92,13 +96,13 @@ export function ReasonSheet({ kind, onClose, onSubmit }: { kind: SheetKind; onCl
       /* 409면 최신 글을 새로 불러온다. 목록·글은 30초 동안 옛 판 번호를 쓰므로 닫고 다시 열기만 해서는 계속 막힌다 */
       if (e instanceof ApiError && e.status === 409) {
         void qc.invalidateQueries();
-        setErr(e.code === "CARD_VERSION_CONFLICT" ? "그 사이 글이 바뀌어서 새로 불러왔어요. 닫고 내용을 본 뒤 다시 해 주세요." : `${e.message} 최신 내용을 새로 불러왔어요.`);
-      } else setErr(e instanceof ApiError && e.message ? e.message : "처리하지 못했어요. 잠시 뒤 다시 눌러 주세요.");
+        setErr(e.code === "CARD_VERSION_CONFLICT" ? "그 사이 글이 바뀌어서 새로 불러왔어요. 닫고 내용을 본 뒤 다시 눌러 주세요." : `${e.message} 최신 내용을 새로 불러왔어요.`);
+      } else setErr(e instanceof ApiError && e.message ? e.message : "처리하지 못했어요. 다시 눌러 주세요.");
       setBusy(false);
     }
   };
   return (
-    <Sheet label={s.title} onClose={onClose}>
+    <Sheet label={s.title} onClose={onClose} dirty={!!free.trim()}>
       <div>
         <p className="hl" style={{ fontSize: 19 }}>{s.title}</p>
         <p className="fn" style={{ marginTop: 4 }}>{s.sub}</p>
@@ -128,22 +132,19 @@ export function ReasonSheet({ kind, onClose, onSubmit }: { kind: SheetKind; onCl
           <div className="rdays" role="radiogroup" aria-label="다시 볼 날">
             {days.map((x) => (
               <button key={x.label} type="button" role="radio" aria-checked={day === x.value} className={day === x.value ? "on" : ""} onClick={() => setDay(x.value)}>
-                {x.label}<small className="num">{x.sub}</small>
+                {x.label}<small className="num">{mdText(`${x.value}T00:00:00+09:00`)}</small>
               </button>
             ))}
           </div>
           {!days.length && (closed.isError ? (
-            <div role="alert" className="row" style={{ gap: 8, alignItems: "center" }}>
-              <p className="fn f1">원 쉬는 날을 불러오지 못했어요.</p>
-              <button type="button" className="btn gray sm" disabled={closed.isFetching} onClick={() => void closed.refetch()}>다시 시도</button>
-            </div>
+            <LoadFailLine text="원 쉬는 날을 불러오지 못했어요." onRetry={() => void closed.refetch()} />
           ) : <p className="fn" role="status">{closed.data ? "고를 수 있는 등원일이 없어요. 원 일정의 쉬는 날을 확인해 주세요." : "원 쉬는 날을 확인하고 있어요."}</p>)}
         </>
       )}
-      {err && <p role="alert" className="fn" style={{ color: "#B42318", fontWeight: 700 }}>{err}</p>}
-      <button type="button" className={`b1${ready ? "" : " off"}`} style={ready && s.danger ? { background: "#B42318" } : undefined} disabled={!ready || busy} onClick={go}>
+      <button type="button" className={`b1${ready ? "" : " off"}`} style={ready && s.danger ? { background: "var(--danger-fill)" } : undefined} disabled={!ready || busy} onClick={go}>
         {busy ? "처리하는 중" : s.ok}
       </button>
+      {err && <Fail>{err}</Fail>}
       <button type="button" className="txtbtn" style={{ color: "var(--ink2)", fontSize: 15 }} onClick={onClose}>닫기</button>
     </Sheet>
   );

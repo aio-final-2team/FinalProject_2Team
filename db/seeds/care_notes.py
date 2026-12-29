@@ -17,9 +17,7 @@ def seed_care_notes(connection, convert=lambda value: value):
     """), {"org": org}).tuples())
     for row in rows:
         owner, child = (convert(UUID(row[key])) for key in ("owner_id", "child_id"))
-        data = {"is_virtual": True}
-        if "category" in row:
-            data["category"] = row["category"]
+        data = {"is_virtual": True, **{key: row[key] for key in ("category", "items", "category_checked") if key in row}}
         args = {**row, "org": org, "owner_id": owner, "child_id": child, "data": json.dumps(data)}
         if (owner, child) in present:
             if "category" in row:

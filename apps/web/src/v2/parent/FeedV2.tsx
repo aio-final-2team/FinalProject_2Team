@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState, type UIEvent } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
-import { useAlbum, useDeletePost, usePosts, type Photo, type Post } from "@/api/feed";
+import { isOwnPost, useAlbum, useDeletePost, usePosts, type Photo, type Post } from "@/api/feed";
 import { useSession } from "@/app/session";
 import { AuthPhoto } from "@/components/AuthPhoto";
 import { useSheetBack } from "@/components/useSheetBack";
@@ -18,6 +18,7 @@ import { MeetupsV2 } from "./MeetupsV2";
 import PhotoZoom from "./PhotoZoom";
 import { PostActions } from "./PostActions";
 import { Ic } from "./ParentV2Layout";
+import { isTodayKST } from "../live/when";
 import { useChild, when } from "./data";
 import { BState } from "./BState";
 import { KidPick } from "./KidPick";
@@ -57,11 +58,11 @@ export default function FeedV2() {
   const room = child?.classroom_name ?? "우리 반";
   const name = child ? nameI(child.display_name) : "우리 아이";
   const myPhotos = (album.data ?? []).filter((p) => !p.media_type || p.media_type.startsWith("image/"));
-  const today = myPhotos.filter((p) => when(p.created_at).startsWith("오늘")).length;
+  const today = myPhotos.filter((p) => isTodayKST(p.created_at)).length;
 
   const rows: Row[] = useMemo(() => tab === "neighborhood"
     ? (hood.data?.items ?? []).map((h) => ({ id: h.id, who: h.author_label, place: "동네", at: h.created_at, body: h.body, photos: h.photos, like: h.like_count, comment: h.comment_count, hood: h }))
-    : (posts.data ?? []).map((p: ClassPost) => ({ id: p.id, mine: p.author_id === user?.id, who: p.author_id === user?.id ? "나" : p.lane === "class" ? p.author_label || "우리 반 보호자" : "원 소식", like: p.like_count, liked: p.liked_by_me, comment: p.comment_count, place: p.lane === "class" ? room : "원", at: p.created_at, body: p.body, photos: p.photos })),
+    : (posts.data ?? []).map((p: ClassPost) => ({ id: p.id, mine: isOwnPost(p, user?.id), who: isOwnPost(p, user?.id) ? "나" : p.lane === "class" ? p.author_label || "우리 반 보호자" : "원 소식", like: p.like_count, liked: p.liked_by_me, comment: p.comment_count, place: p.lane === "class" ? room : "원", at: p.created_at, body: p.body, photos: p.photos })),
   [tab, hood.data, posts.data, user?.id, room]);
   const q = tab === "neighborhood" ? hood : posts;
   /* 보고 있는 동안 새로 온 글만 위에서 들어온다. 칸을 처음 열 때 있던 글은 그대로 */
@@ -79,8 +80,8 @@ export default function FeedV2() {
       <header className="top">
         <h1 className="ttl">피드</h1>
         <div className="row" style={{ display: "flex", gap: 8 }}>
-          {(tab === "class" || tab === "org") && (
-            <button type="button" className="iconbtn" aria-label={tab === "class" ? `${room}에 글쓰기` : "원 소식에 글쓰기"} onClick={() => setCompose(true)} disabled={tab === "class" ? !classLane : !orgLane}>{Pen}</button>
+          {tab === "class" && (
+            <button type="button" className="iconbtn" aria-label={`${room}에 글쓰기`} onClick={() => setCompose(true)} disabled={!classLane}>{Pen}</button>
           )}
           <Link className="iconbtn" to="/parent/child" aria-label={`${name} 사진${today ? `, 오늘 새 사진 ${today}장` : ""}`}>{Ic.feed}{today > 0 && <span className="dot" />}</Link>
         </div>
@@ -106,7 +107,7 @@ export default function FeedV2() {
       </main>
 
       {compose && (
-        <ComposeV2 lane={tab === "class" ? classLane : orgLane} laneLabel={tab === "class" ? `${room} 소식` : "원 소식"} kids={kids} onClose={() => setCompose(false)} />
+        <ComposeV2 lane={classLane} laneLabel={`${room} 소식`} kids={kids} onClose={() => setCompose(false)} />
       )}
     </>
   );
@@ -125,7 +126,7 @@ function OrgPost({ row }: { row: Row }) {
   return (
     <article className="ipost opost">
       <div className="ipost-h">
-        <span className="av sm c3" aria-hidden>{row.who === "나" ? "나" : "원"}</span>
+        <span className="av sm c3" aria-hidden>{row.mine ? "나" : "원"}</span>
         <div className="grow"><b>{row.who}</b><span>{when(row.at)}</span></div>
       </div>
       {text && <p className={`opost-t${more || !long ? "" : " clamp"}`}>{text}</p>}
@@ -155,8 +156,7 @@ function InstaPost({ row, fresh }: { row: Row; fresh?: boolean }) {
   const toast = useToast();
   /* 글 메뉴를 연 채 폰 뒤로 가기는 메뉴만 닫는다(#732 4번, 12/24 QA) */
   useSheetBack(menu, () => { setMenu(false); setAsk(false); });
-  /* 인스타처럼 첫 사진 비율로 칸 높이를 정한다(세로 4:5 ~ 가로 1.91:1 사이). 사진은 잘리지 않고 남는 곳만 바탕 */
-  const [ratio, setRatio] = useState(1);
+  /* 사진을 내려받기 전에도 카드 높이를 고정해 아래 글이 밀리지 않게 한다. 원본은 contain으로 모두 보여 준다. */
   const text = noMd(row.body).trim();
   const long = text.length > 70 || text.includes("\n");
   const onScroll = (e: UIEvent<HTMLDivElement>) => { const el = e.currentTarget; setI(Math.round(el.scrollLeft / el.clientWidth)); };
@@ -191,7 +191,7 @@ function InstaPost({ row, fresh }: { row: Row; fresh?: boolean }) {
         <>
           <div className="ipost-wrap">
             <div className="ipost-ph" ref={strip} onScroll={onScroll} aria-label={`사진 ${row.photos.length}장`}>
-              {row.photos.map((p, k) => <button key={p.id} type="button" className="ipost-slot" style={{ aspectRatio: String(ratio) }} onClick={() => setView(k)} aria-label={`사진 ${k + 1} 크게 보기`}><AuthPhoto photo={p} alt={`올린 사진 ${k + 1}`} className="ipost-img" fit="contain" onSize={k === 0 ? (w, h) => setRatio(Math.min(1.91, Math.max(0.8, w / h))) : undefined} /></button>)}
+              {row.photos.map((p, k) => <button key={p.id} type="button" className="ipost-slot" onClick={() => setView(k)} aria-label={`사진 ${k + 1} 크게 보기`}><AuthPhoto photo={p} alt={`올린 사진 ${k + 1}`} className="ipost-img" fit="contain" /></button>)}
             </div>
             {i > 0 && <button type="button" className="ipost-nav l" aria-label="이전 사진" onClick={() => go(i - 1)}>{Ic.prev}</button>}
             {i < row.photos.length - 1 && <button type="button" className="ipost-nav r" aria-label="다음 사진" onClick={() => go(i + 1)}>{Ic.next}</button>}

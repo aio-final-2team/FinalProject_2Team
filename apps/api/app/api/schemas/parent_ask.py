@@ -7,6 +7,7 @@ from uuid import UUID
 from pydantic import ConfigDict, Field, StringConstraints
 
 from app.api.schemas.base import BaseModel
+from app.core.parent_ask import MAX_LOOK
 
 Said = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
 What = Literal["photos", "supplies", "child_day", "meal", "medication", "pickup", "calendar", "notices",
@@ -26,7 +27,7 @@ class ParentAskIn(BaseModel):
     text: Said
     recent: list[Said] = Field(default_factory=list, max_length=3)
     opened_note_date: dt.date | None = None
-    previous_look: list[Shown] = Field(default_factory=list, max_length=3, description="바로 앞 답에서 보여 준 기간. 이어 묻는 말이면 이 기간을 이어 써요")
+    previous_look: list[Shown] = Field(default_factory=list, max_length=MAX_LOOK, description="바로 앞 답에서 보여 준 기간. 이어 묻는 말이면 이 기간을 이어 써요")
 
 
 class Look(BaseModel):
@@ -51,8 +52,17 @@ class Send(BaseModel):
     care: SendCare | None = Field(default=None, description="투약·귀가일 때만. 글에 없던 칸은 비워요")
 
 
+class Remaining(BaseModel):
+    what: What
+    from_: dt.date | None = Field(None, alias="from")
+    to: dt.date | None = None
+    reason: Literal["count", "period", "expired", "future", "invalid"]
+    model_config = ConfigDict(populate_by_name=True)
+
+
 class ParentAskOut(BaseModel):
     source: Literal["ai", "rule"]
     look: list[Look]
+    remaining: list[Remaining] = Field(default_factory=list)
     send: Send | None
     risk_level: Literal["normal", "urgent"]

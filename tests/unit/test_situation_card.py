@@ -151,7 +151,7 @@ def test_extra_reply_uses_day_the_request_arrived(monkeypatch):
         return {"text": "자료를 확인하고 있어요.", "no_evidence": False, "conflict": False}
 
     monkeypatch.setattr(answer_graph, "write_answer", write)
-    event = SimpleNamespace(source_id=req["id"], input_version=1, org_id=req["org_id"],
+    event = SimpleNamespace(source_id=req["id"], input_version=1, org_id=req["org_id"], request_type="consultation",
                             scope=SimpleNamespace(child_id=req["child_id"]))
     item = SimpleNamespace(work_type="inquiry", evidence_span=(0, len(req["body"])))
 

@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, Query, Response
 from pydantic import AwareDatetime
 
 from app import backend
-from app.api.schemas.busy_blocks import BusyBlockIn, BusyBlockOut, BusyBlocksOut
+from app.api.schemas.busy_blocks import BusyBlockCreate, BusyBlockOut, BusyBlocksOut
 from app.api.schemas.common import errors
 from app.core.auth import CurrentUser, require_roles
 from app.core.errors import ApiError
@@ -25,7 +25,7 @@ def list_busy_blocks(from_: AwareDatetime = Query(alias="from"), to: AwareDateti
 
 @router.post("/staff/busy-blocks", response_model=BusyBlockOut, status_code=201,
              responses=errors(401, 403, 409, 422))
-def create_busy_block(body: BusyBlockIn, user: CurrentUser = Depends(staff)):
+def create_busy_block(body: BusyBlockCreate, user: CurrentUser = Depends(staff)):
     return backend.busy_blocks.create(user, body)
 
 

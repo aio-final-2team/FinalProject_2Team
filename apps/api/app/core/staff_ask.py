@@ -8,7 +8,9 @@ from agents.guardrails.sensitive import mask_sensitive
 from agents.llm import ModelError
 from app.core.errors import ApiError
 from app.core.schedule import KST
-from app.modules.documents.tools import StaffToolbox
+from app.modules.consultations.schedule_offers import ScheduleOffers
+from app.modules.daily_records.offers import RecordOffers
+from app.modules.documents.tools import STAFF_TASKS, StaffToolbox
 
 
 class MaskedModel:
@@ -36,7 +38,7 @@ NOT_FOUND = "자료에서 못 찾았어요"
 NOTE_LABEL = "(AI 메모예요. 아직 확인 전이니 원에 한 번 더 확인해 주세요.)"
 UNCHECKED_NOTE = "(검사 AI가 확인을 마치지 못한 답이에요. 아래 자료와 같이 봐 주세요.)"
 
-# 카드로 가는 답이에요. 화면(AskV2.tsx)이 버튼 이름으로 같은 문장을 만들어 견주고, 같으면 글 대신 카드를 보여 줘요.
+# 이전 화면의 answer에는 업무 안내를 유지해요. 새 화면은 task_keys로 업무를 열어요.
 TASK_LABELS = {"today": "오늘 일정", "left": "남은 업무", "notes": "알림장 준비", "consult": "상담 준비"}
 
 
@@ -113,7 +115,38 @@ def record_answer(tasks, requests, allergies, named):
     return "\n\n".join(answers)
 
 
-def respond(question, search, sources, writer=None, checker=None, names=(), care=lambda: [], allergies=lambda: None, named=None):
+# 원장 화면에는 반 화면으로 이어지는 받은함·알림장·상담 버튼이 없어서 그 카드를 고르지 않아요.
+DIRECTOR_TASKS = ("today", "care", "allergy", "attendance")
+MAX_ACTIONS = 3
+READY = "이렇게 해 드릴까요?"
+TOO_MANY = f"한 번에 {MAX_ACTIONS}개까지만 보여요. 나머지는 따로 말씀해 주세요."
+
+
+def staff_offers(user, question, today, events, sources, class_docs=(), kids=(), other=False):
+    """일정 담당과 알림장 담당의 제안 도구를 모아요. 두 백엔드가 같이 써요."""
+    return (ScheduleOffers(today, user.role, question, events, sources, class_docs),
+            RecordOffers(today, user.role, question, kids, other))
+
+
+def task_fields(selected, text):
+    return {"task_keys": list(selected), "display_answer": text} if selected else {}
+
+
+def offered(toolbox, record_text="", selected=()):
+    """확인 카드와 빠진 값을 묻는 말이에요. 문장은 코드가 쓰고, 바꾸는 일은 사람이 눌러야 해요."""
+    actions = toolbox.actions
+    parts = [READY if actions else "", *toolbox.asks, toolbox.stuck, TOO_MANY if len(actions) > MAX_ACTIONS else "",
+             record_text]
+    text = "\n\n".join(part for part in parts if part)
+    if selected:
+        parts.append(task_answer(selected))
+    return {**task_fields(selected, text), "answer": "\n\n".join(part for part in parts if part),
+            "evidence": [], "conflict": False,
+            "actions": actions[:MAX_ACTIONS]}
+
+
+def respond(question, search, sources, writer=None, checker=None, names=(), care=lambda: [], allergies=lambda: None, named=None,
+            offers=(), role="teacher"):
     def safe_search(kind, query):
         return [{k: mask_sensitive(v) if isinstance(v, str) else v for k, v in chunk.items()}
                 for chunk in search(kind, query)]
@@ -122,7 +155,7 @@ def respond(question, search, sources, writer=None, checker=None, names=(), care
         about = About(names)
         writer = MaskedModel(Door("답 쓰기", about, model=writer))
         checker = MaskedModel(Door("답 검사", about, model=checker))
-        toolbox = StaffToolbox(safe_search)
+        toolbox = StaffToolbox(safe_search, offers, DIRECTOR_TASKS if role == "director" else tuple(STAFF_TASKS))
         draft = graph.draft_answer(mask_sensitive(question), safe_search, writer=writer,
                                   checker=checker, gather_model=Door("자료 찾기", about),
                                   gather_tools=toolbox, memories=STAFF_RULES, who={"role": "교직원"}, explain_conflict=True,
@@ -132,8 +165,18 @@ def respond(question, search, sources, writer=None, checker=None, names=(), care
     except Exception as error:
         raise ApiError(503, "UPSTREAM_UNAVAILABLE") from error
     records = toolbox.records
-    tasks = draft.get("tasks", ())
     requests = care() if "care" in records else []
+    response = _response(draft, toolbox, records, requests, allergies, named, sources, writer, checker)
+    if "care" in records and not (named and named.get("other") and not named.get("mine")):
+        response["show_care_link"] = True
+    return response
+
+
+def _response(draft, toolbox, records, requests, allergies, named, sources, writer, checker):
+    tasks = draft.get("tasks", ())
+    if toolbox.actions or toolbox.asks or toolbox.stuck:
+        return offered(toolbox, record_answer(records, requests, allergies, named) if records else "",
+                       [task for task in TASK_LABELS if task in toolbox.opened])
     selected_cards = [task for task in tasks if task not in {"care", "allergy", "attendance"}]
     if records and "care" in records and selected_cards:
         front = record_answer([task for task in records if task != "care"], requests, allergies, named)
@@ -148,13 +191,14 @@ def respond(question, search, sources, writer=None, checker=None, names=(), care
                 care_count += "\n\n" + OTHER_CARE_NOTE
         tail = "\n".join(part for part in (care_count, task_answer(selected_cards)) if part)
         answer = f"{front}\n\n{tail}" if front else tail
-        return {"answer": answer, "evidence": [], "conflict": False}
+        text = "\n\n".join(part for part in (front, care_count) if part)
+        return {**task_fields(selected_cards, text), "answer": answer, "evidence": [], "conflict": False}
     record_text = record_answer(records, requests, allergies, named) if records else ""
     if tasks:
         answer = record_text or task_answer(tasks)
         if selected_cards and record_text:
             answer += "\n\n" + task_answer(selected_cards)
-        return {"answer": answer, "evidence": [], "conflict": False}
+        return {**task_fields(selected_cards, record_text), "answer": answer, "evidence": [], "conflict": False}
     evidence = [sources[e["chunk_id"]] for e in draft["evidence"] if e["chunk_id"] in sources]
     if draft["conflict"]:
         # 두 자료가 어떻게 다른지 AI가 인용과 함께 쓴 글. 글이 비었거나 검사를 통과 못 하면 고정 안내로 대신해요.

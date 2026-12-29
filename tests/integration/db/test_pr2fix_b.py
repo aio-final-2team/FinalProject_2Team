@@ -224,3 +224,17 @@ def test_repeated_face_confirmation_keeps_one_review_and_gallery_row(teacher, mo
     assert saved() == before
     class_photos.assign(teacher, pid, face["id"], OTHER)
     assert [len(rows) for rows in saved()] == [3, 2, 1]
+
+
+def test_corrected_note_drops_cover_when_original_activity_is_removed(teacher, monkeypatch):
+    pid = upload(teacher)
+    analyze(monkeypatch, teacher, pid, seed.CHILD)
+    key, _ = draft_cover(teacher, monkeypatch, pid)
+    note = dict(id=key, input_id=key, child_id=seed.CHILD, corrected_at=None,
+                content={"items": [{"key": "day", "value": "[TEST] 산책했어요."}]})
+    with transaction() as conn:
+        assert [p["photo_id"] for p in notes.photos_by_note(conn, seed.ORG, [note])[key]] == [pid]
+        note["corrected_at"] = "2026-12-28T12:00:00+09:00"
+        assert [p["photo_id"] for p in notes.photos_by_note(conn, seed.ORG, [note])[key]] == [pid]
+        note["content"]["items"][0]["value"] = "[TEST] 오늘은 실내에서 놀았어요."
+        assert notes.photos_by_note(conn, seed.ORG, [note])[key] == []

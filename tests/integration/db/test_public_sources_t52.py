@@ -128,7 +128,13 @@ def approve_and_read_sources(db_client, seeded_db, card, text_for_parent=None):
         if "data" in response.json() else [row["document_title"] for row in response.json()["sources"]]
 
 
-def test_parent_sources_hide_law_the_teacher_did_not_use(db_client, seeded_db, monkeypatch):
+def public_law_title(effective_from=None):
+    from app.modules.documents.public_title import public_title
+
+    return public_title("law", effective_from)
+
+
+def test_parent_sources_hide_law_the_teacher_did_not_use(db_client, seeded_db, monkeypatch, ai_draft):
     card, evidence, _ = run(seeded_db, "health_hygiene", monkeypatch, body=INFECTION)
     assert [e["title"] for e in evidence] == ["학교보건법 제8조"]  # 담임 카드에는 보인다
     assert approve_and_read_sources(db_client, seeded_db, card) == []
@@ -137,7 +143,7 @@ def test_parent_sources_hide_law_the_teacher_did_not_use(db_client, seeded_db, m
 def test_parent_sources_show_law_the_teacher_cited(db_client, seeded_db, monkeypatch):
     card, _, _ = run(seeded_db, "health_hygiene", monkeypatch, body=INFECTION)
     sources = approve_and_read_sources(db_client, seeded_db, card, "학교보건법 제8조에 따라 등원을 쉬어 주세요.")
-    assert sources == ["학교보건법 제8조"]
+    assert sources == [public_law_title(datetime.now(KST).date())]
 
 
 def test_law_failure_still_creates_card_with_warning(db_client, seeded_db, monkeypatch):
@@ -291,20 +297,20 @@ def attach_law_document(seeded_db, card, title, source):
         """), {"card": card["id"], "org": seed.ORG, "chunk": chunk})
 
 
-def test_parent_sources_show_uploaded_law_even_if_title_not_in_text(db_client, seeded_db, monkeypatch):
+def test_parent_sources_show_uploaded_law_even_if_title_not_in_text(db_client, seeded_db, monkeypatch, ai_draft):
     card, _, _ = run(seeded_db, "health_hygiene", monkeypatch, body=INFECTION)
     attach_law_document(seeded_db, card, "학교안전법_요약.pdf", "uploaded")
-    assert approve_and_read_sources(db_client, seeded_db, card) == ["학교안전법_요약.pdf"]  # 공공 법령은 빠지고 업로드는 남음
+    assert approve_and_read_sources(db_client, seeded_db, card) == [public_law_title()]  # 공개 제목만 보여요
 
 
 def test_parent_sources_public_law_needs_name_in_text(db_client, seeded_db, monkeypatch):
     card, _, _ = run(seeded_db, "health_hygiene", monkeypatch, body=INFECTION)
     attach_law_document(seeded_db, card, "아동복지법 제17조", "public_api")
     sources = approve_and_read_sources(db_client, seeded_db, card, "아동복지법 제17조를 확인했어요.")
-    assert sources == ["아동복지법 제17조"]
+    assert sources == [public_law_title()]
 
 
-def test_parent_sources_hide_public_law_with_empty_first_word(db_client, seeded_db, monkeypatch):
+def test_parent_sources_hide_public_law_with_empty_first_word(db_client, seeded_db, monkeypatch, ai_draft):
     card, _, _ = run(seeded_db, "health_hygiene", monkeypatch, body=INFECTION)
     attach_law_document(seeded_db, card, " 공백으로 시작", "public_api")  # 첫 낱말이 빈 문자열이면 항상 맞던 문제
     assert approve_and_read_sources(db_client, seeded_db, card) == []

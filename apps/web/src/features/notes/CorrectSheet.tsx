@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { ApiError } from "@/api/client";
 import { useCorrectNote } from "@/api/notes";
+import { correctionMessage } from "./correctionError";
 import { PrimaryButton, SubButton } from "@/components/Dock";
 import { Sheet } from "@/components/Sheet";
 import { useToast } from "@/components/Toast";
@@ -19,9 +19,10 @@ export function CorrectSheet({ note, open, onClose, cid, date }: { note: DailyNo
       {
         onSuccess: () => { onClose(); setReason(""); toast({ kind: "ok", title: "정정했어요", sub: "보호자에게 정정 알림이 가요" }); },
         onError: (e) => {
-          const conflict = e instanceof ApiError && e.status === 409;
-          toast({ kind: "error", title: conflict ? "알림장이 방금 바뀌었어요" : "정정하지 못했어요", sub: conflict ? "최신 내용으로 다시 불러왔어요.\n확인하고 다시 눌러 주세요" : "연결을 확인하고 다시 눌러 주세요", ...(conflict ? {} : { action: { label: "다시 시도", run: submit } }) });
-          if (conflict) onClose();
+          const message = correctionMessage(e);
+          toast({ kind: "error", title: message.title, sub: message.sub,
+            ...(message.retry ? { action: { label: "다시 시도", run: submit } } : {}) });
+          if (message.close) onClose();
         },
       },
     );

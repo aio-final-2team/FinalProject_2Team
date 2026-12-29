@@ -2,12 +2,11 @@ import { useState, type ReactNode } from "react";
 import { Icon } from "./Icon";
 import { fmtDate } from "@/domain/datetime";
 import type { Notification } from "@/api/notifications";
-import { term } from "@/domain/wording";
 
 /** 알림 종류별 아이콘 (서버 kind). 모르는 종류는 받은함 아이콘 */
 export const KIND_ICON: Record<string, string> = {
   new_card: "inbox", urgent_complaint: "urgent", uncertain_complaint: "urgent", parent_message: "inquiry", reassigned: "profile",
-  care_requested: "medication", care_confirmed: "approve", care_rejected: "reject", cancelled: "reject", completed: "approve",
+  care_requested: "medication", care_confirmed: "approve", care_rejected: "reject", care_undone: "pending", cancelled: "reject", completed: "approve",
   consultation_booked: "consult", consultation_ending: "pending", consultation_delayed: "pending",
   note_sent: "document", note_corrected: "document", sent_or_booked: "inquiry", memory_candidate: "ai",
   class_photo_failed: "photo",
@@ -21,7 +20,7 @@ const KIND_TAG: Record<string, string> = {
   note_sent: "알림장", note_corrected: "알림장",
   class_photo_failed: "사진",
   consultation_booked: "상담", consultation_ending: "상담", consultation_delayed: "상담", slot_hold_expired: "상담",
-  care_requested: "투약·귀가", care_confirmed: "투약·귀가", care_rejected: "투약·귀가", cancelled: "투약·귀가",
+  care_requested: "투약·하원", care_confirmed: "투약·하원", care_rejected: "투약·하원", care_undone: "투약·하원", cancelled: "투약·하원",
   director_report: "원장 보고", memory_candidate: "기억", urgent_complaint: "긴급", uncertain_complaint: "판단 필요", reassigned: "담당 변경",
 };
 export const notificationTag = (n: Notification, requestType?: string) => KIND_TAG[n.kind] ?? requestType;
@@ -35,8 +34,8 @@ export function NotificationRow({ n, line, tag, onOpen }: { n: Notification; lin
         <span aria-hidden className={`size-2 shrink-0 rounded-full ${unread ? "bg-accent" : "bg-transparent"}`} />
         <span aria-hidden className={`grid size-9 shrink-0 place-items-center rounded-md ${unread ? "bg-tint text-accent-ink" : "bg-fill text-ink2"}`}><Icon name={KIND_ICON[n.kind] ?? "inbox"} className="size-5" /></span>
         <span className="min-w-0 flex-1">
-          <b className={`block text-callout ${unread ? "font-semibold" : "font-medium text-ink2"}`}>{tag && !n.title.includes(tag) && <Tag>{tag}</Tag>}{term(n.title)}</b>
-          {(n.body ?? line) && <span className="block truncate text-footnote text-ink2">{term(n.body ?? line)}</span>}
+          <b className={`block text-callout ${unread ? "font-semibold" : "font-medium text-ink2"}`}>{tag && !n.title.includes(tag) && <Tag>{tag}</Tag>}{n.title}</b>
+          {(n.body ?? line) && <span className="block truncate text-footnote text-ink2">{n.body ?? line}</span>}
         </span>
         <time className="shrink-0 text-caption text-ink2 tabular-nums">{fmtDate(n.deliver_after)}</time>
       </button>
@@ -73,7 +72,7 @@ function Group({ items, renderRow, tag }: { items: Notification[]; renderRow: (n
         <span aria-hidden className={`size-2 shrink-0 rounded-full ${unread ? "bg-accent" : "bg-transparent"}`} />
         <span aria-hidden className={`grid size-9 shrink-0 place-items-center rounded-md ${unread ? "bg-tint text-accent-ink" : "bg-fill text-ink2"}`}><Icon name={KIND_ICON[first.kind] ?? "inbox"} className="size-5" /></span>
         <span className="min-w-0 flex-1">
-          <b className={`block text-callout ${unread ? "font-semibold" : "font-medium text-ink2"}`}>{tag && !first.title.includes(tag) && <Tag>{tag}</Tag>}{term(first.title)} <span className="tabular-nums">{items.length}건</span></b>
+          <b className={`block text-callout ${unread ? "font-semibold" : "font-medium text-ink2"}`}>{tag && !first.title.includes(tag) && <Tag>{tag}</Tag>}{first.title} <span className="tabular-nums">{items.length}건</span></b>
           <span className="block truncate text-footnote text-ink2">{unread ? `안 읽음 ${unread}건` : "모두 읽었어요"}</span>
         </span>
         <time className="shrink-0 text-caption text-ink2 tabular-nums">{fmtDate(first.deliver_after)}</time>

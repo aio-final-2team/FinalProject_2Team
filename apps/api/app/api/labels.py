@@ -72,3 +72,37 @@ def note_batch_label(status, draft_status, validation_result=None):
     if status != "done" and validation_result == "all_children_template":
         return "AI가 못 만들었어요 · 직접 쓰거나 다시 만들기"
     return "완료" if status == "done" else "확인 필요"
+
+
+def notice_kinds(agent_ids, events):
+    """실제로 보낸 안내만 메시지에 연결해요. 옛 이력에 번호가 없으면 일대일일 때만 연결해요."""
+    from app.core.constants import OUT_OF_SCOPE_MESSAGES
+
+    notices = [(detail.get("message_id"), detail.get("kind") if action == "out_of_scope_answered"
+                else detail.get("scope_notice_kind")) for action, detail in events
+               if action == "out_of_scope_answered" or (action == "checked" and "scope_notice_kind" in detail)]
+    result = {}
+    for mid, kind in notices:
+        if mid is None and len(agent_ids) == len(notices) == 1:
+            mid = agent_ids[0]
+        if mid in agent_ids and isinstance(kind, str) and (kind == "fee" or kind in OUT_OF_SCOPE_MESSAGES):
+            result[mid] = kind
+    return result
+
+
+def resolution(status, cancelled_by_parent, consult_cancelled):
+    if status == "rejected":
+        return "cancelled" if cancelled_by_parent or consult_cancelled else "rejected"
+    return None
+
+
+def timeline_stage(status):
+    if status in ("received", "classified"):
+        return "received"
+    if status in ("assigned", "needs_info", "awaiting_review", "approved", "on_hold", "escalated"):
+        return "review"
+    if status == "sent_or_booked":
+        return "answered"
+    if status in ("completed", "rejected"):
+        return "closed"
+    return None

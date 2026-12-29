@@ -21,6 +21,10 @@ class BusyBlockIn(BaseModel):
         return self
 
 
+class BusyBlockCreate(BusyBlockIn):
+    once: bool = False  # true면 같은 시간·종류가 이미 있을 때 새로 만들지 않고 그 줄을 줘요
+
+
 class BusyBlockOut(BusyBlockIn):
     id: int
     user_id: UUID

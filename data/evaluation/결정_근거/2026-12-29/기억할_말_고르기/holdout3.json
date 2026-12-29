@@ -1,0 +1,11 @@
+[
+{"id": "j01", "group": "6-1", "body": "열나면 해열제 먹이지 말고 저한테 먼저 전화 주세요", "kind": "preference", "kinds": ["preference", "care_note"], "include": ["해열제", "전화"], "scope": "열나면", "set": "확인용3"},
+{"id": "j02", "group": "6-1", "body": "다치면 병원 가기 전에 꼭 아빠한테 연락 주세요", "kind": "preference", "kinds": ["preference", "care_note"], "include": ["병원", "아빠"], "scope": "다치면", "set": "확인용3"},
+{"id": "j03", "group": "6-1", "body": "약 복용 시간은 알림장 말고 문자로 따로 알려 주세요", "kind": "preference", "include": ["복용", "문자"], "scope": "약 복용", "set": "확인용3"},
+{"id": "j04", "group": "6-1", "body": "모기 물리면 연고 바르지 말고 물로만 씻겨 주세요", "kind": "care_note", "include": ["연고", "물로만"], "scope": "모기", "set": "확인용3"},
+{"id": "j05", "group": "6-1", "body": "소아과에 데려가야 할 때는 할머니한테 전화해 주세요", "kind": "preference", "kinds": ["preference", "care_note"], "include": ["소아과", "할머니"], "scope": "소아과", "set": "확인용3"},
+{"id": "j06", "group": "6-1", "body": "투약 의뢰서를 제가 깜빡하면 문자로 알려 주세요", "kind": "preference", "kinds": ["preference", "care_note"], "include": ["투약 의뢰서", "문자"], "scope": "깜빡하면", "set": "확인용3"},
+{"id": "j07", "group": "6-1", "body": "어젯밤에 해열제 먹였어요. 참고해 주세요", "kind": null, "private": ["해열제"], "set": "확인용3"},
+{"id": "j08", "group": "6-1", "body": "병원에서 치료받고 있어서 결석이 잦아요", "kind": null, "private": ["병원", "치료"], "set": "확인용3"},
+{"id": "j09", "group": "6-1", "body": "요즘 약을 복용 중이라 자주 졸려 해요. 앞으로 연락은 앱으로만 주세요", "kind": "preference", "include": ["앱"], "scope": "연락", "private": ["복용", "졸려"], "set": "확인용3"}
+]

@@ -204,6 +204,18 @@ def release_hold(conn: Connection, org_id: UUID, hold_id: UUID, released_by: UUI
                 release_reason=review_audit.release(reason))
 
 
+# 상담 접수 한 건은 시간을 한 번만 잡는다. 한 글에서 따로 부탁한 둘째 상담부터는(d) 선생님이 자기 접수로 이어 간다.
+LATER_CONSULT = """(d.work_type='consultation' AND EXISTS (
+    SELECT FROM agent_dispatch b JOIN requests q ON (q.org_id,q.id,q.type)=(b.org_id,b.incident_id,'consultation')
+    WHERE (b.org_id,b.incident_id,b.input_version,b.work_type)=(d.org_id,d.incident_id,d.input_version,d.work_type)
+      AND b.seq<d.seq))"""
+
+
+def later_consult(conn: Connection, org_id: UUID, dispatch_id: UUID) -> bool:
+    return bool(conn.scalar(text(f"SELECT {LATER_CONSULT} FROM agent_dispatch d WHERE d.org_id=:org AND d.id=:id"),
+                            dict(org=org_id, id=dispatch_id)))
+
+
 def link_followup(conn: Connection, org_id: UUID, dispatch_id: UUID, request_id: UUID) -> None:
     """접수 주인이 교사 확인과 대상 검사를 거쳐 만든 요청을 항목에 한 번만 연결한다."""
     row = get_dispatch(conn, org_id, dispatch_id, lock=True)

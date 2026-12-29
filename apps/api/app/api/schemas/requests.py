@@ -95,6 +95,7 @@ class CareUpdateIn(BaseModel):
 class PickupGuardian(BaseModel):
     id: UUID
     display_name: str
+    relation: Literal["mother", "father", "grandparent", "other"] = Field(description="아이와의 관계. 이름이 같은 인계자를 가를 때 써요")
 
 
 class PickupGuardiansOut(BaseModel):
@@ -151,6 +152,8 @@ class SourceNote(BaseModel):
 
 
 class RequestView(BaseModel):
+    resolution: Literal["cancelled", "rejected"] | None = Field(
+        default=None, exclude_if=lambda value: value is None, description="현재 요청의 취소 또는 거절 결과")
     id: UUID
     type: RequestReadType
     title: str | None
@@ -167,6 +170,8 @@ class RequestView(BaseModel):
 
 
 class MessageOut(BaseModel):
+    scope_notice_kind: str | None = Field(default=None, exclude_if=lambda value: value is None,
+                                          description="교직원 전용. 실제로 나간 권한 밖 안내의 종류")
     id: int
     sender_type: Literal["user", "agent", "system"]
     sender_role: Literal["parent", "teacher", "director"] | None = Field(
@@ -176,6 +181,7 @@ class MessageOut(BaseModel):
 
 
 class TimelineItem(BaseModel):
+    stage: Literal["received", "review", "answered", "closed"] | None = None
     label: str
     at: datetime
 

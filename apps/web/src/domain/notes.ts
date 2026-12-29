@@ -30,7 +30,7 @@ export type NoteItem = {
 export function careStatusText(it: { key: string; request_status?: string | null }): string | null {
   const s = it.request_status;
   if (!s || (it.key !== "medication" && it.key !== "pickup")) return null;
-  const what = it.key === "pickup" ? "귀가" : "투약";
+  const what = it.key === "pickup" ? "하원" : "투약";
   if (s === "completed") return `${what} 완료`;
   if (s === "rejected") return "반려";
   if (s === "on_hold") return "보류";
@@ -90,7 +90,7 @@ export type DailyNotePhoto = {
   caption: string;
 };
 
-export type Child = { id: string; display_name: string; classroom_id: string; /** 보호자 로그인·내 정보 응답에만 온다 */ classroom_name?: string | null };
+export type Child = { id: string; display_name: string; classroom_id: string; birth_date?: string | null; /** 보호자 로그인·내 정보 응답에만 온다 */ classroom_name?: string | null };
 export type DraftStatus = "queued" | "running" | "succeeded" | "failed";
 export type DraftJob = { input_id: string; draft_status: DraftStatus; error: { code: string; message: string } | null };
 
@@ -124,7 +124,7 @@ export const checkActions = (c: OpenCheck): CheckActions => CHECK_KIND[c.kind] ?
 export const checkTitle = (c: OpenCheck) => c.problem?.trim() || checkActions(c).title;
 
 /** 서버는 투약 줄과 귀가 줄 이름을 둘 다 "보호자 요청"으로 준다. 무슨 요청인지 알 수 있게 종류로 바꾼다 */
-export const itemLabel = (it: { key: string; label: string }) => (it.key === "medication" ? "투약" : it.key === "pickup" ? "귀가" : it.label);
+export const itemLabel = (it: { key: string; label: string }) => (it.key === "medication" ? "투약" : it.key === "pickup" ? "하원" : it.label);
 
 export const SOURCE_LABEL: Record<SourceType, string> = {
   teacher_input: "선생님 기록 기반",

@@ -3,11 +3,7 @@
 .v2 .ask .face .bd{transform-box:fill-box;transform-origin:50% 100%;animation:on-bob 3.4s ease-in-out infinite}
 .v2 .ask .face .pu{transform-box:fill-box;transform-origin:center;animation:on-blink 5s infinite}
 .v2 .ask .face.think .pu{animation:on-look 1.6s ease-in-out infinite}
-.v2 .ask .face.talk .bd{animation:on-hop .5s ease-in-out infinite}
-.v2 .ask .face.happy .bd{animation:on-nod .7s cubic-bezier(.2,.8,.2,1) 1}
 @keyframes on-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-2.5px)}}
-@keyframes on-hop{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-2px) scale(1.03,.97)}}
-@keyframes on-nod{0%{transform:rotate(0)}40%{transform:rotate(-8deg)}100%{transform:rotate(0)}}
 @keyframes on-blink{0%,93%,100%{transform:scaleY(1)}96%{transform:scaleY(.12)}}
 @keyframes on-look{0%,100%{transform:translate(0,0)}30%{transform:translate(-3px,-1px)}65%{transform:translate(3px,-2px)}}
 .v2 .ask .in{animation:ask-in .32s cubic-bezier(.2,.8,.2,1) both}
@@ -27,8 +23,7 @@
 .v2 .ask .inp:focus-within{box-shadow:0 0 0 2px var(--ring)}
 .v2 .ask-composer{bottom:var(--ask-keyboard-offset,0px);padding-bottom:calc(10px + max(env(safe-area-inset-bottom),24px - var(--ask-keyboard-offset,0px)))}
 @media (prefers-reduced-motion:reduce){.v2 .ask *,.v2 .ask *::after{animation:none!important;transition:none!important}}
-.v2 .ask-up{animation:ask-up .34s cubic-bezier(.2,.8,.2,1) both}
-@keyframes ask-up{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
-.v2 .ask-fade{animation:ask-fade .25s ease-out both}
-@keyframes ask-fade{from{opacity:0}to{opacity:1}}
-@media (prefers-reduced-motion:reduce){.v2 .ask-up,.v2 .ask-fade{animation:none}}
+/* 12/28 대화를 시작하면 온과 이름만 위 가운데에 작게 */
+.v2 .askhd{position:relative;display:grid;justify-items:center;gap:3px;padding:calc(12px + env(safe-area-inset-top)) 16px 8px;flex:none}
+.v2 .askhd h1{margin:0;font-family:var(--disp);font-size:15px;line-height:1.3;font-weight:700}
+.v2 .askhd button{position:absolute;right:max(8px,calc((100% - 608px)/2));top:calc(10px + env(safe-area-inset-top));min-width:44px;min-height:44px;padding:0 8px;font-size:14px;font-weight:600;color:var(--blue-ink)}
