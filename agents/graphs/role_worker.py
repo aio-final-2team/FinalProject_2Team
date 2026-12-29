@@ -136,59 +136,48 @@ def _slot_quotes(items, fragments, today):
     return quoted if any(quoted.values()) else {}
 
 
-def _compatible(first, second):
-    combined = first | second
-    if combined.get("invalid_date") or any(combined[k] != v for k, v in first.items()):
-        return False
-    if "after" in combined and "before" in combined and combined["after"] >= combined["before"]:
-        return False
-    day = combined.get("date_from")
-    if day and day == combined.get("date_to") and combined.get("weekdays"):
-        return date.fromisoformat(day).weekday() in combined["weekdays"]
-    return True
-
-
 def _later_message(first, second, messages):
     """둘째 조각이 첫 조각보다 나중에 온 보호자 글에 있는지 본다."""
     return any(first[1] <= start <= second[0] for start, _ in messages)
 
 
 def consultation_items(initial, body, today, latest, proposals, *, messages=(), carried=(), kept=()):
-    """AI가 한 글 안에서 나눈 상담은 그대로 두고, 이어 쓴 글로 나뉜 상담만 때가 어긋나지 않으면 한 배정으로 잇는다.
-
-    항목은 글마다 따로 나누므로, 부탁한 뒤 때를 새 글로 알리면 한 상담도 두 조각이 된다. messages는 보호자 글의 위치다.
-    희망 조건은 새 글에서만 읽는다. 앞 판에서 못 끝내 이어 받은 상담(carried)만 그 글 그대로 읽는다.
-    kept는 앞 판에서 담임에게 따로 남긴 문의·상담의 (업무, 위치)다. 그 부탁은 이미 맡았으니 다시 나눠도 뺀다.
-    항목별 희망 조건과, 희망을 AI로 읽을 때 보낼 글(뽑아 둔 구절, 없으면 그 항목의 글)을 함께 돌려준다."""
-    if kept:
-        initial = {item: fields for item, fields in initial.items() if not any(
-            item.work_type == job and a <= item.evidence_span[0] and item.evidence_span[1] <= b for job, a, b in kept)} or initial
-    fragments = {item: body[item.evidence_span[0] if item.evidence_span in carried else max(item.evidence_span[0], latest):item.evidence_span[1]]
+    """AI가 continues=true로 읽은 뒤 글만 가장 최근 상담에 잇는다. 끼어 있는 문의는 원문 구간에서 제외한다."""
+    fragments = {item: "\n".join(body[a:b] for a, b in fields.get("consultation_spans", [item.evidence_span]))
                  for item, fields in initial.items()
                  if fields.get("handoff", item.work_type) == "consultation" and item.evidence_span
                  and not holds.classification(fields) and fields.get("intent") == "ask"}
-    if not fragments:
-        return initial, {}, {}
     quotes = _slot_quotes(proposals, fragments, today)
     grouped, preferences, wanted, previous = {}, {}, {}, None
     for item, fields in initial.items():
+        if item.evidence_span and any(item.work_type == job and a <= item.evidence_span[0]
+                                     and item.evidence_span[1] <= b for job, a, b in kept):
+            if item.work_type == "consultation":
+                previous = None  # 55의 옛 부탁이 맡은 상담은 새 배정에 흡수하지 않는다
+            continue
         if item not in fragments:
             grouped[item] = fields
-            previous = None
+            if item.work_type == "consultation":
+                previous = item
             continue
         current = quotes[item] if quotes else _preference(fragments[item], today)
         part = fragments[item]
+        if fields.get("continues") is True and any(job == "consultation" and body[a:b].strip() == part.strip()
+                                                  for job, a, b in kept):
+            continue  # 같은 부탁을 같은 원문으로 되풀이한 글은 옛 검토가 그대로 맡는다
         text = _slot_quote(proposals[item.seq - 1] if item.seq <= len(proposals) else None, item, part)
-        # 사이에 다른 글이 끼면 합치지 않는다. 이미 끝난 투약·귀가 글이나 교사의 답까지 상담 희망으로 읽게 된다.
-        near = previous and not body[previous.evidence_span[1]:item.evidence_span[0]].strip()
-        later = near and _later_message(previous.evidence_span, item.evidence_span, messages)
-        if later and _compatible(preferences[previous], current):
-            item = replace(previous, evidence_span=(previous.evidence_span[0], item.evidence_span[1]))
-            fields = grouped.pop(previous)
+        later = previous and _later_message(grouped[previous].get("consultation_spans", [previous.evidence_span])[-1],
+                                            item.evidence_span, messages)
+        if later and fields.get("continues") is True and previous not in preferences:
+            fields = dict(fields, by_hand="continued_outside")  # 막힌 상담의 때를 담임 상담 후보로 바꾸지 않는다
+        elif later and fields.get("continues") is True:
+            spans = [*grouped[previous].get("consultation_spans", [previous.evidence_span]), item.evidence_span]
+            fields = dict(grouped[previous], consultation_spans=spans)
             current = preferences.pop(previous) | current
             before, earlier = wanted.pop(previous)
             text = None if before is None or text is None else " ".join(filter(None, (before, text)))
             part = f"{earlier} {part}"
+            item = previous
         grouped[item], preferences[item], wanted[item] = fields, current, (text, part)
         previous = item
     return grouped, preferences, {item: text or part for item, (text, part) in wanted.items()}
@@ -213,11 +202,9 @@ def run_worker(ports, incident, assignments, inputs, model):
     # 원문 인용은 로컬에서 검증하고 모델·도구로 내보낼 때만 이름을 가린다.
     names = inputs.get("model_names", ())
     preferences = inputs.get("slot_preferences", {})
-    offered = {}
     used = 0
     for item, body, context in assignments:
         body = dialogue_window(body)[1]
-        slot_day, covered = None, False
         box = Toolbox(ports, incident, item, inputs)
         job, history = item.work_type, []
         if needed := context.get("handoff"):
@@ -270,13 +257,6 @@ def run_worker(ports, incident, assignments, inputs, model):
                     if args is None:
                         box.result = RoleResult(item, needs_info=(slot_question([]),))
                         break
-                    # H6 보류 항목은 앞선 일반 제안으로 대체하지 않는다.
-                    if item in preferences:
-                        slot_day = date.fromisoformat(args["date"]) if args.get("date") else today
-                        if any(_later_message(span, item.evidence_span, inputs.get("parent_messages", ()))
-                               and _compatible(prev, pref) for span, prev in offered.get(slot_day, ())):
-                            covered = True
-                            break
                 # 작성기의 별도 실행 스레드도 이 호출의 문맥만 복사한다.
                 token = related_questions.set(related if name == "draft_answer" else ())
                 secret = child_info.set((private, bool(context.get("one_question"))) if private and name == "draft_answer" else None)
@@ -298,12 +278,6 @@ def run_worker(ports, incident, assignments, inputs, model):
             finally:
                 flow_audit.step(calls, tools, name, error)
             history.append({"tool": name, "args": args, "result": value})
-        if covered:
-            # 이어 쓴 글이 같은 날을 다시 말했으면 원문 구간을 합치지 않고 이미 처리한 배정만 닫는다.
-            yield RoleResult(item)
-            continue
-        if slot_day and (box.result.cards or box.result.needs_info or any(h.code == "H2" for h in box.result.holds)):
-            offered.setdefault(slot_day, []).append((item.evidence_span, box.wish))
         if box.result == RoleResult(item):
             box.result = RoleResult(item, reports=(Report("담당 결과 미완료"),))
         yield flow_audit.measured(box.result, model, calls, used == budget)

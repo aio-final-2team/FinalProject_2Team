@@ -45,7 +45,7 @@ def mixed_items(kind, body, proposal):
         isinstance(p, dict) and "urgent" in (p.get("risk_level"), p.get("urgency")) for p in [proposal, *parts])
     if urgent:
         whole["urgency"] = "urgent"
-    masked, first = supervisor.safe_body(body), getattr(body, "unread", 0) or getattr(body, "latest_start", 0)
+    masked, first = supervisor.safe_body(body), getattr(body, "unread", getattr(body, "latest_start", 0))
     refused = kind not in CARE_REQUEST_TYPES and any(map(supervisor.denied, parts))
     unplaced = ([(kind, (first, len(body)), dict(whole, by_hand="unplaced", intent="ask"))]
                 if refused and not urgent and not whole["out_of_scope_kind"] else [])
@@ -58,6 +58,13 @@ def mixed_items(kind, body, proposal):
     # AI가 건너뛴 글이 있거나 어느 글의 인용인지 모르면 나눈 것으로 보지 않는다.
     quotes, unread, added = [p["quote"] for p in parts], getattr(body, "unread", 0), bool(first)
     found = supervisor.placed(masked, supervisor.parent_spans(body, first), quotes)
+    if not found and (getattr(body, "kept", ()) or getattr(body, "divided", 0)):
+        spans = supervisor.parent_spans(body, body.settled if getattr(body, "divided", 0) else first)
+        spans = [(a, b) for a, b in spans if any(not masked[i].isspace() and not any(
+            left <= i < right for _, left, right in getattr(body, "kept", ())) for i in range(a, b))]
+        found = supervisor.placed(masked, spans, quotes)
+        if found:
+            first, added = spans[0][0], bool(spans[0][0])  # 통째로 이미 맡은 글만 빼며, 부분만 맡은 앞 글은 여전히 인용해야 한다
     if not found and unplaced and unread < first:  # 상담 접수는 AI가 대화를 다시 읽는다. 거절할 말이 앞 글에 있는지도 본다
         found, first = supervisor.placed(masked, supervisor.parent_spans(body, unread), quotes), unread
     if not found:
@@ -109,7 +116,7 @@ def mixed_items(kind, body, proposal):
     if jobs <= {kind}:
         fee_item = (whole.get("by_hand") == "fee" or whole.get("fee_report")
                     or any(fields.get("by_hand") == "fee" or fields.get("fee_report") for _, _, fields in items))
-        return (whole, items or [(kind, (first, len(body)), whole)]) if fee_item else (whole, [])
+        return (whole, items or [(kind, (first, len(body)), whole)]) if fee_item or kind == "consultation" and getattr(body, "kept", ()) else (whole, [])
     if urgent:
         # 원장은 글 전체를 첫 항목으로 한 번만 보고받는다. 한 항목에서만 드러난 위험도 그 보고에 올린다.
         # 권한 밖 요청은 안내를 보내지 않고 그 보고에서 사람이 본다.

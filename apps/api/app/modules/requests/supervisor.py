@@ -107,6 +107,8 @@ def validate_proposal(request_type, body, proposal):
         private = "other"  # AI가 null이라고 분명히 답하지 않은 문의는 민감한 것으로 보고 기록을 AI에 보내지 않는다
     if request_type in ("inquiry", "consultation") and private in CHILD_INFO:
         result["child_info"] = private
+    if request_type == "consultation" and isinstance(proposal, dict) and type(proposal.get("continues")) is bool:
+        result["continues"] = proposal["continues"]
     return result
 
 
@@ -267,7 +269,7 @@ def _inherited(job, text, flags, whole, unfinished=False):
                   risk_category=whole.get("risk_category"), out_of_scope_kind=None, intent="ask")
     if job == "inquiry":
         fields["child_info"] = "other"  # AI가 민감하지 않다고 답한 기록이 없으면 민감한 것으로 보고 AI에 보내지 않는다
-    fields.update({k: flags[k] for k in ("child_info", "one_question", "by_hand", "fee_report") if k in flags})
+    fields.update({k: flags[k] for k in ("child_info", "one_question", "by_hand", "fee_report", "continues", "consultation_spans") if k in flags})
     if unfinished:
         fields.update({k: flags[k] for k in ("urgency", "out_of_scope_kind", "care_spans", "formal") if k in flags})
         own = flags.get("risk_level") or "normal"
@@ -409,7 +411,7 @@ class Dialogue(str):
         left = [start for m, start in parents if divided is not None and m["id"] > divided]
         body.latest_start = max(body.answered, left[0] if left else len(body) - len(messages[-1]["body"]))
         body.settled = body.latest_start if divided else body.answered  # 여기까지는 답했거나 이미 나눴다
-        body.reread = reread
+        body.reread, body.divided = reread, divided
         body.unread = body.answered if reread else body.latest_start  # 여기부터 감독 AI가 읽고 나눈다. reread는 답 안 한 글을 모두 다시 읽는 상담 요청이다
         # carried: 앞 판에서 나눴지만 아직 답이 나가지 않은 질문의 (종류, 위치, 분류, 카드도 보고도 없이 끝났는지).
         # 답을 다 받은 뒤 이어 쓴 글이면(answered) 그 앞 질문은 이미 끝났다. 나머지를 알려 드리기로 한 질문만 남는다.
@@ -544,7 +546,7 @@ def closed_asks(body, proposal, whole, pieces):
 
 def unanswered(kind, body, pieces):
     """답을 다 받았거나 앞 판에서 이미 나눈 글의 조각을 뺀다. 남는 것이 없거나 고른 종류가 사라지면 그대로 둔다."""
-    settled = getattr(body, "settled", 0)
+    settled = getattr(body, "answered", 0) if getattr(body, "reread", False) else getattr(body, "settled", 0)
     left = [(job, (max(start, settled), end), fields) for job, (start, end), fields in pieces if end > settled]
     return left if any(job == kind for job, *_ in left) else pieces
 

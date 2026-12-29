@@ -311,11 +311,13 @@ def followup_body(dialogue, item):
     start, end = item["evidence_start"], item["evidence_end"]
     if start is None:
         return dialogue[-1]["body"]
+    ranges = (item.get("flags") or {}).get("consultation_spans") or [(start, end)]
     offset, parts = 0, []
     for msg in dialogue:
-        body = msg["body"][max(start-offset, 0):max(end-offset, 0)]
-        if msg["sender_role"] == "parent" and body.strip():
-            parts.append(body)
+        for start, end in ranges:
+            body = msg["body"][max(start-offset, 0):max(end-offset, 0)]
+            if msg["sender_role"] == "parent" and body.strip():
+                parts.append(body)
         offset += len(msg["body"]) + 1
     if parts:
         return "\n".join(parts)
@@ -346,6 +348,9 @@ def create_followup(conn: Connection, org_id: UUID, dispatch_id: UUID, confirmed
         dialogue.pop()
     if not dialogue or dialogue[-1]["id"] != item["input_version"]:
         raise ApiError(409, "INVALID_TRANSITION")
+    item["flags"] = conn.scalar(text("""SELECT detail->'flags' FROM events WHERE org_id=:org AND request_id=:rid
+        AND action='assigned' AND detail->>'dispatch_id'=:key AND detail ? 'flags' ORDER BY id DESC LIMIT 1"""),
+        dict(org=org_id, rid=req["id"], key=str(dispatch_id)))
     body = followup_body(dialogue, item)
     # API 제출 키는 최대 64자다. 전용 키는 그보다 길어 보호자가 먼저 차지할 수 없다.
     key = f"{req['id']}:{item['input_version']}:{item['seq']}"

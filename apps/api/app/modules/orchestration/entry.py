@@ -53,6 +53,7 @@ BY_HAND = {
     "mismatch": "보호자가 고른 종류와 글 내용이 달라요. 글에 적힌 일은 확인할 항목으로 따로 남겨 두었어요. 답이 필요하면 직접 적어 주세요.",
     "answered": "보호자가 고른 종류와 글 내용이 달라요. 답은 받은함의 답장 한 장에서 함께 해 주세요.",
     "director": "원장님이 확인한 질문이에요. 지시가 있으면 보고 직접 답해 주세요.",
+    "continued_outside": "앞서 확인이 필요했던 상담에 이어진 말이에요. 상담 상대와 시간을 직접 확인해 주세요.",
     "unplaced": "답해 드릴 수 없는 부탁이 섞인 글이에요. 어느 말인지 가려내지 못해 초안을 쓰지 않았어요. 글을 보고 직접 적어 주세요.",
     "fee": FEE_REPLY_REASON,
 }
@@ -156,16 +157,21 @@ def _request(conn, event, *, lock=False):
     reopened = reopened_at and next((m["id"] for m in messages
                                      if m["sender_role"] == "parent" and m["created_at"] >= reopened_at), None)
     messages = [m for m in messages if m["id"] <= latest]
-    if req["type"] == "consultation":  # 상담 요청은 답이 나가기 전이면 대화 전체를 다시 읽고, 희망 시간은 마지막 글에서만 읽는다
+    if req["type"] == "consultation":  # 예약 전 상담은 앞글과 새 때를 함께 읽는다
         body = supervisor.Dialogue(messages, reopened, reread=True)
         # 함께 적은 문의와 따로 부탁한 둘째 상담은 그때 남긴 검토가 끝까지 맡는다. 새 글에서 다시 나눠도 또 만들지 않는다.
-        body.kept = [tuple(row) for row in conn.execute(text(f"""
-            SELECT d.work_type,d.evidence_start,d.evidence_end FROM agent_dispatch d
+        body.kept = [(row.work_type, a, b) for row in conn.execute(text(f"""
+            SELECT d.work_type,COALESCE(e.detail->'flags'->'consultation_spans',
+                jsonb_build_array(jsonb_build_array(d.evidence_start,d.evidence_end))) AS spans FROM agent_dispatch d
+            LEFT JOIN events e ON e.org_id=d.org_id AND e.request_id=:id AND e.action='assigned'
+              AND e.detail->>'dispatch_id'=d.id::text AND e.detail ? 'flags'
             WHERE d.org_id=:org AND d.incident_id=:id AND d.input_version<:latest AND d.evidence_start IS NOT NULL
-              AND {store.ASK} AND EXISTS (SELECT FROM agent_reviews r
+              AND ({store.ASK} AND EXISTS (SELECT FROM agent_reviews r
                 WHERE (r.org_id,r.dispatch_id)=(d.org_id,d.id)
                   AND (r.kind<>'director_report' OR r.status<>'rejected'))
-        """), dict(org=org, id=rid, latest=latest))]
+                OR EXISTS (SELECT FROM events x WHERE x.org_id=d.org_id AND x.request_id=:id
+                  AND x.detail->>'dispatch_id'=d.id::text AND x.detail ? 'care_split_request_id'))
+        """), dict(org=org, id=rid, latest=latest)) for a, b in row.spans]
         body.asks = store.waiting_asks(conn, org, rid, latest)
         return req, body
     # 감독 AI가 이미 나눈 마지막 판. 항목이 하나라도 끝났으면 나눈 판이다. 시작 전에 새 글이 와서 건너뛰거나
@@ -505,8 +511,6 @@ pickup 항목에는 pickup_relation·pickup_time, medication 항목에는 medica
 최상위 intent도 위 분류 규칙대로 빠짐없이 적는다."""
             if self.event.request_type in supervisor.RISK_TYPES:
                 user = json.dumps(dict(json.loads(user), new_harm=supervisor.new_harm(self.body)), ensure_ascii=False)
-            if self.event.request_type == "consultation":  # 판단은 대화 전체로 하고 항목은 마지막 글만 나눈다(_request)
-                system = system.replace("보호자 글(open_text가 있으면 open_text)의", "마지막 보호자 글의", 1)
             if getattr(self.body, "unread", 0):
                 system += supervisor.OPEN_TEXT_RULE
                 user = json.dumps(dict(json.loads(user), open_text=supervisor.open_text(self.body),
@@ -524,7 +528,10 @@ pickup 항목에는 pickup_relation·pickup_time, medication 항목에는 medica
     def group_consultations(self, pieces, proposal):
         """이어 쓴 글로 나뉜 한 상담은 한 항목으로 이어 상담 검토가 겹치지 않게 한다. 한 글 안에서 AI가 나눈 상담은 그대로 둔다."""
         body = self.body
-        initial = {WorkItem(i, job, span): fields for i, (job, span, fields) in enumerate(pieces, 1)}
+        changed = proposal.get("changed", ()) if not supervisor.ask_change_errors(proposal, len(getattr(body, "asks", ()))) else ()
+        changed_consult = any(body.asks[no - 1]["work_type"] == "consultation" for no in changed)
+        initial = {WorkItem(i, job, span): dict(fields, continues=False) if changed_consult and job == "consultation"
+                   and span[0] >= body.latest_start else fields for i, (job, span, fields) in enumerate(pieces, 1)}
         # 이어 받은 항목은 AI의 items에 없다. 그만큼 밀어 새 글의 항목과 자리를 맞춘다.
         carried = [span for _, span, *_ in getattr(body, "carried", ())]
         old = [None for _, span, _ in pieces if span in carried]
@@ -611,7 +618,7 @@ pickup 항목에는 pickup_relation·pickup_time, medication 항목에는 medica
             if fields := self.plan.get(item.seq):
                 flags = {k: fields[k] for k in ("risk_level", "urgency", "intent", "out_of_scope_kind",
                                                 "repeat", "care_spans", "by_hand", "fee_report", "child_info",
-                                                "one_question") if k in fields}
+                                                "one_question", "continues", "consultation_spans") if k in fields}
                 if fields.get("formal"):
                     flags["formal"] = True
                 if item.work_type == "inquiry":
@@ -697,11 +704,17 @@ pickup 항목에는 pickup_relation·pickup_time, medication 항목에는 medica
                         isinstance(p, dict) and p.get("work_type") != kind for p in proposal["items"]):
                     proposal = dict(proposal, items=[])
                 model = SimpleNamespace(json=lambda *_: proposal)
-                if not pieces and any(job not in RECLASSIFY_TYPES for job, *_ in getattr(self.body, "carried", ())):
+                if not pieces and (kind == "consultation" and any(
+                        isinstance(p, dict) and p.get("continues") is True for p in proposal.get("items", ()))
+                        or any(job not in RECLASSIFY_TYPES for job, *_ in getattr(self.body, "carried", ()))):
                     whole, pieces = supervisor.classify_items(kind, self.body, model)  # 이어 받은 상담·투약·귀가는 항목별 경로만 처리한다
                 slot_preferences, slot_wanted = {}, {}
                 if pieces:
                     pieces, slot_preferences, slot_wanted = self.group_consultations(pieces, proposal)
+                    if not pieces:  # 옛 검토가 모두 맡았으면 분류만 닫고 새 배정을 되살리지 않는다
+                        self.plan = audit.plan(kind, whole, [], proposal, self.body)
+                        self.split(whole, [], planner, {}, {})
+                        return self.review_pending(self.root)
                 planned_whole, planned_pieces = (whole, pieces) if pieces else supervisor.classify_items(kind, self.body, model)
                 self.plan = audit.plan(kind, planned_whole, planned_pieces, proposal, self.body)
                 self.closed_asks = supervisor.closed_asks(self.body, proposal, planned_whole, planned_pieces)
@@ -731,7 +744,8 @@ pickup 항목에는 pickup_relation·pickup_time, medication 항목에는 medica
         elif not (stop and stop.skip_worker) and fields.get("intent") != "notice":
             # 인용 경계가 민감값 한가운데에 있어도 전체에서 가린 뒤에 자른다.
             masked = supervisor.safe_body(self.body)
-            part = masked[slice(*item.evidence_span)] if item.evidence_span else masked
+            part = "\n".join(masked[a:b] for a, b in fields["consultation_spans"]) if fields.get("consultation_spans") else (
+                masked[slice(*item.evidence_span)] if item.evidence_span else masked)
             if item.work_type == "consultation" and part != self.body:
                 self.ports = replace(self.ports, schedule=owner_ports(consult_body=part).schedule)
             split = None
@@ -776,7 +790,8 @@ pickup 항목에는 pickup_relation·pickup_time, medication 항목에는 medica
             return
         with transaction() as conn:
             req, _ = _request(conn, event, lock=True)
-            if not req or req["status"] != "classified":
+            if not req or req["status"] != "classified" and not (event.request_type == "consultation"
+                    and req["status"] in ("escalated", "needs_info") and req.get("risk_level") in (None, "normal")):
                 return
             waiting, internal = conn.execute(text("""
                 SELECT bool_or(d.work_type=:type AND d.status='open'),bool_or(d.work_type<>:type AND r.id IS NOT NULL)
@@ -784,8 +799,20 @@ pickup 항목에는 pickup_relation·pickup_time, medication 항목에는 medica
                   ON (r.org_id,r.dispatch_id)=(d.org_id,d.id) AND r.kind<>'director_report'
                 WHERE d.org_id=:org AND d.incident_id=:rid AND d.input_version=:version AND d.seq IS NOT NULL
             """), dict(org=event.org_id, rid=event.incident_id, version=event.input_version, type=event.request_type)).one()
-            if internal and not waiting:
-                set_status(conn, req, "awaiting_review", action="checked", dispatch_id=str(claim.dispatch_id))
+            status = "awaiting_review" if internal else None
+            if event.request_type == "consultation" and not waiting:
+                status = conn.scalar(text("""SELECT CASE
+                    WHEN bool_or(c.kind='consult_slots' AND c.status IN ('pending','in_review','on_hold')
+                      AND EXISTS (SELECT FROM consultation_slots s WHERE s.card_id=c.id AND s.status='proposed')) THEN 'needs_info'
+                    WHEN bool_or(r.kind<>'director_report') THEN 'awaiting_review'
+                    WHEN bool_or(r.kind='director_report') THEN 'escalated' END
+                    FROM agent_dispatch d JOIN agent_reviews r ON (r.org_id,r.dispatch_id)=(d.org_id,d.id)
+                    LEFT JOIN cards c ON (c.org_id,c.id)=(r.org_id,r.card_id)
+                    WHERE d.org_id=:org AND d.incident_id=:rid AND r.status IN ('pending','in_review','unassigned','on_hold')
+                      AND (c.id IS NULL OR c.status IN ('pending','in_review','unassigned','on_hold'))
+                """), dict(org=event.org_id, rid=event.incident_id))
+            if status and not waiting:
+                set_status(conn, req, status, action="checked", dispatch_id=str(claim.dispatch_id))
 
     def flags(self, conn, req, row, item):
         part = self.body[slice(*item.evidence_span)] if item.evidence_span else self.body

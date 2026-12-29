@@ -22,7 +22,7 @@ class CareReview(RoleResult):
     updated_at: datetime
 
 
-# prompt: supervisor-items · version: v0.9 · 2026-12-29 · 보호자의 다른 자녀 기록은 이 아이 기록으로 조회하지 않음
+# prompt: supervisor-items · version: v0.10 · 2026-12-29 · 상담을 이어 쓴 뜻을 continues로 전달
 class SourceClassifier:
     """기존 분류 한 번에서 투약 누락 구절과 회신 항목별 근거 조회를 제안받는다."""
 
@@ -58,6 +58,8 @@ consultation은 직접 만나거나 통화할 시간을 잡아 달라는 요청�
 inquiry는 상담 주제나 가능 시각과 별개로 지금 답을 요구한 질문이다. 인계할 문의도 care_sources에 포함한다.
 배경까지 한 업무뿐이면 그 글 전체를 인용한다. 독립된 질문은 items에서 나누고 인계 구절에 섞지 않는다.
 같은 상담의 신청·희망 시간·대체 시간 질문은 한 항목에 둔다. 독립 상담은 따로 둔다.
+상담 항목에는 continues를 불리언으로 적는다. 앞 글에서 부탁한 같은 상담의 때를 더하거나 고치는 말·인사는 true, 다른 사람이나 일로 따로 부탁하면 false다.
+각 항목의 quote는 한 보호자 글 안에 둔다. 앞 글과 새 글에 나뉜 같은 상담은 뒤 항목의 continues=true로 잇는다. open_asks의 부탁을 고쳐 새로 나누면 changed를 먼저 따르고 대체 항목은 continues=false다.
 상담 항목의 slot_quote에는 인계할 때도 희망 날짜·시간과 안 된다는 날·때의 구절을 연도까지 원문 그대로 전부 넣는다(배경 이야기의 날짜·시각은 넣지 않는다).
 날짜를 변경하면 새로 원하는 날짜만 인용한다.
 귀가 시각 등 다른 업무의 시각은 제외하고, 상담 희망 시간 없이 배경만 있으면 null로 둔다.
