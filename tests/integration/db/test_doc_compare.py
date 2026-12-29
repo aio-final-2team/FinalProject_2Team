@@ -148,7 +148,9 @@ def test_answer_material_says_which_line_waits_and_which_one_changed(db_client, 
                           for text_, value in ((OLD, "12월 18일"), (NEW, "12월 17일"))}
     check = show(db_client, doc)["conflicts"][0]["id"]
     choose(db_client, doc, check, "new")
-    assert material() == {OLD: [dict(text=OLD, value="12월 18일", state="바뀜", now=NEW)], NEW: None}
+    with db.transaction() as conn:
+        kept = conn.scalar(text("SELECT id FROM document_chunks WHERE document_id=:doc"), dict(doc=doc))
+    assert material() == {OLD: [dict(text=OLD, value="12월 18일", state="바뀜", now=NEW, now_chunk_id=kept)], NEW: None}
     with db.transaction() as conn:  # 달력·행사 점검이 읽는 재료에는 붙지 않는다
         rows = search.active_chunks(conn, seed.ORG, ["notice"], seed.CLASS_STAR, datetime(2026, 12, 7).date())
     assert {OLD, NEW} <= {r["content"] for r in rows} and not any("open_lines" in r for r in rows)
@@ -189,6 +191,39 @@ def test_a_parent_question_ends_as_a_draft_that_says_only_the_open_line_is_being
     assert {line["value"] for line in asked[0]} == {"12월 17일", "12월 18일"} and len(asked) == 1
     card, = result.cards
     assert card.payload["text"] == text_ and not result.holds
+
+
+def test_an_answer_from_the_chosen_line_is_saved_with_the_document_that_has_it(db_client, seeded_db, reader, monkeypatch):
+    """[TEST] AI가 맞지 않는 자료에 붙어 온 '맞다고 정한 줄'을 인용해도 카드에는 그 줄이 적힌 새 자료가 남는다."""
+    upload(db_client, OLD)
+    doc = upload(db_client, NEW)
+
+    def write(data):
+        lost = next(c for c in data["chunks"] if c["content"] == OLD)
+        return dict(text="재롱잔치는 12월 17일이에요.", evidence=[dict(chunk_id=lost["chunk_id"], quote=NEW)], no_evidence=False,
+                    conflict=False, partial=False, answerable=True, facts=[], unanswered=[])
+
+    asking.model(monkeypatch, write)
+
+    def cards():
+        with seeded_db.begin() as conn:
+            rid = asking.start(conn, body="[TEST] 재롱잔치 며칠이에요?")
+        card, = asking.run(seeded_db, rid)[0].cards
+        with seeded_db.connect() as conn:
+            return card.payload["text"], [str(conn.scalar(text("SELECT document_id FROM document_chunks WHERE id=:id"),
+                                                          dict(id=e["chunk_id"]))) for e in card.payload["evidence"]]
+
+    assert cards() == ("", [])  # 고르기 전에는 다른 자료의 줄을 인용할 수 없다
+    choose(db_client, doc, show(db_client, doc)["conflicts"][0]["id"], "new")
+    assert cards() == ("재롱잔치는 12월 17일이에요.", [doc])
+
+
+def test_a_line_with_a_phone_number_is_marked_too(db_client, reader):
+    line = OLD + " 문의 010-1234-5678"  # AI에는 번호를 가려 보내지만 표시는 원문 줄에 붙는다
+    upload(db_client, line)
+    doc = upload(db_client, NEW)
+    assert material()[line] == [dict(text=line, value="12월 18일", state="원에 확인 중")]
+    assert show(db_client, doc)["conflicts"][0]["lines"][1]["quote"] == line
 
 
 def test_a_document_still_being_compared_waits_unless_it_replaces_one(db_client, seeded_db, reader, monkeypatch):

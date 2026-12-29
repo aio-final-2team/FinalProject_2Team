@@ -113,7 +113,8 @@ def masked_candidates(candidates):
 def exposes(draft, candidates=()):
     """초안에 민감정보 형식이 있나. 이 답이 인용한 공식 자료에 글자 그대로 있는 전화번호는 원이 안내한 번호다."""
     cited = {_evidence_key(entry) for entry in draft.get("evidence") or ()}
-    official = [c["content"] for c in candidates if c.get("source") not in PERSONAL and _evidence_key(c) in cited]
+    official = [s["content"] for c in candidates if c.get("source") not in PERSONAL
+                for s in (c, *_settled(c)) if _evidence_key(s) in cited]
     return any(not (PHONE.fullmatch(found[0]) and any(found[0] in content for content in official))
                for found in SENSITIVE.finditer(draft.get("text") or ""))
 
@@ -342,6 +343,12 @@ def _add_quote(entry, quote):
         entry["quote"] += "\n" + quote
 
 
+def _settled(chunk):
+    """원이 맞다고 정한 줄(open_lines의 now). 이 조각에 붙어 왔어도 출처는 그 줄이 적힌 조각이다."""
+    return [dict(chunk_id=line["now_chunk_id"], content=line["now"], score=chunk["score"])
+            for line in chunk.get("open_lines") or () if line.get("now")]
+
+
 def _verified_evidence(items, by_id, *, strict=False):
     evidence = []
     seen = {}
@@ -353,9 +360,16 @@ def _verified_evidence(items, by_id, *, strict=False):
         key = _evidence_key(item)
         chunk = by_id.get(key)
         quote = item.get("quote")
-        if not chunk or not isinstance(quote, str) or not quote.strip() or WITHHELD in quote or not _quoted(quote, chunk["content"]):
+        if not isinstance(quote, str) or not quote.strip() or WITHHELD in quote:
             valid = False
             continue
+        sources = [chunk, *_settled(chunk)] if chunk else [
+            line for other in by_id.values() for line in _settled(other) if _evidence_key(line) == key]
+        chunk = next((source for source in sources if _quoted(quote, source["content"])), None)
+        if not chunk:
+            valid = False
+            continue
+        key = _evidence_key(chunk)
         if key in seen:
             _add_quote(seen[key], quote)
             continue

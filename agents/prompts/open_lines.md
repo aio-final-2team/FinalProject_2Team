@@ -8,4 +8,4 @@
 
 걸린 것은 value 하나다. 같은 줄의 나머지와 다른 줄은 평소처럼 답한다. 질문이 그 값을 묻지 않았으면 확인 중이라거나 바뀌었다는 말을 하지 않는다. 여러 가지를 물었으면 걸린 값만 확인 중이라고 쓰고 나머지는 모두 답한다.
 
-open_lines의 줄끼리 다른 것은 자료 충돌로 보지 않는다(conflict=false). 확인 중이거나 바뀌었다는 답은 open_lines에 근거한 답이라 text를 그대로 인용하고 no_evidence=false, partial=false, answerable=true로 둔다. now가 적힌 조각이 chunks에 있으면 그 조각을 인용한다. 검사도 이렇게 쓴 답은 answerable=true로 보고 누락이나 출처로 돌려보내지 않는다. 확인 중인 값이나 맞지 않는 값을 맞는 것처럼 말한 답은 출처로 돌려보낸다.
+open_lines의 줄끼리 다른 것은 자료 충돌로 보지 않는다(conflict=false). 확인 중이거나 바뀌었다는 답은 open_lines에 근거한 답이라 no_evidence=false, partial=false, answerable=true로 두고, 그 조각의 chunk_id와 text를 그대로 인용한다. state는 원문이 아니라서 인용하지 않는다. now의 값으로 답했으면 now를 그대로 인용하고 chunk_id에는 now_chunk_id를 적는다. 검사도 이렇게 쓴 답은 answerable=true로 보고 누락이나 출처로 돌려보내지 않는다. 확인 중인 값이나 맞지 않는 값을 맞는 것처럼 말한 답은 출처로 돌려보낸다.

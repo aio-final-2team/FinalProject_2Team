@@ -54,10 +54,12 @@ def prepare(new, others, names=()):
     index, readable = {}, []
     for doc in (new, *others):
         data, positions, _ = source(doc["title"], doc["start"], doc["chunks"], names)
-        first, lines = len(index), []
+        first, lines, bodies = len(index), [], {n: body.splitlines() for n, body in doc["chunks"]}
         for n, line in data["lines"]:
             lines.append([first + n, line])
-            index[first + n] = dict(positions[n], document_id=doc["id"], text=line, start=doc["start"])
+            at = positions[n]  # AI에는 이름과 연락처를 가린 줄(text)을 보내고, 사람과 답에는 원문 줄(raw)을 쓴다
+            index[first + n] = dict(at, document_id=doc["id"], text=line, start=doc["start"],
+                                    raw=line if at["chunk"] < 0 else bodies[at["chunk"]][at["line"] - 1])
         readable.append({"title": lines[0][1], "from": str(doc["start"]), "to": doc["end"] and str(doc["end"]),
                          "rooms": doc["rooms"], "lines": lines})
     parts = list(_slices(readable[0], NEW_CHARS))
@@ -90,13 +92,13 @@ def _entries(cells, allowed, index, whole):
         if cell.line not in allowed:
             continue
         at, value = index[cell.line], cell.value
-        if value not in at["text"]:
-            if not whole:
-                continue
-            value = at["text"][:QUOTE]
+        if value not in at["text"] and not whole:
+            continue
+        if value not in at["raw"]:
+            value = at["raw"][:QUOTE]
         key = value_key(value, at["start"])
         entry = dict(document_id=str(at["document_id"]), chunk=at["chunk"], line=at["line"], value=value,
-                     quote=at["text"] if len(at["text"]) <= QUOTE else value, key=key, days=key.split("|")[:-1])
+                     quote=at["raw"] if len(at["raw"]) <= QUOTE else value, key=key, days=key.split("|")[:-1])
         if entry not in entries:
             entries.append(entry)
     return entries

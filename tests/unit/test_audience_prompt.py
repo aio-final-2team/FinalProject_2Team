@@ -96,6 +96,33 @@ def test_a_line_the_school_is_choosing_is_not_left_as_a_blank_conflict_card():
         assert (writer.calls, answer.card_text(result)) == (calls, shown)
 
 
+def test_the_line_the_school_chose_is_cited_from_the_document_it_is_written_in():
+    """[TEST] 실제 AI가 쓴 답 그대로다. 검색에는 맞지 않는 자료(1)만 나왔고, 맞는 줄은 자료 11에 있다."""
+    lost, now = "학부모 상담 주간: 12월 7일~11일", "이번 학기 상담 주간은 12/14~12/18이에요. 문의 010-1234-5678"
+    text = "이번 학기 학부모 상담 주간은 12월 14일~18일이에요."
+    line = {"text": lost, "value": "12월 7일~11일", "state": "바뀜", "now": now, "now_chunk_id": 11}
+    chosen, hidden = line, {k: v for k, v in line.items() if not k.startswith("now")}
+    waiting = hidden | {"state": "원에 확인 중"}
+
+    def written(cited, quote, **more):
+        evidence = [{"chunk_id": cited, "quote": quote}]
+        return {"text": text, "evidence": evidence, "facts": [{"text": text, "evidence": evidence}], "no_evidence": False,
+                "conflict": False, "partial": False, "unanswered": []} | more
+
+    partial = dict(partial=True, no_evidence=True, unanswered=["간식"])
+    for open_line, reply, source in (
+            (chosen, written(1, now), 11), (chosen, written(11, now), 11), (chosen, written(1, lost), 1),
+            (chosen, written(1, now, **partial), 11),
+            (chosen, written(12, now), None), (chosen, written(1, "상담 주간은 12월 14일부터예요."), None),  # 다른 자료, 고쳐 쓴 글
+            (hidden, written(1, now), None), (waiting, written(1, now), None)):  # 보호자가 못 보는 자료, 고르기 전
+        chunk = {"chunk_id": 1, "content": lost, "score": 1.0, "document_title": "12월 가정통신문", "open_lines": [open_line]}
+        result = answer.write_answer("상담 주간 언제예요", [chunk], Writer(reply), Checker(), reply_card=True)
+        assert [e["chunk_id"] for e in result["evidence"]] == ([source] if source else [])
+        assert answer.card_text(result).startswith(text if source else "") and bool(answer.card_text(result)) == bool(source)
+    chunk, called = chunk | {"open_lines": [chosen]}, text + " 문의 010-1234-5678"  # 인용한 줄에 적힌 원의 번호는 민감정보가 아니다
+    assert [answer.exposes({"text": called, "evidence": [{"chunk_id": n}]}, [chunk]) for n in (11, 1)] == [False, True]
+
+
 def test_the_rule_reaches_the_writer_when_only_the_second_search_brings_the_lines():
     plain = {k: v for k, v in CHUNK.items() if k != "audience_lines"} | {"chunk_id": 6}
     writer = Writer({"text": "확인할게요.", "evidence": [], "no_evidence": True, "conflict": False})

@@ -66,6 +66,17 @@ def test_a_difference_the_ai_cannot_copy_is_shown_as_the_whole_line_or_left_as_a
         assert shown(found) == [right, *more] and (stats["lost"], skipped) == (lost, 0)
 
 
+def test_the_kept_line_is_the_original_even_when_the_ai_saw_a_masked_one(reply):
+    new, old = "재롱잔치 12월 17일, 하늘이 엄마 010-1234-5678", "재롱잔치 12월 18일"
+    asked = compare_check.prepare(document("new", new), [document("old", old)], ["하늘"])[0]
+    masked = asked[0]["new"]["lines"][1][1]
+    assert "하늘" not in masked and "010" not in masked
+    for value, kept in (("12월 17일", "12월 17일"), (masked, new)):  # 가린 글자째로 옮긴 값은 원문 줄로 바꾼다
+        reply(item([[1, value]], [[3, "12월 18일"]]))
+        found = compare_check.extract(document("new", new), [document("old", old)], ["하늘"])[0][0]["new"][0]
+        assert (found["quote"], found["value"]) == (new, kept)
+
+
 def test_a_misshapen_item_does_not_lose_the_others(reply):
     good = item([[1, "12월 17일"]], [[3, "12월 18일"]])
     args = document("new", "재롱잔치 12월 17일"), [document("old", "재롱잔치 12월 18일")]
