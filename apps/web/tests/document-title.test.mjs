@@ -26,6 +26,7 @@ const { upload, teamUpload, detail, titleFromFile } = await fixture(`
     export const useDocument = () => ({ data: globalThis.doc });
     export const useRenameDocument = () => ({ mutate: (v, o) => { globalThis.sent.push(v); o.onSuccess(); }, reset() {}, error: globalThis.failed });`,
   '@/components/MenuReview': 'export const MenuReview = () => null;',
+  '@/components/DocConflicts': 'export const DocConflicts = () => null;',
   '@/components/useSheetBack': 'export const useSheetBack = () => {};', '@/v2/live/useSheetDrag': 'export const useSheetDrag = () => ({ close() {} });',
   '@/components/Dock': `export const PrimaryButton = 'button', SubButton = 'button';`, '@/components/Sheet': `export const Sheet = 'section';`,
   '@/components/Toast': 'export const useToast = () => () => {};', '@/components/Markdown': `export const Markdown = 'p';`,

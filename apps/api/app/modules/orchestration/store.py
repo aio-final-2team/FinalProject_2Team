@@ -64,9 +64,9 @@ def enqueue(conn: Connection, org_id: UUID, incident: Incident) -> UUID:
     return dispatch_id
 
 
-def enqueue_menu(conn: Connection, org_id: UUID, document_id: UUID) -> UUID | None:
-    """자료 한 판의 식단 읽기 한 건. 판은 안 바뀌어서 그 ID가 곧 사건이고, 이미 등록했으면 None이다. 반·아이·담임이 없다."""
-    kind, key = "menu_read", uuid5(document_id, "menu_read")
+def enqueue_document(conn: Connection, org_id: UUID, document_id: UUID, kind: str) -> UUID | None:
+    """자료 한 판에 한 번 하는 일. 판은 안 바뀌어서 그 ID가 곧 사건이고, 이미 등록했으면 None이다. 반·아이·담임이 없다."""
+    key = uuid5(document_id, kind)
     return conn.scalar(text("""
         INSERT INTO agent_dispatch(org_id,incident_id,input_version,seq,work_type,role,source_kind,source_id,trace_id)
         VALUES (:org,:key,1,1,:kind,:role,:kind,:doc,:trace)

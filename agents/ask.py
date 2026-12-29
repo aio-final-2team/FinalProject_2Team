@@ -58,6 +58,7 @@ SITES = {
     "음식 이름 읽기": Site("CHECKER", "menu_allergy", timeout=30.0),
     "음식 추천": Site("CHECKER", "menu_allergy", timeout=12.0),
     "원 자료 옮기기": Site("DOCUMENT", "menu_book", timeout=45.0),
+    "자료 맞춰 보기": Site("DOCUMENT", "doc_compare", timeout=45.0),
     "안내문 대상 제안": Site("DOCUMENT", "audience_proposal", contacts=False),
     "묻고 전하기 계획": Site("SUPERVISOR", "parent_ask", timeout=8.0, retry=False),
 }

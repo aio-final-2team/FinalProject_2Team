@@ -10,7 +10,7 @@ from app.mock import documents, seed, store
 
 
 @pytest.mark.parametrize("design", ["a", "legacy"])
-def test_mock_pending_notice_keeps_calendar_and_requests_teacher(_reset_store, monkeypatch, design):
+def test_mock_disagreeing_notice_requests_teacher(_reset_store, monkeypatch, design):
     monkeypatch.setattr(config, "settings", replace(config.settings, agent_design=design))
     monkeypatch.setattr(store, "now", lambda: datetime(2026, 12, 17, 13, tzinfo=KST))
     director = store.get_user(seed.DIRECTOR)
@@ -25,12 +25,11 @@ def test_mock_pending_notice_keeps_calendar_and_requests_teacher(_reset_store, m
     assert created and upload(body, "notice") == (notice, False)
     assert schedule.status == "active" and schedule.supersedes_id is None
     alerts = [n for n in store.state().notifications.values() if str(notice.id) in (n.body or "")]
+    assert notice.status == "active" and not documents.view(notice)["conflicts"]
     if design == "legacy":
-        assert notice.status == "active" and not documents.view(notice)["conflicts"]
         assert not alerts
         assert not [r for r in store.state().agent_reviews.values() if r["source_id"] == str(notice.id)]
         return
-    assert notice.status == "conflict_pending" and len(documents.view(notice)["conflicts"]) == 2
     assert len(alerts) == 2
     assert all(n.recipient_id == seed.TEACHER and n.kind == "needs_info" for n in alerts)
     reviews = [r for r in store.state().agent_reviews.values() if r["source_id"] == str(notice.id)]
