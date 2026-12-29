@@ -46,12 +46,13 @@ class NameQuestion:
                                          lambda system, data: door.json(system, json.dumps(data, ensure_ascii=False)))
         except ModelError as error:
             log.warning("정정 글 이름 확인 실패 error_type=%s", type(error).__name__)
-            answers = [None]
+            raise ApiError(422, "VALIDATION_FAILED",
+                           "다른 아이 이름인지 확인하지 못했어요. 잠시 뒤 다시 눌러 주세요.") from error
         if True in answers:
             raise ApiError(422, "VALIDATION_FAILED", "다른 아이 이야기가 들어 있어요. 그 부분을 빼고 다시 적어 주세요.")
         if None in answers:
             raise ApiError(422, "VALIDATION_FAILED",
-                           "다른 아이 이름일 수 있는 말이 있는데 확인하지 못했어요. 그 말을 바꿔 적거나 잠시 뒤 다시 눌러 주세요.")
+                           "다른 아이 이름일 수 있는 말이 있어요. 그 말을 바꿔 적어 주세요.")
 
 
 def active(conn, input_id):
