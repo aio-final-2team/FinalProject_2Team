@@ -30,7 +30,7 @@ const DRAFT_AGENT = new Map([
   ["needs_info", AGENT.schedule], ["daily_note", AGENT.note],
 ]);
 
-type SheetKind = null | "send" | "reject" | "reject_time" | "hold" | "complete" | "confirm_slot" | "note" | "reclassify";
+type SheetKind = null | "escalate" | "send" | "reject" | "reject_time" | "hold" | "complete" | "confirm_slot" | "note" | "reclassify";
 
 const Section = ({ title, children }: { title: string; children: ReactNode }) => (
   <section className="grid gap-2">
@@ -284,6 +284,11 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
 
       {!director && c.type === "consult" && c.status === "sent_or_booked" && c.requestId !== "-" && <ConsultDelay requestId={c.requestId} />}
 
+      {c.escalationNote && <section aria-label="원장님께 물을 말" className="grid gap-2 rounded-2xl bg-g px-4 py-3">
+        <h3 className="text-sub font-medium text-ink2">원장님께 물을 말</h3>
+        <p className="whitespace-pre-wrap text-callout text-ink">{c.escalationNote.text}</p>
+        <p className="text-caption text-ink2">{c.escalationNote.by.display_name} · {fmtDateTime(c.escalationNote.at)}</p>
+      </section>}
       {reportOnly && (
         <p className="rounded-2xl bg-lav-tint px-4 py-3 text-callout text-ink">원장님께 보고한 카드예요. 원장님이 확인한 뒤 이어서 처리돼요. 보호자에게 보낼 답은 같은 요청의 답장 카드에서 써 주세요.</p>
       )}
@@ -473,6 +478,14 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
       )}
 
       {/* 확인 시트들 */}
+      <Sheet open={sheet === "escalate"} onClose={() => setSheet(null)} title="원장님께 보고">
+        <label className="text-sub text-ink2">원장님께 물을 말 (선택)
+          <textarea aria-label="원장님께 물을 말" maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} rows={3} className="mt-2 w-full rounded-xl bg-g px-3.5 py-3 text-[15px] outline-none" />
+        </label>
+        <p className="text-caption text-ink2">보호자에게는 보이지 않아요.</p>
+        <Button loading={act.isPending} onClick={() => run({ action: "escalate", reason: reason.trim() || undefined }, { title: "원장님께 올렸어요" })}>보고하기</Button>
+        <Button variant="plain" size="sm" onClick={() => setSheet(null)}>닫기</Button>
+      </Sheet>
       <Sheet open={sheet === "send"} onClose={() => setSheet(null)} title={c.groupedCount ? `${c.groupedCount}명에게 보낼까요?` : "이 답을 보낼까요?"}>
         <div className="overflow-hidden rounded-xl bg-g text-[14px]">
           <div className="flex justify-between border-b border-sep px-3.5 py-2.5"><span className="text-ink2">받는 사람</span><b>{c.guardianName}</b></div>
@@ -598,7 +611,7 @@ function TeacherActions({ c, open, draft, editNow, slot, pending, run, directorR
       {!directorReply && <div className="grid grid-cols-3 gap-2">
         <Button variant="gray" size="sm" onClick={() => open("hold")}>보류</Button>
         <Button variant="gray" size="sm" onClick={() => open("reject")}>거절</Button>
-        <Button variant="gray" size="sm" loading={pending} disabled={c.escalated} onClick={() => run({ action: "escalate" }, { title: "원장님께 올렸어요" })}>{c.escalated ? "원장 보고됨" : "원장님께 보고"}</Button>
+        <Button variant="gray" size="sm" loading={pending} disabled={c.escalated} onClick={() => open("escalate")}>{c.escalated ? "원장 보고됨" : "원장님께 보고"}</Button>
       </div>}
       {directorReply && <Reassign c={c} />}
       {mustEdit ? (
