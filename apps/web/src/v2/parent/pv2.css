@@ -207,7 +207,7 @@ html.pv2-on [data-theme-toggle]{display:none}
 @keyframes pv2-dot{0%,60%,100%{opacity:.3}30%{opacity:1}}
 @keyframes pv2-in{from{opacity:0;transform:translateY(6px)}}
 @media (prefers-reduced-motion:reduce){.pv2 *{animation:none!important;transition:none!important}}
-:root[data-theme="dark"] .pv2{--bg:#0B1220;--surface:#161F31;--ink:#EEF2FA;--ink2:#AEB8CC;--ink3:#8D97AE;--line:rgba(255,255,255,.09);--now:#5B82F5;--now-soft:rgba(91,130,245,.18);--now-ink:#A9BEFF;--ok-soft:rgba(52,199,154,.16);--ok-ink:#4BD3A6;--ai:#A9BEFF;--ai-soft:rgba(91,130,245,.18)}
+:root[data-theme="dark"] .pv2{--bg:#0D1528;--surface:#161F31;--ink:#EEF2FA;--ink2:#AEB8CC;--ink3:#8D97AE;--line:rgba(255,255,255,.09);--now:#5B82F5;--now-soft:rgba(91,130,245,.18);--now-ink:#A9BEFF;--ok-soft:rgba(52,199,154,.16);--ok-ink:#4BD3A6;--ai:#A9BEFF;--ai-soft:rgba(91,130,245,.18)}
 :root[data-theme="dark"] .pv2 .dock{background:rgba(11,18,32,.95)}
 :root[data-theme="dark"] .pv2 .c1,:root[data-theme="dark"] .pv2 .c2,:root[data-theme="dark"] .pv2 .c3,:root[data-theme="dark"] .pv2 .c4,:root[data-theme="dark"] .pv2 .c5,:root[data-theme="dark"] .pv2 .c6{background:#22304F}
 
@@ -236,7 +236,7 @@ html.pv2-on [data-theme-toggle]{display:none}
   --now:#2f5bea;--now-soft:rgba(47,91,234,.11);--now-ink:#2449c9;--ok:#127a5c;--ok-soft:rgba(52,199,154,.16);--ok-ink:#127a5c;--ai:#2449c9;--ai-soft:rgba(47,91,234,.11);
   --display:"학교안심 둥근미소","Dunggeunmiso","Pretendard Variable","Pretendard",sans-serif;--text:"Pretendard Variable","Pretendard","Apple SD Gothic Neo",sans-serif;
   --shadow:0 1px 2px rgba(11,31,58,.06),0 4px 14px rgba(11,31,58,.07)}
-:root[data-theme="dark"] .pv2{--bg:#0b1220;--surface:#161e31;--ink:#eef2fa;--ink2:#a6b0c6;--ink3:#77839c;--line:rgba(238,242,250,.12);--now:#2f5bea;--now-soft:rgba(125,155,255,.16);--now-ink:#9db4ff;--ok:#5be0bc;--ok-soft:rgba(52,199,154,.18);--ok-ink:#5be0bc;--shadow:none}
+:root[data-theme="dark"] .pv2{--bg:#0d1528;--surface:#161e31;--ink:#eef2fa;--ink2:#a6b0c6;--ink3:#77839c;--line:rgba(238,242,250,.12);--now:#2f5bea;--now-soft:rgba(125,155,255,.16);--now-ink:#9db4ff;--ok:#5be0bc;--ok-soft:rgba(52,199,154,.18);--ok-ink:#5be0bc;--shadow:none}
 .pv2 .card,.pv2 .post,.pv2 .fold,.pv2 .morerow,.pv2 .bubble.them{border:0;box-shadow:var(--shadow)}
 :root[data-theme="dark"] .pv2 .card,:root[data-theme="dark"] .pv2 .post,:root[data-theme="dark"] .pv2 .fold,:root[data-theme="dark"] .pv2 .morerow,:root[data-theme="dark"] .pv2 .bubble.them{border:1px solid var(--line)}
 .pv2 .iconbtn{border:0;box-shadow:var(--shadow)}

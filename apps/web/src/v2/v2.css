@@ -229,6 +229,9 @@
 .v2 .rmain b.light{font-weight:500;color:var(--ink2)}
 .v2 .rst .when{font-weight:700;color:var(--ink)}
 .v2 .rst .lt{font-style:normal;font-weight:700;color:var(--danger);margin-left:6px}
+.v2 .care-page .rrow{min-height:64px}
+.v2 .care-page .rst{font-size:14px;color:var(--ink2)}
+.v2 .care-page .rst .needs-time{color:var(--blue-ink)}
 .v2 .rend{flex:none;font-size:13px;font-weight:600;color:var(--ink2)}
 .v2 .rend.mine{color:var(--blue-ink);font-weight:700}
 .v2 .nic{width:32px;height:32px;border-radius:50%;background:var(--tint);color:var(--blue-ink);display:grid;place-items:center;flex:none}
@@ -403,8 +406,8 @@ html.v2-on button[aria-label$="모드로 바꾸기"]{display:none}
 .v2 .under button.on::after{content:"";position:absolute;left:0;right:0;bottom:-.5px;height:2px;background:var(--ink);border-radius:2px}
 
 /* 다크(12/18 성주: 전체 > 화면 모드). 색 이름은 그대로 두고 값만 바꾼다. 기기 설정 다크 + 직접 고른 다크 둘 다 */
-:root[data-theme="dark"] .v2{--btn2:rgba(91,130,245,.22);--page:#0B1220;--card:#161E31;--ink:#EEF2FA;--ink2:#A6B0C6;--ink3:#A6B0C6;--sep:rgba(238,242,250,.12);--fill:#1E2839;--fill2:#28334A;--line:rgba(255,255,255,.18);--blue:#7193F7;--blue-fill:#3A5FDB;--blue-ink:#9DB4FF;--tint:rgba(91,130,245,.2);--ring:#3F5FC0;--mint:#34C79A;--ok:#5BE0BC;--mint-tint:rgba(52,199,154,.18);--lav:#ABA4FF;--lav-tint:rgba(171,164,255,.1);--navy:#22304F;--shadow:0 0 0 1px rgba(238,242,250,.12);--lift:0 0 0 1px rgba(238,242,250,.12);--outline:#56637F}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .v2{--btn2:rgba(91,130,245,.22);--page:#0B1220;--card:#161E31;--ink:#EEF2FA;--ink2:#A6B0C6;--ink3:#A6B0C6;--sep:rgba(238,242,250,.12);--fill:#1E2839;--fill2:#28334A;--line:rgba(255,255,255,.18);--blue:#7193F7;--blue-fill:#3A5FDB;--blue-ink:#9DB4FF;--tint:rgba(91,130,245,.2);--ring:#3F5FC0;--mint:#34C79A;--ok:#5BE0BC;--mint-tint:rgba(52,199,154,.18);--lav:#ABA4FF;--lav-tint:rgba(171,164,255,.1);--navy:#22304F;--shadow:0 0 0 1px rgba(238,242,250,.12);--lift:0 0 0 1px rgba(238,242,250,.12);--outline:#56637F}}
+:root[data-theme="dark"] .v2{--btn2:rgba(91,130,245,.22);--page:#0D1528;--card:#161E31;--ink:#EEF2FA;--ink2:#A6B0C6;--ink3:#A6B0C6;--sep:rgba(238,242,250,.12);--fill:#1E2839;--fill2:#28334A;--line:rgba(255,255,255,.18);--blue:#7D9BFF;--blue-fill:#2F5BEA;--blue-ink:#9DB4FF;--tint:rgba(91,130,245,.2);--ring:#3F5FC0;--mint:#34C79A;--ok:#5BE0BC;--mint-tint:rgba(52,199,154,.18);--lav:#ABA4FF;--lav-tint:rgba(171,164,255,.1);--navy:#22304F;--shadow:0 0 0 1px rgba(238,242,250,.12);--lift:0 0 0 1px rgba(238,242,250,.12);--outline:#56637F}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .v2{--btn2:rgba(91,130,245,.22);--page:#0D1528;--card:#161E31;--ink:#EEF2FA;--ink2:#A6B0C6;--ink3:#A6B0C6;--sep:rgba(238,242,250,.12);--fill:#1E2839;--fill2:#28334A;--line:rgba(255,255,255,.18);--blue:#7D9BFF;--blue-fill:#2F5BEA;--blue-ink:#9DB4FF;--tint:rgba(91,130,245,.2);--ring:#3F5FC0;--mint:#34C79A;--ok:#5BE0BC;--mint-tint:rgba(52,199,154,.18);--lav:#ABA4FF;--lav-tint:rgba(171,164,255,.1);--navy:#22304F;--shadow:0 0 0 1px rgba(238,242,250,.12);--lift:0 0 0 1px rgba(238,242,250,.12);--outline:#56637F}}
 /* 화면 모드는 전체 > 화면 모드에서 바꾼다. v2 화면에서는 떠 있는 전환 버튼을 숨긴다 */
 html.v2-on [data-theme-toggle]{display:none}
 :root[data-theme="dark"] .v2 .bbar{background:rgba(11,18,32,.86)}
@@ -627,6 +630,7 @@ html[data-vnav="push"] .v2:not(.split)>.scr>:is(.hd,.main){animation:v2-push .36
 html[data-vnav="pop"] .v2:not(.split)>.scr>:is(.hd,.main){animation:v2-back .32s var(--ease-out)}
 html[data-vnav="tab"] .v2:not(.split)>.scr>:is(.hd,.main){animation:cs-fade .22s ease-out}
 @media (prefers-reduced-motion:reduce){html[data-vnav] .v2>.scr>:is(.hd,.main),.v2 .sheet,.v2 .scrim,.v2 .cs-sheet,.v2 .cs-bg{animation:none;transition:none}}
+@media (prefers-reduced-transparency:reduce){.v2 :is(.bbar,.tabs){background:var(--card);-webkit-backdrop-filter:none;backdrop-filter:none}}
 
 /* 12/25 통학버스 정한 모양(handoff/버스_형태_1225): 한 칸 50, 줄 4, 지난 점 10, 버스 28. 파랑만 쓴다 */
 .v2 .busdot,.v2 .busline .bus{width:28px;height:28px;flex:none;border-radius:50%;background:var(--blue-fill);color:#fff;display:grid;place-items:center}
