@@ -179,9 +179,11 @@ def test_bracketless_name_reaches_the_real_record_confirmation_card():
 @pytest.mark.parametrize("reply,expected", [("아이1", ("ok", None)), ("아이999", ("failed", "name_restore"))])
 def test_name_restoration_failure_updates_the_single_ai_run(monkeypatch, reply, expected):
     from agents.llm import OpenAIModel, reply_check
-    from app.core import ai_runs
+    from dataclasses import replace
+    from app.core import ai_runs, config
 
     rows = []
+    monkeypatch.setattr(config, "settings", replace(config.settings, data_backend="db"))  # 가짜 저장소에는 AI 기록 표가 없어요
     monkeypatch.setattr(ai_runs, "write", lambda sql, params: rows.append((sql, params)) or None)
     model = OpenAIModel("GATHER")
     monkeypatch.setattr(model, "_call", lambda *_: json.dumps(dict(child=reply)))
