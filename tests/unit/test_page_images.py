@@ -63,6 +63,11 @@ def test_pagewise_faces_and_background(monkeypatch, tmp_path):
     monkeypatch.setattr(page_images.media, "path", lambda name: tmp_path / name)
     page_images.store("mixed", output.getvalue(), [])
     assert page_images.missing("mixed") == [2] and len(page_images.load("mixed")) == 2
+    page_images.store("seven", pdf(pages=7), [])
+    assert page_images.load("seven") == [] and page_images.missing("seven") == []
+    monkeypatch.setattr(pdfplumber.page.Page, "to_image", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("[TEST] render")))
+    page_images.store("failed", pdf(), [])
+    assert page_images.load("failed") == [] and page_images.missing("failed") == []
     monkeypatch.undo()
     with patch.object(faces, "_model", return_value=SimpleNamespace(detect=lambda *a, **k: (np.array([[1, 2, 3, 4, .49], [5, 6, 7, 8, .5]]), None))):
         assert np.array(faces.boxes(image)).tolist() == [[5., 6., 7., 8.]]

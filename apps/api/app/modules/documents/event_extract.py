@@ -5,7 +5,7 @@ from datetime import date, timedelta
 from time import monotonic
 from uuid import uuid4
 
-from agents import event_book, event_match
+from agents import event_book, event_confirm, event_match
 from agents.llm import ModelError
 from app.core.calendar import CLOSED_MAX_DAYS
 from app.modules.documents.menu_check import DATE, WEEK, _matches_day, source
@@ -108,13 +108,13 @@ def _doubt(event, events, lines, start, end):
         or event.name_line != event.when_line or not _same_cell(event.name, event.when, line))
 
 
-def _dated(event, lines, start, months, end):
+def _dated(event, lines, start, months, end, images=()):
     """원문이 이 날을 말하지 않는 까닭. '옮김'이면 AI에게 다시 묻고, 나머지는 사람에게 묻는다."""
     line, tokens = _joined(lines, event.when_line), [m[0].strip() for m in TOKEN.finditer(event.when)]
     if not tokens and re.fullmatch(r"[0-9]{1,2}", event.when):
         # 표의 칸이 풀려 숫자만 늘어선 줄은 어느 숫자가 이 일의 날인지 아무도 알 수 없다
         row = lines[event.when_line]
-        if "|" not in row and event.name_line != event.when_line and len(re.findall(r"(?<!\d)\d{1,2}(?!\d)", row)) > 1:
+        if not images and "|" not in row and event.name_line != event.when_line and len(re.findall(r"(?<!\d)\d{1,2}(?!\d)", row)) > 1:
             return "달력의 칸이 풀려 어느 날의 일인지 확인해 주세요"
         if any(int(y) != event.first.year for y in re.findall(r"(?<!\d)(\d{4})(?:년|[-./])", lines[0])):
             return "날 숫자만 있어 어느 연월인지 확인해 주세요"
@@ -157,7 +157,7 @@ def _ends(event, lines, start, end):
     return "옮김" if tokens else "끝나는 날이 숫자로 적혀 있지 않아요"
 
 
-def _problem(event, lines, start, months, rooms, end):
+def _problem(event, lines, start, months, rooms, end, images=()):
     if event.name_line not in lines:
         return f"{event.name_line}번에 이 이름의 줄 번호가 없다", event.name
     when = "".join(event.when.split())
@@ -167,7 +167,7 @@ def _problem(event, lines, start, months, rooms, end):
         return f"{event.when_line}번 줄에 이 날짜 글자가 그대로 없다", event.when
     if abs((event.first - start).days) > 400:
         return "적용 시작일과 너무 멀다", str(event.first)
-    if (why := _dated(event, lines, start, months, end)) == "옮김":
+    if (why := _dated(event, lines, start, months, end, images)) == "옮김":
         return "first가 when에 적힌 날과 다르다", str(event.first)
     if not why and (why := _ends(event, lines, start, end)) == "옮김":
         return "last가 last_text에 적힌 날과 다르거나 last_text가 원문에 없다", f"{event.last} {event.last_text}"
@@ -219,7 +219,7 @@ def _left(ref, lines, positions, start):
                 status="unread", key=None, evidence=dict(positions[n], quote=line[:QUOTE], when=token, reason="일정인지 확인해 주세요"))
 
 
-def _check(events, dates, wrong, refs, lines, positions, start, months, rooms, end):
+def _check(events, dates, wrong, refs, lines, positions, start, months, rooms, end, images=()):
     """(장부에 넣을 줄들, 다시 물을 칸들, 짝을 확인할 행사들)."""
     rows, wrong, ids = [], list(wrong), {event.id for event in events}
     days = {}
@@ -227,12 +227,16 @@ def _check(events, dates, wrong, refs, lines, positions, start, months, rooms, e
         days.setdefault(event.id, set()).add((event.first, event.last, tuple(event.weekdays)))
     far = []
     for i, event in enumerate(events):
-        problem, why = _problem(event, lines, start, months, rooms, end)
+        if images and (event.name_line is None or event.when_line is None):
+            rows.append(_row(event, event.first, event.last, "unread", positions, lines,
+                             dict(reason="그림에만 적혀 있어요. 원문을 보고 확인해 주세요")))
+            continue
+        problem, why = _problem(event, lines, start, months, rooms, end, images)
         why, calendar_mismatch = why if isinstance(why, tuple) else (why, False)
         if problem:
             wrong.append([f"events.{i}", problem, why])
             why = "원문과 맞춰 보지 못했어요"
-        elif not why and _doubt(event, events, lines, start, end):
+        elif not why and not images and _doubt(event, events, lines, start, end):
             far.append(event)
         spans, weekly = _expand(event) if not why else ([(event.first, event.last)], {})
         why = why or weekly.get("reason")
@@ -287,7 +291,7 @@ def _pairs(far, multiple, lines, model):
             {key for i, key in enumerate(multiple, len(far)) if i not in yes})
 
 
-def _weekly(rows, lines, start, months, model):
+def _weekly(rows, lines, start, months, model, images=()):
     """요일만 적힌 되풀이 중 늘 하는 생활(수업·버스 시간표 등)은 달력에 싣지 않는다. 모르면 한 줄로 사람에게 묻는다."""
     groups = {}
     for row in rows:
@@ -305,7 +309,7 @@ def _weekly(rows, lines, start, months, model):
               for i, row in enumerate(firsts)]
     listed = [[str(row["date"]), row["title"]] for row in rows if "series" not in row["evidence"] and row["status"] == "pending"]
     try:
-        special = event_book.special(weekly, listed=listed, lines=[[n, line] for n, line in lines.items()], model=model)
+        special = event_book.special(weekly, listed=listed, lines=[[n, line] for n, line in lines.items()], model=model, **({"images": images} if images else {}))
     except (ModelError, TimeoutError):
         special = {}
     known = {series: special.get(i) for i, series in enumerate(groups)}
@@ -318,7 +322,7 @@ def _weekly(rows, lines, start, months, model):
     return kept
 
 
-def _read(part, start, positions, months, rooms, model, until, stats, end):
+def _read(part, start, positions, months, rooms, model, until, stats, end, images=()):
     lines = dict(part)
     refs = {}
     for n, line in part:
@@ -335,10 +339,10 @@ def _read(part, start, positions, months, rooms, model, until, stats, end):
         if before > until:
             raise TimeoutError("일정 읽기 시간 초과")
         try:
-            answer = event_book.read(data, model=model, problems=problems)
+            answer = event_book.read(data, model=model, problems=problems, **({"images": images} if images else {}))
         finally:
             stats["seconds"].append(round(monotonic() - before, 3))
-        return _check(*answer, refs, lines, positions, start, months, rooms, end)
+        return _check(*answer, refs, lines, positions, start, months, rooms, end, images)
 
     def good(rows):
         return {(row["title"], row["date"]) for row in rows if row["status"] == "pending"}
@@ -356,11 +360,11 @@ def _read(part, start, positions, months, rooms, model, until, stats, end):
                 raise
     if any(not where for where, *_ in wrong):  # 두 번 다 답을 통째로 못 받았다
         raise ValueError("일정 읽기 답의 꼴이 틀려요")
-    rows = _weekly(rows, lines, start, months, model)
+    rows = _weekly(rows, lines, start, months, model, images)
     left = {(row["key"], row["evidence"]["when"]) for row in rows}
     far = [event for event in far if (event.id, event.when) in left]
     multiple = {key: events for key, events in multiple.items() if any((key, event.when) in left for event in events)}
-    if far or multiple:
+    if (far or multiple) and not images:
         stats["paired"] += len(far) + len(multiple)
         doubt, mixed = _pairs(far, multiple, lines, model)
         for row in rows:
@@ -402,7 +406,7 @@ def _joined_parts(done, rows, title, until, stats, model):
     return [row for n, row in enumerate([*done, *rows], 1) if n not in gone]
 
 
-def extract(title, start, chunks, names=(), *, rooms=(), model=None, stats=None, end=None):
+def extract(title, start, chunks, names=(), *, rooms=(), model=None, stats=None, end=None, images=()):
     """자료 한 판의 일정 줄들. status가 unread인 줄은 사람이 확인할 때까지 어디서도 쓰지 않는다."""
     data, positions, left = source(title, start, chunks, names)
     stats = {} if stats is None else stats
@@ -416,7 +420,7 @@ def extract(title, start, chunks, names=(), *, rooms=(), model=None, stats=None,
     rows, until = [], monotonic() + 150
     for number, part in enumerate(parts):
         found = [dict(row, key=None if row["key"] is None else (number, row["key"]))
-                 for row in _read(part, start, positions, months, rooms, model, until, stats, end)]
+                 for row in _read(part, start, positions, months, rooms, model, until, stats, end, images)]
         rows = _joined_parts(rows, found, data["lines"][0][1], until, stats, model)
     # AI에 보내지 않은 문단의 날짜는 사람이 원문을 보고 정한다
     hidden = {}
@@ -425,7 +429,30 @@ def extract(title, start, chunks, names=(), *, rooms=(), model=None, stats=None,
             if _possible(token, start):
                 n = max(positions) + 1 + len(hidden)
                 hidden[n] = _left((n, token), {n: "읽지 않은 문단"}, {n: dict(chunk=group["chunk"], line=group["line"])}, start)
-    return _merged([*rows, *hidden.values()])
+    rows = _merged([*rows, *hidden.values()])
+    if images:
+        stats["paired"] += _confirm(rows, images, model)
+    return rows
+
+
+def _confirm(rows, images, model):
+    candidates = [(i, row) for i, row in enumerate(rows) if row["status"] == "pending"]
+    def when(day):
+        return f"{day.year}년 {day.month}월 {day.day}일({WEEK[day.weekday()]})"
+    words, questions = event_confirm.QUESTIONS, []
+    for i, row in candidates:
+        repeated = len({r["date"] for r in rows if r["title"] == row["title"]}) > 1
+        question = words["day"].format(name=row["title"], date=when(row["date"]), alternative=words["alternative"] if repeated else "")
+        questions.append(dict(id=i, question=question + (words["end"].format(date=when(row["end_date"])) if row["end_date"] else "")))
+        if row["closed"]:
+            questions.append(dict(id=len(rows)+i, closed=True, question=words["closed"].format(name=row["title"], date=when(row["date"]))))
+    answers = event_confirm.confirm(images, questions, model=model)
+    for i, row in candidates:
+        check, closed = answers.get(i, {}), answers.get(len(rows)+i, {})
+        row["evidence"].update(check_score=check.get("score"), closed_score=closed.get("score"))
+        if not check.get("passed") or row["closed"] and not closed.get("passed"):
+            row.update(status="unread", evidence=dict(row["evidence"], reason="이름과 날짜의 짝을 확인해 주세요"))
+    return len(candidates)
 
 
 def has_written_date(text, day, reference):

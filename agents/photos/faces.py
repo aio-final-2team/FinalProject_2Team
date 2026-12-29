@@ -69,7 +69,7 @@ def _load_model(model_dir, detection_only=False):
         return detector
     from insightface.app import FaceAnalysis
 
-    model = FaceAnalysis(name=audit.MODEL, root=model_dir, allowed_modules=["detection"] if detection_only else ["detection", "recognition"],
+    model = FaceAnalysis(name=audit.MODEL, root=model_dir, allowed_modules=["detection", "recognition"],
                          providers=["CPUExecutionProvider"])
     model.prepare(ctx_id=-1, det_size=audit.SIZE)
     cuda = _PROVIDER == "CUDAExecutionProvider"

@@ -17,11 +17,11 @@ PROMPTS = Path(__file__).with_name("prompts")
 class Event(BaseModel):
     id: StrictInt
     name: Word
-    name_line: StrictInt
+    name_line: StrictInt | None = None
     kind: Literal["event", "period", "closed"]
     first: date
     when: Word
-    when_line: StrictInt
+    when_line: StrictInt | None = None
     last: date | None = None
     last_text: Short = ""
     weekdays: list[Literal["월", "화", "수", "목", "금", "토", "일"]] = Field(default=[], max_length=7)
@@ -55,12 +55,12 @@ def _items(kind, items, where):
     return found, wrong
 
 
-def read(data, *, model=None, problems=()):
+def read(data, *, model=None, problems=(), images=()):
     """(행사들, {날짜 번호: 행사 번호 또는 None}, 어긋난 칸 [위치, 까닭, 적었던 값]들). problems는 한 번 더 물을 때만 보낸다."""
     if problems:
         data = dict(data, wrong_cells=problems)
     try:
-        answer = ask("원 자료 옮기기", (PROMPTS / "event_book.md").read_text(), data, MASKED, model=model)
+        answer = _ask("event_book.md", data, model, images)
     except ModelError as error:
         if not error.format:
             raise
@@ -83,10 +83,16 @@ def confirm(questions, *, lines, model=None):
     return {c.id for c in cells if c.yes} - {c.id for c in cells if not c.yes}
 
 
-def special(weekly, *, listed, lines, model=None):
+def special(weekly, *, listed, lines, model=None, images=()):
     """{번호: 그 기간에 따로 마련한 일인지}. 늘 하는 생활이면 False이고, 모르거나 답이 엇갈린 일은 없다."""
-    answer = ask("원 자료 옮기기", (PROMPTS / "event_weekly.md").read_text(), {"lines": lines, "listed": listed, "weekly": weekly}, MASKED, model=model)
+    answer = _ask("event_weekly.md", {"lines": lines, "listed": listed, "weekly": weekly}, model, images)
     found = {}
     for cell in _items(Weekly, answer.get("answers"), "answers")[0]:
         found.setdefault(cell.id, set()).add(cell.special)
     return {n: values.pop() for n, values in found.items() if len(values) == 1 and None not in values}
+
+def _ask(prompt, data, model, images):
+    system = (PROMPTS / prompt).read_text()
+    if images and prompt == "event_book.md":
+        system += "\n" + (PROMPTS / "event_book_images.md").read_text().strip()
+    return ask("원 자료 옮기기", system, data, MASKED, model=model, **({"images": images} if images else {}))

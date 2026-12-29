@@ -12,18 +12,20 @@ from agents.photos import faces
 
 log = logging.getLogger(__name__)
 
-def masked_pages(data, names, *, skipped=None):
+def masked_pages(data, names, *, skipped=None, unread=None):
     skipped = [] if skipped is None else skipped
+    unread = [] if unread is None else unread
     total = 0
     try:
         with pdfplumber.open(BytesIO(data)) as pdf:
             total = len(pdf.pages)
-            if len(pdf.pages) > 6:
+            unread.extend(n for n, page in enumerate(pdf.pages, 1) if len(page.chars) < 20)
+            if total > 6 or not config.settings.event_page_images:
                 skipped.extend(range(1, len(pdf.pages) + 1))
                 return []
             result = []
             for number, page in enumerate(pdf.pages, 1):
-                if len(page.chars) < 20:
+                if number in unread:
                     skipped.append(number)
                     continue
                 # 읽는 순서로 이어 좌표를 보존해요. 단어·줄 사이에 떨어진 이름도 같은 이름 가림 함수가 찾아요.
@@ -66,15 +68,15 @@ def remove(doc):
 def store(doc, data, names):
     try:
         remove(doc)
-        if config.settings.event_page_images:
-            skipped = []
-            images = masked_pages(data, names, skipped=skipped)
-            output = BytesIO()
-            with ZipFile(output, "w") as archive:
-                for n, image in zip((i for i in range(1, 7) if i not in skipped), images):
-                    archive.writestr(f"{n}.jpg", image)
-                archive.writestr("skipped.json", json.dumps(skipped))
-            media.save(output.getvalue(), {"extension": "zip"}, file_id=f"_document_pages/{doc}")
+        skipped, unread = [], []
+        images = masked_pages(data, names, skipped=skipped, unread=unread)
+        output = BytesIO()
+        with ZipFile(output, "w") as archive:
+            for n, image in zip((i for i in range(1, 7) if i not in skipped), images):
+                archive.writestr(f"{n}.jpg", image)
+            archive.writestr("skipped.json", json.dumps(skipped))
+            archive.writestr("unread.json", json.dumps(unread))
+        media.save(output.getvalue(), {"extension": "zip"}, file_id=f"_document_pages/{doc}")
     except Exception as error:
         log.warning("page_images_store_failed error_type=%s", type(error).__name__)
         remove(doc)
@@ -92,6 +94,6 @@ def load(doc):
 def missing(doc):
     try:
         with ZipFile(media.path(f"_document_pages/{doc}.zip")) as archive:
-            return json.loads(archive.read("skipped.json"))
+            return json.loads(archive.read("unread.json"))
     except Exception:
         return []
