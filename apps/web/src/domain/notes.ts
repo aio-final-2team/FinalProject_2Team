@@ -21,14 +21,24 @@ export type NoteItem = {
   key: ItemKey;
   label: string;
   value: string;
-  source: { type: SourceType; document_id?: string | null; document_title?: string | null; request_id?: string | null };
+  source: { type: SourceType; document_id?: string | null; document_title?: string | null; request_id?: string | null; request_ids?: string[] };
   /** 투약·귀가 줄의 출처 요청 현재 상태(읽기 전용, 계약 NoteLineOut.request_status) */
   request_status?: import("./status").Status | null;
+  request_statuses?: Record<string, import("./status").Status> | null;
 };
 
 /** 투약·귀가 줄의 결론 한 마디(보호자·교직원 화면 공통). 접수·확인 같은 중간 단계는 적지 않는다(12/29 성주). 상태가 없으면 null.
  *  완료 이름은 서버·투약하원 화면과 같은 '투약 완료'·'인계 완료'. rejected는 원이 돌려보낸 것과 보호자가 취소한 것을 가를 수 없어 둘 다 맞는 말로 쓴다 */
-export function careStatusText(it: { key: string; request_status?: string | null }): string | null {
+type CareState = { request_status?: string | null; request_statuses?: Record<string, string> | null };
+export function careStatusText(it: { key: string } & CareState): string | null {
+  if (it.request_statuses && Object.keys(it.request_statuses).length) {
+    const counts = new Map<string, number>();
+    for (const status of Object.values(it.request_statuses)) {
+      const label = careStatusText({ key: it.key, request_status: status });
+      if (label) counts.set(label, (counts.get(label) ?? 0) + 1);
+    }
+    return [...counts].map(([label, count]) => `${label} ${count}건`).join(" · ") || null;
+  }
   const s = it.request_status;
   if (!s || (it.key !== "medication" && it.key !== "pickup")) return null;
   if (s === "completed") return it.key === "pickup" ? "인계 완료" : "투약 완료";
@@ -163,10 +173,11 @@ export const receivedLabel = (it: { key: string; label: string }, child?: string
     : it.key === "medication" || it.key === "pickup" ? "보호자 요청" : itemLabel(it);
 
 export const isCareLine = (it: { key: string }) => it.key === "medication" || it.key === "pickup";
-export const careDone = (it: { request_status?: string | null }) => it.request_status === "completed";
+export const careDone = (it: CareState) => it.request_statuses && Object.keys(it.request_statuses).length
+  ? Object.values(it.request_statuses).every((s) => s === "completed") : it.request_status === "completed";
 /** 투약·하원 줄 글. 이름('보호자 요청')과 지금 결론이 옆에 있으면 서버가 붙이는 '투약 요청이 있었어요(아직 투약 완료 표시 전이에요)'는
  *  겹치거나 사실과 달라져 빼고 내용만 남긴다(캔버스 '감기 시럽 3ml', 12/29 성주). 상태를 못 받았으면 보낸 글 그대로 둔다 */
-export const careLineText = (it: { key: string; value: string; request_status?: string | null }) =>
+export const careLineText = (it: { key: string; value: string } & CareState) =>
   noMd(careStatusText(it) ? it.value.replace(/\s*\(아직 투약 완료 표시 전이에요\)/, "").replace(/ (?:투약|인계) 요청이 있었어요(?= — |$)/, "") : it.value);
 /** 투약·하원 줄은 첫 줄 자리에 한 묶음으로 모은다. 나머지 줄은 하나씩 */
 export function noteSections<T extends { key: string }>(items: T[]): T[][] {

@@ -14966,6 +14966,25 @@ components:
           title: Value
         source:
           $ref: '#/components/schemas/NoteSource'
+        request_statuses:
+          anyOf:
+          - additionalProperties:
+              type: string
+              enum:
+              - received
+              - classified
+              - needs_info
+              - assigned
+              - awaiting_review
+              - approved
+              - sent_or_booked
+              - completed
+              - on_hold
+              - escalated
+              - rejected
+            type: object
+          - type: 'null'
+          title: Request Statuses
         request_status:
           anyOf:
           - type: string
@@ -15377,6 +15396,12 @@ components:
             format: uuid
           - type: 'null'
           title: Photo Id
+        request_ids:
+          items:
+            type: string
+            format: uuid
+          type: array
+          title: Request Ids
       type: object
       required:
       - type

@@ -1,3 +1,4 @@
+import { busPollInterval } from "@/api/bus";
 /* 학부모 v2 화면이 같이 쓰는 데이터. 새 API 없이 지금 팀 API만 묶는다(12/22). */
 import { useQueries, useQuery, type QueryClient } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
@@ -59,7 +60,7 @@ export function useBus(childId?: string) {
     queryKey: ["parent-bus", childId],
     queryFn: () => childBus(childId!),
     enabled: SHOW_OPTIONAL_FEATURES && !!childId,
-    refetchInterval: 30_000,
+    refetchInterval: busPollInterval,
     retry: false,
   });
 }
