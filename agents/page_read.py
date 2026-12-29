@@ -13,6 +13,7 @@ from app.core.constants import MAX_DOCUMENT_IMAGE_PAGES
 from app.core import page_images
 
 BUDGET = 45
+PAGE_READ_CONCURRENCY = 12
 DIFF_PASS = 0.3  # 숫자 하나 바꾼 글 68/69를 이 값에서 잡았어요.
 WORDS = json.loads((PROMPTS / "page_read_questions.json").read_text())
 
@@ -124,7 +125,7 @@ def read(filename, data, names, *, enabled=True, model=None, reasoning_effort="l
     if images and enabled and monotonic()-started < BUDGET:
         numbers = [i for i in range(1, MAX_DOCUMENT_IMAGE_PAGES + 1) if i not in result["skipped"]][:len(images)]
         states = {n: dict(text=None, doubt=[], marks=["text_only"], raw=[]) for n in numbers}
-        pool = ThreadPoolExecutor(max_workers=6)
+        pool = ThreadPoolExecutor(max_workers=PAGE_READ_CONCURRENCY)
         jobs = [pool.submit(keep_trace(lambda n=n, image=image: _page(n, image, states, started+BUDGET, model, reasoning_effort))) for n, image in zip(numbers, images)]
         _, pending = wait(jobs, timeout=max(0, BUDGET-(monotonic()-started)))
         pool.shutdown(wait=False, cancel_futures=True)

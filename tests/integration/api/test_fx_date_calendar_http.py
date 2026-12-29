@@ -42,7 +42,7 @@ def test_replacement_moves_calendar_and_staff_reminders(client, teacher, parent,
         "classroom_ids": [str(seed.CLASS_STAR)], "effective_from": "2032-12-01", "effective_to": None,
         "status": "active", "ingest_status": "succeeded", "supersedes_id": first["id"], "chunk_count": 1,
         "conflicts": [], "error": None, "menu_review": None, "event_review": None, "reading_review": None,
-        "comparison": None, "checking": [], "open_conflicts": 0,
+        "comparison": None, "checking": [], "open_conflicts": 0, "withdraw": None,
     }
     old = client.get(f"{BASE}/documents/{first['id']}", headers=teacher)
     assert old.json()["document"]["status"] == "superseded"

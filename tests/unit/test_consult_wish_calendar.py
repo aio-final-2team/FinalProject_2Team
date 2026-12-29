@@ -22,6 +22,8 @@ def test_calendar_uses_korean_today_and_includes_the_last_allowed_day():
     assert data["calendar"][-1] == "2027-01-11 (월)"
     assert len(data["calendar"]) == CONSULTATION_WINDOW_DAYS + 1
     assert "010-1234-5678" not in data["text"]
+    # 오전·오후 없이 적은 '4시 이전'을 읽을 수 있게 원이 여는 시간도 함께 줘요.
+    assert data["school_work_hours"] == {"opens": "09:00", "closes": "18:00"}
     midnight = NOW.replace(hour=0, minute=1).astimezone(timezone.utc)
     assert slots.preference_input("[TEST] 내일", midnight)["today"] == "2026-12-28 (월)"
 

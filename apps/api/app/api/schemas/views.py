@@ -374,7 +374,7 @@ class NotificationView(BaseModel):
                   "on_hold", "sent_or_booked", "parent_confirmed", "completed", "rejected", "note_sent", "note_corrected",
                   "slot_hold_expired", "hold_resumed", "consultation_ending", "consultation_delayed", "care_requested", "care_confirmed",
                   "care_rejected", "cancelled", "parent_message", "reassigned", "consultation_booked", "memory_candidate",
-                  "class_meetup_fixed", "class_meetup_cancelled", "bus_arriving", "photo_face_candidate", "feed_comment",
+                  "class_meetup_fixed", "class_meetup_cancelled", "bus_arriving", "photo_face_candidate", "feed_comment", "org_post",
                   "join_requested", "consultation_cancelled", "class_photo_failed", "consultation_starting",
                   "class_photo_published", "join_approved", "care_handled", "care_undone"]
     title: str
@@ -479,6 +479,9 @@ class NoteListItem(NoteView):
 
 class NoteList(Page):
     items: list[NoteListItem]
+    previous_note_dates: dict[UUID, date] | None = Field(
+        default=None, exclude_if=lambda value: value is None,
+        description="기간 조회 때만 제공. 같은 열람 범위에서 기간 시작 전 마지막 알림장 날짜(아이별). 빈 객체면 더 없어요")
     missing_fields: dict[UUID, list[Literal["activity", "observation", "care", "photo"]]] = Field(
         default_factory=dict, exclude_if=lambda value: not value,
         description="A 마감의 아이별 빈 입력 코드(담임만). 안내이며 발송을 막지 않아요")
@@ -670,7 +673,15 @@ class ReadingReviewResponse(BaseModel):
     reading_review: ReadingReview | None
 
 
+class DocumentWithdraw(BaseModel):
+    allowed: bool
+    events: int = Field(description="내리면 일부 반·공개 범위에서 사라지는 행사 수. 같은 행사·날짜로 세며 쉬는 날은 제외")
+    closed_days: int = Field(description="내리면 일부 반·공개 범위에서 사라지는 쉬는 날짜 수")
+    menu_days: int = Field(description="내리면 일부 반·공개 범위에서 사라지는 식단 날짜 수")
+
+
 class DocumentView(BaseModel):
+    withdraw: DocumentWithdraw | None = Field(default=None, description="잠금 없이 읽은 내리기 예상 수. 보호자는 계산하지 않고 null, 실행 때 다시 계산")
     reading_review: ReadingReview | None = None
     menu_review: MenuReview | None = None
     event_review: DocumentEventReview | None = None  # AI가 이 자료에서 옮긴 일정이에요. 학부모와 이 기능 전 자료는 null

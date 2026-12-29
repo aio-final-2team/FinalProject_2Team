@@ -1,0 +1,1879 @@
+[
+  {
+    "label": "scan-6-workers-6-r1",
+    "pages": 6,
+    "concurrency": 6,
+    "elapsed": 8.602,
+    "image_seconds": 0.224,
+    "read_ai_seconds": 8.101,
+    "verify_seconds": 1.415,
+    "repair_seconds": 0,
+    "line_ai_seconds": 0,
+    "complete": true,
+    "rss_before": 692117504,
+    "rss_peak": 940269568,
+    "cgroup_peak": 806936576,
+    "host_available_min": 10359107584,
+    "kind": "scan",
+    "tokens": {
+      "prompt_tokens": 30222,
+      "completion_tokens": 1982
+    },
+    "openai_calls": 6,
+    "jev_calls": 6,
+    "model_errors": 0,
+    "http_429": 0,
+    "openai_estimated_ceiling_usd": 0.00476875,
+    "jev_cost_usd": null,
+    "unread": [],
+    "skipped": [],
+    "marks": 0,
+    "doubt": 0,
+    "character_comparison": [
+      {
+        "page": 1,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 2,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 3,
+        "expected_chars": 374,
+        "edits": 0
+      },
+      {
+        "page": 4,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 5,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 6,
+        "expected_chars": 374,
+        "edits": 0
+      }
+    ],
+    "character_comparison_note": "Punctuation/spacing and two generator-defined table serializations only"
+  },
+  {
+    "label": "scan-6-workers-12-r1",
+    "pages": 6,
+    "concurrency": 12,
+    "elapsed": 8.324,
+    "image_seconds": 0.223,
+    "read_ai_seconds": 7.824,
+    "verify_seconds": 1.205,
+    "repair_seconds": 0,
+    "line_ai_seconds": 0,
+    "complete": true,
+    "rss_before": 777728000,
+    "rss_peak": 859885568,
+    "cgroup_peak": 726736896,
+    "host_available_min": 10392055808,
+    "kind": "scan",
+    "tokens": {
+      "prompt_tokens": 30222,
+      "completion_tokens": 1982
+    },
+    "openai_calls": 6,
+    "jev_calls": 6,
+    "model_errors": 0,
+    "http_429": 0,
+    "openai_estimated_ceiling_usd": 0.00476875,
+    "jev_cost_usd": null,
+    "unread": [],
+    "skipped": [],
+    "marks": 0,
+    "doubt": 0,
+    "character_comparison": [
+      {
+        "page": 1,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 2,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 3,
+        "expected_chars": 374,
+        "edits": 0
+      },
+      {
+        "page": 4,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 5,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 6,
+        "expected_chars": 374,
+        "edits": 0
+      }
+    ],
+    "character_comparison_note": "Punctuation/spacing and two generator-defined table serializations only"
+  },
+  {
+    "label": "scan-8-workers-6-r1",
+    "pages": 8,
+    "concurrency": 6,
+    "elapsed": 13.174,
+    "image_seconds": 0.295,
+    "read_ai_seconds": 12.569,
+    "verify_seconds": 1.671,
+    "repair_seconds": 0,
+    "line_ai_seconds": 0,
+    "complete": true,
+    "rss_before": 762007552,
+    "rss_peak": 959102976,
+    "cgroup_peak": 825843712,
+    "host_available_min": 10284867584,
+    "kind": "scan",
+    "tokens": {
+      "prompt_tokens": 40296,
+      "completion_tokens": 2588
+    },
+    "openai_calls": 8,
+    "jev_calls": 8,
+    "model_errors": 0,
+    "http_429": 0,
+    "openai_estimated_ceiling_usd": 0.006331,
+    "jev_cost_usd": null,
+    "unread": [],
+    "skipped": [],
+    "marks": 0,
+    "doubt": 0,
+    "character_comparison": [
+      {
+        "page": 1,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 2,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 3,
+        "expected_chars": 374,
+        "edits": 0
+      },
+      {
+        "page": 4,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 5,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 6,
+        "expected_chars": 374,
+        "edits": 0
+      },
+      {
+        "page": 7,
+        "expected_chars": 340,
+        "edits": 0
+      },
+      {
+        "page": 8,
+        "expected_chars": 343,
+        "edits": 0
+      }
+    ],
+    "character_comparison_note": "Punctuation/spacing and two generator-defined table serializations only"
+  },
+  {
+    "label": "scan-8-workers-12-r1",
+    "pages": 8,
+    "concurrency": 12,
+    "elapsed": 7.945,
+    "image_seconds": 0.283,
+    "read_ai_seconds": 7.372,
+    "verify_seconds": 1.655,
+    "repair_seconds": 0,
+    "line_ai_seconds": 0,
+    "complete": true,
+    "rss_before": 796561408,
+    "rss_peak": 927973376,
+    "cgroup_peak": 794931200,
+    "host_available_min": 10250248192,
+    "kind": "scan",
+    "tokens": {
+      "prompt_tokens": 40296,
+      "completion_tokens": 2602
+    },
+    "openai_calls": 8,
+    "jev_calls": 8,
+    "model_errors": 0,
+    "http_429": 0,
+    "openai_estimated_ceiling_usd": 0.006338,
+    "jev_cost_usd": null,
+    "unread": [],
+    "skipped": [],
+    "marks": 0,
+    "doubt": 0,
+    "character_comparison": [
+      {
+        "page": 1,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 2,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 3,
+        "expected_chars": 374,
+        "edits": 0
+      },
+      {
+        "page": 4,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 5,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 6,
+        "expected_chars": 374,
+        "edits": 0
+      },
+      {
+        "page": 7,
+        "expected_chars": 340,
+        "edits": 0
+      },
+      {
+        "page": 8,
+        "expected_chars": 343,
+        "edits": 0
+      }
+    ],
+    "character_comparison_note": "Punctuation/spacing and two generator-defined table serializations only"
+  },
+  {
+    "label": "scan-12-workers-6-r1",
+    "pages": 12,
+    "concurrency": 6,
+    "elapsed": 15.375,
+    "image_seconds": 0.425,
+    "read_ai_seconds": 14.658,
+    "verify_seconds": 2.52,
+    "repair_seconds": 0,
+    "line_ai_seconds": 0,
+    "complete": true,
+    "rss_before": 799322112,
+    "rss_peak": 940232704,
+    "cgroup_peak": 807227392,
+    "host_available_min": 10298728448,
+    "kind": "scan",
+    "tokens": {
+      "prompt_tokens": 60444,
+      "completion_tokens": 3967
+    },
+    "openai_calls": 12,
+    "jev_calls": 12,
+    "model_errors": 0,
+    "http_429": 0,
+    "openai_estimated_ceiling_usd": 0.009539,
+    "jev_cost_usd": null,
+    "unread": [],
+    "skipped": [],
+    "marks": 0,
+    "doubt": 0,
+    "character_comparison": [
+      {
+        "page": 1,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 2,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 3,
+        "expected_chars": 374,
+        "edits": 0
+      },
+      {
+        "page": 4,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 5,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 6,
+        "expected_chars": 374,
+        "edits": 0
+      },
+      {
+        "page": 7,
+        "expected_chars": 340,
+        "edits": 0
+      },
+      {
+        "page": 8,
+        "expected_chars": 343,
+        "edits": 0
+      },
+      {
+        "page": 9,
+        "expected_chars": 378,
+        "edits": 0
+      },
+      {
+        "page": 10,
+        "expected_chars": 343,
+        "edits": 0
+      },
+      {
+        "page": 11,
+        "expected_chars": 343,
+        "edits": 0
+      },
+      {
+        "page": 12,
+        "expected_chars": 378,
+        "edits": 0
+      }
+    ],
+    "character_comparison_note": "Punctuation/spacing and two generator-defined table serializations only"
+  },
+  {
+    "label": "scan-12-workers-12-r1",
+    "pages": 12,
+    "concurrency": 12,
+    "elapsed": 8.118,
+    "image_seconds": 0.416,
+    "read_ai_seconds": 7.417,
+    "verify_seconds": 1.817,
+    "repair_seconds": 0,
+    "line_ai_seconds": 0,
+    "complete": true,
+    "rss_before": 787783680,
+    "rss_peak": 1064247296,
+    "cgroup_peak": 932130816,
+    "host_available_min": 10087297024,
+    "kind": "scan",
+    "tokens": {
+      "prompt_tokens": 60444,
+      "completion_tokens": 3966
+    },
+    "openai_calls": 12,
+    "jev_calls": 12,
+    "model_errors": 0,
+    "http_429": 0,
+    "openai_estimated_ceiling_usd": 0.0095385,
+    "jev_cost_usd": null,
+    "unread": [],
+    "skipped": [],
+    "marks": 0,
+    "doubt": 0,
+    "character_comparison": [
+      {
+        "page": 1,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 2,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 3,
+        "expected_chars": 374,
+        "edits": 0
+      },
+      {
+        "page": 4,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 5,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 6,
+        "expected_chars": 374,
+        "edits": 0
+      },
+      {
+        "page": 7,
+        "expected_chars": 340,
+        "edits": 0
+      },
+      {
+        "page": 8,
+        "expected_chars": 343,
+        "edits": 0
+      },
+      {
+        "page": 9,
+        "expected_chars": 378,
+        "edits": 0
+      },
+      {
+        "page": 10,
+        "expected_chars": 343,
+        "edits": 0
+      },
+      {
+        "page": 11,
+        "expected_chars": 343,
+        "edits": 0
+      },
+      {
+        "page": 12,
+        "expected_chars": 378,
+        "edits": 0
+      }
+    ],
+    "character_comparison_note": "Punctuation/spacing and two generator-defined table serializations only"
+  },
+  {
+    "label": "scan-6-workers-12-r2",
+    "pages": 6,
+    "concurrency": 12,
+    "elapsed": 7.506,
+    "image_seconds": 0.212,
+    "read_ai_seconds": 6.997,
+    "verify_seconds": 1.172,
+    "repair_seconds": 0,
+    "line_ai_seconds": 0,
+    "complete": true,
+    "rss_before": 807538688,
+    "rss_peak": 904663040,
+    "cgroup_peak": 772026368,
+    "host_available_min": 10181861376,
+    "kind": "scan",
+    "tokens": {
+      "prompt_tokens": 30222,
+      "completion_tokens": 1968
+    },
+    "openai_calls": 6,
+    "jev_calls": 6,
+    "model_errors": 0,
+    "http_429": 0,
+    "openai_estimated_ceiling_usd": 0.00476175,
+    "jev_cost_usd": null,
+    "unread": [],
+    "skipped": [],
+    "marks": 0,
+    "doubt": 0,
+    "character_comparison": [
+      {
+        "page": 1,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 2,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 3,
+        "expected_chars": 374,
+        "edits": 0
+      },
+      {
+        "page": 4,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 5,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 6,
+        "expected_chars": 374,
+        "edits": 0
+      }
+    ],
+    "character_comparison_note": "Punctuation/spacing and two generator-defined table serializations only"
+  },
+  {
+    "label": "scan-6-workers-6-r2",
+    "pages": 6,
+    "concurrency": 6,
+    "elapsed": 7.637,
+    "image_seconds": 0.215,
+    "read_ai_seconds": 7.128,
+    "verify_seconds": 1.202,
+    "repair_seconds": 0,
+    "line_ai_seconds": 0,
+    "complete": true,
+    "rss_before": 807825408,
+    "rss_peak": 865484800,
+    "cgroup_peak": 732704768,
+    "host_available_min": 10316058624,
+    "kind": "scan",
+    "tokens": {
+      "prompt_tokens": 30222,
+      "completion_tokens": 1982
+    },
+    "openai_calls": 6,
+    "jev_calls": 6,
+    "model_errors": 0,
+    "http_429": 0,
+    "openai_estimated_ceiling_usd": 0.00476875,
+    "jev_cost_usd": null,
+    "unread": [],
+    "skipped": [],
+    "marks": 0,
+    "doubt": 0,
+    "character_comparison": [
+      {
+        "page": 1,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 2,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 3,
+        "expected_chars": 374,
+        "edits": 0
+      },
+      {
+        "page": 4,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 5,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 6,
+        "expected_chars": 374,
+        "edits": 0
+      }
+    ],
+    "character_comparison_note": "Punctuation/spacing and two generator-defined table serializations only"
+  },
+  {
+    "label": "scan-8-workers-12-r2",
+    "pages": 8,
+    "concurrency": 12,
+    "elapsed": 8.296,
+    "image_seconds": 0.288,
+    "read_ai_seconds": 7.725,
+    "verify_seconds": 1.756,
+    "repair_seconds": 0,
+    "line_ai_seconds": 0,
+    "complete": true,
+    "rss_before": 807841792,
+    "rss_peak": 883433472,
+    "cgroup_peak": 750964736,
+    "host_available_min": 10304901120,
+    "kind": "scan",
+    "tokens": {
+      "prompt_tokens": 40296,
+      "completion_tokens": 2602
+    },
+    "openai_calls": 8,
+    "jev_calls": 8,
+    "model_errors": 0,
+    "http_429": 0,
+    "openai_estimated_ceiling_usd": 0.006338,
+    "jev_cost_usd": null,
+    "unread": [],
+    "skipped": [],
+    "marks": 0,
+    "doubt": 0,
+    "character_comparison": [
+      {
+        "page": 1,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 2,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 3,
+        "expected_chars": 374,
+        "edits": 0
+      },
+      {
+        "page": 4,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 5,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 6,
+        "expected_chars": 374,
+        "edits": 0
+      },
+      {
+        "page": 7,
+        "expected_chars": 340,
+        "edits": 0
+      },
+      {
+        "page": 8,
+        "expected_chars": 343,
+        "edits": 0
+      }
+    ],
+    "character_comparison_note": "Punctuation/spacing and two generator-defined table serializations only"
+  },
+  {
+    "label": "scan-8-workers-6-r2",
+    "pages": 8,
+    "concurrency": 6,
+    "elapsed": 14.765,
+    "image_seconds": 0.289,
+    "read_ai_seconds": 14.072,
+    "verify_seconds": 2.019,
+    "repair_seconds": 0,
+    "line_ai_seconds": 0,
+    "complete": true,
+    "rss_before": 776728576,
+    "rss_peak": 870277120,
+    "cgroup_peak": 737480704,
+    "host_available_min": 10352959488,
+    "kind": "scan",
+    "tokens": {
+      "prompt_tokens": 40296,
+      "completion_tokens": 2603
+    },
+    "openai_calls": 8,
+    "jev_calls": 8,
+    "model_errors": 0,
+    "http_429": 0,
+    "openai_estimated_ceiling_usd": 0.0063385,
+    "jev_cost_usd": null,
+    "unread": [],
+    "skipped": [],
+    "marks": 0,
+    "doubt": 0,
+    "character_comparison": [
+      {
+        "page": 1,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 2,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 3,
+        "expected_chars": 374,
+        "edits": 0
+      },
+      {
+        "page": 4,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 5,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 6,
+        "expected_chars": 374,
+        "edits": 0
+      },
+      {
+        "page": 7,
+        "expected_chars": 340,
+        "edits": 0
+      },
+      {
+        "page": 8,
+        "expected_chars": 343,
+        "edits": 0
+      }
+    ],
+    "character_comparison_note": "Punctuation/spacing and two generator-defined table serializations only"
+  },
+  {
+    "label": "scan-12-workers-12-r2",
+    "pages": 12,
+    "concurrency": 12,
+    "elapsed": 11.806,
+    "image_seconds": 0.428,
+    "read_ai_seconds": 11.04,
+    "verify_seconds": 1.977,
+    "repair_seconds": 0,
+    "line_ai_seconds": 0,
+    "complete": true,
+    "rss_before": 777711616,
+    "rss_peak": 878735360,
+    "cgroup_peak": 746696704,
+    "host_available_min": 10153132032,
+    "kind": "scan",
+    "tokens": {
+      "prompt_tokens": 60444,
+      "completion_tokens": 3937
+    },
+    "openai_calls": 12,
+    "jev_calls": 12,
+    "model_errors": 0,
+    "http_429": 0,
+    "openai_estimated_ceiling_usd": 0.009524,
+    "jev_cost_usd": null,
+    "unread": [],
+    "skipped": [],
+    "marks": 0,
+    "doubt": 0,
+    "character_comparison": [
+      {
+        "page": 1,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 2,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 3,
+        "expected_chars": 374,
+        "edits": 0
+      },
+      {
+        "page": 4,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 5,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 6,
+        "expected_chars": 374,
+        "edits": 0
+      },
+      {
+        "page": 7,
+        "expected_chars": 340,
+        "edits": 0
+      },
+      {
+        "page": 8,
+        "expected_chars": 343,
+        "edits": 0
+      },
+      {
+        "page": 9,
+        "expected_chars": 378,
+        "edits": 0
+      },
+      {
+        "page": 10,
+        "expected_chars": 343,
+        "edits": 0
+      },
+      {
+        "page": 11,
+        "expected_chars": 343,
+        "edits": 0
+      },
+      {
+        "page": 12,
+        "expected_chars": 378,
+        "edits": 0
+      }
+    ],
+    "character_comparison_note": "Punctuation/spacing and two generator-defined table serializations only"
+  },
+  {
+    "label": "scan-12-workers-6-r2",
+    "pages": 12,
+    "concurrency": 6,
+    "elapsed": 15.059,
+    "image_seconds": 0.439,
+    "read_ai_seconds": 14.322,
+    "verify_seconds": 2.706,
+    "repair_seconds": 0,
+    "line_ai_seconds": 0,
+    "complete": true,
+    "rss_before": 775933952,
+    "rss_peak": 885714944,
+    "cgroup_peak": 753131520,
+    "host_available_min": 10196320256,
+    "kind": "scan",
+    "tokens": {
+      "prompt_tokens": 60444,
+      "completion_tokens": 3934
+    },
+    "openai_calls": 12,
+    "jev_calls": 12,
+    "model_errors": 0,
+    "http_429": 0,
+    "openai_estimated_ceiling_usd": 0.0095225,
+    "jev_cost_usd": null,
+    "unread": [],
+    "skipped": [],
+    "marks": 0,
+    "doubt": 0,
+    "character_comparison": [
+      {
+        "page": 1,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 2,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 3,
+        "expected_chars": 374,
+        "edits": 0
+      },
+      {
+        "page": 4,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 5,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 6,
+        "expected_chars": 374,
+        "edits": 0
+      },
+      {
+        "page": 7,
+        "expected_chars": 340,
+        "edits": 0
+      },
+      {
+        "page": 8,
+        "expected_chars": 343,
+        "edits": 0
+      },
+      {
+        "page": 9,
+        "expected_chars": 378,
+        "edits": 0
+      },
+      {
+        "page": 10,
+        "expected_chars": 343,
+        "edits": 0
+      },
+      {
+        "page": 11,
+        "expected_chars": 343,
+        "edits": 0
+      },
+      {
+        "page": 12,
+        "expected_chars": 378,
+        "edits": 0
+      }
+    ],
+    "character_comparison_note": "Punctuation/spacing and two generator-defined table serializations only"
+  },
+  {
+    "label": "scan-6-workers-6-r3",
+    "pages": 6,
+    "concurrency": 6,
+    "elapsed": 8.286,
+    "image_seconds": 0.286,
+    "read_ai_seconds": 7.719,
+    "verify_seconds": 1.472,
+    "repair_seconds": 0,
+    "line_ai_seconds": 0,
+    "complete": true,
+    "rss_before": 780128256,
+    "rss_peak": 829378560,
+    "cgroup_peak": 697335808,
+    "host_available_min": 10292740096,
+    "kind": "scan",
+    "tokens": {
+      "prompt_tokens": 30222,
+      "completion_tokens": 1983
+    },
+    "openai_calls": 6,
+    "jev_calls": 6,
+    "model_errors": 0,
+    "http_429": 0,
+    "openai_estimated_ceiling_usd": 0.00476925,
+    "jev_cost_usd": null,
+    "unread": [],
+    "skipped": [],
+    "marks": 0,
+    "doubt": 0,
+    "character_comparison": [
+      {
+        "page": 1,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 2,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 3,
+        "expected_chars": 374,
+        "edits": 0
+      },
+      {
+        "page": 4,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 5,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 6,
+        "expected_chars": 374,
+        "edits": 0
+      }
+    ],
+    "character_comparison_note": "Punctuation/spacing and two generator-defined table serializations only"
+  },
+  {
+    "label": "scan-6-workers-12-r3",
+    "pages": 6,
+    "concurrency": 12,
+    "elapsed": 7.289,
+    "image_seconds": 0.216,
+    "read_ai_seconds": 6.784,
+    "verify_seconds": 1.11,
+    "repair_seconds": 0,
+    "line_ai_seconds": 0,
+    "complete": true,
+    "rss_before": 776519680,
+    "rss_peak": 831537152,
+    "cgroup_peak": 699256832,
+    "host_available_min": 10297298944,
+    "kind": "scan",
+    "tokens": {
+      "prompt_tokens": 30222,
+      "completion_tokens": 1968
+    },
+    "openai_calls": 6,
+    "jev_calls": 6,
+    "model_errors": 0,
+    "http_429": 0,
+    "openai_estimated_ceiling_usd": 0.00476175,
+    "jev_cost_usd": null,
+    "unread": [],
+    "skipped": [],
+    "marks": 0,
+    "doubt": 0,
+    "character_comparison": [
+      {
+        "page": 1,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 2,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 3,
+        "expected_chars": 374,
+        "edits": 0
+      },
+      {
+        "page": 4,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 5,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 6,
+        "expected_chars": 374,
+        "edits": 0
+      }
+    ],
+    "character_comparison_note": "Punctuation/spacing and two generator-defined table serializations only"
+  },
+  {
+    "label": "scan-8-workers-6-r3",
+    "pages": 8,
+    "concurrency": 6,
+    "elapsed": 12.644,
+    "image_seconds": 0.278,
+    "read_ai_seconds": 12.076,
+    "verify_seconds": 1.455,
+    "repair_seconds": 0,
+    "line_ai_seconds": 0,
+    "complete": true,
+    "rss_before": 776536064,
+    "rss_peak": 832970752,
+    "cgroup_peak": 700854272,
+    "host_available_min": 10326822912,
+    "kind": "scan",
+    "tokens": {
+      "prompt_tokens": 40296,
+      "completion_tokens": 2603
+    },
+    "openai_calls": 8,
+    "jev_calls": 8,
+    "model_errors": 0,
+    "http_429": 0,
+    "openai_estimated_ceiling_usd": 0.0063385,
+    "jev_cost_usd": null,
+    "unread": [],
+    "skipped": [],
+    "marks": 0,
+    "doubt": 0,
+    "character_comparison": [
+      {
+        "page": 1,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 2,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 3,
+        "expected_chars": 374,
+        "edits": 0
+      },
+      {
+        "page": 4,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 5,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 6,
+        "expected_chars": 374,
+        "edits": 0
+      },
+      {
+        "page": 7,
+        "expected_chars": 340,
+        "edits": 0
+      },
+      {
+        "page": 8,
+        "expected_chars": 343,
+        "edits": 0
+      }
+    ],
+    "character_comparison_note": "Punctuation/spacing and two generator-defined table serializations only"
+  },
+  {
+    "label": "scan-8-workers-12-r3",
+    "pages": 8,
+    "concurrency": 12,
+    "elapsed": 8.603,
+    "image_seconds": 0.319,
+    "read_ai_seconds": 7.992,
+    "verify_seconds": 1.711,
+    "repair_seconds": 0,
+    "line_ai_seconds": 0,
+    "complete": true,
+    "rss_before": 778694656,
+    "rss_peak": 869138432,
+    "cgroup_peak": 737345536,
+    "host_available_min": 10832048128,
+    "kind": "scan",
+    "tokens": {
+      "prompt_tokens": 40296,
+      "completion_tokens": 2587
+    },
+    "openai_calls": 8,
+    "jev_calls": 8,
+    "model_errors": 0,
+    "http_429": 0,
+    "openai_estimated_ceiling_usd": 0.0063305,
+    "jev_cost_usd": null,
+    "unread": [],
+    "skipped": [],
+    "marks": 0,
+    "doubt": 0,
+    "character_comparison": [
+      {
+        "page": 1,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 2,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 3,
+        "expected_chars": 374,
+        "edits": 0
+      },
+      {
+        "page": 4,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 5,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 6,
+        "expected_chars": 374,
+        "edits": 0
+      },
+      {
+        "page": 7,
+        "expected_chars": 340,
+        "edits": 0
+      },
+      {
+        "page": 8,
+        "expected_chars": 343,
+        "edits": 0
+      }
+    ],
+    "character_comparison_note": "Punctuation/spacing and two generator-defined table serializations only"
+  },
+  {
+    "label": "scan-12-workers-6-r3",
+    "pages": 12,
+    "concurrency": 6,
+    "elapsed": 15.612,
+    "image_seconds": 0.567,
+    "read_ai_seconds": 14.754,
+    "verify_seconds": 2.981,
+    "repair_seconds": 0,
+    "line_ai_seconds": 0,
+    "complete": true,
+    "rss_before": 776994816,
+    "rss_peak": 985952256,
+    "cgroup_peak": 853889024,
+    "host_available_min": 10290638848,
+    "kind": "scan",
+    "tokens": {
+      "prompt_tokens": 60444,
+      "completion_tokens": 3969
+    },
+    "openai_calls": 12,
+    "jev_calls": 12,
+    "model_errors": 0,
+    "http_429": 0,
+    "openai_estimated_ceiling_usd": 0.00954,
+    "jev_cost_usd": null,
+    "unread": [],
+    "skipped": [],
+    "marks": 0,
+    "doubt": 0,
+    "character_comparison": [
+      {
+        "page": 1,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 2,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 3,
+        "expected_chars": 374,
+        "edits": 0
+      },
+      {
+        "page": 4,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 5,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 6,
+        "expected_chars": 374,
+        "edits": 0
+      },
+      {
+        "page": 7,
+        "expected_chars": 340,
+        "edits": 0
+      },
+      {
+        "page": 8,
+        "expected_chars": 343,
+        "edits": 0
+      },
+      {
+        "page": 9,
+        "expected_chars": 378,
+        "edits": 0
+      },
+      {
+        "page": 10,
+        "expected_chars": 343,
+        "edits": 0
+      },
+      {
+        "page": 11,
+        "expected_chars": 343,
+        "edits": 0
+      },
+      {
+        "page": 12,
+        "expected_chars": 378,
+        "edits": 0
+      }
+    ],
+    "character_comparison_note": "Punctuation/spacing and two generator-defined table serializations only"
+  },
+  {
+    "label": "scan-12-workers-12-r3",
+    "pages": 12,
+    "concurrency": 12,
+    "elapsed": 9.67,
+    "image_seconds": 0.425,
+    "read_ai_seconds": 8.957,
+    "verify_seconds": 1.967,
+    "repair_seconds": 0,
+    "line_ai_seconds": 0,
+    "complete": true,
+    "rss_before": 796958720,
+    "rss_peak": 860409856,
+    "cgroup_peak": 728612864,
+    "host_available_min": 10383106048,
+    "kind": "scan",
+    "tokens": {
+      "prompt_tokens": 60444,
+      "completion_tokens": 3964
+    },
+    "openai_calls": 12,
+    "jev_calls": 12,
+    "model_errors": 0,
+    "http_429": 0,
+    "openai_estimated_ceiling_usd": 0.0095375,
+    "jev_cost_usd": null,
+    "unread": [],
+    "skipped": [],
+    "marks": 0,
+    "doubt": 0,
+    "character_comparison": [
+      {
+        "page": 1,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 2,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 3,
+        "expected_chars": 374,
+        "edits": 0
+      },
+      {
+        "page": 4,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 5,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 6,
+        "expected_chars": 374,
+        "edits": 0
+      },
+      {
+        "page": 7,
+        "expected_chars": 340,
+        "edits": 0
+      },
+      {
+        "page": 8,
+        "expected_chars": 343,
+        "edits": 0
+      },
+      {
+        "page": 9,
+        "expected_chars": 378,
+        "edits": 0
+      },
+      {
+        "page": 10,
+        "expected_chars": 343,
+        "edits": 0
+      },
+      {
+        "page": 11,
+        "expected_chars": 343,
+        "edits": 0
+      },
+      {
+        "page": 12,
+        "expected_chars": 378,
+        "edits": 0
+      }
+    ],
+    "character_comparison_note": "Punctuation/spacing and two generator-defined table serializations only"
+  },
+  {
+    "label": "pair-12-1",
+    "pages": 12,
+    "concurrency": 12,
+    "elapsed": 9.419,
+    "image_seconds": 0.968,
+    "read_ai_seconds": 8.0,
+    "verify_seconds": 1.99,
+    "repair_seconds": 0,
+    "line_ai_seconds": 0,
+    "complete": true,
+    "rss_before": 778731520,
+    "rss_peak": 1371541504,
+    "cgroup_peak": 1241595904,
+    "host_available_min": 10205597696,
+    "kind": "scan",
+    "tokens": {
+      "prompt_tokens": 60444,
+      "completion_tokens": 3951
+    },
+    "openai_calls": 12,
+    "jev_calls": 12,
+    "model_errors": 0,
+    "http_429": 0,
+    "openai_estimated_ceiling_usd": 0.009531,
+    "jev_cost_usd": null,
+    "unread": [],
+    "skipped": [],
+    "marks": 0,
+    "doubt": 0,
+    "character_comparison": [
+      {
+        "page": 1,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 2,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 3,
+        "expected_chars": 374,
+        "edits": 0
+      },
+      {
+        "page": 4,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 5,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 6,
+        "expected_chars": 374,
+        "edits": 0
+      },
+      {
+        "page": 7,
+        "expected_chars": 340,
+        "edits": 0
+      },
+      {
+        "page": 8,
+        "expected_chars": 343,
+        "edits": 0
+      },
+      {
+        "page": 9,
+        "expected_chars": 378,
+        "edits": 0
+      },
+      {
+        "page": 10,
+        "expected_chars": 343,
+        "edits": 0
+      },
+      {
+        "page": 11,
+        "expected_chars": 343,
+        "edits": 0
+      },
+      {
+        "page": 12,
+        "expected_chars": 378,
+        "edits": 0
+      }
+    ],
+    "character_comparison_note": "Punctuation/spacing and two generator-defined table serializations only"
+  },
+  {
+    "label": "pair-12-2",
+    "pages": 12,
+    "concurrency": 12,
+    "elapsed": 10.835,
+    "image_seconds": 0.836,
+    "read_ai_seconds": 9.429,
+    "verify_seconds": 3.615,
+    "repair_seconds": 0,
+    "line_ai_seconds": 0,
+    "complete": true,
+    "rss_before": 778731520,
+    "rss_peak": 1371541504,
+    "cgroup_peak": 1241595904,
+    "host_available_min": 10205597696,
+    "kind": "scan",
+    "tokens": {
+      "prompt_tokens": 60444,
+      "completion_tokens": 3965
+    },
+    "openai_calls": 12,
+    "jev_calls": 12,
+    "model_errors": 0,
+    "http_429": 0,
+    "openai_estimated_ceiling_usd": 0.009538,
+    "jev_cost_usd": null,
+    "unread": [],
+    "skipped": [],
+    "marks": 0,
+    "doubt": 0,
+    "character_comparison": [
+      {
+        "page": 1,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 2,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 3,
+        "expected_chars": 374,
+        "edits": 0
+      },
+      {
+        "page": 4,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 5,
+        "expected_chars": 339,
+        "edits": 0
+      },
+      {
+        "page": 6,
+        "expected_chars": 374,
+        "edits": 0
+      },
+      {
+        "page": 7,
+        "expected_chars": 340,
+        "edits": 0
+      },
+      {
+        "page": 8,
+        "expected_chars": 343,
+        "edits": 0
+      },
+      {
+        "page": 9,
+        "expected_chars": 378,
+        "edits": 0
+      },
+      {
+        "page": 10,
+        "expected_chars": 343,
+        "edits": 0
+      },
+      {
+        "page": 11,
+        "expected_chars": 343,
+        "edits": 0
+      },
+      {
+        "page": 12,
+        "expected_chars": 378,
+        "edits": 0
+      }
+    ],
+    "character_comparison_note": "Punctuation/spacing and two generator-defined table serializations only"
+  },
+  {
+    "label": "text-6-workers-12-r1",
+    "pages": 6,
+    "concurrency": 12,
+    "elapsed": 10.777,
+    "image_seconds": 4.579,
+    "read_ai_seconds": 3.441,
+    "verify_seconds": 0.998,
+    "repair_seconds": 3.491,
+    "line_ai_seconds": 3.272,
+    "complete": true,
+    "rss_before": 128176128,
+    "rss_peak": 717205504,
+    "cgroup_peak": 579002368,
+    "host_available_min": 10476138496,
+    "kind": "text",
+    "tokens": {
+      "prompt_tokens": 13818,
+      "completion_tokens": 296
+    },
+    "openai_calls": 9,
+    "jev_calls": 11,
+    "model_errors": 0,
+    "http_429": 0,
+    "openai_estimated_ceiling_usd": 0.00187525,
+    "jev_cost_usd": null,
+    "unread": [],
+    "skipped": [],
+    "marks": 1,
+    "doubt": 1,
+    "character_comparison": null,
+    "character_comparison_note": "Not scored: extracted text contains fake names/phone numbers hidden in sent images"
+  },
+  {
+    "label": "text-6-workers-12-r2",
+    "pages": 6,
+    "concurrency": 12,
+    "elapsed": 8.732,
+    "image_seconds": 3.239,
+    "read_ai_seconds": 2.76,
+    "verify_seconds": 2.072,
+    "repair_seconds": 3.261,
+    "line_ai_seconds": 2.869,
+    "complete": true,
+    "rss_before": 690913280,
+    "rss_peak": 757366784,
+    "cgroup_peak": 619225088,
+    "host_available_min": 10461302784,
+    "kind": "text",
+    "tokens": {
+      "prompt_tokens": 16716,
+      "completion_tokens": 385
+    },
+    "openai_calls": 12,
+    "jev_calls": 15,
+    "model_errors": 0,
+    "http_429": 0,
+    "openai_estimated_ceiling_usd": 0.002282,
+    "jev_cost_usd": null,
+    "unread": [],
+    "skipped": [],
+    "marks": 1,
+    "doubt": 1,
+    "character_comparison": null,
+    "character_comparison_note": "Not scored: extracted text contains fake names/phone numbers hidden in sent images"
+  },
+  {
+    "label": "text-6-workers-12-r3",
+    "pages": 6,
+    "concurrency": 12,
+    "elapsed": 9.384,
+    "image_seconds": 3.249,
+    "read_ai_seconds": 2.567,
+    "verify_seconds": 1.12,
+    "repair_seconds": 3.878,
+    "line_ai_seconds": 3.454,
+    "complete": true,
+    "rss_before": 739180544,
+    "rss_peak": 785043456,
+    "cgroup_peak": 647352320,
+    "host_available_min": 10480898048,
+    "kind": "text",
+    "tokens": {
+      "prompt_tokens": 13412,
+      "completion_tokens": 290
+    },
+    "openai_calls": 8,
+    "jev_calls": 9,
+    "model_errors": 0,
+    "http_429": 0,
+    "openai_estimated_ceiling_usd": 0.0018215,
+    "jev_cost_usd": null,
+    "unread": [],
+    "skipped": [],
+    "marks": 2,
+    "doubt": 2,
+    "character_comparison": null,
+    "character_comparison_note": "Not scored: extracted text contains fake names/phone numbers hidden in sent images"
+  },
+  {
+    "label": "text-8-workers-12-r1",
+    "pages": 8,
+    "concurrency": 12,
+    "elapsed": 9.641,
+    "image_seconds": 3.194,
+    "read_ai_seconds": 2.867,
+    "verify_seconds": 2.183,
+    "repair_seconds": 4.032,
+    "line_ai_seconds": 3.816,
+    "complete": true,
+    "rss_before": 730009600,
+    "rss_peak": 832806912,
+    "cgroup_peak": 695021568,
+    "host_available_min": 10440273920,
+    "kind": "text",
+    "tokens": {
+      "prompt_tokens": 23284,
+      "completion_tokens": 593
+    },
+    "openai_calls": 18,
+    "jev_calls": 21,
+    "model_errors": 0,
+    "http_429": 0,
+    "openai_estimated_ceiling_usd": 0.003207,
+    "jev_cost_usd": null,
+    "unread": [],
+    "skipped": [],
+    "marks": 3,
+    "doubt": 3,
+    "character_comparison": null,
+    "character_comparison_note": "Not scored: extracted text contains fake names/phone numbers hidden in sent images"
+  },
+  {
+    "label": "text-8-workers-12-r2",
+    "pages": 8,
+    "concurrency": 12,
+    "elapsed": 8.674,
+    "image_seconds": 3.207,
+    "read_ai_seconds": 2.804,
+    "verify_seconds": 2.397,
+    "repair_seconds": 3.379,
+    "line_ai_seconds": 2.976,
+    "complete": true,
+    "rss_before": 822202368,
+    "rss_peak": 865939456,
+    "cgroup_peak": 727867392,
+    "host_available_min": 10395119616,
+    "kind": "text",
+    "tokens": {
+      "prompt_tokens": 24626,
+      "completion_tokens": 624
+    },
+    "openai_calls": 19,
+    "jev_calls": 20,
+    "model_errors": 0,
+    "http_429": 0,
+    "openai_estimated_ceiling_usd": 0.00339025,
+    "jev_cost_usd": null,
+    "unread": [],
+    "skipped": [],
+    "marks": 3,
+    "doubt": 4,
+    "character_comparison": null,
+    "character_comparison_note": "Not scored: extracted text contains fake names/phone numbers hidden in sent images"
+  },
+  {
+    "label": "text-8-workers-12-r3",
+    "pages": 8,
+    "concurrency": 12,
+    "elapsed": 10.556,
+    "image_seconds": 3.267,
+    "read_ai_seconds": 2.87,
+    "verify_seconds": 2.44,
+    "repair_seconds": 4.947,
+    "line_ai_seconds": 4.555,
+    "complete": true,
+    "rss_before": 842608640,
+    "rss_peak": 873082880,
+    "cgroup_peak": 735399936,
+    "host_available_min": 10391392256,
+    "kind": "text",
+    "tokens": {
+      "prompt_tokens": 23716,
+      "completion_tokens": 568
+    },
+    "openai_calls": 18,
+    "jev_calls": 20,
+    "model_errors": 0,
+    "http_429": 0,
+    "openai_estimated_ceiling_usd": 0.0032485,
+    "jev_cost_usd": null,
+    "unread": [],
+    "skipped": [],
+    "marks": 3,
+    "doubt": 3,
+    "character_comparison": null,
+    "character_comparison_note": "Not scored: extracted text contains fake names/phone numbers hidden in sent images"
+  },
+  {
+    "label": "text-12-workers-12-r1",
+    "pages": 12,
+    "concurrency": 12,
+    "elapsed": 12.177,
+    "image_seconds": 5.985,
+    "read_ai_seconds": 3.122,
+    "verify_seconds": 2.022,
+    "repair_seconds": 3.928,
+    "line_ai_seconds": 3.701,
+    "complete": true,
+    "rss_before": 870002688,
+    "rss_peak": 910884864,
+    "cgroup_peak": 775876608,
+    "host_available_min": 10331082752,
+    "kind": "text",
+    "tokens": {
+      "prompt_tokens": 32116,
+      "completion_tokens": 718
+    },
+    "openai_calls": 22,
+    "jev_calls": 24,
+    "model_errors": 0,
+    "http_429": 0,
+    "openai_estimated_ceiling_usd": 0.0043735,
+    "jev_cost_usd": null,
+    "unread": [],
+    "skipped": [],
+    "marks": 6,
+    "doubt": 6,
+    "character_comparison": null,
+    "character_comparison_note": "Not scored: extracted text contains fake names/phone numbers hidden in sent images"
+  },
+  {
+    "label": "text-12-workers-12-r2",
+    "pages": 12,
+    "concurrency": 12,
+    "elapsed": 10.44,
+    "image_seconds": 4.803,
+    "read_ai_seconds": 2.805,
+    "verify_seconds": 2.101,
+    "repair_seconds": 3.292,
+    "line_ai_seconds": 2.879,
+    "complete": true,
+    "rss_before": 811528192,
+    "rss_peak": 886697984,
+    "cgroup_peak": 749682688,
+    "host_available_min": 10341543936,
+    "kind": "text",
+    "tokens": {
+      "prompt_tokens": 29876,
+      "completion_tokens": 676
+    },
+    "openai_calls": 20,
+    "jev_calls": 24,
+    "model_errors": 0,
+    "http_429": 0,
+    "openai_estimated_ceiling_usd": 0.0040725,
+    "jev_cost_usd": null,
+    "unread": [],
+    "skipped": [],
+    "marks": 2,
+    "doubt": 2,
+    "character_comparison": null,
+    "character_comparison_note": "Not scored: extracted text contains fake names/phone numbers hidden in sent images"
+  },
+  {
+    "label": "text-12-workers-12-r3",
+    "pages": 12,
+    "concurrency": 12,
+    "elapsed": 10.629,
+    "image_seconds": 4.824,
+    "read_ai_seconds": 2.984,
+    "verify_seconds": 2.271,
+    "repair_seconds": 3.359,
+    "line_ai_seconds": 3.135,
+    "complete": true,
+    "rss_before": 792408064,
+    "rss_peak": 908177408,
+    "cgroup_peak": 771252224,
+    "host_available_min": 10347048960,
+    "kind": "text",
+    "tokens": {
+      "prompt_tokens": 32270,
+      "completion_tokens": 754
+    },
+    "openai_calls": 23,
+    "jev_calls": 25,
+    "model_errors": 0,
+    "http_429": 0,
+    "openai_estimated_ceiling_usd": 0.00441075,
+    "jev_cost_usd": null,
+    "unread": [],
+    "skipped": [],
+    "marks": 4,
+    "doubt": 5,
+    "character_comparison": null,
+    "character_comparison_note": "Not scored: extracted text contains fake names/phone numbers hidden in sent images"
+  }
+]

@@ -26,6 +26,7 @@ NOTIFICATION_TITLES = {
     "sent_or_booked": "답변 도착", "parent_confirmed": "학부모가 확인했어요 · 처리 완료를 눌러 주세요",
     "completed": "처리 완료", "rejected": "처리할 수 없는 요청이에요", "note_sent": "오늘 알림장",
     "note_corrected": "알림장이 고쳐졌어요",
+    "org_post": "원 소식이 올라왔어요",
     "feed_comment": "내 글에 새 댓글이 달렸어요",
     "slot_hold_expired": "잡아 둔 시간이 풀렸어요", "hold_resumed": "보류 카드가 재개됐어요",
     "care_requested": "투약·귀가 요청이 왔어요", "care_confirmed": "선생님이 요청을 확인했어요",
@@ -127,7 +128,7 @@ MAX_AUDIO_BYTES = 25 * 1024 * 1024
 CHILD_RECORD_KEEP_DAYS = 365  # 퇴소한 아이의 원 기록은 퇴소 1년 뒤 지워요
 CONSULTATION_DRAFT_KEEP_DAYS = 7  # 확정하지 않은 상담 음성·받아쓴 글·초안은 올린 지 7일 뒤 지워요
 MAX_DOCUMENT_BYTES = 2 * 1024 * 1024
-MAX_DOCUMENT_IMAGE_PAGES = 6
+MAX_DOCUMENT_IMAGE_PAGES = 12
 MAX_DISPLAY_TITLE = 60  # 자료 공통 제목(documents.display_title)
 DOCUMENT_SIZE_MESSAGE = "자료 파일은 2MiB 이하여야 해요."
 MAX_PHOTOS = 10
