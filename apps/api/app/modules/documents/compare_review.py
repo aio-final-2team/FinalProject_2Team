@@ -186,7 +186,9 @@ def resolve(conn, user, doc, row, choice):
     by, at = checks.choose_document_check(conn, row["id"], choice, user.id)
     record(conn, dict(org_id=user.org_id, id=None), "checked", actor_type="user", actor_id=user.id,
            compared_document=str(doc), document_check=str(row["id"]), choice=choice)
-    calendar.settle(conn, user.org_id, dict(row, choice=choice, resolved_by=by, resolved_at=at))
+    lost = calendar.settle(conn, user.org_id, dict(row, choice=choice, resolved_by=by, resolved_at=at))
+    from app.modules.documents import correction_jobs
+    correction_jobs.enqueue(conn, user.org_id, row["id"], lost=lost)
 
 
 def choose(user, doc, check_id, choice):

@@ -47,6 +47,27 @@ def enqueue(conn, org_id, check_id, lost=()):
     return created
 
 
+def changed(conn, user, old, body, event_id):
+    """이미 확인해 보호자에게 보인 날을 고칠 때도 선택 기록과 공유 정정을 같은 길로 남긴다."""
+    from uuid import uuid5
+
+    dispatch = store.enqueue_document(conn, user.org_id, body["document_id"], "event_read")
+    dispatch = dispatch or conn.scalar(text("""
+        SELECT id FROM agent_dispatch WHERE org_id=:org AND source_kind='event_read' AND source_id=:doc
+    """), dict(org=user.org_id, doc=str(body["document_id"])))
+    def fact(side, row):
+        value = str(row["date"]) + (" ~ " + str(row["end_date"]) if row["end_date"] else "")
+        if row["closed"]:
+            value += " 휴원"
+        return dict(side=side, document_id=str(row["document_id"]), chunk=-1, line=0,
+                    quote=value, value=value, key=value, days=[str(row["date"])])
+    facts = [fact("old", old), fact("new", body)]
+    check = checks.open_document_check(conn, user.org_id, dispatch,
+        str(uuid5(event_id, str(facts))), facts, dict(what=body["title"], closed=body["closed"]))
+    checks.choose_document_check(conn, check["id"], "new", user.id)
+    enqueue(conn, user.org_id, check["id"], lost=[old])
+
+
 def _check(conn, row, *, lock=False):
     return conn.execute(text("""
         SELECT c.* FROM event_checks c WHERE c.org_id=:org AND c.choice IN ('new','old') AND c.resolved_at IS NOT NULL
