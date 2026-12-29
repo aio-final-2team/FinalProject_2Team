@@ -1,0 +1,165 @@
+[TEST] 맥 자리 CPU 6 · 메모리 8GB · 20m
+mac-tower 2026-12-29T14:26:51+09:00 WAIT CPU 7+6>12 cores
+mac-tower 2026-12-29T14:29:13+09:00 WAIT queued behind: yc-scr-p820c
+mac-tower 2026-12-29T14:29:16+09:00 WAIT CPU 12+6>12 cores
+[TEST] 맥 시험 DB yc-test-pg-mac:55433/t_6fa4047aa69e · CPU 6 · Python 3.12.13
+[TEST] bringing up nodes...
+[TEST] bringing up nodes...
+[TEST] 
+[TEST] ..FFFF.FFFFFF.FFFFFF                                                     [100%]
+[TEST] =================================== FAILURES ===================================
+[TEST] _ test_missing_year_warns_once_without_blocking_settings[2028-01-01-missing2] __
+[TEST] [gw2] darwin -- Python 3.12.13 /Users/twmoon/work/yc-mac/venv-b9cf866da56f/bin/python
+[TEST] tests/unit/test_public_holidays.py:47: in test_missing_year_warns_once_without_blocking_settings
+[TEST]     assert len(warnings) == bool(missing)
+[TEST] E   assert 0 == True
+[TEST] E    +  where 0 = len([])
+[TEST] E    +  and   True = bool([2028])
+[TEST] _ test_missing_year_warns_once_without_blocking_settings[2024-10-01-missing4] __
+[TEST] [gw3] darwin -- Python 3.12.13 /Users/twmoon/work/yc-mac/venv-b9cf866da56f/bin/python
+[TEST] tests/unit/test_public_holidays.py:47: in test_missing_year_warns_once_without_blocking_settings
+[TEST]     assert len(warnings) == bool(missing)
+[TEST] E   assert 0 == True
+[TEST] E    +  where 0 = len([])
+[TEST] E    +  and   True = bool([2024])
+[TEST] _ test_missing_year_warns_once_without_blocking_settings[2027-11-01-missing1] __
+[TEST] [gw1] darwin -- Python 3.12.13 /Users/twmoon/work/yc-mac/venv-b9cf866da56f/bin/python
+[TEST] tests/unit/test_public_holidays.py:47: in test_missing_year_warns_once_without_blocking_settings
+[TEST]     assert len(warnings) == bool(missing)
+[TEST] E   assert 0 == True
+[TEST] E    +  where 0 = len([])
+[TEST] E    +  and   True = bool([2028])
+[TEST] ______________ test_table_and_server_additions_are_a_sorted_union ______________
+[TEST] [gw0] darwin -- Python 3.12.13 /Users/twmoon/work/yc-mac/venv-b9cf866da56f/bin/python
+[TEST] tests/unit/test_public_holidays.py:19: in test_table_and_server_additions_are_a_sorted_union
+[TEST]     assert config.load_settings().holidays == tuple(sorted(expected))
+[TEST] E   assert (datetime.dat...e(2027, 1, 4)) == (datetime.dat...5, 3, 1), ...)
+[TEST] E     
+[TEST] E     At index 0 diff: datetime.date(2026, 12, 25) != datetime.date(2025, 1, 1)
+[TEST] E     Right contains 62 more items, first extra item: datetime.date(2025, 1, 30)
+[TEST] E     Use -v to get more diff
+[TEST] _ test_missing_year_warns_once_without_blocking_settings[2028-11-01-missing3] __
+[TEST] [gw2] darwin -- Python 3.12.13 /Users/twmoon/work/yc-mac/venv-b9cf866da56f/bin/python
+[TEST] tests/unit/test_public_holidays.py:47: in test_missing_year_warns_once_without_blocking_settings
+[TEST]     assert len(warnings) == bool(missing)
+[TEST] E   assert 0 == True
+[TEST] E    +  where 0 = len([])
+[TEST] E    +  and   True = bool([2028, 2029])
+[TEST] _______ test_pending_march_first_closure_is_already_known_from_calendar ________
+[TEST] [gw1] darwin -- Python 3.12.13 /Users/twmoon/work/yc-mac/venv-b9cf866da56f/bin/python
+[TEST] tests/unit/test_public_holidays.py:79: in test_pending_march_first_closure_is_already_known_from_calendar
+[TEST]     assert "원이 쉬는 날" in day_sources._event_fact([row], False)
+[TEST] E   AssertionError: assert '원이 쉬는 날' in '[TEST] 삼일절 휴원: 2027-03-01(월). 자료에 적힌 대로고 원이 확인하기 전이다. 쉬는 날이라고 단정하지 않는다'
+[TEST] E    +  where '[TEST] 삼일절 휴원: 2027-03-01(월). 자료에 적힌 대로고 원이 확인하기 전이다. 쉬는 날이라고 단정하지 않는다' = <function _event_fact at 0x10afd1a80>([{'title': '[TEST] 삼일절 휴원', 'date': datetime.date(2027, 3, 1), 'end_date': None, 'closed': True, ...}], False)
+[TEST] E    +    where <function _event_fact at 0x10afd1a80> = day_sources._event_fact
+[TEST] __________ test_normal_deadline_and_notifications_skip_lunar_new_year __________
+[TEST] [gw0] darwin -- Python 3.12.13 /Users/twmoon/work/yc-mac/venv-b9cf866da56f/bin/python
+[TEST] tests/unit/test_public_holidays.py:28: in test_normal_deadline_and_notifications_skip_lunar_new_year
+[TEST]     assert schedule.due_at(start, "complaint", "normal") == datetime(2026, 2, 19, 18, tzinfo=schedule.KST)
+[TEST] E   AssertionError: assert datetime.datetime(2026, 2, 16, 18, 0, tzinfo=datetime.timezone(datetime.timedelta(seconds=32400))) == datetime.datetime(2026, 2, 19, 18, 0, tzinfo=datetime.timezone(datetime.timedelta(seconds=32400)))
+[TEST] E    +  where datetime.datetime(2026, 2, 16, 18, 0, tzinfo=datetime.timezone(datetime.timedelta(seconds=32400))) = <function due_at at 0x10af26de0>(datetime.datetime(2026, 2, 13, 18, 0, tzinfo=datetime.timezone(datetime.timedelta(seconds=32400))), 'complaint', 'normal')
+[TEST] E    +    where <function due_at at 0x10af26de0> = schedule.due_at
+[TEST] E    +  and   datetime.datetime(2026, 2, 19, 18, 0, tzinfo=datetime.timezone(datetime.timedelta(seconds=32400))) = datetime(2026, 2, 19, 18, tzinfo=datetime.timezone(datetime.timedelta(seconds=32400)))
+[TEST] E    +    where datetime.timezone(datetime.timedelta(seconds=32400)) = schedule.KST
+[TEST] ______________ test_history_seed_skips_same_public_and_extra_days ______________
+[TEST] [gw2] darwin -- Python 3.12.13 /Users/twmoon/work/yc-mac/venv-b9cf866da56f/bin/python
+[TEST] tests/unit/test_public_holidays.py:86: in test_history_seed_skips_same_public_and_extra_days
+[TEST]     assert history.school_days(date(2026, 2, 13), 2, 1) == [date(2026, 2, 19), date(2026, 2, 20)]
+[TEST] E   assert [datetime.dat...(2026, 2, 17)] == [datetime.dat...(2026, 2, 20)]
+[TEST] E     
+[TEST] E     At index 0 diff: datetime.date(2026, 2, 16) != datetime.date(2026, 2, 19)
+[TEST] E     Use -v to get more diff
+[TEST] _ test_director_only_confirms_closure_with_an_open_day[2027-03-01-None-False] __
+[TEST] [gw4] darwin -- Python 3.12.13 /Users/twmoon/work/yc-mac/venv-b9cf866da56f/bin/python
+[TEST] tests/unit/test_public_holidays.py:71: in test_director_only_confirms_closure_with_an_open_day
+[TEST]     assert bool(event_review.tasks(None, "org")) is ask
+[TEST] E   AssertionError: assert True is False
+[TEST] E    +  where True = bool([{'id': 'doc', 'title': '[TEST] 안내', 'kind': 'closed', 'what': '[TEST] 이름과 무관한 쉬는 날', ...}])
+[TEST] E    +    where [{'id': 'doc', 'title': '[TEST] 안내', 'kind': 'closed', 'what': '[TEST] 이름과 무관한 쉬는 날', ...}] = <function tasks at 0x10ec41ee0>(None, 'org')
+[TEST] E    +      where <function tasks at 0x10ec41ee0> = event_review.tasks
+[TEST] _ test_director_only_confirms_closure_with_an_open_day[2027-02-13-2027-02-14-False] _
+[TEST] [gw5] darwin -- Python 3.12.13 /Users/twmoon/work/yc-mac/venv-b9cf866da56f/bin/python
+[TEST] tests/unit/test_public_holidays.py:71: in test_director_only_confirms_closure_with_an_open_day
+[TEST]     assert bool(event_review.tasks(None, "org")) is ask
+[TEST] E   AssertionError: assert True is False
+[TEST] E    +  where True = bool([{'id': 'doc', 'title': '[TEST] 안내', 'kind': 'closed', 'what': '[TEST] 이름과 무관한 쉬는 날', ...}])
+[TEST] E    +    where [{'id': 'doc', 'title': '[TEST] 안내', 'kind': 'closed', 'what': '[TEST] 이름과 무관한 쉬는 날', ...}] = <function tasks at 0x10d27de40>(None, 'org')
+[TEST] E    +      where <function tasks at 0x10d27de40> = event_review.tasks
+[TEST] _ test_director_only_confirms_closure_with_an_open_day[2027-02-06-2027-02-09-False] _
+[TEST] [gw4] darwin -- Python 3.12.13 /Users/twmoon/work/yc-mac/venv-b9cf866da56f/bin/python
+[TEST] tests/unit/test_public_holidays.py:71: in test_director_only_confirms_closure_with_an_open_day
+[TEST]     assert bool(event_review.tasks(None, "org")) is ask
+[TEST] E   AssertionError: assert True is False
+[TEST] E    +  where True = bool([{'id': 'doc', 'title': '[TEST] 안내', 'kind': 'closed', 'what': '[TEST] 이름과 무관한 쉬는 날', ...}])
+[TEST] E    +    where [{'id': 'doc', 'title': '[TEST] 안내', 'kind': 'closed', 'what': '[TEST] 이름과 무관한 쉬는 날', ...}] = <function tasks at 0x10ec41ee0>(None, 'org')
+[TEST] E    +      where <function tasks at 0x10ec41ee0> = event_review.tasks
+[TEST] _________ test_lunar_new_year_table_prevents_automatic_bus_without_env _________
+[TEST] [gw3] darwin -- Python 3.12.13 /Users/twmoon/work/yc-mac/venv-b9cf866da56f/bin/python
+[TEST] tests/integration/db/test_bus_schedule.py:173: in test_lunar_new_year_table_prevents_automatic_bus_without_env
+[TEST]     assert bus.start_due() == 0 and runs(seeded_db) == []
+[TEST] E   assert (1 == 0)
+[TEST] E    +  where 1 = <function start_due at 0x10ca87380>()
+[TEST] E    +    where <function start_due at 0x10ca87380> = bus.start_due
+[TEST] ___ test_public_table_has_no_consultation_candidates_without_env[2026-03-02] ___
+[TEST] [gw1] darwin -- Python 3.12.13 /Users/twmoon/work/yc-mac/venv-b9cf866da56f/bin/python
+[TEST] tests/integration/db/test_consultations.py:684: in test_public_table_has_no_consultation_candidates_without_env
+[TEST]     assert slots.find_consult_slots(connection, seed.TEACHER, datetime.fromisoformat(day).date(),
+[TEST] E   AssertionError: assert [{'start': da...room': '상담실'}] == []
+[TEST] E     
+[TEST] E     Left contains 3 more items, first extra item: {'start': datetime.datetime(2026, 3, 2, 9, 0, tzinfo=zoneinfo.ZoneInfo(key='Asia/Seoul')), 'end': datetime.datetime(20...0, tzinfo=zoneinfo.ZoneInfo(key='Asia/Seoul')), 'room_id': UUID('00000000-0000-4000-8000-000000000601'), 'room': '상담실'}
+[TEST] E     Use -v to get more diff
+[TEST] ___ test_public_table_has_no_consultation_candidates_without_env[2026-02-16] ___
+[TEST] [gw0] darwin -- Python 3.12.13 /Users/twmoon/work/yc-mac/venv-b9cf866da56f/bin/python
+[TEST] tests/integration/db/test_consultations.py:684: in test_public_table_has_no_consultation_candidates_without_env
+[TEST]     assert slots.find_consult_slots(connection, seed.TEACHER, datetime.fromisoformat(day).date(),
+[TEST] E   AssertionError: assert [{'start': da...room': '상담실'}] == []
+[TEST] E     
+[TEST] E     Left contains 3 more items, first extra item: {'start': datetime.datetime(2026, 2, 16, 9, 0, tzinfo=zoneinfo.ZoneInfo(key='Asia/Seoul')), 'end': datetime.datetime(2...0, tzinfo=zoneinfo.ZoneInfo(key='Asia/Seoul')), 'room_id': UUID('00000000-0000-4000-8000-000000000601'), 'room': '상담실'}
+[TEST] E     Use -v to get more diff
+[TEST] ___ test_public_table_has_no_consultation_candidates_without_env[2026-06-03] ___
+[TEST] [gw2] darwin -- Python 3.12.13 /Users/twmoon/work/yc-mac/venv-b9cf866da56f/bin/python
+[TEST] tests/integration/db/test_consultations.py:684: in test_public_table_has_no_consultation_candidates_without_env
+[TEST]     assert slots.find_consult_slots(connection, seed.TEACHER, datetime.fromisoformat(day).date(),
+[TEST] E   AssertionError: assert [{'start': da...room': '상담실'}] == []
+[TEST] E     
+[TEST] E     Left contains 3 more items, first extra item: {'start': datetime.datetime(2026, 6, 3, 9, 0, tzinfo=zoneinfo.ZoneInfo(key='Asia/Seoul')), 'end': datetime.datetime(20...0, tzinfo=zoneinfo.ZoneInfo(key='Asia/Seoul')), 'room_id': UUID('00000000-0000-4000-8000-000000000601'), 'room': '상담실'}
+[TEST] E     Use -v to get more diff
+[TEST] ___ test_public_table_has_no_consultation_candidates_without_env[2026-05-05] ___
+[TEST] [gw3] darwin -- Python 3.12.13 /Users/twmoon/work/yc-mac/venv-b9cf866da56f/bin/python
+[TEST] tests/integration/db/test_consultations.py:684: in test_public_table_has_no_consultation_candidates_without_env
+[TEST]     assert slots.find_consult_slots(connection, seed.TEACHER, datetime.fromisoformat(day).date(),
+[TEST] E   AssertionError: assert [{'start': da...room': '상담실'}] == []
+[TEST] E     
+[TEST] E     Left contains 3 more items, first extra item: {'start': datetime.datetime(2026, 5, 5, 9, 0, tzinfo=zoneinfo.ZoneInfo(key='Asia/Seoul')), 'end': datetime.datetime(20...0, tzinfo=zoneinfo.ZoneInfo(key='Asia/Seoul')), 'room_id': UUID('00000000-0000-4000-8000-000000000601'), 'room': '상담실'}
+[TEST] E     Use -v to get more diff
+[TEST] =============================== warnings summary ===============================
+[TEST] ../../venv-b9cf866da56f/lib/python3.12/site-packages/fastapi/telemetry/_api.py:10
+[TEST] ../../venv-b9cf866da56f/lib/python3.12/site-packages/fastapi/telemetry/_api.py:10
+[TEST] ../../venv-b9cf866da56f/lib/python3.12/site-packages/fastapi/telemetry/_api.py:10
+[TEST] ../../venv-b9cf866da56f/lib/python3.12/site-packages/fastapi/telemetry/_api.py:10
+[TEST] ../../venv-b9cf866da56f/lib/python3.12/site-packages/fastapi/telemetry/_api.py:10
+[TEST] ../../venv-b9cf866da56f/lib/python3.12/site-packages/fastapi/telemetry/_api.py:10
+[TEST] ../../venv-b9cf866da56f/lib/python3.12/site-packages/fastapi/telemetry/_api.py:10
+[TEST]   /Users/twmoon/work/yc-mac/venv-b9cf866da56f/lib/python3.12/site-packages/fastapi/telemetry/_api.py:10: DeprecationWarning: The opentelemetry._logs module is deprecated since version 1.46.0 and will be removed in a future release. Use opentelemetry.logs instead.
+[TEST]     from opentelemetry._logs import Logger, LoggerProvider, SeverityNumber
+[TEST] 
+[TEST] -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+[TEST] =========================== short test summary info ============================
+[TEST] FAILED tests/unit/test_public_holidays.py::test_missing_year_warns_once_without_blocking_settings[2028-01-01-missing2]
+[TEST] FAILED tests/unit/test_public_holidays.py::test_missing_year_warns_once_without_blocking_settings[2024-10-01-missing4]
+[TEST] FAILED tests/unit/test_public_holidays.py::test_missing_year_warns_once_without_blocking_settings[2027-11-01-missing1]
+[TEST] FAILED tests/unit/test_public_holidays.py::test_table_and_server_additions_are_a_sorted_union
+[TEST] FAILED tests/unit/test_public_holidays.py::test_missing_year_warns_once_without_blocking_settings[2028-11-01-missing3]
+[TEST] FAILED tests/unit/test_public_holidays.py::test_pending_march_first_closure_is_already_known_from_calendar
+[TEST] FAILED tests/unit/test_public_holidays.py::test_normal_deadline_and_notifications_skip_lunar_new_year
+[TEST] FAILED tests/unit/test_public_holidays.py::test_history_seed_skips_same_public_and_extra_days
+[TEST] FAILED tests/unit/test_public_holidays.py::test_director_only_confirms_closure_with_an_open_day[2027-03-01-None-False]
+[TEST] FAILED tests/unit/test_public_holidays.py::test_director_only_confirms_closure_with_an_open_day[2027-02-13-2027-02-14-False]
+[TEST] FAILED tests/unit/test_public_holidays.py::test_director_only_confirms_closure_with_an_open_day[2027-02-06-2027-02-09-False]
+[TEST] FAILED tests/integration/db/test_bus_schedule.py::test_lunar_new_year_table_prevents_automatic_bus_without_env
+[TEST] FAILED tests/integration/db/test_consultations.py::test_public_table_has_no_consultation_candidates_without_env[2026-03-02]
+[TEST] FAILED tests/integration/db/test_consultations.py::test_public_table_has_no_consultation_candidates_without_env[2026-02-16]
+[TEST] FAILED tests/integration/db/test_consultations.py::test_public_table_has_no_consultation_candidates_without_env[2026-06-03]
+[TEST] FAILED tests/integration/db/test_consultations.py::test_public_table_has_no_consultation_candidates_without_env[2026-05-05]
+[TEST] 16 failed, 4 passed, 7 warnings in 3.31s
+[TEST] 맥 시험 끝 rc=1 걸린 시간 375초
