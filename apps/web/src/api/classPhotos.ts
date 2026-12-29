@@ -5,13 +5,19 @@ import type { ActivityItem, ActivitySource } from "@/domain/notes";
 
 export type PhotoFace = { id: string; box: number[]; det?: number; decided_by?: string | null; decision: "auto" | "ambiguous" | "unknown"; child_id: string | null; candidates: { child_id: string; percent: number }[] };
 export type ClassPhoto = { id: string; status: "processing" | "blurry" | "ready" | "published" | "removed" | "failed"; file_url: string; faces: PhotoFace[] };
-export type FamilyClassPhoto = { id: string; classroom_id?: string; taken_on: string; file_url: string; media_type: string; size_bytes: number; status: "published" };
+export type FamilyClassPhoto = { id: string; classroom_id?: string; taken_on: string; file_url: string; media_type: string; size_bytes: number; status: "published"; same_file_key?: string | null };
 export type PhotoDay = { items: ClassPhoto[]; children: { child_id: string; photo_ids: string[] }[]; blurry: string[]; review: (PhotoFace & { photo_id: string })[]; unclassified: string[]; no_children?: string[] };
 export type SuggestedActivity = Omit<ActivityItem, "sources"> & { candidate_id: string; sources: Exclude<ActivitySource, "teacher">[] };
 export type ActivitySuggestions = { activities: SuggestedActivity[]; unused_photo_ids: string[]; skipped_photos: { photo_id: string; reason: string }[]; skipped_photo_count: number };
 
 /** 올린 장 수와 못 올린 사진(고른 파일·원래 이름·까닭). 폰에서 바로 찍으면 이름이 모두 image.jpg일 수 있어 file로 가린다 */
 export type PhotoUpload = { sent: number; failed: { file: File; name: string; problem: string }[] };
+
+/** 선생님이 같은 파일을 반 사진으로도 보내고 반 소식에도 올리면 앨범에는 한 번만 보인다. 먼저 온 것을 남긴다 */
+export function onePerFile<T extends { same_file_key?: string | null }>(photos: T[]): T[] {
+  const seen = new Set<string>();
+  return photos.filter((p) => !p.same_file_key || (!seen.has(p.same_file_key) && !!seen.add(p.same_file_key)));
+}
 
 /** 담임이 별도로 공개한 반 사진. 서버가 보호자 권한으로 볼 수 있는 사진만 돌려준다. */
 export function useFamilyClassPhotos(enabled = true) {
