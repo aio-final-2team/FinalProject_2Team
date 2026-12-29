@@ -260,8 +260,8 @@ def test_document_duplicate_precedes_replacement_state_check(client, teacher, re
     before = client.get(BASE + "/documents", headers=teacher).json()
     duplicate = upload("[TEST] 기존 안내", replaces_document_id=doc["id"])
     assert duplicate.status_code == 200, duplicate.text
-    # 사용 중이 아닌 자료에는 식단 확인을 띄우지 않는다.
-    assert duplicate.json()["document"] == {**doc, "status": old_status, "menu_review": None}
+    # 안 쓰는 자료가 됐으니 올린 직후의 식단 읽기·맞춰 보기 상태는 비어요.
+    assert duplicate.json()["document"] == {**doc, "status": old_status, "menu_review": None, "comparison": None}
     assert client.get(BASE + "/documents", headers=teacher).json() == before
     err(upload("[TEST] 다른 내용", replaces_document_id=doc["id"]), 409, "INVALID_TRANSITION")
     assert client.get(BASE + "/documents", headers=teacher).json() == before

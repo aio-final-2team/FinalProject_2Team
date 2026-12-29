@@ -13,6 +13,7 @@ import pytest
 from sqlalchemy import exc, text
 
 from app.core import config, users
+from app.core.db import transaction
 from app.core.request_id import active_trace_id
 from app.core.schedule import KST
 from app.mock import seed
@@ -40,13 +41,23 @@ def pending(monkeypatch):
         jobs.append(incident)
         return uuid4()
 
-    monkeypatch.setattr("app.modules.orchestration.store.enqueue", enqueue)
+    monkeypatch.setattr("app.modules.orchestration.store.enqueue", enqueue)  # 자료 읽기 배정은 그대로 둔다
     return jobs
 
 
-def upload(body, rooms=(ROOM,), *, kind="notice", visibility="all", old=None):
-    return ingest.upload(users.get_user(seed.DIRECTOR), "[TEST] 안내.txt", body.encode(), kind, visibility,
-                         rooms, TODAY, old)
+def upload(body, rooms=(ROOM,), *, kind="notice", visibility="all", old=None, comparing=False):
+    """다른 자료와 맞춰 보기까지 끝난 자료. comparing이면 맞춰 보는 중이라 답에 아직 안 쓴다."""
+    doc, created = ingest.upload(users.get_user(seed.DIRECTOR), "[TEST] 안내.txt", body.encode(), kind, visibility,
+                                 rooms, TODAY, old)
+    if not comparing:
+        compared(doc["id"])
+    return doc, created
+
+
+def compared(doc):
+    with transaction() as conn:
+        conn.execute(text("UPDATE agent_dispatch SET status='done' WHERE source_kind='doc_compare' AND source_id=:doc"),
+                     dict(doc=str(doc)))
 
 
 def test_active_sources_and_parent_visibility(seeded_db, pending):
@@ -196,8 +207,8 @@ def test_only_one_activation_per_version(seeded_db, pending, monkeypatch, design
     assert created and row["ingest_status"] == "succeeded"
     assert not upload(body)[1]
     clash = upload(f"- {EVENT}: 12월 24일")[0]
-    assert clash["status"] == "conflict_pending"
-    # 판마다 한 번: 활성 판 하나 + 날짜가 어긋나 확인 대기가 된 판 하나(교사 확인으로 이어짐)
+    assert clash["status"] == "active"
+    # 판마다 한 번이다. 날짜가 어긋난 자료도 바로 쓰고 같은 점검을 받는다
     assert len(pending) == count
     if count:
         assert sorted((j.source_kind, str(j.source_id), j.scope.classroom_id) for j in pending) == sorted(

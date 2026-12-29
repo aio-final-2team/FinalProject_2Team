@@ -1,5 +1,6 @@
 """[TEST] 선생님이 직접 쓴 글이 업무 카드를 묻는 것이면 AI가 카드를 고르고, 자료를 묻는 글은 지금처럼 자료로 답해요."""
 
+import json
 import re
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -106,3 +107,24 @@ def test_care_with_other_cards_names_them_too(monkeypatch):
     assert staff_ask.respond("[TEST] 질문", lambda *_: [], {})["answer"] == cards  # 없으면 카드만
     assert staff_ask.respond("[TEST] 질문", lambda *_: [], {}, care=lambda: [row])["answer"] == (
         "아직 안 끝난 귀가 1건도 있어요. ‘오늘 케어’ 화면에서 확인해 주세요.\n" + cards)
+
+
+def test_a_line_the_director_chose_is_shown_with_its_own_document_even_with_a_phone_number(monkeypatch):
+    lost, now = "상담 주간은 12월 7일부터예요.", "상담 주간은 12월 14일부터예요. 문의 010-1234-5678"
+    chunk = DOC | {"content": lost, "open_lines": [dict(text=lost, value="12월 7일", state="바뀜", now=now, now_chunk_id=11)]}
+    kept = {"document_id": "n", "title": "[TEST] 새 안내", "location": "본문", "effective_date": None}
+    sent = []
+
+    def reply(role, user):
+        if role == "GATHER":
+            return {"calls": [], "done": True}
+        sent.append(user)
+        if role == "CHECKER":
+            return {"passed": True, "issues": []}
+        line, = json.loads(user)["chunks"][0]["open_lines"]  # AI는 받은 글을 그대로 인용한다
+        return {"text": "12월 14일부터예요.", "evidence": [{"chunk_id": 7, "quote": line["now"]}], "no_evidence": False, "conflict": False}
+
+    monkeypatch.setattr("agents.ask.OpenAIModel", lambda role, **_: SimpleNamespace(json=lambda system, user: reply(role, user)))
+    result = staff_ask.respond("[TEST] 상담 언제예요?", lambda kind, query: [chunk] if kind == "notice" else [], SOURCES | {11: kept})
+    assert result == {"answer": "12월 14일부터예요.", "evidence": [kept], "conflict": False}
+    assert not any("010-1234" in text for text in sent)

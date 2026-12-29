@@ -7,6 +7,7 @@ from sqlalchemy import text
 
 from app.core.db import transaction
 from app.core.schedule import KST
+from app.modules.documents import compare_review
 from app.modules.documents.public_title import public_title
 
 
@@ -62,7 +63,10 @@ def list_documents(user, page, size, sort):
               AND (cs.valid_to IS NULL OR cs.valid_to>=:today)))"""
     values = {"org": user.org_id, "user": user.id, "director": user.role == "director",
               "today": datetime.now(KST).date(), "limit": size, "offset": (page-1)*size}
-    return _page(conditions, values, page, size, sort)
+    listing = _page(conditions, values, page, size, sort)
+    with transaction() as connection:
+        numbers = compare_review.counts(connection, user, [item["id"] for item in listing["items"]])
+    return {**listing, "items": [{**item, "open_conflicts": numbers[str(item["id"])]} for item in listing["items"]]}
 
 
 def _parent_documents(user, page, size, sort):
@@ -104,6 +108,7 @@ def _page(conditions, values, page, size, sort, *, parent=False):
         if parent:  # 상세(view)와 같이 파일 이름을 보이지 않아요
             item["title"] = public_title(row["doc_type"], item["effective_from"])
         item["conflicts"] = []
+        item["open_conflicts"] = 0
         error = row["job_error"]
         item["error"] = ({key: error[key] for key in ("code", "message")}
                          if error and row["ingest_status"] == "failed" else None)
@@ -118,3 +123,6 @@ from app.modules.documents.menu_book import listing as meals  # noqa: E402,F401
 from app.modules.documents.menu_jobs import pending as menu_job  # noqa: E402,F401
 from app.modules.documents.menu_questions import refresh as prepare_questions, save as answer_menu  # noqa: E402,F401
 from app.modules.documents.menu_review import confirm as confirm_menu, view as menu_review  # noqa: E402,F401
+# 자료 맞춰 보기: 올린 뒤 돌릴 작업, 자료 응답의 엇갈린 곳, 맞는 쪽 고르기, 실패한 것 다시 하기
+from app.modules.documents.compare_jobs import pending as compare_job  # noqa: E402,F401
+from app.modules.documents.compare_review import choose as choose_conflict, retry as compare_again, view as comparison  # noqa: E402,F401

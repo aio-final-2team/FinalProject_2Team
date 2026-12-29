@@ -4,7 +4,7 @@ from datetime import datetime
 
 from agents.graphs import answer as graph
 from agents.ask import About, Door
-from agents.guardrails.sensitive import mask_sensitive
+from agents.guardrails.sensitive import mask_nested, mask_sensitive
 from agents.llm import ModelError
 from app.core.errors import ApiError
 from app.core.schedule import KST
@@ -148,8 +148,7 @@ def offered(toolbox, record_text="", selected=()):
 def respond(question, search, sources, writer=None, checker=None, names=(), care=lambda: [], allergies=lambda: None, named=None,
             offers=(), role="teacher"):
     def safe_search(kind, query):
-        return [{k: mask_sensitive(v) if isinstance(v, str) else v for k, v in chunk.items()}
-                for chunk in search(kind, query)]
+        return [mask_nested(chunk) for chunk in search(kind, query)]
 
     try:
         about = About(names)

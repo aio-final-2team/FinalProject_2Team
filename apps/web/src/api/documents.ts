@@ -3,12 +3,14 @@ import { api } from "./client";
 
 /** 자료 (API 28·29, 문서 3.23). 상세에 본문 조각(chunks)이 온다. suspicious는 시키는 말처럼 보이는 문단이 있는 조각. 그 문단만 검색·답변에서 빠진다 */
 export type Chunk = { index: number; location: string | null; content: string; suspicious: boolean };
+/** 다른 자료와 다르게 적힌 곳. new는 나중에 올린 자료, old는 먼저 올린 자료 */
 export type DocConflict = {
+  id?: string;
   label?: string;
-  kind?: string;
-  value?: string;
-  other_document_title?: string;
-  other_value?: string;
+  choice?: "new" | "old" | "both" | null;
+  can_choose?: boolean;
+  other_document_id?: string;
+  lines?: { side: "new" | "old"; document_id: string; document_title: string; quote: string; value: string }[];
 };
 export type MenuRow = {
   id: string; day: string | null; meal: string; status: string; legend: Record<string, string | null>;
@@ -20,7 +22,7 @@ export type MenuQuestion = { item: string; suggested: string[];
 /** questions가 null이면 서버가 알레르기 물음을 준비하는 중이에요 */
 export type MenuReview = { state: "reading" | "empty" | "ready"; rows: MenuRow[]; editable: boolean;
   alternatives?: (Pick<MenuRow, "id" | "day" | "meal" | "dishes" | "legend"> & { title: string })[]; questions?: MenuQuestion[] | null };
-export type Doc = { menu_review?: MenuReview | null; id: string; title: string; display_title?: string | null; doc_type: string; status: string; effective_from: string; effective_to: string | null; ingest_status: string; chunk_count: number; classroom_ids?: string[]; chunks?: Chunk[]; conflicts?: DocConflict[]; error?: { code: string; message: string } | null };
+export type Doc = { menu_review?: MenuReview | null; id: string; title: string; display_title?: string | null; doc_type: string; status: string; effective_from: string; effective_to: string | null; ingest_status: string; chunk_count: number; classroom_ids?: string[]; chunks?: Chunk[]; conflicts?: DocConflict[]; comparison?: "waiting" | "failed" | "done" | null; open_conflicts?: number; checking?: { index: number; line: number; value: string; changed?: boolean }[]; error?: { code: string; message: string } | null };
 
 export const DOC_TYPE_LABEL: Record<string, string> = { notice: "가정통신문", menu: "식단표", schedule: "일정", policy: "운영 규정", consult_timetable: "상담 시간표", law: "법령", public_data: "공공 자료" };
 
@@ -29,7 +31,7 @@ export const useDocuments = (refresh = false) => useQuery({
   queryFn: () => api<{ items: Doc[] }>("/api/v1/documents?size=100&sort=-created_at").then((r) => r.items),
   refetchInterval: refresh ? 30_000 : false,
 });
-export const useDocument = (id?: string) => useQuery({ queryKey: ["document", id], queryFn: () => api<{ document: Doc }>(`/api/v1/documents/${id}`).then((r) => r.document), enabled: !!id, refetchInterval: q => { const r = q.state.data?.menu_review; return r?.state === "reading" ? 2000 : r?.questions === null ? 5000 : false; } });
+export const useDocument = (id?: string) => useQuery({ queryKey: ["document", id], queryFn: () => api<{ document: Doc }>(`/api/v1/documents/${id}`).then((r) => r.document), enabled: !!id, refetchInterval: q => { const r = q.state.data?.menu_review; return r?.state === "reading" || q.state.data?.comparison === "waiting" ? 2000 : r?.questions === null ? 5000 : false; } });
 
 export const VISIBILITY_LABEL: Record<string, string> = { all: "모두", parents: "보호자만", staff: "교직원만" };
 /** 서버가 읽을 수 있는 파일 (apps/api/app/core/document_text.py): .md·.markdown·.txt(UTF-8)·.pdf·.docx·.hwpx·.hwp(한글 5.0 뒤), 2MiB 이하. 한글 97 같은 옛 .hwp·암호 파일은 서버가 까닭을 적어 돌려보낸다 */

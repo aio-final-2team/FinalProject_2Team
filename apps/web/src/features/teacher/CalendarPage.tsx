@@ -69,7 +69,7 @@ export function CalendarPage() {
   const { user } = useSession();
   const [up, setUp] = useState(false);
   const docs = useDocuments();
-  const notices = (docs.data ?? []).filter((d) => d.doc_type === "notice" && (d.status === "active" || d.status === "conflict_pending")).sort((a, b) => b.effective_from.localeCompare(a.effective_from));
+  const notices = (docs.data ?? []).filter((d) => d.doc_type === "notice" && d.status === "active").sort((a, b) => b.effective_from.localeCompare(a.effective_from));
   const [moreNotice, setMoreNotice] = useState(false);
   const FOLD = 3;
   const days = new Map<string, CalendarItem[]>();
@@ -92,8 +92,8 @@ export function CalendarPage() {
                   <span className="grid size-9 shrink-0 place-items-center rounded-md bg-fill"><Icon name="document" className="size-5" /></span>
                   <span className="min-w-0 flex-1">
                     <b className="block truncate text-callout">{d.title}</b>
-                    {d.status === "conflict_pending" ? (
-                      <span className="text-caption font-semibold text-danger">게시 보류 · 다른 자료와 내용 확인 필요</span>
+                    {d.open_conflicts ? (
+                      <span className="text-caption font-semibold text-danger">다른 자료와 다르게 적힌 곳 {d.open_conflicts}군데</span>
                     ) : <span className="text-caption text-ink2">{d.effective_from}부터</span>}
                   </span>
                   <Icon name="chevR" className="size-4 shrink-0 text-ink2" />
