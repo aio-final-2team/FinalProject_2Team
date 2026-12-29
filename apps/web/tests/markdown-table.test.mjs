@@ -21,3 +21,9 @@ test('표 칸 글의 \\|는 칸을 나누지 않고 | 글자로 보여요', () =
   assert.deepEqual(tds(table('| 간식 | 우유\\|두유 |')), ['간식', '우유|두유']);
   assert.deepEqual(tds(table('| 간식 |  |')), ['간식', '']);
 });
+
+test('칸을 나누는 줄만 있는 표가 섞여도 나머지 글은 그대로 보여요', () => {
+  const out = html('앞 글\n\n| --- | --- | --- |\n\n뒤 글');
+  assert.match(out, /앞 글.*뒤 글/);
+  assert.doesNotMatch(out, /<table/);
+});
