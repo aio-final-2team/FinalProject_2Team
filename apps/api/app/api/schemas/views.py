@@ -479,6 +479,9 @@ class NoteListItem(NoteView):
 
 class NoteList(Page):
     items: list[NoteListItem]
+    previous_note_dates: dict[UUID, date] | None = Field(
+        default=None, exclude_if=lambda value: value is None,
+        description="기간 조회 때만 제공. 같은 열람 범위에서 기간 시작 전 마지막 알림장 날짜(아이별). 빈 객체면 더 없어요")
     missing_fields: dict[UUID, list[Literal["activity", "observation", "care", "photo"]]] = Field(
         default_factory=dict, exclude_if=lambda value: not value,
         description="A 마감의 아이별 빈 입력 코드(담임만). 안내이며 발송을 막지 않아요")
