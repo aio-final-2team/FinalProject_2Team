@@ -188,10 +188,14 @@ class ScheduleOffers(Offers):
             return self.ask("어떤 일정을 넣을까요?")
         if start is None:
             return self.ask(f"‘{title}’ 날짜는 몇 월 며칠인가요?")
-        # 자료에 정말 적힌 일정만 넣어요. 뜻은 보지 않고, 옮긴 문장이 그 조각에 그대로 있는지와 그 안에 이름이 있는지만 대조해요
+        # 장부에서 읽은 이름은 원문 인용으로 잇고, 인용이 자료에 실제 있는지는 그대로 대조해요
         chunk, quote = self.found.get(ref, {}), self._squeeze(word(args, "quote", 500))
         source = self.sources.get(chunk.get("chunk_id"))
-        if source is None or self._squeeze(title) not in quote or quote not in self._squeeze(chunk["content"]):
+        event = next((e for e in self.events(start, start) if source and quote and e["date"] == start
+                      and any(s["document_id"] == source["document_id"] and self._squeeze(s.get("quote") or e["title"]) in quote
+                              for s in e["sources"])), None)
+        if (source is None or not quote or quote not in self._squeeze(chunk["content"])
+                or self._squeeze(title) not in quote and event is None):
             if "sources" in self.seen or not (sources := self.find(title)):
                 return self.ask(NO_DOCUMENT)
             self.looked.add("sources")
@@ -200,9 +204,6 @@ class ScheduleOffers(Offers):
         if closed and source["document_id"] in self.class_docs:
             return self.ask(WHOLE_ONLY)
         end = self._end(start, end)
-        # 옮긴 문장에 이름이 그대로 있는 그날의 일정이 원 일정에 이미 있으면 그 일정이에요
-        event = next((e for e in self.events(start, start) if e["date"] == start and self._squeeze(e["title"]) in quote
-                      and any(s["document_id"] == source["document_id"] for s in e["sources"])), None)
         if event and event["confirmed"] and not closed:
             return self.ask(f"‘{event['title']}’ 일정은 이미 {day_text(start, self.today)}에 있어요.")
         event = event or {"title": title, "date": start, "end_date": end, "closed": False, "confirmed": False, "event_id": None,

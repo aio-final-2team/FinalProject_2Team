@@ -160,6 +160,27 @@ def test_adding_an_event_the_ledger_already_read_confirms_that_line(monkeypatch)
     assert ask(monkeypatch, FIND, [("add_event", args)])[:2] == ("‘눈썰매 체험’ 일정은 이미 2027년 1월 21일 (목)에 있어요.", [])
 
 
+@pytest.mark.parametrize("confirmed", [False, True])
+def test_reworded_ledger_title_uses_even_a_truncated_source_quote(monkeypatch, confirmed):
+    body = "신청서를 1월 21일까지 내 주세요. " + "[TEST] 추가 안내 " * 40
+    row = event(7, "신청서 제출", date(2027, 1, 21), confirmed=confirmed)
+    from app.core.calendar import confirmed_item
+
+    extracted = dict(id="id-7", document_id="doc-7", document_title="[TEST] 소식", title=row["title"],
+                     date=row["date"], end_date=None, closed=False, kind="period", occasion="once-7",
+                     status="confirmed" if confirmed else "pending", evidence={"quote": body[:300]})
+    row["sources"] = confirmed_item(extracted)["sources"]
+    assert len(body) > 300 and body[:300] in body and row["title"] not in body
+    monkeypatch.setitem(globals(), "EVENTS", [row])
+    args = {"ref": "d1", "quote": body[:300], "title": row["title"], "date": "2027-01-21"}
+    answer, cards, _ = ask(monkeypatch, FIND, [("add_event", args)], found={"notice": [DOC | {"content": body}]})
+    if confirmed:
+        assert cards == [] and "이미" in answer
+    else:
+        assert len(cards) == 1
+        assert cards[0]["steps"][0]["body"]["replaces"]["event_id"] == "id-7"
+
+
 def test_add_event_uses_the_document_the_ai_picked(monkeypatch):
     [card] = ask(monkeypatch, FIND, [("add_event", {"ref": "d1", "quote": "1월 21일 눈썰매 체험", "title": "눈썰매 체험", "date": "2027-01-21"})])[1]
     assert card["steps"][0]["body"]["document_id"] == "doc-7" and card["note"] == "‘[TEST] 1월 안내’에 있는 일정이에요."

@@ -118,8 +118,8 @@ def test_far_apart_name_and_date_are_checked_as_a_pair(read):
     body = "재롱잔치 안내\n신청은 12/10까지\n장소는 강당\n12/18(금) 열 시"
     show = event("재롱잔치", 1, "2026-12-18", "12/18(금)", when_line=4)
     rows, asked = read(body, [show], yes=[0])
-    assert rows[0][4] == "pending" and asked[-1]["questions"][0]["question"] == "'재롱잔치'의 날짜가 12월 18일인가요?"
-    assert read(body, [show])[0][0][4:] == ("unread", "이름과 날짜가 떨어져 있어 짝을 확인해 주세요")
+    assert rows[0][4] == "pending" and asked[-1]["questions"][0]["date"] == "2026-12-18"
+    assert read(body, [show])[0][0][4:] == ("unread", "이름과 날짜의 짝을 확인해 주세요")
 
 
 def test_weekly_event_is_spread_over_the_calendar_and_keeps_one_group(monkeypatch):
@@ -307,3 +307,92 @@ def test_every_weekday_period_stays_one_span(read, weekdays):
                  last="2026-12-31", last_text="12/31", weekdays=weekdays)
     rows, _ = read("겨울 놀이 12/7~12/31", [item], raw=True)
     assert len(rows) == 1 and str(rows[0]["end_date"]) == "2026-12-31" and "series" not in rows[0]["evidence"]
+
+
+@pytest.mark.parametrize("yes", [[0], [], None, ModelError("[TEST] 끊김"), TimeoutError("[TEST] 초과")])
+def test_reworded_name_needs_one_pair_confirmation_instead_of_a_copy_retry(read, yes):
+    body = "참가 신청서를 12/10까지 담임에게 내 주세요."
+    rows, asked = read(body, [event("참가 신청서 제출", 1, "2026-12-10", "12/10", kind="period")], yes=yes)
+    assert rows[0][4:] == (("pending", None) if yes == [0] else ("unread", "이름과 날짜의 짝을 확인해 주세요"))
+    assert len(asked) == 2 and "wrong_cells" not in asked[-1]
+    assert asked[-1]["lines"] == asked[0]["lines"]
+    question, = asked[-1]["questions"]
+    assert (question["name"], question["date"], question["when_line"], question["kind"]) == (
+        "참가 신청서 제출", "2026-12-10", 1, "내거나 신청하는 기한·이어지는 기간")
+    assert "마지막 날" in question["question"] and "이름" in question["question"] and "lines" not in question
+
+
+def test_joined_table_cells_keep_headers_and_preceding_context_in_one_copy(read):
+    body = "아래 표는 신청서를 내는 기한이에요.\n| 과목 | 반 | 제출일 |\n| 도예 | 솔잎반 | 12/11 |"
+    rows, asked = read(body, [event("솔잎반 도예 신청 마감", 3, "2026-12-11", "12/11", kind="period")], yes=[0])
+    assert rows[0][4] == "pending" and len(asked) == 2
+    assert asked[-1]["lines"] == asked[0]["lines"] and len(asked[-1]["lines"]) == 4
+
+
+@pytest.mark.parametrize("kind", ["closed", "period"])
+@pytest.mark.parametrize("yes", [[0], []])
+def test_reworded_name_and_two_non_operating_periods_share_one_question(read, kind, yes):
+    body = "돌봄을 하지 않는 기간: 12/7~12/8, 12/14~12/15"
+    items = [event("돌봄 미운영", 1, f"2026-12-{d:02}", f"12/{d}", kind=kind,
+                   last=f"2026-12-{d + 1:02}", last_text=f"12/{d + 1}") for d in (7, 14)]
+    rows, asked = read(body, items, yes=yes)
+    assert len(rows) == 2 and {r[4] for r in rows} == ({"pending"} if yes else {"unread"})
+    assert len(asked) == 2 and len(asked[-1]["questions"]) == 1
+    q = asked[-1]["questions"][0]
+    assert "이름" in q["question"] and "쉬거나 하지 않는 기간" in q["question"]
+    assert "미루는 날" in q["question"] and "바뀌기 전 날짜" in q["question"]
+    assert len(q["events"]) == 2 and all(e["when_line"] == 1 for e in q["events"])
+
+
+@pytest.mark.parametrize("change,reason", [
+    ({"when": "12/11", "first": "2026-12-11"}, "이 날짜 글자가"),
+    ({"name_line": 99}, "이 이름의 줄 번호"),
+    ({"last": "2026-12-12", "last_text": "12/12"}, "last가 last_text"),
+    ({"first": "2026-12-11"}, "first가 when"),
+])
+def test_reworded_name_does_not_relax_source_or_calendar_checks(read, change, reason):
+    item = event("신청서 제출", 1, "2026-12-10", "12/10", kind="period") | change
+    rows, asked = read("신청서를 12/10까지 내 주세요.", [item], yes=[0])
+    assert rows[0][4] == "unread" and len(asked) == 2
+    assert reason in asked[-1]["wrong_cells"][0][1] and all("questions" not in a for a in asked)
+
+
+def test_pair_confirmation_uses_only_masked_source(monkeypatch):
+    seen = []
+    body = "가상원아는 010-1234-5678로 연락하고 신청서를 12/10까지 내 주세요."
+
+    def ask(site, prompt, data, about, **kwargs):
+        seen.append(data)
+        return ({"answers": [{"id": 0, "yes": True}]} if "questions" in data else
+                {"events": [event("신청서 제출", 1, "2026-12-10", "12/10", kind="period")],
+                 "event_dates": [{"ref": 0, "id": 1}]})
+
+    monkeypatch.setattr(event_book, "ask", ask)
+    rows = event_extract.extract("[TEST] 소식", START, [(0, body)], names=["가상원아"])
+    assert rows[0]["status"] == "pending" and len(seen) == 2
+    assert seen[1]["lines"] == seen[0]["lines"]
+    assert "가상원아" not in str(seen) and "010-1234-5678" not in str(seen) and "[전화번호]" in str(seen)
+
+
+def test_each_part_has_one_confirmation_with_shared_context(monkeypatch):
+    calls = []
+
+    def ask(site, prompt, data, about, **kwargs):
+        calls.append(data)
+        if "questions" in data:
+            return {"answers": [{"id": q["id"], "yes": True} for q in data["questions"]]}
+        return {"events": [event("신청서 제출", n, "2026-12-10", "12/10", id=n, kind="period")
+                           for n, _ in data["lines"] if n],
+                "event_dates": [{"ref": ref, "id": n} for ref, n, _ in data["date_refs"]]}
+
+    monkeypatch.setattr(event_book, "ask", ask)
+    rows = event_extract.extract("[TEST]", START, [(0, "\n".join(f"신청서를 12/10까지 내 주세요. {'가' * 190}" for _ in range(45)))])
+    reads, pairs = [c for c in calls if "date_refs" in c], [c for c in calls if "questions" in c]
+    assert rows and len(reads) == len(pairs) == 2
+    assert all(a["lines"] == b["lines"] for a, b in zip(reads, pairs, strict=True))
+
+
+def test_short_lines_still_split_at_eighty_with_the_title():
+    parts = list(event_extract._parts([0, "[TEST] 제목"], [(n, "안내") for n in range(1, 91)], START))
+    assert [len(part) for part in parts] == [80, 12]
+    assert [n for part in parts for n, _ in part if n] == list(range(1, 91))

@@ -51,7 +51,8 @@ def _item(rows, open_checks):
     """같은 행사 같은 날을 적은 줄들이 달력의 한 줄이에요. 확인한 줄이 있으면 맨 앞에 와요."""
     first, sources = rows[0], []
     for row in rows:
-        source = {"document_id": row["document_id"], "document_title": row["document_title"], "location": row.get("location") or ""}
+        source = {"document_id": row["document_id"], "document_title": row["document_title"], "location": row.get("location") or "",
+                  "quote": row["evidence"].get("quote", "")}
         if source not in sources:
             sources.append(source)
     group, days = next((open_checks[r["id"]] for r in rows if r["id"] in open_checks), (None, []))

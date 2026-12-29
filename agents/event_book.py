@@ -66,7 +66,7 @@ def read(data, *, model=None, problems=()):
     return events, dates | {cell.ref: cell.id for cell in linked}, wrong + more
 
 
-def confirm(questions, *, model=None):
+def confirm(questions, *, lines, model=None):
     """예라고 답한 질문 번호들."""
-    answer = ask("원 자료 옮기기", (PROMPTS / "event_pair.md").read_text(), {"questions": questions}, MASKED, model=model)
+    answer = ask("원 자료 옮기기", (PROMPTS / "event_pair.md").read_text(), {"lines": lines, "questions": questions}, MASKED, model=model)
     return {cell.id for cell in _items(Answer, answer.get("answers"), "answers")[0] if cell.yes}

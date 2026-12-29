@@ -16,7 +16,7 @@ TOKEN = re.compile(SHORT_DATE.pattern + "|(?:" + DATE.pattern + r")(?!\.\d)|(?<!
 WEEKDAY = re.compile(r"\s*[.일]?\s*(?:\(([월화수목금토일])(?:요일)?\)|([월화수목금토일])요일)")
 MONTH = re.compile(r"(\d{1,2})월")
 TITLE_MONTH = re.compile(r"(\d{1,2})월|(?<!\d)\d{4}[-./](\d{1,2})(?!\d)")
-MAX_CHARS, MAX_REFS, MAX_PARTS = 8000, 40, 20
+MAX_LINES, MAX_CHARS, MAX_REFS, MAX_PARTS = 80, 8000, 40, 20
 TITLE, QUOTE = 100, 300
 
 
@@ -42,7 +42,7 @@ def _parts(title, lines, start):
     for n, line in lines:
         head = [*head, [n, line]] if line.lstrip().startswith("|") else []
         more = sum(_possible(m[0].strip(), start) for m in TOKEN.finditer(line))
-        if part and (size + len(line) > MAX_CHARS or dates + more > MAX_REFS):
+        if part and (len(part) + 2 > MAX_LINES or size + len(line) > MAX_CHARS or dates + more > MAX_REFS):
             yield [title, *part]
             part = [pair for pair in head[:2] if pair[0] != n]
             size, dates = sum(len(text) for _, text in part), 0
@@ -115,8 +115,8 @@ def _ends(event, lines, start):
 
 
 def _problem(event, lines, start, months, rooms, end):
-    if event.name_line not in lines or event.name not in lines[event.name_line]:
-        return f"{event.name_line}번 줄에 이 이름이 그대로 없다", event.name
+    if event.name_line not in lines:
+        return f"{event.name_line}번에 이 이름의 줄 번호가 없다", event.name
     if event.when_line not in lines or event.when not in lines[event.when_line]:
         return f"{event.when_line}번 줄에 이 날짜 글자가 그대로 없다", event.when
     if abs((event.first - start).days) > 400:
@@ -141,7 +141,7 @@ def _far(event, events, lines, start):
     between = [lines[n] for n in range(low, high + 1) if n in lines]
     dates = [m[0] for line in between for m in TOKEN.finditer(line) if _possible(m[0].strip(), start)]
     return len(dates) > 1 + bool(event.last_text and TOKEN.search(event.last_text)) or any(
-        other.id != event.id and other.name != event.name and any(other.name in line for line in between) for other in events)
+        other.id != event.id and other.name != event.name and low <= other.name_line <= high for other in events)
 
 
 def _expand(event):
@@ -184,7 +184,7 @@ def _check(events, dates, wrong, refs, lines, positions, start, months, rooms, e
         if problem:
             wrong.append([f"events.{i}", problem, why])
             why = "원문과 맞춰 보지 못했어요"
-        elif not why and _far(event, events, lines, start):
+        elif not why and (event.name not in lines[event.name_line] or _far(event, events, lines, start)):
             far.append(event)
         spans, weekly = _expand(event) if not why else ([(event.first, event.last)], {})
         extra = weekly | (dict(reason=why) if why else {})
@@ -213,19 +213,24 @@ def _merged(rows):
 
 def _pairs(far, multiple, lines, model):
     """떨어진 짝과 여러 날짜를 묶음당 한 부름에 확인한다. 답이 없으면 통과시키지 않는다."""
+    def detail(event):
+        return dict(name=event.name, date=str(event.first), end_date=event.last and str(event.last),
+                    name_line=event.name_line, when_line=event.when_line,
+                    kind={"event": "하는 날", "period": "내거나 신청하는 기한·이어지는 기간", "closed": "쉬는 날"}[event.kind])
+
+    meaning = "이 이름이 원문에 적힌 일을 맞게 부르고, 그 일의 챙길 날이 적힌 날짜인가요? "
+    meaning += "기한은 행사가 열리는 날이 아니라 내거나 신청하는 마지막 날로, 기간은 시작·끝날로 확인해요."
     questions = []
     for i, event in enumerate(far):
-        low, high = sorted((event.name_line, event.when_line))
-        questions.append(dict(id=i, lines=[lines[n] for n in range(low, high + 1) if n in lines][:80],
-                              question=f"'{event.name}'의 날짜가 {event.first.month}월 {event.first.day}일인가요?"))
+        questions.append(dict(id=i, **detail(event), question=meaning))
     for events in multiple.values():
         dates = list(dict.fromkeys((str(e.first), str(e.last) if e.last else None) for e in events))
-        questions.append(dict(id=len(questions), lines=list(lines.values()), dates=dates,
-                              question=f"'{events[0].name}'은 적힌 날짜·기간마다 각각 있는 일인가요? "
-                              "각각 열리거나 운영하면 예, 하루나 한 기간인데 날짜가 엇갈렸으면 아니오예요. "
+        questions.append(dict(id=len(questions), dates=dates, events=[detail(e) for e in events],
+                              question=meaning + " 이름이 맞고 적힌 날짜·기간마다 각각 해당하면 예(하는 날이든 쉬거나 하지 않는 기간이든), "
+                              "하루나 한 기간인데 날짜가 엇갈렸으면 아니오예요. "
                               "비가 올 때 미루는 날이나 바뀌기 전 날짜처럼 둘 중 하나만 맞아도 아니오예요."))
     try:
-        yes = event_book.confirm(questions, model=model)
+        yes = event_book.confirm(questions, lines=[[n, line] for n, line in lines.items()], model=model)
     except (ModelError, TimeoutError):
         yes = set()
     return ({(e.id, e.when) for i, e in enumerate(far) if i not in yes},
@@ -271,8 +276,8 @@ def _read(part, start, positions, months, rooms, model, until, stats, end):
         stats["paired"] += len(far) + len(multiple)
         doubt, mixed = _pairs(far, multiple, lines, model)
         for row in rows:
-            why = ("한 자료에 날짜가 다르게 적혀 있어요" if row["key"] in mixed else
-                   "이름과 날짜가 떨어져 있어 짝을 확인해 주세요" if (row["key"], row["evidence"]["when"]) in doubt else None)
+            why = ("이름과 날짜의 짝을 확인해 주세요"
+                   if row["key"] in mixed or (row["key"], row["evidence"]["when"]) in doubt else None)
             if why and row["status"] == "pending":
                 row.update(status="unread", evidence=dict(row["evidence"], reason=why))
             if row["key"] in multiple and row["key"] not in mixed:
