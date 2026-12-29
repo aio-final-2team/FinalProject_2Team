@@ -186,7 +186,10 @@ def consultation_items(initial, body, today, latest, proposals, *, messages=(), 
             item = previous
         grouped[item], preferences[item], wanted[item] = fields, current, (text, part)
         previous = item
-    return grouped, preferences, {item: text or part for item, (text, part) in wanted.items()}
+    # 확인이 필요해 멈춘 상담도 희망 날은 새 글을 먼저 본다. 뒤 글을 이어 붙일 상담을 고를 때는 쓰지 않는다.
+    held = {item: _unsplit_preference(body[slice(*item.evidence_span)], item.evidence_span, body, latest, today) for item in grouped
+            if item.work_type == "consultation" and item.evidence_span and item not in preferences}
+    return grouped, held | preferences, {item: text or part for item, (text, part) in wanted.items()}
 
 
 def _slot_args(pref, today, args):
