@@ -1,3 +1,4 @@
+import { flushSync } from "react-dom";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -57,11 +58,14 @@ const settled = (turn: Turn): Turn => turn.results
   ? { ...turn, results: Object.fromEntries(Object.entries(turn.results).map(([i, r]): [string, ActionResult] => [i, r.state === "running" ? UNKNOWN : r])) }
   : turn;
 
-const EXAMPLE_QUESTIONS: { text: string; teacherOnly?: boolean }[] = [
+/* 12/29 성주: 하루 순서대로. 행사 준비물은 안내 글에 있어 선생님 칩에서는 뺀다. 아이 이름은 넣지 않는다.
+   fill: 서버는 한 문장만 받아 되물은 답이 이어지지 않으니, 아이와 내용을 이어 적게 앞말까지만 채운다 */
+const EXAMPLE_QUESTIONS: { text: string; fill?: string; teacherOnly?: boolean; directorOnly?: boolean }[] = [
+  { text: "오늘 우리 반 투약·하원 요청은?" },
+  { text: "관찰 기록 남겨 줘", fill: "관찰 기록 남겨 줘: ", teacherOnly: true },
   { text: "알림장 초안 확인해 줘", teacherOnly: true },
   { text: "상담 요청 확인해 줘", teacherOnly: true },
-  { text: "오늘 우리 반 투약·하원 요청은?" },
-  { text: "이번 주 행사 준비물은?" },
+  { text: "이번 주 행사 준비물은?", directorOnly: true },
 ];
 export function answerTurn(r: StaffAnswer) {
   const tasks = r.task_keys?.length ? r.task_keys : undefined;
@@ -138,7 +142,7 @@ export default function AskV2() {
   const { user, role } = useSession();
   const call = role === "director" ? "원장님" : "선생님";
   /* 원장님은 반 화면(알림장·상담)이 없어서 원 일정과 묻는 말 예시만 둔다. 서버도 원장님께는 나머지 카드를 고르지 않는다 */
-  const examples = role === "director" ? EXAMPLE_QUESTIONS.filter((x) => !x.teacherOnly) : EXAMPLE_QUESTIONS;
+  const examples = EXAMPLE_QUESTIONS.filter((x) => (role === "director" ? !x.teacherOnly : !x.directorOnly));
   const storeKey = historyKey(user?.id);
   const [turns, setTurns] = useState<Turn[]>(() => readHistory(storeKey));
   const [text, setText] = useState("");
@@ -276,7 +280,7 @@ export default function AskV2() {
             </div>
             <details className="card" style={{ padding: "10px 12px", gap: 8 }}>
               <summary style={{ cursor: "pointer", fontSize: 13, fontWeight: 700 }}>AI와 무엇을 함께할 수 있나요?</summary>
-              <p className="fn">질문에 필요한 자료를 찾아 답해요. 연결된 일은 말로 시킬 수도 있어요.</p>
+              <p className="fn">“이번 주 행사 준비물은?”처럼 물으면 필요한 자료를 찾아 답해요. 연결된 일은 말로 시킬 수도 있어요.</p>
               <p className="fn">“해 드릴까요?”라는 확인 카드에서 [네]를 누르면 이 대화에서 완료해요. 바꾸려면 [고치기]를 눌러 다시 말씀해 주세요.</p>
             </details>
           </section>}
@@ -285,7 +289,7 @@ export default function AskV2() {
               {t.log ? <OnGroup><div className="bub ans in">{t.log}</div></OnGroup> : <>
                 <div className="bub me in">{t.q}</div>
                 {t.tasks && <TaskReply tasks={t.tasks} />}
-                {(!t.tasks || t.a || t.showCare || t.actions?.length || t.evidence?.length) && <Answer turn={t} onRetry={retry} onResult={(i, r) => setTurns((v) => v.map((o) => o.id === t.id ? { ...o, results: { ...o.results, [i]: r } } : o))} onOther={() => { setText(t.q); setAgain(true); requestAnimationFrame(() => questionInput.current?.focus()); }} />}
+                {!!(!t.tasks || t.a || t.showCare || t.actions?.length || t.evidence?.length) && <Answer turn={t} onRetry={retry} onResult={(i, r) => setTurns((v) => v.map((o) => o.id === t.id ? { ...o, results: { ...o.results, [i]: r } } : o))} onOther={() => { setText(t.q); setAgain(true); requestAnimationFrame(() => questionInput.current?.focus()); }} />}
               </>}
             </div>
           ))}
@@ -296,7 +300,7 @@ export default function AskV2() {
         {turns.length === 0 && <>
         <p className="fn" style={{ margin: 0 }}>질문 예시 · 누르면 입력창에 채워져요</p>
         <div role="group" aria-label="질문 예시" style={{ display: "flex", gap: 6, overflowX: "auto", scrollbarWidth: "none", margin: "0 -16px", padding: "0 16px" }}>
-          {examples.map(({ text: question }) => <button key={question} type="button" className="pill chipb" style={{ height: 34, fontSize: 13, flex: "none" }} onClick={() => { setText(question); questionInput.current?.focus(); }} aria-label={`${question} 입력창에 채우기`}>{question}</button>)}
+          {examples.map(({ text: question, fill = question }) => <button key={question} type="button" className="pill chipb" style={{ height: 34, fontSize: 13, flex: "none" }} onClick={() => { flushSync(() => setText(fill)); questionInput.current?.focus(); questionInput.current?.setSelectionRange(fill.length, fill.length); }} aria-label={`${question} 입력창에 채우기`}>{question}</button>)}
         </div>
         </>}
         <div className="inp" style={{ paddingLeft: 6, paddingRight: 6, gap: 6 }}>

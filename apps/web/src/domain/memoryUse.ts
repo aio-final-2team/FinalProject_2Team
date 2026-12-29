@@ -9,11 +9,14 @@ export const MEMORY_USE: { kind: MemoryKind; line: string }[] = [
   { kind: "saved_answer", line: "비슷한 문의가 오면 표현을 참고해요. 사실은 원 자료에서 다시 찾아요" },
 ];
 const status = (m: Memory) => (typeof m.structured?.status === "string" ? (m.structured.status as string) : "active");
-export const inUse = (m: Memory) => m.kind === "tone" || ((m.kind === "rule" || m.kind === "saved_answer") && status(m) === "active");
+/** 상담실 규칙은 켜도 서버에 읽는 곳이 없다(#839 태웅님 확인). 서버가 읽기 시작하면 이 줄을 뺀다 */
+const unread = (m: Memory) => m.kind === "rule" && m.reason_code === "room_unavailable";
+export const inUse = (m: Memory) => m.kind === "tone" || (!unread(m) && (m.kind === "rule" || m.kind === "saved_answer") && status(m) === "active");
 /** 쓰지 않는 까닭 한마디. 없으면 적지 않는다 */
 export function whyIdle(m: Memory): string {
   if (m.kind === "saved_answer") return status(m) === "invalidated" ? "근거 자료가 바뀌어 더 쓰지 않아요" : "꺼짐";
   if (m.kind !== "rule") return "";
+  if (unread(m) && status(m) === "active") return "아직 상담 후보에 반영하지 못해요";
   return status(m) === "proposed" ? "받은함에서 켤지 정해 주세요" : status(m) === "declined" ? "켜지 않기로 했어요" : "꺼짐";
 }
 export function splitMemories(items: Memory[]) {

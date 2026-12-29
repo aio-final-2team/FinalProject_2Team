@@ -32,3 +32,10 @@ test('꺼 둔 상담 시간은 AI 기억에 보이지 않아요', () => {
   assert.deepEqual(splitMemories([hours('off')]), { used: [], idle: [] });
   assert.equal(splitMemories([hours('active')]).used.length, 1);
 });
+
+test('상담실 규칙은 켜도 읽는 곳이 없어 아직 쓰지 않는 기억이에요', () => {
+  const room = { ...row('r', 'rule', 'active'), reason_code: 'room_unavailable' };
+  const { used, idle } = splitMemories([room]);
+  assert.deepEqual([used.length, idle.map((i) => i.id)], [0, ['r']]);
+  assert.equal(whyIdle(room), '아직 상담 후보에 반영하지 못해요');
+});
