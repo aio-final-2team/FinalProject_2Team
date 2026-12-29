@@ -10,7 +10,7 @@ const mocks = {
     export const useQueries = () => [{isPending: false, isError: false, data: globalThis.notes ?? []}];`,
   '@/api/feed': 'export const useAlbum = () => ({});',
   '@/api/classPhotos': 'export const useFamilyClassPhotos = () => ({}); export const onePerFile = (x) => x;',
-  '@/api/meals': 'export const useMeals = (from, to, child) => { globalThis.menuAsked = [from, to, child]; return globalThis.menu ?? {data: []}; };',
+  '@/api/meals': `export const NO_MARK = '알레르기 표시 없음'; export const noMark = m => m.dishes.length > 0 && !m.dishes.some(d => d.numbers.length > 0); ` + 'export const useMeals = (from, to, child) => { globalThis.menuAsked = [from, to, child]; return globalThis.menu ?? {data: []}; };',
   '@/api/requests': 'export const useMyRequests = () => ({});',
   '@/api/staff': 'export const kstDate = () => "2026-12-29"; export const calendarQuery = () => ({}); export const useCalendar = () => ({}); export const kstDay = x => x; export const kstHm = x => x;',
   '@/components/AuthPhoto': 'export const AuthPhoto = () => null;',
@@ -83,7 +83,8 @@ test('[TEST] 앞날 급식은 알림장이 없어도 식단표의 음식과 알�
   assert.deepEqual(globalThis.menuAsked, ['2027-01-05', '2027-01-05', 'own-child']);
   assert.match(html, /1월 5일 식단표에 이렇게 적혀 있어요\./);
   assert.match(html, /점심 · 보리밥, 미역국\(대두·6번 원에 확인 중\)/);
-  assert.match(html, /오후 간식 · 고구마/);
+  assert.match(html, /오후 간식 · 고구마 \(알레르기 표시 없음\)/);
+  assert.equal(html.match(/알레르기 표시 없음/g).length, 1);
   assert.match(html, /오전 간식 · 원에 확인 중이에요/);
   globalThis.menu = {data: [], isPending: false, isError: false};
   assert.match(ask('2027-01-05'), /1월 5일 식단은 알림장과 식단표에 없어요\./);
