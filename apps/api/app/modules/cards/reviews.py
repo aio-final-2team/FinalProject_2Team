@@ -31,7 +31,7 @@ def review_payload(kind, payload):
     if kind in ("consult_summary", "daily_note"):
         return {}
     # 원문·대본·얼굴 분석 자료와 중첩 객체를 공용 검토표로 옮기지 않는다.
-    result = {k: payload[k] for k in ("text", "reason", "summary", "event_key") if isinstance(payload.get(k), str)}
+    result = {k: payload[k] for k in ("text", "reason", "summary", "event_key", "risk_reason") if isinstance(payload.get(k), str)}
     ids = payload.get("evidence_ids")
     if isinstance(ids, list) and all(type(i) in (int, str) for i in ids):
         result["evidence_ids"] = ids

@@ -138,6 +138,24 @@ def validate_proposal(request_type, body, proposal):
     return result
 
 
+def card_risk_reason(fields):
+    if fields.get("risk_level") not in ("urgent", "uncertain") and fields.get("urgency") != "urgent":
+        return None
+    reason = fields.get("risk_reason")
+    if not isinstance(reason, str) or not reason.strip():
+        reason = RISK_REASON_DEFAULTS.get(fields.get("risk_category")) or (
+            "바로 확인이 필요한 내용이 있어요." if fields.get("urgency") == "urgent" or fields.get("risk_level") == "urgent"
+            else "판단이 필요한 내용이 있어요.")
+    return mask_sensitive(" ".join(reason.split()))[:RISK_REASON_MAX]
+
+
+def carry_risk_reason(kind, whole, proposal, parts):
+    if proposal.get("risk_level") != "urgent" or not proposal.get("risk_reason"):
+        source = next((p for p in parts if isinstance(p, dict) and "urgent" in (p.get("risk_level"), p.get("urgency"))), None)
+        if source:
+            whole["risk_reason"] = card_risk_reason(validate_proposal(kind, "", source))
+
+
 def fee_to_director(kind, fields):
     """A에서 원비·환불 요청은 긴급이 아닐 때 원장 직접 답장으로 돌린다."""
     if (kind not in ("inquiry", "consultation", "complaint")
@@ -378,6 +396,7 @@ quote는 공백 외에 빠지는 부분 없이 원문 그대로 나눈다. 같�
     allowed = mixed if kind in mixed else (kind,)
     items = proposal.get("items")
     parts = [p for p in items if isinstance(p, dict)] if isinstance(items, list) else []
+    carry_risk_reason(kind, whole, proposal, parts)
     private = any(isinstance(v := p.get("child_info"), str) and v in CHILD_INFO for p in (proposal, *parts))
     # 나눌 글이 여럿인데 AI가 건너뛴 글이 있으면, 그 글에 민감한 질문이 있는지 모른다. 뒤 글의 분류로 답하지 않고 전체를 코드가 맡는다.
     unread = bool(proposal) and unquoted(masked, parent_spans(body, latest), parts)
@@ -434,6 +453,7 @@ quote는 공백 외에 빠지는 부분 없이 원문 그대로 나눈다. 같�
                 for _, _, fields in pieces:
                     if whole.get("risk_level") == "uncertain" and not fields["out_of_scope_kind"]:
                         fields["risk_level"] = "uncertain"
+                        fields.setdefault("risk_reason", whole.get("risk_reason"))
                 drop_old_fee(kind, whole,
                              [fields for _, (left, right), fields in pieces if right > latest], body)
                 if whole["out_of_scope_kind"] and not any(f["out_of_scope_kind"] for _, _, f in pieces):

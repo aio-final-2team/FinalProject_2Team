@@ -113,7 +113,8 @@ def save_proposal(conn: Connection, org_id: UUID, dispatch_id: UUID, draft: Card
     if not isinstance(candidates, list) or not candidates:
         raise ApiError(422, "VALIDATION_FAILED")
     with conn.begin_nested():
-        card_id = save_card(conn, org_id, dispatch_id, replace(draft, payload={}))
+        card_id = save_card(conn, org_id, dispatch_id, replace(draft, payload={
+            k: v for k, v in draft.payload.items() if k == "risk_reason"}))
         save_slots(conn, org_id, card_id, candidates)
         return card_id
 

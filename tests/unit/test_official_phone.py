@@ -40,9 +40,9 @@ QUOTED = [dict(chunk_id=1, quote="문의 031-123-4567")]
 
 @pytest.mark.parametrize("text", [REPLY, "행정실로 문의해 주세요.", None])
 def test_saved_review_opens_only_the_reply_text(text):
-    payload = dict(reason=OWN, summary=OWN, evidence=QUOTED) | (dict(text=text) if text else {})
+    payload = dict(reason=OWN, summary=OWN, risk_reason=OWN, evidence=QUOTED) | (dict(text=text) if text else {})
     saved = review_payload("reply_draft", payload)
-    assert saved["reason"] == saved["summary"] == "엄마 [전화번호]" and saved.get("text") == text
+    assert saved["reason"] == saved["summary"] == saved["risk_reason"] == "엄마 [전화번호]" and saved.get("text") == text
     assert review_payload("reply_draft", dict(text=f"{REPLY} {OWN}", evidence=QUOTED))["text"].count("[") == 2
 
 

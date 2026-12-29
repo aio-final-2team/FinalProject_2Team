@@ -377,9 +377,9 @@ def test_child_info_default_when_the_model_fails_or_is_off():
         assert "child_info" not in validate_proposal(kind, body, {"intent": "ask"})
 
     def resumed(flags, job="inquiry"):
-        req = dict(id="[TEST]", risk_level="normal", urgency="normal", intent="ask")
-        run = SimpleNamespace(body=body)
-        return _Run.flags(run, Mock(scalar=lambda *_: flags), req, {"id": 1}, SimpleNamespace(work_type=job, evidence_span=None))[0]
+        req = dict(id="[TEST]", risk_level="normal", risk_category=None, urgency="normal", intent="ask")
+        run = SimpleNamespace(body=body, inputs={})
+        return _Run.flags(run, Mock(scalar=lambda *_: flags), req, {"id": 1}, SimpleNamespace(seq=1, work_type=job, evidence_span=None))[0]
 
     assert resumed({"intent": "ask"})["child_info"] == "other"  # 이 칸이 생기기 전에 저장된 접수
     assert resumed({"intent": "ask", "child_info": None})["child_info"] is None
