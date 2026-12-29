@@ -136,7 +136,7 @@ def test_ai_preference_is_used_and_model_failure_falls_back(monkeypatch):
     assert '"today": "2026-11-30 (월)"' in seen[-1] and "010-1234-5678" not in seen[-1]
     assert sorted(slot_candidates(), key=slots.preference_key(value, now))[0]["start"] == at("2026-12-02T16:00:00")
     monkeypatch.setattr("agents.ask.OpenAIModel", model({"date_from": "2026-12-02", "date_to": "2026-12-02", "weekdays": [4]}))
-    assert slots.read_preference("[TEST] 셋째 날", now) == {"date_from": "2026-12-02", "date_to": "2026-12-02"}  # 틀린 요일
+    assert slots.read_preference("[TEST] 셋째 날", now) == {"invalid_date": True}  # 두 번 어긋나면 후보를 내지 않아요.
     monkeypatch.setattr("agents.ask.OpenAIModel", model({"date_from": "2026-12-01", "date_to": "2026-12-04", "weekdays": [2]}))
     assert slots.read_preference("[TEST] 이번 주 수요일", now)["weekdays"] == [2]
     monkeypatch.setattr("agents.ask.OpenAIModel", model({"weekdays": [], "after": None}))

@@ -23,7 +23,7 @@ OUT=Path(os.environ.get('P1N3_OUT',Path(__file__).parent))
 
 def save(rid,cases,summary,**extra):
     target=OUT if OUT.name==rid else OUT/rid; target.mkdir(parents=True,exist_ok=True)
-    data=dict(commit='ad2958df',model_calls=0,cases=cases,summary=summary,**extra)
+    data=dict(commit=os.environ.get('P1N3_COMMIT', 'working-tree'),model_calls=0,cases=cases,summary=summary,**extra)
     (target/'results.json').write_text(json.dumps(data,ensure_ascii=False,indent=2,default=str)+'\n')
     print('[TEST]',rid,summary)
 
@@ -63,9 +63,11 @@ def test_preference(monkeypatch):
        got=slots.read_preference(body,now,model=model)
        if mode in ('error','invalid'):assert got==slots.fallback_preference(body,now)
        cases.append(dict(text=body,mode=mode,expected=expected,actual=got,exact=got==expected,
+                         raw_answer=expected or {} if mode=='oracle' else {'weekdays':[9]} if mode=='invalid' else None,
+                         inputs=[] if model is None else [json.loads(c.args[1]) for c in model.json.call_args_list],
                          calls=0 if model is None else model.json.call_count))
     ctor=Mock(return_value=Mock(json=Mock(side_effect=TimeoutError('[TEST]'))))
-    monkeypatch.setattr(slots,'OpenAIModel',ctor);monkeypatch.setenv('LLM_MODEL_SUPERVISOR','[TEST]')
+    monkeypatch.setattr('agents.ask.OpenAIModel',ctor);monkeypatch.setenv('LLM_MODEL_SUPERVISOR','[TEST]')
     slots.read_preference('월요일',now)
     assert ctor.call_args.kwargs==dict(timeout=8.0,retry_delays=())
     save('상담·일정-11',cases,{m:dict(examples=12,exact=sum(c['exact'] for c in cases if c['mode']==m))

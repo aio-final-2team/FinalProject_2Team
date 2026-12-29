@@ -683,6 +683,7 @@ def consult_mode(card: Card) -> str | None:
 def _propose_slots(card: Card, teacher: UUID | None, round_no: int = 1, *, preferred_times=None, count=3) -> list[Slot]:
     """평일 15:00·16:00 중 확정·살아 있는 체크·켠 상담 시간 규칙과 맞지 않는 칸을 빼고 세 칸을 골라요."""
     from app.mock.memories import active_rules
+    from app.core.constants import CONSULTATION_WINDOW_DAYS
     from app.modules.consultations.slots import fallback_preference, preference_key, preferred_or_memory, rule_bounds
     if preferred_times is None:
         preferred_times = next((e.detail["preferred_times"] for e in reversed(events_of(card.request_id))
@@ -701,7 +702,7 @@ def _propose_slots(card: Card, teacher: UUID | None, round_no: int = 1, *, prefe
     rules = [rule["rule_json"] for rule in active_rules(card.org_id, teacher, ("slot_unavailable",))]
     candidates = []
     day = first
-    while day <= now().date()+timedelta(days=14):
+    while day <= now().date()+timedelta(days=CONSULTATION_WINDOW_DAYS):
         lower, upper = rule_bounds(rules, day, datetime.combine(day, time(), KST), datetime.combine(day, time.max, KST))
         for hour in (15, 16):
             start = datetime.combine(day, time(hour), KST)

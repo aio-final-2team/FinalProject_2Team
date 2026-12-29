@@ -10,6 +10,7 @@ from sqlalchemy.engine import Connection
 from app.modules.consultations import slot_audit
 from app.core import scope, users
 from app.core.errors import ApiError
+from app.core.constants import CONSULTATION_WINDOW_DAYS
 from app.core.schedule import KST
 from app.modules.consultations import bookings, slots as timetable
 from app.modules.orchestration.interfaces import CardDraft
@@ -71,7 +72,7 @@ def save_slots(conn: Connection, org_id: UUID, card_id: UUID, slots: list[dict])
     for row in slots:
         if (not isinstance(row, dict) or row.get("teacher_id") != teacher or not isinstance(row.get("room_id"), UUID)
                 or any(not isinstance(row.get(k), datetime) or not row[k].tzinfo for k in ("start", "end"))
-                or not today <= row["start"].astimezone(KST).date() <= today + timedelta(days=14)):
+                or not today <= row["start"].astimezone(KST).date() <= today + timedelta(days=CONSULTATION_WINDOW_DAYS)):
             raise ApiError(409, "INVALID_TRANSITION")
     if len({s["start"] for s in slots}) != len(slots):
         raise ApiError(422, "VALIDATION_FAILED")
