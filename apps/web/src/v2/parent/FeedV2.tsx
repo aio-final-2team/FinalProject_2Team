@@ -44,6 +44,9 @@ export default function FeedV2() {
   if (tab === "meetup" && rooms !== seenRooms) setSeenRooms(rooms);
   const orgLane = user ? { kind: "org" as const, id: user.org_id } : undefined;
   const posts = usePosts(tab === "class" ? classLane : tab === "org" ? orgLane : undefined);
+  const postId = tab === "org" ? params.get("post") : null;
+  const notice = useQuery({ queryKey: ["feed", "post", postId], enabled: !!postId, queryFn: () => api<{ post: Post }>(`/api/v1/posts/${postId}`).then((r) => [r.post]) });
+  const shown = postId ? notice : posts;
   /* 12/24 #740 새 글이 1분 넘게 안 뜨던 것: 피드를 보는 동안 30초마다, 창으로 돌아올 때 다시 읽는다(읽기만, AI 호출 없음) */
   const qc = useQueryClient();
   useEffect(() => {
@@ -62,9 +65,9 @@ export default function FeedV2() {
 
   const rows: Row[] = useMemo(() => tab === "neighborhood"
     ? (hood.data?.items ?? []).map((h) => ({ id: h.id, who: h.author_label, place: "동네", at: h.created_at, body: h.body, photos: h.photos, like: h.like_count, comment: h.comment_count, hood: h }))
-    : (posts.data ?? []).map((p: ClassPost) => ({ id: p.id, mine: isOwnPost(p, user?.id), who: isOwnPost(p, user?.id) ? "나" : p.lane === "class" ? p.author_label || "우리 반 보호자" : "원 소식", like: p.like_count, liked: p.liked_by_me, comment: p.comment_count, place: p.lane === "class" ? room : "원", at: p.created_at, body: p.body, photos: p.photos })),
-  [tab, hood.data, posts.data, user?.id, room]);
-  const q = tab === "neighborhood" ? hood : posts;
+    : (shown.data ?? []).map((p: ClassPost) => ({ id: p.id, mine: isOwnPost(p, user?.id), who: isOwnPost(p, user?.id) ? "나" : p.lane === "class" ? p.author_label || "우리 반 보호자" : "원 소식", like: p.like_count, liked: p.liked_by_me, comment: p.comment_count, place: p.lane === "class" ? room : "원", at: p.created_at, body: p.body, photos: p.photos })),
+  [tab, hood.data, shown.data, user?.id, room]);
+  const q = tab === "neighborhood" ? hood : shown;
   /* 보고 있는 동안 새로 온 글만 위에서 들어온다. 칸을 처음 열 때 있던 글은 그대로 */
   const seen = useRef<{ tab: string; ids: Set<string> } | null>(null);
   const seenKey = `${tab}|${tab === "class" ? classLane?.id : ""}`;

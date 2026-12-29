@@ -86,7 +86,7 @@ export function AllV2() {
 
 /** 알림 줄의 동그라미 아이콘: 무슨 소식인지에 맞춘다 */
 const alertIcon = (n: Notification): keyof typeof Ic =>
-  n.kind === "bus_arriving" ? "bus" : n.kind === "class_photo_published" ? "photo"
+  n.kind === "org_post" ? "news" : n.kind === "bus_arriving" ? "bus" : n.kind === "class_photo_published" ? "photo"
   : n.kind.startsWith("consult") || n.kind.startsWith("class_meetup") ? "tConsult"
   : n.kind.startsWith("note_") || n.subject_type === "daily_note" ? "news"
   : n.request_id || n.kind === "feed_comment" ? "tInquiry" : "bell";
@@ -116,6 +116,7 @@ export function AlertsV2() {
     : n.subject_type === "daily_note" || n.kind.startsWith("note_") ? `/parent/notes/${day(n)}`
     : n.kind === "bus_arriving" ? "/parent/bus"
     /* 요청·알림장에 매이지 않은 알림은 그 소식이 있는 피드로 보낸다 */
+    : n.kind === "org_post" && n.subject_id ? `/parent/feed?tab=org&post=${n.subject_id}`
     : n.kind === "feed_comment" ? "/parent/feed?tab=neighborhood"
     : n.kind.startsWith("class_meetup") ? "/parent/feed?tab=meetup"
     : null;

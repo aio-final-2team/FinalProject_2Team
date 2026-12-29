@@ -191,7 +191,7 @@ def share_neighborhood(user, post_id, value):
         return view(user, post, photos(post_id), children)
 
 
-def create(user, lane, target_id, body, uploads):
+def create(user, lane, target_id, body, uploads, *, notify=False):
     from app.mock import class_photos as engine
     with store._lock:
         children = context(user, lane, target_id)
@@ -221,6 +221,8 @@ def create(user, lane, target_id, body, uploads):
             for i in group:
                 added[i]["similar_photo_ids"] = [added[j]["id"] for j in group if j != i]
         event = record(user, "feed_post_created", post_id=str(post["id"]))
+        if lane == "org" and notify:
+            notify_org(user, post, event)
         for photo in added:
             for face in photo["faces"]:
                 face.update(photo_id=None, feed_photo_id=photo["id"])
@@ -312,6 +314,7 @@ def erase(post_id):
     """DB 저장소의 erase와 같아요. 글 내용·댓글·좋아요·사진 행과 거기서 찾은 얼굴 자료를 지우고 파일 이름을 돌려줘요."""
     state = store.state()
     post = state.feed_posts[post_id]
+    cancel_notice(post_id)
     post.update(deleted_at=post["deleted_at"] or store.now(), body=rules.ERASED)
     for comment in state.feed_comments.values():
         if comment["post_id"] == post_id:
@@ -354,6 +357,24 @@ def hide(user, post_id):
         if post["lane"] != "org" or user.role != "director":
             deny(user, post_id)
         if post["status"] != "hidden":
+            cancel_notice(post_id)
             post["status"] = "hidden"
             record(user, "feed_post_hidden", post_id=str(post_id))
         return view(user, post, photos(post_id), children)
+
+
+def notify_org(user, post, event):
+    state = store.state()
+    recipients = {uid for child in state.children.values() if child.org_id == user.org_id
+                  for uid in child.guardian_ids if uid != user.id}
+    for uid in recipients:
+        recipient = state.users.get(uid)
+        if recipient and recipient.org_id == user.org_id and recipient.role == "parent" and recipient.is_active:
+            notifications.create(event, uid, "org_post", post["body"].strip().splitlines()[0], post["id"],
+                                 subject_type="feed_post", dedupe_key=f"org_post:{post['id']}:{uid}")
+
+
+def cancel_notice(post_id):
+    state = store.state()
+    state.notifications = {key: n for key, n in state.notifications.items()
+                           if not (n.kind == "org_post" and n.subject_id == post_id and n.status == "pending")}

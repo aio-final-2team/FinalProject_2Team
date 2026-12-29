@@ -16,13 +16,14 @@ export function ComposeSheet({ open, onClose, lane, kids, laneLabel }: { open: b
   const create = useCreatePost(lane);
   const toast = useToast();
   const [body, setBody] = useState("");
+  const [notify, setNotify] = useState(true);
   const [files, setFiles] = useState<File[]>([]);
   const [picked, setPicked] = useState<string[]>([]);
   const [err, setErr] = useState("");
   const previews = useMemo(() => files.map((f) => URL.createObjectURL(f)), [files]);
   useEffect(() => () => previews.forEach((u) => URL.revokeObjectURL(u)), [previews]);
 
-  const reset = () => { setBody(""); setFiles([]); setPicked([]); setErr(""); };
+  const reset = () => { setBody(""); setNotify(true); setFiles([]); setPicked([]); setErr(""); };
   const close = () => { reset(); onClose(); };
 
   const addFiles = (list: FileList | null) => {
@@ -39,7 +40,7 @@ export function ComposeSheet({ open, onClose, lane, kids, laneLabel }: { open: b
 
   const submit = () =>
     create.mutate(
-      { body: body.trim(), files, tags: files.map(() => picked) },
+      { body: body.trim(), files, tags: files.map(() => picked), notify: lane?.kind === "org" ? notify : undefined },
       {
         onSuccess: () => { toast({ kind: "ok", title: "올렸어요", sub: laneLabel }); close(); },
         onError: (e) => {
@@ -58,6 +59,7 @@ export function ComposeSheet({ open, onClose, lane, kids, laneLabel }: { open: b
         <span className="text-footnote font-semibold">내용</span>
         <textarea value={body} onChange={(e) => setBody(e.target.value)} maxLength={2000} rows={4} placeholder="함께 나누고 싶은 이야기를 적어 주세요" className="rounded-md border-[1.5px] border-line bg-card px-3 py-2.5 text-body outline-none focus:border-accent focus:shadow-[0_0_0_3px_var(--tint)]" />
       </label>
+      {lane?.kind === "org" && <label className="flex items-center gap-2 text-footnote"><input type="checkbox" checked={notify} disabled={create.isPending} onChange={(e) => setNotify(e.target.checked)} />보호자에게 알림 보내기</label>}
       <div className="grid gap-2">
         <span className="text-footnote font-semibold">사진 {files.length > 0 && <span className="tabular-nums text-ink2">({files.length}/{MAX_PHOTOS})</span>}</span>
         {previews.length > 0 && (

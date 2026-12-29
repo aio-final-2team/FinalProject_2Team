@@ -1855,3 +1855,76 @@ def test_class_post_author_shows_whose_guardian_within_the_class(client, parent,
     assert labels(parent)[theirs["id"]] == "노을이 보호자"
     assert client.get(f"{BASE}/posts/{mine['id']}", headers=parent_other).json()["post"]["author_label"] == "하늘이 보호자"
     assert post(client, parent, root=ORG)["author_label"] is None  # 원 소식은 전처럼 이름 없이
+
+
+# 올리는 사람이 고른 원 소식만 같은 원의 보호자에게 한 번씩 알려요.
+def org_notices(mode):
+    if mode == "mock":
+        return [n.__dict__ for n in store.state().notifications.values() if n.kind == "org_post"]
+    with transaction() as c:
+        return [dict(n) for n in c.execute(text("SELECT * FROM notifications WHERE kind='org_post'")).mappings()]
+
+
+@pytest.mark.parametrize("value", [None, "false", "true"])
+def test_org_notice_opt_in_and_first_line(client, teacher, feed_backend, value):
+    fields = {} if value is None else {"notify": value}
+    own = post(client, teacher, root=ORG, tags=[], body="[TEST] 원 소식 첫 줄\n둘째 줄", **fields)
+    rows = org_notices(feed_backend)
+    assert bool(rows) == (value == "true")
+    assert all(n["title"] == "원 소식이 올라왔어요" and n["body"] == "[TEST] 원 소식 첫 줄"
+               and str(n["subject_id"]) == own["id"] and n["subject_type"] == "feed_post" for n in rows)
+
+
+def test_org_notice_recipients_deduped_and_author_excluded(client, parent, feed_backend):
+    own = post(client, parent, root=ORG, tags=[], notify="true")
+    rows = org_notices(feed_backend)
+    # parent02는 두 반의 아이와 연결돼 있지만 한 줄만 받아요. parent01은 글쓴이라 빠져요.
+    assert seed.PARENT not in {n["recipient_id"] for n in rows}
+    assert sum(n["recipient_id"] == seed.PARENT_OTHER for n in rows) == 1
+    assert len(rows) == len({n["recipient_id"] for n in rows})
+    user = backend.users.get_user(seed.PARENT)
+    if feed_backend == "mock":
+        event = next(e for e in store.state().events if e.action == "feed_post_created" and e.detail["post_id"] == own["id"])
+        feed.notify_org(user, store.state().feed_posts[UUID(own["id"])], event)
+    else:
+        from app.modules.feed import feed as db_feed
+        with transaction() as c:
+            event = c.execute(text("SELECT * FROM events WHERE action='feed_post_created' ORDER BY id DESC LIMIT 1")).mappings().one()
+            db_feed.notify_org(c, user, {"id": UUID(own["id"]), "body": "[TEST]"}, event)
+    assert org_notices(feed_backend) == rows
+
+
+def test_org_notice_only_org_and_valid_boolean(client, parent, teacher, feed_backend):
+    assert create(client, teacher, root=ORG, tags=[], notify="maybe").status_code == 422
+    own = post(client, parent, tags=[], notify="true")
+    assert own["lane"] == "class"
+    assert not org_notices(feed_backend)
+
+
+def test_org_notice_uses_delivery_schedule(client, teacher, feed_backend, monkeypatch):
+    from datetime import datetime
+    from app.core.schedule import KST
+    from app.mock import notifications as mock_notifications
+    from app.modules.notifications import notifications as db_notifications
+    later = datetime(2099, 1, 5, 9, tzinfo=KST)
+    monkeypatch.setattr(mock_notifications if feed_backend == "mock" else db_notifications,
+                        "deliver_after", lambda *a, **kw: later)
+    post(client, teacher, root=ORG, tags=[], notify="true")
+    assert all(n["deliver_after"] == later for n in org_notices(feed_backend))
+
+
+@pytest.mark.parametrize("action", ["delete", "hide"])
+def test_org_notice_cancelled_before_delivery(client, teacher, director, feed_backend, action):
+    own = post(client, teacher, root=ORG, tags=[], notify="true")
+    assert org_notices(feed_backend)
+    url = f"{BASE}/posts/{own['id']}"
+    response = client.delete(url, headers=teacher) if action == "delete" else client.patch(url, headers=director, json={"status": "hidden"})
+    assert response.status_code in (200, 204), response.text
+    assert not org_notices(feed_backend)
+
+
+def test_org_notice_push_keeps_lock_screen_private():
+    from app.modules.notifications import push
+    msg = push.message(123, "org_post", None, "[TEST] token")["message"]
+    assert msg["notification"] == {"title": "원 소식이 올라왔어요", "body": push.PUSH_BODY}
+    assert msg["android"]["priority"] == "normal"
