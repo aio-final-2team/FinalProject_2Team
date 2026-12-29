@@ -108,7 +108,7 @@ export function MenuReview({id}: {id:string}) {
   const asks = review.questions;
   return <>
     {asks === null && <p role="status">알레르기 물음을 준비하는 중이에요.</p>}
-    {!!asks?.length && <AllergyQuestions key={asks.map(a=>a.item+a.foods.length).join()} doc={q.data} questions={asks}/>}
+    {!!asks?.length && <AllergyQuestions key={asks.map(a=>a.item+a.foods.map(f=>f.day+f.meal+f.name)).join()} doc={q.data} questions={asks}/>}
     <Editor key={review.rows.map(r=>r.id).join()} doc={q.data} review={review}/>
   </>;
 }
