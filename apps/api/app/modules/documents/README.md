@@ -24,9 +24,9 @@
 - 새 업로드의 적재 실패는 POST 응답의 `error`로 확인해요. 실패 자료 행은 지우므로 목록에 없고 상세는 404예요. 다시 올리면 새 ID로 접수해요. 예전부터 남아 있던 failed 행의 재적재 경로는 유지해요.
 - 자료 파일은 2MiB까지만 받고 초과하면 413으로 거절해요. DOCX·HWPX는 ZIP 전체 항목의 압축을 푼 크기 합계도 2MiB까지이며, 넘으면 적재를 failed로 끝내요.
 - **검색은 낱말 검색부터**: 질문을 낱말로 나눠(조사 떼기) 찾은 비율(0~1)로 점수를 매기고, 같으면 제목·위치에 낱말이 있는 조각을 앞에 둬요. `document_chunks.embedding`은 비워 두고, bge-m3 벡터 검색은 T33에서 같은 함수 뒤에 붙여요. 알림장 시연에는 검색이 필요 없어요.
-- **적재는 요청 안에서 바로**: 모델을 부르지 않는 가벼운 일이고, 파일 원문 열이 DB에 없어서 API·Celery 워커 어느 쪽에서도 같은 결과가 나오게 접수 요청 안에서 끝내요(모의 API와 같음). 무거운 임베딩은 저장된 조각을 읽어 뒤에서 할 거예요.
-- `.md`·`.markdown`·`.txt`(UTF-8), `.pdf`(pypdf), `.docx`(python-docx), `.hwpx`(표준 zipfile·XML)를 읽어요. 공용 `core/document_text.py`를 DB·mock이 함께 써요. DOCX 본문 문단·표는 문서 순서로, HWPX는 `Contents/sectionN.xml`의 문단 글자를 번호 순으로 읽고 기존 파싱·맞춰 보기·임베딩 흐름에 넘겨요.
-- 옛 `.hwp`와 글이 없는 PDF·DOCX·HWPX(스캔본 포함)는 `failed`, 오류 코드는 기존 `UPSTREAM_UNAVAILABLE`, 안내는 "한글에서 hwpx나 PDF로 저장해 올려 주세요"예요. 다른 확장자는 "지금은 .md·.txt·.pdf·.docx·.hwpx 글 파일만 읽을 수 있어요"로 안내해요. OCR은 하지 않아요.
+- **적재는 요청 안에서 바로**: 공지·일정·식단·규정에 쪽 그림이 있으면 DB 연결 밖에서 읽기 AI를 부르고, 파일 원문 열이 DB에 없어서 API·Celery 워커 어느 쪽에서도 같은 결과가 나오게 접수 요청 안에서 끝내요. 모의 API는 그림 AI를 부르지 않아요. 무거운 임베딩은 저장된 조각을 읽어 뒤에서 할 거예요.
+- `.md`·`.markdown`·`.txt`(UTF-8), `.pdf`(pdfplumber), `.docx`(python-docx), `.hwpx`(표준 zipfile·XML)를 읽어요. 공용 `core/document_text.py`를 DB·mock이 함께 써요. DOCX 본문 문단·표는 문서 순서로, HWPX는 `Contents/sectionN.xml`의 문단 글자를 번호 순으로 읽고 기존 파싱·맞춰 보기·임베딩 흐름에 넘겨요.
+- 옛 `.hwp`와 글이 없는 DOCX·HWPX는 `failed`, 오류 코드는 기존 `UPSTREAM_UNAVAILABLE`, 안내는 "한글에서 hwpx나 PDF로 저장해 올려 주세요"예요. 다른 확장자는 "PDF·한글·워드·글 파일이나 찍은 서류를 올릴 수 있어요"로 안내해요.
 
 ## 원 자료 넣기
 
@@ -68,3 +68,11 @@ AI가 관찰 기록을 고르면 고른 날의 담임 관찰 기록을 날마다
 AI가 자료를 고르지 못해 고정 검색으로 돌아가면 원 자료만 찾아요.
 근거는 cards.draft.record_evidence에 남기고 학부모 sources·saved_answers에는 넣지 않아요. 모의는 아직 안 붙여요.
 사진 속 활동 근거는 cards.draft.photo_evidence에 남기고, 승인 답변으로 저장하지 않아요.
+
+## 스캔본·찍은 서류 (v0.22.63)
+
+- `.jpg`·`.jpeg`·`.png`·`.webp`는 실제 그림 형식을 검사하고 EXIF 방향 → RGB → 긴 변 2400 이하(확대 없음) → JPEG95로 한 쪽을 만들어요. 서버 업로드 한도는 2MiB예요. 두 웹 올리기 창은 같은 축소기를 쓰고, 95에서 2MiB를 넘으면 85→75만 다시 시도해요.
+- 공지·일정·식단·규정은 스캔 PDF의 글자 20자 미만 쪽도 200dpi 그대로 기존 쪽 읽기·대조·의심 줄 재읽기로 보내요. 글자 PDF의 가림은 그대로이며, 좌표가 없는 스캔·찍은 서류는 이름·얼굴·번호를 덮지 못한 그림을 OpenAI·TypeSafe로 보내요. 옮긴 글과 의심 줄은 저장 전에 같은 `mask_sensitive`를 줄별로 써서 정정할 줄의 글자를 맞춰요.
+- 못 읽은 쪽은 `unread_pages`, 실제 추출 글로 대신한 쪽만 ‘글자만 읽었어요’예요. 미독 그림도 원래 쪽 번호로 보관해 뒤 일정 확인과 의심 줄 그림 번호가 밀리지 않아요.
+- 전부 못 읽거나 상담 시간표·법령·공공 자료에 그림을 올리면 `failed`와 "서류를 읽지 못했어요. 글씨가 또렷하게 보이게 다시 올려 주세요."예요. 모의 모드는 그림 AI 없이 같은 실패 안내를 줘요. 상세는 기존 본문 조각과 비공개 의심 줄 JPEG 경로를 써요.
+- 관련 단위: `tests/unit/test_document_scans.py`; DB 적재·전화번호 의심 줄 정정: `tests/integration/db/test_document_scans_upload.py`; 웹: `apps/web/tests/document-scans.test.mjs`.
