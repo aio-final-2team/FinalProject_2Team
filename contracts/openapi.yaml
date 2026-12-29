@@ -4935,6 +4935,10 @@ paths:
                   default: '[]'
                   title: Child Ids
                   type: string
+                notify:
+                  default: false
+                  title: Notify
+                  type: boolean
               required:
               - body
               title: PostUpload
@@ -5171,6 +5175,10 @@ paths:
                   default: '[]'
                   title: Child Ids
                   type: string
+                notify:
+                  default: false
+                  title: Notify
+                  type: boolean
               required:
               - body
               title: PostUpload
@@ -15653,6 +15661,7 @@ components:
           - bus_arriving
           - photo_face_candidate
           - feed_comment
+          - org_post
           - join_requested
           - consultation_cancelled
           - class_photo_failed
