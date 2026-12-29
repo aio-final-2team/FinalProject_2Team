@@ -3,6 +3,7 @@
 from pathlib import Path
 
 from agents import audience
+from agents.ask import NO_PERSON, Door
 from agents.graphs import answer
 from agents.graphs.answer import _verified_evidence, draft_answer
 from tests.unit.test_answer_graph import Checker, Writer
@@ -18,7 +19,8 @@ def run(chunk):
     writer = Writer({"text": "별빛반은 해당 안 돼요.", "evidence": [{"chunk_id": 7, "quote": QUILT}],
                      "no_evidence": False, "conflict": False})
     checker = Checker()
-    result = draft_answer("이불 언제 보내요", lambda kind, query: [chunk] if kind == "notice" else [], writer, checker,
+    result = draft_answer("이불 언제 보내요", lambda kind, query: [chunk] if kind == "notice" else [],
+                          Door("답 쓰기", NO_PERSON, model=writer), Door("답 검사", NO_PERSON, model=checker),
                           who={"role": "학부모", "child": "하늘", "classroom": "별빛반", "age_group": 4})
     return result, writer, checker
 
@@ -80,6 +82,17 @@ def test_the_rule_for_disagreeing_lines_is_attached_to_writer_and_checker_only_w
         assert with_rule.payloads[0]["chunks"][0]["open_lines"] == lines
     assert rule in w_both.system and answer._prompt("audience_lines.md", "## 안내 대상").rstrip() in w_both.system
     assert "open_lines" not in str(result["evidence"])
+
+
+def test_the_rule_for_calendar_facts_is_attached_to_writer_and_checker_only_with_day_lines():
+    """설명이 없으면 AI가 사실 줄을 원문처럼 인용해 버려지고, 원장이 확인한 쉬는 날의 답이 빈칸이 된다."""
+    rule = answer._prompt("day_lines.md", "## 원 일정과 식단").rstrip()
+    plain = {k: v for k, v in CHUNK.items() if k != "audience_lines"}
+    facts = ["개천절: 2025-10-03(금) 원이 쉬는 날. 원이 확인했다"]
+    (_, w_plain, c_plain), (_, w_day, c_day) = (run(chunk) for chunk in (plain, plain | {"day_lines": facts}))
+    for without, with_rule in ((w_plain, w_day), (c_plain, c_day)):
+        assert "day_lines" not in without.system and with_rule.system.replace("\n" + rule + "\n", "", 1) == without.system
+        assert with_rule.payloads[0]["chunks"][0]["원 일정과 식단"] == facts
 
 
 def test_a_line_the_school_is_choosing_is_not_left_as_a_blank_conflict_card():

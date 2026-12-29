@@ -47,7 +47,7 @@ def task_answer(tasks):
     return f"위의 {buttons} 버튼에서 바로 볼 수 있어요."
 
 
-CARE_LABELS = {"medication": "투약", "pickup": "귀가"}
+CARE_LABELS = {"medication": "투약", "pickup": "하원"}
 CARE_SHOWN = 10
 
 
@@ -56,35 +56,48 @@ OTHER_ALLERGY_NOTE = "물어보신 아이는 지금 맡은 반에 없어요. 다
 
 
 def care_answer(requests, named=None):
-    """투약·귀가는 민감정보라 AI에 보내지 않아요. AI는 이 질문이라는 것만 고르고, 답은 요청 기록으로 코드가 써요."""
+    """투약·하원은 민감정보라 AI에 보내지 않아요. AI는 이 질문이라는 것만 고르고, 답은 요청 기록으로 코드가 써요."""
     if named and named.get("other") and not named.get("mine"):
         return OTHER_CARE_NOTE
     if named and named.get("mine"):
         requests = [row for row in requests if row["child_name"] in named["mine"]]
-    parts, today = [], datetime.now(KST).date()
-    # 할 날(care_date)이 오늘인 것만 오늘 일로 세요. 다른 날 일은 건수만 알려요.
-    later = sum(1 for row in requests if row.get("care_date") not in (None, today))
-    requests = [row for row in requests if row.get("care_date") in (None, today)]
-    for kind, label in CARE_LABELS.items():
-        rows = [row for row in requests if row["type"] == kind]
-        rows.sort(key=lambda row: (row.get(f"{kind}_time") or "99", row["created_at"]))
-        lines = []
+    today = datetime.now(KST).date()
+
+    def on(row):  # '오늘 케어' 화면과 같이, 할 날을 안 적었으면 접수한 날이에요.
+        return row.get("care_date") or row["created_at"].astimezone(KST).date()
+
+    def told(kind, rows, days=False):
+        rows = sorted(rows, key=lambda row: (on(row), row.get(f"{kind}_time") or "99", row["created_at"]))
         for row in rows[:CARE_SHOWN]:
             asked = row["created_at"].astimezone(KST).date()
-            facts = [row["child_name"], row.get(f"{kind}_time"), f"“{row['title']}”",
-                     None if asked == today else f"{asked.month}월 {asked.day}일 접수",
+            facts = [f"{on(row).month}월 {on(row).day}일" if days else None, row["child_name"], row.get(f"{kind}_time"), f"“{row['title']}”",
+                     None if days or asked == today else f"{asked.month}월 {asked.day}일 접수",
                      "확인 전" if row["status"] == "received" else "확인함, 아직 완료 전"]
-            lines.append("· " + " · ".join(fact for fact in facts if fact))
+            yield "· " + " · ".join(fact for fact in facts if fact)
         if len(rows) > CARE_SHOWN:
-            lines.append(f"· 외 {len(rows) - CARE_SHOWN}건")
-        parts.append("\n".join([f"{label} {len(rows)}건", *lines]) if rows else f"아직 안 끝난 {label} 요청은 없어요.")
-    tail = f"\n\n다른 날 할 투약·귀가 요청 {later}건은 아이 화면에서 볼 수 있어요." if later else ""
-    answer = "\n\n".join(parts) + tail + "\n\n확인과 완료는 ‘오늘 케어’ 화면에서 할 수 있어요."
-    if named is not None:
-        answer += "\n\n맡은 반의 요청만 보여요."
+            yield f"· 외 {len(rows) - CARE_SHOWN}건"
+
+    # 할 날이 오늘인 것과 지났는데 안 끝난 것은 줄로, 앞으로 할 것은 건수만 알려요.
+    now, past, none = [], [], []
+    for kind, label in CARE_LABELS.items():
+        rows = [row for row in requests if row["type"] == kind]
+        due = [row for row in rows if on(row) == today]
+        late = [row for row in rows if on(row) < today]
+        if due:
+            now.append("\n".join([f"{label} {len(due)}건", *told(kind, due)]))
+        else:
+            none.append(label)
+        if late:
+            past.append("\n".join([f"날이 지났는데 완료하지 않은 {label} {len(late)}건", *told(kind, late, days=True)]))
+    if past:  # '오늘 케어' 화면에는 오늘 것만 있어요.
+        past.append("날이 지난 요청은 아이 화면에서 완료할 수 있어요.")
+    later = sum(on(row) > today for row in requests)
+    parts = [*now, *([f"오늘 남은 {'·'.join(none)} 요청은 없어요."] if none else []), *past]
+    if later:
+        parts.append(f"앞으로 할 투약·하원 요청 {later}건은 아이 화면에서 볼 수 있어요.")
     if named and named.get("other"):
-        answer += "\n\n" + OTHER_CARE_NOTE
-    return answer
+        parts.append(OTHER_CARE_NOTE)
+    return "\n\n".join(parts)
 
 
 def allergy_answer(rows, named=None):
@@ -97,8 +110,6 @@ def allergy_answer(rows, named=None):
     lines = [f"보호자가 확인한 알레르기 메모가 있는 아이는 {len(rows)}명이에요."] if rows else [
         "보호자가 확인한 알레르기 메모가 없어요. 적지 않았을 수도 있으니 보호자께 한 번 더 확인해 주세요."]
     lines.extend(f"· {row['child_name']} · {' / '.join(row['notes'])}" for row in rows)
-    if named is not None:
-        lines.append("맡은 반의 기록만 보여요.")
     if named and named.get("other"):
         lines.append(OTHER_ALLERGY_NOTE)
     return "\n".join(lines)

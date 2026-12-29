@@ -1,3 +1,4 @@
+import { EventRow, MonthCal, ScheduleList, useSchedule } from "../MonthCal";
 import { distinctNotifications } from "@/api/notifications";
 import { setTheme, useTheme } from "@/app/theme";
 /* 학부모 v2 · 전체(P10)와 알림(P9). 캔버스 형태 그대로.
@@ -18,7 +19,6 @@ import { nameI } from "@/domain/notes";
 import { Av, BackTop, Ic } from "./ParentV2Layout";
 import { findNote, hm, md, useChild, useTodayBooking, useTodayRequests } from "./data";
 import { BState } from "./BState";
-import { Checking, SchedRow } from "./Todo";
 
 type Row = { to: string; t: string; d?: string; ic: keyof typeof Ic; tone?: "blue" };
 
@@ -42,9 +42,10 @@ export function AllV2() {
         { to: "/parent/child", ic: "photo", t: `${name} 사진`, d: "선생님이 보낸 사진과 성장 영상" },
       ] },
       { name: "원", rows: [
+        /* 선생님 전체와 같은 이름·순서. 원 소식은 피드 탭에 있어 여기서 뺌(12/29 성주) */
+        { to: "/parent/all/meals", ic: "menu", t: "식단표" },
+        { to: "/parent/all/docs", ic: "letter", t: "가정통신문" },
         { to: "/parent/schedule", ic: "tConsult", t: "원 일정", d: next ? `${md(next.date)} ${next.title}` : "선생님이 확인한 원 일정" },
-        { to: "/parent/feed?tab=org", ic: "news", t: "원 소식", d: "원에서 올린 소식" },
-        { to: "/parent/all/docs", ic: "news", t: "가정통신문·식단표", d: "원에서 보낸 안내문과 식단" },
       ] },
       { name: "설정", rows: [
         { to: "/parent/memory", ic: "spark", tone: "blue", t: "유치온이 기억한 내용", d: "돌봄 메모, 상담과 연락" },
@@ -169,38 +170,18 @@ export function AlertsV2() {
 
 /** 원 일정(12/23 벤치마킹: Google·Apple 캘린더 목록): 달별로 묶고, 줄은 날짜·제목·남은 날. 출처는 맨 아래 한 줄로 모은다 */
 export function ScheduleV2() {
-  const cal = useCalendar(kstDate(0), kstDate(30));
-  const items = cal.data ?? [];
-  const thisYear = kstDate(0).slice(0, 4);
-  const months: { key: string; title: string; items: typeof items }[] = [];
-  for (const e of items) {
-    const key = e.date.slice(0, 7);
-    let m = months.find((x) => x.key === key);
-    if (!m) { m = { key, title: `${key.slice(0, 4) === thisYear ? "" : `${key.slice(0, 4)}년 `}${Number(key.slice(5, 7))}월`, items: [] }; months.push(m); }
-    m.items.push(e);
-  }
+  const today = kstDate(0);
+  const s = useSchedule(today);
+  const rows = s.rows.map((e) => ({ e, node: (
+    <EventRow key={`${e.occasion ?? e.event_id ?? e.document_id}:${e.date}`} e={e} today={today} to={`/parent/notice/${e.document_id}`}
+      warn={e.conflict && e.conflict_dates?.length ? `통신문마다 날짜가 달라요(${e.conflict_dates.map(md).join(", ")}). 선생님께 확인해 주세요.` : undefined} />
+  ) }));
   return (
     <>
-      <BackTop to="/parent/all" label="전체" title="원 일정" sub="앞으로 30일" />
+      <BackTop to="/parent/all" label="전체" title="원 일정" sub="원에서 확정한 일정이에요. 누르면 원문이 열려요." />
       <main className="body">
-        <Checking from={kstDate(0)} to={kstDate(30)} />
-        {cal.isPending ? <div className="skel" /> : cal.isError ? (
-          <BState face="sorry"><h3>일정을 불러오지 못했어요</h3><button type="button" className="btn ghost" onClick={() => cal.refetch()}>다시 불러오기</button></BState>
-        ) : items.length === 0 ? (
-          <BState face="guide"><h3>앞으로 30일 안에 잡힌 원 일정이 없어요</h3></BState>
-        ) : (
-          <>
-            {months.map((m) => (
-              <section key={m.key} className="pweek">
-                <p className="pweek-t">{m.title}</p>
-                <div className="card rlist pnotes">
-                  {m.items.map((e) => <SchedRow key={`${e.date}-${e.title}`} e={e} />)}
-                </div>
-              </section>
-            ))}
-            <p className="small" style={{ textAlign: "center", margin: "4px 0 0" }}>선생님이 확인한 일정이에요. 누르면 통신문 원문이 열려요</p>
-          </>
-        )}
+        <MonthCal s={s} />
+        <ScheduleList s={s} rows={rows} fail={<BState face="sorry"><h3>일정을 불러오지 못했어요</h3><button type="button" className="btn ghost" onClick={() => void s.q.refetch()}>다시 불러오기</button></BState>} />
       </main>
     </>
   );
@@ -214,23 +195,30 @@ const markChecking = (c: Chunk, checking: Doc["checking"] = []) => c.content.spl
     return line.includes(value) ? line.replace(value, () => value + mark) : `${line} ${mark}`;
   }, text)).join("\n");
 
+/** 본문 첫 줄이 제목과 같으면 뺀다(선생님 DocumentV2와 같은 규칙). '확인 중' 표시는 원문 줄 번호로 붙으므로 표시를 붙인 글에서 뺀다 */
+function dropTitle(text: string, titles: string[]) {
+  const [first, ...rest] = text.trimStart().split("\n");
+  return titles.includes(first.replace(/^#+\s*/, "").trim()) ? rest.join("\n").trim() : text;
+}
+
 /** 원 일정의 출처 통신문 원문(12/24). 데이터는 GET /documents/{id}: 보호자가 볼 수 있는 사용 중 자료만 서버가 준다 */
 export function NoticeV2() {
   const { id } = useParams();
   const q = useDocument(id);
-  const back = useSearchParams()[0].get("from") === "docs" ? { to: "/parent/all/docs", label: "목록" } : { to: "/parent/schedule", label: "원 일정" };
+  const from = useSearchParams()[0].get("from");
+  const back = from === "meals" ? { to: "/parent/all/meals", label: "식단표" } : from === "docs" ? { to: "/parent/all/docs", label: "가정통신문" } : { to: "/parent/schedule", label: "원 일정" };
   const d = q.data;
+  const chunks = (d?.chunks ?? []).filter((c) => !c.suspicious && c.content.trim());
   return (
     <>
-      <BackTop {...back} title={d ? docTitle(d) : "통신문"} sub={(d && docKind(d)) ?? undefined} />
+      <BackTop {...back} title={d ? docTitle(d) : from === "meals" ? "식단표" : "가정통신문"} sub={(d && docKind(d)) ?? undefined} />
       <main className="body">
         {q.isPending ? <div className="skel" /> : q.isError || !d ? (
-          <BState face="sorry"><h3>통신문을 열지 못했어요</h3></BState>
+          <BState face="sorry"><h3>자료를 열지 못했어요</h3></BState>
         ) : (
           <section className="card" style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr)", gap: 12, padding: 16 }}>
-            <h2 className="sec" style={{ margin: 0 }}>{docTitle(d)}</h2>
             {d.checking?.some((at) => !at.changed) && <p className="small" role="note" style={{ margin: 0 }}>원에서 확인하고 있는 내용이 있어요. 아래에 '확인 중'이라고 적힌 곳이에요.</p>}
-            {(d.chunks ?? []).filter((c) => !c.suspicious && c.content.trim()).map((c) => <Markdown key={c.index} text={markChecking(c, d.checking)} />)}
+            {chunks.map((c, i) => ({ index: c.index, text: i ? markChecking(c, d.checking) : dropTitle(markChecking(c, d.checking), [d.title, docTitle(d)]) })).filter((c) => c.text.trim()).map((c) => <Markdown key={c.index} text={c.text} />)}
           </section>
         )}
       </main>

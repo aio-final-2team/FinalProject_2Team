@@ -17,7 +17,7 @@ import { addDays, HOLD_RANGE, holdDays, ymd } from "./holdDays";
  *   POST /cards/{id}/reclassify (normal: reason, urgent: risk_category 필수).
  */
 
-export type SheetKind = "dismiss" | "consult_dismiss" | "reject_time" | "hold" | "urgent" | "complete";
+export type SheetKind = "escalate" | "dismiss" | "consult_dismiss" | "reject_time" | "hold" | "urgent" | "complete";
 type Choice = { label: string; code?: string };
 
 /** 보호자에게 가는 이유(문의 거절·상담 거절)는 보호자가 읽는 문장으로 쓴다 */
@@ -37,6 +37,7 @@ const URGENT: Choice[] = [
 ];
 
 const SHEET: Record<SheetKind, { title: string; sub: string; choices: Choice[]; ok: string; danger?: boolean; free?: boolean }> = {
+  escalate: { title: "원장님께 보고", sub: "보호자에게는 보이지 않아요.", choices: [], ok: "보고하기", free: true },
   dismiss: { title: "이 문의를 거절할까요?", sub: "고른 이유가 보호자에게 함께 가요.", choices: DISMISS, ok: "거절하기", danger: true, free: true },
   consult_dismiss: { title: "이 상담을 받지 않을까요?", sub: "고른 이유가 보호자에게 함께 가요. 상담은 여기서 끝나요.", choices: CONSULT_DISMISS, ok: "상담 거절하기", danger: true, free: true },
   reject_time: { title: "이 시간은 어려울까요?", sub: "스케줄 에이전트가 다른 시간을 다시 골라 보호자에게 보내요.", choices: REJECT_TIME, ok: "다른 시간 받기", free: true },
@@ -75,7 +76,7 @@ export type ActionBody = { kind: SheetKind; code?: string; text: string; until?:
 
 export function ReasonSheet({ kind, onClose, onSubmit }: { kind: SheetKind; onClose: () => void; onSubmit: (b: ActionBody) => Promise<void> }) {
   const s = SHEET[kind];
-  const [pick, setPick] = useState<number | "free" | null>(kind === "complete" ? "free" : null);
+  const [pick, setPick] = useState<number | "free" | null>(["complete", "escalate"].includes(kind) ? "free" : null);
   const [free, setFree] = useState("");
   const closed = useClosedDays(ymd(new Date()), ymd(addDays(new Date(), HOLD_RANGE)), kind === "hold");
   const days = closed.data ? holdDays(closed.data) : []; /* 쉬는 날을 읽기 전에는 날짜를 고르게 하지 않는다 */
@@ -86,7 +87,7 @@ export function ReasonSheet({ kind, onClose, onSubmit }: { kind: SheetKind; onCl
   const freeRef = useRef<HTMLTextAreaElement>(null);
   useEffect(() => { if (pick === "free" && kind !== "complete") freeRef.current?.focus(); }, [pick, kind]);
   const text = pick === "free" ? free.trim() : pick === null ? "" : s.choices[pick].label;
-  const ready = !!text && (kind !== "hold" || days.some((x) => x.value === day));
+  const ready = (kind === "escalate" || !!text) && (kind !== "hold" || days.some((x) => x.value === day));
   const go = async () => {
     if (!ready || busy) return;
     setBusy(true); setErr("");
@@ -123,8 +124,8 @@ export function ReasonSheet({ kind, onClose, onSubmit }: { kind: SheetKind; onCl
         </div>
       )}
       {pick === "free" && (
-        <textarea ref={freeRef} className="rfree" rows={2} maxLength={300} value={free} onChange={(e) => setFree(e.target.value)}
-          placeholder={kind === "complete" ? "예: 전화로 이야기 나누고 마무리했어요" : "이유를 한 줄로 적어 주세요"} aria-label="이유 직접 쓰기" />
+        <textarea ref={freeRef} className="rfree" rows={2} maxLength={kind === "escalate" ? 500 : 300} value={free} onChange={(e) => setFree(e.target.value)}
+          placeholder={kind === "escalate" ? "원장님께 물을 말 (선택)" : kind === "complete" ? "예: 전화로 이야기 나누고 마무리했어요" : "이유를 한 줄로 적어 주세요"} aria-label={kind === "escalate" ? "원장님께 물을 말" : "이유 직접 쓰기"} />
       )}
       {kind === "hold" && (
         <>
@@ -153,6 +154,7 @@ export function ReasonSheet({ kind, onClose, onSubmit }: { kind: SheetKind; onCl
 /** 서버로 보내는 본문. 이유 코드가 없는 이유는 other + 문장 그대로 */
 export function submitAction(cardId: string, version: number, b: ActionBody) {
   const post = (path: string, body: object) => api(`/api/v1/cards/${cardId}/${path}`, { method: "POST", body: JSON.stringify({ version, ...body }) });
+  if (b.kind === "escalate") return post("decisions", { decision: "escalate", ...(b.text ? { reason_text: b.text } : {}) });
   if (b.kind === "urgent") return post("reclassify", { risk_level: "urgent", risk_category: b.code, reason: b.text });
   if (b.kind === "hold") return post("decisions", { decision: "hold", reason_text: b.text, hold_until: b.until });
   if (b.kind === "complete") return post("decisions", { decision: "complete", reason_text: b.text });

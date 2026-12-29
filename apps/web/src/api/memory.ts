@@ -9,7 +9,7 @@ import { api } from "./client";
 export type MemoryKind = "rejection_reason" | "preference" | "tone" | "care_note" | "saved_answer" | "rule";
 export type Memory = {
   id: number | string; kind: MemoryKind; reason_code: string | null; content: string; structured: Record<string, unknown>; created_at: string;
-  title?: string; child_id?: string | null; child_name?: string | null;
+  title?: string; title_generated?: boolean; child_id?: string | null; child_name?: string | null;
   confirm_status?: "pending" | "confirmed" | "discarded" | null; confirmed_at?: string | null;
   source?: "memory" | "saved_answer" | "rule";
 };

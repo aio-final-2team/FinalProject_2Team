@@ -75,8 +75,10 @@ def test_friday_to_monday_moves_only_linked_reminders(seeded_db, design):
         for name, day, quote in [("음악회", FRIDAY, extra), ("숲소풍", MONDAY, f"- 숲소풍: {MONDAY} 준비물 물병")]]
     assert found["closed_days"] == [FRIDAY + timedelta(days=1), FRIDAY + timedelta(days=2)] and found["checking"] == []
     with seeded_db.connect() as conn:
-        assert conn.scalar(text("SELECT count(*) FROM agent_dispatch WHERE source_kind='event_check'")) == (
-            2 if design == "a" else 0)
+        assert conn.scalar(text("SELECT count(*) FROM agent_dispatch WHERE source_kind='event_check'")) == 0
+        assert conn.execute(text("""SELECT source_id,source_kind FROM agent_dispatch WHERE source_id=ANY(:ids)
+            ORDER BY source_id,source_kind"""), dict(ids=[str(old["id"]), str(current["id"])])).all() == sorted(
+                (str(doc), kind) for doc in (old["id"], current["id"]) for kind in ("doc_compare", "event_read", "menu_read"))
         if design == "legacy":
             assert conn.scalar(text("SELECT count(*) FROM notifications WHERE dedupe_key LIKE 'calendar:%'")) == 0
             assert not before and not other
@@ -103,11 +105,11 @@ def test_rollback_keeps_the_old_plan_and_disagreeing_notice_stops_it(seeded_db, 
     before = reminders(seeded_db)
     assert len(before) == 3
 
-    def fail(connection, row, version):
+    def fail(connection, org, document, kind):
         raise RuntimeError("[TEST] 배정 실패")
 
     with monkeypatch.context() as broken:
-        broken.setattr(ingest, "_enqueue_checks", fail)
+        broken.setattr("app.modules.orchestration.store.enqueue_document", fail)
         failed, _ = upload(MONDAY, old["id"], extra="수정")
     assert failed["ingest_status"] == "failed"
     assert reminders(seeded_db) == before

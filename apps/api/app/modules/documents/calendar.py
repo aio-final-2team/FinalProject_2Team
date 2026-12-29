@@ -194,6 +194,9 @@ def confirm(user, body):
             connection.execute(text("DELETE FROM org_events WHERE id=:id AND org_id=:org"), {"id": old["id"], "org": user.org_id})
         if row:
             _settle_alike(connection, user, row, event_id, values["occasion"])
+        if old and old["status"] == "confirmed" and any(old[k] != body[k] for k in ("date", "end_date", "closed")):
+            from app.modules.documents import correction_jobs
+            correction_jobs.changed(connection, user, old, body, event_id)
         sync_reminders(connection, user.org_id)
         return confirmed_item(dict(one(" AND e.id=:id", id=event_id)))
 

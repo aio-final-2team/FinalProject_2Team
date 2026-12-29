@@ -93,9 +93,9 @@ def test_care_question_is_answered_by_code_from_requests(monkeypatch):
     result = staff_ask.respond("[TEST] 오늘 약 먹일 아이 있어?", lambda *_: [], {}, care=lambda: rows)
     asked = today - timedelta(days=1)
     assert result["evidence"] == [] and result["answer"].splitlines() == [
-        "투약 2건", f"· [TEST]새봄 · 09:10 · “감기약이요” · {asked.month}월 {asked.day}일 접수 · 확인함, 아직 완료 전",
-        "· [TEST]하늘 · 12:30 · “해열제 5ml 먹여 주세요” · 확인 전", "",
-        "아직 안 끝난 귀가 요청은 없어요.", "", "확인과 완료는 ‘오늘 케어’ 화면에서 할 수 있어요."]
+        "투약 1건", "· [TEST]하늘 · 12:30 · “해열제 5ml 먹여 주세요” · 확인 전", "", "오늘 남은 하원 요청은 없어요.", "",
+        "날이 지났는데 완료하지 않은 투약 1건", f"· {asked.month}월 {asked.day}일 · [TEST]새봄 · 09:10 · “감기약이요” · 확인함, 아직 완료 전", "",
+        "날이 지난 요청은 아이 화면에서 완료할 수 있어요."]
     assert len(sent) == 1 and "해열제" not in sent[0] and "하늘" not in sent[0]
 
 
@@ -106,7 +106,7 @@ def test_care_with_other_cards_names_them_too(monkeypatch):
     cards = "위의 '남은 업무' 버튼에서 바로 볼 수 있어요."
     assert staff_ask.respond("[TEST] 질문", lambda *_: [], {})["answer"] == cards  # 없으면 카드만
     assert staff_ask.respond("[TEST] 질문", lambda *_: [], {}, care=lambda: [row])["answer"] == (
-        "아직 안 끝난 귀가 1건도 있어요. ‘오늘 케어’ 화면에서 확인해 주세요.\n" + cards)
+        "아직 안 끝난 하원 1건도 있어요. ‘오늘 케어’ 화면에서 확인해 주세요.\n" + cards)
 
 
 def test_a_line_the_director_chose_is_shown_with_its_own_document_even_with_a_phone_number(monkeypatch):

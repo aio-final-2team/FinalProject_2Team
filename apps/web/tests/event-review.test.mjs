@@ -32,7 +32,14 @@ test('원문 줄 옆에 이름·날짜·종류를 보이고, 여럿이면 한 �
   assert.match(html, /재롱잔치<\/b>.*모이는 날.*12월 18일 금요일.*원문 · 재롱잔치는 12월 18일\(금\).*맞아요.*고치기.*일정이 아니에요/);
   assert.match(html, /방학<\/b>.*쉬는 날.*12월 24일 목요일~1월 3일 일요일.*쉬는 날로 정하기/);
   assert.match(html, /소풍.*위에서 맞는 쪽을 골라 주세요.*졸업식.*날짜와 요일이 달력과 맞지 않아요/);
-  assert.match(html, /확인 전 2개 모두 맞아요/); // 엇갈렸거나 날짜가 분명하지 않은 줄은 한꺼번에 확인하지 않아요
+});
+
+test('한꺼번에 확인하는 단추는 쉬는 날·엇갈린 줄·날짜가 분명하지 않은 줄을 빼요', () => {
+  const plain = [row(), row({ id: 'd', title: '소풍' })], shut = row({ id: 's', title: '제헌절', closed: true, kind: 'period' });
+  assert.match(draw(ready(...plain)), /확인 전 2개 모두 맞아요/);
+  assert.match(draw(ready(...plain, shut, row({ id: 'c', conflict: true }), row({ id: 'u', status: 'unread' }),
+    row({ id: 'b', before: { event_id: 'old', date: '2026-12-17', end_date: null, closed: true } }))), /쉬는 날로 정하기.*쉬는 날 말고 2개 모두 맞아요/);
+  assert.doesNotMatch(draw(ready(row(), shut)), /모두 맞아요/);
 });
 
 test('선생님은 쉬는 날을 정하지 못해요', () => {
@@ -63,4 +70,10 @@ test('원장 할 일은 쉬는 날부터 물어요', () => {
   const task = { id: 'doc', title: '[TEST] 규정집', what: null };
   const html = overview([{ ...task, kind: 'closed', what: '개원기념일', date: '2026-12-25', end_date: null }, { ...task, kind: 'events' }, { ...task, kind: 'retry' }]);
   assert.match(html, /12월 25일 금요일을 쉬는 날로 정할까요\?.*개원기념일 · \[TEST\] 규정집.*자료에 적힌 일정을 확인해 주세요.*자료를 다시 읽어야 해요/);
+});
+
+
+test('이관 전 옛 물음의 설명은 다시 읽기 문구에 덮이지 않아요', () => {
+  const html = overview([{ id: 'doc', title: '[TEST] 옛 자료', kind: 'retry', what: '장부로 옮기기 전 원문을 확인해 주세요' }]);
+  assert.match(html, /장부로 옮기기 전 원문을 확인해 주세요/);
 });

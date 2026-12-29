@@ -115,6 +115,7 @@ def weekly(monkeypatch, *when):
     monkeypatch.setattr(event_book, "read", lambda data, **_: ([event_book.Event(
         id=1, name="숲 체험", name_line=1, kind="event", first="2032-12-07", when="2032-12-07", when_line=1, last="2032-12-21",
         last_text="2032-12-21", weekdays=["화"])], {ref: 1 for ref, *_ in data["date_refs"]}, []))
+    monkeypatch.setattr(event_book, "special", lambda weekly, **_: {w["id"]: True for w in weekly})
 
 
 def test_weekly_event_is_one_line_to_confirm_or_remove(db_client, monkeypatch):

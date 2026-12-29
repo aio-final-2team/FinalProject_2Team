@@ -35,6 +35,7 @@ type Detail = {
   messages: { id: number; sender_type: string; sender_role?: string | null; body: string; created_at: string }[];
   evidence: Evidence[];
   director_instruction?: { text: string } | null;
+  escalation_note?: { text: string; by: { display_name: string }; at: string } | null;
   parent_choices?: { slot_id: number; period: { start: string; end: string }; room: string }[];
   cancellations?: Cancellation[];
   parent_wish?: { text: string; at: string } | null;
@@ -269,6 +270,7 @@ export default function ThreadV2() {
     } finally { setBusy(false); }
   };
   const DONE: Partial<Record<SheetKind, (b: ActionBody) => [string, string?]>> = {
+    escalate: () => ["원장님께 보고했어요"],
     hold: (b) => ["보류했어요", b.until ? `${dayText(b.until)}에 다시 볼게요` : undefined],
     dismiss: () => ["거절했어요", "고른 이유가 보호자에게 갔어요"],
     consult_dismiss: () => ["상담을 거절했어요", "고른 이유가 보호자에게 갔어요"],
@@ -412,7 +414,7 @@ export default function ThreadV2() {
     ]
     : [
       { label: "보류", sub: "다시 볼 날을 정해요", onClick: () => setSheet("hold" as const) },
-      { label: escalated || urgent ? "원장님께 보고됨" : "원장님께 보고", disabled: escalated || urgent, onClick: () => quick("decisions", { decision: "escalate" }, "원장님께 보고했어요") },
+      { label: escalated || urgent ? "원장님께 보고됨" : "원장님께 보고", disabled: escalated || urgent, onClick: () => setSheet("escalate") },
       { label: "거절", sub: "이유가 보호자에게 가요", danger: true, onClick: () => setSheet(consultType ? "consult_dismiss" as const : "dismiss" as const) },
     ];
   /* 보내면 서버가 초안 칸을 보낸 글로 바꾼다. 그래서 끝난 글에서 자료가 없으면 선생님이 직접 쓴 글인지 알 수 없어 초안이라고 하지 않는다 */
@@ -466,6 +468,10 @@ export default function ThreadV2() {
       </header>
       {sheet && <ReasonSheet kind={sheet} onClose={() => setSheet(null)} onSubmit={submit} />}
       <main ref={mainRef} className="main bb" style={{ gap: 10, paddingBottom: barH + 16 }}>
+        {d.escalation_note && <section aria-label="원장님께 물은 말" className="card tight">
+          <p className="cap">원장님께 물은 말</p><p style={{ whiteSpace: "pre-wrap" }}>{d.escalation_note.text}</p>
+          <p className="fn num">{d.escalation_note.by.display_name} · {when(d.escalation_note.at)}</p>
+        </section>}
         {urgent && <p className="uband">긴급{escalated ? " · 원장님께 보고됨" : ""}</p>}
         <ol className="stepbar" aria-label="진행 단계" style={{ gridTemplateColumns: `repeat(${STEPS.length},1fr)` }}>
           {STEPS.map((n, i) => (
@@ -579,6 +585,7 @@ export default function ThreadV2() {
               {changed && <button type="button" className="cap" style={{ marginLeft: "auto", color: "var(--blue)", fontWeight: 700, background: "none", border: 0, padding: "4px 0", cursor: "pointer", flex: "none" }} onClick={() => setEdit(null)}>처음 초안으로</button>}
               <span className="ag">{AGENT.reply}</span>
             </div>}
+            {directed && originalDraft && !changed && <p className="fn" style={{ margin: "0 0 6px" }}>AI는 원장님 지시를 보지 못해요. 답에 들어갔는지 확인해 주세요.</p>}
             {compactDraft && <p className="fn" style={{ margin: "0 0 6px" }}>{did && `${did}. `}내용을 확인하고 보내 주세요.</p>}
             <div className="row" style={{ gap: 8, alignItems: "flex-end" }}>
               <textarea

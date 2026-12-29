@@ -105,6 +105,10 @@ class Door:
         if self.about is None:
             raise ValueError(f"{self.site}: 누구 일인지(About) 정하지 않고 AI를 불렀어요")
         _without_connection(self.site)
+        if '"day_lines"' in user:
+            data = json.loads(user, object_hook=lambda row: {
+                "원 일정과 식단" if key == "day_lines" else key: value for key, value in row.items()})
+            user = json.dumps(data, ensure_ascii=False)
         if self.spec.contacts:
             data = json.loads(user)
             if (masked := mask_nested(data)) != data:

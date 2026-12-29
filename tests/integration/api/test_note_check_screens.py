@@ -68,12 +68,13 @@ def patches(writes, note):
 
 
 def open_new(day, note):
-    """지금 화면(/teacher/notes/check)에서 이 아이를 펼친다."""
+    """지금 화면(/teacher/notes/check). 먼저 확인할 첫 아이는 누르지 않아도 펼쳐져 있다."""
     page, open_page, _ = day
     open_page("teacher", "/teacher/notes/check")
     children = page.get_by_role("region", name="아이별 확인 사유")
-    children.get_by_role("button").filter(has_text=note.open_checks[0]["problem"]).click()
-    return page, children.locator("section")
+    panel = children.locator("section")
+    panel.get_by_text(note.open_checks[0]["problem"], exact=True).wait_for()
+    return page, panel
 
 
 def open_old(day, note):
@@ -90,9 +91,9 @@ def test_new_screen_puts_each_reason_under_its_line(day, note, width):
     page.set_viewport_size(dict(width=width, height=844))
     page, panel = open_new(day, note)
     supplies, nap, meal, closed, other = [panel.get_by_text(c["problem"], exact=True) for c in note.open_checks]
-    in_order(panel.get_by_text(DAY, exact=True), closed, panel.get_by_text(CHILD, exact=True), nap, other, supplies, meal)
-    shown_once(page, note.open_checks)
-    panel.get_by_role("button", name="고치기", exact=True).click()
+    # 초안은 누르지 않아도 입력칸에 들어 있다.
+    assert panel.get_by_role("textbox", name="오늘 하루 문장").input_value() == DAY
+    assert panel.get_by_role("textbox", name="아이 메모 문장").input_value() == CHILD
     in_order(panel.get_by_role("textbox", name="오늘 하루 문장"), closed, panel.get_by_role("textbox", name="아이 메모 문장"), nap, other,
              panel.get_by_role("textbox", name="준비물 쓰기"), supplies, meal)
     shown_once(page, note.open_checks)
@@ -102,28 +103,32 @@ def test_new_screen_puts_each_reason_under_its_line(day, note, width):
 def test_new_screen_row_repeats_the_reason_only_when_folded(day, note):
     from playwright.sync_api import expect
 
-    page, panel = open_new(day, note)
+    other = next(n for n in store.state().notes.values() if n.child_id != note.child_id)
+    other.status = "needs_check"
+    other.open_checks = [check("day", "sensitive", "[TEST] 둘째 아이 까닭이에요.", "[TEST] 둘째 할 일")]
+    page, open_page, _ = day
+    open_page("teacher", "/teacher/notes/check")
     rows = page.get_by_role("region", name="아이별 확인 사유").get_by_role("button")
-    opened = rows.and_(page.get_by_role("button", expanded=True))
+    folded = rows.and_(page.get_by_role("button", expanded=False))
+    # 한 아이만 펼쳐져 있고, 다른 아이를 누르면 그 아이로 옮겨 간다.
+    expect(folded).to_have_count(1)
+    if note.open_checks[0]["problem"] in folded.inner_text():
+        folded.click()
+    expect(folded).to_contain_text("[TEST] 둘째 아이 까닭이에요.")
     shown_once(page, note.open_checks)
-    opened.click()
-    expect(panel).to_have_count(0)
-    expect(rows.filter(has_text=note.open_checks[0]["problem"])).to_contain_text(f"{note.open_checks[0]['problem']} 외 4건")
-    # 확인할 것이 없는 아이는 줄 아래에 까닭이 없으니 펼쳐도 안내가 남는다.
-    rows.filter(has_text="내용을 읽고 확인해 주세요.").first.click()
-    expect(opened).to_contain_text("내용을 읽고 확인해 주세요.")
+    folded.click()
+    expect(folded).to_contain_text(f"{note.open_checks[0]['problem']} 외 4건")
+    # 짚은 것이 없는 아이는 따로 묶고, 확인이 남으면 보낼 수 없다.
+    expect(page.get_by_role("button", name="명에게 보내기")).to_be_disabled()
 
 
 def test_new_screen_writes_the_missing_supplies(day, note):
     page, panel = open_new(day, note)
     field = panel.get_by_role("textbox", name="준비물 쓰기")
-    assert not field.count()
-    panel.get_by_role("button", name="고치기", exact=True).click()
     field.fill("[TEST] 버릴 글")
-    panel.get_by_role("button", name="취소").click()
-    field.wait_for(state="detached")
-    panel.get_by_role("button", name="고치기", exact=True).click()
+    panel.get_by_role("button", name="되돌리기").click()
     assert field.input_value() == ""
+    panel.get_by_role("button", name="확인했어요", exact=True).wait_for()
     field.fill(SUPPLIES)
     checks = list(note.open_checks)
     # 이 화면의 저장은 그 아이 확인을 함께 닫는다. 화면에 안 보인 확인을 닫지는 않는다.

@@ -37,7 +37,7 @@ def check(web, width, path, case, items, groups):
     else:
         part = page.get_by_role("article")
         expect(part.first).to_be_visible()
-    shots = Path(os.environ.get("W13_SHOTS", "Docs/QA/assets/화면/2026-12-29_W13/after"))
+    shots = Path(os.environ.get("W13_SHOTS", "var/test-artifacts/calendar-identity"))
     shots.mkdir(parents=True, exist_ok=True)
     name = "home" if path.endswith("home") else "old" if "/old/" in path else "calendar"
     page.screenshot(path=str(shots / f"{case}-{name}-{width}.png"), full_page=True)

@@ -66,11 +66,14 @@ SITES = {  # 이름: (파일, 함수). 모델에 보낼 글을 만드는 함수�
 }
 # 한 자리에서 지시문만 바꿔 더 부르는 곳이에요. 나가는 글은 같은 자리의 ROUTES가 같이 봐요.
 MORE = {("agents/event_book.py", "read"): "원 자료 옮기기", ("agents/event_book.py", "confirm"): "원 자료 옮기기",
+        ("agents/event_book.py", "special"): "원 자료 옮기기",
         ("agents/event_match.py", "match"): "자료 맞춰 보기", ("agents/event_match.py", "confirm"): "자료 맞춰 보기"}
 # 의심 문장만 같은 자리에 예/아니요로 다시 묻는 글을 만드는 곳이에요. 알림장 초안과 정정 글이 함께 써요.
 AGAIN = {("agents/note_recheck.py", "judge"): "알림장 검사"}
 # 앱에서는 모델을 넣어 주지 않아 부르지 않는 자리예요(비교 시험에서만 모델을 넣어요).
 UNUSED = {("agents/graphs/role_worker.py", "run_worker")}
+# 같은 모델 자리를 다른 입력 모양으로 부르는 함수도 빠짐없이 조사한다. 새 모델 자리는 아니다.
+REUSED_SITES = {(API + "modules/documents/reply_service.py", "correction_text.call"): {"답 쓰기", "답 검사"}}
 # 받은 글을 그대로 넘기거나 가려서 넘기기만 하는 껍데기예요. 글을 새로 만들지 않아요.
 WRAPPERS = {
     ("agents/llm.py", "OpenAIModel._call"), ("agents/guardrails/child_names.py", "NameModel.json"),
@@ -131,6 +134,9 @@ class Edge:
         frame, places = sys._getframe(1), {place: name for name, place in SITES.items()} | MORE | AGAIN
         while frame:
             path, name = frame.f_code.co_filename, frame.f_code.co_qualname.replace(".<locals>", "")
+            if path == str(ROOT / "agents/ask.py") and name == "Door.json":
+                site = frame.f_locals["self"].site
+                break
             # 자리 함수 안의 안쪽 함수(다른 스레드에서 부르는 lambda 등)는 그 바깥 자리 함수로 봐요.
             names = [".".join(name.split(".")[:n]) for n in range(name.count(".") + 1, 0, -1)]
             if path.startswith(str(ROOT)) and (site := next(filter(None, (
@@ -529,6 +535,19 @@ def 알레르기_물음(app):
     menu_questions.refresh(ORG)
 
 
+@route(답_쓰기=Rule(("아이 이름", "반·나이", "건강 이야기")), 답_검사=Rule(("아이 이름", "반·나이", "건강 이야기")))
+def 확정한_행사_정정(app):
+    from app.modules.documents import reply_service
+
+    message = "재롱잔치는 12월 17일이 아니라 12월 18일이에요."
+    app.answers["답 쓰기"] = dict(text=message)
+    app.answers["답 검사"] = dict(answer=True)
+    assert reply_service.correction_text("재롱잔치", "12월 17일", "12월 18일") == message
+    assert [site for site, _, _ in app.edge.calls] == ["답 쓰기", "답 검사"]
+    assert [set(json.loads(data)) for _, _, data in app.edge.calls] == [
+        {"name", "before", "after", "mode"}, {"name", "before", "after", "mode", "text"}]
+
+
 def unfilled(system, data):
     """값을 받지 못한 `{칸}`이에요. 실행할 때 채우는 칸은 남으면 안 되고, 나머지는 자료에 값이 있어야 해요."""
     names = set(re.findall(r"\{([a-z_]+)\}", system))
@@ -588,7 +607,8 @@ def call_places():
 
 def test_every_call_place_is_in_the_table():
     places, imports = call_places()
-    known = {*SITES.values(), *MORE, *WRAPPERS, *UNUSED, ("agents/llm.py", "OpenAIModel.json")}
+    known = {*SITES.values(), *MORE, *REUSED_SITES, *WRAPPERS, *UNUSED, ("agents/llm.py", "OpenAIModel.json")}
+    assert set().union(*REUSED_SITES.values()) <= set(SITES)
     assert set(places) == known, "새 호출 자리는 SITES와 ROUTES에 적고, 없어진 자리는 지워 주세요"
     # 껍데기는 안에서 여러 번 불러도 되지만, 글을 만드는 함수 하나에는 호출이 하나예요.
     assert {place: n for place, n in places.items() if n > 1 and place not in WRAPPERS} == {}

@@ -77,6 +77,17 @@ def meals(conn: Connection, org_id: UUID, scope: Scope, work_type: WorkType, fir
                              staff=scope.guardian_id is None)
 
 
+def nearby(conn: Connection, org_id: UUID, scope: Scope, work_type: WorkType, today: date) -> list[dict]:
+    """찾을 기간을 정하지 못했을 때 붙이는 가까운 일정과 식단."""
+    return day_sources.nearby(conn, org_id, scope.classroom_id, today, _reader(conn, org_id, scope, work_type),
+                              staff=scope.guardian_id is None)
+
+
+def closed_events(conn: Connection, org_id: UUID, scope: Scope, work_type: WorkType, first: date, last: date) -> list[dict]:
+    """기간 안에서 원이 확인한 쉬는 날과 그 원문만 준다."""
+    return day_sources.events(conn, org_id, first, last, scope.today, _reader(conn, org_id, scope, work_type), closed=True)
+
+
 def meeting_events(user, start: date, end: date) -> list[dict]:
     """모임 후보가 피할 원 행사. 사용자 달력과 같은 범위에서 그날 모이는 일만 읽는다."""
     from app.modules.documents.calendar import meeting_events as events
@@ -89,13 +100,6 @@ def closed_spans(conn: Connection, org_id: UUID, *, unconfirmed: bool = False) -
     from app.modules.documents.calendar import closed_spans as spans
 
     return spans(conn, org_id, unconfirmed=unconfirmed)
-
-
-def unread_lines(conn: Connection, org_id: UUID) -> set[str]:
-    """날짜를 사람이 확인하기로 한 일정의 원문 줄. 옛 행사 점검이 같은 줄을 또 묻지 않게 한다."""
-    from app.modules.documents.calendar import events
-
-    return {event["evidence"].get("quote", "").strip() for event in events(conn, org_id, ("unread",))}
 
 
 def day_meals(conn: Connection, org_id: UUID, classroom_id: UUID, day: date) -> tuple[list[dict], list[str]]:

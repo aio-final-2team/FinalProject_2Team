@@ -1,0 +1,54 @@
+{
+  "before": {
+    "W-16": {
+      "passed": 0,
+      "total": 2
+    },
+    "W-30": {
+      "passed": 0,
+      "total": 6
+    },
+    "W-28": {
+      "passed": 0,
+      "total": 2
+    },
+    "candidate_id_unit": {
+      "passed": 0,
+      "total": 1
+    }
+  },
+  "after": {
+    "W-16": {
+      "passed": 2,
+      "total": 2
+    },
+    "W-30": {
+      "passed": 6,
+      "total": 6
+    },
+    "W-28": {
+      "passed": 2,
+      "total": 2
+    },
+    "focused": {
+      "passed": 296,
+      "skipped": 1,
+      "failed": 0,
+      "seconds": 106.02
+    },
+    "web": {
+      "passed": 195,
+      "failed": 0
+    },
+    "typescript": "passed",
+    "vite_build": "passed"
+  },
+  "widths": [
+    390,
+    1280
+  ],
+  "repetitions_per_case_per_width_per_version": 1,
+  "real_ai_calls": 0,
+  "screenshots": 20,
+  "synthetic_data_only": true
+}

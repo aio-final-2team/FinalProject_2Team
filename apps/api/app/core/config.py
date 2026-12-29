@@ -1,13 +1,29 @@
 """환경 설정. 값은 .env.example의 이름을 그대로 읽는다(API 설계 문서 8장)."""
 
+import json
+import logging
 import os
 import re
 from math import isfinite
 from dataclasses import dataclass, field
-from datetime import date, time
+from datetime import date, datetime, time, timedelta, timezone
+from pathlib import Path
 
 _MOCK_JWT_SECRET = "local-dev-only-change-me-32-bytes-min"
 _EXAMPLE_JWT_SECRET = "replace-with-a-local-random-value"
+HOLIDAYS_FILE = next((parent / "data" / "external" / "public_holidays.json" for parent in Path(__file__).resolve().parents
+                      if (parent / "data" / "external" / "public_holidays.json").is_file()),
+                     Path("data") / "external" / "public_holidays.json")
+
+
+def _holidays():
+    table = json.loads(HOLIDAYS_FILE.read_text(encoding="utf-8"))
+    today = datetime.now(timezone(timedelta(hours=9))).date()
+    missing = {today.year, today.year + (today.month >= 11)} - set(table["years"])
+    if missing:
+        logging.getLogger(__name__).warning("공휴일 표가 없어요: %s (올해와 11월부터 다음 해를 확인해요)", sorted(missing))
+    extra = (d.strip() for d in os.getenv("HOLIDAYS", "").split(",") if d.strip())
+    return tuple(sorted({date.fromisoformat(d) for d in (*table["days"], *extra)}))
 
 
 @dataclass(frozen=True)
@@ -137,7 +153,7 @@ def load_settings() -> Settings:
         jwt_access_ttl_hours=int(os.getenv("JWT_ACCESS_TTL_HOURS", "12")),
         jwt_refresh_ttl_days=refresh_days,
         cors_origins=tuple(o.strip() for o in origins.split(",") if o.strip()),
-        holidays=tuple(date.fromisoformat(d.strip()) for d in os.getenv("HOLIDAYS", "").split(",") if d.strip()),
+        holidays=_holidays(),
         mock_stream_delay_ms=max(0, int(os.getenv("MOCK_STREAM_DELAY_MS", "300"))),
         work_hours=work_hours, medication_hours=medication_hours, immediate_risk_categories=categories,
         media_dir=os.getenv("MEDIA_DIR", "var/media"),

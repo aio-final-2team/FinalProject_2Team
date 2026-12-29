@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "@/api/client";
 import { useDocument, type Doc, type DocConflict } from "@/api/documents";
 
-const CHOICES = [["new", "새 자료가 맞아요"], ["old", "원래 게 맞아요"], ["both", "둘 다 맞아요, 다른 행사예요"]] as const;
+const CHOICES = [["new", "새 자료가 맞아요"], ["old", "원래 자료가 맞아요"], ["both", "다른 행사라 둘 다 맞아요"]] as const;
 const CHOSEN = { new: "새 자료가 맞다고 정했어요", old: "원래 자료가 맞다고 정했어요", both: "서로 다른 행사라 둘 다 맞다고 정했어요" };
 const box = { padding: 16, gap: 12 };
 
@@ -26,7 +26,7 @@ function Question({ doc, c }: { doc: Doc; c: DocConflict }) {
     <section className="grid rounded-lg bg-card text-callout text-ink" style={box} aria-label={`${c.label} 맞는 쪽 고르기`}>
       <b className="text-headline">{c.label} · 자료마다 다르게 적혀 있어요</b>
       {(["new", "old"] as const).map((side) => (
-        <div key={side} className="grid gap-2 rounded-md bg-fill" style={{ padding: 12 }}>
+        <div key={side} className="grid gap-2 rounded-md border border-line" style={{ padding: 12 }}>
           {c.lines?.filter((line) => line.side === side).map((line, i) => (
             <p key={i} className="break-words">
               <span className="block text-footnote text-ink2">{side === "new" ? "새 자료" : "원래 자료"} · {line.document_title}</span>
@@ -70,7 +70,7 @@ export function DocConflicts({ id }: { id: string }) {
   const all = doc.conflicts ?? [];
   return (
     <>
-      {doc.comparison === "waiting" && <p role="status">다른 자료와 맞춰 보는 중이에요. 창을 닫아도 자료에서 다시 볼 수 있어요.</p>}
+      {doc.comparison === "waiting" && <p role="status" className="text-footnote text-ink2">다른 자료와 맞춰 보는 중이에요. 창을 닫아도 자료에서 다시 볼 수 있어요.</p>}
       {doc.comparison === "failed" && <Retry doc={doc} />}
       {all.filter((c) => c.id && !c.choice).map((c) => <Question key={c.id} doc={doc} c={c} />)}
       {all.map((c) => c.choice && <p key={c.id} className="text-footnote text-ink2">{c.label} · {CHOSEN[c.choice]}</p>)}
