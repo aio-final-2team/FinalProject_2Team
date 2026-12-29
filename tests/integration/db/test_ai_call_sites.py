@@ -67,7 +67,7 @@ SITES = {  # 이름: (파일, 함수). 모델에 보낼 글을 만드는 함수�
 # 한 자리에서 지시문만 바꿔 더 부르는 곳이에요. 나가는 글은 같은 자리의 ROUTES가 같이 봐요.
 MORE = {("agents/event_book.py", "read"): "원 자료 옮기기", ("agents/event_book.py", "confirm"): "원 자료 옮기기",
         ("agents/event_book.py", "special"): "원 자료 옮기기",
-        ("agents/page_read.py", "_page"): "원 자료 옮기기", ("agents/event_confirm.py", "confirm"): "원 자료 옮기기",
+        ("agents/page_read.py", "_write"): "원 자료 옮기기", ("agents/event_confirm.py", "confirm"): "원 자료 옮기기",
         ("agents/event_match.py", "match"): "자료 맞춰 보기", ("agents/event_match.py", "confirm"): "자료 맞춰 보기"}
 # 의심 문장만 같은 자리에 예/아니요로 다시 묻는 글을 만드는 곳이에요. 알림장 초안과 정정 글이 함께 써요.
 AGAIN = {("agents/note_recheck.py", "judge"): "알림장 검사"}
@@ -503,7 +503,8 @@ def 자료_올리기(app):
     entry.run_dispatch(event_jobs.pending(ORG, doc["id"]))
 
 
-@route(원_자료_옮기기=Rule(("아이 이름", "반·나이", "건강 이야기", "물어본 글")))
+@route(원_자료_옮기기=Rule(("아이 이름", "반·나이", "건강 이야기", "물어본 글")),
+       자료_맞춰_보기=Rule(("아이 이름", "반·나이")))
 def 그림_자료_옮기고_확인(app):
     from datetime import date
     from agents.photos import jev
@@ -512,8 +513,14 @@ def 그림_자료_옮기고_확인(app):
     from tests.unit.test_page_images import pdf
 
     app.patch.setattr(jev, "probabilities", lambda *a: {})
-    app.answers["원 자료 옮기기"] = lambda data: ({"text": "## [TEST]\n- 소풍: 2026-12-18"} if "before" in data
-        else {"answers": [dict(id=q["id"], yes=True) for q in data["questions"]]})
+    def answer(data):
+        if "before" in data:
+            return {"text": "## [TEST]\n- 소풍: 2026-12-18"}
+        if "questions" in data:
+            return {"answers": [dict(id=q["id"], yes=True) for q in data["questions"]]}
+        return dict(kinds=[], rows=[], legend=[], periods=[], events=[], other_dates=[r[0] for r in data["date_refs"]])
+    app.answers["원 자료 옮기기"] = answer
+    app.answers["자료 맞춰 보기"] = dict(conflicts=[], same=[], answers=[])
     with transaction() as conn:
         conn.execute(text("UPDATE children SET display_name='김하늘' WHERE id=:id"), dict(id=seed.CHILD))
     response = app.client.post(BASE + "/documents", headers=auth(seed.DIRECTOR), files={"file": ("[TEST].pdf", pdf(), "application/pdf")},

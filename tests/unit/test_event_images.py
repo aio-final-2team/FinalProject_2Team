@@ -1,5 +1,7 @@
 """[TEST] 그림 일정 확인은 실제 AI 없이 전송과 미정 처리를 검사해요."""
 from datetime import date
+from io import BytesIO
+from PIL import Image
 import json
 from unittest.mock import AsyncMock
 import httpx
@@ -38,13 +40,16 @@ def test_text_reading_then_picture_confirmation(monkeypatch, visual, number, yes
     assert not confirmations or visual and all(c == [b"jpeg"] for c in confirmations)
 @pytest.mark.parametrize("mode,value", [("ok", 0.9), ("ok", 0.89), ("timeout", 0), ("bad", 0), ("no_key", 0), ("closed", 0.9)])
 def test_jev_fallback(monkeypatch, mode, value):
+    output = BytesIO()
+    Image.new("RGB", (400, 400)).save(output, "JPEG")
+    images = [output.getvalue()] * 2
     monkeypatch.setenv("TYPESAFE_API_KEY", "" if mode == "no_key" else "[TEST]")
     monkeypatch.setattr(event_confirm, "CLOSED_PASS", 0.95)
     post = AsyncMock(side_effect=httpx.ReadTimeout("[TEST]")) if mode == "timeout" else AsyncMock(return_value=httpx.Response(200, request=httpx.Request("POST", "https://test.invalid"), json={"answers": {"4": {"type": "noul", "noul": "bad" if mode == "bad" else value}}}))
     monkeypatch.setattr(httpx.AsyncClient, "post", post)
     seen = []
     monkeypatch.setattr(event_confirm, "ask", lambda *a, **kw: seen.append(kw["images"]) or {"answers": [{"id": 4, "yes": True}]})
-    assert event_confirm.confirm([b"jpeg", b"jpeg2"], [{"id": 4, "question": "[TEST] 날짜가 맞나", "closed": mode == "closed"}]) == {4: {"passed": True, "score": value if mode in ("ok", "closed") else None, "all_score": None}} and len(seen) == (0 if value >= 0.9 and mode != "closed" else 1)
+    assert event_confirm.confirm(images, [{"id": 4, "question": "[TEST] 날짜가 맞나", "closed": mode == "closed"}]) == {4: {"passed": True, "score": value if mode in ("ok", "closed") else None, "all_score": None}} and len(seen) == (0 if value >= 0.9 and mode != "closed" else 1)
     assert mode == "no_key" or (len((body := json.loads(post.await_args.kwargs["files"]["request"][1]))["assets"]) == 2 and set(body["questions"]) == {"4", "all"})
 
 def test_alternative_dates_ask_which_day_is_current(monkeypatch):

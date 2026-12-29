@@ -82,7 +82,7 @@ def probabilities(images, questions):
         return {}
     try:
         with model_call(MODEL, "DOCUMENT"):
-            return asyncio.run(_ask(images, key, questions={str(k): q if isinstance(q, dict) else {"type": "noul", "instructions": q}
+            return asyncio.run(_ask([_jpeg(image) for image in images], key, questions={str(k): q if isinstance(q, dict) else {"type": "noul", "instructions": q}
                                                           for k, q in questions.items()}))
     except Exception as error:
         logging.getLogger(__name__).warning("Jev document %s", type(error).__name__)

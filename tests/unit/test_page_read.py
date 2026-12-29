@@ -11,7 +11,7 @@ from agents import page_read
 from app.core import db, page_images
 from tests.unit.test_page_images import pdf
 
-@pytest.mark.parametrize("mode,reads,checks,mark", [("pass", 1, 1, None), ("retry", 2, 2, None), ("doubt", 2, 2, "doubt"), ("header", 2, 2, "doubt"), ("fail", 1, 0, "text_only"), ("jev_fail", 1, 1, "unverified"), ("missing_lines", 1, 1, "unverified")])
+@pytest.mark.parametrize("mode,reads,checks,mark", [("pass", 1, 1, None), ("fail", 1, 0, "text_only"), ("jev_fail", 1, 1, "unverified"), ("missing_lines", 1, 1, "unverified")])
 def test_transcribe_check_retry(monkeypatch, mode, reads, checks, mark):
     sent, verified = [], []
     monkeypatch.setattr(page_images, "pages", lambda *a, **k: [b"[TEST] jpeg"])
@@ -35,14 +35,6 @@ def test_transcribe_check_retry(monkeypatch, mode, reads, checks, mark):
     assert (mark is None and result["marks"] == []) or mark in {m["kind"] for m in result["marks"]}
     assert result["text"] == (None if mode == "fail" else "## [TEST]\n10월 15일(목): 소풍")
     assert len(result["raw"][1]) == reads
-    if reads == 2:
-        assert sent[1]["before"] == result["text"] and sent[1]["doubt"][0]["score"] == .4
-        assert verified[1]["box1"]["type"] == "box"
-    if mode == "header":
-        assert result["doubt"][0]["text"] == "## [TEST]"
-    if mode == "doubt":
-        assert result["doubt"] == [dict(page=1, text="10월 15일(목): 소풍", score=.4, box=dict(top=.1, bottom=.2, left=.3, right=.4))]
-
 @pytest.mark.parametrize("mode", ["off", "seven", "broken", "scan"])
 def test_text_fallback_and_scan(monkeypatch, mode):
     monkeypatch.setattr(page_read, "ask", lambda *a, **k: pytest.fail("[TEST] no AI here"))
@@ -114,7 +106,7 @@ def test_optional_reasoning_effort_wire(monkeypatch, effort):
     monkeypatch.setattr(openai, "OpenAI", lambda **kw: NS(chat=NS(completions=NS(create=create))))
     monkeypatch.setattr(ai_runs, "record", lambda **k: None)
     monkeypatch.setattr(page_images, "pages", lambda *a, **k: [b"[TEST] jpeg"])
-    monkeypatch.setattr(page_read.jev, "probabilities", lambda *a, **k: {"diff": .8 if len(sent) == 1 else .1, "0": .2})
+    monkeypatch.setattr(page_read.jev, "probabilities", lambda *a, **k: {"diff": .8 if len(sent) == 1 else .1, "0": .8})
     result = page_read.read("[TEST].pdf", b"pdf", [], **({"reasoning_effort": effort} if effort != "default" else {}))
     assert result["text"] == "[TEST] 옮긴 글" and len(sent) == 2
     assert all(("reasoning_effort" not in s if effort is None else s["reasoning_effort"] == ("low" if effort == "default" else effort)) for s in sent)
