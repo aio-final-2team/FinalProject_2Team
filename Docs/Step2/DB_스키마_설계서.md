@@ -4,11 +4,11 @@
 | --- | --- |
 | 작업 | T09 데이터베이스 스키마 설계서 (#166) |
 | 작성 · 검토 | 태웅 · 영민 |
-| 판 | v0.62 · 2026-12-29 (판마다 바뀐 내용은 맨 끝 변경 이력에 있다) |
+| 판 | v0.63 · 2026-12-29 (판마다 바뀐 내용은 맨 끝 변경 이력에 있다) |
 | 2차 검토 링크 | `develop` 브랜치의 [DB 스키마 설계서](https://github.com/aio-final-2team/FinalProject_2Team/blob/develop/Docs/Step2/DB_스키마_설계서.md) |
 | 시연 코드 기준 커밋 | 레포 [README](../../README.md#2차-검토-문서)의 '시연 코드 기준 커밋' 한 줄을 본다(11/24 밤 기준 develop `641591f`, 흐름 고치기 #338까지 팀 서버에 배포). 팀 서버를 다시 배포하면 README 그 한 줄만 고친다 |
 | 대상 DB | PostgreSQL 16 + pgvector 0.8 (`compose.yaml`의 `pgvector/pgvector:pg16`). Supabase를 쓰지 않는 이유는 5.1에 있다 |
-| DDL | 최종 모양은 [`db_schema_draft.sql`](db_schema_draft.sql)에 있고, 실제 DB에는 `apps/api/migrations`의 0001~0038 → 0044 → 0039 → 0040 → 0041 → 0046 → 0047 → 0049 → 0050 → 0051 → 0064 → 0063 → 0062 → 0065 → 0066을 차례로 적용해요(0034는 표를 바꾸지 않고 자료만 지운다). T56은 0023 상담 방식·0024 상담 기록이고, T60은 0025 동네 공개·0026 성장 영상·0027 좋아요와 댓글이고 T50은 0028 사진 정리·얼굴 확인이고 T59는 0029 반 모임·0030 읽음·0031 통학버스이며 회원가입·계정은 0032, 알림장 활동 묶음은 0033, 퇴소 시각과 원 기록 삭제 이력은 0035, A 배정·보류는 0036, A 검토·행사 점검은 0037, 상담 대본은 0038, 정정 후보는 0044, 기록·감사 이력은 0039·0040·0041·0046·0047, 보호자 얼굴 등록은 0049, 상담 방식 고르기와 녹음 상태는 0050, 확정 상담 취소 알림은 0051, 반 사진 정리 못함은 0062예요 |
+| DDL | 최종 모양은 [`db_schema_draft.sql`](db_schema_draft.sql)에 있고, 실제 DB에는 `apps/api/migrations`의 0001~0038 → 0044 → 0039 → 0040 → 0041 → 0046 → 0047 → 0049 → 0050 → 0051 → 0064 → 0063 → 0062 → 0065 → 0066 → 0067 → 0068 → 0069 → 0070 → 0071 → 0072 → 0073 → 0074 → 0075 → 0076을 차례로 적용해요(0034는 표를 바꾸지 않고 자료만 지운다). T56은 0023 상담 방식·0024 상담 기록이고, T60은 0025 동네 공개·0026 성장 영상·0027 좋아요와 댓글이고 T50은 0028 사진 정리·얼굴 확인이고 T59는 0029 반 모임·0030 읽음·0031 통학버스이며 회원가입·계정은 0032, 알림장 활동 묶음은 0033, 퇴소 시각과 원 기록 삭제 이력은 0035, A 배정·보류는 0036, A 검토·행사 점검은 0037, 상담 대본은 0038, 정정 후보는 0044, 기록·감사 이력은 0039·0040·0041·0046·0047, 보호자 얼굴 등록은 0049, 상담 방식 고르기와 녹음 상태는 0050, 확정 상담 취소 알림은 0051, 반 사진 정리 못함은 0062예요 |
 | 함께 보는 문서 | 기획서 11/23 develop 판(`8f45d51`, #319) 3장(FR-01~FR-13)·4장(NFR)·6장(공통 상태)·7장, T04 흐름·권한 명세, [입출력 계약표 v0.22](입출력_계약표_초안.md), [API 설계 문서 v0.21](API_설계_문서.md) |
 
 **1차 검토 뒤 보완.** 1차 검토 뒤에 바뀐 내용과 그 내용을 지키는 시험을 표 하나에 모았다. 시험은 모두 시연 코드 기준 커밋에서 `tools/test_db.sh`로 다시 돌려 통과했다. 표의 시험 파일은 모두 `tests/integration/`(DB는 `db/`, HTTP는 `api/`) 아래에 있고, `api/` 시험은 모의·시험 PG 두 모드에서 모두 돈다. 반영 커밋 칸에는 develop에 합쳐진 커밋을 적었다.
@@ -33,7 +33,7 @@
 | DB 2 | 검사를 통과한 아이별 초안만 복구 성공으로 세고, 사람에게 넘김·재시도 진입 실패를 따로 센다 | DB 2.6 'T58 복구 집계 기준' | `db/test_daily_note_recovery.py`의 현재 집계와 T58 기준 차이 기록, `daily_note_drafted` 저장 코드·0001/0003 DDL 확인 | 이 PR |
 | DB 3 | 시험 수치마다 커밋·날짜·alembic 판·범위·명령을 붙이고 권한·마이그레이션을 다시 확인한다 | API 2.2, DB 4.4·6.2·9.2 | `db/test_scope.py`, `db/test_scope_cases.py`, `db/test_migrations.py`, `db/test_feed_migration.py`, `db/test_request_risk_types.py` | 이 PR |
 
-이 문서는 0062·0063·0064까지 적용한 유치온 DB의 표 68개, 뷰 2개, 트리거 4개를 설명해요(FK 154개·컬럼 670개). Alembic 관리 표와 확장 객체는 이 수에서 빼요. 1~6장은 강사님의 'DB 스키마 설계서 작성법'에 나온 여섯 가지 순서를 따른다. 7장부터는 이 서비스에만 있는 범위·원칙·상태 값·시험 결과를 덧붙였다. 본문의 이전 판 시험 숫자는 당시 기록이며 현재 카탈로그와 구분한다.
+이 문서는 0076까지 적용한 유치온 DB의 표 75개, 뷰 2개, 트리거 4개를 설명해요(FK 167개·컬럼 730개). Alembic 관리 표와 확장 객체는 이 수에서 빼요. 1~6장은 강사님의 'DB 스키마 설계서 작성법'에 나온 여섯 가지 순서를 따른다. 7장부터는 이 서비스에만 있는 범위·원칙·상태 값·시험 결과를 덧붙였다. 본문의 이전 판 시험 숫자는 당시 기록이며 현재 카탈로그와 구분한다.
 
 **목차.** 1. ERD와 관계 명세 · 2. 엔터티 정의 · 3. pgvector 스키마 · 4. 권한 정책(RLS 대신 API 검사) · 5. 세션·캐시 설계 · 6. 인덱스와 쿼리 최적화 · 7. 범위와 설계 원칙 · 8. 상태 값과 세 흐름 대조 · 9. DB가 막는 것과 확인 결과 · 10. LangGraph 체크포인트 · 11. 나중에 더하는 표 · T54 피드·앨범 표 · T50 교사 사진과 원별 얼굴 모음 · T60 동네 공개·성장 영상·반응 · 아이 프로필 사진·급식 참고 사진(0021) · T59 반 모임·놓친 얘기·통학버스 · 회원가입(0032) · 알림장 사진 활동(0033) · A 배정과 검토(0036·0037) · 변경 이력 · 부록. 가이드 제출 전 체크리스트
 
@@ -41,112 +41,129 @@
 
 ### 1.1 영역과 그리는 방법
 
-ERD 열일곱 장이 우리 표 67개를 한 번씩 나눠 그린다. ①~⑬은 1.2에 있고, ⑭~⑰은 그 기능을 설명하는 맨 끝 절에 있다. ①~⑬의 상자 안에는 키 컬럼(PK·FK·UK)을 적고, 다른 영역에 있는 부모 표는 `id PK`만 든 작은 상자로 넣는다. ⑭~⑰은 컬럼 표가 바로 옆에 있어 상자에 이름만 적는다. 선 하나는 DDL의 FK 제약 하나와 짝을 이루고, 선 이름으로는 FK 컬럼을 적는다. 다만 기관 짝(`org_id`)과 함께 거는 FK는 `org_id`를 빼고 남은 컬럼 이름만 적고, 반·판·순번까지 함께 묶은 FK(`agent_reviews`·`event_checks`의 `dispatch_id`, `class_meetups`의 `fixed_slot_id`)는 대상 ID만 적는다. 전체 컬럼은 1.3에 있다.
+0076 기준 업무 표 75개·컬럼 730개·FK 167개예요. Alembic 관리 표와 LangGraph의 checkpoint 표·확장 객체는 빼요. 아래 17개 영역의 주인 표를 1.2에 모두 그려요. 다른 영역의 부모는 이름만 되풀이해요. 상자에는 PK·FK·UK만 넣고 모든 컬럼의 최종 정의는 설계 SQL에 있어요.
 
-`alembic_version`과 LangGraph의 `checkpoint*` 표 4개는 라이브러리가 만드는 표라 우리 표가 아니에요.
-
-- `||--o{` 1 : N (자식의 FK가 NOT NULL) · `|o--o{` 0..1 : N (FK가 비어도 됨) · `||--o|` 1 : 0..1 (FK가 NOT NULL이고 UNIQUE나 PK) · `|o--o|` 0..1 : 0..1 (FK가 비어도 되고 UNIQUE)
-- N : M 관계는 다음 중간 테이블로 푼다: `classroom_staff`(반 ↔ 교사), `child_guardians`(아이 ↔ 보호자), `card_evidence`(카드 ↔ 문서 조각), `saved_answer_sources`(원에 남은 답 ↔ 문서), `document_classrooms`(문서 ↔ 대상 반), `feed_photo_children`(피드 사진 ↔ 아이), `feed_likes`(피드 글 ↔ 좋아요 누른 사람).
+선 하나는 FK 제약 하나예요. 기관·판·순번을 묶은 FK도 한 선으로 세고, 선 이름은 자식의 FK 컬럼이에요. `||--o{`는 필수 참조, `|o--o{`는 빈 참조 허용이에요. 자식의 참조 키가 UNIQUE이면 끝이 `o|`예요. 부분 유일 인덱스는 모든 행의 1:1 관계로 보지 않아요.
 
 | 영역 | 테이블 | 선 수 |
 | --- | --- | --- |
-| ① 기관·사람 | `organizations` `classrooms` `users` `classroom_staff` `children` `child_guardians` `user_consents` `user_settings` `phone_verifications`(가입 전 번호 확인이라 선 없음) | 10 |
+| ① 기관·사람 | `organizations` `classrooms` `users` `classroom_staff` `children` `child_guardians` `user_consents` `user_settings` `phone_verifications` `refresh_tokens` | 15 |
 | ② 요청·카드·승인 | `requests` `request_messages` `cards` `approvals` `card_evidence` | 14 |
-| ③ 자료·검색 | `documents` `document_chunks` `document_classrooms` `document_chunk_audiences` | 8 |
+| ③ 자료·검색 | `documents` `document_chunks` `document_classrooms` `document_chunk_audiences` `org_events` `menu_book` `menu_item_links` `menu_name_reads` `menu_answers` | 15 |
 | ④ 상담 | `rooms` `staff_busy_blocks` `consultation_slots` `consultation_bookings` `consultation_notes` | 14 |
 | ⑤ 기억·원에 남은 답 | `memories` `memory_rules` `saved_answers` `saved_answer_sources` | 9 |
 | ⑥ 알림장 | `daily_records` `daily_note_inputs` `daily_notes` `daily_note_sent_versions` | 10 |
 | ⑦ 처리 이력 | `events` | 5 |
-| ⑧ 알림·평가 | `notifications` `eval_runs`(기관에 속하지 않는 평가 기록이라 선 없음) | 4 |
+| ⑧ 알림·평가 | `notifications` `eval_runs` `push_devices` | 6 |
 | ⑨ 피드 | `feed_posts` `feed_photos` `feed_photo_children` `feed_likes` `feed_comments` | 12 |
 | ⑩ 급식 사진·성장 영상 | `growth_videos` `meal_photos` | 4 |
-| ⑪ AI 배정·보류·행사 점검 | `agent_dispatch` `agent_holds` `event_checks` | 8 |
+| ⑪ AI 배정·보류·행사 점검 | `agent_dispatch` `agent_holds` `event_checks` | 9 |
 | ⑫ AI 검토·정정 후보 | `agent_reviews` `daily_note_revisions` | 8 |
-| ⑬ AI 실행·접근·삭제 기록 | `ai_runs` `ai_eval_scores` `access_logs` `purged_orgs`(원을 지운 뒤에도 남는 기록이라 선 없음) | 7 |
-| ⑭ 교사 사진·얼굴 ([그림](#t50-교사-사진과-원별-얼굴-모음-0028)) | `class_photos` `class_photo_faces` `face_gallery` | 10 |
-| ⑮ 반 모임·놓친 얘기 ([그림](#표와-관계)) | `class_meetups` `class_meetup_slots` `class_meetup_rsvps` `class_missed_reads` | 8 |
-| ⑯ 통학버스 ([그림](#표와-관계)) | `bus_routes` `bus_stops` `bus_stop_children` `bus_schedules` `bus_runs` `bus_positions` `bus_run_alerts` | 12 |
-| ⑰ 회원가입 ([그림](#관계와-기관-경계)) | `accounts` `org_directory` `invites` `join_requests` | 11 |
+| ⑬ AI 실행·접근·삭제 기록 | `ai_runs` `ai_eval_scores` `access_logs` `purged_orgs` | 7 |
+| ⑭ 교사 사진·얼굴 | `class_photos` `class_photo_faces` `face_gallery` | 10 |
+| ⑮ 반 모임·놓친 얘기 | `class_meetups` `class_meetup_slots` `class_meetup_rsvps` `class_missed_reads` | 8 |
+| ⑯ 통학버스 | `bus_routes` `bus_stops` `bus_stop_children` `bus_schedules` `bus_runs` `bus_positions` `bus_run_alerts` | 12 |
+| ⑰ 회원가입 | `accounts` `org_directory` `invites` `join_requests` | 9 |
 
 ### 1.2 영역별 ERD
 
-**① 기관·사람** (다른 영역 부모: 없음)
+**① 기관·사람**
 
 ```mermaid
 erDiagram
     organizations { uuid id PK uuid directory_id FK,UK }
     classrooms { uuid id PK uuid org_id FK }
-    users { uuid id PK uuid org_id FK uuid account_id FK text login_id UK }
-    user_consents { uuid id PK uuid org_id FK uuid user_id FK text item text terms_version timestamptz agreed_at }
-    user_settings { uuid user_id PK, FK uuid org_id FK time quiet_start time quiet_end timestamptz updated_at }
-    classroom_staff { uuid classroom_id PK, FK uuid org_id FK uuid user_id PK, FK }
+    users { uuid id PK uuid org_id FK text login_id UK uuid account_id FK }
+    classroom_staff { uuid classroom_id PK,FK uuid org_id FK uuid user_id PK,FK }
     children { uuid id PK uuid org_id FK uuid classroom_id FK }
-    child_guardians { uuid child_id PK, FK uuid org_id FK uuid user_id PK, FK }
+    child_guardians { uuid child_id PK,FK uuid org_id FK uuid user_id PK,FK }
+    user_consents { uuid id PK uuid org_id FK uuid user_id FK }
+    user_settings { uuid user_id PK,FK uuid org_id FK }
     phone_verifications { uuid id PK }
-    children ||--o{ child_guardians : "child_id"
-    users ||--o{ child_guardians : "user_id"
-    classrooms ||--o{ children : "classroom_id"
+    refresh_tokens { text id PK uuid user_id FK uuid account_id FK uuid org_id FK }
+    accounts
+    org_directory
+    org_directory |o--o| organizations : "directory_id"
     organizations ||--o{ classrooms : "org_id"
-    classrooms ||--o{ classroom_staff : "classroom_id"
-    users ||--o{ classroom_staff : "user_id"
     organizations ||--o{ users : "org_id"
+    accounts |o--o{ users : "account_id"
     organizations ||--o{ user_consents : "org_id"
-    users ||--o{ user_consents : "user_id"
-    users ||--o| user_settings : "user_id"
+    users ||--o{ user_consents : "user_id,org_id"
+    classrooms ||--o{ classroom_staff : "classroom_id,org_id"
+    users ||--o{ classroom_staff : "user_id,org_id"
+    classrooms ||--o{ children : "classroom_id,org_id"
+    children ||--o{ child_guardians : "child_id,org_id"
+    users ||--o{ child_guardians : "user_id,org_id"
+    users ||--o| user_settings : "user_id,org_id"
+    users |o--o{ refresh_tokens : "user_id"
+    accounts |o--o{ refresh_tokens : "account_id"
+    organizations |o--o{ refresh_tokens : "org_id"
 ```
 
-**② 요청·카드·승인** (다른 영역 부모: `children`, `classrooms`, `daily_notes`, `document_chunks`, `users`)
+**② 요청·카드·승인**
 
 ```mermaid
 erDiagram
-    request_messages { bigint id PK uuid request_id FK uuid org_id FK uuid sender_id FK }
-    children { uuid id PK }
-    classrooms { uuid id PK }
     requests { uuid id PK uuid org_id FK uuid classroom_id FK uuid child_id FK uuid requester_id FK uuid assignee_id FK uuid previous_request_id FK uuid source_note_id FK }
-    users { uuid id PK }
-    card_evidence { uuid card_id PK, FK uuid org_id FK bigint chunk_id PK, FK }
-    daily_notes { uuid id PK }
+    request_messages { bigint id PK uuid request_id FK uuid org_id FK uuid sender_id FK }
     cards { uuid id PK uuid org_id FK uuid request_id FK uuid assignee_id FK }
-    document_chunks { bigint id PK }
     approvals { bigint id PK uuid card_id FK uuid org_id FK uuid decided_by FK }
-    users ||--o{ approvals : "decided_by"
-    cards ||--o{ approvals : "card_id"
-    cards ||--o{ card_evidence : "card_id"
-    requests |o--o{ cards : "request_id"
-    children |o--o{ requests : "child_id"
-    daily_notes |o--o{ requests : "source_note_id"
-    classrooms |o--o{ requests : "classroom_id"
-    requests |o--o{ requests : "previous_request_id"
-    users |o--o{ requests : "assignee_id"
-    document_chunks ||--o{ card_evidence : "chunk_id"
-    users |o--o{ request_messages : "sender_id"
-    users |o--o{ cards : "assignee_id"
-    requests ||--o{ request_messages : "request_id"
-    users ||--o{ requests : "requester_id"
+    card_evidence { uuid card_id PK,FK uuid org_id FK bigint chunk_id PK,FK }
+    children
+    classrooms
+    daily_notes
+    document_chunks
+    users
+    classrooms |o--o{ requests : "classroom_id,org_id"
+    children |o--o{ requests : "child_id,org_id"
+    users ||--o{ requests : "requester_id,org_id"
+    users |o--o{ requests : "assignee_id,org_id"
+    requests |o--o{ requests : "previous_request_id,org_id"
+    requests ||--o{ request_messages : "request_id,org_id"
+    users |o--o{ request_messages : "sender_id,org_id"
+    requests |o--o{ cards : "request_id,org_id"
+    users |o--o{ cards : "assignee_id,org_id"
+    cards ||--o{ card_evidence : "card_id,org_id"
+    document_chunks ||--o{ card_evidence : "chunk_id,org_id"
+    cards ||--o{ approvals : "card_id,org_id"
+    users ||--o{ approvals : "decided_by,org_id"
+    daily_notes |o--o{ requests : "source_note_id,org_id"
 ```
 
-**③ 자료·검색** (다른 영역 부모: `classrooms`, `organizations`, `users`)
+**③ 자료·검색**
 
 ```mermaid
 erDiagram
-    document_classrooms { uuid document_id PK, FK uuid classroom_id PK, FK uuid org_id FK }
-    classrooms { uuid id PK }
-    users { uuid id PK }
-    documents { uuid id PK uuid org_id FK uuid supersedes_id FK, UK uuid uploaded_by FK }
-    organizations { uuid id PK }
+    documents { uuid id PK uuid org_id FK uuid supersedes_id FK,UK uuid uploaded_by FK }
     document_chunks { bigint id PK uuid document_id FK uuid org_id FK }
+    document_classrooms { uuid document_id PK,FK uuid classroom_id PK,FK uuid org_id FK }
     document_chunk_audiences { bigint id PK bigint chunk_id FK uuid org_id FK uuid confirmed_by FK }
-    document_chunks ||--o{ document_chunk_audiences : "chunk_id"
-    users |o--o{ document_chunk_audiences : "confirmed_by"
-    documents ||--o{ document_chunks : "document_id"
-    documents ||--o{ document_classrooms : "document_id"
-    classrooms ||--o{ document_classrooms : "classroom_id"
-    documents |o--o| documents : "supersedes_id"
-    users |o--o{ documents : "uploaded_by"
+    org_events { uuid id PK uuid org_id FK uuid document_id FK uuid confirmed_by FK }
+    menu_book { uuid id PK uuid org_id FK uuid document_id FK uuid confirmed_by FK }
+    menu_item_links { text item PK }
+    menu_name_reads { text item PK text dish PK text marks PK }
+    menu_answers { uuid org_id PK,FK uuid document_id PK,FK text item PK uuid answered_by FK }
+    classrooms
+    organizations
+    users
     organizations ||--o{ documents : "org_id"
+    users |o--o{ documents : "uploaded_by,org_id"
+    documents |o--o| documents : "supersedes_id,org_id"
+    documents ||--o{ document_chunks : "document_id,org_id"
+    documents ||--o{ document_classrooms : "document_id,org_id"
+    classrooms ||--o{ document_classrooms : "classroom_id,org_id"
+    users |o--o{ document_chunk_audiences : "confirmed_by"
+    document_chunks ||--o{ document_chunk_audiences : "chunk_id,org_id"
+    organizations ||--o{ org_events : "org_id"
+    documents ||--o{ org_events : "document_id,org_id"
+    users |o--o{ org_events : "confirmed_by,org_id"
+    documents ||--o{ menu_book : "document_id,org_id"
+    users |o--o{ menu_book : "confirmed_by,org_id"
+    documents ||--o{ menu_answers : "document_id,org_id"
+    users |o--o{ menu_answers : "answered_by,org_id"
 ```
 
-**④ 상담** (다른 영역 부모: `agent_dispatch`, `cards`, `organizations`, `requests`, `users`)
+**④ 상담**
 
 ```mermaid
 erDiagram
@@ -154,380 +171,485 @@ erDiagram
     staff_busy_blocks { bigint id PK uuid org_id FK uuid user_id FK }
     consultation_slots { bigint id PK uuid card_id FK uuid org_id FK uuid teacher_id FK uuid room_id FK }
     consultation_bookings { uuid id PK uuid org_id FK uuid request_id FK bigint slot_id FK uuid teacher_id FK uuid room_id FK uuid confirmed_by FK }
-    consultation_notes { uuid id PK uuid org_id FK uuid booking_id FK,UK uuid dispatch_id FK,UK uuid created_by FK uuid confirmed_by FK }
-    agent_dispatch { uuid id PK }
-    cards { uuid id PK }
-    organizations { uuid id PK }
-    requests { uuid id PK }
-    users { uuid id PK }
-    users ||--o{ consultation_bookings : "confirmed_by"
-    requests ||--o{ consultation_bookings : "request_id"
-    rooms ||--o{ consultation_bookings : "room_id"
-    consultation_slots |o--o{ consultation_bookings : "slot_id"
-    users ||--o{ consultation_bookings : "teacher_id"
-    consultation_bookings |o--o| consultation_notes : "booking_id"
-    agent_dispatch |o--o| consultation_notes : "dispatch_id"
-    users ||--o{ consultation_notes : "created_by"
-    users |o--o{ consultation_notes : "confirmed_by"
-    cards ||--o{ consultation_slots : "card_id"
-    rooms ||--o{ consultation_slots : "room_id"
-    users ||--o{ consultation_slots : "teacher_id"
+    consultation_notes { uuid id PK uuid org_id FK uuid booking_id FK,UK uuid created_by FK uuid confirmed_by FK uuid dispatch_id FK,UK }
+    agent_dispatch
+    cards
+    organizations
+    requests
+    users
     organizations ||--o{ rooms : "org_id"
-    users ||--o{ staff_busy_blocks : "user_id"
+    users ||--o{ staff_busy_blocks : "user_id,org_id"
+    cards ||--o{ consultation_slots : "card_id,org_id"
+    users ||--o{ consultation_slots : "teacher_id,org_id"
+    rooms ||--o{ consultation_slots : "room_id,org_id"
+    requests ||--o{ consultation_bookings : "request_id,org_id"
+    consultation_slots |o--o{ consultation_bookings : "slot_id,org_id"
+    users ||--o{ consultation_bookings : "teacher_id,org_id"
+    rooms ||--o{ consultation_bookings : "room_id,org_id"
+    users ||--o{ consultation_bookings : "confirmed_by,org_id"
+    consultation_bookings |o--o| consultation_notes : "booking_id,org_id"
+    users ||--o{ consultation_notes : "created_by,org_id"
+    users |o--o{ consultation_notes : "confirmed_by,org_id"
+    agent_dispatch |o--o| consultation_notes : "dispatch_id,org_id"
 ```
 
-**⑤ 기억·원에 남은 답** (다른 영역 부모: `cards`, `children`, `classrooms`, `documents`, `users`)
+**⑤ 기억·원에 남은 답**
 
 ```mermaid
 erDiagram
-    documents { uuid id PK }
-    memories { bigint id PK uuid org_id FK uuid owner_id FK uuid child_id FK uuid source_card_id FK }
-    saved_answer_sources { uuid saved_answer_id PK, FK uuid org_id FK uuid document_id PK, FK }
+    memories { bigint id PK uuid org_id FK uuid owner_id FK uuid source_card_id FK uuid child_id FK }
     memory_rules { uuid id PK uuid org_id FK uuid owner_id FK }
     saved_answers { uuid id PK uuid org_id FK uuid classroom_id FK uuid source_card_id FK uuid approved_by FK }
-    children { uuid id PK }
-    classrooms { uuid id PK }
-    cards { uuid id PK }
-    users { uuid id PK }
-    users ||--o{ saved_answers : "approved_by"
-    users ||--o{ memories : "owner_id"
-    cards |o--o{ saved_answers : "source_card_id"
-    children |o--o{ memories : "child_id"
-    users ||--o{ memory_rules : "owner_id"
-    saved_answers ||--o{ saved_answer_sources : "saved_answer_id"
-    cards |o--o{ memories : "source_card_id"
-    documents ||--o{ saved_answer_sources : "document_id"
-    classrooms |o--o{ saved_answers : "classroom_id"
+    saved_answer_sources { uuid saved_answer_id PK,FK uuid org_id FK uuid document_id PK,FK }
+    cards
+    children
+    classrooms
+    documents
+    users
+    users ||--o{ memories : "owner_id,org_id"
+    cards |o--o{ memories : "source_card_id,org_id"
+    children |o--o{ memories : "child_id,org_id"
+    users ||--o{ memory_rules : "owner_id,org_id"
+    classrooms |o--o{ saved_answers : "classroom_id,org_id"
+    cards |o--o{ saved_answers : "source_card_id,org_id"
+    users ||--o{ saved_answers : "approved_by,org_id"
+    saved_answers ||--o{ saved_answer_sources : "saved_answer_id,org_id"
+    documents ||--o{ saved_answer_sources : "document_id,org_id"
 ```
 
-**⑥ 알림장** (다른 영역 부모: `children`, `classrooms`, `organizations`, `users`)
+**⑥ 알림장**
 
 ```mermaid
 erDiagram
     daily_records { uuid id PK uuid org_id FK uuid classroom_id FK uuid child_id FK uuid author_id FK }
     daily_note_inputs { uuid id PK uuid org_id FK uuid classroom_id FK uuid author_id FK }
     daily_notes { uuid id PK uuid org_id FK uuid input_id FK uuid child_id FK date note_date FK uuid confirmed_by FK }
-    daily_note_sent_versions { uuid note_id PK, FK integer version PK uuid org_id FK }
-    children { uuid id PK }
-    classrooms { uuid id PK }
-    organizations { uuid id PK }
-    users { uuid id PK }
+    daily_note_sent_versions { uuid org_id FK uuid note_id PK,FK integer version PK }
+    children
+    classrooms
+    organizations
+    users
     organizations ||--o{ daily_records : "org_id"
-    classrooms ||--o{ daily_records : "classroom_id"
-    children ||--o{ daily_records : "child_id"
-    users ||--o{ daily_records : "author_id"
-    users ||--o{ daily_note_inputs : "author_id"
-    classrooms ||--o{ daily_note_inputs : "classroom_id"
-    children ||--o{ daily_notes : "child_id"
-    users |o--o{ daily_notes : "confirmed_by"
-    daily_note_inputs ||--o{ daily_notes : "input_id,note_date"
-    daily_notes ||--o{ daily_note_sent_versions : "note_id"
+    classrooms ||--o{ daily_records : "classroom_id,org_id"
+    children ||--o{ daily_records : "child_id,org_id"
+    users ||--o{ daily_records : "author_id,org_id"
+    classrooms ||--o{ daily_note_inputs : "classroom_id,org_id"
+    users ||--o{ daily_note_inputs : "author_id,org_id"
+    daily_note_inputs ||--o{ daily_notes : "input_id,org_id,note_date"
+    children ||--o{ daily_notes : "child_id,org_id"
+    users |o--o{ daily_notes : "confirmed_by,org_id"
+    daily_notes ||--o{ daily_note_sent_versions : "note_id,org_id"
 ```
 
-**⑦ 처리 이력** (다른 영역 부모: `cards`, `daily_notes`, `organizations`, `requests`, `users`)
+**⑦ 처리 이력**
 
 ```mermaid
 erDiagram
     events { bigint id PK uuid org_id FK uuid request_id FK uuid card_id FK uuid actor_id FK uuid daily_note_id FK }
-    cards { uuid id PK }
-    daily_notes { uuid id PK }
-    organizations { uuid id PK }
-    requests { uuid id PK }
-    users { uuid id PK }
-    users |o--o{ events : "actor_id"
-    cards |o--o{ events : "card_id"
+    cards
+    daily_notes
+    organizations
+    requests
+    users
     organizations ||--o{ events : "org_id"
-    requests |o--o{ events : "request_id"
-    daily_notes |o--o{ events : "daily_note_id"
+    requests |o--o{ events : "request_id,org_id"
+    cards |o--o{ events : "card_id,org_id"
+    users |o--o{ events : "actor_id,org_id"
+    daily_notes |o--o{ events : "daily_note_id,org_id"
 ```
 
-**⑧ 알림·평가** (다른 영역 부모: `cards`, `organizations`, `requests`, `users`)
+**⑧ 알림·평가**
 
 ```mermaid
 erDiagram
     notifications { bigint id PK uuid org_id FK uuid recipient_id FK uuid request_id FK uuid card_id FK text dedupe_key UK }
     eval_runs { bigint id PK }
-    cards { uuid id PK }
-    organizations { uuid id PK }
-    requests { uuid id PK }
-    users { uuid id PK }
-    cards |o--o{ notifications : "card_id"
+    push_devices { text token PK uuid org_id FK uuid user_id FK }
+    cards
+    organizations
+    requests
+    users
     organizations ||--o{ notifications : "org_id"
-    users ||--o{ notifications : "recipient_id"
-    requests |o--o{ notifications : "request_id"
+    users ||--o{ notifications : "recipient_id,org_id"
+    requests |o--o{ notifications : "request_id,org_id"
+    cards |o--o{ notifications : "card_id,org_id"
+    organizations ||--o{ push_devices : "org_id"
+    users ||--o{ push_devices : "user_id,org_id"
 ```
 
-**⑨ 피드** (다른 영역 부모: `children`, `classrooms`, `organizations`, `users`)
+**⑨ 피드**
 
 ```mermaid
 erDiagram
-    children { uuid id PK }
-    classrooms { uuid id PK }
-    organizations { uuid id PK }
-    feed_comments { uuid id PK uuid org_id FK uuid post_id FK uuid author_id FK }
-    feed_likes { uuid post_id FK uuid user_id FK uuid org_id FK }
     feed_posts { uuid id PK uuid org_id FK uuid classroom_id FK uuid author_id FK }
-    users { uuid id PK }
     feed_photos { uuid id PK uuid org_id FK uuid post_id FK text storage_path UK }
-    feed_photo_children { uuid photo_id PK, FK uuid child_id PK, FK uuid org_id FK }
-    users ||--o{ feed_posts : "author_id"
-    children ||--o{ feed_photo_children : "child_id"
-    users ||--o{ feed_comments : "author_id"
-    feed_posts ||--o{ feed_comments : "post_id"
-    organizations ||--o{ feed_likes : "org_id"
-    feed_photos ||--o{ feed_photo_children : "photo_id"
-    organizations ||--o{ feed_comments : "org_id"
-    feed_posts ||--o{ feed_likes : "post_id"
+    feed_photo_children { uuid org_id FK uuid photo_id PK,FK uuid child_id PK,FK }
+    feed_likes { uuid org_id FK uuid post_id FK uuid user_id FK }
+    feed_comments { uuid id PK uuid org_id FK uuid post_id FK uuid author_id FK }
+    children
+    classrooms
+    organizations
+    users
     organizations ||--o{ feed_posts : "org_id"
-    users ||--o{ feed_likes : "user_id"
-    classrooms |o--o{ feed_posts : "classroom_id"
-    feed_posts ||--o{ feed_photos : "post_id"
+    classrooms |o--o{ feed_posts : "classroom_id,org_id"
+    users ||--o{ feed_posts : "author_id,org_id"
+    feed_posts ||--o{ feed_photos : "post_id,org_id"
+    feed_photos ||--o{ feed_photo_children : "photo_id,org_id"
+    children ||--o{ feed_photo_children : "child_id,org_id"
+    organizations ||--o{ feed_likes : "org_id"
+    feed_posts ||--o{ feed_likes : "post_id"
+    users ||--o{ feed_likes : "user_id,org_id"
+    organizations ||--o{ feed_comments : "org_id"
+    feed_posts ||--o{ feed_comments : "post_id"
+    users ||--o{ feed_comments : "author_id,org_id"
 ```
 
-**⑩ 급식 사진·성장 영상** (다른 영역 부모: `children`, `organizations`, `users`)
+**⑩ 급식 사진·성장 영상**
 
 ```mermaid
 erDiagram
     growth_videos { uuid id PK uuid org_id FK uuid child_id FK uuid requester_id FK }
-    meal_photos { uuid org_id PK, FK date meal_date PK }
-    children { uuid id PK }
-    organizations { uuid id PK }
-    users { uuid id PK }
-    children ||--o{ growth_videos : "child_id"
-    users ||--o{ growth_videos : "requester_id"
-    organizations ||--o{ growth_videos : "org_id"
+    meal_photos { uuid org_id PK,FK date meal_date PK }
+    children
+    organizations
+    users
     organizations ||--o{ meal_photos : "org_id"
+    organizations ||--o{ growth_videos : "org_id"
+    children ||--o{ growth_videos : "child_id,org_id"
+    users ||--o{ growth_videos : "requester_id,org_id"
 ```
 
-피드 표는 [T54 피드·앨범 표](#t54-피드앨범-표)와 [T60 동네 공개·성장 영상·좋아요와 댓글](#t60-동네-공개성장-영상좋아요와-댓글-00250027)에서 설명한다. 성장 영상도 T60 절에 있고, 급식 사진은 [아이 프로필 사진·급식 참고 사진](#아이-프로필-사진급식-참고-사진-0021)에 있다. `feed_likes`는 PK 없이 `UNIQUE (post_id, user_id)`로 한 사람이 한 번만 누르게 한다.
-
-**⑪ AI 배정·보류·행사 점검** (다른 영역 부모: `children`, `classrooms`, `requests`, `users`)
+**⑪ AI 배정·보류·행사 점검**
 
 ```mermaid
 erDiagram
-    agent_dispatch { uuid id PK uuid org_id FK uuid classroom_id FK uuid child_id FK uuid teacher_id FK uuid followup_request_id FK }
+    agent_dispatch { uuid id PK uuid org_id FK uuid followup_request_id FK uuid classroom_id FK uuid child_id FK uuid teacher_id FK }
     agent_holds { uuid id PK uuid org_id FK uuid dispatch_id FK uuid released_by FK }
     event_checks { uuid id PK uuid org_id FK uuid dispatch_id FK uuid classroom_id FK uuid resolved_by FK }
-    children { uuid id PK }
-    classrooms { uuid id PK }
-    requests { uuid id PK }
-    users { uuid id PK }
-    classrooms ||--o{ agent_dispatch : "classroom_id"
-    children |o--o{ agent_dispatch : "child_id"
-    users |o--o{ agent_dispatch : "teacher_id"
-    requests |o--o{ agent_dispatch : "followup_request_id"
-    agent_dispatch ||--o{ agent_holds : "dispatch_id"
-    users |o--o{ agent_holds : "released_by"
-    agent_dispatch ||--o{ event_checks : "dispatch_id"
-    users |o--o{ event_checks : "resolved_by"
+    children
+    classrooms
+    requests
+    users
+    classrooms |o--o{ agent_dispatch : "classroom_id,org_id"
+    children |o--o{ agent_dispatch : "child_id,org_id"
+    users |o--o{ agent_dispatch : "teacher_id,org_id"
+    requests |o--o{ agent_dispatch : "followup_request_id,org_id"
+    agent_dispatch ||--o{ agent_holds : "dispatch_id,org_id"
+    users |o--o{ agent_holds : "released_by,org_id"
+    users |o--o{ event_checks : "resolved_by,org_id"
+    agent_dispatch |o--o{ event_checks : "dispatch_id,org_id,classroom_id"
+    agent_dispatch ||--o{ event_checks : "dispatch_id,org_id"
 ```
 
-**⑫ AI 검토·정정 후보** (다른 영역 부모: `agent_dispatch`, `cards`, `children`, `consultation_notes`, `daily_notes`, `users`)
+**⑫ AI 검토·정정 후보**
 
 ```mermaid
 erDiagram
-    agent_reviews { uuid id PK uuid org_id FK uuid dispatch_id FK uuid child_id FK uuid assignee_id FK uuid card_id FK uuid daily_note_id FK uuid consultation_note_id FK }
-    daily_note_revisions { uuid review_id PK, FK uuid org_id FK uuid note_id FK }
-    agent_dispatch { uuid id PK }
-    cards { uuid id PK }
-    children { uuid id PK }
-    consultation_notes { uuid id PK }
-    daily_notes { uuid id PK }
-    users { uuid id PK }
-    agent_dispatch ||--o{ agent_reviews : "dispatch_id"
-    children |o--o{ agent_reviews : "child_id"
-    users |o--o{ agent_reviews : "assignee_id"
-    cards |o--o{ agent_reviews : "card_id"
-    daily_notes |o--o{ agent_reviews : "daily_note_id"
-    consultation_notes |o--o{ agent_reviews : "consultation_note_id"
+    agent_reviews { uuid id PK uuid org_id FK uuid dispatch_id FK uuid incident_id FK bigint input_version FK integer seq FK uuid classroom_id FK uuid child_id FK text role FK uuid assignee_id FK uuid card_id FK uuid daily_note_id FK uuid consultation_note_id FK }
+    daily_note_revisions { uuid review_id PK,FK uuid org_id FK uuid note_id FK }
+    agent_dispatch
+    cards
+    children
+    consultation_notes
+    daily_notes
+    users
+    agent_dispatch ||--o{ agent_reviews : "dispatch_id,org_id,incident_id,input_version,seq,classroom_id,role"
+    children |o--o{ agent_reviews : "child_id,org_id"
+    users |o--o{ agent_reviews : "assignee_id,org_id"
+    cards |o--o{ agent_reviews : "card_id,org_id"
+    daily_notes |o--o{ agent_reviews : "daily_note_id,org_id"
+    consultation_notes |o--o{ agent_reviews : "consultation_note_id,org_id"
     agent_reviews ||--o| daily_note_revisions : "review_id"
-    daily_notes ||--o{ daily_note_revisions : "note_id"
+    daily_notes ||--o{ daily_note_revisions : "note_id,org_id"
 ```
 
-배정·보류·검토·행사 점검은 [A 배정과 검토](#a-배정과-검토-00360037)에서, 정정 후보 `daily_note_revisions`는 [2.6](#26-알림장알림평가)에서 설명한다.
-
-**⑬ AI 실행·접근·삭제 기록** (다른 영역 부모: `children`, `organizations`, `users`)
+**⑬ AI 실행·접근·삭제 기록**
 
 ```mermaid
 erDiagram
     ai_runs { uuid id PK uuid org_id FK uuid child_id FK }
-    ai_eval_scores { uuid id PK uuid org_id FK uuid ai_run_id FK uuid child_id FK }
+    ai_eval_scores { uuid id PK uuid ai_run_id FK uuid org_id FK uuid child_id FK }
     access_logs { bigint id PK uuid org_id FK uuid user_id FK }
     purged_orgs { uuid org_id PK }
-    children { uuid id PK }
-    organizations { uuid id PK }
-    users { uuid id PK }
+    children
+    organizations
+    users
     organizations |o--o{ ai_runs : "org_id"
-    children |o--o{ ai_runs : "child_id"
-    ai_runs |o--o{ ai_eval_scores : "ai_run_id"
-    children |o--o{ ai_eval_scores : "child_id"
-    organizations ||--o{ ai_eval_scores : "org_id"
+    children |o--o{ ai_runs : "child_id,org_id"
     organizations |o--o{ access_logs : "org_id"
-    users |o--o{ access_logs : "user_id"
+    users |o--o{ access_logs : "user_id,org_id"
+    organizations ||--o{ ai_eval_scores : "org_id"
+    children |o--o{ ai_eval_scores : "child_id,org_id"
+    ai_runs |o--o{ ai_eval_scores : "ai_run_id,org_id"
 ```
 
-앞의 세 표는 [2.9](#29-ai-실행접근-기록)에서, `purged_orgs`는 [사진·기억의 보존과 삭제](#사진기억의-보존과-삭제)의 '원이 서비스를 그만둘 때'에서 설명한다. ①의 `phone_verifications`는 [회원가입](#회원가입-0032)에 있다.
+**⑭ 교사 사진·얼굴**
+
+```mermaid
+erDiagram
+    class_photos { uuid id PK uuid org_id FK uuid classroom_id FK uuid uploaded_by FK text storage_path UK uuid published_by FK }
+    class_photo_faces { uuid id PK uuid org_id FK uuid photo_id FK uuid feed_photo_id FK uuid child_id FK uuid decided_by FK }
+    face_gallery { uuid id PK uuid org_id FK uuid child_id FK uuid source_face_id FK,UK }
+    children
+    classrooms
+    feed_photos
+    organizations
+    users
+    organizations ||--o{ class_photos : "org_id"
+    classrooms ||--o{ class_photos : "classroom_id,org_id"
+    users ||--o{ class_photos : "uploaded_by,org_id"
+    users |o--o{ class_photos : "published_by,org_id"
+    class_photos |o--o{ class_photo_faces : "photo_id,org_id"
+    feed_photos |o--o{ class_photo_faces : "feed_photo_id,org_id"
+    children |o--o{ class_photo_faces : "child_id,org_id"
+    users |o--o{ class_photo_faces : "decided_by,org_id"
+    children ||--o{ face_gallery : "child_id,org_id"
+    class_photo_faces |o--o| face_gallery : "source_face_id,org_id"
+```
+
+**⑮ 반 모임·놓친 얘기**
+
+```mermaid
+erDiagram
+    class_meetups { uuid id PK,FK uuid org_id FK uuid classroom_id FK uuid organizer_id FK uuid fixed_slot_id FK }
+    class_meetup_slots { uuid id PK uuid org_id FK uuid meetup_id FK }
+    class_meetup_rsvps { uuid org_id FK uuid meetup_id PK,FK uuid guardian_id PK,FK }
+    class_missed_reads { uuid org_id FK uuid classroom_id PK,FK uuid guardian_id PK,FK }
+    classrooms
+    users
+    classrooms ||--o{ class_meetups : "classroom_id,org_id"
+    users ||--o{ class_meetups : "organizer_id,org_id"
+    class_meetups ||--o{ class_meetup_slots : "meetup_id,org_id"
+    class_meetups ||--o{ class_meetup_rsvps : "meetup_id,org_id"
+    users ||--o{ class_meetup_rsvps : "guardian_id,org_id"
+    classrooms ||--o{ class_missed_reads : "classroom_id,org_id"
+    users ||--o{ class_missed_reads : "guardian_id,org_id"
+    class_meetup_slots |o--o| class_meetups : "fixed_slot_id,id,org_id"
+```
+
+**⑯ 통학버스**
+
+```mermaid
+erDiagram
+    bus_routes { uuid id PK uuid org_id FK }
+    bus_stops { uuid id PK uuid org_id FK uuid route_id FK }
+    bus_stop_children { uuid org_id FK uuid child_id PK,FK uuid stop_id FK text direction PK }
+    bus_schedules { uuid id PK uuid org_id FK uuid route_id FK uuid teacher_id FK }
+    bus_runs { uuid id PK uuid org_id FK uuid route_id FK uuid teacher_id FK uuid schedule_id FK }
+    bus_positions { bigint id PK uuid org_id FK uuid run_id FK }
+    bus_run_alerts { uuid org_id FK uuid run_id PK,FK uuid child_id PK,FK }
+    children
+    organizations
+    users
+    organizations ||--o{ bus_routes : "org_id"
+    bus_routes ||--o{ bus_stops : "route_id,org_id"
+    children ||--o{ bus_stop_children : "child_id,org_id"
+    bus_stops ||--o{ bus_stop_children : "stop_id,org_id"
+    bus_routes ||--o{ bus_schedules : "route_id,org_id"
+    users ||--o{ bus_schedules : "teacher_id,org_id"
+    bus_routes ||--o{ bus_runs : "route_id,org_id"
+    users ||--o{ bus_runs : "teacher_id,org_id"
+    bus_schedules |o--o{ bus_runs : "schedule_id,org_id"
+    bus_runs ||--o{ bus_positions : "run_id,org_id"
+    bus_runs ||--o{ bus_run_alerts : "run_id,org_id"
+    children ||--o{ bus_run_alerts : "child_id,org_id"
+```
+
+**⑰ 회원가입**
+
+```mermaid
+erDiagram
+    accounts { uuid id PK text phone UK text kakao_id UK }
+    org_directory { uuid id PK }
+    invites { uuid id PK uuid org_id FK uuid child_id FK text code_hash UK uuid created_by FK uuid used_by_account FK }
+    join_requests { uuid id PK uuid org_id FK uuid invite_id FK,UK uuid account_id FK uuid child_id FK uuid decided_by FK }
+    children
+    organizations
+    users
+    organizations ||--o{ invites : "org_id"
+    accounts |o--o{ invites : "used_by_account"
+    children |o--o{ invites : "child_id,org_id"
+    users ||--o{ invites : "created_by,org_id"
+    organizations ||--o{ join_requests : "org_id"
+    accounts ||--o{ join_requests : "account_id"
+    invites ||--o| join_requests : "invite_id,org_id"
+    children ||--o{ join_requests : "child_id,org_id"
+    users |o--o{ join_requests : "decided_by,org_id"
+```
 
 ### 1.3 관계 명세 표
 
 | # | 부모 테이블 | 관계 | 자식 테이블 | 연결 키 |
 | --- | --- | --- | --- | --- |
-| 1 | `children` | 1 : N | `child_guardians` | `child_guardians.(child_id, org_id)` → `children.(id, org_id)` |
-| 2 | `users` | 1 : N | `child_guardians` | `child_guardians.(user_id, org_id)` → `users.(id, org_id)` |
-| 3 | `classrooms` | 1 : N | `children` | `children.(classroom_id, org_id)` → `classrooms.(id, org_id)` |
-| 4 | `organizations` | 1 : N | `classrooms` | `classrooms.org_id` → `organizations.id` |
-| 5 | `classrooms` | 1 : N | `classroom_staff` | `classroom_staff.(classroom_id, org_id)` → `classrooms.(id, org_id)` |
-| 6 | `users` | 1 : N | `classroom_staff` | `classroom_staff.(user_id, org_id)` → `users.(id, org_id)` |
-| 7 | `organizations` | 1 : N | `users` | `users.org_id` → `organizations.id` |
-| 8 | `cards` | 1 : N | `approvals` | `approvals.(card_id, org_id)` → `cards.(id, org_id)` |
-| 9 | `users` | 1 : N | `approvals` | `approvals.(decided_by, org_id)` → `users.(id, org_id)` |
-| 10 | `cards` | 1 : N | `card_evidence` | `card_evidence.(card_id, org_id)` → `cards.(id, org_id)` · 부모를 지우면 같이 지움 |
-| 11 | `document_chunks` | 1 : N | `card_evidence` | `card_evidence.(chunk_id, org_id)` → `document_chunks.(id, org_id)` |
-| 12 | `users` | 0..1 : N | `cards` | `cards.(assignee_id, org_id)` → `users.(id, org_id)` |
-| 13 | `requests` | 0..1 : N | `cards` | `cards.(request_id, org_id)` → `requests.(id, org_id)` |
-| 14 | `users` | 0..1 : N | `events` | `events.(actor_id, org_id)` → `users.(id, org_id)` |
-| 15 | `cards` | 0..1 : N | `events` | `events.(card_id, org_id)` → `cards.(id, org_id)` |
-| 16 | `organizations` | 1 : N | `events` | `events.org_id` → `organizations.id` |
-| 17 | `requests` | 0..1 : N | `events` | `events.(request_id, org_id)` → `requests.(id, org_id)` |
-| 18 | `requests` | 1 : N | `request_messages` | `request_messages.(request_id, org_id)` → `requests.(id, org_id)` |
-| 19 | `users` | 0..1 : N | `request_messages` | `request_messages.(sender_id, org_id)` → `users.(id, org_id)` |
-| 20 | `users` | 0..1 : N | `requests` | `requests.(assignee_id, org_id)` → `users.(id, org_id)` |
-| 21 | `children` | 0..1 : N | `requests` | `requests.(child_id, org_id)` → `children.(id, org_id)` |
-| 22 | `classrooms` | 0..1 : N | `requests` | `requests.(classroom_id, org_id)` → `classrooms.(id, org_id)` |
-| 23 | `requests` | 0..1 : N | `requests` | `requests.(previous_request_id, org_id)` → `requests.(id, org_id)` |
-| 24 | `users` | 1 : N | `requests` | `requests.(requester_id, org_id)` → `users.(id, org_id)` |
-| 25 | `documents` | 1 : N | `document_chunks` | `document_chunks.(document_id, org_id)` → `documents.(id, org_id)` · 부모를 지우면 같이 지움 |
-| 26 | `documents` | 1 : N | `document_classrooms` | `document_classrooms.(document_id, org_id)` → `documents.(id, org_id)` · 부모를 지우면 같이 지움 |
-| 27 | `classrooms` | 1 : N | `document_classrooms` | `document_classrooms.(classroom_id, org_id)` → `classrooms.(id, org_id)` |
-| 28 | `organizations` | 1 : N | `documents` | `documents.org_id` → `organizations.id` |
-| 29 | `documents` | 0..1 : 0..1 | `documents` | `documents.(supersedes_id, org_id)` → `documents.(id, org_id)` |
-| 30 | `users` | 0..1 : N | `documents` | `documents.(uploaded_by, org_id)` → `users.(id, org_id)` |
-| 31 | `users` | 1 : N | `consultation_bookings` | `consultation_bookings.(confirmed_by, org_id)` → `users.(id, org_id)` |
-| 32 | `requests` | 1 : N | `consultation_bookings` | `consultation_bookings.(request_id, org_id)` → `requests.(id, org_id)` |
-| 33 | `rooms` | 1 : N | `consultation_bookings` | `consultation_bookings.(room_id, org_id)` → `rooms.(id, org_id)` |
-| 34 | `consultation_slots` | 0..1 : N | `consultation_bookings` | `consultation_bookings.(slot_id, org_id)` → `consultation_slots.(id, org_id)` |
-| 35 | `users` | 1 : N | `consultation_bookings` | `consultation_bookings.(teacher_id, org_id)` → `users.(id, org_id)` |
-| 36 | `cards` | 1 : N | `consultation_slots` | `consultation_slots.(card_id, org_id)` → `cards.(id, org_id)` · 부모를 지우면 같이 지움 |
-| 37 | `rooms` | 1 : N | `consultation_slots` | `consultation_slots.(room_id, org_id)` → `rooms.(id, org_id)` |
-| 38 | `users` | 1 : N | `consultation_slots` | `consultation_slots.(teacher_id, org_id)` → `users.(id, org_id)` |
-| 39 | `organizations` | 1 : N | `rooms` | `rooms.org_id` → `organizations.id` |
-| 40 | `users` | 1 : N | `staff_busy_blocks` | `staff_busy_blocks.(user_id, org_id)` → `users.(id, org_id)` |
-| 41 | `users` | 1 : N | `memories` | `memories.(owner_id, org_id)` → `users.(id, org_id)` |
-| 42 | `cards` | 0..1 : N | `memories` | `memories.(source_card_id, org_id)` → `cards.(id, org_id)` |
-| 43 | `users` | 1 : N | `memory_rules` | `memory_rules.(owner_id, org_id)` → `users.(id, org_id)` |
-| 44 | `users` | 1 : N | `saved_answers` | `saved_answers.(approved_by, org_id)` → `users.(id, org_id)` |
-| 45 | `classrooms` | 0..1 : N | `saved_answers` | `saved_answers.(classroom_id, org_id)` → `classrooms.(id, org_id)` |
-| 46 | `cards` | 0..1 : N | `saved_answers` | `saved_answers.(source_card_id, org_id)` → `cards.(id, org_id)` |
-| 47 | `documents` | 1 : N | `saved_answer_sources` | `saved_answer_sources.(document_id, org_id)` → `documents.(id, org_id)` |
-| 48 | `saved_answers` | 1 : N | `saved_answer_sources` | `saved_answer_sources.(saved_answer_id, org_id)` → `saved_answers.(id, org_id)` · 부모를 지우면 같이 지움 |
-| 49 | `users` | 1 : N | `daily_note_inputs` | `daily_note_inputs.(author_id, org_id)` → `users.(id, org_id)` |
-| 50 | `classrooms` | 1 : N | `daily_note_inputs` | `daily_note_inputs.(classroom_id, org_id)` → `classrooms.(id, org_id)` |
-| 51 | `children` | 1 : N | `daily_notes` | `daily_notes.(child_id, org_id)` → `children.(id, org_id)` |
-| 52 | `users` | 0..1 : N | `daily_notes` | `daily_notes.(confirmed_by, org_id)` → `users.(id, org_id)` |
-| 53 | `daily_note_inputs` | 1 : N | `daily_notes` | `daily_notes.(input_id, org_id, note_date)` → `daily_note_inputs.(id, org_id, note_date)` |
-| 54 | `cards` | 0..1 : N | `notifications` | `notifications.(card_id, org_id)` → `cards.(id, org_id)` |
-| 55 | `organizations` | 1 : N | `notifications` | `notifications.org_id` → `organizations.id` |
-| 56 | `users` | 1 : N | `notifications` | `notifications.(recipient_id, org_id)` → `users.(id, org_id)` |
-| 57 | `requests` | 0..1 : N | `notifications` | `notifications.(request_id, org_id)` → `requests.(id, org_id)` |
-| 58 | `daily_notes` | 0..1 : N | `events` | `events.(daily_note_id, org_id)` → `daily_notes.(id, org_id)` |
-| 59 | `organizations` | 1 : N | `user_consents` | `user_consents.org_id` → `organizations.id` |
-| 60 | `users` | 1 : N | `user_consents` | `user_consents.(user_id, org_id)` → `users.(id, org_id)` |
-| 61 | `children` | 0..1 : N | `memories` | `memories.(child_id, org_id)` → `children.(id, org_id)` |
-| 62 | `organizations` | 1 : N | `daily_records` | `daily_records.org_id` → `organizations.id` |
-| 63 | `classrooms` | 1 : N | `daily_records` | `daily_records.(classroom_id, org_id)` → `classrooms.(id, org_id)` |
-| 64 | `children` | 1 : N | `daily_records` | `daily_records.(child_id, org_id)` → `children.(id, org_id)` |
-| 65 | `users` | 1 : N | `daily_records` | `daily_records.(author_id, org_id)` → `users.(id, org_id)` |
-| 66 | `daily_notes` | 0..1 : N | `requests` | `requests.(source_note_id, org_id)` → `daily_notes.(id, org_id)` |
-| 67 | `users` | 1 : 0..1 | `user_settings` | `user_settings.(user_id, org_id)` → `users.(id, org_id)` |
-| 68 | `consultation_bookings` | 0..1 : 0..1 | `consultation_notes` | `consultation_notes.(booking_id, org_id)` → `consultation_bookings.(id, org_id)`, booking_id는 UNIQUE |
-| 69 | `users` | 1 : N | `consultation_notes` | `consultation_notes.(created_by, org_id)` → `users.(id, org_id)` |
-| 70 | `users` | 0..1 : N | `consultation_notes` | `consultation_notes.(confirmed_by, org_id)` → `users.(id, org_id)` |
-| 71 | `agent_dispatch` | 0..1 : 0..1 | `consultation_notes` | `consultation_notes.(dispatch_id, org_id)` → `agent_dispatch.(id, org_id)` · 부모를 지우면 같이 지움 |
-| 72 | `daily_notes` | 1 : N | `daily_note_sent_versions` | `daily_note_sent_versions.(note_id, org_id)` → `daily_notes.(id, org_id)` · 부모를 지우면 같이 지움 |
-| 73 | `users` | 1 : N | `feed_posts` | `feed_posts.(author_id, org_id)` → `users.(id, org_id)` |
-| 74 | `classrooms` | 0..1 : N | `feed_posts` | `feed_posts.(classroom_id, org_id)` → `classrooms.(id, org_id)` |
-| 75 | `organizations` | 1 : N | `feed_posts` | `feed_posts.org_id` → `organizations.id` |
-| 76 | `feed_posts` | 1 : N | `feed_photos` | `feed_photos.(post_id, org_id)` → `feed_posts.(id, org_id)` |
-| 77 | `children` | 1 : N | `feed_photo_children` | `feed_photo_children.(child_id, org_id)` → `children.(id, org_id)` |
-| 78 | `feed_photos` | 1 : N | `feed_photo_children` | `feed_photo_children.(photo_id, org_id)` → `feed_photos.(id, org_id)` |
-| 79 | `organizations` | 1 : N | `feed_likes` | `feed_likes.org_id` → `organizations.id` |
-| 80 | `feed_posts` | 1 : N | `feed_likes` | `feed_likes.post_id` → `feed_posts.id` · 부모를 지우면 같이 지움 |
-| 81 | `users` | 1 : N | `feed_likes` | `feed_likes.(user_id, org_id)` → `users.(id, org_id)` · 부모를 지우면 같이 지움 |
-| 82 | `users` | 1 : N | `feed_comments` | `feed_comments.(author_id, org_id)` → `users.(id, org_id)` · 부모를 지우면 같이 지움 |
-| 83 | `organizations` | 1 : N | `feed_comments` | `feed_comments.org_id` → `organizations.id` |
-| 84 | `feed_posts` | 1 : N | `feed_comments` | `feed_comments.post_id` → `feed_posts.id` · 부모를 지우면 같이 지움 |
-| 85 | `children` | 1 : N | `growth_videos` | `growth_videos.(child_id, org_id)` → `children.(id, org_id)` |
-| 86 | `organizations` | 1 : N | `growth_videos` | `growth_videos.org_id` → `organizations.id` |
-| 87 | `users` | 1 : N | `growth_videos` | `growth_videos.(requester_id, org_id)` → `users.(id, org_id)` |
-| 88 | `organizations` | 1 : N | `meal_photos` | `meal_photos.org_id` → `organizations.id` |
-| 89 | `children` | 0..1 : N | `agent_dispatch` | `agent_dispatch.(child_id, org_id)` → `children.(id, org_id)` |
-| 90 | `classrooms` | 1 : N | `agent_dispatch` | `agent_dispatch.(classroom_id, org_id)` → `classrooms.(id, org_id)` |
-| 91 | `requests` | 0..1 : N | `agent_dispatch` | `agent_dispatch.(followup_request_id, org_id)` → `requests.(id, org_id)` |
-| 92 | `users` | 0..1 : N | `agent_dispatch` | `agent_dispatch.(teacher_id, org_id)` → `users.(id, org_id)` |
-| 93 | `agent_dispatch` | 1 : N | `agent_holds` | `agent_holds.(dispatch_id, org_id)` → `agent_dispatch.(id, org_id)` |
-| 94 | `users` | 0..1 : N | `agent_holds` | `agent_holds.(released_by, org_id)` → `users.(id, org_id)` |
-| 95 | `users` | 0..1 : N | `agent_reviews` | `agent_reviews.(assignee_id, org_id)` → `users.(id, org_id)` |
-| 96 | `cards` | 0..1 : N | `agent_reviews` | `agent_reviews.(card_id, org_id)` → `cards.(id, org_id)` · 부모를 지우면 이 칸만 비움 |
-| 97 | `children` | 0..1 : N | `agent_reviews` | `agent_reviews.(child_id, org_id)` → `children.(id, org_id)` |
-| 98 | `consultation_notes` | 0..1 : N | `agent_reviews` | `agent_reviews.(consultation_note_id, org_id)` → `consultation_notes.(id, org_id)` · 부모를 지우면 이 칸만 비움 |
-| 99 | `daily_notes` | 0..1 : N | `agent_reviews` | `agent_reviews.(daily_note_id, org_id)` → `daily_notes.(id, org_id)` · 부모를 지우면 이 칸만 비움 |
-| 100 | `agent_dispatch` | 1 : N | `agent_reviews` | `agent_reviews.(dispatch_id, org_id, incident_id, input_version, seq, classroom_id, role)` → `agent_dispatch.(id, org_id, incident_id, input_version, seq, classroom_id, role)` |
-| 101 | `agent_dispatch` | 1 : N | `event_checks` | `event_checks.(dispatch_id, org_id, classroom_id)` → `agent_dispatch.(id, org_id, classroom_id)` |
-| 101-1 | `agent_dispatch` | 1 : N | `event_checks` | `event_checks.(dispatch_id, org_id)` → `agent_dispatch.(id, org_id)` · 반이 빈 줄도 같은 원의 배정만 가리키게 한다(0075) |
-| 102 | `users` | 0..1 : N | `event_checks` | `event_checks.(resolved_by, org_id)` → `users.(id, org_id)` · 부모를 지우면 이 칸만 비움 |
-| 103 | `daily_notes` | 1 : N | `daily_note_revisions` | `daily_note_revisions.(note_id, org_id)` → `daily_notes.(id, org_id)` · 부모를 지우면 같이 지움 |
-| 104 | `agent_reviews` | 1 : 0..1 | `daily_note_revisions` | `daily_note_revisions.review_id` → `agent_reviews.id` · 부모를 지우면 같이 지움 |
-| 105 | `children` | 0..1 : N | `ai_runs` | `ai_runs.(child_id, org_id)` → `children.(id, org_id)` |
-| 106 | `organizations` | 0..1 : N | `ai_runs` | `ai_runs.org_id` → `organizations.id` |
-| 107 | `ai_runs` | 0..1 : N | `ai_eval_scores` | `ai_eval_scores.(ai_run_id, org_id)` → `ai_runs.(id, org_id)` · 부모를 지우면 이 칸만 비움 |
-| 108 | `children` | 0..1 : N | `ai_eval_scores` | `ai_eval_scores.(child_id, org_id)` → `children.(id, org_id)` |
-| 109 | `organizations` | 1 : N | `ai_eval_scores` | `ai_eval_scores.org_id` → `organizations.id` |
-| 110 | `organizations` | 0..1 : N | `access_logs` | `access_logs.org_id` → `organizations.id` |
-| 111 | `users` | 0..1 : N | `access_logs` | `access_logs.(user_id, org_id)` → `users.(id, org_id)` · 부모를 지우면 이 칸만 비움 |
-| 112 | `classrooms` | 1 : N | `class_photos` | `class_photos.(classroom_id, org_id)` → `classrooms.(id, org_id)` |
-| 113 | `organizations` | 1 : N | `class_photos` | `class_photos.org_id` → `organizations.id` |
-| 114 | `users` | 0..1 : N | `class_photos` | `class_photos.(published_by, org_id)` → `users.(id, org_id)` |
-| 115 | `users` | 1 : N | `class_photos` | `class_photos.(uploaded_by, org_id)` → `users.(id, org_id)` |
-| 116 | `children` | 0..1 : N | `class_photo_faces` | `class_photo_faces.(child_id, org_id)` → `children.(id, org_id)` |
-| 117 | `users` | 0..1 : N | `class_photo_faces` | `class_photo_faces.(decided_by, org_id)` → `users.(id, org_id)` |
-| 118 | `feed_photos` | 0..1 : N | `class_photo_faces` | `class_photo_faces.(feed_photo_id, org_id)` → `feed_photos.(id, org_id)` · 부모를 지우면 같이 지움 |
-| 119 | `class_photos` | 0..1 : N | `class_photo_faces` | `class_photo_faces.(photo_id, org_id)` → `class_photos.(id, org_id)` |
-| 120 | `children` | 1 : N | `face_gallery` | `face_gallery.(child_id, org_id)` → `children.(id, org_id)` |
-| 121 | `class_photo_faces` | 0..1 : 0..1 | `face_gallery` | `face_gallery.(source_face_id, org_id)` → `class_photo_faces.(id, org_id)` · 부모를 지우면 같이 지움 |
-| 122 | `classrooms` | 1 : N | `class_meetups` | `class_meetups.(classroom_id, org_id)` → `classrooms.(id, org_id)` |
-| 123 | `class_meetup_slots` | 0..1 : 0..1 | `class_meetups` | `class_meetups.(fixed_slot_id, id, org_id)` → `class_meetup_slots.(id, meetup_id, org_id)` |
-| 124 | `users` | 1 : N | `class_meetups` | `class_meetups.(organizer_id, org_id)` → `users.(id, org_id)` |
-| 125 | `class_meetups` | 1 : N | `class_meetup_slots` | `class_meetup_slots.(meetup_id, org_id)` → `class_meetups.(id, org_id)` |
-| 126 | `users` | 1 : N | `class_meetup_rsvps` | `class_meetup_rsvps.(guardian_id, org_id)` → `users.(id, org_id)` |
-| 127 | `class_meetups` | 1 : N | `class_meetup_rsvps` | `class_meetup_rsvps.(meetup_id, org_id)` → `class_meetups.(id, org_id)` |
-| 128 | `classrooms` | 1 : N | `class_missed_reads` | `class_missed_reads.(classroom_id, org_id)` → `classrooms.(id, org_id)` |
-| 129 | `users` | 1 : N | `class_missed_reads` | `class_missed_reads.(guardian_id, org_id)` → `users.(id, org_id)` |
-| 130 | `organizations` | 1 : N | `bus_routes` | `bus_routes.org_id` → `organizations.id` |
-| 131 | `bus_routes` | 1 : N | `bus_stops` | `bus_stops.(route_id, org_id)` → `bus_routes.(id, org_id)` |
-| 132 | `children` | 1 : N | `bus_stop_children` | `bus_stop_children.(child_id, org_id)` → `children.(id, org_id)` |
-| 133 | `bus_stops` | 1 : N | `bus_stop_children` | `bus_stop_children.(stop_id, org_id)` → `bus_stops.(id, org_id)` |
-| 134 | `bus_routes` | 1 : N | `bus_runs` | `bus_runs.(route_id, org_id)` → `bus_routes.(id, org_id)` |
-| 135 | `users` | 1 : N | `bus_runs` | `bus_runs.(teacher_id, org_id)` → `users.(id, org_id)` |
-| 136 | `bus_runs` | 1 : N | `bus_positions` | `bus_positions.(run_id, org_id)` → `bus_runs.(id, org_id)` |
-| 137 | `children` | 1 : N | `bus_run_alerts` | `bus_run_alerts.(child_id, org_id)` → `children.(id, org_id)` |
-| 138 | `bus_runs` | 1 : N | `bus_run_alerts` | `bus_run_alerts.(run_id, org_id)` → `bus_runs.(id, org_id)` |
-| 139 | `accounts` | 0..1 : N | `users` | `users.account_id` → `accounts.id` |
-| 140 | `org_directory` | 0..1 : 0..1 | `organizations` | `organizations.directory_id` → `org_directory.id` |
-| 141 | `children` | 0..1 : N | `invites` | `invites.(child_id, org_id)` → `children.(id, org_id)` |
-| 142 | `users` | 1 : N | `invites` | `invites.(created_by, org_id)` → `users.(id, org_id)` |
-| 143 | `organizations` | 1 : N | `invites` | `invites.org_id` → `organizations.id` |
-| 144 | `accounts` | 0..1 : N | `invites` | `invites.used_by_account` → `accounts.id` |
-| 145 | `accounts` | 1 : N | `join_requests` | `join_requests.account_id` → `accounts.id` |
-| 146 | `children` | 1 : N | `join_requests` | `join_requests.(child_id, org_id)` → `children.(id, org_id)` |
-| 147 | `users` | 0..1 : N | `join_requests` | `join_requests.(decided_by, org_id)` → `users.(id, org_id)` |
-| 148 | `invites` | 1 : 0..1 | `join_requests` | `join_requests.(invite_id, org_id)` → `invites.(id, org_id)` |
-| 149 | `organizations` | 1 : N | `join_requests` | `join_requests.org_id` → `organizations.id` |
-| 150 | `document_chunks` | 1 : N | `document_chunk_audiences` | `document_chunk_audiences.(chunk_id, org_id)` → `document_chunks.(id, org_id)` · 부모를 지우면 같이 지움 |
-| 151 | `users` | 0..1 : N | `document_chunk_audiences` | `document_chunk_audiences.confirmed_by` → `users.id` |
+| 1 | `org_directory` | 0..1 : 0..1 | `organizations` | `organizations.(directory_id)` → `org_directory.(id)` |
+| 2 | `organizations` | 1 : N | `classrooms` | `classrooms.(org_id)` → `organizations.(id)` |
+| 3 | `organizations` | 1 : N | `users` | `users.(org_id)` → `organizations.(id)` |
+| 4 | `accounts` | 0..1 : N | `users` | `users.(account_id)` → `accounts.(id)` |
+| 5 | `organizations` | 1 : N | `user_consents` | `user_consents.(org_id)` → `organizations.(id)` |
+| 6 | `users` | 1 : N | `user_consents` | `user_consents.(user_id, org_id)` → `users.(id, org_id)` |
+| 7 | `classrooms` | 1 : N | `classroom_staff` | `classroom_staff.(classroom_id, org_id)` → `classrooms.(id, org_id)` |
+| 8 | `users` | 1 : N | `classroom_staff` | `classroom_staff.(user_id, org_id)` → `users.(id, org_id)` |
+| 9 | `classrooms` | 1 : N | `children` | `children.(classroom_id, org_id)` → `classrooms.(id, org_id)` |
+| 10 | `organizations` | 1 : N | `daily_records` | `daily_records.(org_id)` → `organizations.(id)` |
+| 11 | `classrooms` | 1 : N | `daily_records` | `daily_records.(classroom_id, org_id)` → `classrooms.(id, org_id)` |
+| 12 | `children` | 1 : N | `daily_records` | `daily_records.(child_id, org_id)` → `children.(id, org_id)` |
+| 13 | `users` | 1 : N | `daily_records` | `daily_records.(author_id, org_id)` → `users.(id, org_id)` |
+| 14 | `children` | 1 : N | `child_guardians` | `child_guardians.(child_id, org_id)` → `children.(id, org_id)` |
+| 15 | `users` | 1 : N | `child_guardians` | `child_guardians.(user_id, org_id)` → `users.(id, org_id)` |
+| 16 | `organizations` | 1 : N | `invites` | `invites.(org_id)` → `organizations.(id)` |
+| 17 | `accounts` | 0..1 : N | `invites` | `invites.(used_by_account)` → `accounts.(id)` |
+| 18 | `children` | 0..1 : N | `invites` | `invites.(child_id, org_id)` → `children.(id, org_id)` |
+| 19 | `users` | 1 : N | `invites` | `invites.(created_by, org_id)` → `users.(id, org_id)` |
+| 20 | `organizations` | 1 : N | `join_requests` | `join_requests.(org_id)` → `organizations.(id)` |
+| 21 | `accounts` | 1 : N | `join_requests` | `join_requests.(account_id)` → `accounts.(id)` |
+| 22 | `invites` | 1 : 0..1 | `join_requests` | `join_requests.(invite_id, org_id)` → `invites.(id, org_id)` |
+| 23 | `children` | 1 : N | `join_requests` | `join_requests.(child_id, org_id)` → `children.(id, org_id)` |
+| 24 | `users` | 0..1 : N | `join_requests` | `join_requests.(decided_by, org_id)` → `users.(id, org_id)` |
+| 25 | `classrooms` | 0..1 : N | `requests` | `requests.(classroom_id, org_id)` → `classrooms.(id, org_id)` |
+| 26 | `children` | 0..1 : N | `requests` | `requests.(child_id, org_id)` → `children.(id, org_id)` |
+| 27 | `users` | 1 : N | `requests` | `requests.(requester_id, org_id)` → `users.(id, org_id)` |
+| 28 | `users` | 0..1 : N | `requests` | `requests.(assignee_id, org_id)` → `users.(id, org_id)` |
+| 29 | `requests` | 0..1 : N | `requests` | `requests.(previous_request_id, org_id)` → `requests.(id, org_id)` |
+| 30 | `requests` | 1 : N | `request_messages` | `request_messages.(request_id, org_id)` → `requests.(id, org_id)` |
+| 31 | `users` | 0..1 : N | `request_messages` | `request_messages.(sender_id, org_id)` → `users.(id, org_id)` |
+| 32 | `organizations` | 1 : N | `documents` | `documents.(org_id)` → `organizations.(id)` |
+| 33 | `users` | 0..1 : N | `documents` | `documents.(uploaded_by, org_id)` → `users.(id, org_id)` |
+| 34 | `documents` | 0..1 : 0..1 | `documents` | `documents.(supersedes_id, org_id)` → `documents.(id, org_id)` |
+| 35 | `documents` | 1 : N | `document_chunks` | `document_chunks.(document_id, org_id)` → `documents.(id, org_id)` · 부모 삭제 때 함께 지워요 |
+| 36 | `documents` | 1 : N | `document_classrooms` | `document_classrooms.(document_id, org_id)` → `documents.(id, org_id)` · 부모 삭제 때 함께 지워요 |
+| 37 | `classrooms` | 1 : N | `document_classrooms` | `document_classrooms.(classroom_id, org_id)` → `classrooms.(id, org_id)` |
+| 38 | `requests` | 0..1 : N | `cards` | `cards.(request_id, org_id)` → `requests.(id, org_id)` |
+| 39 | `users` | 0..1 : N | `cards` | `cards.(assignee_id, org_id)` → `users.(id, org_id)` |
+| 40 | `cards` | 1 : N | `card_evidence` | `card_evidence.(card_id, org_id)` → `cards.(id, org_id)` · 부모 삭제 때 함께 지워요 |
+| 41 | `document_chunks` | 1 : N | `card_evidence` | `card_evidence.(chunk_id, org_id)` → `document_chunks.(id, org_id)` |
+| 42 | `cards` | 1 : N | `approvals` | `approvals.(card_id, org_id)` → `cards.(id, org_id)` |
+| 43 | `users` | 1 : N | `approvals` | `approvals.(decided_by, org_id)` → `users.(id, org_id)` |
+| 44 | `organizations` | 1 : N | `events` | `events.(org_id)` → `organizations.(id)` |
+| 45 | `requests` | 0..1 : N | `events` | `events.(request_id, org_id)` → `requests.(id, org_id)` |
+| 46 | `cards` | 0..1 : N | `events` | `events.(card_id, org_id)` → `cards.(id, org_id)` |
+| 47 | `users` | 0..1 : N | `events` | `events.(actor_id, org_id)` → `users.(id, org_id)` |
+| 48 | `organizations` | 1 : N | `rooms` | `rooms.(org_id)` → `organizations.(id)` |
+| 49 | `users` | 1 : N | `staff_busy_blocks` | `staff_busy_blocks.(user_id, org_id)` → `users.(id, org_id)` |
+| 50 | `cards` | 1 : N | `consultation_slots` | `consultation_slots.(card_id, org_id)` → `cards.(id, org_id)` · 부모 삭제 때 함께 지워요 |
+| 51 | `users` | 1 : N | `consultation_slots` | `consultation_slots.(teacher_id, org_id)` → `users.(id, org_id)` |
+| 52 | `rooms` | 1 : N | `consultation_slots` | `consultation_slots.(room_id, org_id)` → `rooms.(id, org_id)` |
+| 53 | `requests` | 1 : N | `consultation_bookings` | `consultation_bookings.(request_id, org_id)` → `requests.(id, org_id)` |
+| 54 | `consultation_slots` | 0..1 : N | `consultation_bookings` | `consultation_bookings.(slot_id, org_id)` → `consultation_slots.(id, org_id)` |
+| 55 | `users` | 1 : N | `consultation_bookings` | `consultation_bookings.(teacher_id, org_id)` → `users.(id, org_id)` |
+| 56 | `rooms` | 1 : N | `consultation_bookings` | `consultation_bookings.(room_id, org_id)` → `rooms.(id, org_id)` |
+| 57 | `users` | 1 : N | `consultation_bookings` | `consultation_bookings.(confirmed_by, org_id)` → `users.(id, org_id)` |
+| 58 | `consultation_bookings` | 0..1 : 0..1 | `consultation_notes` | `consultation_notes.(booking_id, org_id)` → `consultation_bookings.(id, org_id)` |
+| 59 | `users` | 1 : N | `consultation_notes` | `consultation_notes.(created_by, org_id)` → `users.(id, org_id)` |
+| 60 | `users` | 0..1 : N | `consultation_notes` | `consultation_notes.(confirmed_by, org_id)` → `users.(id, org_id)` |
+| 61 | `users` | 1 : N | `memories` | `memories.(owner_id, org_id)` → `users.(id, org_id)` |
+| 62 | `cards` | 0..1 : N | `memories` | `memories.(source_card_id, org_id)` → `cards.(id, org_id)` |
+| 63 | `children` | 0..1 : N | `memories` | `memories.(child_id, org_id)` → `children.(id, org_id)` |
+| 64 | `users` | 1 : N | `memory_rules` | `memory_rules.(owner_id, org_id)` → `users.(id, org_id)` |
+| 65 | `classrooms` | 0..1 : N | `saved_answers` | `saved_answers.(classroom_id, org_id)` → `classrooms.(id, org_id)` |
+| 66 | `cards` | 0..1 : N | `saved_answers` | `saved_answers.(source_card_id, org_id)` → `cards.(id, org_id)` |
+| 67 | `users` | 1 : N | `saved_answers` | `saved_answers.(approved_by, org_id)` → `users.(id, org_id)` |
+| 68 | `saved_answers` | 1 : N | `saved_answer_sources` | `saved_answer_sources.(saved_answer_id, org_id)` → `saved_answers.(id, org_id)` · 부모 삭제 때 함께 지워요 |
+| 69 | `documents` | 1 : N | `saved_answer_sources` | `saved_answer_sources.(document_id, org_id)` → `documents.(id, org_id)` |
+| 70 | `classrooms` | 1 : N | `daily_note_inputs` | `daily_note_inputs.(classroom_id, org_id)` → `classrooms.(id, org_id)` |
+| 71 | `users` | 1 : N | `daily_note_inputs` | `daily_note_inputs.(author_id, org_id)` → `users.(id, org_id)` |
+| 72 | `daily_note_inputs` | 1 : N | `daily_notes` | `daily_notes.(input_id, org_id, note_date)` → `daily_note_inputs.(id, org_id, note_date)` |
+| 73 | `children` | 1 : N | `daily_notes` | `daily_notes.(child_id, org_id)` → `children.(id, org_id)` |
+| 74 | `users` | 0..1 : N | `daily_notes` | `daily_notes.(confirmed_by, org_id)` → `users.(id, org_id)` |
+| 75 | `organizations` | 1 : N | `notifications` | `notifications.(org_id)` → `organizations.(id)` |
+| 76 | `users` | 1 : N | `notifications` | `notifications.(recipient_id, org_id)` → `users.(id, org_id)` |
+| 77 | `requests` | 0..1 : N | `notifications` | `notifications.(request_id, org_id)` → `requests.(id, org_id)` |
+| 78 | `cards` | 0..1 : N | `notifications` | `notifications.(card_id, org_id)` → `cards.(id, org_id)` |
+| 79 | `organizations` | 1 : N | `feed_posts` | `feed_posts.(org_id)` → `organizations.(id)` |
+| 80 | `classrooms` | 0..1 : N | `feed_posts` | `feed_posts.(classroom_id, org_id)` → `classrooms.(id, org_id)` |
+| 81 | `users` | 1 : N | `feed_posts` | `feed_posts.(author_id, org_id)` → `users.(id, org_id)` |
+| 82 | `feed_posts` | 1 : N | `feed_photos` | `feed_photos.(post_id, org_id)` → `feed_posts.(id, org_id)` |
+| 83 | `feed_photos` | 1 : N | `feed_photo_children` | `feed_photo_children.(photo_id, org_id)` → `feed_photos.(id, org_id)` |
+| 84 | `children` | 1 : N | `feed_photo_children` | `feed_photo_children.(child_id, org_id)` → `children.(id, org_id)` |
+| 85 | `users` | 1 : 0..1 | `user_settings` | `user_settings.(user_id, org_id)` → `users.(id, org_id)` |
+| 86 | `organizations` | 1 : N | `meal_photos` | `meal_photos.(org_id)` → `organizations.(id)` |
+| 87 | `organizations` | 1 : N | `growth_videos` | `growth_videos.(org_id)` → `organizations.(id)` |
+| 88 | `children` | 1 : N | `growth_videos` | `growth_videos.(child_id, org_id)` → `children.(id, org_id)` |
+| 89 | `users` | 1 : N | `growth_videos` | `growth_videos.(requester_id, org_id)` → `users.(id, org_id)` |
+| 90 | `organizations` | 1 : N | `feed_likes` | `feed_likes.(org_id)` → `organizations.(id)` |
+| 91 | `feed_posts` | 1 : N | `feed_likes` | `feed_likes.(post_id)` → `feed_posts.(id)` · 부모 삭제 때 함께 지워요 |
+| 92 | `users` | 1 : N | `feed_likes` | `feed_likes.(user_id, org_id)` → `users.(id, org_id)` · 부모 삭제 때 함께 지워요 |
+| 93 | `organizations` | 1 : N | `feed_comments` | `feed_comments.(org_id)` → `organizations.(id)` |
+| 94 | `feed_posts` | 1 : N | `feed_comments` | `feed_comments.(post_id)` → `feed_posts.(id)` · 부모 삭제 때 함께 지워요 |
+| 95 | `users` | 1 : N | `feed_comments` | `feed_comments.(author_id, org_id)` → `users.(id, org_id)` · 부모 삭제 때 함께 지워요 |
+| 96 | `organizations` | 1 : N | `class_photos` | `class_photos.(org_id)` → `organizations.(id)` |
+| 97 | `classrooms` | 1 : N | `class_photos` | `class_photos.(classroom_id, org_id)` → `classrooms.(id, org_id)` |
+| 98 | `users` | 1 : N | `class_photos` | `class_photos.(uploaded_by, org_id)` → `users.(id, org_id)` |
+| 99 | `users` | 0..1 : N | `class_photos` | `class_photos.(published_by, org_id)` → `users.(id, org_id)` |
+| 100 | `class_photos` | 0..1 : N | `class_photo_faces` | `class_photo_faces.(photo_id, org_id)` → `class_photos.(id, org_id)` |
+| 101 | `feed_photos` | 0..1 : N | `class_photo_faces` | `class_photo_faces.(feed_photo_id, org_id)` → `feed_photos.(id, org_id)` · 부모 삭제 때 함께 지워요 |
+| 102 | `children` | 0..1 : N | `class_photo_faces` | `class_photo_faces.(child_id, org_id)` → `children.(id, org_id)` |
+| 103 | `users` | 0..1 : N | `class_photo_faces` | `class_photo_faces.(decided_by, org_id)` → `users.(id, org_id)` |
+| 104 | `children` | 1 : N | `face_gallery` | `face_gallery.(child_id, org_id)` → `children.(id, org_id)` |
+| 105 | `class_photo_faces` | 0..1 : 0..1 | `face_gallery` | `face_gallery.(source_face_id, org_id)` → `class_photo_faces.(id, org_id)` · 부모 삭제 때 함께 지워요 |
+| 106 | `classrooms` | 1 : N | `class_meetups` | `class_meetups.(classroom_id, org_id)` → `classrooms.(id, org_id)` |
+| 107 | `users` | 1 : N | `class_meetups` | `class_meetups.(organizer_id, org_id)` → `users.(id, org_id)` |
+| 108 | `class_meetups` | 1 : N | `class_meetup_slots` | `class_meetup_slots.(meetup_id, org_id)` → `class_meetups.(id, org_id)` |
+| 109 | `class_meetups` | 1 : N | `class_meetup_rsvps` | `class_meetup_rsvps.(meetup_id, org_id)` → `class_meetups.(id, org_id)` |
+| 110 | `users` | 1 : N | `class_meetup_rsvps` | `class_meetup_rsvps.(guardian_id, org_id)` → `users.(id, org_id)` |
+| 111 | `classrooms` | 1 : N | `class_missed_reads` | `class_missed_reads.(classroom_id, org_id)` → `classrooms.(id, org_id)` |
+| 112 | `users` | 1 : N | `class_missed_reads` | `class_missed_reads.(guardian_id, org_id)` → `users.(id, org_id)` |
+| 113 | `organizations` | 1 : N | `bus_routes` | `bus_routes.(org_id)` → `organizations.(id)` |
+| 114 | `bus_routes` | 1 : N | `bus_stops` | `bus_stops.(route_id, org_id)` → `bus_routes.(id, org_id)` |
+| 115 | `children` | 1 : N | `bus_stop_children` | `bus_stop_children.(child_id, org_id)` → `children.(id, org_id)` |
+| 116 | `bus_stops` | 1 : N | `bus_stop_children` | `bus_stop_children.(stop_id, org_id)` → `bus_stops.(id, org_id)` |
+| 117 | `bus_routes` | 1 : N | `bus_schedules` | `bus_schedules.(route_id, org_id)` → `bus_routes.(id, org_id)` |
+| 118 | `users` | 1 : N | `bus_schedules` | `bus_schedules.(teacher_id, org_id)` → `users.(id, org_id)` |
+| 119 | `bus_routes` | 1 : N | `bus_runs` | `bus_runs.(route_id, org_id)` → `bus_routes.(id, org_id)` |
+| 120 | `users` | 1 : N | `bus_runs` | `bus_runs.(teacher_id, org_id)` → `users.(id, org_id)` |
+| 121 | `bus_schedules` | 0..1 : N | `bus_runs` | `bus_runs.(schedule_id, org_id)` → `bus_schedules.(id, org_id)` |
+| 122 | `bus_runs` | 1 : N | `bus_positions` | `bus_positions.(run_id, org_id)` → `bus_runs.(id, org_id)` |
+| 123 | `bus_runs` | 1 : N | `bus_run_alerts` | `bus_run_alerts.(run_id, org_id)` → `bus_runs.(id, org_id)` |
+| 124 | `children` | 1 : N | `bus_run_alerts` | `bus_run_alerts.(child_id, org_id)` → `children.(id, org_id)` |
+| 125 | `classrooms` | 0..1 : N | `agent_dispatch` | `agent_dispatch.(classroom_id, org_id)` → `classrooms.(id, org_id)` |
+| 126 | `children` | 0..1 : N | `agent_dispatch` | `agent_dispatch.(child_id, org_id)` → `children.(id, org_id)` |
+| 127 | `users` | 0..1 : N | `agent_dispatch` | `agent_dispatch.(teacher_id, org_id)` → `users.(id, org_id)` |
+| 128 | `requests` | 0..1 : N | `agent_dispatch` | `agent_dispatch.(followup_request_id, org_id)` → `requests.(id, org_id)` |
+| 129 | `agent_dispatch` | 1 : N | `agent_holds` | `agent_holds.(dispatch_id, org_id)` → `agent_dispatch.(id, org_id)` |
+| 130 | `users` | 0..1 : N | `agent_holds` | `agent_holds.(released_by, org_id)` → `users.(id, org_id)` |
+| 131 | `agent_dispatch` | 1 : N | `agent_reviews` | `agent_reviews.(dispatch_id, org_id, incident_id, input_version, seq, classroom_id, role)` → `agent_dispatch.(id, org_id, incident_id, input_version, seq, classroom_id, role)` |
+| 132 | `children` | 0..1 : N | `agent_reviews` | `agent_reviews.(child_id, org_id)` → `children.(id, org_id)` |
+| 133 | `users` | 0..1 : N | `agent_reviews` | `agent_reviews.(assignee_id, org_id)` → `users.(id, org_id)` |
+| 134 | `cards` | 0..1 : N | `agent_reviews` | `agent_reviews.(card_id, org_id)` → `cards.(id, org_id)` · `ON DELETE SET NULL (card_id)` |
+| 135 | `daily_notes` | 0..1 : N | `agent_reviews` | `agent_reviews.(daily_note_id, org_id)` → `daily_notes.(id, org_id)` · `ON DELETE SET NULL (daily_note_id)` |
+| 136 | `consultation_notes` | 0..1 : N | `agent_reviews` | `agent_reviews.(consultation_note_id, org_id)` → `consultation_notes.(id, org_id)` · `ON DELETE SET NULL (consultation_note_id)` |
+| 137 | `users` | 0..1 : N | `event_checks` | `event_checks.(resolved_by, org_id)` → `users.(id, org_id)` · `ON DELETE SET NULL (resolved_by)` |
+| 138 | `agent_dispatch` | 0..1 : N | `event_checks` | `event_checks.(dispatch_id, org_id, classroom_id)` → `agent_dispatch.(id, org_id, classroom_id)` |
+| 139 | `agent_dispatch` | 1 : N | `event_checks` | `event_checks.(dispatch_id, org_id)` → `agent_dispatch.(id, org_id)` |
+| 140 | `agent_reviews` | 1 : 0..1 | `daily_note_revisions` | `daily_note_revisions.(review_id)` → `agent_reviews.(id)` · 부모 삭제 때 함께 지워요 |
+| 141 | `daily_notes` | 1 : N | `daily_note_revisions` | `daily_note_revisions.(note_id, org_id)` → `daily_notes.(id, org_id)` · 부모 삭제 때 함께 지워요 |
+| 142 | `organizations` | 0..1 : N | `ai_runs` | `ai_runs.(org_id)` → `organizations.(id)` |
+| 143 | `children` | 0..1 : N | `ai_runs` | `ai_runs.(child_id, org_id)` → `children.(id, org_id)` |
+| 144 | `organizations` | 0..1 : N | `access_logs` | `access_logs.(org_id)` → `organizations.(id)` |
+| 145 | `users` | 0..1 : N | `access_logs` | `access_logs.(user_id, org_id)` → `users.(id, org_id)` · `ON DELETE SET NULL (user_id)` |
+| 146 | `daily_notes` | 1 : N | `daily_note_sent_versions` | `daily_note_sent_versions.(note_id, org_id)` → `daily_notes.(id, org_id)` · 부모 삭제 때 함께 지워요 |
+| 147 | `organizations` | 1 : N | `ai_eval_scores` | `ai_eval_scores.(org_id)` → `organizations.(id)` |
+| 148 | `children` | 0..1 : N | `ai_eval_scores` | `ai_eval_scores.(child_id, org_id)` → `children.(id, org_id)` |
+| 149 | `ai_runs` | 0..1 : N | `ai_eval_scores` | `ai_eval_scores.(ai_run_id, org_id)` → `ai_runs.(id, org_id)` · `ON DELETE SET NULL (ai_run_id)` |
+| 150 | `users` | 0..1 : N | `document_chunk_audiences` | `document_chunk_audiences.(confirmed_by)` → `users.(id)` |
+| 151 | `document_chunks` | 1 : N | `document_chunk_audiences` | `document_chunk_audiences.(chunk_id, org_id)` → `document_chunks.(id, org_id)` · 부모 삭제 때 함께 지워요 |
+| 152 | `users` | 0..1 : N | `refresh_tokens` | `refresh_tokens.(user_id)` → `users.(id)` · 부모 삭제 때 함께 지워요 |
+| 153 | `accounts` | 0..1 : N | `refresh_tokens` | `refresh_tokens.(account_id)` → `accounts.(id)` · 부모 삭제 때 함께 지워요 |
+| 154 | `organizations` | 0..1 : N | `refresh_tokens` | `refresh_tokens.(org_id)` → `organizations.(id)` · 부모 삭제 때 함께 지워요 |
+| 155 | `organizations` | 1 : N | `push_devices` | `push_devices.(org_id)` → `organizations.(id)` · 부모 삭제 때 함께 지워요 |
+| 156 | `users` | 1 : N | `push_devices` | `push_devices.(user_id, org_id)` → `users.(id, org_id)` · 부모 삭제 때 함께 지워요 |
+| 157 | `organizations` | 1 : N | `org_events` | `org_events.(org_id)` → `organizations.(id)` · 부모 삭제 때 함께 지워요 |
+| 158 | `documents` | 1 : N | `org_events` | `org_events.(document_id, org_id)` → `documents.(id, org_id)` · 부모 삭제 때 함께 지워요 |
+| 159 | `users` | 0..1 : N | `org_events` | `org_events.(confirmed_by, org_id)` → `users.(id, org_id)` |
+| 160 | `documents` | 1 : N | `menu_book` | `menu_book.(document_id, org_id)` → `documents.(id, org_id)` · 부모 삭제 때 함께 지워요 |
+| 161 | `users` | 0..1 : N | `menu_book` | `menu_book.(confirmed_by, org_id)` → `users.(id, org_id)` |
+| 162 | `documents` | 1 : N | `menu_answers` | `menu_answers.(document_id, org_id)` → `documents.(id, org_id)` · 부모 삭제 때 함께 지워요 |
+| 163 | `users` | 0..1 : N | `menu_answers` | `menu_answers.(answered_by, org_id)` → `users.(id, org_id)` |
+| 164 | `daily_notes` | 0..1 : N | `events` | `events.(daily_note_id, org_id)` → `daily_notes.(id, org_id)` |
+| 165 | `daily_notes` | 0..1 : N | `requests` | `requests.(source_note_id, org_id)` → `daily_notes.(id, org_id)` |
+| 166 | `class_meetup_slots` | 0..1 : 0..1 | `class_meetups` | `class_meetups.(fixed_slot_id, id, org_id)` → `class_meetup_slots.(id, meetup_id, org_id)` |
+| 167 | `agent_dispatch` | 0..1 : 0..1 | `consultation_notes` | `consultation_notes.(dispatch_id, org_id)` → `agent_dispatch.(id, org_id)` · 부모 삭제 때 함께 지워요 |
 
-**ERD 선 수 = 표 행 수 = FK 수 = 151.** 같은 부모와 자식 사이에 FK가 둘 이상 있으면(예: `requests`의 `requester_id`·`assignee_id` → `users`) 선과 행을 FK마다 따로 센다. 1~70행은 ①~⑧의 관계이고, 71행부터는 뒤에 더한 관계다. 이 수는 0063까지의 FK이고, 0064의 `refresh_tokens` FK 3개는 다음 판에서 그린다. 카탈로그 전체 FK는 154개다.
-
-FK를 걸 수 없는 참조도 있다. `cards.subject_id`와 `notifications.subject_id`는 대상 종류(`subject_type`)에 따라 가리키는 표가 달라지므로 FK를 두지 않았다. 대신 저장하기 전에 API가 대상이 같은 기관에 있는지 확인한다. 배정의 `agent_dispatch.source_id`와 기록 표의 `target_id`(`ai_runs`·`ai_eval_scores`)·`access_logs.resource_id`도 가리키는 대상이 여러 종류라 글자로만 남긴다. 사진 ID를 배열로 담는 `growth_videos.photo_ids`·`feed_photos.similar_photo_ids`에도 FK가 없다.
+**1.2의 ERD 선 167개 = 이 표 167행 = 설계 SQL의 FK 167개예요.** 새 표와 참조는 0064 재발급 토큰·0065 알림 기기·0068 버스 시간표·0070/0076 원 일정·0074 식단·0075 자료 비교까지 포함해요.
 
 ### 1.4 정규화
 
@@ -664,6 +786,7 @@ FK를 걸 수 없는 참조도 있다. `cards.subject_id`와 `notifications.subj
 | `requests` | `topic_key` | `text` / NULL 허용 | 감독 AI가 정해진 목록(2.2 글머리)에서 고른 민원 주제. 같은 주제 반복 수를 셈(`other`는 안 셈) |
 | `requests` | `parent_confirmed_at` | `timestamptz` / NULL 허용 | 학부모가 '확인했어요'를 누른 시각(민원만) |
 | `requests` | `missing_fields` | `jsonb` / NOT NULL, 기본값 '[]' | 빠진 필수 정보 목록(FR-02) |
+| `requests` | `care_date` | `date` / NULL 허용(0067) | 투약·귀가 대상 날짜예요. 화면에서 고른 날·글에서 읽은 날을 저장하고 알림장 입력은 이 날짜를 먼저 써요. 없는 옛 행만 접수 시각의 한국 날짜를 써요 |
 | `requests` | `care_detail` | `jsonb` / NOT NULL, 기본값 '{}' | 투약·귀가 입력 값. 투약명·용량·시간 또는 인계자 UUID·이름·관계(0012) |
 | `requests` | `assignee_id` | `uuid` / NULL 허용, FK (assignee_id, org_id) → users | 요청 담당 교직원 |
 | `requests` | `previous_request_id` | `uuid` / NULL 허용, FK (previous_request_id, org_id) → requests | 다시 연 요청이면 이전 요청 |
@@ -1448,19 +1571,19 @@ Supabase도 속은 PostgreSQL + pgvector이므로, 가이드의 테이블·제�
 
 ### 5.3 Redis 키·TTL과 사진 모델 캐시
 
-**Redis를 쓰지 않으므로 키 이름 규칙과 TTL은 해당 없음.** 세션은 저장하지 않고(5.2), 중복은 PostgreSQL 유니크 키로 막는다. 보통 Redis가 맡는 일은 아래처럼 다른 방법으로 처리한다.
+**로그인 세션에는 Redis를 쓰지 않고, 워커 분리 실행의 작업 큐에는 Redis를 써요.** 세션 만료는 JWT와 PostgreSQL의 token_version·refresh_tokens로 관리해요. RUN_IN=api의 API 내부 실행은 큐 없이 처리해요.
 
-| Redis가 흔히 맡는 일 | 유치온에서 대신하는 방법 |
-| --- | --- |
-| 로그인 세션 저장 | 무상태 JWT라 저장할 세션이 없음. 강제 만료는 `token_version` 한 칸으로 처리 |
-| 중복 요청·중복 알림 막기 | PostgreSQL 유니크 키(`client_request_id`, `dedupe_key`, `card_version`)로 막음 |
-| 동시 예약 잠금 | PostgreSQL 배제 제약이 겹치는 예약을 거부함 |
-| 작업 대기열 | 발송 작업이 `notifications`의 `pending` 행을 읽어 알림을 처리함. 시연 규모에서는 이것으로 충분함 |
-| 응답 캐시 | 시연 규모(가상 유치원 1곳)에서는 두지 않음. 사진 분류기의 학습 결과는 아래처럼 별도로 보관함 |
+| 용도 | 저장·키·수명 | 근거 |
+| --- | --- | --- |
+| 로그인 세션 | Redis 세션 키·TTL은 해당 없어요. 소속/계정 토큰과 재발급 기록은 5.2·재발급 토큰 절을 따라요 | `apps/api/app/core/auth.py`, `apps/api/app/modules/accounts/refresh_tokens.py` |
+| 중복·예약 잠금 | PostgreSQL 유니크 키와 배제 제약으로 막아요 | `db_schema_draft.sql` |
+| 작업 broker | 기본 URL은 redis://redis:6379/0, Redis 7이에요. 큐 이름은 default·notes·media·video이며 키 형식은 Celery/Kombu가 관리해요. 업무용 키 접두사·일괄 TTL은 코드에서 따로 지정하지 않아요 | `compose.yaml:40,118-126` · `apps/api/app/worker.py:16-28` |
+| 작업 만료 | 60초 예약 작업은 expires=55초, 300초 점검은 290초, 매일 파일 정리는 3600초예요. 이는 메시지 실행 만료이며 Redis 키 TTL과 같다고 보지 않아요 | `apps/api/app/worker.py:30-44` |
+| 결과·보존 | task_ignore_result=true라 결과를 Redis에 보관하지 않아요. 업무 결과는 PG에 둬요. Redis는 AOF와 redis_data 볼륨을 쓰며 큐의 별도 보관 기한은 정하지 않았어요 | `apps/api/app/worker.py:19` · `compose.yaml:122-124` |
+| 앱 안 알림 | notifications의 pending 행이 업무 원본이고 worker가 전달을 처리해요 | `apps/api/app/modules/notifications/delivery.py` |
+| 응답·얼굴 캐시 | 응답 캐시는 두지 않아요. 원별 얼굴 학습은 프로세스 메모리에 두며 Redis에 사진·특징값을 넣지 않아요 | `agents/photos/org_model.py` |
 
-사진 분류기는 프로세스 메모리에 원별 얼굴 모음의 해시와 학습 결과를 한 판씩 둔다. TTL은 없으며, 매 판정에서 현재 얼굴 모음의 해시를 대조해 바뀌면 다시 학습한다. 사람 확인·퇴소 처리는 그 원 캐시를 비운다. 다른 프로세스도 다음 판정에서 DB 자료를 다시 읽고 해시를 검사하므로 이전 학습 결과를 계속 쓰지 않는다. 사진·특징값은 Redis에 캐시하지 않는다(agents/photos/org_model.py, 아래 T50 절).
-
-서버 한 대에 Docker Compose로 배포하는 구조라서, Redis 서비스를 하나 덜 띄우는 편이 메모리로 보나 운영으로 보나 낫다.
+사진 분류기는 원별 얼굴 모음의 해시와 학습 결과를 한 판씩 메모리에 둬요. TTL은 없고 현재 해시가 바뀌면 다시 학습해요. 사람 확인·퇴소 때 그 원 캐시를 비워요. 다른 프로세스도 다음 판정에서 DB 해시를 다시 확인해요.
 
 ## 6. 인덱스와 쿼리 최적화
 
@@ -2255,6 +2378,23 @@ events.action CHECK에 `note_activities_suggested`를 더해요. 성공 이력 d
 
 배정은 `open`에서 시도 수와 선점 만료로 실행을 구분하며 결과는 `done`·`held`·`failed`·`escalated`로 남긴다. 검토 상태는 8.2의 카드 상태와 같다. 상담 기록의 원 확인을 위해 `consultation_notes(id, org_id)`에 유일키를 더하고, 카드·알림장이 삭제되거나 상담 기록이 만료되면 검토 행에서 해당 참조 ID만 비운다. 0036으로 내리면 행사 점검·검토와 이 유일키가, 0034로 내리면 보류·배정도 사라진다.
 
+
+### A 배정·검토의 개별 칸
+
+| 테이블 | 컬럼 | 타입 / 제약 | 의미 |
+| --- | --- | --- | --- |
+| `agent_dispatch` | `work_type` | text / 분류 행만 NULL | 배정할 업무 종류예요 |
+| `agent_dispatch` | `source_id` | text / NOT NULL, 빈 값 불가 | 원본 UUID·정수 ID를 문자열로 저장해요 |
+| `agent_dispatch` | `source_kind` | text / NOT NULL | 요청·사진·자료 읽기 등 원본 종류예요 |
+| `agent_dispatch` | `evidence_start` · `evidence_end` | integer / NULL 허용 | 원문 근거의 시작·끝(끝은 미포함)이에요 |
+| `agent_dispatch` | `attempt` | integer / NOT NULL, 기본 0 | 선점 시도 수예요. 앞 시도의 늦은 결과를 막아요 |
+| `agent_dispatch` | `lease_until` | timestamptz / NULL 허용 | 선점 만료 시각이에요 |
+| `agent_holds` | `code` | text / NOT NULL, H1~H8 | 보류 종류예요 |
+| `agent_holds` | `released_at` | timestamptz / NULL 허용 | 보류를 푼 시각이에요 |
+| `agent_reviews` | `payload` | jsonb / NOT NULL, 기본 {} | 사람에게 보여 줄 검토안이에요 |
+| `event_checks` | `has_conflict` | boolean / 생성 칼럼 | conflicts가 빈 목록인지로 계산해요 |
+| `event_checks` | `source_version` | bigint / NOT NULL, 1 이상 | 대조한 원 자료 판이에요 |
+
 ## 재발급 토큰 회전 (0064, Y-206)
 
 `POST /api/v1/auth/refresh`로 받은 재발급 토큰을 한 번 쓰면 새 토큰으로 바뀌고, 옛 토큰을 한참 뒤 다시 쓰면 그 로그인 묶음 전체를 끊어요. 이를 위한 표가 `refresh_tokens` 하나예요.
@@ -2461,11 +2601,11 @@ events.action CHECK에 `note_activities_suggested`를 더해요. 성공 이력 d
 
 | 체크리스트(가이드 22쪽) | 이 문서 |
 | --- | --- |
-| ERD 그림과 관계 명세 표가 서로 일치한다 | 1.1의 영역 17개에 표 67개를 한 번씩 그렸고, 그림의 선·1.3의 행이 모두 151개다(DB의 FK 154개 중 `refresh_tokens`의 3개는 다음 판에서 그린다) |
-| 모든 컬럼에 타입·제약·의미가 적혀 있다 | 2장과 피드·앨범·사진·회원가입·알림장 사진 활동·A 배정과 검토 절과 설계 DDL. 0062 head는 0047의 기록·감사 사슬과 퇴소 시각·`purged_orgs`를 포함해 0063·0064의 표를 더해 670컬럼이에요 |
+| ERD 그림과 관계 명세 표가 서로 일치한다 | 1.1~1.3의 17개 영역·75개 주인 표·167개 FK를 설계 SQL과 맞췄어요 |
+| 모든 컬럼에 타입·제약·의미가 적혀 있다 | 0076 기준 730컬럼이에요. 2장·업무별 절과 연결한 설계 DDL을 함께 봐요. care_date·A 배정의 개별 칸도 아래 보완표에 적어요 |
 | 모든 테이블에 기본키와 시각의 의미가 있다 | 2장·사진 표. feed_likes만 기본키 대신 UNIQUE(post_id,user_id)를 쓴다. 필수 동의 시각은 agreed_at이며, feed_photo_children에는 created_at이 없다. class_photo_faces는 decided_at을 쓰고 별도 created_at은 없다 |
 | API 설계 문서와 필드명·ID 형식이 같다 | 2.0 ID 형식 표. 필드와 DB 컬럼 대응표는 API 설계 문서 7장 |
 | 벡터 차원, 인덱스 연산자, 임베딩 모델이 적혀 있다 | 3장 |
 | 테이블마다 역할별 권한 표가 있다 | 4.2. PostgreSQL RLS 대신 API가 검사함(4.1) |
-| Redis 키 이름 규칙과 TTL이 적혀 있다 | 5.3. 해당 없음(Redis를 쓰지 않음) |
+| Redis 키 이름 규칙과 TTL이 적혀 있다 | 5.3. 로그인 세션은 해당 없음, 작업 큐 이름·설정한 메시지 만료·AOF 보존은 표에 적었어요 |
 | 문서의 SQL을 실제로 실행해 확인했다 | 9장·9.1(과거 SQL 기록, 실행 커밋·원 명령 미확인), 9.2(마이그레이션 적용 기록), 6.2(실행 계획), 3.3(검색 SQL) |

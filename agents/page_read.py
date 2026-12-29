@@ -9,6 +9,7 @@ from agents.ask import MASKED, ask
 from agents.event_book import PROMPTS
 from agents.llm import OpenAIModel, keep_trace
 from agents.photos import jev
+from app.core.constants import MAX_DOCUMENT_IMAGE_PAGES
 from app.core import page_images
 
 BUDGET = 45
@@ -121,7 +122,7 @@ def read(filename, data, names, *, enabled=True, model=None, reasoning_effort="l
     images = page_images.pages(filename, data, names, **result)
     result.update(images=images, text=None, doubt=[], marks=[], raw={})
     if images and enabled and monotonic()-started < BUDGET:
-        numbers = [i for i in range(1, 7) if i not in result["skipped"]][:len(images)]
+        numbers = [i for i in range(1, MAX_DOCUMENT_IMAGE_PAGES + 1) if i not in result["skipped"]][:len(images)]
         states = {n: dict(text=None, doubt=[], marks=["text_only"], raw=[]) for n in numbers}
         pool = ThreadPoolExecutor(max_workers=6)
         jobs = [pool.submit(keep_trace(lambda n=n, image=image: _page(n, image, states, started+BUDGET, model, reasoning_effort))) for n, image in zip(numbers, images)]
