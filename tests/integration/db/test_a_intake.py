@@ -16,8 +16,9 @@ from app.core import config, db
 from app.core.errors import ApiError
 from app.core.schedule import KST
 from app.mock import seed
+from app.modules.cards import commands as cards
 from app.modules.orchestration import store
-from app.modules.orchestration.interfaces import Hold, HoldCode, Incident, RequestPorts, Scope, WorkItem
+from app.modules.orchestration.interfaces import CardDraft, Hold, HoldCode, Incident, RequestPorts, Scope, WorkItem
 from app.modules.requests import commands, ports, streams
 from tests.integration.db.test_cards import BASE, auth
 
@@ -203,12 +204,14 @@ def test_parent_stream_ends_without_private_details(submit, seeded_db, db_client
     assert ("awaiting_review" if notice else "classified") in res.text
 
 
-def test_stale_link_and_approved_reply(submit, seeded_db):
+def test_an_open_ask_goes_on_after_the_reply_and_a_new_message(submit, seeded_db):
+    """답이 나간 뒤 새 글이 와도 열린 부탁은 그 글만 옮겨 이어 간다. 보호자가 거둔 부탁만 409다."""
     rid = UUID(submit().json()["request"]["id"])
     with seeded_db.begin() as conn:
         root, = dispatches(conn, rid)
         claim = store.claim(conn, ORG, root["id"], datetime.now(KST) + timedelta(minutes=3))
-        first, item = store.register_items(conn, ORG, claim, (WorkItem(2, "consultation"), WorkItem(3, "consultation")))
+        first, item, gone = store.register_items(conn, ORG, claim, tuple(WorkItem(i, "consultation") for i in (2, 3, 4)))
+        cards.save_review(conn, ORG, gone, CardDraft("consult_slots", "manual", {}))
         with pytest.raises(ApiError):
             commands.append_message(conn, ORG, rid, seed.TEACHER, "[TEST] 미승인")
         req = ports.get_request(conn, ORG, rid, lock=True)
@@ -222,9 +225,13 @@ def test_stale_link_and_approved_reply(submit, seeded_db):
         assert [r["input_version"] for r in dispatches(conn, rid) if r["seq"] is None] == [
             msg["id"] for msg in dialogue if msg["sender_role"] == "parent"]
         assert ports.get_request(conn, ORG, rid)["status"] == "received"
-        with pytest.raises(ApiError) as stale:
-            commands.create_followup(conn, ORG, item, seed.TEACHER)
-        assert stale.value.status == 409 and store.get_dispatch(conn, ORG, item)["followup_request_id"] is None
+        later = commands.create_followup(conn, ORG, item, seed.TEACHER)
+        assert later != linked and ports.get_request(conn, ORG, later)["body"] == req["body"]
+        assert commands.create_followup(conn, ORG, item, seed.TEACHER) == later
+        cards.close_ask(conn, ports.get_request(conn, ORG, rid, lock=True), gone, "withdrawn")
+        with pytest.raises(ApiError) as closed:
+            commands.create_followup(conn, ORG, gone, seed.TEACHER)
+        assert closed.value.status == 409 and store.get_dispatch(conn, ORG, gone)["followup_request_id"] is None
         offset = len(dialogue[0]["body"]) + 1
         with pytest.raises(ApiError):
             commands.followup_body(dialogue, dict(evidence_start=offset, evidence_end=offset+3))

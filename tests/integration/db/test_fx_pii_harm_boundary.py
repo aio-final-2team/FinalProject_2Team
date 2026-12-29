@@ -103,3 +103,39 @@ def test_a_followup_checks_full_dialogue_before_any_worker(seeded_db, monkeypatc
     assert not result.cards and [r.needed for r in result.reports] == ["human"] and calls == []
     saved = rows(seeded_db, "requests", req["id"])[0]
     assert (saved["risk_level"], saved["status"]) == ("urgent", "escalated")
+
+
+@pytest.mark.parametrize("answer,urgent", [(False, False), (True, True), (None, True), (TimeoutError("[TEST]"), True)])
+def test_urgent_recheck_reaches_the_right_cards_notifications_and_report(seeded_db, monkeypatch, answer, urgent):
+    from app.modules.orchestration.interfaces import CardDraft, RoleResult
+    from tests.integration.db.test_a_reply import run_all, start
+    body = "[TEST] 다쳤을 때 바를 연고는 원에 있나요?"
+    calls = []
+    class Recheck:
+        def json(self, system, user):
+            data = json.loads(user)
+            calls.append(data)
+            if "lines" in data:
+                if isinstance(answer, Exception):
+                    raise answer
+                return {"yes": answer}
+            return dict(risk_level="urgent", risk_category="child_safety", urgency="urgent", intent="ask",
+                        child_info=None, out_of_scope_kind=None,
+                        items=[dict(work_type="inquiry", quote=body, risk_level="urgent", urgency="urgent",
+                                    risk_category="child_safety", child_info=None)])
+    monkeypatch.setattr(reply, "draft_answer", lambda event, item, sources: RoleResult(item, cards=(
+        CardDraft("reply_draft", "inquiry", dict(text="[TEST] 연고 안내를 확인해 드릴게요.", evidence=[])),)))
+    with seeded_db.begin() as conn:
+        rid = start(conn, "inquiry", body)
+    run_all(seeded_db, rid, Recheck())
+    assert len([call for call in calls if "lines" in call]) == 1
+    saved = rows(seeded_db, "requests", rid)[0]
+    expected = ("urgent", "escalated") if urgent else ("normal", "awaiting_review")
+    assert (saved["risk_level"], saved["status"]) == expected
+    cards = rows(seeded_db, "cards", rid)
+    assert sum(c["kind"] == "director_report" for c in cards) == int(urgent)
+    assert sum(c["kind"] == "reply_draft" for c in cards) == int(not urgent)
+    notifications = rows(seeded_db, "notifications", rid)
+    assert any(n["kind"] == "urgent_complaint" for n in notifications) == urgent
+    assert any(n["kind"] == "new_card" for n in notifications) == (not urgent)
+    assert saved["body"] == body

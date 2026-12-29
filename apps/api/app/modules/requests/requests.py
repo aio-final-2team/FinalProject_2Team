@@ -36,25 +36,50 @@ def mixed_items(kind, body, proposal):
     인사말·이음말이 인용에서 빠져도 이웃한 업무에 붙여 원문을 잃지 않는다. 긴급은 글 전체를 한 항목으로 먼저 보고하고
     함께 적은 다른 업무는 담임이 이어서 볼 항목으로 남긴다. 고른 종류의 업무가 글에 없어도 접수 종류는 바꾸지 않고,
     글에 있는 업무만 남긴다. by_hand는 AI를 부르지 않고 담임에게 맡기는 까닭이다.
+    권한 밖 부탁은 그 항목만 막고 나머지 업무는 그대로 둔다. 어느 말인지 원문에서 찾지 못하면 글 전체를 초안 없이 담임에게 맡긴다.
     """
     whole = supervisor.validate_proposal(kind, body, proposal)
     parts = proposal.get("items")
     parts = parts if isinstance(parts, list) else []
+    parts = supervisor.message_items(body, parts)
     urgent = whole["urgency"] == "urgent" or supervisor.needs_harm_report(kind, body, proposal) or any(
         isinstance(p, dict) and "urgent" in (p.get("risk_level"), p.get("urgency")) for p in [proposal, *parts])
     if urgent:
         whole["urgency"] = "urgent"
-    masked, first = supervisor.safe_body(body), getattr(body, "unread", 0) or getattr(body, "latest_start", 0)
+    masked, first = supervisor.safe_body(body), getattr(body, "unread", getattr(body, "latest_start", 0))
+    refused = kind not in CARE_REQUEST_TYPES and any(map(supervisor.denied, parts))
+    unplaced = ([(kind, (first, len(body)), dict(whole, by_hand="unplaced", intent="ask"))]
+                if refused and not urgent and not whole["out_of_scope_kind"] else [])
     for p in parts:
         if not isinstance(p, dict) or p.get("work_type") not in get_args(RequestType):
-            return whole, []
+            return whole, unplaced
         quote = p.get("quote")
         if not isinstance(quote, str) or not quote.strip():
-            return whole, []
+            return whole, unplaced
     # AI가 건너뛴 글이 있거나 어느 글의 인용인지 모르면 나눈 것으로 보지 않는다.
-    found = supervisor.placed(masked, supervisor.parent_spans(body, first), [p["quote"] for p in parts])
+    quotes, unread, added = [p["quote"] for p in parts], getattr(body, "unread", 0), bool(first)
+    found = supervisor.placed(masked, supervisor.parent_spans(body, first), quotes)
+    kept, divided = getattr(body, "kept", ()), getattr(body, "divided", 0)
+    if not found and (kept or divided):
+        remaining = []
+        for a, b in supervisor.parent_spans(body, body.settled if divided else first):
+            covered = all(masked[i].isspace() or any(left <= i < right for _, left, right in kept)
+                          for i in range(a, b))
+            if not covered:  # 일부만 맡은 글까지 빼면 아직 맡지 않은 상담이 사라진다
+                remaining.append((a, b))
+        found = supervisor.placed(masked, remaining, quotes)
+        if found:
+            first, added = remaining[0][0], bool(remaining[0][0])
+    if not found and unplaced and unread < first:  # 상담 접수는 AI가 대화를 다시 읽는다. 거절할 말이 앞 글에 있는지도 본다
+        found, first = supervisor.placed(masked, supervisor.parent_spans(body, unread), quotes), unread
+    fallback = None
+    if not found and kept and kind == "consultation":
+        fresh = supervisor.placed(masked, supervisor.parent_spans(body, body.latest_start), quotes)
+        if fresh and not urgent and any(p["work_type"] == "inquiry" for p in parts):
+            found, first = fresh, body.latest_start
+            fallback = (getattr(body, "answered", 0), len(body))
     if not found:
-        return whole, []
+        return whole, unplaced
     items, begin = [], first
     for i, (p, (start, span)) in enumerate(zip(parts, found, strict=True)):
         job, quote = p["work_type"], p["quote"]
@@ -82,6 +107,8 @@ def mixed_items(kind, body, proposal):
     supervisor.drop_old_fee(kind, whole,
                             [fields for _, (start, end), fields in items if end > first], body)
     whole, items = supervisor.route_fees(kind, whole, items)
+    if fallback is not None:
+        return whole, [(kind, fallback, whole), *(piece for piece in items if piece[0] != kind)]
     jobs = {job for job, _, _ in items}
     if whole.get("by_hand") == "fee" and not any(fields.get("by_hand") == "fee" for _, _, fields in items):
         # 전체에만 payment가 있으면 문의·민원은 통째로 원장에게 보내되 케어·상담은 보존한다.
@@ -91,10 +118,21 @@ def mixed_items(kind, body, proposal):
     if whole.get("fee_report"):
         items = [(job, span, {**fields, "fee_report": True} if job == "consultation" else fields)
                  for job, span, fields in items]
+    blocked = [fields for _, _, fields in items if supervisor.denied(fields)]
+    if refused and not urgent and len(blocked) == len(items) and (kind not in jobs or len(items) == 1):
+        # 글 전체가 권한 밖이면 접수를 한 건으로 막는다. 전체 칸만 빠졌으면 항목의 까닭을 쓰되 다른 집 정보를 앞세운다.
+        if whole["out_of_scope_kind"]:
+            return whole, []
+        stop = next((f for f in blocked if f["out_of_scope_kind"] in ("others_privacy", "other_family")), blocked[0])
+        return whole, [(kind, (first, len(body)), dict(whole, intent="ask", out_of_scope_kind=stop["out_of_scope_kind"],
+                                                       risk_level=stop.get("risk_level", "normal")))]
     if jobs <= {kind}:
         fee_item = (whole.get("by_hand") == "fee" or whole.get("fee_report")
                     or any(fields.get("by_hand") == "fee" or fields.get("fee_report") for _, _, fields in items))
-        return (whole, items or [(kind, (first, len(body)), whole)]) if fee_item else (whole, [])
+        validated_consultation = kind == "consultation" and bool(kept)
+        if fee_item or validated_consultation:
+            return whole, items or [(kind, (first, len(body)), whole)]
+        return whole, []
     if urgent:
         # 원장은 글 전체를 첫 항목으로 한 번만 보고받는다. 한 항목에서만 드러난 위험도 그 보고에 올린다.
         # 권한 밖 요청은 안내를 보내지 않고 그 보고에서 사람이 본다.
@@ -108,27 +146,32 @@ def mixed_items(kind, body, proposal):
     if whole["out_of_scope_kind"] and not any(f["out_of_scope_kind"] for _, _, f in items):
         return whole, []
     if kind not in jobs:
-        if any(f["out_of_scope_kind"] for _, _, f in items):
-            return whole, []
         whole["intent"] = "ask"
+        clear = dict(whole, out_of_scope_kind=None) if blocked else whole  # 권한 밖 표시는 그 항목이 가진다
         # 선택한 종류는 접수에 보존한다. 실제 돌봄 양식과 원장 담당은 기존 처리 경로를 지킨다.
         answer_items = [(job, span, fields) for job, span, fields in items
-                        if kind in RECLASSIFY_TYPES and job in RECLASSIFY_TYPES]
-        answers = [span for _, span, _ in answer_items]
+                        if kind in RECLASSIFY_TYPES and job in RECLASSIFY_TYPES and not supervisor.denied(fields)]
+        runs = [[]]
+        for piece in items:  # 사이에 권한 밖 부탁이 끼면 답장 글을 거기서 나눈다
+            if supervisor.denied(piece[2]):
+                runs.append([])
+            elif piece in answer_items:
+                runs[-1].append(piece[1])
+        answers = [(run[0][0], run[-1][1]) for run in runs if run]
         fee_answer = bool(answers) and any(fields.get("by_hand") == "fee" for _, _, fields in answer_items)
         if kind not in CARE_REQUEST_TYPES and not any(f.get("by_hand") == "fee" for _, _, f in items):
             if answers:
                 # 문의와 민원은 같은 회신 카드다. 중복 검토안을 만들지 않고 접수 권한으로 한 번만 쓴다.
-                other = [piece for piece in items if piece[0] not in RECLASSIFY_TYPES]
-                return whole, [*other, (kind, (answers[0][0], answers[-1][1]), whole)]
-            if kind != "consultation" or not first:
+                other = [piece for piece in items if piece not in answer_items]
+                return whole, [*other, *((kind, span, clear) for span in answers)]
+            if kind != "consultation" or not added:
                 # 후속 업무만 있는 접수는 review_pending이 검토 대기로 옮긴다.
                 return whole, items
             # 상담은 새 글이 오면 앞서 만든 시간 카드를 닫고 이어 받지 않는다. 인사만 이어 써도 부탁한 상담이 사라지지 않게 담임에게 남긴다.
-        items = [(job, span, dict(f, by_hand="answered") if answers and job in RECLASSIFY_TYPES else f)
+        items = [(job, span, dict(f, by_hand="answered") if (job, span, f) in answer_items else f)
                  for job, span, f in items]
         span = (answers[0][0], answers[-1][1]) if answers else (first, len(body))
-        own = whole if answers or kind in CARE_REQUEST_TYPES else dict(whole, by_hand="mismatch")
+        own = clear if answers or kind in CARE_REQUEST_TYPES else dict(clear, by_hand="mismatch")
         if fee_answer:
             own = {**own, "by_hand": "fee", "out_of_scope_kind": None, "intent": "ask"}
         return whole, [*items, (kind, span, own)]
@@ -669,6 +712,8 @@ def staff_listing(user, status, page, size, sort, answered_by, classroom_id, typ
 
 
 def parent_message(connection, user, request_id, body):
+    from app.modules.orchestration import store
+
     scope.request_in_scope(user, request_id, connection=connection)
     require_complete(user, connection)
     req = _expire(connection, _lock(connection, request_id))
@@ -676,9 +721,14 @@ def parent_message(connection, user, request_id, body):
     reopened = False
     if is_a:
         # 보류된 상담 후보도 새 입력으로 대체되면 선택한 시간을 돌려줘야 한다.
-        superseded = connection.execute(text("""
+        superseded = connection.execute(text(f"""
             SELECT * FROM cards WHERE request_id=:id AND kind IN ('director_report','consult_slots','reply_draft')
               AND (status IN ('pending','in_review','unassigned') OR (kind='consult_slots' AND status='on_hold'))
+              AND NOT (kind='director_report' AND EXISTS (
+                SELECT FROM agent_reviews r JOIN agent_dispatch d ON (d.org_id,d.id)=(r.org_id,r.dispatch_id)
+                JOIN agent_holds h ON (h.org_id,h.dispatch_id)=(d.org_id,d.id)
+                WHERE (r.org_id,r.card_id)=(cards.org_id,cards.id) AND {store.ASK}
+                  AND h.code='H7' AND h.released_at IS NULL))
             ORDER BY id FOR NO KEY UPDATE
         """), {"id": request_id}).mappings().all()
     if req["type"] in CARE_REQUEST_TYPES:

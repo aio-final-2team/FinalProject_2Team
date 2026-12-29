@@ -70,7 +70,7 @@ def remove_signup_orphans(connection, account_ids):
             connection.execute(text("DELETE FROM phone_verifications WHERE phone=:phone"), {"phone": phone})
 
 
-def template(connection):
+def template(connection, org=None):
     # LIKE는 FK·트리거를 복사하지 않아요. IDENTITY 시퀀스는 임시 표 전용으로 새로 생겨요.
     # savepoint rollback으로 임시 표·시퀀스·search_path를 함께 복원해 풀 연결에도 남기지 않아요.
     point = connection.begin_nested()
@@ -89,12 +89,13 @@ def template(connection):
         for seeder in (seed_documents, seed_memories, seed_consultations, seed_daily_records):
             seeder(connection)
         # 지난 2주 자료는 되돌린 날 기준으로 새로 만들어요. 보호자 요청 날짜도 오늘에 맞춰요.
-        seed_history(connection, write_media=False, relative_requests=True)
+        seed_history(connection, write_media=False, relative_requests=True,
+                     future_consultations=(org or {}).get("future_consultations", True))
         connection.execute(text("""UPDATE pg_temp.document_chunks q SET embedding=d.embedding,
             embedding_model=d.embedding_model, embedding_version=d.embedding_version
             FROM public.document_chunks d WHERE d.org_id=:demo AND d.content=q.content AND d.embedding IS NOT NULL
         """), {"demo": seed.ORG})
-        # 같은 자료는 한 번만 채우고 다섯 원에 복사해요. 공개 표를 fill_missing에 넘기지 않아요.
+        # 같은 자료는 한 번만 채우고 QA 원에 복사해요. 공개 표를 fill_missing에 넘기지 않아요.
         embedding.fill_missing(connection)
         return {table: [dict(row) for row in connection.execute(text(f"SELECT * FROM pg_temp.{table} WHERE " +
                 ("id=:org" if table == "organizations" else "org_id=:org")), {"org": seed.ORG}).mappings()]
@@ -138,6 +139,7 @@ def copy_rows(connection, org, source, password_hash=None, *, generate_ids=False
                 row["region"] = f"가상동네:{tag}"
             if table == "users":
                 row.update(login_id=tag + "." + original["login_id"], password_hash=password_hash)
+                row["display_name"] = org.get("names", {}).get(original["login_id"], row["display_name"])
             if table == "consultation_bookings" and row["mode"] == "video":
                 row["video_room"] = new_room()
             for key in ("client_request_id", "dedupe_key"):
@@ -247,6 +249,9 @@ def seed_qa_orgs(connection):
             photos(connection, org)
             consents(connection, org)
             fill_existing(connection, org, qa_password=settings.qa_password)
+            continue
+        if not org.get("future_consultations", True):
+            populate(connection, org, template(connection, org))
             continue
         if source is None:
             source = template(connection)

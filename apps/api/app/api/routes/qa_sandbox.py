@@ -66,7 +66,7 @@ def reset(user: CurrentUser = Depends(current_user)):
 
     with transaction() as connection:
         lock(connection, org)
-        source = template(connection)
+        source = template(connection, org)
         account_ids = signup_accounts(connection, user.org_id)
         # 확정 후보와 모임은 서로 참조해요. 연결을 푼 뒤 후보부터 지우고, 실패하면 함께 되돌려요.
         connection.execute(text("UPDATE class_meetups SET status='open',fixed_slot_id=NULL WHERE org_id=:org"),

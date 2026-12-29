@@ -77,23 +77,33 @@ def actions(user, row):
     if row["source_kind"] in ("daily_note_revision", "staff_instruction"):
         return [] if row["confirmed"] else ["confirm"]
     result = ["recheck"] if row["confirmed"] else ["confirm", "recheck"]
-    later = row.get("later", False)
-    # 둘째 상담의 위험이 애매하면(H6) 새 접수에서 다시 가린다. 여기서 먼저 풀게 하면 부탁이 목록에서 사라진다.
-    if (user.role == "teacher" and (not row["holds"] or later and can_release_risk(user, row))
+    ask = row.get("ask", False)
+    # 부탁의 위험이 애매하면(H6) 새 접수에서 다시 가린다. 여기서 먼저 풀게 하면 부탁이 목록에서 사라진다.
+    if (user.role == "teacher" and (not row["holds"] or ask and settles(user, row))
             and not row["card_id"] and not row["followup_request_id"] and row["kind"] != "director_report"
-            and commands.followup_allowed(row["request_type"], row["work_type"], later)):
+            and commands.followup_allowed(row["request_type"], row["work_type"], ask)):
         result.append("create_followup")
     return result
 
 
 def can_release_risk(user, row):
-    return (user.role == "teacher" and row["assignee_id"] == user.id and set(row["holds"]) == {"H6"}
-            and row["request_type"] == row["work_type"] and row["work_type"] in ("consultation", *CARE_REQUEST_TYPES))
+    if user.role != "teacher" or row["assignee_id"] != user.id or set(row["holds"]) != {"H6"}:
+        return False
+    if row["request_type"] == row["work_type"]:
+        return row["work_type"] in ("consultation", *CARE_REQUEST_TYPES)
+    # 문의·민원에 섞인 상담의 위험은 답장 카드에서 접수와 함께 정한다. 새 글이 오거나 답장 카드가 없는 접수면 그 자리가 없다.
+    return row.get("ask", False) and (row.get("passed", False) or row["request_type"] not in RECLASSIFY_TYPES)
+
+
+def settles(user, row):
+    """담임의 결정과 함께 풀리는 보류뿐인가요. 근거를 못 찾은 보류(H3)는 답을 보낼 때의 일이라, 이어 갈지 정하는 부탁은 막지 않는다."""
+    holds = {code: hold for code, hold in row["holds"].items() if code != "H3" or not row.get("ask", False)}
+    return not holds or can_release_risk(user, dict(row, holds=holds))
 
 
 def confirm_resolves(user, row):
     """지금 확인을 누르면 이 검토가 끝나나요. 확인으로 풀리지 않는 보류가 남으면 아니에요."""
-    return "confirm" in actions(user, row) and (not row["holds"] or can_release_risk(user, row))
+    return "confirm" in actions(user, row) and settles(user, row)
 
 
 def can_resolve_in_inbox(user, row):
@@ -184,16 +194,16 @@ def validate(user, row, body):
 
 # 검토안 편집과 사람 결정을 각각 한 판씩 센다. 새 편집판에는 이전 확인을 적용하지 않는다.
 # 아이별 마감은 그 아이의 검토만 대체하고, 반 전체 마감은 모든 아이의 검토를 대체한다.
-# 둘째 상담(later)은 새 글이 이어 받지 않는다. 새 판이 생겨도 이어 갈 때까지 남긴다.
-_LATER = f"(r.kind<>'director_report' AND {store.LATER_CONSULT})"
+# 담임이 이어 가야 하는 부탁(ask)은 새 글이 이어 받지 않는다. 새 판이 생겨도 담임이 정하거나 보호자가 거둘 때까지 남긴다.
+_ASK = f"(r.kind<>'director_report' AND {store.OPEN_ASK})"
+_PASSED = """EXISTS (SELECT FROM agent_dispatch n WHERE n.org_id=d.org_id AND n.classroom_id=d.classroom_id
+                   AND n.source_kind=d.source_kind AND n.source_id=d.source_id AND n.input_version>d.input_version
+                   AND (d.source_kind<>'daily_note' OR n.child_id IS NULL
+                        OR n.child_id IS NOT DISTINCT FROM r.child_id))"""
 _ROWS = f"""
     SELECT r.*, c.display_name AS child_name, doc.id AS document_id, doc.title AS document_title, ec.conflicts,
            d.evidence_start,d.evidence_end, d.source_kind,d.source_id,d.work_type,d.status AS dispatch_status,d.followup_request_id,
-           {_LATER} AS later,
-           NOT {_LATER} AND EXISTS (SELECT FROM agent_dispatch n WHERE n.org_id=d.org_id AND n.classroom_id=d.classroom_id
-                   AND n.source_kind=d.source_kind AND n.source_id=d.source_id AND n.input_version>d.input_version
-                   AND (d.source_kind<>'daily_note' OR n.child_id IS NULL
-                        OR n.child_id IS NOT DISTINCT FROM r.child_id)) AS stale,
+           {_ASK} AS ask,{_PASSED} AS passed,NOT {_ASK} AND {_PASSED} AS stale,
            (SELECT coalesce(jsonb_object_agg(h.code,jsonb_build_object('id',h.id,'reason',h.reason) ORDER BY h.code),
                             '{{}}'::jsonb) FROM agent_holds h
             WHERE h.org_id=r.org_id AND h.dispatch_id=d.id AND h.released_at IS NULL) AS holds,
@@ -241,7 +251,7 @@ def request_preview(body, start=None, end=None):
 
 
 def _prepare(row, decisions, req, conn=None):
-    if req and row.get("later"):  # 아직 접수 전인 부탁이다. 담임이 바뀌면 지금 담임이 이어 간다
+    if req and row.get("ask"):  # 아직 접수 전인 부탁이다. 담임이 바뀌면 지금 담임이 이어 간다
         row["assignee_id"] = commands.homeroom_teacher(conn, req)
         row["status"] = "pending" if row["assignee_id"] else "unassigned"
     row["request_type"] = req["type"] if req else None
@@ -251,7 +261,7 @@ def _prepare(row, decisions, req, conn=None):
     if row["source_kind"] == "request" and not req:
         row["stale"] = True
     if req and (req["classroom_id"] != row["classroom_id"] or req["child_id"] != row["child_id"]
-                or (row["work_type"] in (None, req["type"]) and not row.get("later") and (
+                or (row["work_type"] in (None, req["type"]) and not row.get("ask") and (
                     req["status"] in ("completed", "rejected")
                     or (req["type"] in CARE_REQUEST_TYPES and req["status"] != "received")))):
         row["stale"] = True
@@ -264,7 +274,9 @@ def _prepare(row, decisions, req, conn=None):
 def _request(conn, row, lock=False):
     if row["source_kind"] == "request":
         try:
-            return commands.get_request(conn, row["org_id"], UUID(row["source_id"]), lock=lock)
+            req = commands.get_request(conn, row["org_id"], UUID(row["source_id"]), lock=lock)
+            req["body"] = "\n".join(m["body"] for m in commands.messages(conn, row["org_id"], req["id"]))
+            return req
         except LookupError:
             if lock:
                 raise ApiError(404, "NOT_FOUND") from None
@@ -350,13 +362,14 @@ def decide(user, review_id, body):
                 linked = commands.create_followup(conn, user.org_id, item["id"], confirmed_by=user.id)
             except PermissionError:
                 raise ApiError(404, "NOT_FOUND") from None
-            if row["holds"]:
-                store.release_hold(conn, user.org_id, UUID(row["holds"]["H6"]["id"]), user.id, reason="confirm")
+            for hold in row["holds"].values():
+                store.release_hold(conn, user.org_id, UUID(hold["id"]), user.id, reason="confirm")
         elif body.action == "recheck":
             if not store.reopen_dispatch(conn, user.org_id, item["id"]):
                 raise ApiError(409, "INVALID_TRANSITION")
-        elif can_release_risk(user, row):
-            store.release_hold(conn, user.org_id, UUID(row["holds"]["H6"]["id"]), user.id, reason="confirm")
+        elif settles(user, row):
+            for hold in row["holds"].values():
+                store.release_hold(conn, user.org_id, UUID(hold["id"]), user.id, reason="confirm")
         result = ReviewResult(id=review_id, version=body.version+1, action=body.action, followup_request_id=linked)
         review_audit.decision(conn, req, user, body, draft_version, result, **recheck)
         return result

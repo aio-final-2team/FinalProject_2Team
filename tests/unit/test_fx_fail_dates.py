@@ -44,6 +44,12 @@ def test_current_message_overrides_old_preference(p, relative):
     assert p.schedule.consult_slots.call_args.args[-2] == TODAY + timedelta(days=1 if relative == "내일" else 2)
 
 
+def test_a_time_in_the_next_message_keeps_the_earlier_day(p):
+    day = TODAY + timedelta(days=3)
+    run(p, "consultation", Dialogue([dict(body=f"[TEST] {day}에 뵙고 싶어요."), dict(body="오후 언제가 좋으세요?")]))
+    assert p.schedule.consult_slots.call_args.args[-2] == day
+
+
 @pytest.mark.parametrize("fmt", ["%m월 %d일", "%Y년 %m월 %d일", "%m/%d"])
 def test_date_quote_ignores_unrelated_background(p, fmt):
     day = TODAY + timedelta(days=4)
