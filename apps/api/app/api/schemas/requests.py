@@ -236,6 +236,7 @@ class ConsultationOut(BaseModel):
     booking: BookingOut | None = None
     requested_mode: ConsultMode | None = Field(default=None, description="신청 때 보호자가 고른 방식. 고르지 않았으면 null")
     cancellations: list[CancellationOut] = Field(default_factory=list)
+    off_wish: bool = Field(default=False, description="바란 때에 빈 시간이 없어 다른 때만 알려 드렸으면 true")
 
 
 class RejectionOut(BaseModel):

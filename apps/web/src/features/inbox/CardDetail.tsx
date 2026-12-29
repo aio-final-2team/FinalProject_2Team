@@ -82,7 +82,8 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
   const reopened = !!c?.previousText && !c?.draft;
   /* 같은 문장을 제목, 원문, 요약에서 되풀이하지 않는다 */
   const showOriginal = showText(c?.original, role === "director" ? c?.title : undefined);
-  const showSummary = showText(c?.summary, c?.original, c?.title);
+  /* 긴급 카드의 summary는 "긴급" 두 글자라 위의 긴급 칸과 같은 말이다 */
+  const showSummary = c?.risk !== "urgent" && showText(c?.summary, c?.original, c?.title);
   const [slot, setSlot] = useState("");
   const [pendingSend, setPendingSend] = useState(false);
   const key = useRef(newKey());

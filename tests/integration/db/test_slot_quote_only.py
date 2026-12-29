@@ -156,3 +156,22 @@ def test_conflicting_date_never_proposes_slots_and_keeps_the_parent_text(seeded_
     with seeded_db.connect() as conn:
         assert not conn.scalar(text("SELECT count(*) FROM consultation_slots s JOIN cards c ON c.id=s.card_id WHERE c.request_id=:id"), dict(id=rid))
         assert wish in [m["body"] for m in commands.messages(conn, ORG, rid)]
+
+
+@pytest.mark.parametrize("busy", [False, True])
+def test_parent_is_told_when_no_slot_matches_the_wished_time(seeded_db, db_client, sent, busy):
+    """바란 오전에 담임이 비어 있지 않으면 오후 후보만 가요. 그때만 까닭을 알려요. 하나라도 맞으면 알리지 않아요."""
+    day, wish = future(), f"{label(future())} 오전"
+    if busy:
+        with seeded_db.begin() as conn:
+            conn.execute(text("""INSERT INTO staff_busy_blocks(org_id,user_id,period,kind) VALUES (:org,:teacher,
+                tstzrange(CAST(:day AS date)::timestamp AT TIME ZONE 'Asia/Seoul',
+                          (CAST(:day AS date)+time '12:00') AT TIME ZONE 'Asia/Seoul','[)'),'class')"""),
+                         dict(org=ORG, teacher=seed.TEACHER, day=day))
+    body = f"[TEST] {wish}에 상담하고 싶어요."
+    rid = request(seeded_db, body, kind="consultation")
+    run(seeded_db, rid, split(dict(quote=body, work_type="consultation", slot_quote=wish)))
+    view = db_client.get(f"{BASE}/requests/{rid}", headers=auth(seed.PARENT)).json()["consultation"]
+    hours = [datetime.fromisoformat(s["period"]["start"]).astimezone(KST).hour for s in view["slots"]]
+    assert hours and all(hour >= 12 for hour in hours) is busy
+    assert view["off_wish"] is busy
