@@ -9,7 +9,7 @@ export function groupParentAlerts(items: Notification[]): AlertLine[] {
   for (const n of items) {
     if (n.kind === "bus_arriving") {
       if (!busLine) { busLine = { n, unread: !n.read_at, times: [] }; out.push(busLine); }
-      busLine.times!.push(new Date(n.deliver_after).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false }));
+      busLine.times!.push(new Date(n.deliver_after).toLocaleTimeString("ko-KR", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", hour12: false }));
       if (!n.read_at) busLine.unread = true;
       continue;
     }

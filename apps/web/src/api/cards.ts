@@ -1,3 +1,4 @@
+import { formatKST } from "@/domain/datetime";
 import { AGENT } from "@/domain/agentNames";
 import { useLiveStream } from "./stream";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -79,7 +80,7 @@ const cardFromItem = (item: CardItem, filter: InboxFilter): Card => ({
   intent: item.intent ?? undefined,
 });
 
-const formatPeriod = (period: Period) => new Date(period.start).toLocaleString("ko-KR", { month: "numeric", day: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit" });
+const formatPeriod = (period: Period) => formatKST(period.start, { month: "numeric", day: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit" });
 /** 답장 초안 이력은 document로, 코드가 만든 상담 후보는 code로 온다. */
 const AGENT_NAME = new Map(Object.entries({ ...AGENT, document: AGENT.reply, code: "시스템" }));
 /** 학부모가 하는 동작. 서버는 행위자 종류를 user로만 주어서, 동작으로 학부모와 교직원을 가른다 */

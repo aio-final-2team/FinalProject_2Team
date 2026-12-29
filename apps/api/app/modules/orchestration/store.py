@@ -75,6 +75,19 @@ def enqueue_document(conn: Connection, org_id: UUID, document_id: UUID, kind: st
                trace=active_trace_id.get() or str(key)))
 
 
+def enqueue_correction(conn, org_id, check_id, document_id, room, teacher):
+    key = uuid5(check_id, str(room))
+    dispatch = conn.scalar(text("""
+        INSERT INTO agent_dispatch(org_id,incident_id,input_version,seq,work_type,role,source_kind,source_id,
+                                   classroom_id,teacher_id,trace_id)
+        VALUES (:org,:key,1,1,'correction','reply','event_check',:doc,:room,:teacher,:trace)
+        ON CONFLICT (org_id,incident_id,input_version,seq,work_type) DO NOTHING RETURNING id
+    """), dict(org=org_id, key=key, doc=document_id, room=room, teacher=teacher, trace=str(check_id)))
+    if dispatch:
+        events.record(conn, dict(org_id=org_id, id=None), "checked", dispatch_id=str(dispatch), shared_check=str(check_id))
+    return dispatch
+
+
 def reopen_dispatch(conn: Connection, org_id: UUID, dispatch_id: UUID) -> bool:
     """사람의 재점검 결정으로 닫힌 배정을 다시 열고 이전 선점 번호를 폐기한다."""
     row = conn.execute(text("""

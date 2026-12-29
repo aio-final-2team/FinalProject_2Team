@@ -10,7 +10,7 @@ import pytest
 from sqlalchemy import text
 
 from app.core import users
-from app.core.schedule import KST
+from app.core.schedule import KST, next_school_day
 from app.mock import seed
 from app.modules.documents import reply_service as reply
 from app.modules.orchestration import entry
@@ -409,8 +409,12 @@ def test_held_meeting_card_closes_when_the_parent_writes_again(db_client, seeded
     assert status.pop(old["id"]) == "rejected" and len(status) == 1 and "pending" in status.values()
 
 
+# 날짜를 글자로 박으면 그날 상담 시간이 끝난 저녁부터 시험이 깨져서, 늘 다다음 등원일로 물어요.
+AHEAD = next_school_day(next_school_day(datetime.now(KST).date()))
+
+
 @pytest.mark.parametrize("kind", ["inquiry", "consultation"])
-@pytest.mark.parametrize("care,when", [(DOSE, "12월 29일에 가능해요."), (RIDE, "화요일에 가능해요.")], ids=["dose", "ride"])
+@pytest.mark.parametrize("care,when", [(DOSE, f"{AHEAD.month}월 {AHEAD.day}일에 가능해요."), (RIDE, "화요일에 가능해요.")], ids=["dose", "ride"])
 def test_meeting_does_not_swallow_finished_care_between(db_client, seeded_db, monkeypatch, kind, care, when):
     """상담 부탁과 새 희망 날짜 사이에 이미 오늘 케어에 올린 투약·귀가가 있으면 합치지 않아요. 약 이야기가 상담 희망을 읽는 AI로 가지 않아요."""
     from app.modules.consultations import slots

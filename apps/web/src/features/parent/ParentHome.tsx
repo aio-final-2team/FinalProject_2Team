@@ -1,3 +1,4 @@
+import { formatKST } from "@/domain/datetime";
 import { useState } from "react";
 import { FaceEnrollmentCard } from "@/features/face/FaceEnrollment";
 import { Link } from "react-router";
@@ -45,7 +46,7 @@ export function ParentHome() {
   const kids = me.data?.children ?? [];
   const child = kids.find((k) => k.id === selectedChildId) ?? kids.find((k) => notes.data?.some((n) => n.child_id === k.id)) ?? kids[0];
   const note = notes.data?.find((n) => n.child_id === child?.id);
-  const sentAt = note?.sent_at ? new Date(note.sent_at).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false }) : "";
+  const sentAt = note?.sent_at ? formatKST(note.sent_at, { hour: "2-digit", minute: "2-digit", hour12: false }) : "";
   const childLine = note?.content.items.find((i) => i.key === "child")?.value;
   const facts = note?.content.items.filter((i) => i.key === "meal" || i.key === "supplies" || i.key === "medication" || i.key === "pickup") ?? [];
   const rest = note?.content.items.filter((i) => i.key === "day") ?? [];
@@ -98,7 +99,7 @@ export function ParentHome() {
                   <div className="flex items-center justify-between gap-2 text-caption text-ink2">
                     <span className="font-bold text-accent-ink">{child?.display_name ?? "아이"}의 이야기</span>
                     <span className="flex items-center gap-2">
-                      {note.corrected_at && <b className="text-lav">정정 {new Date(note.corrected_at).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false })}</b>}
+                      {note.corrected_at && <b className="text-lav">정정 {formatKST(note.corrected_at, { hour: "2-digit", minute: "2-digit", hour12: false })}</b>}
                       <time className="tabular-nums">{sentAt}</time>
                     </span>
                   </div>
@@ -171,7 +172,7 @@ function BusCard({ childId }: { childId: string }) {
   const bus = useQuery({ queryKey: ["parent-bus", childId], queryFn: () => api<BusState>(`/api/v1/children/${childId}/bus`), refetchInterval: 30_000, retry: false });
   if (bus.isError || !bus.data?.running) return null;
   const b = bus.data;
-  const hm = (v: string | null) => (v ? new Date(v).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false }) : null);
+  const hm = (v: string | null) => (v ? formatKST(v, { hour: "2-digit", minute: "2-digit", hour12: false }) : null);
   const heading = b.direction === "inbound" ? "등원 버스" : "하원 버스";
   const state = b.status === "arrived" ? { t: "도착", c: "text-ok" } : b.status === "stale" || b.status === "awaiting_position" ? { t: "위치 확인 중", c: "text-ink2" } : { t: "운행 중", c: "text-lav" };
   const mine = b.stops.findIndex((stop) => stop.mine);

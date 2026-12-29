@@ -94,7 +94,8 @@ def test_care_question_is_answered_by_code_from_requests(monkeypatch):
     asked = today - timedelta(days=1)
     assert result["evidence"] == [] and result["answer"].splitlines() == [
         "투약 1건", "· [TEST]하늘 · 12:30 · “해열제 5ml 먹여 주세요” · 확인 전", "", "오늘 남은 하원 요청은 없어요.", "",
-        "날이 지났는데 완료하지 않은 투약 1건", f"· {asked.month}월 {asked.day}일 · [TEST]새봄 · 09:10 · “감기약이요” · 확인함, 아직 완료 전"]
+        "날이 지났는데 완료하지 않은 투약 1건", f"· {asked.month}월 {asked.day}일 · [TEST]새봄 · 09:10 · “감기약이요” · 확인함, 아직 완료 전", "",
+        "날이 지난 요청은 아이 화면에서 완료할 수 있어요."]
     assert len(sent) == 1 and "해열제" not in sent[0] and "하늘" not in sent[0]
 
 

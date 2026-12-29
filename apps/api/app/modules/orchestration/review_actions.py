@@ -66,6 +66,8 @@ def _current_target(conn, row, *, lock=False):
 
 
 def actions(user, row):
+    if row["work_type"] == "event_check":
+        return []  # 이관 전 원문 확인은 보이되, 없어진 옛 재점검을 다시 열지는 않는다.
     if row["dispatch_status"] == "open":
         return []
     if row["status"] == "unassigned":
@@ -147,6 +149,8 @@ def view(user, row):
     payload, reply = row["payload"], False
     if row["kind"] == "director_report":
         reason = payload.get("summary") or "보고 확인이 필요해요"
+        if row["work_type"] == "event_check":
+            reason += " · 장부로 옮기기 전 원문을 확인해 주세요."
         if row["holds"]:
             reason = f"{', '.join(row['holds'])} · {reason}"
     else:
@@ -208,7 +212,7 @@ _ROWS = f"""
     LEFT JOIN children c ON (c.org_id,c.id)=(r.org_id,r.child_id)
     LEFT JOIN documents doc ON doc.org_id=d.org_id AND doc.id::text=d.source_id AND d.source_kind='event_check'
     LEFT JOIN LATERAL (SELECT conflicts FROM event_checks
-        WHERE org_id=d.org_id AND classroom_id=d.classroom_id AND (dispatch_id=d.id OR id::text IN (
+        WHERE org_id=d.org_id AND (classroom_id=d.classroom_id OR classroom_id IS NULL) AND (dispatch_id=d.id OR id::text IN (
             SELECT detail->>'shared_check' FROM events WHERE org_id=d.org_id AND action='checked'
               AND detail->>'dispatch_id'=d.id::text))
         ORDER BY created_at DESC,id DESC LIMIT 1) ec ON true
@@ -361,12 +365,7 @@ def decide(user, review_id, body):
             for hold in row["holds"].values():
                 store.release_hold(conn, user.org_id, UUID(hold["id"]), user.id, reason="confirm")
         elif body.action == "recheck":
-            if (item["source_kind"] == item["work_type"] == "event_check" and "H1" in row["holds"]
-                    and row["kind"] == "director_report" and user.role == "director"):
-                from app.modules.orchestration.entry import event_recheck
-
-                recheck = event_recheck(conn, user, item)
-            elif not store.reopen_dispatch(conn, user.org_id, item["id"]):
+            if not store.reopen_dispatch(conn, user.org_id, item["id"]):
                 raise ApiError(409, "INVALID_TRANSITION")
         elif settles(user, row):
             for hold in row["holds"].values():

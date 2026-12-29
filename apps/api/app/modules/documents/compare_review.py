@@ -164,10 +164,21 @@ def overview(conn, org):
     failed = conn.execute(text(f"""
         SELECT d.id,coalesce(d.display_title,d.title) AS title FROM documents d
         JOIN agent_dispatch j ON j.org_id=d.org_id AND j.source_kind=ANY(:kinds) AND j.source_id=d.id::text
-        WHERE {compare_jobs.USABLE} GROUP BY d.id HAVING bool_or(j.status='failed') AND NOT bool_or(j.status='open')
-        ORDER BY d.created_at,d.id
+        WHERE {compare_jobs.USABLE} GROUP BY d.id HAVING bool_or(j.status='failed') AND NOT bool_or(j.status='open') ORDER BY d.created_at,d.id
     """), dict(org=org, today=compare_jobs.today(), kinds=list(compare_jobs.JOBS))).mappings()
-    return tasks + [dict(kind="retry", what=None, **row) for row in failed]
+    retries = [dict(kind="retry", what=None, **row) for row in failed]
+    # 옛 점검이 아직 열려 있으면, 검토 생성 전 배정도 자료별로 남겨 이관 전에 사라지지 않게 한다.
+    legacy = conn.execute(text(f"""
+        SELECT DISTINCT d.id,coalesce(d.display_title,d.title) AS title FROM documents d
+        JOIN agent_dispatch j ON j.org_id=d.org_id AND j.source_id=d.id::text AND j.source_kind='event_check'
+        WHERE {compare_jobs.USABLE} AND (j.work_type IS NULL OR j.work_type='event_check')
+          AND (j.status IN ('open','held','failed','escalated') OR EXISTS(
+              SELECT FROM agent_reviews r WHERE r.org_id=j.org_id AND r.dispatch_id=j.id
+                AND r.status IN ('pending','unassigned','in_review','on_hold')))
+        ORDER BY d.id
+    """), dict(org=org, today=compare_jobs.today())).mappings()
+    return tasks + retries + [dict(kind="retry", what="장부로 옮기기 전 원문을 확인해 주세요", **row)
+                              for row in legacy if row["id"] not in {r["id"] for r in retries}]
 
 
 def resolve(conn, user, doc, row, choice):
@@ -175,7 +186,9 @@ def resolve(conn, user, doc, row, choice):
     by, at = checks.choose_document_check(conn, row["id"], choice, user.id)
     record(conn, dict(org_id=user.org_id, id=None), "checked", actor_type="user", actor_id=user.id,
            compared_document=str(doc), document_check=str(row["id"]), choice=choice)
-    calendar.settle(conn, user.org_id, dict(row, choice=choice, resolved_by=by, resolved_at=at))
+    lost = calendar.settle(conn, user.org_id, dict(row, choice=choice, resolved_by=by, resolved_at=at))
+    from app.modules.documents import correction_jobs
+    correction_jobs.enqueue(conn, user.org_id, row["id"], lost=lost)
 
 
 def choose(user, doc, check_id, choice):

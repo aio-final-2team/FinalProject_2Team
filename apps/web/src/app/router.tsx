@@ -87,7 +87,7 @@ const NoteCheckV2 = lazy(() => import("@/v2/live/NoteCheckV2"));
 const NoteRouteResolver = lazy(() => import("@/v2/live/NoteRouteResolver"));
 const NotesFlowV2 = lazy(() => import("@/v2/live/NotesFlowV2"));
 const SentV2 = lazy(() => import("@/v2/live/NotesFlowV2").then((m) => ({ default: m.SentV2 })));
-const BusyV2 = lazy(() => import("@/v2/live/MoreV2").then((m) => ({ default: m.BusyV2 })));
+const BusyV2 = lazy(() => import("@/v2/live/BusyV2"));
 const CalendarV2 = lazy(() => import("@/v2/live/MoreV2").then((m) => ({ default: m.CalendarV2 })));
 const NoticesV2 = lazy(() => import("@/v2/live/MoreV2").then((m) => ({ default: m.NoticesV2 })));
 const ConsentsV2 = lazy(() => import("@/v2/live/MoreV2").then((m) => ({ default: m.ConsentsV2 })));

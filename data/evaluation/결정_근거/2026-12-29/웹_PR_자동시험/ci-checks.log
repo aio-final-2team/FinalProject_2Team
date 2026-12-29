@@ -1,0 +1,5 @@
+[TEST] aggregate full=true web=true: expected skip/success passes; failures rejected
+[TEST] aggregate full=true web=false: expected skip/success passes; failures rejected
+[TEST] aggregate full=false web=true: expected skip/success passes; failures rejected
+[TEST] aggregate full=false web=false: expected skip/success passes; failures rejected
+[TEST] CI checks passed: 78

@@ -1,3 +1,4 @@
+import { formatKST } from "@/domain/datetime";
 import type { ReactNode } from "react";
 import { useNavigate } from "react-router";
 import { HOME, useSession } from "@/app/session";
@@ -32,7 +33,7 @@ export function ErrorState({ error, onRetry, updatedAt, title, retrying }: { err
   const nav = useNavigate();
   const { role } = useSession();
   const retryable = t.variant === "server" || t.variant === "offline" || t.variant === "timeout" || t.variant === "conflict";
-  const when = retryable && updatedAt ? `\n마지막으로 불러온 시각 ${new Date(updatedAt).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })}` : "";
+  const when = retryable && updatedAt ? `\n마지막으로 불러온 시각 ${formatKST(updatedAt, { hour: "2-digit", minute: "2-digit" })}` : "";
   /* 할 수 있는 일 하나만 (7.15): 오류는 다시 시도, 권한 없음·없는 내용은 내 첫 화면으로 */
   const action = retryable ? { label: retrying ? "다시 불러오는 중…" : t.variant === "conflict" ? "최신 내용 보기" : "다시 시도", run: onRetry } : { label: "내 첫 화면으로", run: () => nav(role ? HOME[role] : "/login") };
   return (
