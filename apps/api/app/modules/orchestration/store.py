@@ -237,7 +237,11 @@ def is_ask(conn: Connection, org_id: UUID, dispatch_id: UUID, *, still_open: boo
 def waiting_asks(conn: Connection, org_id: UUID, incident_id: UUID, before: int) -> list[dict]:
     """앞 판에서 담임에게 남겼고 아직 이어 가지도 닫지도 않은 부탁. 위험을 정하지 않은 부탁은 새 글로 닫지 않게 뺀다."""
     return [dict(row) for row in conn.execute(text(f"""
-        SELECT d.id,d.work_type,d.evidence_start,d.evidence_end FROM agent_dispatch d
+        SELECT d.id,d.work_type,d.evidence_start,d.evidence_end,
+               (SELECT e.detail->'flags'->'consultation_spans' FROM events e
+                WHERE e.org_id=d.org_id AND e.request_id=d.incident_id AND e.action='assigned'
+                  AND e.detail->>'dispatch_id'=d.id::text AND e.detail ? 'flags'
+                ORDER BY e.id DESC LIMIT 1) AS consultation_spans FROM agent_dispatch d
         WHERE d.org_id=:org AND d.incident_id=:incident AND d.input_version<:before AND d.evidence_start IS NOT NULL
           AND d.followup_request_id IS NULL AND {OPEN_ASK}
           AND NOT EXISTS (SELECT FROM agent_holds h WHERE (h.org_id,h.dispatch_id)=(d.org_id,d.id) AND h.released_at IS NULL

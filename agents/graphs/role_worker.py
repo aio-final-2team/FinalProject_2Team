@@ -172,6 +172,10 @@ def consultation_items(initial, body, today, latest, proposals, *, messages=(), 
                                                   for job, a, b in kept):
             continue  # 같은 부탁을 같은 원문으로 되풀이한 글은 옛 검토가 그대로 맡는다
         text = _slot_quote(proposals[item.seq - 1] if item.seq <= len(proposals) else None, item, part)
+        if spans := fields.get("consultation_spans"):
+            current, text = {}, None
+            for a, b in spans:
+                current.update(_preference(body[a:b], today))
         later = previous and _later_message(grouped[previous].get("consultation_spans", [previous.evidence_span])[-1],
                                             item.evidence_span, messages)
         if later and fields.get("continues") is True and previous not in preferences:

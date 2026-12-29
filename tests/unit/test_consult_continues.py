@@ -30,7 +30,7 @@ def test_changed_teacher_ask_is_not_absorbed_by_the_first_consultation():
     texts = ["[TEST] 면담을 원해요.", "[TEST] 별도 통화 부탁이요.", "[TEST] 통화는 오후로 고칠게요."]
     body = Dialogue([dict(id=i, body=t) for i, t in enumerate(texts, 1)], reread=True)
     spans = body.parent_spans
-    body.asks = [dict(work_type="consultation")]
+    body.asks = [dict(id="old", work_type="consultation", evidence_start=spans[1][0], evidence_end=spans[1][1])]
     body.kept = [("consultation", *spans[1])]
     fields = [dict(intent="ask", continues=i > 0) for i in range(3)]
     pieces = [("consultation", span, f) for span, f in zip(spans, fields)]
@@ -39,3 +39,39 @@ def test_changed_teacher_ask_is_not_absorbed_by_the_first_consultation():
     grouped, _, _ = _Run.group_consultations(run, pieces, proposal)
     assert [span for _, span, _ in grouped] == [spans[0], spans[2]]
     assert grouped[1][2]["continues"] is False
+
+
+@pytest.mark.parametrize("later", ["[TEST] 화요일은 괜찮아요.", "[TEST] 금요일 오전 열 시로요."])
+def test_changed_ask_keeps_both_fragments_for_time_reader(later):
+    from types import SimpleNamespace
+    from app.modules.orchestration.entry import _Run
+    from app.modules.requests.supervisor import Dialogue
+    from app.modules.requests.commands import followup_body
+    earlier = "[TEST] 토요일 말고 평일 5시요."
+    body = Dialogue([dict(id=1, body=earlier), dict(id=2, body=later)], divided=1)
+    first, last = body.parent_spans
+    body.asks = [dict(id="old", work_type="consultation", evidence_start=first[0], evidence_end=first[1])]
+    proposal = dict(changed=[1], withdrawn=[], items=[dict(work_type="consultation", quote=later, slot_quote=later)])
+    run = SimpleNamespace(body=body, event=SimpleNamespace(scope=SimpleNamespace(today=date(2026, 12, 29))))
+    pieces, _, wanted = _Run.group_consultations(run, [("consultation", last, dict(intent="ask"))], proposal)
+    fields = pieces[0][2]
+    assert fields["consultation_spans"] == [first, last]
+    assert list(wanted.values()) == [f"{earlier}\n{later}"]
+    messages = [dict(body=t, sender_role="parent") for t in (earlier, later)]
+    assert followup_body(messages, dict(evidence_start=last[0], evidence_end=last[1], flags=fields)) == f"{earlier}\n{later}"
+
+
+def test_two_changed_asks_do_not_guess_the_pairing():
+    from types import SimpleNamespace
+    from app.modules.orchestration.entry import _Run
+    from app.modules.requests.supervisor import Dialogue
+    texts = ["[TEST] 첫 상담", "[TEST] 둘째 상담", "[TEST] 새 상담 하나", "[TEST] 새 상담 둘"]
+    body = Dialogue([dict(id=i, body=t) for i, t in enumerate(texts, 1)], divided=2)
+    body.asks = [dict(id=str(i), work_type="consultation", evidence_start=a, evidence_end=b)
+                 for i, (a, b) in enumerate(body.parent_spans[:2])]
+    pieces = [("consultation", span, dict(intent="ask")) for span in body.parent_spans[2:]]
+    proposal = dict(changed=[1, 2], withdrawn=[], items=[dict(work_type="consultation", quote=t) for t in texts[2:]])
+    run = SimpleNamespace(body=body, event=SimpleNamespace(scope=SimpleNamespace(today=date(2026, 12, 29))))
+    result, _, wanted = _Run.group_consultations(run, pieces, proposal)
+    assert all("consultation_spans" not in fields for _, _, fields in result)
+    assert list(wanted.values()) == texts[2:]

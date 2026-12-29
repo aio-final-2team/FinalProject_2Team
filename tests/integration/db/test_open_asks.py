@@ -223,3 +223,31 @@ def test_an_unclear_risk_does_not_lock_the_ask(seeded_db, db_client):
     assert reader.shown is None and left(db_client).count(MEET) == 1  # 위험을 정하지 않은 부탁은 새 글로 닫지 않는다
     second = go_on(db_client, next(row for row in asks(db_client) if row["request_preview"] == MEET))
     assert bodies(seeded_db, second) == [MEET] and MEET not in left(db_client)
+
+
+@pytest.mark.parametrize("later", ["[TEST] 화요일은 괜찮아요.", "[TEST] 금요일 오전 열 시로요."])
+def test_changed_consultation_reads_and_moves_both_fragments_once(seeded_db, db_client, later):
+    from tests.integration.db.test_continued_consult import drain
+    earlier = "[TEST] 토요일 말고 평일 5시요."
+    rid = ask(seeded_db, ("inquiry", (earlier,), earlier))
+    say(seeded_db, rid, later)
+    seen = []
+    class TimeReader(Reader):
+        def json(self, system, user):
+            data = json.loads(user)
+            if "text" in data:
+                seen.append(data["text"])
+                return dict(weekdays=[1], after="17:00")
+            return super().json(system, user)
+    drain(seeded_db, rid, TimeReader(later, changed=[1], marks={later: dict(slot_quote=later)}))
+    row, = asks(db_client)
+    expected = f"{earlier}\n{later}"
+    assert seen and all(t == expected for t in seen)
+    with seeded_db.connect() as conn:
+        flags = conn.scalar(text("SELECT detail->'flags' FROM events WHERE request_id=:r AND detail->>'dispatch_id'=(SELECT dispatch_id::text FROM agent_reviews WHERE id=:d) AND detail ? 'flags'"), dict(r=rid, d=row["id"]))
+    assert len(flags["consultation_spans"]) == 2
+    assert closed(seeded_db, rid) == ["changed"]
+    next_rid = go_on(db_client, row)
+    assert bodies(seeded_db, next_rid) == [expected]
+    add(seeded_db, rid, THANKS)
+    assert closed(seeded_db, rid) == ["changed"] and not asks(db_client)

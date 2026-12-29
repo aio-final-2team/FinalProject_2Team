@@ -526,13 +526,23 @@ pickup 항목에는 pickup_relation·pickup_time, medication 항목에는 medica
             model = supervisor.request_model(self.event)
             return supervisor.ask_changes(model, system, user, len(asks)) if asks else model.json(system, user)
 
-    def group_consultations(self, pieces, proposal):
+    def group_consultations(self, pieces, proposal, whole=None):
         """이어 쓴 글로 나뉜 한 상담은 한 항목으로 이어 상담 검토가 겹치지 않게 한다. 한 글 안에서 AI가 나눈 상담은 그대로 둔다."""
         body = self.body
         changed = proposal.get("changed", ()) if not supervisor.ask_change_errors(proposal, len(getattr(body, "asks", ()))) else ()
         changed_consult = any(body.asks[no - 1]["work_type"] == "consultation" for no in changed)
         initial = {WorkItem(i, job, span): dict(fields, continues=False) if changed_consult and job == "consultation"
                    and span[0] >= body.latest_start else fields for i, (job, span, fields) in enumerate(pieces, 1)}
+        closed = supervisor.closed_asks(body, proposal, whole or {"urgency": proposal.get("urgency", "normal")}, pieces)
+        replaced = [ask for ask in getattr(body, "asks", ())
+                    if ask["work_type"] == "consultation" and closed.get(ask["id"]) == "changed"]
+        fresh = [item for item, fields in initial.items() if item.work_type == "consultation"
+                 and item.evidence_span[0] >= body.latest_start and not supervisor.denied(fields)
+                 and fields.get("by_hand") != "unplaced"]
+        if len(replaced) == len(fresh) == 1:
+            old, item = replaced[0], fresh[0]
+            spans = old.get("consultation_spans") or [(old["evidence_start"], old["evidence_end"])]
+            initial[item] = dict(initial[item], consultation_spans=[*spans, item.evidence_span])
         # 이어 받은 항목은 AI의 items에 없다. 그만큼 밀어 새 글의 항목과 자리를 맞춘다.
         carried = [span for _, span, *_ in getattr(body, "carried", ())]
         old = [None for _, span, _ in pieces if span in carried]
@@ -711,7 +721,7 @@ pickup 항목에는 pickup_relation·pickup_time, medication 항목에는 medica
                     whole, pieces = supervisor.classify_items(kind, self.body, model)  # 이어 받은 상담·투약·귀가는 항목별 경로만 처리한다
                 slot_preferences, slot_wanted = {}, {}
                 if pieces:
-                    pieces, slot_preferences, slot_wanted = self.group_consultations(pieces, proposal)
+                    pieces, slot_preferences, slot_wanted = self.group_consultations(pieces, proposal, whole)
                     if not pieces:  # 옛 검토가 모두 맡았으면 분류만 닫고 새 배정을 되살리지 않는다
                         self.plan = audit.plan(kind, whole, [], proposal, self.body)
                         self.closed_asks = supervisor.closed_asks(self.body, proposal, whole, [])
