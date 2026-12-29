@@ -14,3 +14,5 @@
 다시 확인하려면 맥에서 기존 의존성과 테스트 환경을 사용해 `apps/web`에서 `node node_modules/typescript/bin/tsc -b --noEmit`, `node node_modules/vite/bin/vite.js build`를 실행한 뒤 저장소 루트에서 `DATA_BACKEND=mock JWT_SECRET=testtesttesttesttesttesttesttesttest python -m pytest tests/integration/api/test_buddy_draft_keep.py -q -o tmp_path_retention_policy=failed -o tmp_path_retention_count=1`를 실행해요. `DATABASE_URL`과 `TEST_DATABASE_URL`은 비워요. 브라우저는 화면을 띄우지 않고 실행하고, 브라우저 라이브러리가 없으면 건너뛰어요. 사진 저장이 필요하면 `SMALL_CAPTURE`에 저장 폴더와 `SMALL_PHASE`에 `before` 또는 `after`를 정해요.
 
 판정 범위는 카드 상태와 전송 값이에요. 실제 판단 정확도·실사용 자료 정확도는 이 시험으로 평가하지 않아요.
+
+저장한 실행 출력은 줄끝 공백만 제거했어요. 시험 결과와 문구는 그대로예요.

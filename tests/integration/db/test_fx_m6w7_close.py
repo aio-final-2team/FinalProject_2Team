@@ -240,14 +240,16 @@ def test_revision_asks_only_the_sentence_that_looks_like_a_name(sent, seeded_db,
 
 
 @pytest.mark.parametrize("answer, message", [
-    (True, "다른 아이 이야기가 들어 있어요"), (None, "확인하지 못했어요"), (ModelError("[TEST]"), "확인하지 못했어요")])
+    (True, "다른 아이 이야기가 들어 있어요. 그 부분을 빼고 다시 적어 주세요."),
+    (None, "다른 아이 이름일 수 있는 말이 있어요. 그 말을 바꿔 적어 주세요."),
+    (ModelError("[TEST]"), "다른 아이 이름인지 확인하지 못했어요. 잠시 뒤 다시 눌러 주세요.")])
 def test_revision_with_another_child_or_no_answer_saves_nothing(sent, seeded_db, names, monkeypatch, answer, message):
     key, _ = sent
     user, other = users.get_user(seed.TEACHER), names[1]
     names_ai(monkeypatch, answer)
     with pytest.raises(ApiError) as exc:
         signal(user, f"[TEST] {other}가 블록 놀이를 했어요.", child=None)
-    assert exc.value.status == 422 and message in exc.value.message and other not in exc.value.message
+    assert exc.value.status == 422 and exc.value.code == "VALIDATION_FAILED" and message == exc.value.message and other not in exc.value.message
     assert unsaved(seeded_db, key)
 
 
