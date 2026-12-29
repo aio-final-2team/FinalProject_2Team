@@ -23,7 +23,7 @@ def inbox_filter(card):
     if (card.status in ("rejected", "done") and not waiting_completion) or (req and req.status in ("completed", "rejected")):
         return "done"
     if card.status == "on_hold" or (req and req.status == "on_hold"):
-        return "on_hold"
+        return "on_hold" if card.assignee_id else "unassigned"  # DB의 _bucket·overview와 같은 판정
     if card.assignee_id is None:
         return "unassigned"
     if req and req.status == "escalated" and card.kind == "reply_draft":

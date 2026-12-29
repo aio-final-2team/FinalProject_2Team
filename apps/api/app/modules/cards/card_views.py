@@ -187,6 +187,8 @@ def _bucket(connection, user, card, req):
     if (card["kind"] == "consult_slots" and card["status"] == "done" and card["assignee_id"] is None
             and req and req["status"] == "sent_or_booked"):
         return "unassigned"  # 상담을 잡은 뒤 담임이 빠졌어요. 원장이 맡을 선생님을 정해요
+    if bucket == "on_hold" and card["assignee_id"] is None:
+        return "unassigned"  # 미뤄 둔 글도 담임이 빠지면 원장이 먼저 봐야 해요. 다시 볼 날은 그대로예요
     if (bucket == "done" and req and req["type"] == "inquiry" and req["status"] == "sent_or_booked"
             and card["kind"] == "reply_draft" and card["status"] == "done" and wrap_up_left(req["type"], card["draft"])
             and not commands.passed_over(connection, card)):
@@ -414,11 +416,10 @@ def overview(user):
             k: int(row[k]) if row else 0
             for k in ("unassigned", "waiting", "delayed", "done_today", "completed_unconfirmed")
         }
-        # 상담을 잡은 뒤 담임이 빠진 카드도 받은함 '미배정'과 같이 세요(_bucket).
+        # 미뤄 두었거나 상담을 잡은 뒤 담임이 빠진 카드도 받은함 '미배정'과 같이 세요(_bucket).
         result["unassigned"] += connection.scalar(text("""
-            SELECT count(*) FROM cards c JOIN requests r ON (r.id,r.org_id)=(c.request_id,c.org_id)
-            WHERE c.org_id=:org AND c.kind='consult_slots' AND c.status='done' AND c.assignee_id IS NULL
-              AND r.status='sent_or_booked'
+            SELECT count(*) FROM staff_inbox WHERE org_id=:org AND assignee_id IS NULL
+              AND (inbox_filter='on_hold' OR kind='consult_slots' AND card_status='done' AND request_status='sent_or_booked')
         """), {"org": user.org_id})
         from app.modules.documents import compare_review, event_review, menu_book
         result["menu_tasks"] = menu_book.overview(connection, user.org_id)
