@@ -742,7 +742,7 @@ def _move(connection, card, req, target):
 
 def hand_over_class(connection, user, classroom_id, *, previous=None, arrived=None):
     """반에서 빠진 선생님(previous)의 그 반 글을 지금 담임에게 넘겨요. 담임이 없으면 '배정 전'에 둬요.
-    arrived가 그 반의 담임이 됐으면 '배정 전'에 있던 안 끝난 글을 넘겨요. 담임이 이미 있던 반이면 아무것도 옮기지 않아요."""
+    arrived가 그 반의 담임이 됐으면 담당이 비어 있던 글을 끝난 글까지 넘겨요. 담임이 이미 있던 반이면 아무것도 옮기지 않아요."""
     target = intake.homeroom_teacher(connection, {"org_id": user.org_id, "classroom_id": classroom_id})
     if target and not connection.scalar(text("SELECT is_homeroom FROM classroom_staff WHERE classroom_id=:room AND user_id=:id"),
                                         {"room": classroom_id, "id": target}):
@@ -752,7 +752,6 @@ def hand_over_class(connection, user, classroom_id, *, previous=None, arrived=No
     keys = {"org": user.org_id, "room": classroom_id, "old": previous, "new": target}
     requests = [dict(row) for row in connection.execute(text("""
         SELECT r.* FROM requests r WHERE r.org_id=:org AND r.classroom_id=:room
-          AND (CAST(:old AS uuid) IS NOT NULL OR r.status NOT IN ('completed','rejected'))
           AND (EXISTS (SELECT 1 FROM cards c WHERE c.org_id=r.org_id AND c.request_id=r.id AND c.kind<>'director_report'
                        AND c.assignee_id IS NOT DISTINCT FROM CAST(:old AS uuid))
             -- 요청의 담당 칸이 비어 있어도 카드에 담당이 있으면 '배정 전'이 아니에요.
@@ -768,8 +767,7 @@ def hand_over_class(connection, user, classroom_id, *, previous=None, arrived=No
         SELECT c.* FROM cards c LEFT JOIN daily_note_inputs n
           ON c.subject_type='daily_note_batch' AND (n.id,n.org_id)=(c.subject_id,c.org_id)
         WHERE c.org_id=:org AND c.kind<>'director_report' AND c.assignee_id IS NOT DISTINCT FROM CAST(:old AS uuid)
-          AND (c.request_id=ANY(:ids) OR (n.classroom_id=:room
-               AND (CAST(:old AS uuid) IS NOT NULL OR c.status NOT IN ('done','rejected'))))
+          AND (c.request_id=ANY(:ids) OR n.classroom_id=:room)
         ORDER BY c.id FOR NO KEY UPDATE OF c
     """), keys).mappings()]
     connection.execute(text("""

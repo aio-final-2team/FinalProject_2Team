@@ -250,3 +250,26 @@ def test_only_the_new_homeroom_hears_about_letters_left_to_do(client, parent, te
         assert "reassigned" not in [row["kind"] for row in items]
     remove(client, director, seed.TEACHER)
     assert notified(client, aide, todo) == ["reassigned"] and notified(client, aide, answered) == []
+
+
+def test_putting_the_teacher_back_undoes_the_removal(client, parent, teacher, director):
+    """[TEST] 잘못 눌러 뺐다가 바로 다시 넣으면 안 끝난 글도 끝난 글도 처음과 같아요."""
+    _, todo = create(client, parent, teacher, type="inquiry")
+    rid, closed = create(client, parent, teacher)
+    assert decision(client, teacher, closed).status_code == 200
+    assert client.post(f"{BASE}/requests/{rid}/confirm", headers=parent).status_code == 200
+    assert decision(client, teacher, closed, "complete", version=2).status_code == 200
+
+    def inbox():
+        rows = [row for f in (None, "done") for row in client.get(BASE + "/cards", headers=teacher, params={
+            "size": 100, **({"filter": f} if f else {})}).json()["items"]]
+        return {row["id"]: (row["status"], row["assignee"], row["finished_at"]) for row in rows}
+
+    before = {cid: row for cid, row in inbox().items() if row[1]}  # 처음부터 담당이 없던 글은 돌아온 담임이 맡아요
+    assert before[todo][1]["id"] == before[closed][1]["id"] == str(seed.TEACHER)
+    remove(client, director, seed.TEACHER)
+    assert owner(client, director, closed) is None
+    put(client, director, seed.TEACHER)
+    after = inbox()
+    assert {cid: after[cid] for cid in before} == before
+    assert "reassigned" not in notified(client, teacher, rid)

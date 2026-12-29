@@ -355,9 +355,9 @@ def hand_over_class(user, classroom_id, *, previous=None, arrived=None):
     mine = [c for c in state.cards.values() if c.kind not in ("director_report", "rule_proposal")
             and c.assignee_id == previous and c.org_id == user.org_id and classroom_of(c) == classroom_id]
     for card in mine:
-        if card.request_id is None and (previous or card.status not in ("done", "rejected")):
+        if card.request_id is None:
             _move(card, None, target)
-    for req in [r for r in state.requests.values() if r.classroom_id == classroom_id and (previous or r.status not in closed)]:
+    for req in [r for r in state.requests.values() if r.classroom_id == classroom_id]:
         cards = [c for c in mine if c.request_id == req.id]
         held = any(c.assignee_id for c in store.cards_of(req.id) if c.kind != "director_report")
         if not cards and (req.assignee_id != previous or (previous is None and held)):
