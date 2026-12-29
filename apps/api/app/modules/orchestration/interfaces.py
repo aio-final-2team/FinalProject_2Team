@@ -100,6 +100,7 @@ class RoleResult:
     reports: tuple[Report, ...] = ()
     needs_info: tuple[str, ...] = ()
     audit: dict = field(default_factory=dict, compare=False, repr=False)
+    risk_reason: str | None = field(default=None, compare=False, repr=False)  # 카드 전용. 감사 이력에는 원문을 남기지 않는다.
 
     def __post_init__(self):
         allowed = WRITE_KINDS[self.item.work_type]

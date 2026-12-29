@@ -330,7 +330,8 @@ def _advance(conn, req, claim, result, notices=None):
     fee_report = _assigned_flags(conn, req, key).get("fee_report") is True
     director = _active_director_id(conn, org) if fee_report else None
     if director:
-        cards.save_review(conn, org, key, CardDraft("director_report", "human", {"summary": FEE_REPORT_REASON}))
+        reason = {"risk_reason": result.risk_reason} if result.risk_reason else {}
+        cards.save_review(conn, org, key, CardDraft("director_report", "human", {"summary": FEE_REPORT_REASON, **reason}))
     if req["type"] in CARE_REQUEST_TYPES or req["status"] in ("sent_or_booked", "on_hold"):
         if director:
             _scope_notice(conn, req, result, notices, key)
@@ -562,7 +563,7 @@ pickup 항목에는 pickup_relation·pickup_time, medication 항목에는 medica
                 self.plan[primary]["repeat"] = True
             keys = self.register(conn, event.org_id, self.root, items)
             inputs = dict(self.source_inputs(conn, planner), slot_preferences=slot_preferences,
-                          slot_wanted=slot_wanted)
+                          slot_wanted=slot_wanted, risk_reasons={i: f.get("risk_reason") for i, f in self.plan.items()})
         with ThreadPoolExecutor(max_workers=3) as pool:
             list(pool.map(keep_trace(lambda key: run_dispatch(key, inputs=inputs)), keys))
 
@@ -624,7 +625,7 @@ pickup 항목에는 pickup_relation·pickup_time, medication 항목에는 medica
         keys = store.register_items(conn, org, parent, items)
         for key, item in zip(keys, items, strict=True):
             if fields := self.plan.get(item.seq):
-                flags = {k: fields[k] for k in ("risk_level", "urgency", "intent", "out_of_scope_kind",
+                flags = {k: fields[k] for k in ("risk_level", "risk_category", "urgency", "intent", "out_of_scope_kind",
                                                 "repeat", "care_spans", "by_hand", "fee_report", "child_info",
                                                 "one_question", "continues", "consultation_spans") if k in fields}
                 if fields.get("formal"):
@@ -784,7 +785,7 @@ pickup 항목에는 pickup_relation·pickup_time, medication 항목에는 medica
                 result = replace(result, cards=(CardDraft("needs_info", item.work_type, payload),), needs_info=())
             result, = self.ports.final_check(event, (result,))
             result = flow_audit.checked(result, self.ports.final_check)
-        result = stopped(result, stop)
+        result = replace(stopped(result, stop), risk_reason=supervisor.card_risk_reason(fields))
         if fields.get("repeat") and fields.get("by_hand") != "fee":
             result = replace(result, reports=(*result.reports, Report("반복 민원")))
         _save(self.ports, event, self.root, result, self.inputs)
@@ -832,8 +833,12 @@ pickup 항목에는 pickup_relation·pickup_time, medication 항목에는 medica
             SELECT detail->'flags' FROM events WHERE request_id=:rid AND action='assigned'
             AND detail->>'dispatch_id'=:key AND detail ? 'flags'
         """), dict(rid=req["id"], key=str(row["id"])))
+        saved = flags or {k: req[k] for k in ("risk_level", "risk_category", "urgency", "intent") if req[k]}
         fields = supervisor.validate_proposal(item.work_type, part, {})
-        fields.update(flags or {k: req[k] for k in ("risk_level", "urgency", "intent") if req[k]})
+        fields.update(saved)
+        fields["risk_reason"] = supervisor.card_risk_reason(saved) if flags else supervisor.card_risk_reason(fields)
+        if reason := self.inputs.get("risk_reasons", {}).get(item.seq):
+            fields["risk_reason"] = reason
         if flags and item.work_type == "inquiry":
             fields.setdefault("child_info", "other")
         if fields.get("by_hand") == "urgent":
@@ -880,6 +885,7 @@ pickup 항목에는 pickup_relation·pickup_time, medication 항목에는 medica
                     continue
                 item = _item(row)
                 result = RoleResult(item)
+                fields = {}
                 finish, shared = store.complete, None
                 if req or not event.request_type:
                     fields, _ = self.flags(conn, req, row, item)
@@ -904,6 +910,7 @@ pickup 항목에는 pickup_relation·pickup_time, medication 항목에는 medica
                 # 3분 초과는 늦게 온 답을 그 카드에 채우므로 항목마다 카드를 따로 둔다.
                 if reason == "card_missing" and result.cards and (shared := _failed_card(conn, org, key)):
                     owners = replace(owners, cards=_Ports(cards, save_card=lambda *_: shared))
+                result = replace(result, risk_reason=supervisor.card_risk_reason(fields))
                 _save(owners, event, claim, result, {})
                 if reason == "ai_timeout":
                     self.remember_late(conn, claim, item)

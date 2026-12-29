@@ -42,6 +42,7 @@ def mixed_items(kind, body, proposal):
     parts = proposal.get("items")
     parts = parts if isinstance(parts, list) else []
     parts = supervisor.message_items(body, parts)
+    supervisor.carry_risk_reason(kind, whole, proposal, parts)
     urgent = whole["urgency"] == "urgent" or supervisor.needs_harm_report(kind, body, proposal) or any(
         isinstance(p, dict) and "urgent" in (p.get("risk_level"), p.get("urgency")) for p in [proposal, *parts])
     if urgent:
@@ -95,6 +96,7 @@ def mixed_items(kind, body, proposal):
             urgent = True
         if not urgent and whole.get("risk_level") == "uncertain" and not fields["out_of_scope_kind"]:
             fields["risk_level"] = "uncertain"
+            fields.setdefault("risk_reason", whole.get("risk_reason"))
         if job in CARE_REQUEST_TYPES:
             from app.modules.requests.care_read import quoted_values
             keys = ("pickup_relation", "pickup_time") if job == "pickup" else MEDICATION_FIELDS

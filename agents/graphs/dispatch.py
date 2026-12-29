@@ -17,7 +17,7 @@ from agents.llm import ModelError, keep_trace
 from app.modules.orchestration import flow_audit
 from app.core.request_rules import RECLASSIFY_TYPES, RISK_TYPES
 from app.modules.orchestration.interfaces import CardDraft, Claim, Incident, OwnerPorts, Report, RoleResult, WorkItem
-from app.modules.requests.supervisor import classify_items, parent_spans, record_classification, safe_body
+from app.modules.requests.supervisor import card_risk_reason, classify_items, parent_spans, record_classification, safe_body
 
 
 def _assign(model, instruction, allowed):
@@ -99,6 +99,7 @@ def _save(ports, event, claim, result, inputs):
     from app.core.constants import CARE_REQUEST_TYPES
 
     org, key, item = event.org_id, claim.dispatch_id, result.item
+    reason = {"risk_reason": result.risk_reason} if result.risk_reason else {}
     with ports.transaction() as conn:
         if event.source_kind == "request":
             # 카드 재전달과 마찬가지로 접수를 배정보다 먼저 잠근다.
@@ -120,15 +121,16 @@ def _save(ports, event, claim, result, inputs):
         main = item.work_type == event.request_type and not (
             item.work_type == "consultation" and item.seq > 1 and ports.store.is_ask(*args))
         for draft in drafts:
+            draft = replace(draft, payload=dict(draft.payload, **reason))
             public = main and draft.kind in ("reply_draft", "consult_slots")
             card = ports.cards.save_card(*args, draft) if public else None
             ports.cards.save_review(*args, draft, card_id=card)
         reasons = [mask_sensitive(r.reason) for r in result.reports if r.needed == "human"]
         if reasons:
-            ports.cards.save_review(*args, CardDraft("director_report", "human", {"summary": " / ".join(reasons)}))
+            ports.cards.save_review(*args, CardDraft("director_report", "human", {"summary": " / ".join(reasons), **reason}))
         elif review_holds and not drafts:
             payload = {"summary": " / ".join(mask_sensitive(h.reason) for h in review_holds),
-                       "hold_codes": [h.code for h in review_holds]}
+                       "hold_codes": [h.code for h in review_holds], **reason}
             ports.cards.save_review(*args, CardDraft("director_report", item.work_type, payload))
         ports.store.summarize(conn, org, event)
 
@@ -175,9 +177,11 @@ def dispatch(incident: Incident, ports: OwnerPorts, claim: Claim, *, lease_until
     triggers = tuple(dict.fromkeys(triggers))
     assigned = {job for job, *_ in pieces}
     pieces.extend((j, None, {}) for j in triggers if j not in assigned)
-    urgent = next((s for fields in [whole, *(x[2] for x in pieces)]
-                   if (s := holds.classification(fields)) and s.code == "H6" and s.skip_worker), None)
+    urgent_fields = next((fields for fields in [whole, *(x[2] for x in pieces)]
+                          if (s := holds.classification(fields)) and s.code == "H6" and s.skip_worker), None)
+    urgent = holds.classification(urgent_fields)
     if urgent:
+        whole["risk_reason"] = card_risk_reason(urgent_fields)
         whole["urgency"] = "urgent"
         pieces = [(kind, (0, len(body)), whole)]
     initial = {WorkItem(i, job, span): fields for i, (job, span, fields) in enumerate(pieces, 1)}
@@ -299,6 +303,7 @@ def dispatch(incident: Incident, ports: OwnerPorts, claim: Claim, *, lease_until
         if item in linked:
             continue
         try:
+            result = replace(result, risk_reason=card_risk_reason(initial.get(item, {})))
             _save(ports, incident, claims[item], result, inputs)
         except Exception as exc:
             errors.append(exc)
