@@ -44,6 +44,47 @@ def say(page, text):
     assert page.evaluate("document.activeElement?.getAttribute('aria-label')") == "유치온 친구에게 말하기"
 
 
+def test_typed_chip_label_keeps_the_open_pickup_form_and_uses_the_plan(tour):
+    """[TEST] 칩과 같은 글을 직접 써도 하원 양식을 답장 입력으로 바꾸지 않는다."""
+    page, seen = tour
+    held = []
+    page.route("**/api/v1/parent/ask", lambda r: held.append(r))
+    page.goto("http://localhost/parent/buddy?type=pickup&form=1")
+    card = page.get_by_role("region", name="보내기 전에 확인")
+    card.get_by_label("오는 분", exact=True).fill("[TEST] 보호자")
+    card.get_by_label("시간", exact=True).fill("16:30")
+    say(page, "선생님께 답장 쓸게요")
+    page.wait_for_timeout(600)
+    assert len(held) == 1, "[TEST] 직접 쓴 글은 서버 계획으로 보내야 해요"
+    assert held[0].request.post_data_json["text"] == "선생님께 답장 쓸게요"
+    assert card.get_by_label("오는 분", exact=True).input_value() == "[TEST] 보호자"
+    assert card.get_by_label("시간", exact=True).input_value() == "16:30"
+    held[0].fulfill(json={"source": "ai", "look": [], "send": {"type": "pickup", "date": None}, "risk_level": "normal"})
+    page.wait_for_function("() => document.querySelector('textarea')?.value === '선생님께 답장 쓸게요'")
+    assert "하원으로 보내요" in card.inner_text()
+    assert not seen["console"] and not seen["http"], seen
+
+
+def test_clicked_reply_chip_keeps_typed_text_and_opens_the_reply_form(tour):
+    """[TEST] 실제 답장 칩만 답장 입력을 열고, 입력창에 쓰던 같은 문구도 남긴다."""
+    page, seen = tour
+    asks = []
+    page.on("request", lambda r: asks.append(r) if r.url.endswith("/api/v1/parent/ask") else None)
+    page.goto("http://localhost/parent/buddy?note=2026-12-21")
+    box = page.get_by_label("유치온 친구에게 말하기")
+    text = "선생님께 답장 쓸게요"
+    box.fill(text)
+    page.get_by_role("button", name=text, exact=True).click()
+    page.get_by_text("선생님께 남길 답장을 적어 주세요.", exact=True).wait_for()
+    assert box.input_value() == text and not asks
+    say(page, "[TEST] 내일은 조금 늦어요.")
+    card = page.get_by_role("region", name="보내기 전에 확인")
+    card.wait_for()
+    assert "알림장 답장" in card.inner_text()
+    assert card.get_by_label("선생님께 보낼 말").input_value() == "[TEST] 내일은 조금 늦어요."
+    assert not asks and not seen["console"] and not seen["http"], seen
+
+
 PNG = bytes.fromhex("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c6360f8cf00000301010018dd8db00000000049454e44ae426082")
 
 

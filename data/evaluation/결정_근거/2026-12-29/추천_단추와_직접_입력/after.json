@@ -1,0 +1,314 @@
+[
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_typed_chip_label_keeps_the_open_pickup_form_and_uses_the_plan[390]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_typed_chip_label_keeps_the_open_pickup_form_and_uses_the_plan[1280]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_clicked_reply_chip_keeps_typed_text_and_opens_the_reply_form[390]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_clicked_reply_chip_keeps_typed_text_and_opens_the_reply_form[1280]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_photos_this_week_include_teacher_class_photos[390]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_photos_this_week_include_teacher_class_photos[1280]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_medication_today_shows_the_request_status_before_the_note_arrives[390]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_medication_today_shows_the_request_status_before_the_note_arrives[1280]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_two_looks_both_empty_open_the_ask_card_once[390]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_two_looks_both_empty_open_the_ask_card_once[1280]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_supplies_this_week_answers_from_notes[390]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_supplies_this_week_answers_from_notes[1280]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_medication_with_dose_opens_card_with_date[390]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_medication_with_dose_opens_card_with_date[1280]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_model_down_lets_the_parent_pick_the_kind_instead_of_guessing_from_words[390]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_model_down_lets_the_parent_pick_the_kind_instead_of_guessing_from_words[1280]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_model_down_still_sends_a_hurt_child_to_the_teacher_first[390]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_model_down_still_sends_a_hurt_child_to_the_teacher_first[1280]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_one_photo_source_failing_is_not_called_empty[390]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_one_photo_source_failing_is_not_called_empty[1280]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_pickup_time_fills_only_when_the_whole_time_is_read[390-4\\uc2dc45\\uc5d0-16:45]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_pickup_time_fills_only_when_the_whole_time_is_read[390-4\\uc2dc \\ubc18\\ucbe4-16:30]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_pickup_time_fills_only_when_the_whole_time_is_read[390-4\\uc2dc 10\\ubd84 \\uc804\\uc5d0-]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_pickup_time_fills_only_when_the_whole_time_is_read[390-3\\uc2dc\\uc5d0\\uc11c 4\\uc2dc \\uc0ac\\uc774\\uc5d0-]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_pickup_time_fills_only_when_the_whole_time_is_read[1280-4\\uc2dc45\\uc5d0-16:45]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_pickup_time_fills_only_when_the_whole_time_is_read[1280-4\\uc2dc \\ubc18\\ucbe4-16:30]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_pickup_time_fills_only_when_the_whole_time_is_read[1280-4\\uc2dc 10\\ubd84 \\uc804\\uc5d0-]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_pickup_time_fills_only_when_the_whole_time_is_read[1280-3\\uc2dc\\uc5d0\\uc11c 4\\uc2dc \\uc0ac\\uc774\\uc5d0-]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_next_week_consultation_found_by_booked_time[390]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_next_week_consultation_found_by_booked_time[1280]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_consultation_card_sends_only_the_mode_the_parent_picked[390]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_consultation_card_sends_only_the_mode_the_parent_picked[1280]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_card_shows_what_the_teacher_will_receive[390-[TEST] \\uc624\\ub298 \\uc9c0\\uc548\\uc774 4\\uc2dc\\ubc18\\uc5d0 \\uc0bc\\ucd0c\\uc774 \\ub370\\ub9ac\\ub7ec \\uac00\\uc694 \\uc774\\ub984 \\ubc15\\ubbfc\\uc218 \\ucc98\\uc74c \\uac00\\ub294\\uac70\\uc5d0\\uc694-send0-want0]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_card_shows_what_the_teacher_will_receive[390-[TEST] \\ud574\\uc5f4\\uc81c 5ml 12\\uc2dc\\ubc18\\uc5d0 \\uba39\\uc5ec \\uc8fc\\uc138\\uc694-send1-want1]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_card_shows_what_the_teacher_will_receive[1280-[TEST] \\uc624\\ub298 \\uc9c0\\uc548\\uc774 4\\uc2dc\\ubc18\\uc5d0 \\uc0bc\\ucd0c\\uc774 \\ub370\\ub9ac\\ub7ec \\uac00\\uc694 \\uc774\\ub984 \\ubc15\\ubbfc\\uc218 \\ucc98\\uc74c \\uac00\\ub294\\uac70\\uc5d0\\uc694-send0-want0]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_card_shows_what_the_teacher_will_receive[1280-[TEST] \\ud574\\uc5f4\\uc81c 5ml 12\\uc2dc\\ubc18\\uc5d0 \\uba39\\uc5ec \\uc8fc\\uc138\\uc694-send1-want1]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_registered_guardian_only_when_the_parent_picks_one[390-\\uc5c4\\ub9c8 \\uce5c\\uad6c\\uac00 5\\uc2dc\\uc5d0 \\ub370\\ub9ac\\ub7ec \\uac00\\uc694]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_registered_guardian_only_when_the_parent_picks_one[390-\\uc5c4\\ub9c8 \\ub300\\uc2e0 \\uc774\\uc6c3\\ubd84\\uc774 5\\uc2dc\\uc5d0 \\uac00\\uc694]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_registered_guardian_only_when_the_parent_picks_one[390-\\uc5c4\\ub9c8\\ub294 \\ubabb \\uac00\\uace0 \\uc774\\ubaa8\\uac00 5\\uc2dc\\uc5d0 \\uac00\\uc694]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_registered_guardian_only_when_the_parent_picks_one[390-\\uc5c4\\ub9c8\\uac00 \\ubabb \\uac00\\uc11c \\uc606\\uc9d1 \\ubd84\\uc774 5\\uc2dc\\uc5d0 \\uac00\\uc694]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_registered_guardian_only_when_the_parent_picks_one[1280-\\uc5c4\\ub9c8 \\uce5c\\uad6c\\uac00 5\\uc2dc\\uc5d0 \\ub370\\ub9ac\\ub7ec \\uac00\\uc694]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_registered_guardian_only_when_the_parent_picks_one[1280-\\uc5c4\\ub9c8 \\ub300\\uc2e0 \\uc774\\uc6c3\\ubd84\\uc774 5\\uc2dc\\uc5d0 \\uac00\\uc694]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_registered_guardian_only_when_the_parent_picks_one[1280-\\uc5c4\\ub9c8\\ub294 \\ubabb \\uac00\\uace0 \\uc774\\ubaa8\\uac00 5\\uc2dc\\uc5d0 \\uac00\\uc694]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_registered_guardian_only_when_the_parent_picks_one[1280-\\uc5c4\\ub9c8\\uac00 \\ubabb \\uac00\\uc11c \\uc606\\uc9d1 \\ubd84\\uc774 5\\uc2dc\\uc5d0 \\uac00\\uc694]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_edited_text_drops_prefilled_values_it_no_longer_says[390]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_edited_text_drops_prefilled_values_it_no_longer_says[1280]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_edited_dose_does_not_keep_the_old_number_inside_it[390-2.5ml]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_edited_dose_does_not_keep_the_old_number_inside_it[390-15ml]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_edited_dose_does_not_keep_the_old_number_inside_it[1280-2.5ml]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_edited_dose_does_not_keep_the_old_number_inside_it[1280-15ml]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_picked_guardian_stays_visible_after_editing_the_text[390]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_picked_guardian_stays_visible_after_editing_the_text[1280]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_changing_tomorrow_to_today_still_asks_about_a_past_time[390]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_changing_tomorrow_to_today_still_asks_about_a_past_time[1280]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_past_pickup_time_is_asked_once_before_sending[390]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_past_pickup_time_is_asked_once_before_sending[1280]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_editing_pickup_time_after_sending_reads_spoken_time[390]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_editing_pickup_time_after_sending_reads_spoken_time[1280]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_returned_medication_stays_on_home_with_the_reason[390]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_returned_medication_stays_on_home_with_the_reason[1280]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_returned_medication_does_not_hide_the_one_given_today[390]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_returned_medication_does_not_hide_the_one_given_today[1280]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_continuing_a_finished_medication_lets_ai_decide_the_kind[390]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_continuing_a_finished_medication_lets_ai_decide_the_kind[1280]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_answer_for_the_first_child_is_dropped_after_switching[390]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_answer_for_the_first_child_is_dropped_after_switching[1280]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_edited_card_lets_the_server_read_the_day_again[390-False]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_edited_card_lets_the_server_read_the_day_again[390-True]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_edited_card_lets_the_server_read_the_day_again[1280-False]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_edited_card_lets_the_server_read_the_day_again[1280-True]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_follow_up_sends_the_range_just_shown[390]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_follow_up_sends_the_range_just_shown[1280]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_same_day_medication_already_sent_is_told_on_the_card[390]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_same_day_medication_already_sent_is_told_on_the_card[1280]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_lost_connection_is_told_and_keeps_the_text[390]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_lost_connection_is_told_and_keeps_the_text[1280]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_past_time_says_if_today_when_an_undated_text_is_edited[390]",
+    "outcome": "passed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_past_time_says_if_today_when_an_undated_text_is_edited[1280]",
+    "outcome": "passed"
+  }
+]

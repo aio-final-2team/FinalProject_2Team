@@ -20,6 +20,7 @@ import { Ic } from "./ParentV2Layout";
 import { BUDDY, isOpen, md, ro, useChild, useNotesOn } from "./data";
 import { dayName, Found, remainingLine, type Plan, type What } from "./BuddyFound";
 import { guardianChips } from "./guardianChips";
+import { buddyChips, type BuddyChip } from "./buddyChips";
 import { quoted } from "./quoted";
 import { statusKind } from "./Todo";
 
@@ -72,8 +73,6 @@ function ruleRange(t: string, today: string): [string, string] | null {
   if (w) { const d = add(monday, DOW.indexOf(w[1])); return [d, d]; }
   return null;
 }
-/* 처음 화면의 자주 묻는 말 가운데 종류가 정해진 것. 누르면 그 종류로 다음 한 마디를 받는다 */
-const CHIP_KIND: Record<string, RequestType> = { "선생님과 상담하고 싶어": "consultation", "약을 보내려고 해요": "medication", "하원 때 다른 분이 가요": "pickup" };
 const OFFER: Record<Kind, string> = {
   inquiry: "선생님께 이렇게 여쭤볼까요?",
   consultation: "상담 요청을 선생님께 보낼까요?",
@@ -113,7 +112,7 @@ export default function BuddyV2() {
   const talk = useRef(0); /* 지금 대화 번호. 아이를 바꾸거나 새로 시작하면 늘어나고, 앞 대화에서 기다리던 답은 버린다(첫째 부탁이 둘째 카드로 가지 않게) */
   const input = useRef<HTMLInputElement>(null);
   const name = child ? nameI(child.display_name) : "아이";
-  const suggest = (noteDate ? ["선생님께 답장 쓸게요", `오늘 ${name}는 어땠어?`, "오늘 뭐 먹었어?", "내일 준비물이 뭐야?"] : [`오늘 ${name}는 어땠어?`, "오늘 뭐 먹었어?", "내일 준비물이 뭐야?", "선생님과 상담하고 싶어", "약을 보내려고 해요", "하원 때 다른 분이 가요"]).filter((q) => !used.includes(q));
+  const suggest = buddyChips(name, !!noteDate, used);
 
   useEffect(() => { end.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [turns.length, typing]);
   /* 아이를 바꾸면 쓰던 대화를 새 아이 대화에 섞지 않는다 */
@@ -146,11 +145,10 @@ export default function BuddyV2() {
     return { source: "rule", look: hit ? [{ what: hit.what, from, to }] : [], send: null, risk_level: "normal" };
   };
 
-  const respond = (q: string) => {
+  const respond = (q: string, chipKind?: BuddyChip["kind"]) => {
     setTurns((x) => [...x, { id: id.current++, me: q }]);
-    if (q === "선생님께 답장 쓸게요") { setKind("reply"); return later([{ them: ASK.reply }]); }
+    if (chipKind) { setKind(chipKind); return later([{ them: ASK[chipKind] }]); }
     if (kind) { const k = kind; setKind(null); return offer(k, q); }
-    if (CHIP_KIND[q]) { const k = CHIP_KIND[q]; setKind(k); return later([{ them: ASK[k] }]); }
     if (!child) return later([{ them: "아이 정보를 불러오고 있어요. 잠시 뒤 다시 말해 주세요." }]);
     setTyping(true);
     const now = talk.current;
@@ -186,8 +184,8 @@ export default function BuddyV2() {
       add(out);
     });
   };
-  /* 보내지 못해 칸에 돌아온 추천 질문만 비운다. 보호자가 직접 쓰던 글은 그대로 둔다 */
-  const tap = (q: string) => { setText((t) => (t === q || used.includes(t) ? "" : t)); setUsed((u) => [...u, q]); respond(q); };
+  /* 누른 단추만 id로 숨긴다. 입력창에 직접 쓰던 글은 그대로 둔다 */
+  const tap = (chip: BuddyChip) => { setUsed((u) => [...u, chip.id]); respond(chip.label, chip.kind); };
   const submit = (e: FormEvent) => { e.preventDefault(); const q = text.trim(); if (!q) return; setText(""); respond(q); };
   const last = turns[turns.length - 1];
   const showChips = !typing && suggest.length > 0 && !kind && !last?.draft;
@@ -217,7 +215,7 @@ export default function BuddyV2() {
         {thread && <div className="teamfit thread"><RequestThread requestId={thread} embedded onNew={restart} /></div>}
         {showChips && !thread && (
           <div className="chips sugg" role="group" aria-label={turns.length ? "이어서 물어보기" : "자주 묻는 말"}>
-            {suggest.map((q) => <button key={q} type="button" className="chip" onClick={() => tap(q)}>{q}</button>)}
+            {suggest.map((chip) => <button key={chip.id} type="button" className="chip" onClick={() => tap(chip)}>{chip.label}</button>)}
           </div>
         )}
         <div ref={end} />
