@@ -70,7 +70,7 @@ class StaffReview(BaseModel):
         default=None, exclude_if=lambda value: value is None,
         description="상담 준비로 모은 자료(현재 예약 담임만). 다른 아이 이름과 번호는 가려요")
     child_name: str | None = None
-    request_preview: str | None = Field(default=None, description="접수 글의 맡은 구간 또는 정정 초안 첫 줄을 가린 뒤 40자로 자른 요지")
+    request_preview: str | None = Field(default=None, description="접수 글의 맡은 구간 첫 줄을 가린 뒤 40자로 자른 요지. 정정 초안은 가린 전문")
     reason_note: str | None = Field(
         default=None, exclude_if=lambda value: value is None,
         description="담당이 남긴 확인 이유. 내부 코드·보호자 글·답장 초안은 빼고 다른 아이 이름과 번호는 가려요")

@@ -13,9 +13,9 @@ from tests.integration.api.test_mt_rvw_inbox import review, scene as scene
 from tests.integration.api.test_mt_web_reviews import browser as browser, web as web
 
 
-def test_correction_context_masks_before_truncating(client, teacher, mode):
+def test_correction_context_shows_whole_masked_text(client, teacher, mode):
     rid = prepare("correction", "reply_draft")
-    body = "[TEST] 정정 " + "긴" * 22 + " 010-1234-5678 내용" * 6 + "\n비공개 다음 줄"
+    body = "[TEST] 정정 " + "긴" * 22 + " 010-1234-5678 내용" * 6 + "\n맞는 날짜는 1월 27일이에요."
     if mode == "mock":
         doc = next(iter(store.state().documents.values()))
         row = store.state().agent_reviews[rid]
@@ -32,9 +32,8 @@ def test_correction_context_masks_before_truncating(client, teacher, mode):
                          dict(doc=str(doc_id), id=rid))
     item, = client.get(URL, headers=teacher).json()["items"]
     assert item["event_check"] == dict(document_id=str(doc_id), document_title=mask_sensitive(title), conflicts=[])
-    assert item["request_preview"] == mask_sensitive(body.split("\n")[0])[:40]
-    assert len(item["request_preview"]) == 40
-    assert "010-1234-5678" not in str(item) and "비공개 다음 줄" not in item["request_preview"]
+    assert item["request_preview"] == mask_sensitive(body)
+    assert "010-1234-5678" not in str(item) and item["request_preview"].endswith("맞는 날짜는 1월 27일이에요.")
 
 
 
