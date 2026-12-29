@@ -150,12 +150,13 @@ def test_route_returns_connection_before_ai_and_reports_503(route, monkeypatch):
             held.pop()
     monkeypatch.setattr(db, "transaction", transaction)
     monkeypatch.setattr(ports, "closed_spans", lambda *args: [])
+    monkeypatch.setattr(ports, "other_child_names", lambda *args: ["하늘", "노을"])
     def materials(conn, org, scope, day):
         assert held and org == user.org_id and scope.guardian_id == user.id and scope.today == day == DAY
         return [dict(document_id="a", document_title="[TEST] 일정", source="schedule", effective_from=date(2027, 1, 1), content="- **물통**")]
     monkeypatch.setattr(ports, "note_materials", materials)
     def select(material, about):
-        assert not held and about == NO_PERSON and material["day"] == str(DAY) and material["teacher"] == ""
+        assert not held and about.names == ("하늘", "노을") and material["day"] == str(DAY) and material["teacher"] == ""
         return [dict(document_id="a", document_title="[TEST] 일정", lines=["- **물통**"])]
     monkeypatch.setattr(service, "lines_for", select)
     response = client.get(url, params={"date": str(DAY)})
