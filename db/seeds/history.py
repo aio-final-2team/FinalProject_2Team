@@ -65,7 +65,7 @@ def solo(name, index):
 
 
 def post_files(post):
-    return [solo(name, index) for name, index in post["shots"]] + post.get("files", [])
+    return [solo(name, index) for name, index in post.get("shots", [])] + post.get("files", [])
 
 
 # QA 원 복사가 원본 ID로 사진 파일을 다시 찾아요. 그래서 사진 ID는 날짜와 상관없이 고정이에요.
@@ -175,13 +175,13 @@ def seed_class_photos(connection, days, write_media):
                 log(connection, teacher, "class_photo_uploaded", at(day, "15:10"), photo_ids=added)
 
 
-def menu_line(connection, classroom, day):
-    menu = note_menu(connection, seed.ORG, classroom, day)
+def menu_line(connection, classroom, day, org=seed.ORG):
+    menu = note_menu(connection, org, classroom, day)
     return menu and {"key": "meal", "label": "식사", "value": menu["text"],
                      "source": {"type": "document", "document_id": menu["document_id"], "document_title": menu["title"]}}
 
 
-def seed_notes(connection, days):
+def seed_notes(connection, days, *, dated=None):
     present = set(connection.scalars(text("SELECT id FROM children WHERE org_id=:org"), {"org": seed.ORG}))
     left = set(connection.scalars(text("SELECT id FROM children WHERE org_id=:org AND withdrawn_at IS NOT NULL"),
                                   {"org": seed.ORG}))
@@ -191,11 +191,14 @@ def seed_notes(connection, days):
         template = ((day.toordinal() - 1) // 7 * 5 + day.weekday()) % len(NOTES)
         for key, (classroom, teacher) in CLASSES.items():
             meal = menu_line(connection, classroom, day)
-            plan, input_id = NOTES[template][key], hid("input", key, day)
+            plan, input_id = (dated[key][day.isoformat()] if dated else NOTES[template][key]), hid("input", key, day)
             children = [c for c in seed.CHILDREN if c["classroom_id"] == classroom and c["id"] in present]
             lines = plan["lines"]
             memos = {child["id"]: lines[(index + 7 * template) % len(lines)] for index, child in enumerate(children)
-                     if child["id"] not in left}
+                     if child["id"] not in left} if not dated else {}
+            if dated:
+                memos = {c["id"]: plan["lines"][c["display_name"]] for c in children
+                         if c["id"] not in left and c["display_name"] in plan["lines"]}
             cover = connection.scalar(text("""
                 SELECT id FROM class_photos WHERE org_id=:org AND classroom_id=:class AND taken_on=:day
                   AND status='published' ORDER BY created_at,id LIMIT 1
@@ -265,7 +268,7 @@ def seed_notes(connection, days):
                 # 어제 것은 반쯤 안 읽은 채로, 그 전 것은 읽은 것으로 둬요.
                 notices += [{"org": seed.ORG, "recipient": parent, "note": note_id, "sent": sent,
                              "title": notification_title("note_sent"), "key": f"daily_note:{note_id}:{parent}",
-                             "read": sent + timedelta(hours=3) if recent or index % 2 else None}
+                             "read": sent + timedelta(hours=3) if dated or recent or index % 2 else None}
                             for parent in parents[child["id"]]]
     # 한 번에 넣어 QA 원 되돌리기가 느려지지 않게 해요. 이력·알림은 방금 넣은 알림장에만 붙여요.
     if notes:
@@ -290,12 +293,14 @@ def seed_notes(connection, days):
         """), notices)
 
 
-def seed_feed(connection, now, write_media):
-    for number, post in enumerate(COMMUNITY["posts"]):
+def seed_feed(connection, now, write_media, *, posts=None):
+    for number, post in enumerate(COMMUNITY["posts"] if posts is None else posts):
         post_id, author = hid("post", post["key"]), USERS[post["author"]]["id"]
         classroom = CLASSES[post["class"]][0] if post["class"] else None
-        created = datetime.combine(now.date() - timedelta(days=post["days_ago"]),
+        created = datetime.combine(now.date() - timedelta(days=post.get("days_ago", 0)),
                                    time(post["hour"], number * 7 % 60), KST)
+        if post.get("date"):
+            created = at(date.fromisoformat(post["date"]), post["time"])
         if not connection.scalar(text("""
             INSERT INTO feed_posts(id,org_id,lane,classroom_id,author_id,body,created_at)
             SELECT :id,:org,:lane,:class,:author,:body,:created
@@ -329,7 +334,7 @@ def seed_feed(connection, now, write_media):
                    "when": when})
             if USERS[login]["id"] != author:
                 notify(connection, author, "feed_comment", f"feed_comment:{comment_id}", when, subject=post_id,
-                       subject_type="feed_post", read=when + timedelta(hours=1) if post["days_ago"] > 2 else None)
+                       subject_type="feed_post", read=when + timedelta(hours=1) if post.get("date") or post["days_ago"] > 2 else None)
         # 반 글은 그 반 보호자가, 원 글은 누구나 좋아요를 눌러요. 글마다 다른 사람부터 돌아가며 골라요.
         fans = [user["id"] for user in seed.USERS if user["id"] != author and (classroom is None or any(
             user["id"] in child["guardian_ids"] and child["classroom_id"] == classroom for child in seed.CHILDREN))]
@@ -372,7 +377,7 @@ class Steps:
         self.note("created", card=row, actor_type="agent", agent_name="supervisor")
         return row
 
-    def care(self, teacher, result=None):
+    def care(self, teacher, result=None, completed=None):
         """담임이 확인하고, result가 있으면 완료까지 해요."""
         snapshot = {k: self.req["care_detail"].get(k) for k in ("pickup_guardian_id", "pickup_name", "pickup_relation")
                     } if self.req["type"] == "pickup" else {}
@@ -382,7 +387,7 @@ class Steps:
         self.move("assigned", "checked", 25, actor_type="user", actor_id=teacher, care_decision="confirm", version=1,
                   pickup_snapshot=snapshot)
         if result:
-            self.move("completed", "completed", 300, actor_type="user", actor_id=teacher, care_decision="complete",
+            self.move("completed", "completed", (completed - self.when).total_seconds() / 60 if completed else 300, actor_type="user", actor_id=teacher, care_decision="complete",
                       version=1, pickup_snapshot={}, result_line=result)
 
     def close(self):
@@ -394,7 +399,7 @@ class Steps:
             WHERE org_id=:org AND request_id=:id AND status='pending'"""), {"org": seed.ORG, "id": self.req["id"]})
 
 
-def seed_requests(connection, on, days, relative):
+def seed_requests(connection, on, days, relative, *, requests=None):
     director = seed.DIRECTOR
     if relative:
         # 고정 날짜(11/16~20) 요청을 오늘로 끝나는 등원일 닷새로 옮겨요. 지난 날의 투약·귀가는 처리 끝난 것으로 둬요.
@@ -416,13 +421,14 @@ def seed_requests(connection, on, days, relative):
                 steps = Steps(connection, dict(req), new)
                 steps.care(seed.TEACHER, "투약 완료 처리했어요" if req["type"] == "medication" else "귀가 요청을 완료 처리했어요")
                 steps.close()
-    for spec in COMMUNITY["requests"]:
+    for spec in COMMUNITY["requests"] if requests is None else requests:
         child = CHILDREN[spec["child"]]
         parents = guardians(connection, child["id"])
         if not parents:
             continue
         teacher = next(t for c, t in CLASSES.values() if c == child["classroom_id"])
-        start = at(on if spec["day"] == 0 else days[spec["day"] - 1], spec["time"])
+        day = date.fromisoformat(spec["date"]) if "date" in spec else on if spec["day"] == 0 else days[spec["day"] - 1]
+        start = at(day, spec["time"])
         care = dict(spec.get("care", {}))
         if care.pop("pickup_self", False):
             care.update(pickup_guardian_id=str(parents[0]), pickup_relation=seed.GUARDIAN_RELATIONS.get(
@@ -446,7 +452,7 @@ def seed_requests(connection, on, days, relative):
         steps.note("created", 0, to_status="received", actor_type="user", actor_id=parents[0])
         if spec["type"] in CARE_REQUEST_TYPES:
             if spec["state"] != "care_new":
-                steps.care(teacher, spec.get("result"))
+                steps.care(teacher, spec.get("result"), at(day, spec["result_time"]) if spec.get("result_time") else None)
             steps.close()
             continue
         steps.req.update(connection.execute(text("""
@@ -461,6 +467,20 @@ def seed_requests(connection, on, days, relative):
         reply = steps.card(spec["key"], "reply_draft", teacher, {"summary": spec["body"][:60], "no_evidence": True,
             "text": spec.get("draft", ""), **reason}, check={"passed": True, "issues": [], "attempt": 1}
             if spec.get("draft") else None)
+        if spec.get("remember"):
+            from app.modules.documents.parsing import parse_document
+
+            parsed = parse_document((seed.fixtures_dir() / spec["evidence"][0]).read_text())
+            chunk = connection.scalar(text("""SELECT c.id FROM document_chunks c JOIN documents d
+                ON (d.id,d.org_id)=(c.document_id,c.org_id) WHERE d.org_id=:org AND d.content_sha256=:sha
+                AND d.status='active' AND position(:quote in c.content)>0 ORDER BY c.id LIMIT 1"""),
+                {"org": seed.ORG, "sha": parsed.content_sha256, "quote": spec["quote"]})
+            if chunk:
+                connection.execute(text("INSERT INTO card_evidence(org_id,card_id,chunk_id,rank,quote) "
+                    "VALUES (:org,:card,:chunk,1,:quote)"),
+                    {"org": seed.ORG, "card": reply["id"], "chunk": chunk, "quote": spec["quote"]})
+                connection.execute(text("UPDATE cards SET draft=draft || CAST(:evidence AS jsonb) WHERE id=:id"),
+                                   {"id": reply["id"], "evidence": json.dumps({"no_evidence": False})})
         steps.note("drafted", card=reply, actor_type="agent", agent_name="document")
         if risk:
             report = steps.card(spec["key"], "director_report", director, {"summary": spec["body"][:60], **reason})
@@ -489,21 +509,22 @@ def seed_requests(connection, on, days, relative):
         steps.close()
 
 
-def seed_consultations(connection, on, now, *, future=True):
+def seed_consultations(connection, on, now, *, future=True, consultations=None):
     from db.seeds.consultations import seed_case
 
     ahead, back = school_days(on, 8, 1), school_days(on, 8)
-    for spec in COMMUNITY["consultations"]:
-        if not future and spec["day"] > 0:
+    for spec in COMMUNITY["consultations"] if consultations is None else consultations:
+        if not future and spec.get("day", 0) > 0:
             continue  # 촬영용 원은 지난 상담만 두고 앞으로 예약할 시간은 비워요.
         child, teacher = CHILDREN[spec["child"]], USERS[spec["teacher"]]["id"]
         parents = guardians(connection, child["id"])
         if not parents:
             continue
-        day = back[-spec["day"] - 1] if spec["day"] < 0 else ahead[spec["day"] - 1]
+        day = date.fromisoformat(spec["date"]) if "date" in spec else (
+            back[-spec["day"] - 1] if spec["day"] < 0 else ahead[spec["day"] - 1])
         start = at(day, spec["time"])
         booking = seed_case(connection, spec["key"], start, child["classroom_id"], child["id"], parents[0], teacher,
-                            done=start < now, body=spec["body"],
+                            done=start < now, body=spec["body"], video="transcript" in spec,
                             created=datetime.combine(min(day, on) - timedelta(days=3), time(9, 10), KST))
         if booking and spec.get("note") and start < now:
             # 음성은 확정 때 지우므로 확정된 기록에는 파일이 없어요. 가상 음성을 지어내지 않아요.
@@ -518,7 +539,8 @@ def seed_consultations(connection, on, now, *, future=True):
                     :noted,:noted,:noted,:teacher) ON CONFLICT DO NOTHING
             """), {"id": hid("consult-note", spec["key"]), "org": seed.ORG, "booking": booking, "teacher": teacher,
                    "noted": noted, "content": json.dumps(content, ensure_ascii=False),
-                   "original": json.dumps({"transcript": "(가상 상담 기록이라 받아쓴 글은 없어요.)", "content": content},
+                   "original": json.dumps({"transcript": spec.get("transcript", "(가상 상담 기록이라 받아쓴 글은 없어요.)"),
+                                           "content": content},
                                           ensure_ascii=False)})
 
 

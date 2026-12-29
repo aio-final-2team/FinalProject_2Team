@@ -97,7 +97,7 @@ def test_memory_parent_seed_and_migration_roundtrip(seeded_db,alembic_config):
     with transaction() as c:
         seed_care_notes(c)
         seed_care_notes(c)
-        assert c.scalar(text("SELECT count(DISTINCT child_id) FROM memories WHERE confirm_status='confirmed'"))==12
+        assert c.scalar(text("SELECT count(DISTINCT child_id) FROM memories WHERE confirm_status='confirmed'"))==30
         assert c.scalar(text("SELECT count(*) FROM memories WHERE confirm_status='pending'"))==3
         assert c.scalar(text("SELECT count(*) FROM memories WHERE owner_id=:id AND confirm_status='pending'"),{'id':seed.PARENT})==1
         assert c.scalar(text("SELECT bool_and((structured->>'is_virtual')::bool) FROM memories"))
