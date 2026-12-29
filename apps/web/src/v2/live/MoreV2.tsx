@@ -264,7 +264,7 @@ export function CalendarV2() {
           <EventError error={confirm.error} />
         </Group>
         {/* 12/29 성주: 일정 더하기는 원장님 화면에만 둔다. 선생님은 자료에서 찾은 일정을 확인만 한다 */}
-        {canClose ? <AddEvent date={sel} /> : <p className="cap">쉬는 날(휴원·방학)은 원장님이 정하고 취소해요.</p>}
+        {canClose ? <AddEvent date={sel} /> : <p className="cap">쉬는 날(휴원·방학)은 원장님이 정하고 취소해요. 다른 일정은 AI에게 묻기에서 말로 넣을 수 있어요.</p>}
         {!q.isLoading && !q.isError && items.length === 0 && role === "teacher" && <Link to="/teacher/notices" className="cap" style={{ color: "var(--blue)", fontWeight: 700 }}>가정통신문 올리기 ›</Link>}
         {q.isError && <LoadFail title="일정을 불러오지 못했어요" onRetry={() => void q.refetch()} />}
       </main>
