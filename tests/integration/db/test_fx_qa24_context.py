@@ -21,4 +21,4 @@ def test_saved_correction_has_original_document_and_preview(seeded_db):
     assert item["id"] == saved["id"]
     assert str(item["event_check"]["document_id"]) == saved["source_id"]
     assert item["event_check"]["document_title"] == mask_sensitive(saved["title"])
-    assert item["request_preview"] == mask_sensitive(saved["payload"]["text"].split("\n")[0])[:40]
+    assert item["request_preview"] == mask_sensitive(saved["payload"]["text"])

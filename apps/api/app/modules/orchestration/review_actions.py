@@ -166,7 +166,7 @@ def view(user, row):
     return dict(id=row["id"], version=row["version"], kind=row["kind"],
                 reason=mask_sensitive(reason, phones=reply),
                 child_name=mask_sensitive(row["child_name"]) if row.get("child_name") else None,
-                request_preview=(request_preview(payload.get("text") or "") if row["work_type"] == "correction"
+                request_preview=(mask_sensitive(payload.get("text") or "") if row["work_type"] == "correction"
                                  else row.get("request_preview")), event_check=event,
                 target={k: row.get(k) for k in ReviewTarget.model_fields}, allowed_actions=actions(user, row),
                 hold_codes=sorted(row["holds"]), risk_level=row.get("risk_level"),

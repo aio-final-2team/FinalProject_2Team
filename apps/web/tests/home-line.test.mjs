@@ -19,7 +19,7 @@ test("새 화면 어디에도 없앤 '확인을 기다리는 일'로 가는 길�
     assert.doesNotMatch(readFileSync(`src/v2/live/${f}`, 'utf8'), /["'`]\/teacher\/checks/, f);
 });
 
-const { reviewLine } = await fixture(`export { reviewLine } from '@/v2/live/ReviewsV2';`, { '@/components/Icon': 'export const Icon = () => null;', '@/components/Brand': `export const Buddy = () => null; export const BuddyMotion = () => null; export const SymbolMark = () => null; export const Wordmark = () => null; export const MainLogo = () => null;`, '@/v2/live/media': `export const useKids = () => ({}); export const useClassId = () => ''; export const EvidenceChips = () => null;` });
+const { reviewLine, correctionHtml } = await fixture(`import { createElement } from 'react'; import { renderToStaticMarkup } from 'react-dom/server'; import { CorrectionCopy } from '@/v2/live/ReviewsV2'; export { reviewLine } from '@/v2/live/ReviewsV2'; export const correctionHtml = (text) => renderToStaticMarkup(createElement(CorrectionCopy, { text }));`, { '@/components/Icon': 'export const Icon = () => null;', '@/components/Brand': `export const Buddy = () => null; export const BuddyMotion = () => null; export const SymbolMark = () => null; export const Wordmark = () => null; export const MainLogo = () => null;`, '@/v2/live/media': `export const useKids = () => ({}); export const useClassId = () => ''; export const EvidenceChips = () => null;` });
 const review = (work_type, more = {}) => ({ id: 'r', version: 1, kind: 'needs_info', reason: '', child_name: null, allowed_actions: ['confirm', 'recheck'], target: { work_type, source_kind: 'x', source_id: 's', card_id: null }, ...more });
 
 test('드문 확인은 서버가 준 종류와 이유로 무슨 일인지 적어요', () => {
@@ -47,4 +47,11 @@ test('확인만 하면 되는 일에는 다시 점검이 없고, 확인으로 �
   assert.deepEqual(reviewActions({ allowed_actions: both, reason: '상담 준비' }), both);
   assert.deepEqual(reviewActions({ allowed_actions: both, confirm_resolves: false, reason: 'H6 · 위험 판단 불확실' }), both);
   assert.deepEqual(reviewActions({ allowed_actions: ['recheck'], confirm_resolves: true }), ['recheck']);
+});
+
+test('정정 글은 저절로 나가지 않는다고 말하고 복사할 수 있어요', () => {
+  const html = correctionHtml('겨울 별 축제 날짜는 1월 27일이에요.');
+  assert.match(html, /보호자에게 저절로 보내지 않아요/);
+  assert.match(html, /<button type="button" class="btn sm gray">글 복사<\/button>/);
+  assert.match(correctionHtml(''), /<button[^>]*disabled/);
 });

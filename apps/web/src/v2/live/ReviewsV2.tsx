@@ -71,6 +71,21 @@ export default function ReviewSheet({ ids, also, onClose }: { ids: string[]; als
   );
 }
 
+/** 정정 글은 초안이라 저절로 나가지 않는다. 확인만 누르고 보낸 줄 알지 않게 말하고, 옮겨 적기 쉽게 복사를 둔다 */
+export function CorrectionCopy({ text }: { text: string }) {
+  const [said, setSaid] = useState("");
+  return (
+    <>
+      <p className="fn">보호자에게 저절로 보내지 않아요. 알려야 하면 글을 복사해 알림장에 붙여 주세요.</p>
+      <button type="button" className="btn sm gray" disabled={!text} onClick={() => {
+        void Promise.resolve().then(() => navigator.clipboard.writeText(text))
+          .then(() => setSaid("복사했어요."), () => setSaid("복사하지 못했어요. 글을 길게 눌러 복사해 주세요."));
+      }}>글 복사</button>
+      {said && <p className="fn" role="status">{said}</p>}
+    </>
+  );
+}
+
 function ReviewDetail({ ids, also, reviewId, onPick, onClose }: { ids: string[]; also?: Also; reviewId: string; onPick: (id: string) => void; onClose: () => void }) {
   const { list, decide } = useStaffReviews();
   const qc = useQueryClient();
@@ -141,8 +156,9 @@ function ReviewDetail({ ids, also, reviewId, onPick, onClose }: { ids: string[];
         {conflicts.map((line, i) => <li key={i}>{line}</li>)}
       </ul>}
       {item.target.work_type === "correction" && item.event_check && (
-        <div>
+        <div style={{ display: "grid", gap: 8 }}>
           <p className="cap">{item.event_check.document_title}</p>
+          <CorrectionCopy text={item.request_preview ?? ""} />
         </div>
       )}
       {item.target.work_type === "consult_prep" && <MissingHint fields={item.missing_fields} consultation />}

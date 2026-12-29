@@ -18603,7 +18603,7 @@ components:
           - type: string
           - type: 'null'
           title: Request Preview
-          description: 접수 글의 맡은 구간 또는 정정 초안 첫 줄을 가린 뒤 40자로 자른 요지
+          description: 접수 글의 맡은 구간 첫 줄을 가린 뒤 40자로 자른 요지. 정정 초안은 가린 전문
         reason_note:
           anyOf:
           - type: string
