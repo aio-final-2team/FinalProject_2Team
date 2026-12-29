@@ -21,7 +21,7 @@ from pathlib import PurePath
 
 from sqlalchemy import text
 
-from app.core import config, page_images, scope
+from app.core import ai_runs, config, page_images, scope
 from app.core.db import transaction
 from app.core.document_text import IMAGE_SUFFIXES, UNREAD_DOCUMENT, extract_text
 from app.core.errors import ApiError
@@ -190,7 +190,8 @@ def run_ingest(document_id, data: bytes, replaces, *, prior_type=None):
             names = connection.scalars(text("SELECT DISTINCT display_name FROM children WHERE org_id=:org"), {"org": row["org_id"]}).all()
         from agents import page_read
         from .answer import graph_enabled
-        reading = page_read.read(row["title"], data, names, enabled=graph_enabled()) if row["doc_type"] in ("notice", "schedule", "menu", "policy") else None
+        with ai_runs.ai_run("document_read", "reader", org_id=row["org_id"], target_type="document", target_id=document_id):
+            reading = page_read.read(row["title"], data, names, enabled=graph_enabled()) if row["doc_type"] in ("notice", "schedule", "menu", "policy") else None
         if reading:
             page_images.finish(reading)
         parsed = _parsed_from_upload(row, data, reading["text"]) if reading and reading["text"] is not None else _parsed_from_upload(row, data)
