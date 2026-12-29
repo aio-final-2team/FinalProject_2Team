@@ -90,10 +90,11 @@ def test_rename_follows_audience_permission_and_keeps_file_name(
     assert seen(client, parent, doc["id"])[0] == "고치기 전"
     changed = client.patch(path, headers=teacher, json={"display_title": " 고친 제목 "})
     assert changed.status_code == 200, changed.text
-    # 식단 읽기는 올린 뒤에 끝나서 그 상태만 달라질 수 있어요. 제목을 고쳐도 빠지지는 않아요.
+    # 식단·일정 읽기와 자료 맞춰 보기는 올린 뒤에 끝나서 그 상태만 달라질 수 있어요. 제목을 고쳐도 빠지지는 않아요.
     after = changed.json()["document"]
-    assert (after["menu_review"] is None) == (title_backend == "mock")
-    assert {**after, "menu_review": doc["menu_review"]} == {**doc, "display_title": "고친 제목"}
+    later = ("menu_review", "event_review", "comparison")
+    assert [after[key] is None for key in later] == [title_backend == "mock"] * 3
+    assert {**after, **{key: doc[key] for key in later}} == {**doc, "display_title": "고친 제목"}
     assert seen(client, parent, doc["id"]) == ("고친 제목", "가정통신문 · 12/28")
 
     # 원 전체 자료는 원장만 고쳐요. 예전 자료도 여기서 제목이 생겨요.

@@ -672,3 +672,16 @@ def test_a_two_concurrent_bookings_only_one_wins(seeded_db, owners):
     with seeded_db.connect() as conn:
         assert conn.scalar(text("SELECT count(*) FROM consultation_bookings")) == 1
         assert conn.scalar(text("SELECT count(*) FROM consultation_slots WHERE status='confirmed'")) == 1
+
+
+@pytest.mark.parametrize("day", ["2026-02-16", "2026-03-02", "2026-05-05", "2026-06-03"])
+def test_public_table_has_no_consultation_candidates_without_env(seeded_db, monkeypatch, day):
+    from app.core.config import load_settings
+    monkeypatch.delenv("HOLIDAYS", raising=False)
+    monkeypatch.setattr(schedule, "settings", load_settings())
+    now = datetime(2026, 1, 2, tzinfo=KST)
+    with seeded_db.connect() as connection:
+        assert slots.find_consult_slots(connection, seed.TEACHER, datetime.fromisoformat(day).date(),
+                                        org_id=seed.ORG, now=now) == []
+        assert slots.find_consult_slots(connection, seed.TEACHER, datetime(2026, 2, 19).date(),
+                                        org_id=seed.ORG, now=now)

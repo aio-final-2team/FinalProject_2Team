@@ -64,7 +64,8 @@ def test_other_card_kinds_and_settings(monkeypatch):
     monkeypatch.setenv("WORK_HOURS", "10:30-16:30")
     monkeypatch.setenv("IMMEDIATE_RISK_CATEGORIES", "child_safety, staff_attack")
     settings = config.load_settings()
-    assert settings.holidays == (date(2026, 12, 25), date(2027, 1, 1))
+    # 공휴일 표도 기본으로 합쳐져요. 서버에서 지정한 두 날은 그대로 들어가요.
+    assert {date(2026, 12, 25), date(2027, 1, 1)} <= set(settings.holidays)
     assert settings.mock_stream_delay_ms == 0
     assert settings.work_hours == (time(10, 30), time(16, 30)) and settings.immediate_risk_categories == ("child_safety", "staff_attack")
     monkeypatch.setattr(schedule, "settings", settings)

@@ -1,0 +1,200 @@
+[
+ {
+  "id": "long-01",
+  "group": "long",
+  "input": {
+   "into": "NT-2027-01",
+   "line": "- 작품전은 1월 22일(금) 오후 2시에 강당에서 열어요.",
+   "new": {
+    "title": "작품전 초대",
+    "doc_type": "notice",
+    "effective_from": "2026-12-14",
+    "rooms": [],
+    "body": "작품전: 1월 21일(목) 14:00, 강당"
+   }
+  },
+  "answer": {
+   "conflicts": [
+    {
+     "old": "1월 22일",
+     "new": "1월 21일"
+    }
+   ],
+   "closed": false
+  },
+  "place": "9%",
+  "why": "같은 작품전의 날이 다르다"
+ },
+ {
+  "id": "long-02",
+  "group": "long",
+  "input": {
+   "into": "NT-2026-34",
+   "line": "- 알뜰시장에 낼 물건은 12월 9일(수)까지 교실로 보내 주세요.",
+   "new": {
+    "title": "이번 주 소식",
+    "doc_type": "notice",
+    "effective_from": "2026-12-14",
+    "rooms": [],
+    "body": "알뜰시장 물건은 12/11(금)까지 받아요."
+   }
+  },
+  "answer": {
+   "conflicts": [
+    {
+     "old": "12월 9일",
+     "new": "12/11"
+    }
+   ],
+   "closed": false
+  },
+  "place": "26%",
+  "why": "같은 물건을 받는 마감이 다르다"
+ },
+ {
+  "id": "long-03",
+  "group": "long",
+  "input": {
+   "into": "NT-2026-33",
+   "line": "- 놀이터 공사를 하는 12월 7일~12월 11일에는 후문으로 들어와 주세요.",
+   "new": {
+    "title": "놀이터 소식",
+    "doc_type": "notice",
+    "effective_from": "2026-12-14",
+    "rooms": [],
+    "body": "놀이터 공사는 12/14~12/18이에요."
+   }
+  },
+  "answer": {
+   "conflicts": [
+    {
+     "old": "12월 7일~12월 11일",
+     "new": "12/14~12/18"
+    }
+   ],
+   "closed": false
+  },
+  "place": "43%",
+  "why": "같은 공사의 기간이 다르다"
+ },
+ {
+  "id": "long-04",
+  "group": "long",
+  "input": {
+   "into": "NT-2026-24",
+   "line": "- 인형극 관람료는 한 명에 3,000원이에요.",
+   "new": {
+    "title": "인형극 안내",
+    "doc_type": "notice",
+    "effective_from": "2026-12-14",
+    "rooms": [],
+    "body": "인형극 보는 날 관람료 5,000원을 봉투에 넣어 보내 주세요."
+   }
+  },
+  "answer": {
+   "conflicts": [
+    {
+     "old": "3,000원",
+     "new": "5,000원"
+    }
+   ],
+   "closed": false
+  },
+  "place": "51%",
+  "why": "같은 관람료의 금액이 다르다"
+ },
+ {
+  "id": "long-05",
+  "group": "long",
+  "input": {
+   "into": "PL-PHOTO-APP",
+   "line": "- 졸업사진은 2027년 1월 13일(수)에 찍어요.",
+   "new": {
+    "title": "졸업 준비",
+    "doc_type": "notice",
+    "effective_from": "2026-12-14",
+    "rooms": [],
+    "body": "졸업사진 촬영 1/14(목) 오전"
+   }
+  },
+  "answer": {
+   "conflicts": [
+    {
+     "old": "1월 13일",
+     "new": "1/14"
+    }
+   ],
+   "closed": false
+  },
+  "place": "94%",
+  "why": "같은 촬영 날이 다르다"
+ },
+ {
+  "id": "long-06",
+  "group": "long",
+  "input": {
+   "into": "SC-2026-2H",
+   "line": "- 부모교육 강연: 2027년 1월 20일(수) 오전 10시",
+   "new": {
+    "title": "부모교육 안내",
+    "doc_type": "notice",
+    "effective_from": "2026-12-14",
+    "rooms": [],
+    "body": "부모교육 강연은 1월 20일(수) 오후 2시에 시작해요."
+   }
+  },
+  "answer": {
+   "conflicts": [
+    {
+     "old": "오전 10시",
+     "new": "오후 2시"
+    }
+   ],
+   "closed": false
+  },
+  "place": "100%",
+  "why": "같은 날 강연의 시작 시각이 다르다"
+ },
+ {
+  "id": "long-07",
+  "group": "long",
+  "input": {
+   "into": "PL-OUTDOOR",
+   "line": "- 만 5세반은 1월 12일(화)에 눈썰매장에 가요.",
+   "new": {
+    "title": "눈썰매장 소식",
+    "doc_type": "notice",
+    "effective_from": "2026-12-14",
+    "rooms": [],
+    "body": "만 4세반은 1월 13일(수)에 눈썰매장에 가요."
+   }
+  },
+  "answer": {
+   "conflicts": [],
+   "closed": false
+  },
+  "place": "93%",
+  "why": "반이 달라 둘 다 맞다"
+ },
+ {
+  "id": "long-08",
+  "group": "long",
+  "input": {
+   "into": "PL-CLASS",
+   "line": "- 도서 대출은 한 번에 두 권까지예요.",
+   "new": {
+    "title": "도서 대출 안내",
+    "doc_type": "notice",
+    "effective_from": "2026-12-14",
+    "rooms": [],
+    "body": "도서 대출한 책은 일주일 안에 돌려주세요."
+   }
+  },
+  "answer": {
+   "conflicts": [],
+   "closed": false
+  },
+  "place": "74%",
+  "why": "권수와 돌려줄 날은 서로 다른 이야기다"
+ }
+]

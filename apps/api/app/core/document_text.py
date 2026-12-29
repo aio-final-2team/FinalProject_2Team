@@ -3,9 +3,11 @@
 표는 칸을 살려 마크다운 표로 꺼낸다. 칸 안 줄바꿈은 `<br>`, 칸 글의 `|`는 `\\|`로 적는다.
 식단표·달력·원비표처럼 칸이 뜻인 자료를 글자만 이어 붙이면 어느 날·어느 줄 값인지 사람도 AI도 못 읽는다.
 합친 칸은 처음 칸에만 글을 두고 나머지는 비운다(같은 값을 여러 칸에 되풀이하지 않는다).
+칸 안에 든 표도 빈칸까지 남겨 한 행을 한 줄(`\\| 월 \\| \\| 수 \\|`)로 둔다. 빈칸을 버리면 어느 요일 값인지 사라진다.
 """
 
 from io import BytesIO
+from itertools import groupby
 from pathlib import PurePath
 import re
 from xml.etree import ElementTree
@@ -68,10 +70,19 @@ def _table(grid) -> list[str]:
     if not grid or width == 0:
         return []
     if width == 1 and len(grid) == 1:
-        return grid[0][0].replace("\\|", "|").split("<br>")
+        return _box(grid[0][0])
     rows = [row + [""] * (width - len(row)) for row in grid]
     line = lambda cells: "| " + " | ".join(cells) + " |"  # noqa: E731
     return ["", line(rows[0]), line(["---"] * width), *(line(row) for row in rows[1:]), ""]
+
+
+def _box(cell) -> list[str]:
+    """글 상자 하나를 글 줄로. 상자 안에 든 표는 여기서 바깥 표가 된다."""
+    result = []
+    for inner, lines in groupby(cell.split("<br>"), key=lambda line: line.startswith("\\| ") and line.endswith(" \\|")):
+        lines = [line.replace("\\|", "|") for line in lines]
+        result += ["", lines[0], "| " + " | ".join(["---"] * (lines[0].count("|") - 1)) + " |", *lines[1:], ""] if inner else lines
+    return result
 
 
 def _local(node) -> str:
@@ -144,19 +155,26 @@ def _hwpx_table(table, aside) -> list[str]:
 
 def _place_cells(cells, in_cell) -> list[str]:
     """((행, 열), 글 줄 목록)들을 제자리에 놓는다. .hwpx와 .hwp가 같이 쓴다."""
-    if in_cell:  # 칸 안의 표는 줄마다 칸을 쉼표로 이어 칸 글에 넣는다.
-        rows = {}
-        for (row, _), lines in sorted(cells):
-            rows.setdefault(row, []).append(" ".join(" ".join(lines).split()))
-        return [", ".join(cell for cell in row if cell) for row in rows.values()]
     height = max((row for (row, _), _ in cells), default=-1) + 1
     width = max((col for (_, col), _ in cells), default=-1) + 1
     if height * width > MAX_TABLE_CELLS:  # 칸 주소는 파일에 적힌 값이라 망가진 파일은 터무니없이 클 수 있다.
         raise DocumentFormatError(DOCUMENT_SIZE_MESSAGE)
     grid = [[""] * width for _ in range(height)]
     for (row, col), lines in cells:
-        grid[row][col] = _cell(lines)
-    return _table(grid)
+        grid[row][col] = _flat(lines) if in_cell else _cell(lines)
+    return _inner_table(grid) if in_cell else _table(grid)
+
+
+def _flat(lines) -> str:
+    """칸 안에 든 표의 칸 글. 행이 한 줄이라 줄바꿈은 빈칸으로 잇고, 칸을 나누는 `|`와 헷갈리지 않게 글 속의 것은 바꿔 적는다."""
+    return " ".join(" ".join(lines).split()).replace("|", "｜")
+
+
+def _inner_table(grid) -> list[str]:
+    grid = [row for row in grid if any(row)]
+    if max((len(row) for row in grid), default=0) == 1:
+        return [row[0] for row in grid]
+    return ["| " + " | ".join(row) + " |" for row in grid]
 
 
 def _docx(data) -> str:
@@ -174,30 +192,25 @@ def _docx_cell_lines(cell) -> list[str]:
     for block in cell.iter_inner_content():
         if isinstance(block, Paragraph):
             lines.append(block.text)
-        elif isinstance(block, Table):  # 칸 안의 표는 줄마다 칸을 쉼표로 잇는다.
-            lines.extend(", ".join(c for c in (" ".join(x.text.split()) for x in _unique(r.cells)) if c)
-                         for r in block.rows)
+        elif isinstance(block, Table):
+            lines.extend(_inner_table(_docx_grid(block, _flat)))
     return lines
 
 
-def _unique(cells):
-    seen = set()  # 칸 요소를 그대로 쥐고 있어야 같은 칸인지 바로 알 수 있다(id는 다시 쓰일 수 있다).
-    for cell in cells:
-        if cell._tc not in seen:
-            seen.add(cell._tc)
-            yield cell
-
-
-def _docx_table(table) -> list[str]:
+def _docx_grid(table, write) -> list[list[str]]:
     # 합친 칸은 python-docx가 같은 칸을 여러 번 돌려준다. 처음 나온 자리에만 글을 둔다.
-    seen, grid = set(), []
+    seen, grid = set(), []  # 칸 요소를 그대로 쥐고 있어야 같은 칸인지 바로 알 수 있다(id는 다시 쓰일 수 있다).
     for row in table.rows:
         cells = []
         for cell in row.cells:
-            cells.append("" if cell._tc in seen else _cell(_docx_cell_lines(cell)))
+            cells.append("" if cell._tc in seen else write(_docx_cell_lines(cell)))
             seen.add(cell._tc)
         grid.append(cells)
-    return _table(grid)
+    return grid
+
+
+def _docx_table(table) -> list[str]:
+    return _table(_docx_grid(table, _cell))
 
 
 def _pdf(data) -> str:

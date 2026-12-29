@@ -90,6 +90,7 @@ export function useCareDecision() {
       }
       return api(`/api/v1/requests/${v.id}/care-decisions`, { method: "POST", body: JSON.stringify({ decision: v.decision, version: v.version, ...(guardian ? { pickup_guardian_id: guardian } : {}), ...(v.reason_text ? { reason_text: v.reason_text } : {}), ...(v.decision === "complete" && v.result_line?.trim() ? { result_line: v.result_line.trim() } : {}) }) });
     },
-    onSettled: () => qc.invalidateQueries({ queryKey: ["care-requests"] }),
+    /* 알림장의 투약·하원 줄도 같은 요청의 상태를 보여 준다 */
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ["notes"] }); return qc.invalidateQueries({ queryKey: ["care-requests"] }); },
   });
 }

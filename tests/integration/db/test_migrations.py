@@ -23,9 +23,9 @@ from db.seeds.demo import seed_demo
 ROOT = Path(__file__).resolve().parents[3]
 CATALOG_0037 = {"tables": 61, "views": 2, "triggers": 2, "foreign_keys": 137, "columns": 582}
 CATALOG_0038 = CATALOG_0037 | {"foreign_keys": 138, "columns": 583}
-HEAD_REVISION = "0074"
-# 0063: 안내문 문장별 대상 1표·10열·2FK, 0044: 정정 후보 1표·5열·2FK, 0039: 기록 4표·58열·8FK, 0046: 2열·1FK, 0050: 2열, 0064: 재발급 토큰 1표·10열·3FK, 0065: 휴대폰 기기 1표·6열·2FK와 알림 1열, 0068: 버스 시간표 1표·8열·2FK와 운행 3열·1FK, 0069: 보낸 사진의 받는 아이 1열, 0070: 원 일정 1표·9열·3FK, 0071: 알림 종류 하나(표·열 그대로), 0072: 자료 공통 제목 1열, 0073: 놓친 이야기 요약의 줄 수 제약(표·열 그대로), 0074: 식단 장부 1표·11열·2FK와 품목 이름 잇기 1표, 음식 이름 읽기 1표, 알레르기 물음의 답 1표.
-HEAD_CATALOG = CATALOG_0038 | {"tables": 75, "triggers": 4, "foreign_keys": 166, "columns": 725}
+HEAD_REVISION = "0076"
+# 0063: 안내문 문장별 대상 1표·10열·2FK, 0044: 정정 후보 1표·5열·2FK, 0039: 기록 4표·58열·8FK, 0046: 2열·1FK, 0050: 2열, 0064: 재발급 토큰 1표·10열·3FK, 0065: 휴대폰 기기 1표·6열·2FK와 알림 1열, 0068: 버스 시간표 1표·8열·2FK와 운행 3열·1FK, 0069: 보낸 사진의 받는 아이 1열, 0070: 원 일정 1표·9열·3FK, 0071: 알림 종류 하나(표·열 그대로), 0072: 자료 공통 제목 1열, 0073: 놓친 이야기 요약의 줄 수 제약(표·열 그대로), 0074: 식단 장부 1표·11열·2FK와 품목 이름 잇기 1표, 음식 이름 읽기 1표, 알레르기 물음의 답 1표, 0075: 자료끼리 엇갈린 곳에서 고른 쪽 1열·1FK, 0076: 원 일정의 상태·종류·행사 번호·원문 자리 4열.
+HEAD_CATALOG = CATALOG_0038 | {"tables": 75, "triggers": 4, "foreign_keys": 167, "columns": 730}
 BEFORE_0064 = {"tables": 66, "foreign_keys": 149}
 
 
@@ -1211,6 +1211,67 @@ def test_0074_menu_book_rows_and_downgrade_removes_only_menu_reading(seeded_db, 
     command.upgrade(alembic_config, "head")
     with seeded_db.connect() as c:
         assert dict(catalog(c)) == HEAD_CATALOG
+
+
+def test_0075_document_questions_and_safe_downgrade(seeded_db, alembic_config):
+    """[TEST] 되돌리는 차례(반이 빈 줄 치우기 → 코드 되돌리기)를 그대로 해 봐요. 아직 안 고른 새 자료는 옛 방식대로 세우고,
+    고른 자료와 반별 행사 점검은 그대로 남아요. 다시 올리면 처음과 같아요."""
+    dispatch = text("""INSERT INTO agent_dispatch(org_id,incident_id,input_version,seq,work_type,role,source_kind,source_id,trace_id,classroom_id)
+        VALUES (:org,gen_random_uuid(),1,1,:kind,'schedule',:kind,:doc,'[TEST]',:room) RETURNING id""")
+    check = text("""INSERT INTO event_checks(org_id,classroom_id,dispatch_id,event_key,facts,conflicts,source_version,choice,resolved_at)
+        VALUES (:org,:room,:job,:key,CAST(:facts AS jsonb),'[{"what": "재롱잔치", "closed": false}]',1,:choice,
+                CASE WHEN CAST(:done AS boolean) THEN now() END)""")
+
+    def facts(new, old):
+        return json.dumps([dict(side="new", document_id=str(new)), dict(side="old", document_id=str(old))])
+
+    with seeded_db.begin() as c:
+        c.execute(text("UPDATE documents SET status='active'"))
+        job = c.scalar(dispatch, dict(org=seed.ORG, kind="doc_compare", doc=str(seed.NOTICE), room=None))
+        event = c.scalar(dispatch, dict(org=seed.ORG, kind="event_check", doc=str(seed.NOTICE), room=seed.CLASS_STAR))
+        base = dict(org=seed.ORG, room=None, job=job, key="열림", facts=facts(seed.NOTICE, seed.MENU), choice=None, done=False)
+        c.execute(check, base)
+        c.execute(check, base | dict(key="고름", facts=facts(seed.MENU, seed.NOTICE), choice="both", done=True))
+        c.execute(check, base | dict(room=seed.CLASS_STAR, job=event, key="재롱잔치"))
+    for wrong in (base, base | dict(key="고르다 맘", choice="new"), base | dict(key="빈 결정", done=True), base | dict(key="없는 배정", job=uuid4()),
+                  base | dict(key="반별", room=seed.CLASS_STAR, job=event, choice="new", done=True)):
+        with pytest.raises(IntegrityError), seeded_db.begin() as c:
+            c.execute(check, wrong)
+    command.downgrade(alembic_config, "0074")
+    with seeded_db.connect() as c:
+        assert dict(catalog(c)) == HEAD_CATALOG | {"foreign_keys": 166, "columns": 725}
+        assert c.scalars(text("SELECT event_key FROM event_checks")).all() == ["재롱잔치"]
+        assert c.scalars(text("SELECT source_kind FROM agent_dispatch")).all() == ["event_check"]
+        assert c.scalars(text("SELECT id FROM documents WHERE status='conflict_pending'")).all() == [seed.NOTICE]
+    command.upgrade(alembic_config, "head")
+    with seeded_db.connect() as c:
+        assert dict(catalog(c)) == HEAD_CATALOG
+
+
+def test_0076_unconfirmed_events_leave_before_the_old_code_returns(seeded_db, alembic_config):
+    """[TEST] 확인한 줄에는 사람이 있어야 해요. 되돌리면 확인 안 한 줄부터 빠져서 옛 코드가 확인한 일정으로 읽지 않아요."""
+    row = text("""INSERT INTO org_events(org_id,document_id,title,date,closed,status,confirmed_by,confirmed_at)
+        VALUES (:org,:doc,:title,'2026-12-25',true,:status,:who,CASE WHEN CAST(:who AS uuid) IS NULL THEN NULL ELSE now() END)""")
+    base = dict(org=seed.ORG, doc=seed.NOTICE, title="[TEST] 휴원", status="pending", who=None)
+    with seeded_db.begin() as c:
+        c.execute(row, base)
+        c.execute(row, base)  # 확인 전 줄은 끝날만 다른 것이 또 있을 수 있어요
+        c.execute(row, base | dict(status="confirmed", who=seed.DIRECTOR))
+        c.execute(row, base | dict(status="replaced", who=seed.DIRECTOR))
+        c.execute(text("""INSERT INTO agent_dispatch(org_id,incident_id,input_version,seq,work_type,role,source_kind,source_id,trace_id)
+            VALUES (:org,gen_random_uuid(),1,1,'event_read','schedule','event_read',:doc,'[TEST]')"""), dict(org=seed.ORG, doc=str(seed.NOTICE)))
+    for wrong in (dict(status="confirmed"), dict(status="confirmed", who=seed.DIRECTOR), dict(status="읽음"), dict(who=uuid4())):
+        with pytest.raises(IntegrityError), seeded_db.begin() as c:
+            c.execute(row, base | wrong)
+    command.downgrade(alembic_config, "0075")
+    with seeded_db.connect() as c:
+        assert dict(catalog(c)) == HEAD_CATALOG | {"columns": 726}
+        assert c.execute(text("SELECT title,confirmed_by FROM org_events")).all() == [("[TEST] 휴원", seed.DIRECTOR)]
+        assert not c.scalar(text("SELECT count(*) FROM agent_dispatch"))
+    command.upgrade(alembic_config, "head")
+    with seeded_db.connect() as c:
+        assert dict(catalog(c)) == HEAD_CATALOG
+        assert c.execute(text("SELECT status,kind FROM org_events")).all() == [("confirmed", "period")]
 
 
 def test_0032_signup_constraints_tokens_and_round_trip(seeded_db, alembic_config, monkeypatch):

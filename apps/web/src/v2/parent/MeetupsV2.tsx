@@ -81,7 +81,7 @@ export function MeetupsV2({ classroomId, viewerId }: { classroomId: string; view
           </div>
           <div role="group" aria-label="모임 길이"><p>모임 길이</p><div className="chips">{LENGTHS.map(([n, t]) => <button key={n} type="button" className={`chip${v.duration_minutes === n ? " on" : ""}`} aria-pressed={v.duration_minutes === n} onClick={() => setV({ ...v, duration_minutes: n })}>{t}</button>)}</div></div>
           <div role="group" aria-label="원하는 시간대"><p>원하는 시간대</p><div className="chips">{([["weekend_day", "주말 낮"], ["weekday_evening", "평일 저녁"]] as const).map(([k, t]) => <button key={k} type="button" className={`chip${v.preference === k ? " on" : ""}`} aria-pressed={v.preference === k} onClick={() => setV({ ...v, preference: k })}>{t}</button>)}</div></div>
-          <p className="small">원 일정과 하원 시간을 피해 가능한 시간을 3개까지 보여 드려요.</p>
+          <p className="small">원 행사와 하원 시간을 피해 가능한 시간을 3개까지 보여 드려요.</p>
           <button type="submit" className="btn primary wide" disabled={create.isPending}>{create.isPending ? "여는 중" : "모임 열기"}</button>
           {formErr && <p className="err" role="alert">{formErr}</p>}
           {create.isError && !formErr && <p className="err" role="alert">모임을 열지 못했어요. 쓴 내용은 그대로 있어요. 다시 눌러 주세요.</p>}

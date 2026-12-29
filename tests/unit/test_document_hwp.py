@@ -86,7 +86,7 @@ def test_calendar_keeps_columns_and_cell_lines():
     data = hwp(paragraph(0, "[TEST] 2026-10 식단표") + paragraph(0, inside=menu, controls=1) + paragraph(0, "[TEST] 표 뒤 안내"))
     assert read(data) == [
         "[TEST] 2026-10 식단표", "", "| 월 | 화 | 수 |", "| --- | --- | --- |",
-        "| 5<br>개천절<br>대체공휴일 |  | 7<br>수수밥 ①<br>A\\|B |", "|  | 밥, 국<br>김치 |  |", "", "[TEST] 표 뒤 안내"]
+        "| 5<br>개천절<br>대체공휴일 |  | 7<br>수수밥 ①<br>A\\|B |", "|  | \\| 밥 \\| 국 \\|<br>\\| 김치 \\| \\| |  |", "", "[TEST] 표 뒤 안내"]
 
 
 def test_footer_hung_on_a_cell_stays_out_of_the_cell():
@@ -95,6 +95,14 @@ def test_footer_hung_on_a_cell_stays_out_of_the_cell():
                      (1, 1, [record(0x42, 3, bytes(24)) + record(0x43, 4, "국".encode("utf-16-le")) + foot])])
     assert read(hwp(paragraph(0, inside=menu, controls=1))) == [
         "| 월 | 화 |", "| --- | --- |", "| 수수밥 | 국 |", "", "[TEST] 꼬리말"]
+
+
+def test_calendar_in_a_box_keeps_its_empty_days():
+    days = table(3, [(0, 1, ["12/1(화)"]), (0, 2, ["12/2(수)"]), (1, 1, ["영어"]), (2, 0, ["12/7(월)"]), (2, 2, ["12/9(수)"]),
+                     (3, 2, ["도서 대여", "음악"])])
+    box = paragraph(0, inside=table(1, [(0, 0, ["[TEST] 12월 안내", paragraph(2, inside=days, controls=1), "끝"])]), controls=1)
+    assert read(hwp(box)) == ["[TEST] 12월 안내", "", "| | 12/1(화) | 12/2(수) |", "| --- | --- | --- |", "| | 영어 | |",
+                              "| 12/7(월) | | 12/9(수) |", "| | | 도서 대여 음악 |", "", "끝"]
 
 
 def test_single_cell_box_is_plain_lines_and_uncompressed_file_works():

@@ -31,9 +31,10 @@ test('v2 사진 실패 알림과 다른 알림의 이동 경로를 확인해요'
     '@/api/requests': `export const TYPE_LABEL={};`,
     '@/api/staff': `export const calendarQuery=()=>({}); export const useConfirmEvent=()=>({}); export const BUSY_LABEL={}; export const kstDate=()=>''; export const kstDay=()=>''; export const kstHm=()=>''; export const useBusyBlocks=()=>({}); export const useCreateBusyBlock=()=>({}); export const useDeleteBusyBlock=()=>({}); export const useNotificationSettings=()=>({}); export const useSaveNotificationSettings=()=>({});`,
     '@/api/notifications': `export const useNotifications=()=>({}); export const useReadNotification=()=>({});`,
+    '@/v2/live/ThreadActions': 'export const Sheet = () => null;',
     '@/v2/live/DocUploadSheet': `export default ()=>null;`,
     '@/v2/live/Icons': `export const Back=()=>null; export const Check=()=>null; export const Chev=()=>null; export const Pill=Chev;`,
-    '@/v2/live/media': `export const ALLERGY_RE=/.^/; export const dayLong=()=>''; export const dayShort=()=>''; export const Face=()=>null; export const MealImg=()=>null; export const thisWeek=()=>({today:'2026-12-01'}); export const useAllergyNames=()=>({}); export const useClassId=()=>''; export const useKids=()=>({}); export const useMealPhotos=()=>({}); export const useWeekMenu=()=>({});`,
+    '@/v2/live/media': `export const AiLine = () => null; export const ALLERGY_RE=/.^/; export const dayLong=()=>''; export const dayShort=()=>''; export const Face=()=>null; export const MealImg=()=>null; export const thisWeek=()=>({today:'2026-12-01'}); export const useAllergyNames=()=>({}); export const useClassId=()=>''; export const useKids=()=>({}); export const useMealPhotos=()=>({}); export const useWeekMenu=()=>({});`,
   });
   assert.equal(notificationPath({kind:'class_photo_failed',photo_date:'2026-11-30',deliver_after:'2026-12-01T09:00:00+09:00'}), '/teacher/photos?date=2026-11-30');
   assert.equal(notificationPath({kind:'care_requested'}), '/teacher/care');

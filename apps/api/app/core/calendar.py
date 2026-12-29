@@ -1,42 +1,16 @@
-"""[제안] DB 의존성 없이 날짜 추출·반 범위를 두 백엔드에 같이 적용해요."""
+"""[제안] 원 일정 장부(org_events)를 읽는 한 가지 규칙이에요. DB 의존성 없이 두 백엔드에 같이 적용해요.
 
-import re
-from dataclasses import replace
-from datetime import date, datetime, timedelta
-from functools import cache, lru_cache
+장부에는 AI가 자료에서 옮긴 확인 전 줄(pending)과 사람이 확인한 줄(confirmed)이 있어요. 같은 행사 한 번은 자료가 여럿이어도
+occasion 번호가 같아요. 다르게 적힌 줄은 자료 맞춰 보기의 엇갈림(checks)으로 와요."""
+
+from datetime import datetime, timedelta
+from functools import cache
 from uuid import uuid5
 
 from agents.dates import dated
-from agents.guardrails.injection import suspicious_chunk
 from app.core import schedule
 from app.core.errors import ApiError
 from app.core.schedule import KST, deliver_after, working_day
-from app.modules.documents.conflicts import extract_facts
-from app.modules.documents.parsing import Chunk, DocumentMeta, ParsedDocument
-
-
-def affects_calendar(*doc_types):
-    return any(kind in ("schedule", "notice") for kind in doc_types)
-
-
-def parsed_document(doc):
-    meta = {k: doc[k] for k in ("title", "doc_type", "visibility", "source", "is_virtual")}
-    meta["effective_from"] = doc["effective_from"] or doc["created_at"].astimezone(KST).date()
-    return ParsedDocument(DocumentMeta(id=str(doc["id"]), kindergarten_id=str(doc["org_id"]),
-                          classroom_keys=tuple(map(str, doc["classroom_ids"])), **meta), "", doc["content_sha256"],
-                          tuple(Chunk(c["chunk_index"], c["location"] or "", c["content"]) for c in doc["chunks"]))
-
-
-@lru_cache(maxsize=256)
-def _dates(parsed):
-    """자료 글이 그대로면 답도 같아서, 달력을 열 때마다 다시 찾지 않고 기억해 둬요."""
-    chunks = tuple(c for c in parsed.chunks if not suspicious_chunk(c.content))
-    found = []
-    for fact in extract_facts(replace(parsed, chunks=chunks)):
-        if fact.kind == "date":
-            first, span, last = fact.value.partition("~")
-            found.append((fact, date.fromisoformat(first), date.fromisoformat(last) if span else None))
-    return tuple(found)
 
 
 def _sees(user, doc, classes):
@@ -52,26 +26,46 @@ def _classes(user):
             [c.classroom_id for c in backend.users.children_of(user.id)] if user.role == "parent" else [])
 
 
-def _name(row):
-    return re.sub(r"\s+", "", row["title"])
+def _line(event, fact):
+    """엇갈림의 원문 줄이 이 일정을 옮긴 줄인지 봐요. 시작일이나 끝날이 그 줄의 날이어야 해요."""
+    at = event["evidence"]
+    return (str(event["document_id"]) == fact["document_id"] and (at.get("chunk"), at.get("line")) == (fact["chunk"], fact["line"])
+            and {str(event["date"]), str(event["end_date"])} & set(fact["days"]))
+
+
+def disputed(events, checks):
+    """아직 고르지 않은 엇갈림에 걸린 일정이에요. {일정 번호: (엇갈림 번호, 그 줄들의 시작일)}로 줘요."""
+    found = {}
+    for check in checks:
+        rows = [e for e in events if any(_line(e, fact) for fact in check["facts"])]
+        days = sorted({e["date"] for e in rows})
+        found |= {e["id"]: (check["id"], days) for e in rows}
+    return found
 
 
 def confirmed_item(event):
-    source = {"document_id": event["document_id"], "document_title": event["document_title"], "location": ""}
-    return {"date": event["date"], "end_date": event["end_date"], "title": event["title"], **source,
-            "sources": [source], "conflict": False, "conflict_dates": [], "confirmed": True,
-            "event_id": event["id"], "closed": event["closed"]}
+    return _item([event], {})
 
 
-def carried(events, parsed):
-    """자료를 새 판으로 바꿀 때 옮길 확인한 일정이에요. 새 판에도 같은 날짜(끝날까지)·같은 이름 줄이 있는 것만 옮겨요.
-    없거나 날짜가 바뀐 것은 사람이 새 판을 보고 다시 확인해요. 쉬는 날은 원 전체 자료에만 남아요."""
-    lines = {(day, until, _name({"title": fact.label})) for fact, day, until in _dates(parsed)}
-    return [e for e in events if (e["date"], e["end_date"], _name(e)) in lines
-            and not (e["closed"] and parsed.meta.classroom_keys)]
+def _item(rows, open_checks):
+    """같은 행사 같은 날을 적은 줄들이 달력의 한 줄이에요. 확인한 줄이 있으면 맨 앞에 와요."""
+    first, sources = rows[0], []
+    for row in rows:
+        source = {"document_id": row["document_id"], "document_title": row["document_title"], "location": row.get("location") or "",
+                  "quote": row["evidence"].get("quote", "")}
+        if source not in sources:
+            sources.append(source)
+    group, days = next((open_checks[r["id"]] for r in rows if r["id"] in open_checks), (None, []))
+    confirmed = first["status"] == "confirmed"
+    return {**{key: first[key] for key in ("date", "end_date", "title", "closed", "kind", "occasion")}, **sources[0],
+            "series": first["evidence"].get("series"),
+            "sources": sources, "conflict": group is not None, "conflict_dates": days, "conflict_group_id": group,
+            "confirmed": confirmed, "event_id": first["id"] if confirmed else None,
+            "candidate_id": None if confirmed else first["id"]}
 
 
 CLOSED_DAYS_SPAN = 366
+CLOSED_MAX_DAYS = 60  # 쉬는 날 한 건의 길이(시작·끝 포함). 연도를 잘못 적은 기간이 상담 후보·다음 등원일을 지우지 않게 해요
 # 원이 쉬는 날(휴원·방학)은 모든 반의 상담 후보·다음 등원일·통학버스를 바꿔서 원장님만 정하고 취소해요(12/28).
 # 담임도 하게 되돌리려면 여기와 화면의 CLOSED_DAY_ROLES(apps/web/src/domain/calendar.ts)에 "teacher"를 더하면 돼요.
 CLOSED_DAY_ROLES = frozenset({"director"})
@@ -85,12 +79,10 @@ def check_closed_day(user, *closed):
 
 def check_replaced(before, old, target, body):
     """옮기기 전에 봐요. 화면이 본 값 그대로면 None(옮겨도 됨), 이미 이대로 옮겨져 있으면 그 일정, 다르게 바뀌었으면 409예요.
-    같은 자료·이름의 일정만 옮겨요. 다른 자료의 일정이면 지금 값도 알려 주지 않아요."""
+    old는 부르는 쪽이 같은 자료나 같은 행사(occasion)의 일정인지 보고 줘요. 아니면 None이라 지금 값도 알려 주지 않아요."""
     def same(event, values):
         return all(event[key] == values[key] for key in ("date", "end_date", "closed"))
 
-    if old is not None and (old["document_id"], old["title"]) != (body["document_id"], body["title"]):
-        old = None
     if old is not None and same(old, before):
         if target is not None and target["id"] != old["id"] and not same(target, body):
             raise event_changed(target)  # 옮길 날에 다른 값의 같은 이름 일정이 이미 있으면 덮어쓰지 않아요
@@ -110,38 +102,46 @@ def closed_days(events, start, end):
     화면은 한두 달씩 물어요. 내부에서 전체 기간(date.min~max)으로 부를 때를 생각해 앞 1년(CLOSED_DAYS_SPAN)만 세요."""
     if (end - start).days >= CLOSED_DAYS_SPAN:
         end = start + timedelta(days=CLOSED_DAYS_SPAN - 1)
-    closed = [(e["date"], e["end_date"]) for e in events if e["closed"]]
+    closed = [(e["date"], e["end_date"]) for e in events if e["closed"] and e["status"] == "confirmed"]
     return [start + timedelta(days=n) for n in range((end - start).days + 1)
             if not schedule.school_day(start + timedelta(days=n), closed)]
 
 
-def items(user, documents, start, end, events=()):
-    """학부모에겐 선생님·원장이 확인한 일정만 줘요. 교직원에겐 그 위에 자료에서 찾은 확인 전 후보(confirmed=false)를 더해요.
-    쉬는 날(closed_days)은 원 전체의 확인된 쉬는 날로 정해요."""
-    classes = _classes(user)
+def items(user, events, start, end, checks=()):
+    """학부모에겐 선생님·원장이 확인한 일정만 줘요. 날짜가 엇갈려 확인 중인 행사는 날짜 대신 이름만 checking에 담아요.
+    교직원에겐 자료에서 옮긴 확인 전 후보(confirmed=false)를 더해요. 쉬는 날(closed_days)은 확인된 쉬는 날로만 정해요."""
+    classes, open_checks = _classes(user), disputed(events, checks)
     mine = [e for e in events if _sees(user, e, classes)]
+    checking = []
     if user.role == "parent":
         from app.modules.documents.public_title import public_title
 
-        mine = [e | {"document_title": public_title(e.get("doc_type", ""), e.get("effective_from"))} for e in mine]
-    confirmed = [confirmed_item(e) for e in mine if e["date"] <= end and (e["end_date"] or e["date"]) >= start]
-    found = []
-    for doc in documents if user.role != "parent" else ():
-        if doc["status"] != "active" or doc["ingest_status"] != "succeeded" or not affects_calendar(doc["doc_type"]) \
-                or not _sees(user, doc, classes):
+        waiting = {open_checks[e["id"]][0]: {"id": open_checks[e["id"]][0], "title": e["title"]} for e in mine
+                   if e["id"] in open_checks and any(start <= day <= end for day in open_checks[e["id"]][1])}
+        checking = list(waiting.values())
+        mine = [e | {"document_title": public_title(e.get("doc_type", ""), e.get("effective_from"))} for e in mine
+                if e["status"] == "confirmed" and e["id"] not in open_checks]
+    # 사람이 날을 정한 행사는 다른 날로 적힌 확인 전 줄을 다시 보이지 않아요.
+    # 새 판에서 바뀌었거나 원문 줄이 이어지지 않은 일정은 엇갈림으로 묻지 못해서 두 날을 다 보여요.
+    decided = {e["occasion"]: (e["date"], e["end_date"]) for e in mine
+               if e["status"] == "confirmed" and "chunk" in e["evidence"]}
+    groups = {}
+    for e in sorted(mine, key=lambda e: e["status"] != "confirmed"):
+        span = e["date"], e["end_date"]
+        if e["status"] == "pending" and e["id"] not in open_checks and decided.get(e["occasion"], span) != span:
             continue
-        for fact, day, until in _dates(parsed_document(doc)):
-            if day <= end and (until or day) >= start:
-                found.append({"date": day, "end_date": until, "title": fact.label, "document_id": doc["id"],
-                              "document_title": fact.document_title, "location": fact.location})
-    found.sort(key=lambda r: (r["date"], r["title"], r["document_title"], r["location"]))
-    # 확인한 일정과 같은 날·같은 이름, 또는 그 날짜와 엇갈리던 같은 이름 후보는 이미 사람이 정했으니 빼요.
-    # 다른 달에 확인한 같은 이름 행사는 이번 엇갈림을 정한 것이 아니라서 후보를 남겨요.
-    done = {(e["date"], _name(e)) for e in mine}
-    candidates = [row | {"confirmed": False, "event_id": None, "closed": False} for row in merged(found)
-                  if not any((day, _name(row)) in done for day in (row["date"], *row["conflict_dates"]))]
-    result = sorted(confirmed + candidates, key=lambda r: (r["date"], not r["confirmed"], r["title"]))
-    return {"items": result, "closed_days": closed_days(events, start, end)}
+        if e["date"] <= end and (e["end_date"] or e["date"]) >= start:
+            groups.setdefault((e["occasion"], span), []).append(e)
+    rows = sorted((_item(group, open_checks) for group in groups.values()),
+                  key=lambda r: (r["date"], not r["confirmed"], r["title"], r["document_title"], r["location"]))
+    return {"items": rows, "closed_days": closed_days(events, start, end), "checking": checking}
+
+
+def meeting_days(user, events, checks=()):
+    """보호자 모임이 피할 원 행사예요. 신청 기간·방학처럼 걸쳐 있는 일은 빼요. 날짜가 엇갈려 확인 중인 행사는 두 날을 다 담아요."""
+    classes, open_checks = _classes(user), disputed(events, checks)
+    return [e for e in events if e["kind"] == "event" and _sees(user, e, classes)
+            and (e["status"] == "confirmed" or e["id"] in open_checks)]
 
 
 def _times(day):
@@ -155,40 +155,29 @@ def _times(day):
     yield "event", "당일 일정", datetime.combine(day, opening, KST)
 
 
-def reminders(documents, teachers, now, *, lookup, connection=None):
-    """활성 자료를 달력과 같이 합쳐 교사 확인만 예약한다. 보호자 안내는 사람이 결정한다."""
-    from agents.compare.design_a.ports import event_check
-
-    rows = []
-    for doc in documents:
-        if not affects_calendar(doc.meta.doc_type) or doc.meta.source != "uploaded":
-            continue
-        for fact, day, until in _dates(doc):
-            if day < now.date() or not fact.label:
-                continue
-            source = dict(id=fact.document_id, source=doc.meta.doc_type, content=fact.text)
-            rows.append(dict(date=day, end_date=until, title=fact.label, document_id=fact.document_id,
-                             document_title=fact.document_title, location=fact.location, rooms=doc.meta.classroom_keys,
-                             invalid=bool(event_check([source], fact.text, day)["conflicts"])))
-    # 같은 일정이 여러 자료에 있으면 요일 충돌이 있는 자료가 한 건이라도 있는지 먼저 본다.
-    rows.sort(key=lambda row: (not row["invalid"], row["rooms"], row["document_id"]))
-
-    @cache
-    def by_room(room):
-        # 같은 교사가 맡더라도 서로 다른 반의 동명 행사는 충돌하지 않는다.
-        return merged(r for r in rows if not r["rooms"] or room in r["rooms"])
+def reminders(events, teachers, now, *, lookup, connection=None, checks=()):
+    """올린 자료의 일정마다 교사 확인만 예약한다. 보호자 안내는 사람이 결정한다. 날짜가 엇갈린 행사는 고른 뒤에 알린다."""
+    open_checks, groups, first = disputed(events, checks), {}, {}
+    for e in events:
+        if series := e["evidence"].get("series"):
+            first[series] = min(first.get(series, e["date"]), e["date"])
+    for e in sorted(events, key=lambda e: (e["status"] != "confirmed", bool(e["classroom_ids"]), str(e["document_id"]))):
+        # 매주 하는 일은 처음 시작하는 날에만 알려요
+        if e["source"] == "uploaded" and e["date"] >= now.date() and e["id"] not in open_checks and (
+                first.get(e["evidence"].get("series"), e["date"]) == e["date"]):
+            groups.setdefault((e["occasion"], e["date"], e["end_date"]), []).append(e)
 
     quiet_hours = cache(lookup)
     result = {}
     for teacher in teachers:
         uid = teacher["id"]
         rooms = {str(c["id"]) for c in teacher["classrooms"]}
-        events = (event for room in rooms or {None} for event in by_room(room))
-        for event in events:
-            if event["conflict"] or event["invalid"]:
+        for rows in groups.values():
+            event = next((e for e in rows if not e["classroom_ids"] or rooms.intersection(map(str, e["classroom_ids"]))), None)
+            if event is None:
                 continue
             day, title = event["date"], event["title"]
-            audience = ",".join(sorted(event["rooms"])) or "all"
+            audience = ",".join(sorted(map(str, event["classroom_ids"]))) or "all"
             event_id = uuid5(uid, f"{day}:{event['end_date']}:{''.join(title.split())}")
             for stage, task, at in _times(day):
                 after = deliver_after(max(at, now), "teacher", user_id=uid, connection=connection, lookup=quiet_hours)
@@ -201,25 +190,7 @@ def reminders(documents, teachers, now, *, lookup, connection=None):
     return result
 
 
-def merged(rows):
-    """같은 날·같은 기간·같은 이름(띄어쓰기 무시)은 한 줄로 합치고, 이름이 같은데 시작일이 다르면 표시해요.
-
-    기존 칸은 정렬 순서상 첫 자료로 채우고 모든 자료는 sources에 담아요. 시작일이 다르면 어느 쪽이 맞는지
-    알 수 없어서 둘 다 남기고 conflict·conflict_dates로 알려요(기준은 clashing). 비교는 조회 구간 안에 나온 일정끼리만 해요."""
-    groups, starts = {}, {}
-    for row in rows:
-        name = _name(row)
-        item = groups.setdefault((row["date"], row["end_date"], name), row | {"sources": []})
-        source = {k: row[k] for k in ("document_id", "document_title", "location")}
-        if source not in item["sources"]:
-            item["sources"].append(source)
-        starts.setdefault(name, {}).setdefault(row["date"], set()).add(row["document_id"])
-    for (day, _, name), item in groups.items():
-        days = clashing(starts[name], day)
-        item["conflict"], item["conflict_dates"] = bool(days), days
-    return list(groups.values())
-
-
+# 옛 행사 점검과 시험판(agents/compare)만 써요. 행사 점검을 걷어 낼 때 같이 지워요.
 CLASH_DAYS = 14  # 같은 행사를 이만큼 안의 다른 날로 적은 자료끼리만 충돌로 봐요
 
 

@@ -33,7 +33,7 @@ function Item({ q, value, onChange }: { q: MenuQuestion; value: Pick; onChange: 
     );
   };
   return (
-    <fieldset className="min-w-0 rounded-md bg-fill" style={{ padding: 14 }}>
+    <fieldset className="min-w-0 rounded-md border border-line" style={{ padding: 14 }}>
       <legend className="sr-only">{q.item} 들어간 음식</legend>
       <b className="block break-keep" style={{ marginBottom: 4 }}>{absent ? `${names[0]}에 ${absent}가 안 적혀 있어요. ‘${q.item}’ 들어가나요?` : `‘${q.item}’ 들어간 음식을 골라 주세요`}</b>
       {names.sort((a, b) => last(a) - last(b)).map(row)}
@@ -70,9 +70,9 @@ export function AllergyQuestions({ doc, questions }: { doc: Doc; questions: Menu
       <b className="text-headline">알레르기 확인 {questions.length}개</b>
       <p className="break-keep text-footnote text-ink2">식단표 번호만으로는 알 수 없는 음식이에요. 고르지 않은 음식은 안 들어간 것으로 저장해요.</p>
       {questions.map((q, i) => <Item key={q.item} q={q} value={picks[i]} onChange={v => setPicks(picks.map((p, k) => k === i ? v : p))} />)}
-      <button type="button" style={{ minHeight: 44 }} className="rounded-md bg-ink p-3 text-card" disabled={save.isPending}
+      <button type="button" style={{ minHeight: 44 }} className="rounded-md bg-accent p-3 font-semibold text-on-accent disabled:opacity-50" disabled={save.isPending}
         onClick={() => save.mutate()}>{save.isPending ? "저장 중" : "한 번에 저장"}</button>
-      <button type="button" style={{ minHeight: 44 }} onClick={() => setOpen(false)}>나중에</button>
+      <button type="button" style={{ minHeight: 44 }} className="rounded-md bg-tint p-2 font-semibold text-accent-ink" onClick={() => setOpen(false)}>나중에</button>
       {save.isError && <p role="alert">{save.error instanceof ApiError && save.error.status === 409 ?
         "식단이 바뀌었어요. 다시 열어 주세요." : "저장하지 못했어요. 다시 눌러 주세요."}</p>}
     </section>

@@ -20,7 +20,9 @@ SOURCES = {7: {"document_id": "doc-7", "title": "[TEST] 1월 안내", "location"
 
 def event(number, title, day, end=None, closed=False, confirmed=True):
     return {"event_id": f"id-{number}" if confirmed else None, "title": title, "date": day, "end_date": end, "closed": closed,
-            "confirmed": confirmed, "document_id": f"doc-{number}", "document_title": "[TEST] 통신문"}
+            "confirmed": confirmed, "document_id": f"doc-{number}", "document_title": "[TEST] 통신문",
+            "candidate_id": None if confirmed else f"id-{number}", "occasion": f"once-{number}", "series": None,
+            "sources": [{"document_id": f"doc-{number}"}]}
 
 
 EVENTS = [event(1, "소방 훈련", date(2026, 12, 4)), event(2, "참관 수업", date(2027, 1, 13)), event(3, "참관 수업", date(2027, 1, 22)),
@@ -140,10 +142,43 @@ def test_two_jobs_that_need_different_rounds_both_become_cards(monkeypatch):
     assert [card["kind"] for card in ask(monkeypatch, [busy, *LIST], [move(["e1"], "2026-12-17")])[1]] == ["busy_add", "event_move"]
 
 
-def test_unconfirmed_event_becomes_an_add_card_that_tells_the_old_date_stays(monkeypatch):
+def test_unconfirmed_event_becomes_an_add_card_that_tells_the_written_date(monkeypatch):
     [card] = ask(monkeypatch, LIST, [move(["e5"], "2027-01-20")])[1]
-    assert card["kind"] == "event_add" and card["before"] is None and "replaces" not in card["steps"][0]["body"]
-    assert card["note"] == "자료에는 2027년 1월 15일 (금)로 적혀 있어요. 그 날짜는 확인 안 한 채로 남아요."
+    assert card["kind"] == "event_add" and card["before"] is None and card["steps"][0]["body"]["replaces"] == {
+        "event_id": "id-5", "date": "2027-01-15", "end_date": None, "closed": False}
+    assert card["note"] == "자료에는 2027년 1월 15일 (금)로 적혀 있어요."
+
+
+def test_adding_an_event_the_ledger_already_read_confirms_that_line(monkeypatch):
+    """AI가 줄인 이름으로 골라도, 옮긴 문장에 장부의 이름이 있으면 새로 넣지 않고 그 줄을 확인해요."""
+    before, written = EVENTS, event(7, "눈썰매 체험", date(2027, 1, 21), confirmed=False)
+    monkeypatch.setitem(globals(), "EVENTS", [*before, written])
+    args = {"ref": "d1", "quote": "1월 21일 눈썰매 체험", "title": "눈썰매", "date": "2027-01-21"}
+    [card] = ask(monkeypatch, FIND, [("add_event", args)])[1]
+    assert (card["steps"][0]["body"]["title"], card["steps"][0]["body"]["replaces"]["event_id"]) == ("눈썰매 체험", "id-7")
+    monkeypatch.setitem(globals(), "EVENTS", [*before, written | {"confirmed": True, "event_id": "id-7"}])
+    assert ask(monkeypatch, FIND, [("add_event", args)])[:2] == ("‘눈썰매 체험’ 일정은 이미 2027년 1월 21일 (목)에 있어요.", [])
+
+
+@pytest.mark.parametrize("confirmed", [False, True])
+def test_reworded_ledger_title_uses_even_a_truncated_source_quote(monkeypatch, confirmed):
+    body = "신청서를 1월 21일까지 내 주세요. " + "[TEST] 추가 안내 " * 40
+    row = event(7, "신청서 제출", date(2027, 1, 21), confirmed=confirmed)
+    from app.core.calendar import confirmed_item
+
+    extracted = dict(id="id-7", document_id="doc-7", document_title="[TEST] 소식", title=row["title"],
+                     date=row["date"], end_date=None, closed=False, kind="period", occasion="once-7",
+                     status="confirmed" if confirmed else "pending", evidence={"quote": body[:300]})
+    row["sources"] = confirmed_item(extracted)["sources"]
+    assert len(body) > 300 and body[:300] in body and row["title"] not in body
+    monkeypatch.setitem(globals(), "EVENTS", [row])
+    args = {"ref": "d1", "quote": body[:300], "title": row["title"], "date": "2027-01-21"}
+    answer, cards, _ = ask(monkeypatch, FIND, [("add_event", args)], found={"notice": [DOC | {"content": body}]})
+    if confirmed:
+        assert cards == [] and "이미" in answer
+    else:
+        assert len(cards) == 1
+        assert cards[0]["steps"][0]["body"]["replaces"]["event_id"] == "id-7"
 
 
 def test_add_event_uses_the_document_the_ai_picked(monkeypatch):
@@ -151,10 +186,37 @@ def test_add_event_uses_the_document_the_ai_picked(monkeypatch):
     assert card["steps"][0]["body"]["document_id"] == "doc-7" and card["note"] == "‘[TEST] 1월 안내’에 있는 일정이에요."
 
 
+@pytest.mark.parametrize("when", ["1월 21일(목)", "1월 22일", "1월 21일(금)", "날짜 미정"])
+def test_new_event_name_and_date_doubts_show_the_source_for_a_person(monkeypatch, when):
+    body = f"[TEST] 신청서를 {when}까지 내 주세요."
+    args = {"ref": "d1", "quote": body, "title": "신청서 제출", "date": "2027-01-21"}
+    _, cards, _ = ask(monkeypatch, FIND, [("add_event", args)], found={"notice": [DOC | {"content": body}]})
+    assert len(cards) == 1 and body in cards[0]["note"]
+    assert cards[0]["steps"][0]["body"]["title"] == args["title"]
+
+
+def test_new_reworded_name_still_requires_an_actual_source_quote(monkeypatch):
+    args = {"ref": "d1", "quote": "[TEST] 원문에 없는 1월 21일 안내", "title": "신청서 제출", "date": "2027-01-21"}
+    assert ask(monkeypatch, FIND, [("add_event", args)])[1] == []
+
+
+@pytest.mark.parametrize("body,quote,accepted,show_source", [
+    ("[TEST] | 목 | 17 | 산타 잔치 |", "산타 잔치", True, True),
+    ("[TEST] 산타 잔치 12/17 10:30", "산타 잔치 12/17 10:30", True, False),
+    ("[TEST] 산타 잔치 12/17 10:30", "원문에 없는 12/17 안내", False, False),
+])
+def test_new_card_checks_raw_quote_and_leaves_date_doubts_to_a_person(monkeypatch, body, quote, accepted, show_source):
+    args = {"ref": "d1", "quote": quote, "title": "산타 잔치", "date": "2026-12-17"}
+    _, cards, _ = ask(monkeypatch, FIND, [("add_event", args)], found={"notice": [DOC | {"content": body}]})
+    assert bool(cards) == accepted
+    if cards:
+        assert ("원문 · " in cards[0]["note"]) == show_source
+        assert not show_source or quote in cards[0]["note"]
+
+
 @pytest.mark.parametrize("first", [
     {"ref": "d1", "quote": "", "title": "눈썰매 체험"},                          # 문장을 안 옮김
     {"ref": "d1", "quote": "1월 21일 눈썰매 체험", "title": "눈썰매 체험"},       # 다른 자료에 있는 문장 (12/28 측정 A5)
-    {"ref": "d1", "quote": "겨울방학은 12월 30일부터예요", "title": "눈썰매 체험"},  # 그 자료 문장이지만 다른 일
     {"ref": "", "quote": "", "title": "눈썰매 체험"},                            # 한 종류만 찾고 없다고 함
 ])
 def test_add_event_needs_the_line_that_names_it(monkeypatch, first):
@@ -176,12 +238,12 @@ def test_director_sets_and_removes_closed_days(monkeypatch):
     [turned] = ask(monkeypatch, LIST, closed(refs=["e1"]), role="director")[1]
     assert [row[1]["text"] for row in (turned["before"], turned["after"])] == ["보통 일정", "쉬는 날"]
     assert turned["kind"] == "event_closed" and turned["steps"][0]["body"]["closed"] is True
-    [added] = ask(monkeypatch, FIND, closed(refs=["d1"], title="눈썰매 체험", quote="눈썰매 체험", date="2027-01-04"), role="director")[1]
+    [added] = ask(monkeypatch, FIND, closed(refs=["d1"], title="눈썰매 체험", quote=DOC["content"], date="2027-01-21"), role="director")[1]
     assert added["steps"][0]["body"]["closed"] is True and "replaces" not in added["steps"][0]["body"]
     [gone] = ask(monkeypatch, LIST, closed(refs=["e4"], cancel="yes"), role="director")[1]
     assert gone["after"][0]["text"] == "원 일정에서 빠져요" and gone["steps"] == [{"method": "DELETE", "body": None,
         "path": "/api/v1/calendar/events/id-4?if_date=2026-12-30&if_end_date=2027-01-02&if_closed=true"}]
-    answer, cards, _ = ask(monkeypatch, FIND, closed(refs=["d1"], title="눈썰매 체험", quote="눈썰매 체험", date="2027-01-04"), role="director", class_docs=["doc-7"])
+    answer, cards, _ = ask(monkeypatch, FIND, closed(refs=["d1"], title="눈썰매 체험", quote=DOC["content"], date="2027-01-21"), role="director", class_docs=["doc-7"])
     assert cards == [] and answer == "쉬는 날은 원 전체 자료로만 정할 수 있어요."
 
 

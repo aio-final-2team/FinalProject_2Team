@@ -1,33 +1,52 @@
 import { useState } from "react";
-import { useMeals, addDays } from "@/api/meals";
+import { addDays, mondayOf, useMeals } from "@/api/meals";
 import { kstDate } from "@/api/staff";
-import { useChild, md } from "./data";
+import { dateLabel } from "@/domain/notes";
+import { range } from "../live/when";
+import { useChild } from "./data";
+import { MealPhotoOf } from "./NoteV2";
+import { BackTop } from "./ParentV2Layout";
+import { DaySlide, DayTabs, MealList, MenuDocs, useWeekDays, WeekTabs } from "../WeekPlan";
 
-export function WeekMeals() {
+const WEEKS = ["지난주", "이번 주", "다음 주"];
+
+/** 식단표. 선생님 식단표(MealsV2)와 같은 순서: 주 → 요일 → 고른 날 한 장(12/21 성주, 학부모도 12/29에 맞춤). 쉬는 날도 칸은 남긴다.
+    번호 이름은 서버(names)가 준 것만 음식 옆에 쓰고, 없으면 확인 중이라고 쓴다 */
+export default function WeekMeals() {
   const { child } = useChild();
   const today = kstDate();
-  const [offset, setOffset] = useState(0);
-  const from = addDays(today, offset * 7 - (new Date(today).getUTCDay() + 6) % 7);
-  const week = useMeals(from, addDays(from, 4), child?.id);
-  if (!child) return null;
+  const monday = mondayOf(today);
+  const [week, setWeek] = useState(1);
+  const [pick, setPick] = useState<string | null>(null);
+  const start = (i: number) => addDays(monday, (i - 1) * 7);
+  const from = start(week);
+  const q = useMeals(from, addDays(from, 4), child?.id);
+  const days = useWeekDays(from);
+  const on = pick ?? (q.data.find((d) => d.date >= today) ?? q.data[0])?.date ?? from;
+  const day = q.data.find((d) => d.date === on);
+  const closed = days.find((d) => d.date === on)?.closed;
   return (
-    <section className="card" aria-label="우리 아이 식단">
-      <h2 className="t">{child.display_name} · {md(from)} 주간 식단</h2>
-      <div className="row" style={{ gap: 8 }}>
-        {["지난주", "이번 주", "다음 주"].map((label, i) =>
-          <button type="button" className="btn ghost" key={label} aria-pressed={offset === i - 1}
-            style={{ flex: 1, fontWeight: offset === i - 1 ? 800 : 400 }} onClick={() => setOffset(i - 1)}>{label}</button>)}
-      </div>
-      {week.isLoading ? <div className="skel" /> : week.isError ?
-        <button type="button" className="btn ghost" onClick={() => void week.refetch()}>식단 다시 불러오기</button> :
-        week.data.length === 0 ? <p className="d">이번 주는 등원일이 없어요</p> :
-        week.data.map(day => (
-          <div key={day.date} style={{ paddingBlock: 10 }}>
-            <b className="t">{md(day.date)} {day.date === today && " · 오늘"}</b>
-            {day.meals.map(m => <p className="d" key={m.meal}>{m.meal} · {m.dishes.map(d => d.name + d.marks).join(", ")}</p>)}
-            {day.missing.length > 0 && <p className="d">{day.missing.join(" · ")} · 원에 확인 중</p>}
-          </div>
-        ))}
-    </section>
+    <>
+      <BackTop to="/parent/all" label="전체" title="식단표" sub={child?.display_name} />
+      <main className="body">
+        <WeekTabs label="기간" value={String(week)} onPick={(k) => { setWeek(Number(k)); setPick(null); }}
+          items={WEEKS.map((label, i) => ({ k: String(i), label, sub: range(start(i), addDays(start(i), 4)) }))} />
+      {!child || q.isLoading ? <div className="skel" /> : q.isError ?
+        <button type="button" className="btn ghost" onClick={() => void q.refetch()}>식단 다시 불러오기</button> :
+        <>
+          <DayTabs days={days} value={on} today={today} onPick={setPick} />
+          <DaySlide day={on}>
+            <section className="card" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 12, padding: 16 }}>
+              {day && <div className="wp-photo"><MealPhotoOf date={on} /></div>}
+              <h3>{on === today ? "오늘 식단" : dateLabel(on)}</h3>
+              {!day && (closed ? <><p className="wp-off" style={{ margin: 0 }}>{closed}</p><p className="small" style={{ margin: 0 }}>원이 쉬는 날이라 식단이 없어요.</p></> : <p className="small" style={{ margin: 0 }}>등록된 식단이 없어요.</p>)}
+              {day && <MealList meals={day.meals} unknown="원에 확인 중" />}
+              {day && day.missing.length > 0 && <p className="small" style={{ margin: 0 }}>{day.missing.join(", ")}은 원에 확인 중이에요</p>}
+            </section>
+          </DaySlide>
+        </>}
+        {child && <MenuDocs classroom={child.classroom_id} to={(id) => `/parent/notice/${id}?from=meals`} />}
+      </main>
+    </>
   );
 }

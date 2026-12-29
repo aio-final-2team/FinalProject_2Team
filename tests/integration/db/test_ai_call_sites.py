@@ -48,6 +48,7 @@ SITES = {  # 이름: (파일, 함수). 모델에 보낼 글을 만드는 함수�
     "음식 이름 읽기": (API + "modules/documents/menu_questions.py", "doubt"),
     "음식 추천": (API + "modules/documents/menu_questions.py", "suggest"),
     "원 자료 옮기기": ("agents/menu_book.py", "read"),
+    "자료 맞춰 보기": ("agents/doc_compare.py", "compare"),
     "사진 활동 글": (API + "core/note_activities.py", "openai_suggest"),
     "사진 흐림": ("agents/photos/jev.py", "_ask"),
     "상담 받아쓰기": ("agents/consultations.py", "transcribe"),
@@ -63,6 +64,10 @@ SITES = {  # 이름: (파일, 함수). 모델에 보낼 글을 만드는 함수�
     "안내문 대상 제안": ("agents/audience.py", "suggest"),
     "묻고 전하기 계획": (API + "core/parent_ask.py", "plan"),
 }
+# 한 자리에서 지시문만 바꿔 더 부르는 곳이에요. 나가는 글은 같은 자리의 ROUTES가 같이 봐요.
+MORE = {("agents/event_book.py", "read"): "원 자료 옮기기", ("agents/event_book.py", "confirm"): "원 자료 옮기기",
+        ("agents/event_book.py", "special"): "원 자료 옮기기",
+        ("agents/event_match.py", "match"): "자료 맞춰 보기", ("agents/event_match.py", "confirm"): "자료 맞춰 보기"}
 # 의심 문장만 같은 자리에 예/아니요로 다시 묻는 글을 만드는 곳이에요. 알림장 초안과 정정 글이 함께 써요.
 AGAIN = {("agents/note_recheck.py", "judge"): "알림장 검사"}
 # 앱에서는 모델을 넣어 주지 않아 부르지 않는 자리예요(비교 시험에서만 모델을 넣어요).
@@ -124,7 +129,7 @@ class Edge:
         self.calls, self.answers = [], {}
 
     def take(self, system, data):
-        frame, places = sys._getframe(1), {**{place: name for name, place in SITES.items()}, **AGAIN}
+        frame, places = sys._getframe(1), {place: name for name, place in SITES.items()} | MORE | AGAIN
         while frame:
             path, name = frame.f_code.co_filename, frame.f_code.co_qualname.replace(".<locals>", "")
             # 자리 함수 안의 안쪽 함수(다른 스레드에서 부르는 lambda 등)는 그 바깥 자리 함수로 봐요.
@@ -483,14 +488,30 @@ def 안내문_대상_제안(app):
 
 
 # 원 자료의 제목과 본문만 나가요. 통신문에 적힌 아이 이름과 전화번호는 가려요.
-@route(원_자료_옮기기=Rule(("아이 이름", "반·나이")))
+@route(원_자료_옮기기=Rule(("아이 이름", "반·나이")), 자료_맞춰_보기=Rule(("아이 이름", "반·나이")))
 def 자료_올리기(app):
-    from app.modules.documents import menu_jobs
+    from app.modules.documents import event_jobs, menu_jobs
     from app.modules.orchestration import entry
 
-    doc, _ = upload(f"12/14 점심은 쌀밥이에요. 하늘이와 노을이, 바다가 고른 반찬이에요. {PHONE}")
-    app.answers["원 자료 옮기기"] = dict(kinds=[], rows=[], legend=[], periods=[], other_dates=[])
+    doc, _ = upload(f"12/14 점심은 쌀밥이에요. 하늘이와 노을이, 바다가 고른 반찬이에요. {PHONE}", comparing=True)
+    app.answers["원 자료 옮기기"] = dict(kinds=[], rows=[], legend=[], periods=[], other_dates=[], events=[], not_dates=[])
     entry.run_dispatch(menu_jobs.pending(ORG, doc["id"]))
+    entry.run_dispatch(event_jobs.pending(ORG, doc["id"]))
+
+
+# 새 자료와 쓰고 있는 자료의 제목·본문·받는 반 이름이 나가요. 아이 이름과 전화번호는 두 자료 모두 가려요.
+@route(원_자료_옮기기=Rule(("아이 이름", "반·나이")), 자료_맞춰_보기=Rule(("아이 이름", "반·나이")))
+def 자료끼리_맞춰_보기(app):
+    from app.modules.documents import event_jobs
+    from app.modules.orchestration import entry
+
+    app.answers["자료 맞춰 보기"] = dict(conflicts=[], same=[], answers=[])
+    for line in (f"12/18 하늘이와 노을이가 재롱잔치에서 노래해요. {PHONE}", f"12/17 바다가 재롱잔치에서 춤을 춰요. {PHONE}"):
+        doc, _ = upload(line, comparing=True)
+        app.answers["원 자료 옮기기"] = dict(event_dates=[dict(ref=0, id=1)], events=[dict(
+            id=1, name="재롱잔치", name_line=1, kind="event", first=f"2026-{line[:5].replace('/', '-')}", when=line[:5], when_line=1)])
+        entry.run_dispatch(event_jobs.pending(ORG, doc["id"]))  # 읽고 나면 맞춰 보기까지 이어져요
+    assert len([call for call in app.edge.calls if call[0] == "자료 맞춰 보기"]) == 4  # 두 자료의 맞춰 보기, 같은 행사 묶기, 이름이 같은 짝 다시 보기
 
 
 # 식단을 올린 사람에게 묻기 전에, 품목과 음식 이름만 보내 추천을 골라요.
@@ -568,7 +589,7 @@ def call_places():
 
 def test_every_call_place_is_in_the_table():
     places, imports = call_places()
-    known = {*SITES.values(), *WRAPPERS, *UNUSED, ("agents/llm.py", "OpenAIModel.json")}
+    known = {*SITES.values(), *MORE, *WRAPPERS, *UNUSED, ("agents/llm.py", "OpenAIModel.json")}
     assert set(places) == known, "새 호출 자리는 SITES와 ROUTES에 적고, 없어진 자리는 지워 주세요"
     # 껍데기는 안에서 여러 번 불러도 되지만, 글을 만드는 함수 하나에는 호출이 하나예요.
     assert {place: n for place, n in places.items() if n > 1 and place not in WRAPPERS} == {}

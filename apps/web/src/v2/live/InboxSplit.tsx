@@ -1,4 +1,4 @@
-import { lazy, Suspense, useSyncExternalStore } from "react";
+import { lazy, Suspense, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { useParams } from "react-router";
 import { V2Frame } from "../V2Screen";
 import { AppFeel } from "./AppFeel";
@@ -12,13 +12,33 @@ const ThreadV2 = lazy(() => import("./ThreadV2"));
 const Q = "(min-width: 1024px)";
 const subscribe = (cb: () => void) => { const m = window.matchMedia(Q); m.addEventListener("change", cb); return () => m.removeEventListener("change", cb); };
 const useWide = () => useSyncExternalStore(subscribe, () => window.matchMedia(Q).matches, () => false);
+let listScroll = 0;
 
 export default function InboxSplit() {
   const { cardId } = useParams();
   const wide = useWide();
+  const split = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!wide) return;
+    const scroller = split.current?.querySelector<HTMLElement>(".list .main");
+    if (!scroller) return;
+    const restore = () => { scroller.scrollTop = listScroll; };
+    const save = () => { listScroll = scroller.scrollTop; };
+    scroller.addEventListener("scroll", save, { passive: true });
+    const frame = requestAnimationFrame(restore);
+    const observer = new MutationObserver(restore);
+    observer.observe(scroller, { childList: true, subtree: true });
+    const timer = window.setTimeout(() => observer.disconnect(), 1200);
+    return () => {
+      scroller.removeEventListener("scroll", save);
+      cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+      observer.disconnect();
+    };
+  }, [wide]);
   if (!wide) return <V2Frame>{cardId ? <ThreadV2 key={cardId} /> : <InboxV2 />}</V2Frame>;
   return (
-    <div className="v2 v2-in split">
+    <div ref={split} className="v2 v2-in split">
       <div className="scr list"><Suspense fallback={null}><InboxV2 /></Suspense></div>
       <div className="scr detail">
         <Suspense fallback={null}>

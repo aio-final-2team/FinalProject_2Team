@@ -1,13 +1,12 @@
-"""[TEST] 통신문 날짜 불일치는 대기 문서를 포함해 담임에게 확인한다."""
+"""[TEST] 통신문 날짜 불일치는 담임에게 확인한다."""
 from dataclasses import replace
-from datetime import timedelta
 
 import pytest
 from sqlalchemy import text
 
-from app.core import config, users
+from app.core import config
 from app.mock import seed
-from app.modules.documents import calendar, ingest, ports
+from app.modules.documents import ingest, ports
 from app.modules.orchestration import entry
 from tests.integration.db.test_a_sources import ROOM, STAFF, TODAY, upload
 from tests.integration.db.test_fx_m6evt_events import rows
@@ -25,11 +24,10 @@ def alerts(db, doc):
 
 
 @pytest.mark.parametrize("new_day", ["2026-12-24", "2027-01-25"])
-def test_pending_notice_requests_teacher_confirmation(seeded_db, monkeypatch, new_day):
+def test_disagreeing_notice_requests_teacher_confirmation(seeded_db, monkeypatch, new_day):
     schedule, _ = upload("- 별빛체험: 2026-12-25", kind="schedule")
-    before = calendar.listing(users.get_user(seed.TEACHER), TODAY, TODAY + timedelta(days=90))
     notice, _ = upload(f"- 별빛체험: {new_day}")
-    assert notice["status"] == "conflict_pending" and ingest.view(notice)["conflicts"]
+    assert notice["status"] == "active"
     # 실행 설정을 바꿔도 A로 시작한 사건의 확인은 계속된다.
     monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="legacy"))
     assert entry.run_source("event_check", notice["id"])
@@ -46,10 +44,10 @@ def test_pending_notice_requests_teacher_confirmation(seeded_db, monkeypatch, ne
     assert alerts(seeded_db, notice) == [alert]
     again, created = upload(f"- 별빛체험: {new_day}")
     assert not created and again["id"] == notice["id"]
-    assert calendar.listing(users.get_user(seed.TEACHER), TODAY, TODAY + timedelta(days=90)) == before
     with seeded_db.connect() as conn:
         assert conn.scalar(text("SELECT status FROM documents WHERE id=:id"), dict(id=schedule["id"])) == "active"
-        assert notice["id"] not in {r["document_id"] for r in ports.calendar(conn, seed.ORG, STAFF, "event_check", "별빛체험")}
+        assert {schedule["id"], notice["id"]} == {
+            r["document_id"] for r in ports.event_lines(conn, seed.ORG, STAFF, "event_check", "별빛체험")}
 
 
 @pytest.mark.parametrize("sections", [False, True])
@@ -62,7 +60,7 @@ def test_second_and_third_mismatch_each_notify_teacher(seeded_db, sections):
 
     upload(body(("2026-12-23", "2026-12-24", "2026-12-25")), kind="schedule")
     notice, _ = upload(body(("2026-12-23", "2026-12-25", "2026-12-28")))
-    assert notice["status"] == ("active" if sections else "conflict_pending")
+    assert notice["status"] == "active"
     assert entry.run_source("event_check", notice["id"])
     checks = {r.event_key: r for r in rows(seeded_db, notice) if r.work_type == "event_check"}
     assert set(checks) == set(names)
@@ -124,24 +122,21 @@ def test_pending_notification_rolls_back_with_review_and_retries(seeded_db, monk
     assert len(alerts(seeded_db, notice)) == 1
 
 
-def test_legacy_pending_response_and_history_remain_unchanged(seeded_db, monkeypatch):
+def test_legacy_response_and_history_have_no_event_check(seeded_db, monkeypatch):
     monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="legacy"))
     old, _ = upload("- 별빛체험: 2026-12-25", kind="schedule")
     notice, created = upload("- 별빛체험: 2026-12-24")
-    assert created and notice["status"] == "conflict_pending"
+    assert created and notice["status"] == "active"
     expected = dict(id=notice["id"], title="[TEST] 안내.txt", display_title="[TEST] 안내", doc_type="notice", visibility="all",
-                    classroom_ids=[ROOM], effective_from=TODAY, effective_to=None, status="conflict_pending",
+                    classroom_ids=[ROOM], effective_from=TODAY, effective_to=None, status="active",
                     ingest_status="succeeded", supersedes_id=None, chunk_count=1, error=None,
-                    conflicts=[dict(label="별빛체험", kind="date", value="2026-12-24", location="본문",
-                                    other_document_id=str(old["id"]), other_document_title="[TEST] 안내.txt",
-                                    other_location="본문", other_value="2026-12-25")])
+                    conflicts=[])
     assert ingest.view(notice) == expected
     with seeded_db.connect() as conn:
         history = conn.execute(text("SELECT action,detail FROM events WHERE detail->>'document_id'=:id"),
                                dict(id=str(notice["id"]))).all()
-        assert history == [("checked", dict(document_id=str(notice["id"]), chunk_count=1,
-                                            conflicts=expected["conflicts"], suspicious_chunk_indexes=[]))]
-        assert not conn.scalar(text("SELECT count(*) FROM agent_dispatch WHERE source_id=:id AND work_type<>'menu_read'"),
+        assert history == [("checked", dict(document_id=str(notice["id"]), chunk_count=1, suspicious_chunk_indexes=[]))]
+        assert not conn.scalar(text("SELECT count(*) FROM agent_dispatch WHERE source_kind='event_check' AND source_id=:id"),
                                dict(id=str(notice["id"])))
     monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="a"))
     assert upload("- 별빛체험: 2026-12-24")[1] is False

@@ -8,6 +8,7 @@ from sqlalchemy import text
 from app.mock import seed
 from app.modules.documents import menu_check
 from tests.integration.api.test_mt_web_reviews import browser as browser, web as web
+from tests.integration.db.test_doc_compare import NEW, OLD, reader as reader, upload
 from tests.integration.db.test_menu_questions import BASE, asked as asked, auth, day, lunch, remember
 
 WHEN = f"{day().month}/{day().day}"
@@ -34,8 +35,8 @@ def screen(web, client, seeded_db, asked, monkeypatch):
 
     page.route("http://localhost/api/**", forward)
 
-    def show(*foods):
-        """원문에는 셋이 적혔는데 foods만 읽힌 자료를 올리고 연다. 뒤의 함수는 서버에 남은 음식별 답이다."""
+    def show(*foods, more=""):
+        """원문에는 셋이 적혔는데 foods만 읽힌 자료를 올리고 연다. more는 식단 뒤에 이어지는 글이다. 뒤의 함수는 서버에 남은 음식별 답이다."""
         row = lunch(0, *((name, [number]) for name, _, number in foods))
         row["evidence"] = {"lines": [dict(when=WHEN, label="점심", quote=QUOTE)]}
         for dish, (_, mark, _) in zip(row["dishes"], foods, strict=True):
@@ -44,7 +45,7 @@ def screen(web, client, seeded_db, asked, monkeypatch):
         with seeded_db.begin() as conn:
             conn.execute(text("DELETE FROM menu_book"))
         doc = client.post(BASE + "/documents", headers=auth(seed.DIRECTOR),
-                          files={"file": ("[TEST] 식단.txt", QUOTE.encode(), "text/plain")},
+                          files={"file": ("[TEST] 식단.txt", (QUOTE + more).encode(), "text/plain")},
                           data={"visibility": "all", "doc_type": "menu", "effective_from": str(day())}).json()["document"]
         open_page("director", f"/director/class/{doc['id']}")
 
@@ -66,7 +67,8 @@ def test_answers_stay_and_only_the_added_food_waits(screen, seeded_db):
     page.get_by_role("button", name="알레르기 확인함").click()
     assert [sheet.get_by_role("checkbox", name=name).is_checked() for name in ("떡볶이", "미역국")] == [True, False]
     assert answers() == {"떡볶이": "yes", "미역국": "no"}
-    menu.locator("summary").first.click()
+    menu.get_by_text("스케줄 에이전트가 읽은 식단").click()
+    menu.locator("summary").nth(1).click()
     menu.get_by_role("button", name="+ 음식 추가").click()
     menu.get_by_label("음식", exact=True).last.fill("잡채")
     menu.get_by_label("표시 원문", exact=True).last.fill("⑤")
@@ -87,7 +89,8 @@ def test_a_renamed_food_does_not_take_the_old_answer(screen, choice):
     sheet.get_by_role("checkbox", name=choice).check()
     sheet.get_by_role("button", name="한 번에 저장").click()
     page.get_by_role("button", name="알레르기 확인함").wait_for()
-    menu.locator("summary").first.click()
+    menu.get_by_text("스케줄 에이전트가 읽은 식단").click()
+    menu.locator("summary").nth(1).click()
     menu.get_by_label("음식", exact=True).fill("잡채")
     menu.get_by_label("표시 원문", exact=True).fill("⑤")
     menu.get_by_role("button", name="식단 확인", exact=True).click()
@@ -100,3 +103,23 @@ def test_a_renamed_food_does_not_take_the_old_answer(screen, choice):
     sheet.get_by_role("button", name="한 번에 저장").click()
     page.get_by_role("button", name="알레르기 확인함").wait_for()
     assert answers() == {"잡채": "no"}
+
+
+def test_the_disagreeing_line_the_allergy_question_and_the_menu_wait_on_one_page(reader, screen, client):
+    upload(client, OLD)
+    page, sheet, menu, answers = screen(("떡볶이", "⑥", 6), more="\n" + NEW)
+    pick = page.get_by_role("region", name="재롱잔치 맞는 쪽 고르기")
+    for card in (pick, sheet, menu):
+        card.wait_for()
+    sheet.get_by_role("checkbox", name="떡볶이").check()
+    pick.get_by_role("button", name="새 자료가 맞아요").click()
+    chosen = page.get_by_text("재롱잔치 · 새 자료가 맞다고 정했어요")
+    chosen.wait_for()
+    assert sheet.get_by_role("checkbox", name="떡볶이").is_checked()  # 맞는 쪽을 골라도 표시해 둔 답이 안 지워져요
+    sheet.get_by_role("button", name="한 번에 저장").click()
+    page.get_by_role("button", name="알레르기 확인함").wait_for()
+    menu.get_by_text("스케줄 에이전트가 읽은 식단").click()
+    menu.get_by_role("button", name="식단 확인", exact=True).click()
+    menu.get_by_text("확인함", exact=True).wait_for()
+    assert chosen.is_visible() and page.get_by_role("button", name="알레르기 확인함").is_visible()
+    assert answers() == {"떡볶이": "yes"}

@@ -10,7 +10,7 @@ from agents.graphs.work_types import WorkType
 from app.core.request_rules import RECLASSIFY_TYPES
 from app.modules.orchestration.interfaces import Scope
 
-from . import menu_questions, public_sources, search, tools
+from . import day_sources, menu_questions, public_sources, search, tools
 from .documents import store_public
 from .menu_questions import circled, learn as learn_allergies, listed, safe, verdict as allergy_verdict  # noqa: F401
 
@@ -49,28 +49,64 @@ def documents(conn: Connection, org_id: UUID, scope: Scope, work_type: WorkType,
     return search.rank(rows, query, scope.today, 8)
 
 
-def calendar(conn: Connection, org_id: UUID, scope: Scope, work_type: WorkType, query: str) -> list[dict]:
+def event_lines(conn: Connection, org_id: UUID, scope: Scope, work_type: WorkType, query: str) -> list[dict]:
     """행사 대조는 검색 상한 없이 일정표·통신문 원문을 사용한다. 민원도 현재 반에 공개된 원문만 읽는다."""
     allowed = tools.allowed_doc_types(work_type)
     types = [kind for kind in ("notice", "schedule") if kind in allowed]
     words = tools.checked_query(query).split()
-    return [dict(id=row["chunk_id"], document_id=row["document_id"], source=row["source"], content=row["content"])
+    return [dict(id=row["chunk_id"], document_id=row["document_id"], source=row["source"], content=row["content"],
+                 **({"open_lines": row["open_lines"]} if row.get("open_lines") else {}))
             for row in _chunks(conn, org_id, scope, types, for_reply=work_type in RECLASSIFY_TYPES)
             if all(w in row["content"] for w in words)]
 
 
-def calendar_items(user, start: date, end: date) -> list[dict]:
-    """모임 후보에서 제외할 일정은 사용자 달력과 같은 범위로 읽는다."""
-    from app.modules.documents.calendar import listing
+def _reader(conn, org_id, scope, work_type):
+    """날짜로 찾은 일정과 식단의 원문도 자료 검색과 같은 공개 범위에서만 연다."""
+    return lambda ids: {row["chunk_id"]: row for row in _chunks(
+        conn, org_id, scope, tools.allowed_doc_types(work_type), ids=ids, for_reply=work_type in RECLASSIFY_TYPES)}
 
-    return listing(user, start, end)["items"]
+
+def calendar(conn: Connection, org_id: UUID, scope: Scope, work_type: WorkType, first: date, last: date) -> list[dict]:
+    """기간에 걸친 원 일정과 그 줄이 적힌 자료 조각."""
+    return day_sources.events(conn, org_id, first, last, scope.today, _reader(conn, org_id, scope, work_type))
 
 
-def closed_spans(conn: Connection, org_id: UUID) -> list[tuple]:
+def meals(conn: Connection, org_id: UUID, scope: Scope, work_type: WorkType, first: date, last: date) -> list[dict]:
+    """기간의 식단과 그 끼니가 적힌 자료 조각."""
+    return day_sources.meals(conn, org_id, scope.classroom_id, first, last, _reader(conn, org_id, scope, work_type),
+                             staff=scope.guardian_id is None)
+
+
+def nearby(conn: Connection, org_id: UUID, scope: Scope, work_type: WorkType, today: date) -> list[dict]:
+    """찾을 기간을 정하지 못했을 때 붙이는 가까운 일정과 식단."""
+    return day_sources.nearby(conn, org_id, scope.classroom_id, today, _reader(conn, org_id, scope, work_type),
+                              staff=scope.guardian_id is None)
+
+
+def closed_events(conn: Connection, org_id: UUID, scope: Scope, work_type: WorkType, first: date, last: date) -> list[dict]:
+    """기간 안에서 원이 확인한 쉬는 날과 그 원문만 준다."""
+    return day_sources.events(conn, org_id, first, last, scope.today, _reader(conn, org_id, scope, work_type), closed=True)
+
+
+def meeting_events(user, start: date, end: date) -> list[dict]:
+    """모임 후보가 피할 원 행사. 사용자 달력과 같은 범위에서 그날 모이는 일만 읽는다."""
+    from app.modules.documents.calendar import meeting_events as events
+
+    return events(user, start, end)
+
+
+def closed_spans(conn: Connection, org_id: UUID, *, unconfirmed: bool = False) -> list[tuple]:
     """상담 후보·다음 등원일이 원 일정과 같은 쉬는 날을 보게 해요."""
     from app.modules.documents.calendar import closed_spans as spans
 
-    return spans(conn, org_id)
+    return spans(conn, org_id, unconfirmed=unconfirmed)
+
+
+def unread_lines(conn: Connection, org_id: UUID) -> set[str]:
+    """날짜를 사람이 확인하기로 한 일정의 원문 줄. 옛 행사 점검이 같은 줄을 또 묻지 않게 한다."""
+    from app.modules.documents.calendar import events
+
+    return {event["evidence"].get("quote", "").strip() for event in events(conn, org_id, ("unread",))}
 
 
 def day_meals(conn: Connection, org_id: UUID, classroom_id: UUID, day: date) -> tuple[list[dict], list[str]]:
@@ -190,3 +226,10 @@ def rank_chunks(rows, query, day, limit):
 def query_terms(query):
     """행사 대조에서도 문서 검색과 같은 낱말 분리를 사용한다."""
     return search.terms(query)
+
+
+def has_written_date(text: str, day: date, reference: date) -> bool:
+    """일정 제안이 원문의 날짜·요일 의심을 확인하는 창구. 원문 공백은 그대로 전달한다."""
+    from .event_extract import has_written_date as written
+
+    return written(text, day, reference)

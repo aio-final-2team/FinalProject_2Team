@@ -6,7 +6,7 @@ import os
 from concurrent.futures import Future, ThreadPoolExecutor, wait
 from contextlib import contextmanager, nullcontext
 from dataclasses import replace
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 from time import monotonic
 from types import SimpleNamespace
 from uuid import UUID
@@ -40,7 +40,10 @@ from app.modules.requests.ports import latest_parent_version
 
 log = logging.getLogger(__name__)
 INTERVAL = timedelta(minutes=5)
-SOURCES = ("request", "consult_prep", "consult_summary", "event_check", "menu_read")
+DOCUMENT_JOBS = ("menu_read", "event_read", "doc_compare")  # 자료 한 판에 한 번 하는 일
+SOURCES = ("request", "consult_prep", "consult_summary", "event_check", *DOCUMENT_JOBS)
+READING = """EXISTS (SELECT FROM agent_dispatch r WHERE r.org_id=:org AND r.source_kind='event_read'
+    AND r.source_id=:doc AND r.status='open')"""
 # LangSmith에서 한 건의 모델 호출을 묶어 보여 줄 이름이다. 상담 준비와 행사 점검은 모델을 부르지 않아 뺀다.
 TRACE_NAMES = dict(request="요청 처리", consult_summary="상담 요약")
 FEE_REPLY_REASON = "원비·환불 글이라 원장님이 직접 답해 주세요."
@@ -1134,7 +1137,10 @@ def _run_dispatch_once(dispatch_id, *, handoff=False, expected_attempt=None, inp
             return
         if row["source_kind"] not in SOURCES:
             return
-        if row["source_kind"] == "menu_read":
+        if row["source_kind"] in DOCUMENT_JOBS:
+            # 맞춰 보기는 이 자료의 일정을 다 읽은 뒤에 한다. 읽기가 끝나면 바로 이어서 부른다.
+            if row["source_kind"] == "doc_compare" and conn.scalar(text(f"SELECT {READING}"), dict(org=row["org_id"], doc=row["source_id"])):
+                return
             if not _lock_attempt(conn, row):
                 return
             claim = store.claim(conn, row["org_id"], row["id"], datetime.now(KST) + INTERVAL)
@@ -1156,10 +1162,11 @@ def _run_dispatch_once(dispatch_id, *, handoff=False, expected_attempt=None, inp
                 return
             if event.source_kind == "event_check" and not handoff:
                 return _run_events(conn, event, claim, row)
-    if row["source_kind"] == "menu_read":
-        from app.modules.documents import menu_jobs
+    if row["source_kind"] in DOCUMENT_JOBS:
+        from app.modules.documents import compare_jobs, event_jobs, menu_jobs
         if claim:
-            menu_jobs.run(row, claim, handoff=handoff)
+            dict(menu_read=menu_jobs, event_read=event_jobs, doc_compare=compare_jobs)[row["source_kind"]].run(
+                row, claim, handoff=handoff)
         return
     token = active_trace_id.set(event.trace_id)
     run = None
@@ -1188,14 +1195,15 @@ def _run_dispatch_once(dispatch_id, *, handoff=False, expected_attempt=None, inp
 def event_recheck(conn, director, item):
     """원장의 결정을 그 시점의 같은 반·행사 최신 A 문서판과 시도에만 연결한다."""
     from app.modules.consultations import event_checks
-    from app.modules.documents.calendar import listing
 
     org, room = director.org_id, item["classroom_id"]
     pending = event_checks.pending_check(conn, org, room, item["id"])
     if not pending:
         return {}
-    ids = [str(s["document_id"]) for event in listing(director, date.min, date.max)["items"]
-           if event["title"] == event_checks._event_name(pending.event_key) for s in event["sources"]]
+    ids = list(map(str, conn.scalars(text("""
+        SELECT DISTINCT d.id FROM documents d JOIN document_chunks c ON (c.document_id,c.org_id)=(d.id,d.org_id)
+        WHERE d.org_id=:org AND d.status='active' AND strpos(c.content,:name)>0
+    """), dict(org=org, name=event_checks._event_name(pending.event_key)))))
     target = conn.execute(text("""
         SELECT * FROM agent_dispatch WHERE org_id=:org AND classroom_id=:room AND source_kind='event_check'
           AND source_id=ANY(:ids) AND input_version>:version AND (seq IS NULL OR work_type='event_check')
@@ -1350,6 +1358,7 @@ def _retry_followup(row):
 def sweep(now, mode):
     """각 배정의 재전달 시각을 같은 잠금 아래 남긴다. 전송 실패도 다음 회차에 인계한다."""
     from app.core.jobs import isolated_step, publish
+    from app.modules.documents.answer import graph_enabled
     from app.modules.notifications.notifications import missing_followups
 
     pending = []
@@ -1366,7 +1375,8 @@ def sweep(now, mode):
     for row in followups:
         isolated_step("parent_message", lambda: _retry_followup(row))
     with transaction() as conn:
-        args = dict(kinds=list(SOURCES), rechecks=list(_RECHECK_SOURCES), now=now, before=now - INTERVAL)
+        args = dict(kinds=list(SOURCES), rechecks=list(_RECHECK_SOURCES), now=now, before=now - INTERVAL,
+                    comparing=graph_enabled())
         for org in conn.scalars(text("""
             SELECT DISTINCT org_id FROM agent_dispatch WHERE source_kind=ANY(:kinds)
               AND status='open' AND lease_until<=:now ORDER BY org_id
@@ -1376,6 +1386,13 @@ def sweep(now, mode):
             SELECT * FROM agent_dispatch WHERE status='open'
               AND (source_kind=ANY(:kinds) OR (source_kind=ANY(:rechecks) AND seq IS NOT NULL AND attempt>1))
               AND lease_until IS NULL AND (created_at<=:before OR source_kind<>'request' OR attempt>1)
+              -- 자료 맞춰 보기가 찾을 엇갈림을 행사 점검이 먼저 묻지 않게, 원에 도는 것이 있으면 다음 차례에 본다
+              AND NOT (:comparing AND source_kind='event_check' AND EXISTS (
+                  SELECT FROM agent_dispatch c WHERE c.org_id=agent_dispatch.org_id
+                    AND c.source_kind='doc_compare' AND c.status='open'))
+              AND NOT (source_kind='doc_compare' AND EXISTS (
+                  SELECT FROM agent_dispatch r WHERE r.org_id=agent_dispatch.org_id AND r.source_kind='event_read'
+                    AND r.source_id=agent_dispatch.source_id AND r.status='open'))
             ORDER BY id FOR UPDATE SKIP LOCKED
         """), args).mappings():
             key, org = row["id"], row["org_id"]

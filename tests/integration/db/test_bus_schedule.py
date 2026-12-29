@@ -163,3 +163,13 @@ def test_schedule_and_runs_stay_inside_their_org(seeded_db, clock):
     at(clock, 8, 20)
     assert bus.start_due() == 1
     assert {r["org_id"] for r in runs(seeded_db)} == {seed.ORG}
+
+
+def test_lunar_new_year_table_prevents_automatic_bus_without_env(seeded_db, clock, monkeypatch):
+    from app.core.config import load_settings
+    monkeypatch.delenv("HOLIDAYS", raising=False)
+    monkeypatch.setattr(bus, "settings", load_settings())
+    clock[0] = datetime(2026, 2, 16, 8, 20, tzinfo=KST)
+    assert bus.start_due() == 0 and runs(seeded_db) == []
+    clock[0] = datetime(2026, 2, 19, 8, 20, tzinfo=KST)
+    assert bus.start_due() == 1

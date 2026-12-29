@@ -136,13 +136,13 @@ def test_a_documents_recheck_current_class_assignment(seeded_db):
     upload(f"{EVENT} 반 전용 안내", visibility="staff")
     with seeded_db.begin() as conn:
         args = conn, ORG, STAFF, "event_check"
-        assert len(ports.calendar(*args, EVENT)) == 1
+        assert len(ports.event_lines(*args, EVENT)) == 1
         conn.execute(text("""
             UPDATE classroom_staff SET valid_to=:yesterday
             WHERE org_id=:org AND classroom_id=:room AND user_id=:actor
         """), dict(org=ORG, room=STAFF.classroom_id, actor=STAFF.actor_id, yesterday=TODAY - timedelta(days=1)))
         with pytest.raises(ApiError) as denied:
-            ports.calendar(*args, EVENT)
+            ports.event_lines(*args, EVENT)
         assert denied.value.status == 404
         with pytest.raises(ApiError):
             ports.documents(*args, "notice", EVENT)

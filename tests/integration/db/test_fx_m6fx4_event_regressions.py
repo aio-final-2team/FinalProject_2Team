@@ -16,7 +16,7 @@ def test_range_end_conflict_loses_hold(seeded_db):
     first, _ = upload("- 겨울캠프: 2026-12-23~2026-12-24", kind="schedule")
     assert entry.run_source("event_check", first["id"])
     second, _ = upload("- 겨울캠프: 2026-12-23~2026-12-25")
-    assert second["status"] == "conflict_pending"
+    assert second["status"] == "active"
     assert entry.run_source("event_check", second["id"])
     check, = [r for r in rows(seeded_db, second) if r.work_type == "event_check"]
     assert (check.status, check.code) == ("held", "H1"), "[TEST] 기간 끝 충돌의 H1이 사라졌어요"
@@ -59,16 +59,15 @@ def test_legacy_range_response_and_replay(seeded_db, monkeypatch):
     first, _ = upload("- 겨울캠프: 2026-12-23~2026-12-24", kind="schedule")
     second, created = upload("- 겨울캠프: 2026-12-23~2026-12-25")
     expected = dict(id=second["id"], title="[TEST] 안내.txt", display_title="[TEST] 안내", doc_type="notice", visibility="all",
-                    classroom_ids=[ROOM], effective_from=TODAY, effective_to=None, status="conflict_pending",
+                    classroom_ids=[ROOM], effective_from=TODAY, effective_to=None, status="active",
                     ingest_status="succeeded", supersedes_id=None, chunk_count=1, error=None,
-                    conflicts=[dict(label="겨울캠프", kind="date", value="2026-12-23~2026-12-25", location="본문",
-                                    other_document_id=str(first["id"]), other_document_title="[TEST] 안내.txt",
-                                    other_location="본문", other_value="2026-12-23~2026-12-24")])
+                    conflicts=[])
     assert created and ingest.view(second) == expected
     monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="a"))
     again, created = upload("- 겨울캠프: 2026-12-23~2026-12-25")
     assert not created and ingest.view(again) == expected
     assert not entry.run_source("event_check", second["id"])
     with seeded_db.connect() as conn:
-        for table in ("agent_dispatch WHERE work_type<>'menu_read'", "event_checks", "agent_reviews", "agent_holds"):
+        assert conn.scalar(text("SELECT count(*) FROM agent_dispatch WHERE source_kind='event_check'")) == 0
+        for table in ("event_checks", "agent_reviews", "agent_holds"):
             assert conn.scalar(text(f"SELECT count(*) FROM {table}")) == 0

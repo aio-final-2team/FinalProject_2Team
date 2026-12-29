@@ -278,7 +278,8 @@ def find_consult_slots(connection, teacher_id, date, *, org_id, request_id=None,
     from app.modules.documents.ports import closed_spans
 
     now = now or datetime.now(KST)
-    if date.isoformat() in (preference or {}).get("except_dates", ()) or not school_day(date, closed_spans(connection, org_id)):
+    if date.isoformat() in (preference or {}).get("except_dates", ()) or not school_day(
+            date, closed_spans(connection, org_id, unconfirmed=True)):  # 원장이 확인하기 전의 쉬는 날도 상담을 잡지 않아요
         return []
     if request_id is not None:  # legacy는 반려된 카드까지 제외해요.
         exclude_cards = connection.scalars(text("SELECT id FROM cards WHERE org_id=:org AND request_id=:request"),

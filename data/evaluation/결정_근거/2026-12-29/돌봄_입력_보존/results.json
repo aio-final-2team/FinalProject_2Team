@@ -1,0 +1,34 @@
+{
+  "base": "28463d0a2",
+  "before": {
+    "selected": 2,
+    "failed": 2,
+    "failure": "pickup_name empty after new message"
+  },
+  "after": {
+    "ui_passed": 8,
+    "unit_passed_in_combined_run": 6,
+    "failed": 0
+  },
+  "typescript": "passed",
+  "vite_build": "passed",
+  "real_ai_calls": 0,
+  "screenshots": [
+    {
+      "file": "pickup-1280-after.png",
+      "sha256": "d13300e33d5f801f44a071f473a3cef0997f87fbf0ed215a83981aeaa953f6d0"
+    },
+    {
+      "file": "pickup-1280-before.png",
+      "sha256": "817f9ee54947ab7934dc80721905bdb2f2680435c2a59e1121bebda4eff4fd17"
+    },
+    {
+      "file": "pickup-390-after.png",
+      "sha256": "64247979bbd64544c6592df2c4d2d6e89ab40d4f179b6e879e3d4cbdfce97709"
+    },
+    {
+      "file": "pickup-390-before.png",
+      "sha256": "8ed7555418c0658cc55e65c7898ea5cd08baad5a33b700fe49a65669df474d05"
+    }
+  ]
+}
