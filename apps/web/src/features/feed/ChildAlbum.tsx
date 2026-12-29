@@ -1,3 +1,4 @@
+import { dayKST, fmtDate } from "@/domain/datetime";
 import { AGENT } from "@/domain/agentNames";
 import { ChildAvatar, type ProfilePhoto } from "@/components/ChildAvatar";
 import { useMemo, useState } from "react";
@@ -21,7 +22,7 @@ type Me = { children: { id: string; display_name: string; classroom_id: string; 
 type Group = { post: Post; photos: Photo[] };
 
 const DAY = 24 * 60 * 60 * 1000;
-const dayLabel = (iso: string) => (new Date(iso).toDateString() === new Date().toDateString() ? "오늘" : new Date(iso).toLocaleDateString("ko-KR", { month: "long", day: "numeric" }));
+const dayLabel = (iso: string) => (dayKST(iso) === dayKST() ? "오늘" : fmtDate(iso));
 const title = (body: string) => body.split("\n")[0].slice(0, 22);
 
 /**

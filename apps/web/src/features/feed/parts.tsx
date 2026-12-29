@@ -1,3 +1,4 @@
+import { fmtDate } from "@/domain/datetime";
 import { useEffect, useState } from "react";
 import { AuthPhoto } from "@/components/AuthPhoto";
 import { Icon } from "@/components/Icon";
@@ -61,7 +62,7 @@ function ago(iso: string) {
   if (m < 1) return "방금 전";
   if (m < 60) return `${m}분 전`;
   if (m < 60 * 24) return `${Math.round(m / 60)}시간 전`;
-  return new Date(iso).toLocaleDateString("ko-KR", { month: "long", day: "numeric" });
+  return fmtDate(iso);
 }
 
 /** 사진 슬라이드: 옆으로 밀어 넘기고 오른쪽 위에 몇 번째인지 보여 준다. 누르면 크게 본다 */

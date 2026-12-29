@@ -7,7 +7,8 @@ from urllib.parse import urlencode
 
 from agents.guardrails.sensitive import mask_sensitive
 from app.core.action_cards import ORDER, Offers, card, clock, day, day_text, field, span_text, word
-from app.core.calendar import CLOSED_DAY_ROLES
+from app.core.calendar import CLOSED_DAY_ROLES, check_event_change
+from app.core.errors import ApiError
 from app.core.schedule import KST
 
 BUSY = {"class": "수업", "meeting": "회의", "duty": "당번", "off": "쉬는 날", "other": "기타"}  # 화면 BUSY_LABEL과 같아요
@@ -129,6 +130,11 @@ class ScheduleOffers(Offers):
 
     def _change(self, event, start, end, closed):
         """지금 일정에서 날짜·쉬는 날만 바꾼 카드예요. 끝날을 말하지 않으면 원래 길이를 지켜요."""
+        if event["event_id"] or event["candidate_id"]:
+            try:
+                check_event_change(self, [event["document_id"]] if event["document_id"] in self.class_docs else [])
+            except ApiError as error:
+                return self.ask(error.message)
         old, old_end, today = event["date"], event["end_date"], self.today
         start = start or old
         end = self._end(start, end or (old_end and start + (old_end - old)))
