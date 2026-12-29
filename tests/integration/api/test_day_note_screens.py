@@ -74,7 +74,6 @@ def test_child_without_draft_gets_a_box_to_write(day, client, teacher, width):
                          "sentence": None, "request_id": None}]
     open_page("teacher", "/teacher/notes/check")
     page.get_by_text("이 아이 초안을 만들지 못했어요.").first.click()
-    page.get_by_role("button", name="아이 이야기 쓰기").click()
     page.get_by_role("textbox", name="아이 메모 쓰기").fill("[TEST] 오늘 블록을 높이 쌓았어요.")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     page.get_by_role("button", name="고친 대로 저장").click()
@@ -109,7 +108,6 @@ def test_record_that_fails_to_save_is_told_and_can_be_retried(day, client, teach
     page.route("http://localhost/api/v1/classrooms/*/records", flaky)
     open_page("teacher", "/teacher/notes/check")
     page.get_by_text("이 아이 초안을 만들지 못했어요.").first.click()
-    page.get_by_role("button", name="아이 이야기 쓰기").click()
     page.get_by_role("textbox", name="아이 메모 쓰기").fill("[TEST] 오늘 블록을 높이 쌓았어요.")
     page.get_by_role("button", name="고친 대로 저장").click()
     page.get_by_text("오늘 기록에는 못 남겼어요").wait_for()

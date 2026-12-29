@@ -37,6 +37,11 @@ class Answer(BaseModel):
     yes: StrictBool
 
 
+class Weekly(BaseModel):
+    id: StrictInt
+    special: StrictBool | None
+
+
 def _items(kind, items, where):
     """(꼴이 맞는 항목들, 어긋난 칸들). 한 항목의 꼴이 틀려도 나머지는 살린다."""
     if not isinstance(items, list):
@@ -76,3 +81,12 @@ def confirm(questions, *, lines, model=None):
     answer = ask("원 자료 옮기기", (PROMPTS / "event_pair.md").read_text(), {"lines": lines, "questions": questions}, MASKED, model=model)
     cells = _items(Answer, answer.get("answers"), "answers")[0]
     return {c.id for c in cells if c.yes} - {c.id for c in cells if not c.yes}
+
+
+def special(weekly, *, listed, lines, model=None):
+    """{번호: 그 기간에 따로 마련한 일인지}. 늘 하는 생활이면 False이고, 모르거나 답이 엇갈린 일은 없다."""
+    answer = ask("원 자료 옮기기", (PROMPTS / "event_weekly.md").read_text(), {"lines": lines, "listed": listed, "weekly": weekly}, MASKED, model=model)
+    found = {}
+    for cell in _items(Weekly, answer.get("answers"), "answers")[0]:
+        found.setdefault(cell.id, set()).add(cell.special)
+    return {n: values.pop() for n, values in found.items() if len(values) == 1 and None not in values}

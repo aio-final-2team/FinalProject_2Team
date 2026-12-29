@@ -284,6 +284,8 @@ class CardDetail(BaseModel):
     previous_request: PreviousRequest | None = Field(
         default=None, description="보호자가 끝난 요청을 이어서 새로 보냈을 때 그 앞 요청(같은 반일 때만). 없으면 null")
     rule: RuleView | None
+    escalation_note: InstructionView | None = Field(
+        default=None, description="같은 업무에서 교직원이 원장에게 마지막으로 물은 말·작성자·시각. 보호자·AI에는 제공하지 않아요.")
     director_instruction: InstructionView | None = Field(
         description="같은 요청의 최신 원장 지시. 원장 보고 카드와 담임 카드 상세에 함께 제공해요.",
     )
@@ -498,6 +500,7 @@ class MemoryView(BaseModel):
     structured: dict
     created_at: datetime
     title: str
+    title_generated: bool = False
     child_id: UUID | None = None
     child_name: str | None = None
     confirm_status: Literal["pending", "confirmed", "discarded"] = "confirmed"

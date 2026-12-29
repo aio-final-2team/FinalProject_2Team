@@ -182,7 +182,7 @@ def test_real_toolbox_graph_calls_suggestion_without_openai_then_pauses_and_star
 
     def fake_suggest(body, photos, names, skipped_photos=()):
         assert skipped_photos == []
-        activity = SuggestedActivity(title="[TEST] 활동", text="[TEST] 가상 활동이에요.",
+        activity = SuggestedActivity(candidate_id=uuid4(), title="[TEST] 활동", text="[TEST] 가상 활동이에요.",
                                      photo_ids=[photo_id], cover_photo_id=photo_id,
                                      sources=["photo"], confirmed=False)
         return ActivitySuggestions(activities=[activity], unused_photo_ids=[]), "fixture"

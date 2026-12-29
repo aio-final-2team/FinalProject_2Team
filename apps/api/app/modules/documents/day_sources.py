@@ -21,6 +21,11 @@ def _month_day(day):
     return f"{day.year}년 {day.month}월 {day.day}일"
 
 
+def _open_on(first, last):
+    """확인한 쉬는 날을 빼고 달력만 봤을 때 그 사이에 원이 여는 날이 있는지."""
+    return any(school_day(first + timedelta(days=n), ()) for n in range(((last or first) - first).days + 1))
+
+
 def _event_fact(rows, checking):
     """행사 하나의 사실 한 줄. 매주 하는 일은 회마다 적지 않고 기간과 요일로 적는다."""
     first, at = rows[0], rows[0]["evidence"]
@@ -30,7 +35,10 @@ def _event_fact(rows, checking):
     if "series" in at:
         return f"{first['title']}: {at['first']}부터 {at['last']}까지 매주 {'·'.join(at['weekdays'])}요일. {known}"
     spans = dict.fromkeys(day_label(row["date"]) + (f"부터 {day_label(row['end_date'])}까지" if row["end_date"] else "") for row in rows)
-    return f"{first['title']}: {', '.join(spans)}{' 원이 쉬는 날' if first['closed'] else ''}. {known}"
+    # 쉬는 날을 잘못 안내하면 아이가 원에 못 온다. 원이 확인했거나 달력이 쉬는 날일 때만 쉰다고 적는다
+    shut = first["closed"] and (first["status"] == "confirmed" or not _open_on(first["date"], first["end_date"]))
+    doubt = ". 쉬는 날이라고 단정하지 않는다" if first["closed"] and not shut else ""
+    return f"{first['title']}: {', '.join(spans)}{' 원이 쉬는 날' if shut else ''}. {known}{doubt}"
 
 
 def pick_events(rows, checks, today):

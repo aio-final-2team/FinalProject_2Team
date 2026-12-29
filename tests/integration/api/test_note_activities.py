@@ -198,6 +198,13 @@ def suggestion_events(mode):
         return list(connection.scalars(text("SELECT detail FROM events WHERE action='note_activities_suggested'")))
 
 
+def suggestion_content(response):
+    result = response.json()
+    ids = [str(UUID(row.pop("candidate_id"))) for row in result["activities"]]
+    assert len(set(ids)) == len(ids)
+    return result
+
+
 def model_answer(ids, **changes):
     return {"activities": [{"title": f"[TEST] 활동 {i}", "text": "[TEST] 활동 장면이에요.",
                             "photo_ids": ids, "cover_photo_id": ids[0] if ids else None,
@@ -230,7 +237,11 @@ def test_note_activity_suggest_mock_is_deterministic_and_audits_only_counts(clie
     ids = [confirmed_photo(suggest_env, status="published" if i % 2 else "ready") for i in range(count)]
     first = suggest(client, teacher, ids, teacher_text="[TEST] 블록으로 탑을 쌓았어요.")
     assert first.status_code == 200, first.text
-    assert first.json() == suggest(client, teacher, ids, teacher_text="[TEST] 블록으로 탑을 쌓았어요.").json()
+    second = suggest(client, teacher, ids, teacher_text="[TEST] 블록으로 탑을 쌓았어요.").json()
+    first_rows, second_rows = first.json()["activities"], second["activities"]
+    assert {row["candidate_id"] for row in first_rows}.isdisjoint(row["candidate_id"] for row in second_rows)
+    assert [{k: v for k, v in row.items() if k != "candidate_id"} for row in first_rows] == [
+        {k: v for k, v in row.items() if k != "candidate_id"} for row in second_rows]
     rows = first.json()["activities"]
     # 적은 활동이 하나면 사진이 몇 장이든 후보도 하나예요. 사진을 돌려 써서 개수를 채우지 않아요.
     assert [(row["text"], row["photo_ids"]) for row in rows] == [("[TEST] 블록으로 탑을 쌓았어요.", ids)]
@@ -327,7 +338,7 @@ def test_note_activity_suggest_current_consent_keeps_provider_result(client, tea
     response = suggest(client, teacher, ids)
     assert response.status_code == 200, response.text
     assert len(calls) == 1 and calls[0]["photo_ids"] == ids
-    assert response.json() == {"activities": [{**row, "check_note": rules.CHECK_NOTE} for row in model_answer(ids)["activities"]],
+    assert suggestion_content(response) == {"activities": [{**row, "check_note": rules.CHECK_NOTE} for row in model_answer(ids)["activities"]],
                                "unused_photo_ids": [], "skipped_photos": [], "skipped_photo_count": 0}
     assert len(suggestion_events(mode)) == 1
 
@@ -490,7 +501,9 @@ def test_note_activity_suggest_accepts_short_answers_and_keeps_first_six(
     response = suggest(client, teacher, ids)
     assert response.status_code == 200, response.text
     result = response.json()
-    assert result["activities"] == [{**row, "check_note": rules.CHECK_NOTE} for row in answer["activities"][:6]]
+    assert len({row["candidate_id"] for row in result["activities"]}) == min(count, 6)
+    assert [{k: v for k, v in row.items() if k != "candidate_id"} for row in result["activities"]] == [
+        {**row, "check_note": rules.CHECK_NOTE} for row in answer["activities"][:6]]
     assert result["unused_photo_ids"] == ids[1:]
     assert seen["calls"] == 1
     event = suggestion_events(suggest_env)[0]
@@ -527,7 +540,7 @@ def test_note_activity_suggest_keeps_valid_items(client, teacher, suggest_env, m
         assert suggestion_events(suggest_env) == []
         return
     assert response.status_code == 200, response.text
-    assert response.json() == {"activities": [{**valid, "check_note": rules.CHECK_NOTE}], "unused_photo_ids": ids[:1],
+    assert suggestion_content(response) == {"activities": [{**valid, "check_note": rules.CHECK_NOTE}], "unused_photo_ids": ids[:1],
                                "skipped_photos": [], "skipped_photo_count": 0}
     assert suggestion_events(suggest_env)[0]["activity_count"] == 1
 

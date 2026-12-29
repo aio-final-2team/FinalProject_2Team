@@ -1,8 +1,10 @@
 """[TEST] 답 쓰기가 읽을 일정을 기간으로 고를 때, 행사 한 번은 한 줄이고 못 담은 기간은 밝힌다."""
 
+from dataclasses import replace
 from datetime import date, timedelta
 from uuid import uuid4
 
+from app.core import config, schedule
 from app.modules.documents import day_sources
 
 TODAY = date(2026, 12, 7)
@@ -51,9 +53,14 @@ def test_disputed_day_is_not_told():
     assert "확인 중" in found[0] and "18" not in found[0] and "2026-12-23(수)" in found[1]
 
 
-def test_closed_period_says_so():
-    vacation = row("겨울방학", date(2026, 12, 24), end_date=date(2027, 1, 3), closed=True)
-    assert facts([vacation])[0] == ["겨울방학: 2026-12-24(목)부터 2027-01-03(일)까지 원이 쉬는 날. 자료에 적힌 대로고 원이 확인하기 전이다"]
+def test_only_a_confirmed_or_calendar_closed_day_is_told_as_closed(monkeypatch):
+    span = dict(end_date=date(2027, 1, 3), closed=True)
+    vacation = row("겨울방학", date(2026, 12, 24), **span)
+    assert facts([vacation])[0] == ["겨울방학: 2026-12-24(목)부터 2027-01-03(일)까지. 자료에 적힌 대로고 원이 확인하기 전이다. 쉬는 날이라고 단정하지 않는다"]
+    assert facts([row("겨울방학", date(2026, 12, 24), status="confirmed", **span)])[0] == [
+        "겨울방학: 2026-12-24(목)부터 2027-01-03(일)까지 원이 쉬는 날. 원이 확인했다"]
+    monkeypatch.setattr(schedule, "settings", replace(config.settings, holidays=(date(2026, 12, 25),)))
+    assert "원이 쉬는 날" in facts([row("성탄절", date(2026, 12, 25), closed=True)])[0][0]
 
 
 def test_sources_keep_only_written_lines_and_whole_chunk_when_line_is_unknown():

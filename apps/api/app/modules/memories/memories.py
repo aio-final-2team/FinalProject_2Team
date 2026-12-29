@@ -470,7 +470,8 @@ def remember_rejection(connection, user, card, decision, reason_code, reason_tex
     use_model = bool(os.getenv("LLM_MODEL_MEMORY", "").strip())
     if use_model and has_private_words(reason_text or ""):
         return lambda: learn_rejection(user, card, decision, reason_code, reason_text, names)
-    _save_rejection(connection, user, card, decision, reason_code, rejection_content(reason_code, reason_text, names))
+    _save_rejection(connection, user, card, decision, reason_code, rejection_content(reason_code, reason_text, names),
+                    reason_generated=not reason_text)
     if use_model and _rule_texts(connection, user, reason_code) is not None:
         return lambda: suggest_rule_after_commit(user, card, reason_code)
     return None
@@ -484,14 +485,14 @@ def learn_rejection(user, card, decision, reason_code, reason_text, names):
         if not content:
             return
         with transaction() as connection:
-            _save_rejection(connection, user, card, decision, reason_code, content)
+            _save_rejection(connection, user, card, decision, reason_code, content, reason_generated=not reason_text)
     except Exception as error:
         memory_failed(card, "remember_rejection", error=error)
         return
     suggest_rule_after_commit(user, card, reason_code)
 
 
-def _save_rejection(connection, user, card, decision, reason_code, content):
+def _save_rejection(connection, user, card, decision, reason_code, content, *, reason_generated=False):
     if not content:
         return
     # 같은 이유의 규칙 결정·동시 거절과 순서를 맞춰, 세 번째 거절을 빠뜨리지 않아요.
@@ -502,7 +503,8 @@ def _save_rejection(connection, user, card, decision, reason_code, content):
         VALUES (:org,:owner,'rejection_reason',:code,:content,CAST(:structured AS jsonb),:card,clock_timestamp())
     """), {"org": user.org_id, "owner": user.id, "code": reason_code,
            "content": content,
-           "structured": json.dumps({"decision": decision, "card_version": card["version"]}), "card": card["id"]})
+           "structured": json.dumps({"decision": decision, "card_version": card["version"],
+                                     **({"reason_generated": True} if reason_generated else {})}), "card": card["id"]})
 
 
 def suggest_rule_after_commit(user, card, reason_code):

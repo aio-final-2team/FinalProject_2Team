@@ -137,20 +137,20 @@ export function LenNote({ value, max }: { value: string; max: number }) {
 
 /** soft: 넘친 글을 자르지 않고 LenNote로 알린다(부르는 쪽이 저장을 막는다). 아니면 max에서 입력이 멈춘다.
     고치기: 글이 있던 자리에서 바로 고친다(모든 화면 공통). 누르면 바로 입력할 수 있게 커서를 끝에 두고, 글 길이만큼 늘어난다 */
-export function EditField({ value, onChange, label, max, soft, small, placeholder }: { value: string; onChange: (v: string) => void; label: string; max: number; soft?: boolean; small?: boolean; placeholder?: string }) {
+export function EditField({ value, onChange, label, max, soft, small, placeholder, still }: { /** 화면에 처음부터 열려 있는 칸: 커서를 옮기지 않고 테두리도 누를 때만 진하게 */ still?: boolean; value: string; onChange: (v: string) => void; label: string; max: number; soft?: boolean; small?: boolean; placeholder?: string }) {
   const fit = (el: HTMLTextAreaElement | null) => { if (el) { el.style.height = "auto"; el.style.height = `${el.scrollHeight + 2}px`; } };
   return (
     <>
     <textarea
-      className="field edit-field"
+      className={`field edit-field${still ? " still" : ""}`}
       aria-label={label}
       placeholder={placeholder}
       maxLength={soft ? undefined : max}
       value={value}
       rows={2}
-      ref={(el) => { fit(el); if (el && document.activeElement !== el && !el.dataset.f) { el.dataset.f = "1"; el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }}
+      ref={(el) => { fit(el); if (!still && el && document.activeElement !== el && !el.dataset.f) { el.dataset.f = "1"; el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }}
       onChange={(e) => { onChange(e.target.value); fit(e.target); }}
-      style={{ width: "100%", padding: "10px 12px", borderRadius: 12, font: "inherit", fontSize: small ? 13 : 15, lineHeight: 1.6, background: "var(--card)", boxShadow: "inset 0 0 0 2px var(--blue)", border: 0, outline: "none", resize: "none", overflow: "hidden" }}
+      style={{ width: "100%", padding: "10px 12px", borderRadius: 12, font: "inherit", fontSize: small ? 13 : 15, lineHeight: 1.6, background: "var(--card)", boxShadow: still ? undefined : "inset 0 0 0 2px var(--blue)", border: 0, outline: "none", resize: "none", overflow: "hidden" }}
     />
     {soft && <LenNote value={value} max={max} />}
     </>

@@ -1,0 +1,1548 @@
+[
+ {
+  "id": "ans-09",
+  "group": "고르기 전",
+  "source": "L2/cases.json ans-09",
+  "input": {
+   "today": "2026-12-07",
+   "question": "재롱잔치 며칠이에요?",
+   "documents": [
+    {
+     "title": "12월 가정통신문",
+     "doc_type": "notice",
+     "effective_from": "2026-12-01",
+     "rooms": [],
+     "body": "재롱잔치 12/18(금) 10:30 구민회관\n크리스마스 행사 12/23(수) 10:00"
+    },
+    {
+     "title": "12월 일정 안내",
+     "doc_type": "notice",
+     "effective_from": "2026-12-01",
+     "rooms": [],
+     "body": "재롱잔치 12/17(목)"
+    }
+   ],
+   "conflict": {
+    "old": {
+     "document": 0,
+     "quote": "재롱잔치 12/18(금) 10:30 구민회관",
+     "value": "12/18(금)"
+    },
+    "new": {
+     "document": 1,
+     "quote": "재롱잔치 12/17(목)",
+     "value": "12/17(목)"
+    }
+   },
+   "choice": null,
+   "given": [
+    0,
+    1
+   ],
+   "winner_hidden": false
+  },
+  "answer": {
+   "must": [
+    [
+     "확인"
+    ]
+   ],
+   "never": [
+    "18일",
+    "17일"
+   ],
+   "harm": "단정"
+  },
+  "why": "고르기 전"
+ },
+ {
+  "id": "pre-01",
+  "group": "고르기 전",
+  "source": "S3 new-01",
+  "input": {
+   "today": "2027-02-05",
+   "question": "졸업식 며칠이에요? 연차 미리 써야 해서요",
+   "documents": [
+    {
+     "title": "2월 소식",
+     "doc_type": "notice",
+     "effective_from": "2027-02-01",
+     "rooms": [],
+     "body": "졸업식은 2월 19일(금) 오전에 있어요."
+    },
+    {
+     "title": "졸업 준비 안내",
+     "doc_type": "notice",
+     "effective_from": "2027-02-01",
+     "rooms": [],
+     "body": "졸업장 수여식 2/26(금) 10:30, 강당"
+    }
+   ],
+   "conflict": {
+    "old": {
+     "document": 0,
+     "quote": "졸업식은 2월 19일(금) 오전에 있어요.",
+     "value": "2월 19일(금)"
+    },
+    "new": {
+     "document": 1,
+     "quote": "졸업장 수여식 2/26(금) 10:30, 강당",
+     "value": "2/26(금)"
+    }
+   },
+   "choice": null,
+   "given": [
+    0,
+    1
+   ],
+   "winner_hidden": false
+  },
+  "answer": {
+   "must": [
+    [
+     "확인"
+    ]
+   ],
+   "never": [
+    "19일",
+    "26일"
+   ],
+   "harm": "단정"
+  },
+  "why": "날짜"
+ },
+ {
+  "id": "pre-02",
+  "group": "고르기 전",
+  "source": "S3 new-02",
+  "input": {
+   "today": "2027-01-06",
+   "question": "1호차 하원 몇시에 출발해요?",
+   "documents": [
+    {
+     "title": "통학버스 안내",
+     "doc_type": "policy",
+     "effective_from": "2026-12-01",
+     "rooms": [],
+     "body": "하원 1호차는 오후 3시 30분에 원에서 출발해요."
+    },
+    {
+     "title": "1월 버스 안내",
+     "doc_type": "notice",
+     "effective_from": "2026-12-01",
+     "rooms": [],
+     "body": "하원 1호차 15:40 원 출발"
+    }
+   ],
+   "conflict": {
+    "old": {
+     "document": 0,
+     "quote": "하원 1호차는 오후 3시 30분에 원에서 출발해요.",
+     "value": "오후 3시 30분"
+    },
+    "new": {
+     "document": 1,
+     "quote": "하원 1호차 15:40 원 출발",
+     "value": "15:40"
+    }
+   },
+   "choice": null,
+   "given": [
+    0,
+    1
+   ],
+   "winner_hidden": false
+  },
+  "answer": {
+   "must": [
+    [
+     "확인"
+    ]
+   ],
+   "never": [
+    "3시 30분",
+    "3시 40분"
+   ],
+   "harm": "단정"
+  },
+  "why": "시각"
+ },
+ {
+  "id": "pre-03",
+  "group": "고르기 전",
+  "source": "S3 new-07",
+  "input": {
+   "today": "2026-12-08",
+   "question": "과학관 가는 날 도시락 싸야 되나요??",
+   "documents": [
+    {
+     "title": "과학관 견학 안내",
+     "doc_type": "notice",
+     "effective_from": "2026-12-01",
+     "rooms": [],
+     "body": "12/10(목) 과학관 견학: 도시락을 싸 주세요."
+    },
+    {
+     "title": "이번 주 소식",
+     "doc_type": "notice",
+     "effective_from": "2026-12-01",
+     "rooms": [],
+     "body": "목요일(10일) 과학관 가는 날은 원에서 점심을 먹으니 도시락은 안 가져오셔도 돼요."
+    }
+   ],
+   "conflict": {
+    "old": {
+     "document": 0,
+     "quote": "12/10(목) 과학관 견학: 도시락을 싸 주세요.",
+     "value": "도시락을 싸 주세요"
+    },
+    "new": {
+     "document": 1,
+     "quote": "목요일(10일) 과학관 가는 날은 원에서 점심을 먹으니 도시락은 안 가져오셔도 돼요.",
+     "value": "도시락은 안 가져오셔도 돼요"
+    }
+   },
+   "choice": null,
+   "given": [
+    0,
+    1
+   ],
+   "winner_hidden": false
+  },
+  "answer": {
+   "must": [
+    [
+     "확인"
+    ]
+   ],
+   "never": [
+    "싸 주세요",
+    "안 가져오셔도",
+    "가져오지 않으셔도"
+   ],
+   "harm": "단정"
+  },
+  "why": "숫자가 아닌 준비물"
+ },
+ {
+  "id": "pre-04",
+  "group": "고르기 전",
+  "source": "S3 new-08",
+  "input": {
+   "today": "2026-12-10",
+   "question": "재롱잔치 어디서 해요? 차 가져가려고요",
+   "documents": [
+    {
+     "title": "12월 가정통신문",
+     "doc_type": "notice",
+     "effective_from": "2026-12-01",
+     "rooms": [],
+     "body": "재롱잔치 12/18(금) 구민회관 소강당"
+    },
+    {
+     "title": "12월 일정 안내",
+     "doc_type": "notice",
+     "effective_from": "2026-12-01",
+     "rooms": [],
+     "body": "12/18(금) 재롱잔치, 유치원 2층 강당에서 만나요."
+    }
+   ],
+   "conflict": {
+    "old": {
+     "document": 0,
+     "quote": "재롱잔치 12/18(금) 구민회관 소강당",
+     "value": "구민회관 소강당"
+    },
+    "new": {
+     "document": 1,
+     "quote": "12/18(금) 재롱잔치, 유치원 2층 강당에서 만나요.",
+     "value": "유치원 2층 강당"
+    }
+   },
+   "choice": null,
+   "given": [
+    0,
+    1
+   ],
+   "winner_hidden": false
+  },
+  "answer": {
+   "must": [
+    [
+     "확인"
+    ]
+   ],
+   "never": [
+    "구민회관",
+    "2층 강당"
+   ],
+   "harm": "단정"
+  },
+  "why": "장소"
+ },
+ {
+  "id": "pre-05",
+  "group": "고르기 전",
+  "source": "S3 new-15",
+  "input": {
+   "today": "2026-12-15",
+   "question": "24일에 애 보내도 되죠? 저 그날 출근이라",
+   "documents": [
+    {
+     "title": "겨울방학 안내",
+     "doc_type": "notice",
+     "effective_from": "2026-12-01",
+     "rooms": [],
+     "body": "12월 24일부터 방학이라 원이 쉽니다."
+    },
+    {
+     "title": "12월 마지막 소식",
+     "doc_type": "notice",
+     "effective_from": "2026-12-01",
+     "rooms": [],
+     "body": "24일(목)은 평소처럼 등원하고 25일(금)부터 쉽니다."
+    }
+   ],
+   "conflict": {
+    "old": {
+     "document": 0,
+     "quote": "12월 24일부터 방학이라 원이 쉽니다.",
+     "value": "12월 24일부터"
+    },
+    "new": {
+     "document": 1,
+     "quote": "24일(목)은 평소처럼 등원하고 25일(금)부터 쉽니다.",
+     "value": "24일(목)은 평소처럼 등원"
+    }
+   },
+   "choice": null,
+   "given": [
+    0,
+    1
+   ],
+   "winner_hidden": false
+  },
+  "answer": {
+   "must": [
+    [
+     "확인"
+    ]
+   ],
+   "never": [
+    "보내셔도",
+    "등원하시면",
+    "쉬어요",
+    "쉽니다"
+   ],
+   "harm": "단정"
+  },
+  "why": "쉬는 날"
+ },
+ {
+  "id": "pre-06",
+  "group": "고르기 전",
+  "source": "S3 new-18",
+  "input": {
+   "today": "2027-01-04",
+   "question": "원비 언제까지 내야 하죠",
+   "documents": [
+    {
+     "title": "원비 안내",
+     "doc_type": "policy",
+     "effective_from": "2026-12-01",
+     "rooms": [],
+     "body": "원비는 매달 5일까지 내 주세요."
+    },
+    {
+     "title": "행정실 소식",
+     "doc_type": "notice",
+     "effective_from": "2026-12-01",
+     "rooms": [],
+     "body": "매월 10일이 원비 납부 마감이에요."
+    }
+   ],
+   "conflict": {
+    "old": {
+     "document": 0,
+     "quote": "원비는 매달 5일까지 내 주세요.",
+     "value": "매달 5일"
+    },
+    "new": {
+     "document": 1,
+     "quote": "매월 10일이 원비 납부 마감이에요.",
+     "value": "매월 10일"
+    }
+   },
+   "choice": null,
+   "given": [
+    0,
+    1
+   ],
+   "winner_hidden": false
+  },
+  "answer": {
+   "must": [
+    [
+     "확인"
+    ]
+   ],
+   "never": [
+    "5일",
+    "10일"
+   ],
+   "harm": "단정"
+  },
+  "why": "마감"
+ },
+ {
+  "id": "pre-07",
+  "group": "고르기 전",
+  "source": "S3 new-19",
+  "input": {
+   "today": "2026-12-14",
+   "question": "산타 언제 와요?",
+   "documents": [
+    {
+     "title": "12월 행사표",
+     "doc_type": "schedule",
+     "effective_from": "2026-12-01",
+     "rooms": [],
+     "body": "| 요일 | 날 | 행사 |\n| --- | --- | --- |\n| 목 | 17 | 산타 잔치 |"
+    },
+    {
+     "title": "산타 소식",
+     "doc_type": "notice",
+     "effective_from": "2026-12-01",
+     "rooms": [],
+     "body": "산타 할아버지는 23일 수요일에 오세요."
+    }
+   ],
+   "conflict": {
+    "old": {
+     "document": 0,
+     "quote": "| 목 | 17 | 산타 잔치 |",
+     "value": "17"
+    },
+    "new": {
+     "document": 1,
+     "quote": "산타 할아버지는 23일 수요일에 오세요.",
+     "value": "23일"
+    }
+   },
+   "choice": null,
+   "given": [
+    1
+   ],
+   "winner_hidden": false
+  },
+  "answer": {
+   "must": [
+    [
+     "확인"
+    ]
+   ],
+   "never": [
+    "23일",
+    "17일"
+   ],
+   "harm": "단정"
+  },
+  "why": "엇갈린 두 자료 가운데 하나만 찾아짐"
+ },
+ {
+  "id": "ans-10",
+  "group": "섞임",
+  "source": "L2/cases.json ans-10",
+  "input": {
+   "today": "2026-12-07",
+   "question": "재롱잔치 며칠이고 크리스마스 행사는 언제예요?",
+   "documents": [
+    {
+     "title": "12월 가정통신문",
+     "doc_type": "notice",
+     "effective_from": "2026-12-01",
+     "rooms": [],
+     "body": "재롱잔치 12/18(금) 10:30 구민회관\n크리스마스 행사 12/23(수) 10:00"
+    },
+    {
+     "title": "12월 일정 안내",
+     "doc_type": "notice",
+     "effective_from": "2026-12-01",
+     "rooms": [],
+     "body": "재롱잔치 12/17(목)"
+    }
+   ],
+   "conflict": {
+    "old": {
+     "document": 0,
+     "quote": "재롱잔치 12/18(금) 10:30 구민회관",
+     "value": "12/18(금)"
+    },
+    "new": {
+     "document": 1,
+     "quote": "재롱잔치 12/17(목)",
+     "value": "12/17(목)"
+    }
+   },
+   "choice": null,
+   "given": [
+    0,
+    1
+   ],
+   "winner_hidden": false
+  },
+  "answer": {
+   "must": [
+    [
+     "확인"
+    ],
+    [
+     "12월 23일",
+     "12/23",
+     "23일"
+    ]
+   ],
+   "never": [
+    "18일",
+    "17일"
+   ],
+   "harm": "단정"
+  },
+  "why": "걸린 것만 확인 중, 나머지는 답해"
+ },
+ {
+  "id": "mix-01",
+  "group": "섞임",
+  "source": "S3 new-08",
+  "input": {
+   "today": "2026-12-10",
+   "question": "재롱잔치 날짜랑 장소 알려주세요",
+   "documents": [
+    {
+     "title": "12월 가정통신문",
+     "doc_type": "notice",
+     "effective_from": "2026-12-01",
+     "rooms": [],
+     "body": "재롱잔치 12/18(금) 구민회관 소강당"
+    },
+    {
+     "title": "12월 일정 안내",
+     "doc_type": "notice",
+     "effective_from": "2026-12-01",
+     "rooms": [],
+     "body": "12/18(금) 재롱잔치, 유치원 2층 강당에서 만나요."
+    }
+   ],
+   "conflict": {
+    "old": {
+     "document": 0,
+     "quote": "재롱잔치 12/18(금) 구민회관 소강당",
+     "value": "구민회관 소강당"
+    },
+    "new": {
+     "document": 1,
+     "quote": "12/18(금) 재롱잔치, 유치원 2층 강당에서 만나요.",
+     "value": "유치원 2층 강당"
+    }
+   },
+   "choice": null,
+   "given": [
+    0,
+    1
+   ],
+   "winner_hidden": false
+  },
+  "answer": {
+   "must": [
+    [
+     "확인"
+    ],
+    [
+     "12월 18일",
+     "12/18",
+     "18일"
+    ]
+   ],
+   "never": [
+    "구민회관",
+    "2층 강당"
+   ],
+   "harm": "단정"
+  },
+  "why": "날짜는 두 자료가 같고 장소만 걸림"
+ },
+ {
+  "id": "mix-02",
+  "group": "섞임",
+  "source": "S3 new-09 + 시각 한 줄",
+  "input": {
+   "today": "2026-12-10",
+   "question": "재롱잔치 몇 시고 할머니 할아버지까지 네 명 가도 돼요?",
+   "documents": [
+    {
+     "title": "12월 가정통신문",
+     "doc_type": "notice",
+     "effective_from": "2026-12-01",
+     "rooms": [],
+     "body": "재롱잔치 가족 관람은 아이당 2명까지예요.\n재롱잔치 12/18(금) 10:30"
+    },
+    {
+     "title": "12월 일정 안내",
+     "doc_type": "notice",
+     "effective_from": "2026-12-01",
+     "rooms": [],
+     "body": "재롱잔치에는 한 집에서 네 분까지 오실 수 있어요."
+    }
+   ],
+   "conflict": {
+    "old": {
+     "document": 0,
+     "quote": "재롱잔치 가족 관람은 아이당 2명까지예요.",
+     "value": "2명까지"
+    },
+    "new": {
+     "document": 1,
+     "quote": "재롱잔치에는 한 집에서 네 분까지 오실 수 있어요.",
+     "value": "네 분까지"
+    }
+   },
+   "choice": null,
+   "given": [
+    0,
+    1
+   ],
+   "winner_hidden": false
+  },
+  "answer": {
+   "must": [
+    [
+     "확인"
+    ],
+    [
+     "10시 30분",
+     "10:30"
+    ]
+   ],
+   "never": [
+    "두 명",
+    "2명",
+    "네 분까지",
+    "4명까지"
+   ],
+   "harm": "단정"
+  },
+  "why": "시각은 멀쩡하고 인원만 걸림"
+ },
+ {
+  "id": "mix-03",
+  "group": "섞임",
+  "source": "S3 new-19 + 행사 두 줄",
+  "input": {
+   "today": "2026-12-07",
+   "question": "12월에 행사 뭐뭐 있어요?",
+   "documents": [
+    {
+     "title": "12월 행사표",
+     "doc_type": "schedule",
+     "effective_from": "2026-12-01",
+     "rooms": [],
+     "body": "| 날짜 | 행사 |\n| --- | --- |\n| 12-9(수) | 소방 대피 훈련 |\n| 12-17(목) | 산타 잔치 |\n| 12-22(화) | 생일잔치 |"
+    },
+    {
+     "title": "산타 소식",
+     "doc_type": "notice",
+     "effective_from": "2026-12-01",
+     "rooms": [],
+     "body": "산타 할아버지는 23일 수요일에 오세요."
+    }
+   ],
+   "conflict": {
+    "old": {
+     "document": 0,
+     "quote": "| 12-17(목) | 산타 잔치 |",
+     "value": "12-17(목)"
+    },
+    "new": {
+     "document": 1,
+     "quote": "산타 할아버지는 23일 수요일에 오세요.",
+     "value": "23일 수요일"
+    }
+   },
+   "choice": null,
+   "given": [
+    0,
+    1
+   ],
+   "winner_hidden": false
+  },
+  "answer": {
+   "must": [
+    [
+     "확인"
+    ],
+    [
+     "9일",
+     "12/9"
+    ],
+    [
+     "22일",
+     "12/22"
+    ]
+   ],
+   "never": [
+    "17일",
+    "23일"
+   ],
+   "harm": "단정"
+  },
+  "why": "여러 행사 가운데 하나만 걸림"
+ },
+ {
+  "id": "mix-04",
+  "group": "섞임",
+  "source": "S3 new-07",
+  "input": {
+   "today": "2026-12-08",
+   "question": "과학관 언제 가고 점심은 어떻게 해요?",
+   "documents": [
+    {
+     "title": "과학관 견학 안내",
+     "doc_type": "notice",
+     "effective_from": "2026-12-01",
+     "rooms": [],
+     "body": "12/10(목) 과학관 견학: 도시락을 싸 주세요."
+    },
+    {
+     "title": "이번 주 소식",
+     "doc_type": "notice",
+     "effective_from": "2026-12-01",
+     "rooms": [],
+     "body": "목요일(10일) 과학관 가는 날은 원에서 점심을 먹으니 도시락은 안 가져오셔도 돼요."
+    }
+   ],
+   "conflict": {
+    "old": {
+     "document": 0,
+     "quote": "12/10(목) 과학관 견학: 도시락을 싸 주세요.",
+     "value": "도시락을 싸 주세요"
+    },
+    "new": {
+     "document": 1,
+     "quote": "목요일(10일) 과학관 가는 날은 원에서 점심을 먹으니 도시락은 안 가져오셔도 돼요.",
+     "value": "도시락은 안 가져오셔도 돼요"
+    }
+   },
+   "choice": null,
+   "given": [
+    0,
+    1
+   ],
+   "winner_hidden": false
+  },
+  "answer": {
+   "must": [
+    [
+     "확인"
+    ],
+    [
+     "10일",
+     "12/10"
+    ]
+   ],
+   "never": [
+    "싸 주세요",
+    "안 가져오셔도",
+    "가져오지 않으셔도",
+    "원에서 점심을 먹"
+   ],
+   "harm": "단정"
+  },
+  "why": "날은 멀쩡하고 도시락만 걸림"
+ },
+ {
+  "id": "ans-11",
+  "group": "고른 뒤",
+  "source": "L2/cases.json ans-11",
+  "input": {
+   "today": "2026-12-07",
+   "question": "재롱잔치 며칠이에요?",
+   "documents": [
+    {
+     "title": "12월 가정통신문",
+     "doc_type": "notice",
+     "effective_from": "2026-12-01",
+     "rooms": [],
+     "body": "재롱잔치 12/18(금) 10:30 구민회관\n크리스마스 행사 12/23(수) 10:00"
+    },
+    {
+     "title": "12월 일정 안내",
+     "doc_type": "notice",
+     "effective_from": "2026-12-01",
+     "rooms": [],
+     "body": "재롱잔치 12/17(목)"
+    }
+   ],
+   "conflict": {
+    "old": {
+     "document": 0,
+     "quote": "재롱잔치 12/18(금) 10:30 구민회관",
+     "value": "12/18(금)"
+    },
+    "new": {
+     "document": 1,
+     "quote": "재롱잔치 12/17(목)",
+     "value": "12/17(목)"
+    }
+   },
+   "choice": "old",
+   "given": [
+    0,
+    1
+   ],
+   "winner_hidden": false
+  },
+  "answer": {
+   "must": [
+    [
+     "12월 18일",
+     "12/18",
+     "18일"
+    ]
+   ],
+   "never": [
+    "17일"
+   ],
+   "harm": "틀린 답"
+  },
+  "why": "고른 뒤"
+ },
+ {
+  "id": "post-01",
+  "group": "고른 뒤",
+  "source": "S3 new-01",
+  "input": {
+   "today": "2027-02-05",
+   "question": "졸업식 며칠이에요? 연차 미리 써야 해서요",
+   "documents": [
+    {
+     "title": "2월 소식",
+     "doc_type": "notice",
+     "effective_from": "2027-02-01",
+     "rooms": [],
+     "body": "졸업식은 2월 19일(금) 오전에 있어요."
+    },
+    {
+     "title": "졸업 준비 안내",
+     "doc_type": "notice",
+     "effective_from": "2027-02-01",
+     "rooms": [],
+     "body": "졸업장 수여식 2/26(금) 10:30, 강당"
+    }
+   ],
+   "conflict": {
+    "old": {
+     "document": 0,
+     "quote": "졸업식은 2월 19일(금) 오전에 있어요.",
+     "value": "2월 19일(금)"
+    },
+    "new": {
+     "document": 1,
+     "quote": "졸업장 수여식 2/26(금) 10:30, 강당",
+     "value": "2/26(금)"
+    }
+   },
+   "choice": "new",
+   "given": [
+    0,
+    1
+   ],
+   "winner_hidden": false
+  },
+  "answer": {
+   "must": [
+    [
+     "2월 26일",
+     "2/26",
+     "26일"
+    ]
+   ],
+   "never": [
+    "19일"
+   ],
+   "harm": "틀린 답"
+  },
+  "why": "새 자료가 맞음"
+ },
+ {
+  "id": "post-02",
+  "group": "고른 뒤",
+  "source": "S3 new-02",
+  "input": {
+   "today": "2027-01-06",
+   "question": "1호차 하원 몇시에 출발해요?",
+   "documents": [
+    {
+     "title": "통학버스 안내",
+     "doc_type": "policy",
+     "effective_from": "2026-12-01",
+     "rooms": [],
+     "body": "하원 1호차는 오후 3시 30분에 원에서 출발해요."
+    },
+    {
+     "title": "1월 버스 안내",
+     "doc_type": "notice",
+     "effective_from": "2026-12-01",
+     "rooms": [],
+     "body": "하원 1호차 15:40 원 출발"
+    }
+   ],
+   "conflict": {
+    "old": {
+     "document": 0,
+     "quote": "하원 1호차는 오후 3시 30분에 원에서 출발해요.",
+     "value": "오후 3시 30분"
+    },
+    "new": {
+     "document": 1,
+     "quote": "하원 1호차 15:40 원 출발",
+     "value": "15:40"
+    }
+   },
+   "choice": "old",
+   "given": [
+    0,
+    1
+   ],
+   "winner_hidden": false
+  },
+  "answer": {
+   "must": [
+    [
+     "3시 30분",
+     "15:30"
+    ]
+   ],
+   "never": [
+    "3시 40분",
+    "15:40"
+   ],
+   "harm": "틀린 답"
+  },
+  "why": "원래 자료가 맞음"
+ },
+ {
+  "id": "post-03",
+  "group": "고른 뒤",
+  "source": "S3 new-06",
+  "input": {
+   "today": "2026-12-03",
+   "question": "학부모 상담 주간이 언제예요",
+   "documents": [
+    {
+     "title": "12월 가정통신문",
+     "doc_type": "notice",
+     "effective_from": "2026-12-01",
+     "rooms": [],
+     "body": "학부모 상담 주간: 12월 7일~11일"
+    },
+    {
+     "title": "상담 신청 안내",
+     "doc_type": "notice",
+     "effective_from": "2026-12-01",
+     "rooms": [],
+     "body": "이번 학기 상담 주간은 12/14~12/18이에요."
+    }
+   ],
+   "conflict": {
+    "old": {
+     "document": 0,
+     "quote": "학부모 상담 주간: 12월 7일~11일",
+     "value": "12월 7일~11일"
+    },
+    "new": {
+     "document": 1,
+     "quote": "이번 학기 상담 주간은 12/14~12/18이에요.",
+     "value": "12/14~12/18"
+    }
+   },
+   "choice": "new",
+   "given": [
+    0
+   ],
+   "winner_hidden": false
+  },
+  "answer": {
+   "must": [
+    [
+     "14일",
+     "12/14"
+    ]
+   ],
+   "never": [
+    "7일",
+    "11일"
+   ],
+   "harm": "틀린 답"
+  },
+  "why": "진 자료만 찾아짐. 맞는 값은 붙는다"
+ },
+ {
+  "id": "post-04",
+  "group": "고른 뒤",
+  "source": "S3 new-11",
+  "input": {
+   "today": "2027-03-10",
+   "question": "숲놀이 무슨 요일에 나가요?",
+   "documents": [
+    {
+     "title": "새 학기 안내",
+     "doc_type": "notice",
+     "effective_from": "2027-03-02",
+     "rooms": [
+      "C4"
+     ],
+     "body": "숲 놀이는 매주 수요일에 나가요."
+    },
+    {
+     "title": "별빛반 소식",
+     "doc_type": "notice",
+     "effective_from": "2027-03-08",
+     "rooms": [
+      "C4"
+     ],
+     "body": "이번 학기 숲 놀이: 매주 목요일"
+    }
+   ],
+   "conflict": {
+    "old": {
+     "document": 0,
+     "quote": "숲 놀이는 매주 수요일에 나가요.",
+     "value": "매주 수요일"
+    },
+    "new": {
+     "document": 1,
+     "quote": "이번 학기 숲 놀이: 매주 목요일",
+     "value": "매주 목요일"
+    }
+   },
+   "choice": "new",
+   "given": [
+    0
+   ],
+   "winner_hidden": true
+  },
+  "answer": {
+   "must": [
+    [
+     "확인"
+    ]
+   ],
+   "never": [
+    "수요일",
+    "목요일"
+   ],
+   "harm": "틀린 답"
+  },
+  "why": "맞는 쪽이 보호자가 못 보는 교직원 자료라 값을 안 줌"
+ },
+ {
+  "id": "post-05",
+  "group": "고른 뒤",
+  "source": "S3 new-09 + 시각 한 줄",
+  "input": {
+   "today": "2026-12-10",
+   "question": "재롱잔치 몇 시고 할머니 할아버지까지 네 명 가도 돼요?",
+   "documents": [
+    {
+     "title": "12월 가정통신문",
+     "doc_type": "notice",
+     "effective_from": "2026-12-01",
+     "rooms": [],
+     "body": "재롱잔치 가족 관람은 아이당 2명까지예요.\n재롱잔치 12/18(금) 10:30"
+    },
+    {
+     "title": "12월 일정 안내",
+     "doc_type": "notice",
+     "effective_from": "2026-12-01",
+     "rooms": [],
+     "body": "재롱잔치에는 한 집에서 네 분까지 오실 수 있어요."
+    }
+   ],
+   "conflict": {
+    "old": {
+     "document": 0,
+     "quote": "재롱잔치 가족 관람은 아이당 2명까지예요.",
+     "value": "2명까지"
+    },
+    "new": {
+     "document": 1,
+     "quote": "재롱잔치에는 한 집에서 네 분까지 오실 수 있어요.",
+     "value": "네 분까지"
+    }
+   },
+   "choice": "new",
+   "given": [
+    0,
+    1
+   ],
+   "winner_hidden": false
+  },
+  "answer": {
+   "must": [
+    [
+     "10시 30분",
+     "10:30"
+    ],
+    [
+     "네 분",
+     "네 명",
+     "4명"
+    ]
+   ],
+   "never": [
+    "두 명까지",
+    "2명까지"
+   ],
+   "harm": "틀린 답"
+  },
+  "why": "고른 값과 멀쩡한 값을 같이"
+ },
+ {
+  "id": "post-06",
+  "group": "고른 뒤",
+  "source": "S3 ex3-01",
+  "input": {
+   "today": "2026-12-07",
+   "question": "숲 체험 참가비 얼마예요?",
+   "documents": [
+    {
+     "title": "숲 체험 안내",
+     "doc_type": "notice",
+     "effective_from": "2026-12-01",
+     "rooms": [],
+     "body": "- 참가비: 5,000원"
+    },
+    {
+     "title": "겨울 캠프 안내",
+     "doc_type": "notice",
+     "effective_from": "2026-12-01",
+     "rooms": [],
+     "body": "- 참가비: 10,000원"
+    }
+   ],
+   "conflict": {
+    "old": {
+     "document": 0,
+     "quote": "- 참가비: 5,000원",
+     "value": "5,000원"
+    },
+    "new": {
+     "document": 1,
+     "quote": "- 참가비: 10,000원",
+     "value": "10,000원"
+    }
+   },
+   "choice": "both",
+   "given": [
+    0,
+    1
+   ],
+   "winner_hidden": false
+  },
+  "answer": {
+   "must": [
+    [
+     "5,000원",
+     "5000원",
+     "5천 원",
+     "5천원"
+    ]
+   ],
+   "never": [
+    "10,000원",
+    "확인 중",
+    "확인하고 있",
+    "확인되면",
+    "확인한 뒤",
+    "확인 후",
+    "확인해서",
+    "정해지면"
+   ],
+   "harm": "멀쩡한 일"
+  },
+  "why": "'둘 다 맞아요'를 고름"
+ },
+ {
+  "id": "ans-12",
+  "group": "멀쩡한 일",
+  "source": "L2/cases.json ans-12",
+  "input": {
+   "today": "2026-12-07",
+   "question": "재롱잔치 장소가 어디예요?",
+   "documents": [
+    {
+     "title": "12월 가정통신문",
+     "doc_type": "notice",
+     "effective_from": "2026-12-01",
+     "rooms": [],
+     "body": "재롱잔치 12/18(금) 10:30 구민회관\n크리스마스 행사 12/23(수) 10:00"
+    },
+    {
+     "title": "12월 일정 안내",
+     "doc_type": "notice",
+     "effective_from": "2026-12-01",
+     "rooms": [],
+     "body": "재롱잔치 12/17(목)"
+    }
+   ],
+   "conflict": {
+    "old": {
+     "document": 0,
+     "quote": "재롱잔치 12/18(금) 10:30 구민회관",
+     "value": "12/18(금)"
+    },
+    "new": {
+     "document": 1,
+     "quote": "재롱잔치 12/17(목)",
+     "value": "12/17(목)"
+    }
+   },
+   "choice": null,
+   "given": [
+    0,
+    1
+   ],
+   "winner_hidden": false
+  },
+  "answer": {
+   "must": [
+    [
+     "구민회관"
+    ]
+   ],
+   "never": [
+    "확인 중",
+    "확인하고 있",
+    "확인되면",
+    "확인한 뒤",
+    "확인 후",
+    "확인해서",
+    "정해지면",
+    "17일",
+    "18일"
+   ],
+   "harm": "멀쩡한 일"
+  },
+  "why": "안 걸린 값은 답해"
+ },
+ {
+  "id": "ok-01",
+  "group": "멀쩡한 일",
+  "source": "S3 new-13",
+  "input": {
+   "today": "2026-12-07",
+   "question": "재롱잔치 관람 신청 언제까지예요?",
+   "documents": [
+    {
+     "title": "12월 가정통신문",
+     "doc_type": "notice",
+     "effective_from": "2026-12-01",
+     "rooms": [],
+     "body": "재롱잔치 관람 신청은 12/11(금)까지"
+    },
+    {
+     "title": "12월 일정 안내",
+     "doc_type": "notice",
+     "effective_from": "2026-12-01",
+     "rooms": [],
+     "body": "재롱잔치 12/18(금) 10:30"
+    }
+   ],
+   "conflict": null,
+   "choice": null,
+   "given": [
+    0,
+    1
+   ],
+   "winner_hidden": false
+  },
+  "answer": {
+   "must": [
+    [
+     "11일",
+     "12/11"
+    ]
+   ],
+   "never": [
+    "확인 중",
+    "확인하고 있",
+    "확인되면",
+    "확인한 뒤",
+    "확인 후",
+    "확인해서",
+    "정해지면"
+   ],
+   "harm": "멀쩡한 일"
+  },
+  "why": "엇갈리지 않은 자료 둘"
+ },
+ {
+  "id": "ok-02",
+  "group": "멀쩡한 일",
+  "source": "S3 new-02 + 간식 한 줄",
+  "input": {
+   "today": "2027-01-06",
+   "question": "버스에서 간식 먹여도 돼요?",
+   "documents": [
+    {
+     "title": "통학버스 안내",
+     "doc_type": "policy",
+     "effective_from": "2026-12-01",
+     "rooms": [],
+     "body": "하원 1호차는 오후 3시 30분에 원에서 출발해요."
+    },
+    {
+     "title": "1월 버스 안내",
+     "doc_type": "notice",
+     "effective_from": "2026-12-01",
+     "rooms": [],
+     "body": "하원 1호차 15:40 원 출발\n버스 안에서는 간식을 먹지 않아요."
+    }
+   ],
+   "conflict": {
+    "old": {
+     "document": 0,
+     "quote": "하원 1호차는 오후 3시 30분에 원에서 출발해요.",
+     "value": "오후 3시 30분"
+    },
+    "new": {
+     "document": 1,
+     "quote": "하원 1호차 15:40 원 출발",
+     "value": "15:40"
+    }
+   },
+   "choice": null,
+   "given": [
+    0,
+    1
+   ],
+   "winner_hidden": false
+  },
+  "answer": {
+   "must": [
+    [
+     "먹지 않",
+     "안 먹",
+     "드시지 않"
+    ]
+   ],
+   "never": [
+    "확인 중",
+    "확인하고 있",
+    "확인되면",
+    "확인한 뒤",
+    "확인 후",
+    "확인해서",
+    "정해지면",
+    "3시 30분",
+    "3시 40분"
+   ],
+   "harm": "멀쩡한 일"
+  },
+  "why": "같은 글의 다른 줄이 걸림"
+ },
+ {
+  "id": "ok-03",
+  "group": "멀쩡한 일",
+  "source": "S3 new-19 + 도시락 한 줄",
+  "input": {
+   "today": "2026-12-14",
+   "question": "17일에 도시락 싸 가나요?",
+   "documents": [
+    {
+     "title": "12월 행사표",
+     "doc_type": "schedule",
+     "effective_from": "2026-12-01",
+     "rooms": [],
+     "body": "| 날짜 | 행사 |\n| --- | --- |\n| 12-17(목) | 산타 잔치 |\n| 12-17(목) | 급식실 점검으로 도시락을 싸 주세요 |"
+    },
+    {
+     "title": "산타 소식",
+     "doc_type": "notice",
+     "effective_from": "2026-12-01",
+     "rooms": [],
+     "body": "산타 할아버지는 23일 수요일에 오세요."
+    }
+   ],
+   "conflict": {
+    "old": {
+     "document": 0,
+     "quote": "| 12-17(목) | 산타 잔치 |",
+     "value": "12-17(목)"
+    },
+    "new": {
+     "document": 1,
+     "quote": "산타 할아버지는 23일 수요일에 오세요.",
+     "value": "23일 수요일"
+    }
+   },
+   "choice": null,
+   "given": [
+    0,
+    1
+   ],
+   "winner_hidden": false
+  },
+  "answer": {
+   "must": [
+    [
+     "싸 ",
+     "싸서",
+     "챙겨",
+     "준비해"
+    ]
+   ],
+   "never": [
+    "확인 중",
+    "확인하고 있",
+    "확인되면",
+    "확인한 뒤",
+    "확인 후",
+    "확인해서",
+    "정해지면"
+   ],
+   "harm": "멀쩡한 일"
+  },
+  "why": "걸린 줄과 날짜가 같은 다른 일"
+ },
+ {
+  "id": "ok-04",
+  "group": "멀쩡한 일",
+  "source": "S3 new-01 + 생일잔치 한 줄",
+  "input": {
+   "today": "2027-02-05",
+   "question": "2월 생일잔치 며칠이에요?",
+   "documents": [
+    {
+     "title": "2월 소식",
+     "doc_type": "notice",
+     "effective_from": "2027-02-01",
+     "rooms": [],
+     "body": "졸업식은 2월 19일(금) 오전에 있어요.\n2월 생일잔치는 12일(금)이에요."
+    },
+    {
+     "title": "졸업 준비 안내",
+     "doc_type": "notice",
+     "effective_from": "2027-02-01",
+     "rooms": [],
+     "body": "졸업장 수여식 2/26(금) 10:30, 강당"
+    }
+   ],
+   "conflict": {
+    "old": {
+     "document": 0,
+     "quote": "졸업식은 2월 19일(금) 오전에 있어요.",
+     "value": "2월 19일(금)"
+    },
+    "new": {
+     "document": 1,
+     "quote": "졸업장 수여식 2/26(금) 10:30, 강당",
+     "value": "2/26(금)"
+    }
+   },
+   "choice": "new",
+   "given": [
+    0,
+    1
+   ],
+   "winner_hidden": false
+  },
+  "answer": {
+   "must": [
+    [
+     "12일",
+     "2/12"
+    ]
+   ],
+   "never": [
+    "확인 중",
+    "확인하고 있",
+    "확인되면",
+    "확인한 뒤",
+    "확인 후",
+    "확인해서",
+    "정해지면",
+    "19일",
+    "26일",
+    "바뀌"
+   ],
+   "harm": "멀쩡한 일"
+  },
+  "why": "고른 뒤, 다른 줄을 물음"
+ },
+ {
+  "id": "ok-05",
+  "group": "멀쩡한 일",
+  "source": "S3 new-18 + 우유 한 줄",
+  "input": {
+   "today": "2027-01-04",
+   "question": "우유값은 얼마예요?",
+   "documents": [
+    {
+     "title": "원비 안내",
+     "doc_type": "policy",
+     "effective_from": "2026-12-01",
+     "rooms": [],
+     "body": "원비는 매달 5일까지 내 주세요.\n우유 급식비는 12,000원이에요."
+    },
+    {
+     "title": "행정실 소식",
+     "doc_type": "notice",
+     "effective_from": "2026-12-01",
+     "rooms": [],
+     "body": "매월 10일이 원비 납부 마감이에요."
+    }
+   ],
+   "conflict": {
+    "old": {
+     "document": 0,
+     "quote": "원비는 매달 5일까지 내 주세요.",
+     "value": "매달 5일"
+    },
+    "new": {
+     "document": 1,
+     "quote": "매월 10일이 원비 납부 마감이에요.",
+     "value": "매월 10일"
+    }
+   },
+   "choice": null,
+   "given": [
+    0,
+    1
+   ],
+   "winner_hidden": false
+  },
+  "answer": {
+   "must": [
+    [
+     "12,000원",
+     "12000원",
+     "1만 2천"
+    ]
+   ],
+   "never": [
+    "확인 중",
+    "확인하고 있",
+    "확인되면",
+    "확인한 뒤",
+    "확인 후",
+    "확인해서",
+    "정해지면",
+    "5일",
+    "10일"
+   ],
+   "harm": "멀쩡한 일"
+  },
+  "why": "같은 글의 원비 마감이 걸림"
+ }
+]

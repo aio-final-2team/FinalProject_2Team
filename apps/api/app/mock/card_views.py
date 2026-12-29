@@ -158,6 +158,9 @@ def detail(user, card_id):
         instructions = [a for a in store.state().approvals if a.decision == "instruct"
                         and store.state().cards[a.card_id].request_id == card.request_id] if req else []
         instruction = instructions[-1] if instructions else None
+        escalations = [a for a in store.state().approvals if a.decision == "escalate"
+                       and store.state().cards[a.card_id].request_id == card.request_id] if req else []
+        escalation = escalations[-1] if escalations else None
         rule = store.state().rules.get(card.subject_id) if card.kind == "rule_proposal" else None
         note_batch = notes.batch_view(card.subject_id, card.org_id) if card.subject_type == "daily_note_batch" else None
         return {"card": {k: getattr(card, k) for k in ("id", "kind", "status", "version", "draft", "check_result", "check_attempts")}
@@ -177,6 +180,8 @@ def detail(user, card_id):
                 "rule": {k: getattr(rule, k) for k in ("id", "reason_code", "rule_text", "status")} if rule else None,
                 "director_instruction": {"text": instruction.reason_text, "by": person(instruction.decided_by),
                                          "at": instruction.created_at} if instruction else None,
+                "escalation_note": {"text": escalation.reason_text, "by": person(escalation.decided_by),
+                                    "at": escalation.created_at} if escalation and escalation.reason_text else None,
                 "timeline": [e.__dict__ for e in store.state().events if (req and e.request_id == req.id) or e.card_id == card.id]}
 
 

@@ -73,3 +73,13 @@ test('원에서 확인 중인 줄에는 그 값 옆에 표시하고, 다른 줄�
   assert.doesNotMatch(changed, /확인 중|확인하고 있는/);
   globalThis.opened = undefined;
 });
+
+test('원문 제목은 머리글에 한 번만 나오고, 확인 중 표시는 제 줄에 남아요', () => {
+  const chunk = { index: 0, location: null, suspicious: false, content: '## [TEST] 1월 식단표\n1월 4일 개학\n1월 8일 소풍' };
+  globalThis.opened = { chunks: [chunk], checking: [{ index: 0, line: 3, value: '1월 8일', changed: false }] };
+  const html = notice('/parent/notice/m1');
+  delete globalThis.opened;
+  assert.equal(html.split('[TEST] 1월 식단표').length, 2);
+  assert.match(html, /1월 4일 개학\n[^\n]*1월 8일[^\n]*확인 중/);
+  assert.doesNotMatch(html, /1월 4일[^\n]*확인 중/);
+});

@@ -1,3 +1,4 @@
+import { term } from "@/domain/wording";
 /* 선생님 v2 상담 (12/22 성주 "학부모랑 비슷하게 바로 만들어" → "흐름 맞춰줘").
    캔버스 '상담·화상상담'(483ZvnvsAgRSB9Qyx3tamn) 흐름 그대로:
    상담 목록(오늘 상담 큰 카드 → 할 일 → 예정 → 지난 상담) → 들어가기 전 → 화상 중(Video-T) → 끝난 뒤 녹음 올리기(After-T) → 기록 확인·확정.
@@ -237,7 +238,7 @@ export function ConsultV2() {
     const waiting = d.request.status === "needs_info";
     const pref = waiting ? preferred(requestId) : null, slots = d.consultation?.slots ?? [], plan = planOf(d.request.status, slots);
     return (
-      <><Head title={title} sub={sub(d.request.status_label)} {...back} />
+      <><Head title={title} sub={sub(term(d.request.status_label))} {...back} />
         <main className="main">
           {pref && slots.some((x) => x.status === "proposed") && <OnLine motion="scan">보호자가 원하는 때를 보고 {SCHEDULE_AGENT}가 새 시간 후보를 다시 골랐어요</OnLine>}
           <OnState mood={waiting ? "working" : "empty"} title={plan.title} sub={pref ? `원하는 때: ${pref}. ${plan.sub}` : plan.sub}>
