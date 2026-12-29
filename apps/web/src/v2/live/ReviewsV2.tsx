@@ -3,7 +3,7 @@ import { Link, Navigate, useLocation, useParams } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/api/client";
 import { useCardsOf, useReviewList, useStaffReviews, type ReviewAction, type StaffReview } from "@/api/reviews";
-import { holdMessages, original, reasonText } from "@/features/reviews/ReviewsPage";
+import { eventConflictLines, holdMessages, original, reasonText } from "@/features/reviews/ReviewsPage";
 import { MissingHint } from "@/features/notes/MissingFields";
 import { Chev } from "./Icons";
 import { LoadFail } from "./OnState";
@@ -125,6 +125,7 @@ function ReviewDetail({ ids, also, reviewId, onPick, onClose }: { ids: string[];
   );
 
   const go = workLink(item);
+  const conflicts = eventConflictLines(item);
   const label = original("teacher", item)?.label ?? "업무";
   const actedThisVersion = decide.isSuccess && decide.variables.id === item.id && decide.variables.version === item.version;
   const actions = (actedThisVersion ? [] : reviewActions(item)).filter((a) => Object.hasOwn(ACTION, a))
@@ -136,6 +137,9 @@ function ReviewDetail({ ids, also, reviewId, onPick, onClose }: { ids: string[];
         {item.request_preview && <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", marginTop: 8 }}>{item.request_preview}</p>}
       </div>
       <p className="fn" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{reasonText(item)}</p>
+      {conflicts.length > 0 && <ul aria-label="일정이 어긋난 까닭" className="fn" style={{ display: "grid", gap: 8 }}>
+        {conflicts.map((line, i) => <li key={i}>{line}</li>)}
+      </ul>}
       {item.target.work_type === "correction" && item.event_check && (
         <div>
           <p className="cap">{item.event_check.document_title}</p>

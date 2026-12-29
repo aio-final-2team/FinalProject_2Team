@@ -1126,9 +1126,10 @@ def _run_dispatch_once(dispatch_id, *, handoff=False, expected_attempt=None, inp
             return
         if row["source_kind"] not in SOURCES:
             return
-        if row["source_kind"] == "event_check" and row["work_type"] != "correction":
+        correction = row["source_kind"] == "event_check" and row["work_type"] == "correction"
+        if row["source_kind"] == "event_check" and not correction:
             return  # 이관 전 옛 물음은 읽기 전용으로 남긴다.
-        if row["source_kind"] in DOCUMENT_JOBS or row["work_type"] == "correction":
+        if row["source_kind"] in DOCUMENT_JOBS or correction:
             # 맞춰 보기는 이 자료의 일정을 다 읽은 뒤에 한다. 읽기가 끝나면 바로 이어서 부른다.
             if row["source_kind"] == "doc_compare" and conn.scalar(text(f"SELECT {READING}"), dict(org=row["org_id"], doc=row["source_id"])):
                 return
@@ -1151,7 +1152,7 @@ def _run_dispatch_once(dispatch_id, *, handoff=False, expected_attempt=None, inp
                 else:
                     _pass_over(conn, org, claim, _item(row))
                 return
-    if row["work_type"] == "correction":
+    if correction:
         from app.modules.documents import correction_jobs
         if claim:
             correction_jobs.run(row, claim, handoff=handoff)

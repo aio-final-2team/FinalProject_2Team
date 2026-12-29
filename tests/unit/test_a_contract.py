@@ -30,9 +30,9 @@ def test_routes_match_design_a():
 
 
 def test_role_tools_deny_other_owners_and_human_actions():
-    # 비교판의 도구에 실제 보호자 문의의 확인 사진 조회만 추가해요.
+    # 실제 문의의 사진 조회는 더하고, 이관한 옛 정정 조회 도구는 비교판에만 남아요.
     assert {role: tuple(t for t in tools if t != "photo_activities") for role, tools in ROLE_TOOLS.items()} == {
-        name: role.tools for name, role in Design.roles.items()}
+        name: tuple(t for t in role.tools if t not in {"event_check", "schedule_read"}) for name, role in Design.roles.items()}
     assert [role for role, tools in ROLE_TOOLS.items() if "photo_activities" in tools] == ["reply"]
     for job, role in ROUTES.items():
         for name in FORBIDDEN_TOOLS[role] | {"send", "publish", "book", "confirm"}:
