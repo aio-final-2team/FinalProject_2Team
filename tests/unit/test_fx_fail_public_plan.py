@@ -26,8 +26,8 @@ def test_explicit_dates_and_forecast_window(offset):
 
 
 @pytest.mark.parametrize("quote,offset,expected", [
-    ("내일 예보", 1, 0), ("오늘 예보", 0, None), ("내일 예보", 0, 0), ("내일 예보", 2, None),
-    ("모레 예보", 2, 1), ("어제 예보", 0, None), ("1월 8일 예보", 2, None),
+    ("내일 예보", 0, 0), ("오늘 예보", -1, None), ("모레 예보", 1, 1),
+    ("글피 예보", 2, 2), ("그 다음 날은요?", 3, None), ("소풍 가는 날 예보", 2, 2),
 ])
 def test_delayed_forecast_keeps_the_day_asked(quote, offset, expected):
     call = dict(quote=quote, tool="forecast", args=dict(date=str(TODAY + timedelta(days=offset))))

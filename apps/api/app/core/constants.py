@@ -18,8 +18,8 @@ NOTIFICATION_TITLES = {
     "bus_arriving": "우리 정류장에 버스가 5분 안에 도착해요",
     "class_meetup_fixed": "반 모임이 확정됐어요", "class_meetup_cancelled": "반 모임이 취소됐어요",
     "photo_face_candidate": "혹시 우리 아이인가요?",
-    "needs_info": "정보가 더 필요해요", "new_card": "새 카드가 왔어요",
-    "urgent_complaint": "긴급 민원", "uncertain_complaint": "AI 판단 불확실 민원",
+    "needs_info": "정보가 더 필요해요", "new_card": "새 요청이 왔어요",
+    "urgent_complaint": "긴급 민원", "uncertain_complaint": "분류 확인이 필요한 민원",
     "director_report": "원장 보고 카드", "on_hold": "확인이 늦어지고 있어요",
     "sent_or_booked": "답변 도착", "parent_confirmed": "학부모가 확인했어요 · 처리 완료를 눌러 주세요",
     "completed": "처리 완료", "rejected": "처리할 수 없는 요청이에요", "note_sent": "오늘 알림장",
@@ -28,12 +28,13 @@ NOTIFICATION_TITLES = {
     "slot_hold_expired": "잡아 둔 시간이 풀렸어요", "hold_resumed": "보류 카드가 재개됐어요",
     "care_requested": "투약·귀가 요청이 왔어요", "care_confirmed": "선생님이 요청을 확인했어요",
     "parent_message": "학부모가 글을 더 남겼어요",
-    "care_rejected": "투약·귀가 요청이 반려됐어요", "cancelled": "학부모가 요청을 취소했어요",
+    "care_rejected": "투약·귀가 요청이 거절됐어요", "cancelled": "학부모가 요청을 취소했어요",
     "consultation_booked": "상담 예약 확정", "reassigned": "요청이 배정됐어요",
     "consultation_ending": "상담 종료가 가까워요", "consultation_delayed": "상담 대체 시간을 확인해 주세요",
     "consultation_cancelled": "상담이 취소됐어요",
     "consultation_starting": "곧 상담이 시작돼요", "class_photo_published": "우리 아이 사진이 왔어요",
     "join_approved": "아이와 연결됐어요", "care_handled": "원장님이 요청을 처리했어요",
+    "care_undone": "선생님이 완료를 되돌렸어요",
 }
 # 위험 알림 kind는 계약이라 이름에 complaint가 남아 있어요. 사람이 보는 제목만 요청 유형에 맞춰요.
 RISK_NOTICE_TYPE_NAMES = {"inquiry": "문의", "consultation": "상담", "complaint": "민원"}
@@ -50,6 +51,12 @@ def notification_title(kind, request_type=None):
 def care_report_body(request_type, urgent):
     name = "투약" if request_type == "medication" else "귀가"
     return f"{name} 요청에 {'긴급한' if urgent else '원장님이 볼'} 내용이 있어요. {'먼저 ' if urgent else ''}확인해 주세요."
+
+
+def care_undone_body(request_type, reason_text):
+    """선생님이 잘못 누른 완료를 되돌렸을 때 요청한 보호자에게 가는 글이에요. 아직 끝나지 않았다는 것을 먼저 적어요."""
+    name, before = ("투약", "투약 전") if request_type == "medication" else ("하원", "하원 전")
+    return f"선생님이 {name} 완료를 되돌렸어요. 아직 {before}이에요. 이유: {reason_text}"
 
 
 def korean_when(at):
@@ -110,18 +117,7 @@ MEMORY_REPLACEMENT_READ_LIMIT = 10
 TONE_MAX_LENGTH = 80
 SAVED_ANSWER_MIN_SIMILARITY = 0.80
 
-# 기억 모델이 없거나 실패했을 때만 쓰는 규칙 제안 대역이에요. 모델이 있으면 기억 AI가 쌓인 거절 글로
-# 규칙 문장과 rule_json을 제안해요. 대역은 자유 글에서 조건을 추측하지 않고, other는 제안하지 않아요.
 RULE_TEXT_MAX_LENGTH = 80
-REJECTION_RULE_TEXTS = {
-    "wrong_fact": "담임이 지적한 사실을 확인한 뒤 초안을 제안해 주세요.",
-    "tone": "담임이 남긴 말투 관련 거절 이유를 확인해 초안을 제안해 주세요.",
-    "missing_info": "담임이 지적한 정보와 근거를 확인한 뒤 초안을 제안해 주세요.",
-    "privacy": "개인정보 관련 거절 이유를 확인한 뒤 초안을 제안해 주세요.",
-    "policy": "담임이 지적한 원 방침을 확인한 뒤 초안을 제안해 주세요.",
-    "slot_unavailable": "담임이 남긴 상담 시간 거절 이유를 확인해 후보를 제안해 주세요.",
-    "room_unavailable": "담임이 남긴 상담실 거절 이유를 확인해 후보를 제안해 주세요.",
-}
 
 # [제안] T54 사진 업로드 제한이에요.
 MAX_PHOTO_BYTES = 5 * 1024 * 1024
@@ -129,6 +125,7 @@ MAX_AUDIO_BYTES = 25 * 1024 * 1024
 CHILD_RECORD_KEEP_DAYS = 365  # 퇴소한 아이의 원 기록은 퇴소 1년 뒤 지워요
 CONSULTATION_DRAFT_KEEP_DAYS = 7  # 확정하지 않은 상담 음성·받아쓴 글·초안은 올린 지 7일 뒤 지워요
 MAX_DOCUMENT_BYTES = 2 * 1024 * 1024
+MAX_DISPLAY_TITLE = 60  # 자료 공통 제목(documents.display_title)
 DOCUMENT_SIZE_MESSAGE = "자료 파일은 2MiB 이하여야 해요."
 MAX_PHOTOS = 10
 MAX_CLASS_PHOTOS = 20

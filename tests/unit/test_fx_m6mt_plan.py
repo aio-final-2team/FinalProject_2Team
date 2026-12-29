@@ -40,7 +40,7 @@ def test_keep_selected_type_and_reject_unknown_or_reordered_quotes():
     # 고른 종류가 글에 없어도 접수는 그대로 두고, 답장은 고른 종류의 카드 한 장에만 맡긴다.
     _, pieces = requests.mixed_items("complaint", body, dict(items=[a, b]))
     assert [(job, body[x:y], f.get("by_hand")) for job, (x, y), f in pieces] == [
-        ("inquiry", a["quote"], "answered"), ("consultation", b["quote"], None), ("complaint", a["quote"], None)]
+        ("consultation", b["quote"], None), ("complaint", a["quote"], None)]
     whole, pieces = requests.mixed_items("inquiry", body, dict(items=[a, b], out_of_scope_kind="payment"))
     assert whole.get("by_hand") == "fee" and [(j, s) for j, s, _ in pieces] == [
         ("inquiry", (0, len(body))), ("consultation", (len(a["quote"])+1, len(body)))]
@@ -78,9 +78,9 @@ def test_only_other_job_keeps_chosen_type_and_adds_the_job(kind):
     body = "[TEST] 오늘은 이모가 4시에 가요."
     plan = dict(intent="notice", items=[dict(work_type="pickup", quote=body, pickup_relation="이모", pickup_time="4시")])
     whole, pieces = requests.mixed_items(kind, body, plan)
-    assert [(job, span) for job, span, _ in pieces] == [("pickup", (0, len(body))), (kind, (0, len(body)))]
-    assert whole["intent"] == "ask"
-    assert pieces[1][2].get("by_hand") == (None if kind == "medication" else "mismatch")
+    expected = ["pickup", "medication"] if kind == "medication" else ["pickup"]
+    assert [job for job, _, _ in pieces] == expected and whole["intent"] == "ask"
+    assert all(span == (0, len(body)) and not f.get("by_hand") for _, span, f in pieces)
     plan["items"][0]["risk_level"] = "urgent"
     plan["items"][0]["risk_category"] = "child_safety"
     whole, pieces = requests.mixed_items(kind, body, plan)
@@ -519,3 +519,23 @@ def test_nothing_is_lost_or_leaked_whatever_was_left(job, new):
             level=state != "unseen" or supervisor.LEVEL[whole["risk_level"]] >= supervisor.LEVEL[RISK[risk].get("risk_level", "normal")])
         wrong += [(kind, state, risk, name) for name, good in checks.items() if not good]
     assert not wrong
+
+
+@pytest.mark.parametrize("selected,actual,job", [("inquiry", "consultation", "consultation"),
+                                                  ("consultation", "inquiry", "inquiry"),
+                                                  ("complaint", "inquiry", "complaint")])
+def test_wrong_request_type_does_not_add_a_blank_review(selected, actual, job):
+    question = "[TEST] 만나서 얘기해요." if actual == "consultation" else "[TEST] 준비물이 뭐예요?"
+    _, pieces = requests.mixed_items(selected, question, dict(items=[dict(
+        work_type=actual, quote=question, intent="ask", out_of_scope_kind=None)]))
+    assert [(j, span, f.get("by_hand")) for j, span, f in pieces] == [(job, (0, len(question)), None)]
+
+
+@pytest.mark.parametrize("last,intent", [("[TEST] 고맙습니다.", "notice"), ("[TEST] 도시락도 싸나요?", "ask")])
+def test_consultation_asked_earlier_is_left_to_the_teacher_when_the_next_message_is_about_something_else(last, intent):
+    """상담은 새 글이 오면 앞서 만든 시간 카드가 닫힌다. 새 글에 상담 이야기가 없어도 담임이 볼 항목을 남긴다."""
+    body = supervisor.Dialogue([dict(id=1, body="화요일 오후 2시가 좋겠어요."), dict(id=2, body=last)], divided=1, reread=True)
+    _, pieces = requests.mixed_items("consultation", body, dict(items=[dict(
+        work_type="inquiry", quote=last, intent=intent, out_of_scope_kind=None)]))
+    assert [(job, body[slice(*span)], f.get("by_hand")) for job, span, f in pieces] == [
+        ("inquiry", last, None), ("consultation", last, "mismatch")]

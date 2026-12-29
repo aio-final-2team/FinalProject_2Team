@@ -3,11 +3,11 @@
    일부만 있으면 있는 것을 먼저 보이고 없는 날은 없다고 말한다. 아무것도 없으면 onEmpty로 '선생님께 묻기' 카드를 띄운다. */
 import { useEffect, useRef, type ReactNode } from "react";
 import { Link } from "react-router";
-import { useQueries } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { useAlbum } from "@/api/feed";
 import { useFamilyClassPhotos } from "@/api/classPhotos";
 import { useMyRequests, type CareInput, type RequestSummary, type RequestType } from "@/api/requests";
-import { kstDate, kstDay, kstHm, useCalendar } from "@/api/staff";
+import { calendarQuery, kstDate, kstDay, kstHm, useCalendar } from "@/api/staff";
 import { AuthPhoto } from "@/components/AuthPhoto";
 import { itemLabel, noMd, type Child } from "@/domain/notes";
 import { md, notesOn, useBus } from "./data";
@@ -15,10 +15,21 @@ import { ReqLine } from "./Todo";
 
 export type What = "photos" | "supplies" | "child_day" | "meal" | "medication" | "pickup" | "calendar" | "notices" | "my_requests" | "consultation" | "bus";
 export type Look = { what: What; from: string; to: string };
-export type Plan = { source: "ai" | "rule"; look: Look[]; send: { type: RequestType; date: string | null; care?: CareInput | null } | null; risk_level: "normal" | "urgent" };
+type Remaining = { what: What; from: string | null; to: string | null; reason: "count" | "period" | "expired" | "future" | "invalid" };
+export type Plan = { remaining?: Remaining[]; source: "ai" | "rule"; look: Look[]; send: { type: RequestType; date: string | null; care?: CareInput | null } | null; risk_level: "normal" | "urgent" };
 
 const NOTE_KEYS: Partial<Record<What, string[]>> = { supplies: ["supplies"], child_day: ["child", "day"], meal: ["meal"], medication: ["medication"], pickup: ["pickup"] };
-const WHAT_LABEL: Record<What, string> = { photos: "사진", supplies: "준비물", child_day: "아이 이야기", meal: "식단", medication: "투약", pickup: "귀가", calendar: "원 일정", notices: "안내문", my_requests: "보낸 요청", consultation: "상담", bus: "버스" };
+const WHAT_LABEL: Record<What, string> = { photos: "사진", supplies: "준비물", child_day: "아이 이야기", meal: "식단", medication: "투약", pickup: "하원", calendar: "원 일정", notices: "안내문", my_requests: "보낸 요청", consultation: "상담", bus: "버스" };
+export function remainingLine(item: Remaining) {
+  const why = {
+    count: "한 번에 네 가지까지 볼 수 있어요. 따로 물어봐 주세요.",
+    period: "한 번에 31일까지 볼 수 있어요. 기간을 나눠 물어봐 주세요.",
+    expired: "지난 366일까지만 찾아볼 수 있어요.",
+    future: "아직 기록이 없는 날이에요.",
+    invalid: "날짜를 다시 알려 주세요.",
+  };
+  return `${WHAT_LABEL[item.what]}${item.from && item.to ? ` ${span(item.from, item.to)}` : ""} · ${why[item.reason]}`;
+}
 const SHOWN = 7;
 const PHOTOS = 6;
 const W = "일월화수목금토";
@@ -63,20 +74,25 @@ function Shell({ line, children, onAsk, quiet }: { line: ReactNode; children?: R
   );
 }
 
+/** 알림장이 오지 않은 날. 원이 쉰 날은 빼고, 달력이나 그날 알림장을 못 읽었으면 없다고 하지 않는다 */
+export const missingDays = (days: string[], closed: string[] | undefined, notes: ({ child_id: string }[] | undefined)[], child: string) =>
+  closed ? days.filter((d, i) => !closed.includes(d) && notes[i] && !notes[i].some((n) => n.child_id === child)) : [];
+
 /** 기간 안 알림장에서 이 아이의 그 항목들 */
 function useNoteHits(look: Look, child: Child, name: string) {
   const days = dayList(look.from, look.to);
   const qs = useQueries({ queries: days.map((d) => ({ ...notesOn(d), staleTime: 60_000 })) });
+  /* 원이 쉰 날은 서버 달력이 정한다(주말·공휴일·확인한 휴원). 달력을 못 읽으면 빠진 날을 말하지 않는다 */
+  const closed = useQuery({ ...calendarQuery(look.from, look.to), enabled: days.length > 1 }).data?.closed_days;
   const ready = qs.every((q) => !q.isPending);
   const keys = NOTE_KEYS[look.what] ?? [];
-  const label = (k: string, it: { key: string; label: string }) => k === "child" ? `${name} 이야기` : k === "day" ? "반 활동" : k === "meal" ? "식단" : itemLabel(it);
+  const label = (k: string, it: { key: string; label: string }) => k === "child" ? `${name} 이야기` : k === "day" ? "반 활동" : k === "meal" ? "식단" : k === "pickup" ? "하원" : itemLabel(it);
   const hits = days.flatMap((d, i) => {
     const note = qs[i].data?.find((n) => n.child_id === child.id);
     return (note?.content.items ?? []).filter((it) => keys.includes(it.key) && it.value?.trim()).map((it) => ({ d, it }));
   });
-  /* 알림장이 오지 않은 평일만 없다고 말한다(주말은 원이 쉰다) */
-  const missing = ready ? days.filter((d, i) => !["토", "일"].includes(weekday(d)) && !qs[i].data?.some((n) => n.child_id === child.id)) : [];
   const failed = qs.some((q) => q.isError);
+  const missing = missingDays(days, closed, qs.map((q) => q.data), child.id);
   const links = hits.slice(0, SHOWN).map(({ d, it }, k) => (
     <Link key={k} className="src" to={`/parent/notes/${d}`}><b>{md(d)} 알림장 · {label(it.key, it)}</b>{noMd(it.value)}</Link>
   ));
@@ -116,7 +132,7 @@ function PhotoFound({ look, child, name, onAsk, onEmpty }: Props) {
   const pending = album.isPending || sent.isPending;
   const failed = album.isError || sent.isError; /* 한 곳만 못 불러와도 '없어요'라고 하지 않는다 */
   useEmpty(!pending && !failed, photos.length, onEmpty);
-  if (pending) return <>앨범을 찾고 있어요.</>;
+  if (pending) return <>사진을 찾고 있어요.</>;
   if (failed && !photos.length) return <Shell line="사진을 다 불러오지 못했어요. 잠시 뒤 다시 물어봐 주세요." onAsk={onAsk} />;
   const where = span(look.from, look.to);
   if (!photos.length) return <Shell line={`${where}에 올라온 ${name} 사진은 아직 없어요.`} onAsk={onAsk} quiet={!!onEmpty} />;
@@ -124,7 +140,7 @@ function PhotoFound({ look, child, name, onAsk, onEmpty }: Props) {
     <Shell line={`${where} ${name} 사진이 ${photos.length}장 있어요.`} onAsk={onAsk}>
       <div className="g3">{photos.slice(0, PHOTOS).map((ph) => <AuthPhoto key={ph.id} photo={ph} alt={`${md(ph.day)} 사진`} className="photo sq" />)}</div>
       {failed && <p className="small" style={{ margin: 0 }}>사진을 다 불러오지 못해 더 있을 수 있어요.</p>}
-      <Link className="chip" style={{ alignSelf: "flex-start" }} to="/parent/child">앨범에서 모두 보기</Link>
+      <Link className="chip" style={{ alignSelf: "flex-start" }} to="/parent/child">사진 모두 보기</Link>
     </Shell>
   );
 }

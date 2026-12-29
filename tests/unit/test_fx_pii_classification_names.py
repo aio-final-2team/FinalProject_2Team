@@ -71,8 +71,6 @@ def test_legacy_dependency_binding_is_isolated_and_unchanged_without_other_names
     monkeypatch.setattr(answer, "search_documents", lambda *a, **kw: dict(chunks=[dict(chunk_id=7, content="물통", score=1)]))
     monkeypatch.setattr(answer, "references", lambda _: {})
     monkeypatch.setattr(answer, "request_who", lambda _: {})
-    monkeypatch.setattr(answer, "daily_note_chunks", lambda _: [])
-    monkeypatch.setattr(answer, "daily_record_chunks", lambda _: [])
     monkeypatch.setattr(supervisor, "request_names", lambda req: [req["other"]])
     req = dict(type="inquiry", requester_id="parent", org_id="org", classroom_id="room", child_id=None,
                body="[TEST] 준비물은?", other="노을")

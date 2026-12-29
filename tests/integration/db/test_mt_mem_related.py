@@ -97,7 +97,7 @@ def test_old_replacement_reaches_model_after_setting_flip_and_waits_for_confirma
         payload = json.loads(user)
         seen.append(payload)
         assert old in [m["id"] for m in payload["existing"]]
-        return dict(candidates=[dict(kind="care_note", content=after, replaces=old)])
+        return dict(candidates=[dict(kind="care_note", content=after, structured={"category": "일반"}, replaces=old)])
 
     monkeypatch.setattr("agents.ask.OpenAIModel", lambda role: SimpleNamespace(json=extract))
     memories.after_request(rid)

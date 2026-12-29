@@ -6,7 +6,7 @@ from datetime import timedelta
 from agents.guardrails.injection import suspicious_chunk
 from app.api.labels import note_batch_label, staff_label
 from app.core.care import request_intent
-from app.core.request_rules import my_turn, wrap_up_left
+from app.core.request_rules import done_first, finished_at, my_turn, wrap_up_left
 from app.mock import cards, documents, notes, store
 from app.mock.consultation_cancellation import is_cancelled
 
@@ -77,7 +77,9 @@ def item(card):
             "parent_choice_count": sum(s.status == "chosen_by_parent" for s in store.state().slots.values()
                                        if s.card_id == card.id) if card.kind == "consult_slots" else None,
             "classroom": {"id": classroom.id, "name": classroom.name} if classroom else None, "assignee": person(card.assignee_id),
-            "due_at": card.due_at, "is_delayed": bool(card.due_at and card.due_at < store.now()), "hold_until": card.hold_until}
+            "due_at": card.due_at, "is_delayed": bool(card.due_at and card.due_at < store.now()), "hold_until": card.hold_until,
+            "received_at": card.created_at,
+            "finished_at": finished_at(card.status, card.closed_at, req and req.status, req and req.closed_at)}
 
 
 def listing(user, filter, request_type, risk_level, kind, assignee, page, size):
@@ -110,7 +112,10 @@ def listing(user, filter, request_type, risk_level, kind, assignee, page, size):
         counts = Counter(bucket(c) for c in candidates)
         selected = [c for c in candidates if bucket(c) == filter] if filter else [c for c in candidates if bucket(c) != "done"]
         selected.sort(key=lambda c: (not item(c)["is_urgent"], c.due_at is None, c.due_at or store.now(), str(c.id)))
-        return {"items": [item(c) for c in selected[(page-1)*size:page*size]], "total": len(selected), "page": page,
+        rows = [item(c) if bucket(c) == "done" else item(c) | {"finished_at": None} for c in selected]
+        if filter == "done":
+            rows = done_first(rows)
+        return {"items": rows[(page-1)*size:page*size], "total": len(selected), "page": page,
                 "size": size, "counts": {key: counts[key] for key in FILTERS}, "type_counts": type_counts}
 
 

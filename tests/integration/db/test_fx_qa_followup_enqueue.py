@@ -9,6 +9,7 @@ from app.core.auth import issue_token
 from app.mock import seed
 from app.modules.consultations import slots
 from app.modules.requests import commands
+from tests import fake_supervisor
 from tests.integration.db.test_a_reply import model, run
 from tests.integration.db.test_a_sources import ORG
 from tests.integration.db.test_consultations import future_day
@@ -16,7 +17,7 @@ from tests.integration.db.test_fx_fail_replies import request, split
 
 
 def test_create_followup_dispatches_new_request_after_commit(db_client, seeded_db, monkeypatch):
-    monkeypatch.setattr(slots, "read_preference", slots.fallback_preference)
+    monkeypatch.setattr(slots, "read_preference", fake_supervisor.rule_preference)
     body = f"[TEST] 집에서의 놀이 이야기로 {future_day()}에 담임과 따로 만나고 싶어요."
     rid = request(seeded_db, body)
     model(monkeypatch, lambda data: dict(text="", no_evidence=True, evidence=[]))

@@ -53,6 +53,14 @@ class StaffReview(BaseModel):
     version: int
     kind: ReviewKind
     reason: str
+    hold_codes: list[str] = Field(default_factory=list, exclude_if=lambda codes: not codes)
+    risk_level: str | None = Field(default=None, exclude_if=lambda level: level is None)
+    can_resolve_in_inbox: bool = Field(
+        default=False, exclude_if=lambda value: not value,
+        description="받은함의 그 글에서 답장·위험 정하기로 끝낼 수 있으면 true. 같은 카드의 보류를 모두 봐요. 없으면 false예요")
+    confirm_resolves: bool = Field(
+        default=False, exclude_if=lambda value: not value,
+        description="confirm을 누르면 이 검토가 끝나면 true. 없으면 false예요")
     target: ReviewTarget
     allowed_actions: list[ReviewAction]
     missing_fields: list[Literal["previous_record", "observation"]] = Field(

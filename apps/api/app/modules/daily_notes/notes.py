@@ -286,8 +286,13 @@ def photos_by_note(connection, org_id, notes):
         active = len(finished) != len(photos) and review.active(connection, entry["id"])
         for note in notes:
             if note["input_id"] == entry["id"]:
+                activities = entry["activity_items"]
+                if note.get("corrected_at"):
+                    day_text = "\n".join(item.get("value", "") for item in note["content"]["items"]
+                                          if item.get("key") == "day")
+                    activities = [item for item in activities if item["text"] in day_text]
                 result[note["id"]] = note_activities.note_photos(
-                    entry["activity_items"], finished if active else photos, org_id,
+                    activities, finished if active else photos, org_id,
                     entry["classroom_id"], entry["note_date"], note["child_id"])
     return result
 
@@ -340,10 +345,31 @@ def view(note, *, connection=None, requests=None, photos=None, user=None):
     result["photos"] = photos
     result["content"] = note_content(note["content"], {key: r for key, r in requests.items()
                                                     if r["child_id"] == note["child_id"]})
+    if user and user.role == "parent":
+        _publicize_document_sources(connection, note["org_id"], result["content"])
     result["replies"] = [{"request_id": r["id"], **{k: r[k] for k in ("body", "status", "created_at")}}
                          for r in sorted(requests.values(), key=lambda r: (r["created_at"], r["id"]))
                          if r["source_note_id"] == note["id"] and r["child_id"] == note["child_id"]]
     return result
+
+
+def _publicize_document_sources(connection, org_id, content):
+    from app.modules.documents.public_title import public_title
+
+    source_ids = {item.get("source", {}).get("document_id") for item in content.get("items", [])
+                  if item.get("source", {}).get("type") == "document"}
+    source_ids.discard(None)
+    if not source_ids:
+        return
+    rows = connection.execute(text("""
+        SELECT id,doc_type,effective_from FROM documents
+        WHERE org_id=:org AND id=ANY(CAST(:ids AS uuid[])) AND visibility IN ('parents','all')
+    """), {"org": org_id, "ids": list(source_ids)}).mappings()
+    titles = {str(row["id"]): public_title(row["doc_type"], row["effective_from"]) for row in rows}
+    for item in content.get("items", []):
+        source = item.get("source", {})
+        if source.get("type") == "document" and source.get("document_id") in titles:
+            source["document_title"] = titles[source["document_id"]]
 
 
 def regenerate(user, input_id, background_tasks):
@@ -413,7 +439,8 @@ def list_notes(user, note_date, classroom_id, page, size, sort):
                                    values).mappings().all()
         requests = _note_requests(connection, user, items)
         photos = photos_by_note(connection, user.org_id, items)
-        return {"items": [{**view(row, requests=requests, photos=photos.get(row["id"], [])),
+        return {"items": [{**view(row, connection=connection, requests=requests,
+                                  photos=photos.get(row["id"], []), user=user),
                            "input_id": row["input_id"]} for row in items],
                 "total": total, "page": page, "size": size, "pending_medication_count": pending, **gaps}
 

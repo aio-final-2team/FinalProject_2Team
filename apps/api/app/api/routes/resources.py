@@ -1,22 +1,24 @@
 """알림·알림장·자료 API."""
 
 from datetime import date as Date
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Path, Query, Response, UploadFile
+from pydantic import StringConstraints
 
-from app.api.schemas.actions import NoteDraftIn, NoteBatchIn, NotePatchIn, NoteCorrectIn, MemoryConfirmIn, SavedAnswerStatusIn
+from app.api.schemas.actions import NoteDraftIn, NoteBatchIn, NotePatchIn, NoteCorrectIn, MemoryConfirmIn, SavedAnswerStatusIn, DocumentPatchIn
 from app.api.schemas.actions import NoteCloseIn, NoteRevisionIn, NoteRevisionResponse
 from app.api.schemas.auth import ChildList
 from app.api.schemas.views import (NotificationList, NotificationResponse, DraftResponse, NoteList, NoteResponse,
                                   SendResponse, DocumentResponse, DocumentDetailResponse, DocumentList,
                                   MemoryKind, MemoryList, RegenerateResponse, MemoryConfirmation, SavedAnswerResponse)
+from app.api.schemas.base import NulFreeString
 from app.api.schemas.common import errors
 from app.core.auth import CurrentUser, current_user as note_user, require_roles as note_roles
 from app.core.access_log import viewed
 from app.core import config
-from app.core.constants import DOCUMENT_SIZE_MESSAGE, MAX_DOCUMENT_BYTES
+from app.core.constants import DOCUMENT_SIZE_MESSAGE, MAX_DISPLAY_TITLE, MAX_DOCUMENT_BYTES
 from app.core.errors import ApiError
 from app.core.features import optional_feature
 from app.core.note_activities import ActivitySuggestIn, ActivitySuggestions
@@ -27,6 +29,7 @@ require_roles = note_roles
 
 router = APIRouter(tags=["알림장·자료"])
 Sort = Literal["-created_at", "created_at"]
+TypedTitle = Annotated[NulFreeString, StringConstraints(strip_whitespace=True, max_length=MAX_DISPLAY_TITLE)]
 
 
 @router.get("/notifications", response_model=NotificationList, responses=errors(401, 422))
@@ -168,13 +171,15 @@ def upload_document(response: Response, file: UploadFile = File(...),
                     classroom_ids: list[UUID] = Form([], alias="classroom_ids[]"),
                     classroom_ids_plain: list[UUID] = Form([], alias="classroom_ids"),
                     replaces_document_id: UUID | None = Form(None),
+                    display_title: TypedTitle | None = Form(None),
                     user: CurrentUser = Depends(require_roles("teacher", "director"))):
     data = file.file.read(MAX_DOCUMENT_BYTES + 1)
     if len(data) > MAX_DOCUMENT_BYTES:
         raise ApiError(413, "VALIDATION_FAILED", message=DOCUMENT_SIZE_MESSAGE)
     # 반 범위는 classroom_ids[]·classroom_ids 어느 이름으로 와도 받는다. 이름이 달라 빈 목록(=원 전체)으로 저장되던 것을 막는다
     doc, created = backend.documents.upload(user, file.filename or "자료", data, doc_type, visibility,
-                                    [*classroom_ids, *classroom_ids_plain], effective_from, replaces_document_id)
+                                    [*classroom_ids, *classroom_ids_plain], effective_from, replaces_document_id,
+                                    display_title=display_title)
     if not created:
         response.status_code = 200
     document = backend.documents.view(doc)
@@ -185,16 +190,28 @@ def upload_document(response: Response, file: UploadFile = File(...),
 
 @router.get("/documents", response_model=DocumentList, responses=errors(401, 403, 422))
 def document_list(page: int = Query(1, ge=1), size: int = Query(20, ge=1, le=100), sort: Sort = "-created_at",
-                  user: CurrentUser = Depends(note_roles("teacher", "director"))):
-    return backend.documents.list_documents(user, page, size, sort)
+                  user: CurrentUser = Depends(note_roles("teacher", "director", "parent"))):
+    # 학부모는 상세와 같은 범위(사용 중인 보호자용 자료 중 원 전체·아이 반 것)에서 통신문·식단표만 받아요.
+    listing = backend.documents.list_documents(user, page, size, sort)
+    if user.role == "parent":
+        listing = {**listing, "items": [{**item, "conflicts": [], "error": None} for item in listing["items"]]}
+    return listing
 
 
 @router.get("/documents/{document_id}", response_model=DocumentDetailResponse, responses=errors(401, 403, 404, 422))
 def document_detail(document_id: UUID, user: CurrentUser = Depends(require_roles("teacher", "director", "parent"))):
     # 학부모는 원 일정의 출처 통신문을 열 때 와요. 보호자용 사용 중 자료 중 원 전체·아이 반 것만 봐요(in_scope).
-    document = backend.documents.view(backend.documents.in_scope(user, document_id), include_chunks=True)
+    document = backend.documents.view(backend.documents.in_scope(user, document_id), include_chunks=True,
+                                      parent=user.role == "parent")
     if user.role == "parent":
         # 충돌 목록은 올릴 때 원의 모든 자료와 견준 것이라 교직원 전용 자료의 제목·값·위치가 들어 있을 수 있어요.
         # 적재 오류도 교직원이 다시 올릴 때 보는 칸이에요. 학부모에게는 칸 모양만 두고 비워요.
         document = {**document, "conflicts": [], "error": None}
     return {"document": document}
+
+
+@router.patch("/documents/{document_id}", response_model=DocumentResponse, responses=errors(401, 403, 404, 409, 422),
+              description="모든 화면에 보일 공통 제목을 고쳐요. 파일 이름(title)은 그대로예요. 담임은 자기 반 자료만, 원 전체 자료는 원장만 해요.")
+def rename_document(document_id: UUID, body: DocumentPatchIn,
+                    user: CurrentUser = Depends(require_roles("teacher", "director"))):
+    return {"document": backend.documents.view(backend.documents.rename(user, document_id, body.display_title))}

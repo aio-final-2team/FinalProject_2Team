@@ -7,7 +7,8 @@ from app.core.errors import ApiError
 from app.mock import notification_settings, store
 from app.mock.documents import chunks
 from app.mock.records import Notification
-from app.core.calendar import carried, check_closed_day, confirmed_item, items, parsed_document, reminders
+from app.core.calendar import (carried, check_closed_day, check_replaced, confirmed_item, event_changed, items,
+                               parsed_document, reminders)
 
 
 def _documents(org):
@@ -23,7 +24,8 @@ def events(org):
     for e in state.org_events.values():
         doc = state.documents.get(e["document_id"])
         if e["org_id"] == org and doc is not None and doc.status == "active":
-            rows.append(e | {"document_title": doc.title, "visibility": doc.visibility,
+            rows.append(e | {"document_title": doc.title, "doc_type": doc.doc_type,
+                             "effective_from": doc.effective_from, "visibility": doc.visibility,
                              "classroom_ids": state.document_classrooms.get(doc.id, [])})
     return sorted(rows, key=lambda e: (e["date"], str(e["id"])))
 
@@ -56,15 +58,22 @@ def confirm(user, body):
         key = (body["document_id"], body["date"], body["title"])
         event = next((e for e in state.org_events.values() if e["org_id"] == user.org_id
                       and (e["document_id"], e["date"], e["title"]) == key), None)
-        check_closed_day(user, body["closed"], bool(event and event["closed"]))
+        old = (before := body.get("replaces")) and state.org_events.get(before["event_id"])
+        old = old if old and old["org_id"] == user.org_id else None
+        done = check_replaced(before, old, event, body) if before else None
+        if done:
+            return confirmed_item(next(e for e in events(user.org_id) if e["id"] == done["id"]))
+        check_closed_day(user, body["closed"], bool(event and event["closed"]), bool(old and old["closed"]))
         if event is None:
             event = {"id": uuid4(), "org_id": user.org_id, **{k: body[k] for k in ("document_id", "title", "date")}}
             state.org_events[event["id"]] = event
         event.update(end_date=body["end_date"], closed=body["closed"], confirmed_by=user.id)
+        if old and old["id"] != event["id"]:
+            del state.org_events[old["id"]]
         return confirmed_item(next(e for e in events(user.org_id) if e["id"] == event["id"]))
 
 
-def remove(user, event_id):
+def remove(user, event_id, before=None):
     from app.mock.documents import in_scope
 
     with store._lock:
@@ -73,6 +82,8 @@ def remove(user, event_id):
             store.deny(user)
         in_scope(user, event["document_id"])
         check_closed_day(user, event["closed"])
+        if before and any(event[key] != value for key, value in before.items()):
+            raise event_changed(event)
         del store.state().org_events[event_id]
 
 

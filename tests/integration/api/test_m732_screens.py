@@ -65,7 +65,7 @@ def test_uncertain_inquiry_reloads_when_judging_is_blocked(screen):
     data = card(draft={"text": "[TEST] 초안", "risk_reason": "[TEST] 다친 일인지 분명하지 않아요."})
     data["request"]["risk_level"] = "uncertain"
     page = screen(data)
-    page.get_by_text("일반인지 긴급인지 정해 주세요", exact=True).wait_for()
+    page.get_by_text("일반인지 긴급인지 정해 주세요.").wait_for()
     assert page.get_by_text("다친 일인지 분명하지 않아요", exact=False).is_visible()
     assert not page.get_by_label("답장 내용").count()
     sent = []
@@ -147,14 +147,15 @@ def test_hold_days_skip_a_long_break_and_wait_for_closed_days(live, client, pare
     open_page("teacher", f"/teacher/inbox/{cid}")
     page.get_by_role("button", name="더 보기").click()
     page.get_by_role("menuitem", name=re.compile("^보류")).click()
+    page.wait_for_timeout(500)  # 창이 다 올라온 뒤부터 누름을 받는다
     page.get_by_role("radio", name="자료를 찾고 있어요").click()
     page.get_by_text("원 쉬는 날을 불러오지 못했어요.").wait_for()
     days = page.get_by_role("radiogroup", name="다시 볼 날").get_by_role("radio")
     assert not days.count() and page.get_by_role("button", name="보류하기").is_disabled()
     broken[0] = False
-    page.get_by_role("button", name="다시 시도").click()
+    page.get_by_role("button", name="다시 불러오기").click()
     days.first.wait_for()
-    assert days.all_inner_texts() == ["다음 등원일\n2/22", "그다음 등원일\n2/23"]
+    assert days.all_inner_texts() == ["다음 등원일\n2월 22일", "그다음 등원일\n2월 23일"]
     private(page)
 
 
@@ -178,10 +179,11 @@ def test_hold_then_resume_on_the_server(live, client, parent, teacher):
     open_page("teacher", f"/teacher/inbox/{cid}")
     page.get_by_role("button", name="더 보기").click()
     page.get_by_role("menuitem", name=re.compile("^보류")).click()
+    page.wait_for_timeout(500)  # 창이 다 올라온 뒤부터 누름을 받는다
     page.get_by_role("radio", name="자료를 찾고 있어요").click()
     page.get_by_role("radiogroup", name="다시 볼 날").get_by_role("radio").first.click()  # 주말·휴원이면 '내일'이 없어요
     page.get_by_role("button", name="보류하기").click()
-    page.get_by_text(re.compile("^보류했어요 · ")).wait_for()
+    page.get_by_text("보류했어요", exact=True).wait_for()
     page.wait_for_url("**/teacher/inbox")
     held = client.get(f"/api/v1/cards/{cid}", headers=teacher).json()
     assert held["card"]["status"] == "on_hold" and held["request"]["status"] == "on_hold"
@@ -189,8 +191,7 @@ def test_hold_then_resume_on_the_server(live, client, parent, teacher):
     page.get_by_role("tab", name=re.compile("대기 중")).click()
     page.get_by_text(f"보류한 글 {len(listed)}", exact=True).wait_for()
     page.locator(f'a[href="/teacher/inbox/{cid}"]').first.click()
-    page.get_by_text("보류한 글이에요", exact=True).wait_for()
-    page.get_by_text(re.compile("에 다시 볼게요")).first.wait_for()
+    page.get_by_text(re.compile("^보류한 글이에요. .*에 선생님 차례로 다시 올라와요.")).wait_for()
     private(page)
     page.get_by_role("button", name="지금 다시 보기").click()
     page.get_by_role("textbox", name="답장 내용").wait_for()
@@ -202,14 +203,14 @@ def test_hold_then_resume_on_the_server(live, client, parent, teacher):
 def test_hold_set_by_a_review_is_waited_out(screen):
     """다시 보기(resume)는 요청도 보류일 때만 된다. 검토가 걸어 둔 보류(카드만 on_hold)에 버튼을 내면 409"""
     page = screen(card(status="on_hold", draft={"text": "[TEST] 초안"}))
-    page.get_by_text("보류해 둔 글이에요", exact=True).wait_for()
+    page.get_by_text("보류해 둔 글이에요.").wait_for()
     assert not page.get_by_role("button", name="지금 다시 보기").count() and not page.get_by_label("답장 내용").count()
     assert not page.get_by_role("button", name="더 보기").count()
 
 
 def test_unassigned_letter_has_no_menu(screen):
     page = screen(card(status="unassigned", draft={"text": "[TEST] 초안"}))
-    page.get_by_text("담당 선생님을 정하고 있는 글이에요", exact=True).wait_for()
+    page.get_by_text("원장님이 담당을 정하면 그 선생님이 답장을 보낼 수 있어요", exact=True).wait_for()
     assert not page.get_by_role("button", name="더 보기").count() and not page.get_by_label("답장 내용").count()
 
 
@@ -237,37 +238,23 @@ def test_only_a_sent_complaint_is_closed_by_hand(screen, kind):
 
 # ── 정정 후보 ──
 
-def test_revision_sent_but_not_marked_says_it_was_sent(web, monkeypatch):
+def test_revision_candidate_is_no_longer_offered(web, monkeypatch):
+    """보낸 알림장은 '보낸 내용 정정하기'로만 고친다. 남아 있는 옛 정정 후보는 홈에 나오지 않고, 옛 주소는 알림장으로 가며 아무것도 보내지 않는다"""
     monkeypatch.setattr(backend, "users", store)
-    page, open_page, *_ = web
+    page, open_page, writes, _ = web
     rid, note = "r-" + str(uuid4()), str(uuid4())
     review = dict(id=rid, version=3, kind="daily_note", reason="H8", reason_note=None, child_name="하늘", request_preview=None,
                   event_check=None, allowed_actions=["confirm"], preparation=None, missing_fields=[],
                   target=dict(work_type="daily_note", source_kind="daily_note_revision", source_id=note, card_id=None,
                               daily_note_id=note, consultation_note_id=None))
-    calls = []
-
-    def hit(route):
-        path = urlsplit(route.request.url).path
-        calls.append((route.request.method, path))
-        if path.endswith(f"/revisions/{rid}"):
-            return route.fulfill(json=dict(version=4, daily_note_id=note, content=dict(items=[
-                dict(key="day", label="오늘 활동", value="[TEST] 공 굴리기도 했어요.", source=dict(type="teacher_input"))])))
-        if path.endswith("/correct"):
-            return route.fulfill(json={})
-        if path.endswith("/decisions"):
-            return route.fulfill(status=500, json={"error": {"code": "INTERNAL", "message": "잠시 뒤 다시"}})
-        return route.fulfill(json=dict(items=[review], total=1, page=1, size=100))
-
-    page.route(re.compile(r"/api/v1/(daily-notes/|staff/reviews)"), hit)
-    open_page("teacher", f"/teacher/notes/revisions/{rid}")
-    page.get_by_label("정정 후보 안내").wait_for()
-    page.get_by_text("보낸 알림장 뒤에 더한 활동을 붙였어요. 정정해서 보내기를 눌러야 보호자에게 가요.", exact=True).wait_for()
-    page.get_by_role("button", name="정정해서 보내기").click()
-    page.get_by_text("정정한 알림장은 보냈어요. 확인 표시만 남기지 못했어요", exact=False).wait_for()
-    page.get_by_role("button", name="확인 남기기").click()
-    page.wait_for_timeout(500)
-    assert [c for c in calls if c[1].endswith("/correct")] == [("POST", f"/api/v1/daily-notes/{note}/correct")]
+    page.route(re.compile(r"/api/v1/staff/reviews"), lambda r: r.fulfill(json=dict(items=[review], total=1, page=1, size=100)))
+    page.route(re.compile(r"/class-photos\?"), lambda r: r.fulfill(json=dict(items=[], review=[])))
+    open_page("teacher", "/teacher/home")
+    page.get_by_text("지금 정해 주실 일이 없어요", exact=False).wait_for()
+    page.goto(f"http://localhost/teacher/notes/revisions/{rid}")
+    page.wait_for_url("**/teacher/notes")
+    page.wait_for_timeout(300)
+    assert not writes
 
 
 # ── 보낸 알림장 앱 알림 띠 ──
@@ -281,7 +268,7 @@ def test_delivery_result_that_fails_to_load_is_not_hidden(web, monkeypatch):
     page.route(re.compile(r"/api/v1/daily-notes\?"), lambda r: r.fulfill(json=dict(items=[note], total=1)))
     page.route(re.compile(rf"/delivery$"), lambda r: r.fulfill(status=500, json={"error": {"code": "INTERNAL", "message": "x"}}))
     open_page("teacher", "/teacher/notes/history?date=2026-12-18")
-    page.get_by_text("앱 알림 발송 결과를 불러오지 못했어요.", exact=True).wait_for()
+    page.get_by_text("앱 알림 발송 결과를 불러오지 못했어요", exact=True).wait_for()
     assert page.get_by_role("button", name="다시 불러오기").is_visible()
 
 
@@ -297,6 +284,7 @@ def test_bus_run_starts_and_ends_on_the_server(live, client, teacher):
     run = next(r for r in store.state().bus_runs.values() if r["status"] == "running")
     assert run["teacher_id"] == seed.TEACHER
     page.get_by_role("button", name="운행 끝내기").click()
+    page.wait_for_timeout(500)  # 창이 다 올라온 뒤부터 누름을 받는다
     page.get_by_role("dialog", name="운행 끝내기").get_by_role("button", name="운행 끝내기").click()
     page.get_by_text("운행을 마쳤어요", exact=True).wait_for()
     assert store.state().bus_runs[run["id"]]["status"] == "ended"
@@ -328,17 +316,17 @@ def test_past_day_photos_go_home_with_that_day(live, client, teacher):
             sent.append((urlsplit(url).query, route.request.post_data_json))
             if len(sent) == 1:
                 return route.fulfill(status=409, json={"error": {"code": "INVALID_TRANSITION", "message": "확인할 얼굴이 있어요.",
-                                                                  "details": {"faces": [{"photo_id": held}]}}})
+                                                                  "details": {"faces": [{"photo_id": held, "face_id": day["items"][1]["faces"][0]["id"]}]}}})
             return route.fulfill(json={"photo_ids": route.request.post_data_json["photo_ids"]})
         return route.fulfill(json=day if f"taken_on={past}" in url else dict(day, items=[], children=[]))
 
     page.route(re.compile(r"/api/v1/classrooms/[^/]+/class-photos(\?|/publish)"), photos)
     page.route(re.compile(r"/api/v1/files/"), lambda r: r.fulfill(status=404))
     open_page("teacher", f"/teacher/photos?date={past}")
-    page.get_by_role("group", name="보낼 곳").get_by_role("button", name=re.compile("가정에 보내기")).click()
+    page.get_by_role("button", name=re.compile("^가정에 보낼 사진 고르기 · 2장")).click()
     page.get_by_role("dialog", name="가정에 보내기").get_by_role("button", name=re.compile("^다음 · 2장")).click()
     page.get_by_role("button", name=re.compile(r"2장 · 1가정에 보내기")).click()
-    page.get_by_text("확인할 얼굴 1개가 있는 사진 1장은 제외했어요", exact=False).wait_for()
+    page.get_by_text("확인할 얼굴 1개가 있는 사진 1장은 뺐어요", exact=False).wait_for()
     page.get_by_role("button", name=re.compile(r"1장 · 1가정에 보내기")).click()
     page.get_by_text("1장을 1가정 앨범에 보냈어요.", exact=True).wait_for()
     assert [q for q, _ in sent] == [f"taken_on={past}"] * 2
@@ -381,7 +369,7 @@ def test_broken_photo_is_left_out_and_the_rest_are_uploaded(live, names):
 # ── 오늘 케어 시각 ──
 
 def test_care_time_is_shown_as_written_or_asked_to_check(live):
-    """보호자가 쓴 시각은 그대로, 서버가 시각을 못 뽑았으면 '시간 확인'(추측하지 않음). 홈과 케어 화면이 같은 말"""
+    """보호자가 쓴 시각은 그대로, 서버가 시각을 못 뽑았으면 '시간 확인'(추측하지 않음). 홈은 건수만 보인다"""
     page, open_page, _ = live
     now = datetime.now(timezone.utc).isoformat()
     base = dict(status="received", status_label="접수", updated_at=now, created_at=now, next_action="confirm", version=1,
@@ -394,7 +382,8 @@ def test_care_time_is_shown_as_written_or_asked_to_check(live):
     assert page.get_by_text("점심 식후", exact=True).first.is_visible()
     private(page)
     page.goto("http://localhost/teacher/home")
-    page.get_by_text("시간 확인", exact=False).first.wait_for()
+    page.get_by_text("투약 2건 · 하원 0건", exact=True).wait_for()
+    assert not re.search(r"\d{1,2}:\d\d", page.get_by_role("link", name=re.compile("^오늘 케어")).inner_text())
 
 
 # ── 맡은 반이 없는 선생님 ──

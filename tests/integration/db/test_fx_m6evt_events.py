@@ -206,7 +206,7 @@ def test_legacy_document_response_and_replay(seeded_db, monkeypatch):
     body = "- 별자리: 2026-12-23\n- 겨울나기: 2026-12-24"
     doc, created = upload(body)
     assert created
-    assert ingest.view(doc) == dict(id=doc["id"], title="[TEST] 안내.txt", doc_type="notice", visibility="all",
+    assert ingest.view(doc) == dict(id=doc["id"], title="[TEST] 안내.txt", display_title="[TEST] 안내", doc_type="notice", visibility="all",
                                     classroom_ids=[ROOM], effective_from=TODAY, effective_to=None, status="active",
                                     ingest_status="succeeded", supersedes_id=None, chunk_count=1, conflicts=[], error=None)
     monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="a"))

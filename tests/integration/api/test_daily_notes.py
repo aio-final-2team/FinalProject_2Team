@@ -103,7 +103,10 @@ def test_sent_note_correction_notifies_parent_once_and_preserves_send_and_origin
     assert "content" not in event["detail"] and "ai_original" not in event["detail"]
     public = client.get(BASE + "/daily-notes", headers=parent, params={"date": batch()["note_date"]}).json()
     assert "input_id" not in corrected
-    assert public["total"] == 1 and public["items"][0] == {**corrected, "input_id": note["input_id"]}
+    from tests.integration.api.helpers import parent_note_content
+    expected_parent = {**corrected, "content": parent_note_content(corrected["content"], note_flow_backend),
+                       "input_id": note["input_id"]}
+    assert public["total"] == 1 and public["items"][0] == expected_parent
     notices = client.get(BASE + "/notifications", headers=parent).json()["items"]
     corrections = [n for n in notices if n["kind"] == "note_corrected"]
     assert len(corrections) == 1 and corrections[0]["title"] == "알림장이 고쳐졌어요"
@@ -242,7 +245,9 @@ def test_late_request_reopens_unsent_note_and_notifies_batch_owner_once(
         assert current["status"] == "needs_check" and current["confirmed_at"] is None
         assert len(missed) == 1 and missed[0]["kind"] == "sensitive"
         [line] = [line for line in current["content"]["items"] if line["source"]["request_id"] == rid]
-        assert line["key"] == request_type and line["value"] == payload["body"]
+        safe_value = "투약 요청이 있어요. 정보를 확인해 주세요." if request_type == "medication" else (
+            "귀가 요청이 있어요. 정보를 확인해 주세요.")
+        assert line["key"] == request_type and line["value"] == safe_value
         assert missed[0]["item_key"] == request_type and missed[0]["sentence"] == line["value"]
         assert missed[0]["problem"] == "초안 뒤에 온 보호자 요청을 줄로 넣었어요."
         assert missed[0]["action"] == "넣은 줄이 요청과 맞는지 확인해 주세요."
@@ -614,7 +619,7 @@ def test_return_limit_check_blocks_confirmation_and_send_until_all_resolved(
     assert sent.status_code == 200 and sent.json()["sent_count"] == 20
 
 
-def test_day_survives_draft_edit_confirm_and_send_without_inquiry_line(client, teacher, parent):
+def test_day_survives_draft_edit_confirm_and_send_without_inquiry_line(client, teacher, parent, note_backend):
     drafted = draft(client, teacher)
     assert drafted.status_code == 202
     input_id = drafted.json()["input_id"]
@@ -636,7 +641,8 @@ def test_day_survives_draft_edit_confirm_and_send_without_inquiry_line(client, t
     visible = client.get(BASE + "/daily-notes", headers=parent, params={"date": batch()["note_date"]})
     [sent] = visible.json()["items"]
     assert sent["input_id"] == input_id
-    assert sent["content"] == note["content"] and sent["status"] == "sent"
+    from tests.integration.api.helpers import parent_note_content
+    assert sent["content"] == parent_note_content(note["content"], note_backend) and sent["status"] == "sent"
     assert all(sent[key].endswith("+09:00") for key in ("confirmed_at", "sent_at"))
 
 
@@ -963,8 +969,16 @@ def test_guardian_fixture_requests_reach_only_their_day_and_child(
         assert requests.keys() == lines.keys() == child_ids
         for rid in child_ids:
             req = expected[rid]
+            care = requests[rid]["care"]
+            expected_value = req["body"]
+            if req["type"] == "medication" and (
+                    care.get("missing_fields") or not all(care.get(field) for field in (
+                        "medication_name", "medication_dose", "medication_time"))):
+                expected_value = "투약 요청이 있어요. 정보를 확인해 주세요."
+            elif req["type"] == "pickup" and not care.get("pickup_name"):
+                expected_value = "귀가 요청이 있어요. 정보를 확인해 주세요."
             assert (requests[rid]["type"], requests[rid]["text"]) == (req["type"], req["body"])
-            assert (lines[rid]["key"], lines[rid]["value"]) == (req["type"], req["body"])
+            assert (lines[rid]["key"], lines[rid]["value"]) == (req["type"], expected_value)
         checks = [c for c in note["open_checks"] if str(c.get("request_id")) in fixture_ids]
         assert {c["request_id"] for c in checks} == {rid for rid in child_ids if expected[rid]["type"] == "medication"}
         assert all(c["kind"] == "sensitive" for c in checks)

@@ -43,7 +43,7 @@ function ChunkCard({ c }: { c: Chunk }) {
       {c.suspicious && (
         <div className="mb-2">
           <b className="text-footnote text-danger">확인이 필요한 부분이에요</b>
-          <p className="text-caption text-ink2">AI 보안 검사에서 걸러져서 검색과 답변에는 쓰지 않아요.</p>
+          <p className="text-caption text-ink2">AI에게 시키는 말처럼 보이는 문단이 있어요. 그 문단은 빼고 답변에 써요.</p>
           <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)} className="mt-1 h-8 rounded-md bg-fill px-2.5 text-footnote font-semibold">{open ? "내용 접기" : "내용 보기"}</button>
         </div>
       )}

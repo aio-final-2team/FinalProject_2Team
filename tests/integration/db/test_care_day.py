@@ -174,6 +174,12 @@ def test_wrong_completion_can_be_undone_with_a_reason_and_parent_sees_it(db_clie
     parent = db_client.get(f"{BASE}/requests/{rid}", headers=login(db_client, "parent01")).json()
     assert parent["request"]["status"] == "assigned" and parent["care"]["undone"]
     assert row(rid)["closed_at"] is None
+    # 완료 알림을 받은 보호자가 약을 먹은 줄 알지 않게, 요청한 보호자에게만 이유와 함께 알림이 가요.
+    with transaction() as conn:
+        notices = conn.execute(text("SELECT recipient_id,title,body FROM notifications WHERE request_id=:id AND kind='care_undone'"),
+                               {"id": rid}).mappings().all()
+    assert [(n["recipient_id"], n["title"], n["body"]) for n in notices] == [
+        (seed.PARENT, "선생님이 완료를 되돌렸어요", "선생님이 투약 완료를 되돌렸어요. 아직 투약 전이에요. 이유: [TEST] 다른 아이 것을 눌렀어요")]
     assert decide(db_client, rid, "complete").status_code == 200  # 다시 완료할 수 있어요
     assert decide(db_client, rid, "complete").json()["care"]["undone"] is None
 

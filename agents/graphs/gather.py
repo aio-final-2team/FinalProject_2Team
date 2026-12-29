@@ -4,7 +4,7 @@ toolbox는 specs()(도구 이름·설명·인자)와 call(name, args)(근거 조
 인자 검사는 toolbox가 맡고, 잘못된 인자면 ValueError를 올린다. 여기서는 부르는 횟수 상한과 중복·주입 거르기만 한다.
 found 요약에는 조각마다 제목과 앞부분(head)을 줘서, 모은 자료로 답할 수 있는지 AI가 스스로 보고 끝내게 한다.
 같은 (도구, 인자) 호출은 다시 실행하지 않고 이미 불렀다고만 알린다(판단이 아니라 중복 제거).
-후보 상한(MAX_CANDIDATES)은 호출마다 번갈아 채운다. 검색어가 다른 점수끼리 비교해 AI가 고른 호출을 버리지 않는다.
+후보 상한(문서 MAX_CANDIDATES, 아이 기록 MAX_PERSONAL)은 호출마다 번갈아 채운다. 검색어가 다른 점수끼리 비교해 AI가 고른 호출을 버리지 않는다.
 toolbox.tasks(교직원 질문에서 AI가 고른 업무 카드)가 차면 더 찾지 않고 끝낸다.
 모델이나 도구가 실패하면 None을 돌려주고, 부른 쪽은 지금의 고정 검색으로 돌아간다.
 """
@@ -15,6 +15,7 @@ import logging
 from agents.graphs.answer import HANDLED, PERSONAL, _common, _evidence_key, _prompt, day_label, with_related
 from agents.guardrails.injection import suspicious_chunk
 from agents.guardrails.sensitive import mask_nested, mask_sensitive
+from agents.graphs.missed_reads import missed
 from agents.graphs.search_audit import gathered
 from agents.ask import Door
 from agents.llm import ModelError
@@ -22,6 +23,7 @@ from agents.llm import ModelError
 MAX_ROUNDS = 3
 MAX_CALLS = 4
 MAX_CANDIDATES = 12
+MAX_PERSONAL = 62  # 한 번에 여는 31일마다 알림장과 관찰 기록 하나씩
 HEAD = 80  # found 요약에 보여 줄 조각 앞부분 글자 수
 log = logging.getLogger(__name__)
 
@@ -32,7 +34,7 @@ def _title(chunk):
 
 def _items(chunks):
     """요약에 실을 조각: 제목과 앞부분. 주입 의심 조각은 결과에서도 빠지니 요약에도 싣지 않는다."""
-    return [{"title": mask_sensitive(_title(chunk)) if chunk.get("source") in PERSONAL else _title(chunk),
+    return [{**({"ref": chunk["ref"]} if chunk.get("ref") else {}), "title": mask_sensitive(_title(chunk)) if chunk.get("source") in PERSONAL else _title(chunk),
              "head": (mask_sensitive(" ".join(chunk["content"].split()))
                       if chunk.get("source") in PERSONAL else " ".join(chunk["content"].split()))[:HEAD]}
             for chunk in chunks if not suspicious_chunk(chunk["content"])]
@@ -51,23 +53,27 @@ def pick_candidates(results):
                 seen.add(key)
                 picked.append(chunks[rank])
     personal = [c for c in picked if c.get("source") in PERSONAL]
-    return (personal + [c for c in picked if c.get("source") not in PERSONAL])[:MAX_CANDIDATES]
+    if len(personal) > MAX_PERSONAL:
+        missed("같은 날 여러 건인 아이 기록 일부")
+    return personal[:MAX_PERSONAL] + [c for c in picked if c.get("source") not in PERSONAL][:MAX_CANDIDATES]
 
 
 # 시험판에서도 쓰는 기존 이름을 유지한다.
 _pick = pick_candidates
 
 
-def gather(question, toolbox, model=None, *, today=None, trace=None, who=None, empty=()) -> list[dict] | None:
-    """empty는 부르기 전에 이미 조회했지만 비어 있던 (도구, 날짜)다. found에 0건으로 알려 준다."""
+def gather(question, toolbox, model=None, *, today=None, trace=None, who=None, empty=(), found=()) -> list[dict] | None:
+    """empty는 부르기 전에 이미 조회했지만 비어 있던 (도구, 날짜)이고 found는 이미 찾은 원 자료 조각이다. 둘 다 처음부터 알려 준다."""
     trace = trace if trace is not None else []
     model = model if model is not None else Door("자료 찾기")
-    prompt = _common(today, who) + "\n" + _prompt("gather.md", "# 자료 찾기")
+    prompt = _common(today, who) + "\n" + _prompt("gather.md", "# 자료 찾기") + getattr(toolbox, "guide", "")
     specs = toolbox.specs()
     names = {spec["name"] for spec in specs}
     results, called = [], set()
     summary = [{"tool": row["tool"], "args": {"date": row["date"]},
                 **({"handled": HANDLED} if row["tool"] == "care" else {"count": 0, "items": []})} for row in empty]
+    if found:
+        summary.append({"tool": "documents", "count": len(found), "items": _items(found)})
     for round_no in range(1, MAX_ROUNDS + 1):
         payload = {"question": mask_sensitive(question), "asked_on": day_label(today), "tools": specs,
                    "found": [{key: mask_nested(value) if key in {"args", "error"} else value
@@ -106,17 +112,25 @@ def gather(question, toolbox, model=None, *, today=None, trace=None, who=None, e
             except ValueError as error:  # 인자가 틀린 호출만 건너뛰고, 고칠 수 있게 이유를 다음 차례에 알려 줘요
                 trace.append(f"gather:bad:{name}")
                 summary.append({"tool": name, "args": args, "count": 0, "items": [], "error": str(error)})
+                if getattr(toolbox, "unfinished", False):
+                    called.discard(signature)
                 continue
             except Exception as error:  # noqa: BLE001 - 자료 조회가 깨지면 고정 검색이 다시 시도해요
                 log.warning("자료 찾기 도구 실패 tool=%s error_type=%s", name, type(error).__name__)
                 trace.append("gather:failed")
                 return gathered(toolbox, "reply", round_no, called, summary)
             trace.append(f"gather:{name}")
-            results.append(chunks)
+            if isinstance(chunks, dict):  # 바꿀 대상을 고르는 목록이에요. AI에게만 보여 주고 답의 근거로는 쓰지 않아요
+                summary.append({"tool": name, "args": args, "count": len(chunks["listing"]), "items": chunks["listing"]})
+                if getattr(toolbox, "unfinished", False):  # 목록을 본 뒤에는 같은 인자도 맞을 수 있어요
+                    called.discard(signature)
+                continue
+            results.append([{key: value for key, value in chunk.items() if key != "ref"} for chunk in chunks])  # ref는 찾는 AI만 써요
             if name == "care":  # 요청 글과 처리 상태는 있는지조차 AI에게 알리지 않는다
                 summary.append({"tool": name, "args": args, "handled": HANDLED})
                 continue
             summary.append({"tool": name, "args": args, "count": len(chunks), "items": _items(chunks)})
-        if not calls or (isinstance(answer, dict) and answer.get("done") is True) or getattr(toolbox, "tasks", None):
+        if not getattr(toolbox, "unfinished", False) and (
+                not calls or answer.get("done") is True or getattr(toolbox, "tasks", None)):
             break
     return gathered(toolbox, "reply", round_no, called, summary, pick_candidates(results))

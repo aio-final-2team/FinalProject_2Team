@@ -1,6 +1,7 @@
 import { lazy, Suspense, useSyncExternalStore } from "react";
 import { useParams } from "react-router";
 import { V2Frame } from "../V2Screen";
+import { AppFeel } from "./AppFeel";
 
 const InboxV2 = lazy(() => import("./InboxV2"));
 const ThreadV2 = lazy(() => import("./ThreadV2"));
@@ -15,7 +16,7 @@ const useWide = () => useSyncExternalStore(subscribe, () => window.matchMedia(Q)
 export default function InboxSplit() {
   const { cardId } = useParams();
   const wide = useWide();
-  if (!wide) return <V2Frame>{cardId ? <ThreadV2 /> : <InboxV2 />}</V2Frame>;
+  if (!wide) return <V2Frame>{cardId ? <ThreadV2 key={cardId} /> : <InboxV2 />}</V2Frame>;
   return (
     <div className="v2 v2-in split">
       <div className="scr list"><Suspense fallback={null}><InboxV2 /></Suspense></div>
@@ -24,6 +25,7 @@ export default function InboxSplit() {
           {cardId ? <ThreadV2 key={cardId} /> : <div className="pick-hint"><img src="/v2/on.svg" alt="" width={28} height={28} /><p>글을 고르면 여기에 열려요</p></div>}
         </Suspense>
       </div>
+      <AppFeel />
     </div>
   );
 }

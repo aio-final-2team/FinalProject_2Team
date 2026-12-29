@@ -46,14 +46,16 @@ def test_child_requests_input_and_care_lines_are_always_included(client, teacher
 
 
 @pytest.mark.parametrize("request_type,key", [("medication", "medication"), ("pickup", "pickup")])
-def test_non_demo_requests_are_included_verbatim(client, teacher, request_type, key):
+def test_non_demo_requests_with_empty_care_fields_use_safe_summary(client, teacher, request_type, key):
     req = store.Request(uuid4(), seed.ORG, seed.CLASS_STAR, seed.demo_id("503"), seed.PARENT_OTHER,
                         "new-note-request", request_type, "  보호자 원문\n그대로  ")
     store.state().requests[req.id] = req
     assert draft(client, teacher).status_code == 202
     note = next(n for n in note_list(client, teacher).json()["items"] if n["child_id"] == str(req.child_id))
     lines = [line for line in note["content"]["items"] if line["source"]["request_id"] == str(req.id)]
-    assert len(lines) == 1 and (lines[0]["key"], lines[0]["value"]) == (key, req.body)
+    safe_value = "투약 요청이 있어요. 정보를 확인해 주세요." if request_type == "medication" else (
+        "귀가 요청이 있어요. 정보를 확인해 주세요.")
+    assert len(lines) == 1 and (lines[0]["key"], lines[0]["value"]) == (key, safe_value)
     checks = [check for check in note["open_checks"] if check["request_id"] == str(req.id)]
     assert [check["kind"] for check in checks] == (["sensitive"] if request_type == "medication" else [])
 

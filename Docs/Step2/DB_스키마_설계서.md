@@ -4,7 +4,7 @@
 | --- | --- |
 | 작업 | T09 데이터베이스 스키마 설계서 (#166) |
 | 작성 · 검토 | 태웅 · 영민 |
-| 판 | v0.57 · 2026-12-24 (판마다 바뀐 내용은 맨 끝 변경 이력에 있다) |
+| 판 | v0.60 · 2026-12-29 (판마다 바뀐 내용은 맨 끝 변경 이력에 있다) |
 | 2차 검토 링크 | `develop` 브랜치의 [DB 스키마 설계서](https://github.com/aio-final-2team/FinalProject_2Team/blob/develop/Docs/Step2/DB_스키마_설계서.md) |
 | 시연 코드 기준 커밋 | 레포 [README](../../README.md#2차-검토-문서)의 '시연 코드 기준 커밋' 한 줄을 본다(11/24 밤 기준 develop `641591f`, 흐름 고치기 #338까지 팀 서버에 배포). 팀 서버를 다시 배포하면 README 그 한 줄만 고친다 |
 | 대상 DB | PostgreSQL 16 + pgvector 0.8 (`compose.yaml`의 `pgvector/pgvector:pg16`). Supabase를 쓰지 않는 이유는 5.1에 있다 |
@@ -810,6 +810,7 @@ FK를 걸 수 없는 참조도 있다. `cards.subject_id`와 `notifications.subj
 | `documents` | `content_sha256` | `text` / NOT NULL | 파일 해시. 같은 파일 두 번 올리기 막음 |
 | `documents` | `is_virtual` | `boolean` / NOT NULL, 기본값 true | 가상 자료 표시 |
 | `documents` | `created_at` | `timestamptz` / NOT NULL, 기본값 now() | 올린 시각 |
+| `documents` | `display_title` | `text` / NULL 허용 | 모든 화면에 보일 공통 제목(0072). 0072 전에 올린 자료는 NULL이고 채우지 않음. 60자 상한은 API가 검사 |
 | `document_chunks` | `id` | `bigint` / PK, 자동 증가 | 조각 ID |
 | `document_chunks` | `document_id` | `uuid` / NOT NULL, FK (document_id, org_id) → documents | 원래 문서 |
 | `document_chunks` | `org_id` | `uuid` / NOT NULL, 기관 짝 FK에 들어감 | 기관(경계 짝) |
@@ -1115,10 +1116,11 @@ T56 접속은 확정된 화상 예약의 담임 또는 요청 아이의 현재 �
 
 - `notifications.dedupe_key`: 알림은 처리 이력 한 건에서 생기므로 키를 `event:<events.id>:<받는 사람 ID>`로 만든다. 같은 이력으로 발송을 다시 시도하면 키가 같아서 한 번만 들어간다. 반대로 같은 카드가 다시 보류되는 것처럼 새 이력이 생기면 새 알림이 된다. 상담 종료·지연 알림(T48)은 `consultation:<예약 ID>:<종류>:<받는 사람 ID>`로 만들어, 같은 예약의 같은 안내를 한 번만 남긴다.
 - 발송 시도: 한 알림은 최대 3번까지 보낸다(FR-12, `attempts`). 보내기에 실패하면 60초 뒤, 그다음 실패면 120초 뒤로 `next_attempt_at`을 미뤄 다시 보낸다. 이때 `deliver_after`와 목록에 보이는 시각은 바꾸지 않는다.
-- `notifications.kind`: 다음 36가지만 받는다(0066에서 넷을 더함, 맨 아래 항목). `needs_info` · `new_card`(새 카드) · `urgent_complaint`(긴급 요청) · `uncertain_complaint`(판단 필요 요청) · `director_report`(반복 3번째 원장 보고) · `on_hold` · `sent_or_booked` · `parent_confirmed`(학부모가 확인함) · `completed`(민원 완료) · `rejected` · `note_sent`(오늘 알림장) · `slot_hold_expired`(잡아 둔 상담 시간이 풀림 → 담임) · `hold_resumed`(보류 카드가 예정일에 자동 재개 → 담당) · `care_requested`(투약·귀가 요청 접수) · `care_confirmed`(교직원이 투약·귀가 요청을 확인함) · `memory_candidate`(돌봄 메모를 기억할지 보호자에게 물음) · `feed_comment`(내 글에 새 댓글) · `photo_face_candidate`(우리 아이 사진인지 보호자에게 물음) · `class_photo_failed`(반 사진을 정리하지 못해 다시 올려야 함) · `class_meetup_fixed`·`class_meetup_cancelled`(반 모임 확정·취소) · `bus_arriving`(버스 도착 예정) · `join_requested`(보호자 연결 요청 → 담임, 없으면 원장). 0012의 여섯 가지는 다음 항목에 있다. 기존 상담 알림 두 가지도 있다. `consultation_ending`은 예정 종료 10분 이내에 담임에게 가는 알림이고, `consultation_delayed`는 앞 상담의 명시된 예상 종료와 겹치는 예약의 담임·학부모에게 대체 시간을 제안하는 알림이다. 자세한 기준은 API 설계 6.6.2에 있다. `consultation_cancelled`(0051)는 확정한 상담을 취소했을 때 상대(담임이 취소하면 신청 보호자, 보호자가 취소하면 담임)에게 한 번 가는 알림이고 본문에 시간과 이유가 들어간다(API 설계 3.69). 두 위험 알림(`urgent_complaint`·`uncertain_complaint`)은 이름에 complaint가 남아 있지만 문의·상담 위험에도 그대로 쓴다. 요청 유형에 따라 달라지는 것은 제목(`title`)뿐이라 '긴급 문의'·'긴급 상담'처럼 붙는다.
+- `notifications.kind`: 다음 37가지만 받는다(0066에서 넷, 0071에서 하나를 더함, 맨 아래 항목). `needs_info` · `new_card`(새 카드) · `urgent_complaint`(긴급 요청) · `uncertain_complaint`(판단 필요 요청) · `director_report`(반복 3번째 원장 보고) · `on_hold` · `sent_or_booked` · `parent_confirmed`(학부모가 확인함) · `completed`(민원 완료) · `rejected` · `note_sent`(오늘 알림장) · `slot_hold_expired`(잡아 둔 상담 시간이 풀림 → 담임) · `hold_resumed`(보류 카드가 예정일에 자동 재개 → 담당) · `care_requested`(투약·귀가 요청 접수) · `care_confirmed`(교직원이 투약·귀가 요청을 확인함) · `memory_candidate`(돌봄 메모를 기억할지 보호자에게 물음) · `feed_comment`(내 글에 새 댓글) · `photo_face_candidate`(우리 아이 사진인지 보호자에게 물음) · `class_photo_failed`(반 사진을 정리하지 못해 다시 올려야 함) · `class_meetup_fixed`·`class_meetup_cancelled`(반 모임 확정·취소) · `bus_arriving`(버스 도착 예정) · `join_requested`(보호자 연결 요청 → 담임, 없으면 원장). 0012의 여섯 가지는 다음 항목에 있다. 기존 상담 알림 두 가지도 있다. `consultation_ending`은 예정 종료 10분 이내에 담임에게 가는 알림이고, `consultation_delayed`는 앞 상담의 명시된 예상 종료와 겹치는 예약의 담임·학부모에게 대체 시간을 제안하는 알림이다. 자세한 기준은 API 설계 6.6.2에 있다. `consultation_cancelled`(0051)는 확정한 상담을 취소했을 때 상대(담임이 취소하면 신청 보호자, 보호자가 취소하면 담임)에게 한 번 가는 알림이고 본문에 시간과 이유가 들어간다(API 설계 3.69). 두 위험 알림(`urgent_complaint`·`uncertain_complaint`)은 이름에 complaint가 남아 있지만 문의·상담 위험에도 그대로 쓴다. 요청 유형에 따라 달라지는 것은 제목(`title`)뿐이라 '긴급 문의'·'긴급 상담'처럼 붙는다.
 - 0012에서 더한 알림은 `parent_message`(학부모 추가 글) · `reassigned`(재배정받음) · `consultation_booked`(상담 예약 확정) · `note_corrected`(알림장 정정) · `cancelled`(취소) · `care_rejected`(투약·귀가 반려)다. 추가 글은 parent_message로 열린 카드 담당에게, 재배정은 reassigned("요청이 배정됐어요")로 새 담당에게, 상담 확정은 consultation_booked("상담 예약 확정", 본문 한국 날짜·시간)로 학부모에게 알린다. cancelled는 투약·귀가 학부모 취소 때 담당자(없으면 원장), care_rejected는 교직원 반려 때 사유와 함께 학부모에게 보낸다. note_corrected는 알림장 정정(0015·API 3.30)에서 연결한다. 반려 알림 본문은 사유 코드 표시 이름과 reason_text를 함께 쓴다.
 - `subject_type`·`subject_id`: 요청·카드가 아닌 대상을 가리킨다. `note_sent`·`note_corrected` 및 알림장 확인 안내 알림이 아이별 알림장(`daily_note`)을 가리킬 때 쓴다.
 - [제안] 0066에서 더한 알림은 `consultation_starting`(확정 상담 시작 10분 전 → 담임·신청 학부모, 키에 시작 시각) · `class_photo_published`(반 사진을 받을 수 있는 보호자에게 아이마다 하루 한 줄, `subject_type='child'`·`subject_id`=아이, 키 `class_photo_published:<보호자>:<아이>:<날짜>`) · `join_approved`(연결을 승인받은 보호자) · `care_handled`(원장이 대신 처리한 투약·귀가 → 원래 담당 교사, 없으면 담임)다. `subject_type`에 `child`를 더했다. 0066 downgrade는 새 네 종류와 `child` 대상 알림 행을 지운 뒤 제약을 되돌린다.
+- [제안] 0071에서 `care_undone`(선생님이 투약·귀가 완료를 되돌림 → 요청한 보호자, 본문에 되돌린 이유)을 더했다. 0071 downgrade는 이 종류 알림 행만 지운 뒤 제약을 되돌린다.
 - `deliver_after`: 이 시각이 지나야 보낸다. 근무 시간(평일 09~18시) 밖에 생긴 알림에는 다음 근무 시작 시각을 넣는다. 긴급 민원 가운데 **아이 안전(`risk_category = child_safety`)만** 지금 시각을 넣어 바로 보내고, 나머지 긴급 3가지와 판단 필요 민원은 다음 근무 시간에 보낸다(FR-21). 발송기는 `status = 'pending' AND deliver_after <= now()`인 알림만 꺼낸다(9.1 F3-5).
 
 **평가.** `eval_runs`는 요청한 모델 ID와 응답에 돌아온 모델 ID를 함께 남긴다. 그래서 원장 현황의 '평가 결과'와 모델 선택 근거(T05)를 같은 기록에서 볼 수 있다.
@@ -2035,7 +2037,7 @@ MVP에서 이미 적용되는 삭제는 담임 기억의 내용 비우기·`dele
 | class_meetups (0029) | `id`, `org_id`, `classroom_id uuid`·`organizer_id uuid`(각각 classrooms·users 기관 짝 FK), `title text`(1~100자·공백만 불가), `place text`(1~300자·공백만 불가), `status text DEFAULT 'open'`(open·fixed·cancelled), `fixed_slot_id uuid NULL`, `created_at timestamptz DEFAULT now()`. UNIQUE(id,org_id). fixed면 fixed_slot_id 필수. `(fixed_slot_id,id,org_id)` → class_meetup_slots(id,meetup_id,org_id)라 다른 모임 후보를 확정할 수 없어요 |
 | class_meetup_slots (0029) | `id`, `org_id`, `meetup_id uuid`(class_meetups 기관 짝 FK), `start_at timestamptz`, `end_at timestamptz`. 끝-시작은 30~180분, UNIQUE(id,meetup_id,org_id). 시간대가 없는 행사 시각은 추측하지 않고 날짜 전체를 후보에서 제외해요 |
 | class_meetup_rsvps (0029) | `org_id`, `meetup_id uuid`, `guardian_id uuid`, `attendance text`(yes·no), `updated_at timestamptz DEFAULT now()`. PK(meetup_id,guardian_id), 모임·users 기관 짝 FK. 같은 보호자의 답은 덮어쓰고 시각을 갱신해요 |
-| class_missed_reads (0030) | `org_id`, `classroom_id uuid`, `guardian_id uuid`, `read_at timestamptz NULL`, `cache_key text DEFAULT ''`, `summary jsonb NULL`. PK(classroom_id,guardian_id), classrooms·users 기관 짝 FK. summary는 배열·길이 3 CHECK, 각 줄의 문자열·공백·줄바꿈은 코드에서 검사해요. 읽음은 별도 호출로 바꾸고 캐시를 비워요 |
+| class_missed_reads (0030) | `org_id`, `classroom_id uuid`, `guardian_id uuid`, `read_at timestamptz NULL`, `cache_key text DEFAULT ''`, `summary jsonb NULL`. PK(classroom_id,guardian_id), classrooms·users 기관 짝 FK. summary는 빈 배열이 아닌지만 CHECK하고(0073, 전에는 길이 3), 각 줄의 문자열·공백·줄바꿈은 코드에서 검사해요. 읽음은 별도 호출로 바꾸고 캐시를 비워요 |
 | bus_routes (0031) | `id`, `org_id uuid`(organizations FK), `name text`. UNIQUE(id,org_id). 가상 노선 이름을 저장해요 |
 | bus_stops (0031) | `id`, `org_id`, `route_id uuid`(bus_routes 기관 짝 FK), `stop_order integer`(>0), `name text`, `latitude double precision`(-90~90), `longitude double precision`(-180~180). UNIQUE(route_id,stop_order), UNIQUE(id,org_id). 가상 정류장의 순서·좌표예요 |
 | bus_stop_children (0031) | `org_id`, `child_id uuid`, `stop_id uuid`, `direction text`(inbound·outbound). PK(child_id,direction), children·bus_stops 기관 짝 FK. 아이마다 등원·하원 정류장을 하나씩 배정해요 |
@@ -2366,6 +2368,9 @@ events.action CHECK에 `note_activities_suggested`를 더해요. 성공 이력 d
 | v0.55 | 2026-12-24 | [제안] 0068에서 버스 노선 시간표 `bus_schedules`(1표·8열·FK 2)와 `bus_runs`의 `schedule_id`·`service_date`·`progress`(3열·FK 1)를 더해요(표 70·FK 159·컬럼 689). head가 0068이 돼요 | 태웅 |
 | v0.56 | 2026-12-24 | [제안] 0069에서 `class_photos.sent_audience`(보낼 때 정한 받는 아이, 1열)를 더해요. 이미 보낸 사진은 얼굴로 나온 아이로 채워요(표 70·FK 159·컬럼 690). head가 0069가 돼요 | 태웅 |
 | v0.57 | 2026-12-24 | [제안] 0070에서 선생님·원장이 확인한 원 일정 표 `org_events`(1표·9열·FK 3)를 더해요. 학부모 원 일정과 원 쉬는 날(휴원·방학)은 이 표만 읽어요(표 71·FK 162·컬럼 699). head가 0070이 돼요 | 태웅 |
+| v0.58 | 2026-12-28 | [제안] 0071에서 알림 종류 `care_undone`(투약·귀가 완료 되돌림 → 요청한 보호자)을 더해요. 표·열 수는 그대로예요. head가 0071이 돼요 | 태웅 |
+| v0.59 | 2026-12-28 | [제안] 0072에서 자료 공통 제목 `documents.display_title`(1열)을 더해요. 파일 이름 `title`은 글을 뽑을 때 확장자를 읽어서 그대로 두고, 이미 올린 자료는 비워 둬요(표 71·FK 162·컬럼 700). head가 0072가 돼요 | 태웅 |
+| v0.60 | 2026-12-29 | 0073에서 반 글 요약 `class_missed_reads.summary`의 CHECK를 "세 줄"에서 "한 줄 이상"으로 풀어요. 내리면 세 줄이 아닌 요약만 비우고 읽음 시각은 남겨요(표·FK·컬럼 수 그대로). head가 0073이 돼요 | 태웅 |
 
 ## 부록. 가이드 제출 전 체크리스트
 

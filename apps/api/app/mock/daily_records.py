@@ -22,7 +22,11 @@ def create(user, classroom_id, body):
         children = store.classroom_children(user, classroom_id)
         if body.child_id not in {c.id for c in children}:
             store.deny(user)
-        row = {**body.model_dump(), "id": uuid4(), "org_id": user.org_id, "classroom_id": classroom_id,
+        if getattr(body, "once", False):
+            for r in _rows(user.org_id, classroom_id, body.note_date):
+                if (r["child_id"], r["author_id"], r["body"]) == (body.child_id, user.id, body.body):
+                    return dict(r)
+        row = {**body.model_dump(exclude={"once"}), "id": uuid4(), "org_id": user.org_id, "classroom_id": classroom_id,
                "author_id": user.id, "created_at": store.now(), "deleted_at": None}
         store.state().daily_records[row["id"]] = row
         return dict(row)

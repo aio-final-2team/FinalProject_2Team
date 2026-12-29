@@ -1261,6 +1261,29 @@ def test_meetup_only_yes_names_and_no_or_unanswered_counts_are_private(client, p
                                      {"id": UUID(row["id"])}) == 1
 
 
+def test_past_meetup_refuses_rsvp_and_past_slot_cannot_be_fixed(client, parent, parent_other, meetup_backend, monkeypatch):
+    # 화면을 오래 열어 둔 채 시간이 지나도 지난 모임에는 참석 응답이 들어가지 않고, 지난 후보로 시간을 정하지 못해요.
+    from datetime import datetime, timedelta
+    from app.core import meetups as rules
+    row = meetup(client, parent).json()
+    first, last = (datetime.fromisoformat(row["slots"][i]["start_at"]) for i in (0, -1))
+    rsvp, fix = meetup_url(row, "rsvp"), meetup_url(row, "fix")
+    monkeypatch.setattr(rules, "now", lambda: first + timedelta(minutes=1))  # 첫 후보만 지남
+    err(client.post(fix, headers=parent, json={"slot_id": row["slots"][0]["id"]}), 409, "INVALID_TRANSITION")
+    assert client.put(rsvp, headers=parent_other, json={"attendance": "yes"}).status_code == 200  # 남은 후보가 있어요
+    monkeypatch.setattr(rules, "now", lambda: last + timedelta(minutes=1))  # 후보가 모두 지남
+    late = client.put(rsvp, headers=parent_other, json={"attendance": "no"})
+    err(late, 409, "INVALID_TRANSITION")
+    assert "지난 모임" in late.json()["error"]["message"]
+    err(client.post(fix, headers=parent, json={"slot_id": row["slots"][-1]["id"]}), 409, "INVALID_TRANSITION")
+    monkeypatch.setattr(rules, "now", lambda: first - timedelta(minutes=1))
+    fixed = client.post(fix, headers=parent, json={"slot_id": row["slots"][-1]["id"]})
+    assert fixed.status_code == 200, fixed.text
+    monkeypatch.setattr(rules, "now", lambda: last + timedelta(minutes=1))  # 정한 시간이 지남
+    err(client.put(rsvp, headers=parent_other, json={"attendance": "no"}), 409, "INVALID_TRANSITION")
+    assert client.get(CLASS + "/meetups", headers=parent).json()["items"][0]["attendance_count"] == 1
+
+
 def test_meetup_class_permissions_all_endpoints_and_unknown_org(client, parent, parent_other, teacher, director, meetup_backend):
     row = meetup(client, parent).json()
     unlink(meetup_backend, seed.demo_id("503"), seed.PARENT_OTHER)
@@ -1394,6 +1417,18 @@ def test_missed_latest_fifty_and_deleted_post_invalidates_same_last_id(client, p
     assert str(removed) not in {p["id"] for p in calls[-1][1]["posts"]}
 
 
+@pytest.mark.parametrize("size", [1, 2, 3, 4])
+def test_missed_summary_preserves_all_lines(client, parent, missed_backend, size):
+    mode, calls, model = missed_backend
+    for i in range(size):
+        missed_post(mode, f"[TEST] 소식 {i}")
+    model.result = {"summary": [f"[TEST] 요약 {i}" for i in range(size)]}
+    for _ in range(2):
+        data = client.get(CLASS + "/missed", headers=parent).json()
+        assert data["status"] == "ok" and data["summary"] == model.result["summary"]
+    assert len(calls) == 1
+
+
 def test_missed_summary_failure_and_calendar_conflicts_include_open_candidates(client, parent, teacher, missed_backend):
     from tests.integration.api.test_calendar import add, confirm
     mode, calls, model = missed_backend
@@ -1414,7 +1449,7 @@ def test_missed_summary_failure_and_calendar_conflicts_include_open_candidates(c
     assert {c["slot_id"] for c in conflicts if c["meetup_id"] == fixed["id"]} == {fixed["slots"][0]["id"]}
     assert all(c["events"][0]["title"] == "원 행사 변경" for c in conflicts)
     missed_post(mode)
-    for bad in (RuntimeError("[TEST] 호출 실패"), {"summary": ["두", "줄"]}, {"summary": ["줄\n바꿈", "둘", "셋"]}):
+    for bad in (RuntimeError("[TEST] 호출 실패"), {"summary": []}, {"summary": ["줄\n바꿈", "둘", "셋"]}):
         model.result = bad
         result = client.get(url, headers=parent).json()
         assert result["status"] == "summary_failed" and result["summary"] == [] and result["post_count"] == 1

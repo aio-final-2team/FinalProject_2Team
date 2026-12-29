@@ -4,6 +4,7 @@ from types import MappingProxyType
 from typing import Literal, Mapping
 
 from agents.graphs.work_types import ROUTES, Role, WorkType
+from app.modules.documents.tools import allowed_doc_types
 
 _CONTROL = ("write_card", "hold", "report_to_supervisor")
 _READ = ("documents", "calendar", "child_records", "daily_notes", "care", "memories", "open_cards")
@@ -12,7 +13,7 @@ ROLE_TOOLS: Mapping[Role, tuple[str, ...]] = MappingProxyType({
     "note": (*_CONTROL, *_READ, "photo_status", "draft_daily_notes"),
     "schedule": (*_CONTROL, *_READ, "forecast", "event_check", "consult_slots", "consult_history",
                  "summarize_consultation"),
-    "reply": (*_CONTROL, *_READ, "forecast", "law_article", "draft_answer", "group_inquiries", "schedule_read"),
+    "reply": (*_CONTROL, *_READ, "photo_activities", "forecast", "law_article", "draft_answer", "group_inquiries", "schedule_read"),
 })
 _ALL = frozenset().union(*ROLE_TOOLS.values())
 FORBIDDEN_TOOLS = MappingProxyType({role: _ALL.difference(tools) for role, tools in ROLE_TOOLS.items()})
@@ -42,7 +43,7 @@ _ARGUMENTS = {
     "write_card": ("kind", "payload"), "hold": ("reason",), "report_to_supervisor": ("reason", "needed"),
     "documents": ("doc_type", "query"), "calendar": ("query",), "event_check": ("query",),
     "draft_daily_notes": ("supplies",), "law_article": ("key",),
-    **{tool: ("date",) for tool in ("child_records", "daily_notes", "care", "forecast", "consult_slots")},
+    **{tool: ("date",) for tool in ("child_records", "daily_notes", "photo_activities", "care", "forecast", "consult_slots")},
 }
 
 
@@ -56,8 +57,10 @@ def check_tool(role: Role, work_type: WorkType, name: str, args: dict, *, has_ca
         raise ValueError("허용되지 않은 인자")
     if any(not isinstance(value, str) for key, value in args.items() if key != "payload"):
         raise ValueError("카드 내용 외에는 문자열만 허용")
+    if name == "photo_activities" and work_type != "inquiry":
+        raise PermissionError("보호자 문의에서만 사진 활동을 확인해요")
     if work_type == "complaint" and (name in _COMPLAINT_DENIED or (
-            name == "documents" and args.get("doc_type") not in ("notice", "policy"))):
+            name == "documents" and args.get("doc_type") not in allowed_doc_types(work_type))):
         raise PermissionError("민원 조회 범위 밖")
     if name != "write_card":
         return

@@ -149,7 +149,7 @@ def test_legacy_collaboration_preserves_sources(seeded_db, monkeypatch):
 
 @pytest.mark.parametrize("design", ["a", "legacy"])
 @pytest.mark.parametrize("choice", ["edit_approve", "approve"])
-def test_approved_reply_keeps_ai_hash(db_client, seeded_db, design, choice):
+def test_approved_reply_keeps_ai_hash(db_client, seeded_db, design, choice, ai_draft):
     if design == "a":
         rid, (cid,), _ = prepare(seeded_db)
     else:
@@ -168,7 +168,7 @@ def test_approved_reply_keeps_ai_hash(db_client, seeded_db, design, choice):
 
 
 @pytest.mark.parametrize("design", ["a", "legacy"])
-def test_urgent_fingerprints_each_open_reply(db_client, seeded_db, design):
+def test_urgent_fingerprints_each_open_reply(db_client, seeded_db, design, ai_draft):
     if design == "a":
         rid, ids, _ = prepare(seeded_db, count=2)
     else:
@@ -237,7 +237,7 @@ def test_split_sources_ignore_untrusted_labels(seeded_db, monkeypatch):
         assert PRIVATE not in str((overall, details)) and "첫 문의" not in str(details)
 
 
-def test_legacy_followup_reason(db_client, seeded_db, monkeypatch):
+def test_legacy_followup_reason(db_client, seeded_db, monkeypatch, ai_draft):
     rid, cid = create(db_client, "inquiry")
     assert decide(db_client, cid).status_code == 200
     model(monkeypatch, dict(risk_level="uncertain", risk_reason=PRIVATE))

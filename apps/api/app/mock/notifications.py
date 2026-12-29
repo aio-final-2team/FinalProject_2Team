@@ -5,7 +5,8 @@ from dataclasses import replace
 from app.api.labels import parent_label
 from app.core.care import unregistered_pickup_key
 from app.core.constants import (CARE_REQUEST_TYPES, CARE_MESSAGE_NOTICE, CARE_UPDATED_NOTICE, UNREGISTERED_PICKUP_CHECK,
-                                NOTIFICATION_TITLES as TITLES, consultation_booking_body, notification_title, rejection_body)
+                                NOTIFICATION_TITLES as TITLES, care_undone_body, consultation_booking_body, notification_title,
+                                rejection_body)
 from app.core.schedule import deliver_after
 from app.core.errors import ApiError
 from app.mock import store, notification_settings
@@ -71,6 +72,8 @@ def notify_event(ev, req, card):
             create(ev, req.assignee_id or store.director_of(req.org_id), "cancelled")
         elif ev.detail.get("care_decision") == "reject":
             create(ev, req.requester_id, "care_rejected", ev.detail["reason_text"])
+        elif ev.detail.get("care_decision") == "undo":
+            create(ev, req.requester_id, "care_undone", care_undone_body(req.type, ev.detail["reason_text"]))
         elif ev.detail.get("unregistered_pickup"):
             create(ev, store.director_of(req.org_id), "care_requested", UNREGISTERED_PICKUP_CHECK,
                    dedupe_key=unregistered_pickup_key(req.id, ev.detail.get("pickup_snapshot", {})))

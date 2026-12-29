@@ -83,7 +83,28 @@ export function useSaveNotificationSettings() {
 
 /** 교직원 AI에게 묻기. 원 자료를 근거로 답하고, 근거 문서가 서로 다르면 conflict가 true다 */
 export type StaffEvidence = { document_id: string; title: string; location: string; effective_date: string | null };
-export type StaffAnswer = { answer: string; evidence: StaffEvidence[]; conflict?: boolean };
+/** 말로 시킨 일의 확인 카드. text는 화면에 보일 글, value는 전·후를 견줄 값이다 */
+export type ActionField = { key: string; label: string; text: string; value: string };
+export type ActionCard = {
+  kind: "event_move" | "event_add" | "event_closed" | "record_add" | "busy_add";
+  title: string;
+  before: ActionField[] | null;
+  after: ActionField[];
+  steps: { method: "POST" | "DELETE"; path: string; body: Record<string, unknown> | null }[];
+  note: string | null;
+};
+export type StaffTask = "today" | "left" | "notes" | "consult";
+export type StaffAnswer = { task_keys?: StaffTask[]; show_care_link?: boolean; display_answer?: string; answer: string; evidence: StaffEvidence[]; conflict?: boolean; actions?: ActionCard[] };
+/** 카드의 걸음을 차례로 부르고, 바뀐 화면(원 일정·바쁜 시간·관찰 기록)을 새로 고친다 */
+export function useRunAction() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (card: ActionCard) => {
+      for (const step of card.steps) await api<unknown>(step.path, { method: step.method, ...(step.body ? { body: JSON.stringify(step.body) } : {}) });
+    },
+    onSettled: () => Promise.all(["calendar", "ask-cal", "busy-blocks", "v2-day-records"].map((key) => qc.invalidateQueries({ queryKey: [key] }))),
+  });
+}
 /* AI가 자료를 찾아 답하느라 20초를 넘길 때가 있어서 공통 제한(20초) 대신 90초를 기다린다 */
 export const useStaffAsk = () => useMutation({ mutationFn: (question: string) => api<StaffAnswer>("/api/v1/staff/ask", { method: "POST", signal: AbortSignal.timeout(90_000), body: JSON.stringify({ question }) }) });
 
