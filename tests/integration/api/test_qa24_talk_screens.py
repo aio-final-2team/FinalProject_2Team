@@ -525,7 +525,7 @@ def test_open_inbox_shows_a_letter_that_arrives_later(thread):
         items = rows[:arrived[0]] if "filter=needs_review" in route.request.url and "kind=daily_note" not in route.request.url else []
         return route.fulfill(json=dict(items=items, total=len(items), page=1, size=20, counts=dict(needs_review=len(items))))
 
-    page.route(re.compile(r"/api/v1/cards\\?"), cards)
+    page.route(re.compile(r"/api/v1/cards\?"), cards)
     page.goto("http://localhost/teacher/inbox")
     page.get_by_text("[TEST] 먼저 온 글").wait_for()
     assert not page.get_by_text("[TEST] 나중에 온 글").count()
