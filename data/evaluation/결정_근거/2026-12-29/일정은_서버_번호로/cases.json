@@ -1,0 +1,31 @@
+[
+  {
+    "id": "same-title",
+    "group_titles": [
+      "졸업 여행",
+      "졸업 여행",
+      "졸업여행"
+    ],
+    "rows": 6,
+    "identity": "three distinct conflict_group_id values",
+    "expected_groups": 3,
+    "before_calendar": 1,
+    "before_home": 2
+  },
+  {
+    "id": "different-title",
+    "rows": 6,
+    "identity": "one pair per conflict_group_id, event_id, candidate_id; conflict_group_id overrides different event/candidate IDs",
+    "expected_groups": 3,
+    "before_calendar": 6,
+    "before_home": 6
+  },
+  {
+    "id": "legacy",
+    "rows": 2,
+    "identity": "missing conflict_group_id and candidate_id; event_id=null",
+    "expected_groups": 2,
+    "before_calendar": 1,
+    "before_home": 1
+  }
+]

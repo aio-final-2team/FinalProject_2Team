@@ -8,37 +8,30 @@ import { ScreenTop } from "@/components/ScreenTop";
 import { StateView } from "@/components/StateView";
 import { useSession } from "@/app/session";
 import { dateLabel } from "@/domain/notes";
+import { calendarConflicts } from "@/domain/calendar";
 import { UploadSheet } from "./UploadSheet";
 
 const DAYS = 45;
 /** 문서에서 일정을 찾은 위치. 본문이면 알려 줄 게 없어서 숨긴다 */
 const place = (i: CalendarItem) => (i.location === "본문" || /^\d+\s*쪽$/.test(i.location) ? "" : i.location);
 
-const eventName = (item: CalendarItem) => item.title.replace(/\s+/g, "");
-
 function DateComparisons({ items }: { items: CalendarItem[] }) {
-  const conflicts = new Map<string, { name: string; title: string; dates: string[] }>();
-  for (const item of items) {
-    if (!item.conflict) continue;
-    const name = eventName(item);
-    const dates = [...new Set([item.date, ...(item.conflict_dates ?? [])])].sort();
-    conflicts.set(JSON.stringify([name, dates]), { name, title: item.title, dates });
-  }
-  if (!conflicts.size) return null;
+  const conflicts = calendarConflicts(items);
+  if (!conflicts.length) return null;
 
   return (
     <section className="mt-5 grid gap-2" aria-label="날짜 확인이 필요한 일정">
       <h2 className="px-1 text-footnote font-semibold text-ink2">날짜 확인이 필요한 일정</h2>
-      {[...conflicts].map(([key, { name, title, dates }]) => (
+      {conflicts.map(({ key, event, items }) => (
         <article key={key} className="rounded-lg bg-card p-3 shadow-card ring-1 ring-inset ring-sep">
           <div className="flex items-baseline justify-between gap-2">
-            <h3 className="break-keep text-callout font-semibold">{title}</h3>
+            <h3 className="break-keep text-callout font-semibold">{event.title}</h3>
             <span className="shrink-0 rounded-md bg-danger-tint px-2 py-1 text-caption font-semibold text-danger">날짜 다름</span>
           </div>
           <p className="mt-1 text-footnote text-ink2">원문에서 시작일을 확인해 주세요.</p>
           <dl className="mt-2 grid divide-y divide-sep rounded-md bg-fill px-3">
-            {dates.map((date) => {
-              const sources = new Map(items.filter((item) => item.date === date && eventName(item) === name)
+            {[...new Set([event.date, ...(event.conflict_dates ?? [])])].sort().map((date) => {
+              const sources = new Map(items.filter((item) => item.date === date)
                 .flatMap((item) => item.sources?.length ? item.sources : [item])
                 .map((source) => [source.document_id, source]));
               return (

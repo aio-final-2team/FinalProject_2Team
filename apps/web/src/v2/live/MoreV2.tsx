@@ -4,7 +4,7 @@ import { dayWord, mdText, range } from "./when";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { useSession } from "@/app/session";
-import { canSetClosedDay } from "@/domain/calendar";
+import { calendarConflicts, canSetClosedDay } from "@/domain/calendar";
 import { Back, Chev, Pill } from "./Icons";
 import { useQuery } from "@tanstack/react-query";
 import { api, ApiError } from "@/api/client";
@@ -12,7 +12,7 @@ import { DOC_TYPE_LABEL, useDocuments } from "@/api/documents";
 import { docKind, docTitle } from "@/domain/docTitle";
 import { isDeletable, KIND_LABEL, REASON_LABEL, statusOf, useDeleteMemory, useMemories, useRuleDecision, useSavedAnswerStatus, type Memory } from "@/api/memory";
 import { RELATION_LABEL, useDecideJoinRequest, useJoinRequests } from "@/api/account";
-import { calendarQuery, useConfirmEvent, BUSY_LABEL, kstDate, kstDay, kstHm, useBusyBlocks, useCreateBusyBlock, useDeleteBusyBlock, useNotificationSettings, useSaveNotificationSettings, type BusyKind } from "@/api/staff";
+import { calendarQuery, useConfirmEvent, BUSY_LABEL, kstDate, kstDay, kstHm, useBusyBlocks, useCreateBusyBlock, useDeleteBusyBlock, useNotificationSettings, useSaveNotificationSettings, type BusyKind, type CalendarItem } from "@/api/staff";
 import { usePushOpen } from "@/app/usePushOpen";
 import { useNotifications, useReadNotification, type Notification } from "@/api/notifications";
 import { TYPE_LABEL } from "@/api/requests";
@@ -124,10 +124,8 @@ export function MealsV2() {
 }
 
 /* ── 원 일정: 달력(아이엠스쿨 학사일정처럼 일정 있는 날만 점) + 고른 날 목록. 데이터는 원 일정 API(63) ── */
-type CalSource = { document_id: string; document_title: string; location: string };
-type CalItem = CalSource & { date: string; end_date: string | null; title: string; conflict?: boolean; conflict_dates?: string[]; sources?: CalSource[]; confirmed?: boolean; event_id?: string | null; closed?: boolean };
+type CalItem = CalendarItem;
 const iso = (y: number, m: number, d: number) => new Date(Date.UTC(y, m, d)).toISOString().slice(0, 10);
-const calendarName = (item: CalItem) => item.title.replace(/\s+/g, "");
 const comparisonDates = (item: CalItem) => [...new Set([item.date, ...(item.conflict_dates ?? [])])].sort();
 
 function CalendarDateComparison({ event, items, selected, role }: { event: CalItem; items: CalItem[]; selected: string; role: string | null }) {
@@ -141,7 +139,7 @@ function CalendarDateComparison({ event, items, selected, role }: { event: CalIt
       <dl className="list" style={{ margin: 0 }}>
         {comparisonDates(event).map((date) => {
           const sources = new Map(items
-            .filter((item) => item.date === date && calendarName(item) === calendarName(event))
+            .filter((item) => item.date === date)
             .flatMap((item) => item.sources?.length ? item.sources : [item])
             .map((source) => [source.document_id, source]));
           return (
@@ -184,16 +182,15 @@ export function CalendarV2() {
   const cells = [...Array(lead).fill(null), ...Array.from({ length: days }, (_, i) => iso(ym.y, ym.m, i + 1))];
   const move = (n: number) => { const d = new Date(Date.UTC(ym.y, ym.m + n, 1)); setYm({ y: d.getUTCFullYear(), m: d.getUTCMonth() }); setSel(d.toISOString().slice(0, 10)); };
   const picked = on(sel);
-  const comparisons = new Map(items.filter((event) => event.conflict)
-    .map((event) => [JSON.stringify([calendarName(event), comparisonDates(event)]), event]));
+  const comparisons = calendarConflicts(items);
   return (
     <>
       <Head title="원 일정" sub="확인한 일정만 보호자에게 보여요." back={role === "director" ? "현황" : "전체"} to={home} />
       <main className="main">
-        {comparisons.size > 0 && (
+        {comparisons.length > 0 && (
           <Group title="먼저 확인할 일정">
             <div className="col" style={{ gap: 10 }}>
-              {[...comparisons].map(([key, event]) => <CalendarDateComparison key={key} event={event} items={items} selected={sel} role={role} />)}
+              {comparisons.map(({ key, event, items }) => <CalendarDateComparison key={key} event={event} items={items} selected={sel} role={role} />)}
             </div>
           </Group>
         )}
