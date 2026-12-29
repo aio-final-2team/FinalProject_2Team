@@ -248,6 +248,7 @@ html.pv2-on [data-theme-toggle]{display:none}
 .pv2 .pill.gray{background:none;color:var(--ink2)}
 .pv2 .pill.now{background:none;color:var(--now)}
 .pv2 .pill.ok{background:none;color:var(--ink2)}
+.pv2 .pill.ai{background:none}
 /* 주 버튼은 블루 */
 .pv2 .btn.dark{background:var(--now)}
 .pv2 .btn.ghost{border:0;box-shadow:var(--shadow)}
