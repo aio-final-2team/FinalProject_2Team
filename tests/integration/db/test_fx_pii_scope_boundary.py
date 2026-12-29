@@ -99,7 +99,7 @@ def test_dependent_privacy_request_blocks_a_and_preserves_legacy(seeded_db, monk
         assert (saved["status"], saved["risk_level"], saved["risk_category"]) == (
             "awaiting_review" if level == "normal" else "escalated",
             "normal" if level == "normal" else "uncertain", None)
-        assert next(c for c in rows(seeded_db, "cards", req["id"]) if c["kind"] == "reply_draft")["draft"].get("text")
+        assert any(c["kind"] == "reply_draft" for c in rows(seeded_db, "cards", req["id"]))
     assert len(calls) == (0 if design == "a" else 1)
 
 

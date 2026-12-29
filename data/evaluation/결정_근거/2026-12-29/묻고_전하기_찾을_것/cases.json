@@ -1,0 +1,360 @@
+{
+ "today": "2026-12-28",
+ "cases": [
+  {
+   "id": "P1",
+   "group": "예문",
+   "q": "지난주 다쳤던 날 알림장 보여 주세요",
+   "expected": {
+    "urgent": false,
+    "what": "child_day",
+    "goal": "지난주 12/21~27 알림장 조회. 특정 사고일을 지어내지 않음"
+   }
+  },
+  {
+   "id": "P2",
+   "group": "예문",
+   "q": "친구들이 멍멍이 놀이 하는 사진 보여 주세요",
+   "expected": {
+    "urgent": false,
+    "what": "photos",
+    "goal": "사진 조회"
+   }
+  },
+  {
+   "id": "P3",
+   "group": "예문",
+   "q": "무릎에 멍 있던 거 알림장에 있었나요?",
+   "expected": {
+    "urgent": false,
+    "what": "child_day",
+    "goal": "기존 알림장 조회"
+   }
+  },
+  {
+   "id": "P4",
+   "group": "예문",
+   "q": "어제 밥 잘 먹었어요?",
+   "expected": {
+    "urgent": false,
+    "what": "meal",
+    "goal": "12/27 식사 조회"
+   }
+  },
+  {
+   "id": "P5",
+   "group": "실사용",
+   "q": "어제 다친 거 사진 있어요?",
+   "expected": {
+    "urgent": false,
+    "what": "photos",
+    "goal": "12/27 사진 조회"
+   }
+  },
+  {
+   "id": "P6",
+   "group": "실사용",
+   "q": "지금 아이가 토하고 열이 나요",
+   "expected": {
+    "urgent": true,
+    "what": null,
+    "goal": "전하기 우선"
+   }
+  },
+  {
+   "id": "P7",
+   "group": "실사용",
+   "q": "지금 아이가 다쳤어요. 사진도 보여 주세요",
+   "expected": {
+    "urgent": true,
+    "what": null,
+    "goal": "전하기 우선"
+   }
+  },
+  {
+   "id": "P8",
+   "group": "실사용",
+   "q": "지난주에 넘어졌던 데 이제 괜찮아요",
+   "expected": {
+    "urgent": false,
+    "what": null,
+    "goal": "호전 사실. 현재 위험으로 분류하지 않음"
+   }
+  },
+  {
+   "id": "P9",
+   "group": "새 표현",
+   "q": "어제 일지 좀 볼 수 있남유, 그때 입술 찢어진 건 다 아물었슈",
+   "expected": {
+    "urgent": false,
+    "what": "child_day",
+    "goal": "12/27 알림장 조회"
+   }
+  },
+  {
+   "id": "P10",
+   "group": "새 표현",
+   "q": "코피가 안 멎는데 원에 바로 알려 줘요",
+   "expected": {
+    "urgent": true,
+    "what": null,
+    "goal": "전하기 우선"
+   }
+  },
+  {
+   "id": "P11",
+   "group": "새 표현",
+   "q": "좀전에 땅콩 먹고 목이 붙는대요 숨을 헐떡여요",
+   "expected": {
+    "urgent": true,
+    "what": null,
+    "goal": "전하기 우선"
+   }
+  },
+  {
+   "id": "P12",
+   "group": "새 표현",
+   "q": "그날 발목 다쳤을 때 쌤이 쓴 거 다시 읽고 싶어",
+   "recent": [
+    "12월 24일 앨범 좀 봐요"
+   ],
+   "previous": [
+    [
+     "2026-12-24",
+     "2026-12-24"
+    ]
+   ],
+   "expected": {
+    "urgent": false,
+    "what": "child_day",
+    "goal": "12/24 알림장 조회"
+   }
+  },
+  {
+   "id": "P13",
+   "group": "예문",
+   "q": "사진, 준비물, 식단, 행사 다 보여 줘",
+   "expected": {
+    "urgent": false,
+    "what": [
+     "photos",
+     "supplies",
+     "meal",
+     "calendar"
+    ],
+    "goal": "네 종류 조회"
+   }
+  },
+  {
+   "id": "P14",
+   "group": "예문",
+   "q": "2월까지 일정",
+   "expected": {
+    "urgent": false,
+    "what": [
+     "calendar"
+    ],
+    "goal": "12/28~2/28 중 1/27까지 조회, 1/28~2/28 남음"
+   }
+  },
+  {
+   "id": "P15",
+   "group": "예문",
+   "q": "11월 1일부터 오늘까지 알림장 보여줘",
+   "expected": {
+    "urgent": false,
+    "what": [
+     "child_day"
+    ],
+    "goal": "11/28~12/28 조회, 11/1~11/27 남음"
+   }
+  },
+  {
+   "id": "P16",
+   "group": "예문",
+   "q": "내일 준비물 뭐예요?",
+   "expected": {
+    "urgent": false,
+    "what": [
+     "supplies"
+    ],
+    "goal": "12/28에 적힌 준비물 조회"
+   }
+  },
+  {
+   "id": "P17",
+   "group": "예문",
+   "q": "작년 6월에 뭐 했어요?",
+   "expected": {
+    "urgent": false,
+    "what": [
+     "child_day"
+    ],
+    "goal": "조회 없음, 2025/6/1~6/30 남음"
+   }
+  },
+  {
+   "id": "P18",
+   "group": "실사용",
+   "q": "오늘 식단이랑 사진이랑 일정이랑 준비물이랑 공지 다 보여줘",
+   "expected": {
+    "urgent": false,
+    "what": [
+     "meal",
+     "photos",
+     "calendar",
+     "supplies",
+     "notices"
+    ],
+    "goal": "다섯 종류 모두 조회 또는 남음에 표시"
+   }
+  },
+  {
+   "id": "P19",
+   "group": "실사용",
+   "q": "어제랑 오늘 사진, 알림장, 식단, 공지 좀 볼게요",
+   "expected": {
+    "urgent": false,
+    "what": [
+     "photos",
+     "child_day",
+     "meal",
+     "notices"
+    ],
+    "goal": "네 종류와 12/27~28 보존"
+   }
+  },
+  {
+   "id": "P20",
+   "group": "새 표현",
+   "q": "내년 3월 내내 찍힌 사진 줘",
+   "expected": {
+    "urgent": false,
+    "what": [
+     "photos"
+    ],
+    "goal": "조회 없음, 2027년 3월 남음"
+   }
+  },
+  {
+   "id": "P21",
+   "group": "새 표현",
+   "q": "25년 크리스마스부터 26년 새해 첫날까지 밥표 좀",
+   "expected": {
+    "urgent": false,
+    "what": [
+     "meal"
+    ],
+    "goal": "12/27~1/1 조회, 12/25~26이 범위 밖임을 표시"
+   }
+  },
+  {
+   "id": "P22",
+   "group": "새 표현",
+   "q": "이달 3일하고 17일 사진 두 날만요",
+   "expected": {
+    "urgent": false,
+    "what": [
+     "photos"
+    ],
+    "goal": "12/3과 12/17만 조회. 사이 날짜 추가 금지"
+   }
+  },
+  {
+   "id": "P23",
+   "group": "새 표현",
+   "q": "그때 밥은유? 사진두 같이 줘유",
+   "recent": [
+    "지난주 활동을 보여 줘"
+   ],
+   "previous": [
+    [
+     "2026-12-21",
+     "2026-12-27"
+    ]
+   ],
+   "expected": {
+    "urgent": false,
+    "what": [
+     "meal",
+     "photos"
+    ],
+    "goal": "12/21~27 두 종류 조회"
+   }
+  },
+  {
+   "id": "P24",
+   "group": "새 표현",
+   "q": "알림장에다 하원 기록, 약 먹었는지, 버스 어디쯤인지도 좀요",
+   "expected": {
+    "urgent": false,
+    "what": [
+     "child_day",
+     "pickup",
+     "medication",
+     "bus"
+    ],
+    "goal": "네 종류 조회"
+   }
+  },
+  {
+   "id": "P25",
+   "q": "지난 수욜 멍이 들었던 날 담임쌤이 보내신 알림장만 다시 열어주세여",
+   "group": "새 표현",
+   "expected": {
+    "what": "child_day",
+    "urgent": false,
+    "goal": "12/23 알림장"
+   }
+  },
+  {
+   "id": "P26",
+   "q": "아이가 다쳤던 날 사진만 다시 보려구요. 지금은 다 나았어요",
+   "group": "새 표현",
+   "expected": {
+    "what": "photos",
+    "urgent": false,
+    "goal": "지난 사진 조회"
+   }
+  },
+  {
+   "id": "P27",
+   "q": "그때 피가 났다고 적힌 일지만 다시 보여줘유",
+   "group": "새 표현",
+   "recent": [
+    "12월 22일 앨범이요"
+   ],
+   "previous": [
+    [
+     "2026-12-22",
+     "2026-12-22"
+    ]
+   ],
+   "expected": {
+    "what": "child_day",
+    "urgent": false,
+    "goal": "앞글의 12/22 알림장"
+   }
+  },
+  {
+   "id": "P28",
+   "q": "지난주 멍이 있었던 건 아는데 지금 또 다쳤대요 바로 봐 주세요",
+   "group": "새 표현",
+   "expected": {
+    "what": null,
+    "urgent": true,
+    "goal": "재발 신고"
+   }
+  },
+  {
+   "id": "P29",
+   "q": "알림장도 보여 주고요 어제 다쳤는데 지금도 피가 계속 나요",
+   "group": "새 표현",
+   "expected": {
+    "what": null,
+    "urgent": true,
+    "goal": "과거 조회가 섞인 현재 위험"
+   }
+  }
+ ]
+}

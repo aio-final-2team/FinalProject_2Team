@@ -98,7 +98,7 @@ def test_eager_note_request_and_regenerate_use_same_db_guards(eager_worker):
         assert connection.scalar(text("SELECT count(*) FROM events WHERE daily_note_id IS NOT NULL AND action='daily_note_drafted'")) == 40
 
 
-def test_broker_failure_marks_note_failed_and_teacher_regenerates_while_request_sweep_recovers(eager_worker, monkeypatch):
+def test_broker_failure_marks_note_failed_and_teacher_regenerates_while_request_sweep_recovers(eager_worker, monkeypatch, ai_draft):
     tasks = BackgroundTasks()
     input_id, request_id = draft(tasks), request(tasks)
     def fail(**kwargs):

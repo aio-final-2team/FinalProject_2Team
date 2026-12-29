@@ -68,9 +68,9 @@ def test_care_requests_have_no_risk_level(request_type):
     ("urgent_complaint", "complaint", "긴급 민원"),
     ("urgent_complaint", "inquiry", "긴급 문의"),
     ("urgent_complaint", "consultation", "긴급 상담"),
-    ("uncertain_complaint", "inquiry", "AI 판단 불확실 문의"),
-    ("uncertain_complaint", None, "AI 판단 불확실 민원"),
-    ("new_card", "inquiry", "새 카드가 왔어요"),
+    ("uncertain_complaint", "inquiry", "분류 확인이 필요한 문의"),
+    ("uncertain_complaint", None, "분류 확인이 필요한 민원"),
+    ("new_card", "inquiry", "새 요청이 왔어요"),
 ])
 def test_risk_notice_title_names_request_type_but_kind_stays(kind, request_type, title):
     assert notification_title(kind, request_type) == title

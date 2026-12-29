@@ -3,7 +3,7 @@
 from uuid import UUID
 
 from app.core.schedule import KST
-from app.core.care import LIST_KEYS, care_view, check_decision, check_parent_change, request_intent, result_line, updated_detail
+from app.core.care import LIST_KEYS, sort_minute, care_view, check_decision, check_parent_change, request_intent, result_line, updated_detail
 from app.core.constants import CARE_REQUEST_TYPES, UNREGISTERED_PICKUP_CHECK
 from app.core.errors import ApiError
 from app.mock import seed, store
@@ -11,6 +11,11 @@ from app.mock import seed, store
 
 def view(req):
     return {**care_view([e.__dict__ for e in store.events_of(req.id)], req.type, req.care_detail), "care_date": req.care_date or req.created_at.astimezone(KST).date()}
+
+
+def relation_of(child_id, guardian_id):
+    key = (child_id, guardian_id)
+    return store.state().guardian_relations.get(key) or seed.GUARDIAN_RELATIONS.get(key, "other")
 
 
 def guardians(user, child_id):
@@ -22,7 +27,8 @@ def guardians(user, child_id):
             store.deny(user)
     else:
         store.classroom_in_scope(user, child.classroom_id)
-    return {"items": sorted([{"id": u.id, "display_name": u.display_name}
+    return {"items": sorted([{"id": u.id, "display_name": u.display_name,
+                              "relation": relation_of(child_id, u.id)}
                              for u in store.state().users.values() if u.id in child.guardian_ids
                              and u.org_id == child.org_id and u.is_active and u.role == "parent"],
                             key=lambda u: (u["display_name"], str(u["id"])))}
@@ -33,7 +39,7 @@ def validate_guardian(user, child_id, guardian_id):
         raise ApiError(422, "VALIDATION_FAILED", field="pickup_guardian_id")
     guardian = store.state().users[guardian_id]
     return {"pickup_guardian_id": str(guardian_id), "pickup_name": guardian.display_name,
-            "pickup_relation": seed.GUARDIAN_RELATIONS.get((child_id, guardian_id), "other")}
+            "pickup_relation": relation_of(child_id, guardian_id)}
 
 
 def decision(user, request_id, body):
@@ -112,14 +118,16 @@ def listing(user, classroom_id, status, page, size, sort):
                 and r.classroom_id in classes and r.type in CARE_REQUEST_TYPES
                 and (classroom_id is None or r.classroom_id == classroom_id)
                 and (status is None or r.status == status)]
-        from app.api.labels import staff_label
+        from app.api.labels import resolution, staff_label
         rows.sort(key=lambda r: (getattr(r, sort.lstrip("-")), str(r.id)), reverse=sort.startswith("-"))
         return {"items": [{"id": r.id, "type": r.type, "title": r.title, "status": r.status,
                            "child_id": r.child_id, "child_name": store.state().children[r.child_id].display_name,
                            "status_label": staff_label(r.status, r.type,
-                                                       cancelled_by_parent=current["cancelled_by_parent"]), "created_at": r.created_at, "updated_at": r.updated_at,
+                                                       cancelled_by_parent=current["cancelled_by_parent"]),
+                           "resolution": resolution(r.status, current["cancelled_by_parent"], False), "created_at": r.created_at, "updated_at": r.updated_at,
                            **{k: v for k, v in current.items()
                               if k in LIST_KEYS},
+                           "sort_minute": sort_minute(current.get("pickup_time" if r.type == "pickup" else "medication_time")),
                            "intent": request_intent(r.type, r.intent),
                            "next_action": "confirm" if r.status == "received" else "complete" if r.status == "assigned" else None}
                           for r in rows[(page-1)*size:page*size] for current in (view(r),)],

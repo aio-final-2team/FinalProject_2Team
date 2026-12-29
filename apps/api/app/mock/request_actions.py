@@ -7,7 +7,7 @@ from app.core.errors import ApiError
 from app.core.consents import require_complete
 from app.core.care import request_intent
 from app.core.constants import CARE_REQUEST_TYPES
-from app.api.labels import parent_label, staff_label
+from app.api.labels import notice_kinds, parent_label, resolution, staff_label, timeline_stage
 from app.api.schemas.common import Period
 from app.api.schemas.requests import (ConsultationOut, MessageOut, RequestDetailOut,
                                       RequestView, SlotOut, TimelineItem)
@@ -29,14 +29,19 @@ def detail(user, request_id):
         req = store.request_in_scope(user, request_id)
         label = parent_label if user.role == "parent" else staff_label
         timeline: list[TimelineItem] = []
-        for e in store.events_of(req.id):
+        events = store.events_of(req.id)
+        messages = store.messages_of(req.id)
+        kinds = {} if user.role == "parent" else notice_kinds(
+            [m.id for m in messages if m.sender_type == "agent"], ((e.action, e.detail) for e in events))
+        for e in events:
             if e.to_status is None:
                 continue
             text = label(e.to_status, req.type, req.assignee_id, req.parent_confirmed_at,
                          cancelled_by_parent=e.detail.get("cancelled_by_parent", False),
                          consult_cancelled=e.action == "cancelled")
-            if not timeline or timeline[-1].label != text:
-                timeline.append(TimelineItem(label=text, at=e.created_at))
+            stage = timeline_stage(e.to_status)
+            if not timeline or timeline[-1].label != text or timeline[-1].stage != stage:
+                timeline.append(TimelineItem(label=text, at=e.created_at, stage=stage))
         consultation = None
         if req.type == "consultation":
             consultation = ConsultationOut(slots=[
@@ -45,17 +50,20 @@ def detail(user, request_id):
             ], booking=consultation_video.confirmed(req.id), requested_mode=req.consult_mode,
                 cancellations=cancellation.history(req.id))
         care_state = care.view(req) if req.type in CARE_REQUEST_TYPES else None
+        by_parent = bool(care_state and care_state["cancelled_by_parent"])
+        consult_cancelled = cancellation.is_cancelled(req)
         return RequestDetailOut(
             request=RequestView(id=req.id, type=req.type, title=req.title, status=req.status,
+                                resolution=resolution(req.status, by_parent, consult_cancelled),
                                 status_label=label(req.status, req.type, req.assignee_id, req.parent_confirmed_at,
-                                                   cancelled_by_parent=bool(care_state and care_state["cancelled_by_parent"]),
-                                                   consult_cancelled=cancellation.is_cancelled(req)),
+                                                   cancelled_by_parent=by_parent,
+                                                   consult_cancelled=consult_cancelled),
                                 missing_fields=care_state["missing_fields"] if care_state else req.missing_fields,
                                 hold_until=store.hold_until_of(req.id), parent_confirmed_at=req.parent_confirmed_at,
                                 created_at=req.created_at, updated_at=req.updated_at, source_note=source_note(req),
                                 child_id=req.child_id, child_name=_child_name(req)),
             messages=[MessageOut(id=m.id, sender_type=m.sender_type, sender_role=m.sender_role, body=m.body,
-                                 created_at=m.created_at) for m in store.messages_of(req.id)],
+                                 created_at=m.created_at, scope_notice_kind=kinds.get(m.id)) for m in messages],
             timeline=timeline, consultation=consultation,
             care=care_state,
             rejection=(care_state["rejection"] if care_state else store.rejection_of(req.id))
@@ -182,10 +190,11 @@ def listing(user, status, page, size, sort, answered_by=None, classroom_id=None,
                 action = "시간을 골라 주세요" if r.type == "consultation" else "정보를 더 알려 주세요"
             if r.type == "complaint" and r.status == "sent_or_booked" and r.parent_confirmed_at is None:
                 action = "답변을 확인해 주세요"
+            by_parent = r.type in CARE_REQUEST_TYPES and r.status == "rejected" and care.view(r)["cancelled_by_parent"]
             return {"id": r.id, "type": r.type, "title": r.title, "status": r.status,
+                    "resolution": resolution(r.status, by_parent, r.id in cancelled),
                     "status_label": parent_label(r.status, r.type, r.assignee_id, r.parent_confirmed_at,
-                                                 cancelled_by_parent=care.view(r)["cancelled_by_parent"]
-                                                 if r.type in CARE_REQUEST_TYPES and r.status == "rejected" else False,
+                                                 cancelled_by_parent=by_parent,
                                                  consult_cancelled=r.id in cancelled),
                     "updated_at": r.updated_at, "created_at": r.created_at,
                     "consult_start": (b := store.confirmed_booking_of(r.id)) and b.period["start"],
@@ -229,6 +238,7 @@ def staff_listing(user, status, page, size, sort, answered_by, classroom_id, typ
             cancelled_by_parent = care.view(req)["cancelled_by_parent"] if is_care and req.status == "rejected" else False
             items.append({**{k: getattr(req, k) for k in ("id", "type", "title", "status", "updated_at", "classroom_id")},
                           **requester_fields(req), "answered_by": answer, "intent": request_intent(req.type, req.intent),
+                          "resolution": resolution(req.status, cancelled_by_parent, req.id in cancelled),
                           "status_label": staff_label(req.status, req.type, cancelled_by_parent=cancelled_by_parent,
                                                       consult_cancelled=req.id in cancelled),
                           "next_action": ("confirm" if req.status == "received" else

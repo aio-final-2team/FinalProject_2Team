@@ -51,16 +51,21 @@ def test_teacher_day_from_record_to_sent_note(web, client, width):
     page.get_by_role("textbox", name="오늘 반 활동", exact=True).fill("[TEST] 산책을 했어요.")
     page.get_by_role("button", name="직접 쓴 활동으로 초안 만들기").click()
     page.wait_for_url("**/teacher/notes/check", timeout=60000)
-    # 3) 확인할 것이 있으면 [확인했어요]로 모두 마친 뒤 보내기
+    # 3) 모든 아이 알림장을 [확인했어요]로 마친 뒤 반 전체에 보내기
+    send = page.get_by_role("button", name="명에게 일괄 발송")
     for _ in range(30):
-        if page.get_by_role("button", name="명에게 보내기").count():
+        if send.count():
             break
         row = page.get_by_role("region", name="아이별 확인 사유").locator("button.li").first
         row.click()
         page.get_by_role("button", name="확인했어요").click()
         page.wait_for_timeout(600)
-    page.get_by_role("button", name="명에게 보내기").click()
+    send.click()
+    ask = page.get_by_role("dialog", name="알림장 보내기 확인")
+    ask.wait_for()
+    page.wait_for_timeout(500)  # 창이 다 올라온 뒤부터 누름을 받는다
+    ask.get_by_role("button", name="보내기", exact=True).click()
     page.wait_for_url("**/teacher/notes/history**", timeout=30000)
-    page.get_by_text("명에게 보냈어요").wait_for()
+    page.get_by_text("명에게 보냄").wait_for()
     assert not page.evaluate("document.documentElement.scrollWidth > innerWidth")
     assert not rejected, rejected

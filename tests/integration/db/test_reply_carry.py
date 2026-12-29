@@ -105,7 +105,7 @@ def test_unanswered_question_and_instruction_survive_follow_up(db_client, seeded
     assert detail["director_instruction"]["text"] == INSTRUCTION
     # 지시는 카드의 근거 칸에 '원장님 지시'로 보이기만 하고, 답을 쓰고 검사하는 AI에는 가지 않아요.
     assert any("돌봄 되는지도요" in text_ for text_ in seen) and not any("행정실" in text_ for text_ in seen)
-    assert [(e["location"], e["quote"]) for e in detail["evidence"]] == [("원장님 지시", INSTRUCTION)]
+    assert [(e["source_kind"], e["quote"]) for e in detail["evidence"]] == [("director_instruction", INSTRUCTION)]
     assert "no_evidence" in detail["warnings"]
     assert _detail(db_client, shoes["id"])["director_instruction"] is None
 

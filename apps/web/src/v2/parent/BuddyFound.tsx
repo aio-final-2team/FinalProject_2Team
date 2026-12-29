@@ -3,11 +3,11 @@
    일부만 있으면 있는 것을 먼저 보이고 없는 날은 없다고 말한다. 아무것도 없으면 onEmpty로 '선생님께 묻기' 카드를 띄운다. */
 import { useEffect, useRef, type ReactNode } from "react";
 import { Link } from "react-router";
-import { useQueries } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { useAlbum } from "@/api/feed";
 import { useFamilyClassPhotos } from "@/api/classPhotos";
 import { useMyRequests, type CareInput, type RequestSummary, type RequestType } from "@/api/requests";
-import { kstDate, kstDay, kstHm, useCalendar } from "@/api/staff";
+import { calendarQuery, kstDate, kstDay, kstHm, useCalendar } from "@/api/staff";
 import { AuthPhoto } from "@/components/AuthPhoto";
 import { itemLabel, noMd, type Child } from "@/domain/notes";
 import { md, notesOn, useBus } from "./data";
@@ -74,10 +74,16 @@ function Shell({ line, children, onAsk, quiet }: { line: ReactNode; children?: R
   );
 }
 
+/** 알림장이 오지 않은 날. 원이 쉰 날은 빼고, 달력이나 그날 알림장을 못 읽었으면 없다고 하지 않는다 */
+export const missingDays = (days: string[], closed: string[] | undefined, notes: ({ child_id: string }[] | undefined)[], child: string) =>
+  closed ? days.filter((d, i) => !closed.includes(d) && notes[i] && !notes[i].some((n) => n.child_id === child)) : [];
+
 /** 기간 안 알림장에서 이 아이의 그 항목들 */
 function useNoteHits(look: Look, child: Child, name: string) {
   const days = dayList(look.from, look.to);
   const qs = useQueries({ queries: days.map((d) => ({ ...notesOn(d), staleTime: 60_000 })) });
+  /* 원이 쉰 날은 서버 달력이 정한다(주말·공휴일·확인한 휴원). 달력을 못 읽으면 빠진 날을 말하지 않는다 */
+  const closed = useQuery({ ...calendarQuery(look.from, look.to), enabled: days.length > 1 }).data?.closed_days;
   const ready = qs.every((q) => !q.isPending);
   const keys = NOTE_KEYS[look.what] ?? [];
   const label = (k: string, it: { key: string; label: string }) => k === "child" ? `${name} 이야기` : k === "day" ? "반 활동" : k === "meal" ? "식단" : k === "pickup" ? "하원" : itemLabel(it);
@@ -85,9 +91,8 @@ function useNoteHits(look: Look, child: Child, name: string) {
     const note = qs[i].data?.find((n) => n.child_id === child.id);
     return (note?.content.items ?? []).filter((it) => keys.includes(it.key) && it.value?.trim()).map((it) => ({ d, it }));
   });
-  /* 알림장이 오지 않은 평일만 없다고 말한다(주말은 원이 쉰다) */
-  const missing = ready ? days.filter((d, i) => !["토", "일"].includes(weekday(d)) && !qs[i].data?.some((n) => n.child_id === child.id)) : [];
   const failed = qs.some((q) => q.isError);
+  const missing = missingDays(days, closed, qs.map((q) => q.data), child.id);
   const links = hits.slice(0, SHOWN).map(({ d, it }, k) => (
     <Link key={k} className="src" to={`/parent/notes/${d}`}><b>{md(d)} 알림장 · {label(it.key, it)}</b>{noMd(it.value)}</Link>
   ));

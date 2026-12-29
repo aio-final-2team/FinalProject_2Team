@@ -141,6 +141,7 @@ def test_an_unclear_risk_is_judged_again_in_its_own_request(seeded_db, db_client
     rid = ask(seeded_db, f"{FIRST} {SECOND}", FIRST, (SECOND, dict(risk_level="uncertain")))
     row, = asks(db_client)
     assert row["reason"].startswith("H6")
+    assert row["confirm_resolves"] is True  # 확인은 '이어 가지 않기'라 그 부탁이 끝난다
     second = go_on(db_client, row)
     assert not asks(db_client)
     with seeded_db.connect() as conn:
