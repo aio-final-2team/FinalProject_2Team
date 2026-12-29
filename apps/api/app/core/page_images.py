@@ -7,6 +7,7 @@ from pathlib import PurePath
 from PIL import Image, ImageDraw
 import pdfplumber
 from app.core import config, media
+from app.core.constants import MAX_DOCUMENT_IMAGE_PAGES
 from app.core.memory_rules import mask_child_names
 from agents.guardrails.sensitive import SENSITIVE, mask_sensitive
 from app.core.document_text import IMAGE_SUFFIXES, document_image
@@ -57,7 +58,7 @@ def masked_pages(data, names, *, skipped=None, unread=None, partial=None):
     try:
         with pdfplumber.open(BytesIO(data)) as pdf:
             total = len(pdf.pages)
-            if total > 6 or not config.settings.event_page_images:
+            if total > MAX_DOCUMENT_IMAGE_PAGES or not config.settings.event_page_images:
                 skipped.extend(range(1, len(pdf.pages) + 1))
                 return []
             result = []
@@ -116,7 +117,7 @@ def store(doc, data, names, *, result=None):
             skipped, unread, partial = (result[key] for key in ("skipped", "unread", "partial"))
         output = BytesIO()
         with ZipFile(output, "w") as archive:
-            for n, image in zip((i for i in range(1, 7) if i not in skipped), images):
+            for n, image in zip((i for i in range(1, MAX_DOCUMENT_IMAGE_PAGES + 1) if i not in skipped), images):
                 archive.writestr(f"{n}.jpg", image)
             archive.writestr("skipped.json", json.dumps(skipped))
             archive.writestr("unread.json", json.dumps(unread))

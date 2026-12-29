@@ -51,7 +51,7 @@ def decide(material, payload, *, live):
     """반마다 한 번 정해요. 대역(live=False)은 바깥을 부르지 않아요."""
     if material is None or not live:
         return stand_in(material)
-    if not material["teacher"] and not any(doc["source"] == "notice" for doc in material["documents"]):
+    if not material["teacher"] and not material["documents"]:
         return EMPTY
     names, room = payload.get("mask_names") or (), (payload.get("classroom") or {}).get("name")
     try:
@@ -61,8 +61,9 @@ def decide(material, payload, *, live):
         kept = stand_in(material)
         if not material["documents"]:
             return kept
-        problem, action = (("준비물을 가정통신문과 견줘 보지 못했어요.", "통신문과 맞는지 직접 확인해 주세요.") if material["teacher"] else
-                           ("가정통신문에서 준비물을 확인하지 못했어요.", "통신문을 보고 챙길 것이 있으면 직접 적어 주세요."))
+        source = " · ".join(doc["title"] for doc in material["documents"] if doc.get("title")) or "올린 자료"
+        problem, action = ((f"준비물을 {source}와 견줘 보지 못했어요.", f"{source}와 맞는지 직접 확인해 주세요.") if material["teacher"] else
+                           (f"{source}에서 준비물을 확인하지 못했어요.", f"{source}를 보고 챙길 것이 있으면 직접 적어 주세요."))
         return dict(kept, checks=[_check("check_failed", problem, action)], hold=Hold(HoldCode.ANSWER_GAP, problem))
 
 
@@ -75,9 +76,9 @@ def settle(decided, before, now):
     """저장 직전 자료가 AI가 읽은 자료와 같을 때만 그 판단을 써요. 다르면 다시 묻지 않고 선생님께 넘겨요."""
     if before == now:
         return decided
-    problem = "준비물을 확인하는 사이 가정통신문이나 원 일정이 바뀌었어요."
+    problem = "준비물을 확인하는 사이 올린 자료나 원 일정이 바뀌었어요."
     return dict(lines=decided["lines"] if now and now["teacher"] else [],
-                checks=decided["checks"] + [_check("check_failed", problem, "통신문을 보고 준비물이 맞는지 확인해 주세요.")],
+                checks=decided["checks"] + [_check("check_failed", problem, "올린 자료를 보고 준비물이 맞는지 확인해 주세요.")],
                 hold=decided["hold"] or Hold(HoldCode.ANSWER_GAP, problem))
 
 
@@ -95,15 +96,16 @@ def _decided(material, rows):
 def _conflict(row, teacher):
     if row["conflict"] is False:
         return None
+    source = row.get("document_title") or "올린 자료"
     quote = " / ".join(row["quotes"])
     quote = quote[:120] + "…" if len(quote) > 120 else quote
     if row["conflict"] is None:
-        problem = "준비물이 가정통신문과 맞는지 확인해 주세요." if teacher else "가정통신문의 준비물이 다음 등원일 것인지 확인해 주세요."
+        problem = f"준비물이 {source}와 맞는지 확인해 주세요." if teacher else f"{source}의 준비물이 다음 등원일 것인지 확인해 주세요."
     elif teacher:
-        problem = "준비물이 가정통신문과 달라 보여요." if quote else "준비물에 적은 날짜가 맞는지 확인해 주세요."
+        problem = f"준비물이 {source}와 달라 보여요." if quote else "준비물에 적은 날짜가 맞는지 확인해 주세요."
     else:
-        problem = "가정통신문의 준비물 날짜가 서로 맞지 않아 보여요."
-    action = f"통신문에 ‘{quote}’ 줄이 있어요. 보고 맞게 고쳐 주세요." if quote else "원이 여는 날인지 보고 맞게 고쳐 주세요."
+        problem = f"{source}의 준비물 날짜가 서로 맞지 않아 보여요."
+    action = f"{source}에 ‘{quote}’ 줄이 있어요. 보고 맞게 고쳐 주세요." if quote else "원이 여는 날인지 보고 맞게 고쳐 주세요."
     return _check("date_check", problem, action, row["value"])
 
 

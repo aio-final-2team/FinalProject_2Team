@@ -58,3 +58,25 @@ def test_unread_image_returns_failed_and_clear_message(db_client, scans, monkeyp
     assert doc["ingest_status"] == "failed" and doc["chunk_count"] == 0
     assert doc["error"]["message"] == "서류를 읽지 못했어요. 글씨가 또렷하게 보이게 다시 올려 주세요."
     assert db_client.get(f"{BASE}/documents/{doc['id']}", headers=headers(seed.DIRECTOR)).status_code == 404
+
+
+@pytest.mark.parametrize("scan", [True, False], ids=["seven_scan_pages", "seven_text_pages"])
+def test_seven_page_pdf_explains_the_scan_limit_but_keeps_text_uploads(db_client, scans, monkeypatch, scan):
+    from pypdf import PdfReader, PdfWriter
+    from tests.document_formats import document_bytes
+    source = PdfReader(BytesIO(document_bytes("pdf", "" if scan else "[TEST] text on every page")))
+    writer, output = PdfWriter(), BytesIO()
+    for _ in range(7):
+        writer.add_page(source.pages[0])
+    writer.write(output)
+    monkeypatch.setattr(page_read, "_write", lambda *a, **k: pytest.fail("[TEST] 7쪽 PDF는 그림 AI를 부르지 않아요"))
+    result = db_client.post(BASE + "/documents", headers=headers(seed.DIRECTOR),
+                           files={"file": ("[TEST] seven.pdf", output.getvalue(), "application/pdf")},
+                           data={"doc_type": "notice", "visibility": "parents", "effective_from": "2027-01-01"})
+    assert result.status_code == 202, result.text
+    doc = result.json()["document"]
+    if scan:
+        assert doc["ingest_status"] == "failed"
+        assert doc["error"]["message"] == "스캔한 서류는 한 번에 6쪽까지 읽어요. 나눠서 올려 주세요."
+    else:
+        assert doc["ingest_status"] == "succeeded" and doc["chunk_count"] > 0 and doc["error"] is None
