@@ -204,3 +204,20 @@ html[data-keyboard] .v2.v2-in .scr,
 html[data-hide-tabs] .v2.v2-in .scr {
   height: 100dvh;
 }
+
+/* 일반 UI 아이콘의 캔버스만. 로고·캐릭터(120), 촬영 게이지(320), 이미지 에셋은 제외한다. */
+:root[style*="--ui-icon-scale"] svg:is([viewBox="0 0 24 24"], [viewBox="0 0 20 20"], [viewBox="0 0 8 14"]) {
+  zoom: var(--ui-icon-scale);
+  flex-shrink: 0;
+}
+/* 공용 Icon의 100% SVG도 고정 px 아이콘과 같은 비율로 키운다. */
+svg[viewBox="0 0 24 24"][width="100%"] { width: inherit; height: auto; }
+/* 실제 확대 화면에서 확인된 아래 메뉴 잘림·겹침만 여백으로 푼다. */
+:root[style*="--ui-icon-scale"] .pv2 { --tabh: calc(76px + max(8px, env(safe-area-inset-bottom))); }
+:root[style*="--ui-icon-scale"] nav[data-bottom-bar]:not(.tabs) { grid-auto-columns: minmax(0, 1fr); align-items: start; text-align: center; }
+nav[data-bottom-bar]:not(.tabs) .inline-block:has(> svg[width="100%"]) { margin-right: calc(24px * (var(--ui-icon-scale) - 1)); margin-bottom: calc(24px * (var(--ui-icon-scale) - 1)); }
+:root[style*="--ui-icon-scale"] .under:is([aria-label="소식 고르기"], [aria-label="받은함 상태"]) button { height: auto; min-height: 44px; padding-block: 8px; }
+:root[style*="--ui-icon-scale"] .pv2 .bstops-me { display: none; }
+@media (max-width: 1023.98px) {
+  :root[style*="--ui-icon-scale"] main:has(.v2.v2-in) { --tabh: calc(66px * var(--ui-icon-scale) + max(8px, env(safe-area-inset-bottom))); }
+}
