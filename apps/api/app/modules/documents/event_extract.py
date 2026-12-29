@@ -11,8 +11,9 @@ from app.core.calendar import CLOSED_MAX_DAYS
 from app.modules.documents.menu_check import DATE, WEEK, _matches_day, source
 
 # 달 없이 '19(금)', '30 일 ( 화 )', '(11.금)'처럼 요일을 붙인 날도 날짜 꼴이다
-SHORT_DATE = re.compile(r"(?<![\d.])(\d{2})\.(\d{2})\.(\d{2})(?![\d.])")
+SHORT_DATE = re.compile(r"(?<![\d.])(\d{2})\.\s?(\d{1,2})\.\s?(\d{1,2})(?!\.?\d)")
 TOKEN = re.compile(SHORT_DATE.pattern + "|(?:" + DATE.pattern + r")(?!\.\d)|(?<![\d./:-])\d{1,2}(?=\s*일?\s*\(\s*[월화수목금토일]\s*\)|\.[월화수목금토일](?![가-힣]))")
+GRID_DAY = re.compile(r"(?<=\| )\d{1,2}(?=<br>)")  # 달력 표에서 글이 적힌 날의 칸
 WEEKDAY = re.compile(r"\s*[.일]?\s*(?:\(([월화수목금토일])(?:요일)?\)|([월화수목금토일])요일)|\.([월화수목금토일])(?![가-힣])")
 MONTH = re.compile(r"(\d{1,2})\s*월(?!요일)")
 TITLE_MONTH = re.compile(r"(\d{1,2})\s*월|(?<!\d)\d{4}[-./](\d{1,2})(?!\d)")
@@ -98,6 +99,10 @@ def _doubt(event, events, lines, start, end):
     line = lines[event.name_line]
     if event.name not in line or _far(event, events, lines, start):
         return True
+    if re.fullmatch(r"[0-9]{1,2}", event.last_text) and (
+            _grid_month(event.last, lines[0], start, end) != "sure"
+            or not any(_same_cell(event.name, event.last_text, text) for text in lines.values())):
+        return True
     return bool(re.fullmatch(r"[0-9]{1,2}", event.when)) and (
         _grid_month(event.first, lines[0], start, end) != "sure"
         or event.name_line != event.when_line or not _same_cell(event.name, event.when, line))
@@ -107,6 +112,10 @@ def _dated(event, lines, start, months, end):
     """원문이 이 날을 말하지 않는 까닭. '옮김'이면 AI에게 다시 묻고, 나머지는 사람에게 묻는다."""
     line, tokens = _joined(lines, event.when_line), [m[0].strip() for m in TOKEN.finditer(event.when)]
     if not tokens and re.fullmatch(r"[0-9]{1,2}", event.when):
+        # 표의 칸이 풀려 숫자만 늘어선 줄은 어느 숫자가 이 일의 날인지 아무도 알 수 없다
+        row = lines[event.when_line]
+        if "|" not in row and event.name_line != event.when_line and len(re.findall(r"(?<!\d)\d{1,2}(?!\d)", row)) > 1:
+            return "달력의 칸이 풀려 어느 날의 일인지 확인해 주세요"
         if any(int(y) != event.first.year for y in re.findall(r"(?<!\d)(\d{4})(?:년|[-./])", lines[0])):
             return "날 숫자만 있어 어느 연월인지 확인해 주세요"
         if (not _bare(event.when, lines[event.when_line]) or event.first.day != int(event.when)
@@ -125,11 +134,14 @@ def _dated(event, lines, start, months, end):
     return None
 
 
-def _ends(event, lines, start):
+def _ends(event, lines, start, end):
     if event.last is None:
         return None
     if not 0 <= (event.last - event.first).days <= 366:
         return "옮김"
+    if re.fullmatch(r"[0-9]{1,2}", event.last_text):
+        return None if (event.last.day == int(event.last_text) and _grid_month(event.last, lines[0], start, end)
+                        and any("|" in line and _bare(event.last_text, line) for line in lines.values())) else "옮김"
     text, joined = "".join(event.last_text.split()), [_joined(lines, n) for n in lines]
     if not any(text and text in line for line in joined):
         return "옮김"
@@ -157,7 +169,7 @@ def _problem(event, lines, start, months, rooms, end):
         return "적용 시작일과 너무 멀다", str(event.first)
     if (why := _dated(event, lines, start, months, end)) == "옮김":
         return "first가 when에 적힌 날과 다르다", str(event.first)
-    if not why and (why := _ends(event, lines, start)) == "옮김":
+    if not why and (why := _ends(event, lines, start, end)) == "옮김":
         return "last가 last_text에 적힌 날과 다르거나 last_text가 원문에 없다", f"{event.last} {event.last_text}"
     if not why and event.kind == "closed":
         if rooms:
@@ -312,7 +324,10 @@ def _read(part, start, positions, months, rooms, model, until, stats, end):
         for match in TOKEN.finditer(line):
             if _possible(match[0].strip(), start):
                 refs[len(refs)] = (n, match[0].strip())
-    data = dict(effective_from=str(start), lines=part, date_refs=[[i, n, token] for i, (n, token) in refs.items()])
+    asked = dict(refs)
+    # 글이 적힌 달력 칸도 무엇이었는지 묻는다. 묻지 않으면 빠뜨려도 흔적이 없다. 답이 없다고 사람을 부르지는 않는다.
+    asked |= {len(refs) + i: cell for i, cell in enumerate((n, m[0]) for n, line in part for m in GRID_DAY.finditer(line))}
+    data = dict(effective_from=str(start), lines=part, date_refs=[[i, n, token] for i, (n, token) in asked.items()])
 
     def ask(problems=()):
         before = monotonic()

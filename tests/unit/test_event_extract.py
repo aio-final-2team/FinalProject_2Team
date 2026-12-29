@@ -54,6 +54,7 @@ def read(monkeypatch):
     ("| 졸업식 | 2.19(금) |", event("졸업식", 1, "2027-02-19", "2.19(금)"), ("2027-02-19", None, "event")),
     ("겨울방학: 12/28~1/5", event("겨울방학", 1, "2026-12-28", "12/28", kind="closed", last="2027-01-05", last_text="1/5"),
      ("2026-12-28", "2027-01-05", "closed")),
+    ("서류 발급: ’26.12.3.(목) ~", event("서류 발급", 1, "2026-12-03", "’26.12.3.(목)"), ("2026-12-03", None, "event")),
     ("졸업 여행은 2월 4일(목)부터 1박 2일", event("졸업 여행", 1, "2027-02-04", "2월 4일(목)", last="2027-02-05", last_text="1박 2일"),
      ("2027-02-04", "2027-02-05", "event")),
     ("산타는 23일(수)에 와요", event("산타", 1, "2026-12-23", "23일(수)"), ("2026-12-23", None, "event")),
@@ -243,7 +244,21 @@ def test_name_outside_the_cell_of_its_day_is_checked_as_a_pair(read):
         assert row[4] == ("unread" if asks else "pending") and len(asked) == 1 + asks
     # 칸이 풀려 날짜 줄과 이름 줄이 따로면 어느 날인지 글자만으로 알 수 없다
     (row,), asked = read("21 22 23\n장난감 놀이", [event("장난감 놀이", 2, "2026-12-22", "22", when_line=1)])
-    assert row[4] == "unread" and len(asked) == 2
+    assert row[4] == "unread" and "칸이 풀려" in row[5] and len(asked) == 1
+
+
+def test_a_period_written_in_calendar_cells_ends_at_its_last_cell(read):
+    closed = dict(kind="period", last="2026-07-31", last_text="31")
+    rows, asked = read(GRID.replace("29<br>방학", "31<br>방학"), [event("방학", 2, "2026-07-27", "27", **closed)],
+                       start=date(2026, 7, 20), title="[TEST] 방학 안내")
+    assert rows == [("방학", "2026-07-27", "2026-07-31", "period", "pending", None)] and len(asked) == 1
+    (row,), asked = read(GRID, [event("방학", 2, "2026-07-27", "27", **closed)], start=date(2026, 7, 20), title="[TEST] 방학 안내")
+    assert row[4] == "unread" and len(asked) == 2  # 31이 적힌 칸이 없다
+
+
+def test_written_calendar_cells_are_asked_about_but_a_missing_answer_does_not_call_a_person(read):
+    rows, asked = read("| 21 | 22<br>장난감 놀이 | 23<br>밥<br>국 |", {"events": [], "event_dates": []})
+    assert rows == [] and [token for *_, token in asked[0]["date_refs"]] == ["22", "23"] and len(asked) == 1
 
 
 @pytest.mark.parametrize("body,when,right", [
