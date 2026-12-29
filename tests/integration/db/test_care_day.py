@@ -11,7 +11,7 @@ from app.core.db import transaction
 from app.core.schedule import KST
 from app.mock import seed
 from app.modules.orchestration import store
-from app.modules.orchestration.interfaces import Scope
+from app.modules.orchestration.interfaces import Incident, Scope, WorkItem
 from app.modules.requests import care_read, commands, ports
 from tests.integration.db.test_a_dispatch_store import assign, deadline
 from tests.integration.db.test_care_read import BASE, Reader, agent as agent, listed, login
@@ -102,6 +102,32 @@ def test_sibling_copy_keeps_the_original_day_after_midnight(db_client, seeded_db
     care_read.read_care(rid, Reader({"care_date": str(yesterday), "for_children": ["노을", "바다"], "other_child": False}))
     with transaction() as connection:
         assert connection.scalar(text("SELECT care_date FROM requests WHERE child_id=:c AND type='pickup'"), {"c": bada}) == yesterday
+
+
+@pytest.mark.parametrize("picked,copies", [(["노을", "바다"], 1), (["노을"], 0)])
+def test_sibling_is_read_even_when_the_registered_guardian_left_no_empty_field(db_client, seeded_db, agent, picked, copies):
+    """등록된 보호자와 날짜를 눌러 보내면 빈 칸이 없어요. 그래도 같이 부탁한 형제 칸은 생겨야 해요."""
+    noeul, bada, body = UUID(str(seed.demo_id("503"))), seed.CHILD_OTHER, "[TEST] 노을이랑 바다 둘 다 제가 데리러 갈게요"
+    sent = submit(db_client, "pickup", body, who="parent02", child=noeul, care_date=str(TODAY()),
+                  pickup_guardian_id=str(seed.PARENT_OTHER), pickup_time="16:00")
+    assert sent.status_code == 202, sent.text
+    saved = row(sent.json()["request"]["id"])
+    assert care_read.empty_fields("pickup", saved["care_detail"]) == []
+    target = Scope(seed.ORG, saved["classroom_id"], seed.PARENT_OTHER, TODAY(), seed.TEACHER, noeul, seed.PARENT_OTHER)
+    with seeded_db.begin() as conn:
+        version = conn.scalar(text("SELECT max(id) FROM request_messages WHERE request_id=:id"), {"id": saved["id"]})
+        event = Incident(seed.ORG, saved["id"], "request", saved["id"], version, "pickup", target, "[TEST]")
+        item = WorkItem(1, "pickup")
+        key, = assign(conn, event, item)
+        claim = store.claim(conn, seed.ORG, key, deadline(conn))
+    agent.answer = {"for_children": picked, "other_child": False}
+    review(seeded_db, event, replace(item, claim=claim))
+    with seeded_db.connect() as conn:
+        made = conn.execute(text("SELECT * FROM requests WHERE child_id=:c AND type='pickup'"), {"c": bada}).mappings().all()
+    assert len(made) == copies
+    if made:
+        assert made[0]["care_detail"]["copied_from"] == str(saved["id"]) and made[0]["care_detail"]["pickup_time"] == "16:00"
+        assert made[0]["care_date"] == TODAY() and made[0]["care_detail"]["care_checks"] == ["sibling"]
 
 
 def test_other_familys_child_is_never_created_only_flagged(db_client, seeded_db):

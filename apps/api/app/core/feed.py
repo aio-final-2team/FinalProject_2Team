@@ -2,6 +2,7 @@
 
 from app.core import config
 from app.core.errors import ApiError
+from app.core.media import same_file_key
 from agents.photos.quality import BLUR_THRESHOLD
 
 # 지운 글·댓글 자리에 남기는 글이에요. 내용은 지우고 누가 언제 지웠는지만 남겨요.
@@ -56,7 +57,8 @@ def photo_view(photo):
     return {key: photo[key] for key in ("id", "post_id", "media_type", "size_bytes", "created_at")} | {
         "file_url": f"/api/v1/photos/{photo['id']}/file",
         "blurry": photo.get("blur_score") is not None and photo["blur_score"] < BLUR_THRESHOLD,
-        "similar_photo_ids": photo.get("similar_photo_ids", [])}
+        "similar_photo_ids": photo.get("similar_photo_ids", []),
+        "same_file_key": same_file_key(photo)}
 
 
 def with_i(name):

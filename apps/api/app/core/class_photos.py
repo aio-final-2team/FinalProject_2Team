@@ -10,6 +10,7 @@ from io import BytesIO
 from agents.photos import audit, faces, quality
 from agents.photos.decide import decide
 from app.core.errors import ApiError
+from app.core.media import same_file_key
 
 
 def pack(embedding):
@@ -114,6 +115,7 @@ def face_embedding(data, box):
 def photo_view(photo, face_rows=(), *, parent=False):
     view = {key: photo[key] for key in ("id", "classroom_id", "taken_on", "status", "media_type", "size_bytes", "blur_score")}
     view["file_url"] = f"/api/v1/class-photos/{photo['id']}/file"
+    view["same_file_key"] = same_file_key(photo)
     if not parent:
         view["faces"] = [{key: face[key] for key in ("id", "box", "det", "decision", "child_id", "candidates",
                                                    "decided_by", "decided_at")} for face in face_rows]

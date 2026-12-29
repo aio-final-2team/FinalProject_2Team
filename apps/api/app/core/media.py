@@ -162,3 +162,10 @@ def reset_mock():
     root = path("mock")
     if root.exists():
         shutil.rmtree(root)
+
+
+def same_file_key(photo):
+    """같은 원에서 같은 파일이면 같은 값. 파일 지문은 응답에 싣지 않으니 원 번호를 섞어 다른 원 사진과는 견줄 수 없게 해요."""
+    if not photo.get("sha256"):
+        return None
+    return sha256(f"{photo['org_id']}:{photo['sha256']}".encode()).hexdigest()[:16]

@@ -6,7 +6,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { Link } from "react-router";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useAlbum } from "@/api/feed";
-import { useFamilyClassPhotos } from "@/api/classPhotos";
+import { onePerFile, useFamilyClassPhotos } from "@/api/classPhotos";
 import { useMyRequests, type CareInput, type RequestSummary, type RequestType } from "@/api/requests";
 import { calendarQuery, kstDate, kstDay, kstHm, useCalendar } from "@/api/staff";
 import { AuthPhoto } from "@/components/AuthPhoto";
@@ -146,11 +146,12 @@ function PhotoFound({ look, child, name, onAsk, onEmpty }: Props) {
   const album = useAlbum({ kind: "class", id: child.classroom_id }, child.id);
   const sent = useFamilyClassPhotos();
   const seen = new Set<string>();
-  const photos = [
-    ...(album.data ?? []).map((ph) => ({ id: ph.id, day: kstDay(ph.created_at), file_url: ph.file_url })),
+  /* 고른 날 안에서만 같은 파일을 하나로 본다. 먼저 하나로 줄이면 다른 날 올린 쪽이 남아 이 날 사진이 사라진다 */
+  const photos = onePerFile([
+    ...(album.data ?? []).map((ph) => ({ id: ph.id, day: kstDay(ph.created_at), file_url: ph.file_url, same_file_key: ph.same_file_key })),
     ...(sent.data ?? []).filter((ph) => ((ph as { classroom_id?: string }).classroom_id ?? child.classroom_id) === child.classroom_id)
-      .map((ph) => ({ id: ph.id, day: ph.taken_on, file_url: ph.file_url })),
-  ].filter((ph) => ph.day >= look.from && ph.day <= look.to && !seen.has(ph.file_url) && !!seen.add(ph.file_url))
+      .map((ph) => ({ id: ph.id, day: ph.taken_on, file_url: ph.file_url, same_file_key: ph.same_file_key })),
+  ].filter((ph) => ph.day >= look.from && ph.day <= look.to && !seen.has(ph.file_url) && !!seen.add(ph.file_url)))
     .sort((a, b) => b.day.localeCompare(a.day));
   const pending = album.isPending || sent.isPending;
   const failed = album.isError || sent.isError; /* 한 곳만 못 불러와도 '없어요'라고 하지 않는다 */

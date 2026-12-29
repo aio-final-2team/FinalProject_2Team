@@ -9,7 +9,7 @@ const mocks = {
   '@tanstack/react-query': `export const useQuery = options => { globalThis.lastQuery = options; return globalThis.query; };
     export const useQueries = () => [{isPending: false, isError: false, data: globalThis.notes ?? []}];`,
   '@/api/feed': 'export const useAlbum = () => ({});',
-  '@/api/classPhotos': 'export const useFamilyClassPhotos = () => ({});',
+  '@/api/classPhotos': 'export const useFamilyClassPhotos = () => ({}); export const onePerFile = (x) => x;',
   '@/api/requests': 'export const useMyRequests = () => ({});',
   '@/api/staff': 'export const kstDate = () => "2026-12-29"; export const calendarQuery = () => ({}); export const useCalendar = () => ({}); export const kstDay = x => x; export const kstHm = x => x;',
   '@/components/AuthPhoto': 'export const AuthPhoto = () => null;',

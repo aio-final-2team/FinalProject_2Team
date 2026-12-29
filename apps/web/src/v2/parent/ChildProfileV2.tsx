@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, fetchBlobUrl } from "@/api/client";
-import { useFamilyClassPhotos } from "@/api/classPhotos";
+import { onePerFile, useFamilyClassPhotos } from "@/api/classPhotos";
 import { useConsents } from "@/api/consents";
 import { MAX_PHOTOS, useAlbum, type Photo } from "@/api/feed";
 import { kstDate, kstDay } from "@/api/staff";
@@ -39,7 +39,7 @@ export default function ChildProfileV2() {
       .filter((p) => (!p.classroom_id || p.classroom_id === child?.classroom_id) && (!p.media_type || p.media_type.startsWith("image/")))
       .map((p) => ({ ...p, post_id: "", created_at: `${p.taken_on}T09:00:00+09:00` }));
     const seen = new Set(mine.map((p) => p.id));
-    return [...mine, ...fromTeacher.filter((p) => !seen.has(p.id))].sort((a, b) => +new Date(b.created_at) - +new Date(a.created_at));
+    return onePerFile([...mine, ...fromTeacher.filter((p) => !seen.has(p.id))]).sort((a, b) => +new Date(b.created_at) - +new Date(a.created_at));
   }, [album.data, sent.data, child?.classroom_id]);
   const [tab, setTab] = useState<"photo" | "video">("photo");
   const [m, setM] = useState<string>("all");
