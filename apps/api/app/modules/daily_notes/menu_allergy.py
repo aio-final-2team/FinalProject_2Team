@@ -30,12 +30,15 @@ def snapshot(conn, entry, children):
     org, day = entry["org_id"], entry["note_date"]
     try:
         with conn.begin_nested():
-            if not school_day(day, documents.closed_spans(conn, org)):
-                return {}
             notes = {c: rows for c in children if (rows := load_allergy_items(conn, org, c, entry["author_id"]))}
             if not notes:
                 return {}
             meals, missing = documents.day_meals(conn, org, entry["classroom_id"], day)
+            # 방학 돌봄처럼 쉬는 날에도 알림장에 식단이 들어가면 확인한다. 식단이 없는 것은 쉬는 날이라 묻지 않는다.
+            if not school_day(day, documents.closed_spans(conn, org)):
+                missing = []
+                if not meals:
+                    return {}
             names = conn.scalars(text("""
                 SELECT display_name FROM children WHERE org_id=:org UNION SELECT name FROM classrooms WHERE org_id=:org
             """), dict(org=org)).all()

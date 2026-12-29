@@ -169,14 +169,18 @@ def test_missing_or_changed_data_requires_teacher(db_client, teacher, seeded_db,
                             for now, drafted in rows)
 
 
-def test_closed_day_skips_allergy_call(db_client, teacher, seeded_db):
-    remember(seeded_db, "새우 알레르기", items=["새우"])
+@pytest.mark.parametrize("served", [False, True])
+def test_closed_day_checks_only_a_menu_that_is_in_the_note(db_client, teacher, seeded_db, served):
+    """쉬는 날에는 식단이 없다고 묻지 않는다. 방학 돌봄 식단이 알림장에 들어가면 평소처럼 확인한다."""
+    remember(seeded_db, "달걀 알레르기가 있어요.")
+    if served:
+        put_menu(seeded_db, "달걀말이", 1)
     with seeded_db.begin() as conn:
         conn.execute(text("""INSERT INTO org_events(org_id,document_id,title,date,end_date,closed,confirmed_by)
             VALUES (:org,:doc,'[TEST] 겨울방학',:day,:day,true,:who)"""),
                      dict(org=seed.ORG, doc=seed.NOTICE, day=datetime.now(KST).date(), who=seed.DIRECTOR))
     draft(db_client, teacher)
-    assert not flagged(notes(db_client, teacher))
+    assert set(flagged(notes(db_client, teacher))) == ({CHILD} if served else set())
 
 
 def test_lookup_error_keeps_drafting_and_logs_without_memos(db_client, teacher, seeded_db, monkeypatch, caplog):
