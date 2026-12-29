@@ -9,11 +9,15 @@ from app.core.schedule import KST
 from app.modules.consultations import slots
 from agents.ask import MASKED, ask
 NOW = datetime(2026, 12, 30, 9, tzinfo=KST)
+CUR = slots.PREFERENCE_PROMPT
 A = "- 날짜는 입력의 calendar에서 고른다. calendar는 날짜를 찾는 데만 쓴다.\n"
 B = "- calendar는 지금 상담을 잡을 수 있는 두 주다. 날짜는 여기서 찾는다. 보호자가 그보다 뒤의 날을 바라면 null로 비우지 말고, today 뒤로 가장 가까운 그 날짜를 적는다. 비우면 아무 날이나 좋다는 뜻이 된다.\n"
-NEW = slots.PREFERENCE_PROMPT
-assert B in NEW
-OLD = NEW.replace(B, A)
+assert CUR.count(B) == 1
+OLD = CUR.replace(B, A)
+MARK = "- 떨어진 날 여럿을 바라면"
+ADD = "- text는 보호자가 차례로 보낸 글을 이어 붙인 것일 수 있다. 앞에서 바란 날 대신 뒤에서 다른 날을 말했으면 뒤의 날이 희망이고, 앞의 날은 버린다. 뒤의 글이 말하지 않은 조건은 앞의 것을 그대로 둔다.\n"
+NEW = CUR if ADD in CUR else CUR.replace(MARK, ADD + MARK)
+OLD = OLD.replace(ADD, '')
 L = '2027-01-13'
 one = lambda d, **k: lambda r: r.get('date_from') == r.get('date_to') == d and all(r.get(a) == b for a, b in k.items())
 rng = lambda a, b, **k: lambda r: r.get('date_from') == a and r.get('date_to') == b and all(r.get(x) == y for x, y in k.items())
@@ -42,6 +46,15 @@ C = [
  ('in', '2월 10일에 여행을 가요. 상담은 다음 주 아무 때나 괜찮아요.', lambda r: r.get('date_from') == '2027-01-04' and r.get('date_to') in ('2027-01-08', '2027-01-09', '2027-01-10')),
  ('in', '8일 오전에 상담 가능할까요?', one('2027-01-08', part_of_day='am')),
  ('in', '1월 7일 3시 이후에 상담하고 싶어요.', one('2027-01-07', after='15:00')),
+ ('again', '2월 8일이나 2월 9일 오후에 담임 선생님과 상담하고 싶어요. 그럼 1월 6일 오후 2시 이후로 부탁드려요.', one('2027-01-06', after='14:00')),
+ ('again', '2월 8일이나 2월 9일 오후에 담임 선생님과 상담하고 싶어요. 1월 7일 오후 3시는 어떠세요?', one('2027-01-07', after='15:00')),
+ ('again', '2월 16일이나 2월 17일 오전에 상담 부탁드려요. 다음 주 목요일 오후면 괜찮아요.', one('2027-01-07', part_of_day='pm')),
+ ('again', '2월 8일 오후 2시에 상담하고 싶어요. 그러면 1월 5일 오전은 될까요?', one('2027-01-05', part_of_day='am')),
+ ('again', '3월 첫째 주에 상담 부탁드려요. 1월 11일이나 12일 오후 3시 이후로 할게요.', rng('2027-01-11', '2027-01-12', after='15:00')),
+ ('again', '1월 5일 오후 3시에 상담하고 싶어요. 죄송해요, 1월 7일 오후 3시로 바꿔 주세요.', one('2027-01-07', after='15:00')),
+ ('again', '1월 6일 오후에 상담하고 싶어요. 4시 이후면 더 좋아요.', one('2027-01-06', after='16:00')),
+ ('again', '2월 8일 오후에 상담하고 싶어요. 그럼 1월 6일로 할게요.', one('2027-01-06', part_of_day='pm')),
+ ('again', '2월 8일에 상담하고 싶어요. 그럼 2월 1일은 될까요?', one('2027-02-01')),
 ]
 def run(job):
     i, rep, side = job
@@ -56,7 +69,7 @@ jobs = [(i, rep, side) for rep in range(5) for i in range(len(C)) for side in ('
 with ThreadPoolExecutor(6) as pool:
     rows = list(pool.map(run, jobs))
 for side in ('old', 'new'):
-    for kind in ('out', 'in'):
+    for kind in ('out', 'in', 'again'):
         r = [x for x in rows if x['side'] == side and x['kind'] == kind]
         print(side, kind, sum(x['ok'] for x in r), '/', len(r))
 for i, (kind, text, _) in enumerate(C):
