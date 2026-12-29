@@ -77,14 +77,23 @@ def prepare(new, others, names=()):
     return payloads, index, skipped
 
 
-def _entries(cells, allowed, index):
-    """줄 번호가 받은 목록에 있고 값이 그 줄에 그대로 있는 것만 남긴다."""
+def _allowed(payload):
+    """쪽마다 이번에 보낸 줄 번호."""
+    return {side: {n for doc in documents for n, _ in doc["lines"]}
+            for side, documents in (("new", [payload["new"]]), ("old", payload["others"]))}
+
+
+def _entries(cells, allowed, index, whole):
+    """줄 번호가 받은 목록에 있고 값이 그 줄에 그대로 있는 것만 남긴다. whole이면 값을 잘못 옮긴 줄은 줄째로 남긴다."""
     entries = []
     for cell in cells:
-        n, value = cell.line, cell.value
-        if n not in allowed or value not in index[n]["text"]:
+        if cell.line not in allowed:
             continue
-        at = index[n]
+        at, value = index[cell.line], cell.value
+        if value not in at["text"]:
+            if not whole:
+                continue
+            value = at["text"][:QUOTE]
         key = value_key(value, at["start"])
         entry = dict(document_id=str(at["document_id"]), chunk=at["chunk"], line=at["line"], value=value,
                      quote=at["text"] if len(at["text"]) <= QUOTE else value, key=key, days=key.split("|")[:-1])
@@ -93,61 +102,76 @@ def _entries(cells, allowed, index):
     return entries
 
 
-def check(difference, payload, index):
-    """원문과 맞는 엇갈림 하나. 값이 원문에 없거나 두 쪽이 같은 값이면 None이다."""
-    new = _entries(difference.new, {n for n, _ in payload["new"]["lines"]}, index)
-    old = _entries(difference.old, {n for doc in payload["others"] for n, _ in doc["lines"]}, index)
-    same = {e["key"] for e in new} & {e["key"] for e in old}
-    new, old = ([e for e in side if e["key"] not in same] for side in (new, old))
-    if not new or not old:
-        return None
-    return dict(what=difference.what, closed=difference.closed, new=new, old=old)
+def check(difference, allowed, index):
+    """원문과 맞는 엇갈림 하나. 값을 잘못 옮겼으면 그 줄을 통째로 보여 준다.
+    두 쪽이 같은 값을 다르게 적었을 뿐이면 None이고, 어느 줄인지 못 찾으면 LookupError다."""
+    for whole in (False, True):
+        sides = {side: _entries(getattr(difference, side), allowed[side], index, whole) for side in ("new", "old")}
+        same = {e["key"] for e in sides["new"]} & {e["key"] for e in sides["old"]}
+        left = {side: [e for e in entries if e["key"] not in same] for side, entries in sides.items()}
+        if all(left.values()):
+            return dict(what=difference.what, closed=difference.closed, **left)
+    if not all(sides.values()):
+        raise LookupError("엇갈린 줄을 못 찾음")
+    return None
 
 
-def _misquoted(differences, payload, index):
+def _misquoted(differences, allowed, index):
     """받지 않은 줄을 가리키거나 그 줄에 없는 값. AI에 돌려주고 다시 옮기게 한다."""
     for difference in differences:
-        for side, documents in (("new", [payload["new"]]), ("old", payload["others"])):
-            allowed = {n for doc in documents for n, _ in doc["lines"]}
+        for side in ("new", "old"):
             for cell in getattr(difference, side):
-                if cell.line not in allowed or cell.value not in index[cell.line]["text"]:
+                if cell.line not in allowed[side] or cell.value not in index[cell.line]["text"]:
                     yield [f"{difference.what} · {side}", f"{side}의 {cell.line}번 줄에 이 값이 그대로 없다", cell.value]
 
 
+def _covered(difference, others, allowed):
+    """다시 받은 답에 같은 줄들을 맞댄 엇갈림이 있나. 받지 않은 줄 번호는 고쳤을 테니 견주지 않는다."""
+    lines = {side: {c.line for c in getattr(difference, side)} & allowed[side] for side in ("new", "old")}
+    return any(all(not mine or mine & {c.line for c in getattr(other, side)} for side, mine in lines.items())
+               for other in others)
+
+
 def _answer(payload, index, model, stats, until):
-    """줄 하나를 잘못 옮겼다고 자료를 통째로 버리지 않는다. 어긋난 칸을 알려 주고 한 번만 더 묻는다."""
+    """어긋난 칸은 알려 주고 한 번만 더 묻는다. 그래도 어긋난 엇갈림은 줄째로 보여 주거나 못 맞춰 본 곳(lost)으로 센다."""
+    allowed = _allowed(payload)
+
     def ask(problems=()):
         before = monotonic()
         if before > until:
             raise TimeoutError("자료 맞춰 보기 시간 초과")
         try:
-            differences, wrong = doc_compare.compare(payload, model=model, problems=problems)
+            differences, broken = doc_compare.compare(payload, model=model, problems=problems)
         finally:
             stats["seconds"].append(round(monotonic() - before, 3))
-        checked = [(difference, check(difference, payload, index)) for difference in differences]
-        stats["dropped"] += [difference.model_dump(mode="json") for difference, item in checked if not item]
-        return [item for _, item in checked if item], [*wrong, *_misquoted(differences, payload, index)][:20]
+        return differences, broken, [*broken, *_misquoted(differences, allowed, index)][:20]
 
-    found, wrong = ask()
-    if wrong:
+    differences, broken, problems = ask()
+    if problems:
         stats["reasked"] += 1
         try:
-            again, still = ask(wrong)
-            if len(again) >= len(found):  # 고치지 않고 지운 답은 쓰지 않는다
-                found, wrong = again, still
+            again, broken, _ = ask(problems)
+            # 고치면서 지운 엇갈림은 첫 답에서 되살린다
+            differences = [*again, *(d for d in differences if not _covered(d, again, allowed))]
         except (ModelError, TimeoutError):
-            if not found:
-                raise
-    if wrong and not found:  # 엇갈렸다고는 했는데 어디인지 끝내 못 옮겼다. 없다고 넘기지 않는다
-        raise ValueError("자료 맞춰 보기 답이 원문과 달라요")
+            pass  # 첫 답을 쓴다
+    stats["lost"] += len(broken)
+    found = []
+    for difference in differences:
+        try:
+            if item := check(difference, allowed, index):
+                found.append(item)
+        except LookupError:
+            stats["lost"] += 1
     return found
 
 
 def extract(new, others, names=(), *, model=None, stats=None):
-    """새 자료 하나를 쓰고 있는 자료들과 맞춰 본다. 엇갈린 곳 목록과 못 본 자료 수를 돌려준다."""
+    """새 자료 하나를 쓰고 있는 자료들과 맞춰 본다. 엇갈린 곳 목록과 못 본 자료 수를 돌려준다.
+    stats의 lost는 엇갈렸다는데 어디인지 끝내 못 찾은 수다. 부르는 쪽이 사람에게 알린다."""
     payloads, index, skipped = prepare(new, others, names)
     stats = {} if stats is None else stats
-    stats.update(calls=len(payloads), skipped=skipped, dropped=[], seconds=[], reasked=0)
+    stats.update(calls=len(payloads), skipped=skipped, lost=0, seconds=[], reasked=0)
     # 배정을 쥔 5분 안에 끝낸다. 부르기 하나는 끊겨서 다시 하는 것까지 길어야 138초다.
     until = monotonic() + 150
     return [item for payload in payloads for item in _answer(payload, index, model, stats, until)], skipped

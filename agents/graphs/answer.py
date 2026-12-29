@@ -178,6 +178,9 @@ MISQUOTED = "인용문이 자료와 글자 그대로 맞지 않았어요."
 # 인용이 글자 그대로가 아닐 때 작성 AI에게 돌려보내는 지적(문의 답변·협업 그래프 공통)
 REQUOTE = {"field": "출처", "problem": "인용문이 자료 조각과 글자 그대로 일치하지 않아요. "
            "조각의 한 줄(또는 이어진 구절)을 고치지 말고 그대로 복사해 quote에 넣어 주세요."}
+# 원이 맞는 쪽을 고르는 줄(open_lines)을 자료 충돌로 적은 답에 한 번만 돌려보내는 지적. 충돌로 두면 카드가 빈다
+NOT_CONFLICT = {"field": "출처", "problem": "open_lines에 적힌 줄은 원이 맞는 쪽을 고르는 중이거나 이미 골라서 자료 충돌이 아니에요. "
+                "open_lines의 state대로 쓰고 나머지는 답해 주세요. 그 밖에 서로 다른 값이 있을 때만 conflict로 남겨 주세요."}
 CHECK_FAILED = "검사하지 못했어요."
 
 
@@ -246,10 +249,11 @@ def _situation_rules(who):
 
 
 def _audience_rule(candidates):
-    """원이 확인한 문장별 대상(audience_lines)이 자료에 있을 때만 그 읽는 법을 붙인다. 없으면 지시문이 한 글자도 안 바뀐다."""
-    if any(c.get("audience_lines") for c in candidates or ()):
-        return "\n" + _prompt("audience_lines.md", "## 안내 대상").rstrip() + "\n"
-    return ""
+    """원이 확인한 문장별 대상(audience_lines)이나 원이 맞는 쪽을 고르는 줄(open_lines)이 자료에 있을 때만 그 읽는 법을 붙인다.
+    없으면 지시문이 한 글자도 안 바뀐다."""
+    return "".join("\n" + _prompt(f"{key}.md", head).rstrip() + "\n"
+                   for key, head in (("audience_lines", "## 안내 대상"), ("open_lines", "## 다르게 적힌 줄"))
+                   if any(c.get(key) for c in candidates or ()))
 
 
 def with_related(prompt, payload, use):
@@ -627,6 +631,11 @@ def write_answer(question, candidates, writer, checker, *, memories=(), prior_an
                 candidates = [*candidates, *_model_candidates(found)]
                 trace.append("search:more")
                 continue
+        if (draft["conflict"] and attempt < MAX_REWRITES and issues != [NOT_CONFLICT]
+                and any(chunk.get("open_lines") for chunk in candidates)):
+            issues = [NOT_CONFLICT]
+            trace.append("rewrite:open_lines")
+            continue
         if (draft["no_evidence"] and not draft["partial"]) or draft["conflict"]:
             problem = handoff_note(draft, misquoted)
             if explain_conflict and draft.get("conflict_text"):

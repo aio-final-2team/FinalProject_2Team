@@ -69,6 +69,33 @@ def test_the_reading_rule_is_attached_only_when_a_chunk_has_audience_lines(monke
     assert (w_old.system, c_old.system) == (w_plain.system, c_plain.system)  # 확인된 문장이 없으면 지시문이 한 글자도 안 바뀐다
 
 
+def test_the_rule_for_disagreeing_lines_is_attached_to_writer_and_checker_only_with_open_lines():
+    rule = answer._prompt("open_lines.md", "## 다르게 적힌 줄").rstrip()
+    plain = {k: v for k, v in CHUNK.items() if k != "audience_lines"}
+    lines = [{"text": QUILT, "value": "금요일", "state": "원에 확인 중"}]
+    (_, w_plain, c_plain), (result, w_open, c_open), (_, w_both, _) = (
+        run(chunk) for chunk in (plain, plain | {"open_lines": lines}, CHUNK | {"open_lines": lines}))
+    for without, with_rule in ((w_plain, w_open), (c_plain, c_open)):
+        assert "open_lines" not in without.system and with_rule.system.replace("\n" + rule + "\n", "", 1) == without.system
+        assert with_rule.payloads[0]["chunks"][0]["open_lines"] == lines
+    assert rule in w_both.system and answer._prompt("audience_lines.md", "## 안내 대상").rstrip() in w_both.system
+    assert "open_lines" not in str(result["evidence"])
+
+
+def test_a_line_the_school_is_choosing_is_not_left_as_a_blank_conflict_card():
+    lines = [{"text": QUILT, "value": "금요일", "state": "원에 확인 중"}]
+    evidence = [{"chunk_id": 7, "quote": QUILT}]
+    clash = {"text": "금요일과 목요일로 달라요.", "evidence": evidence, "no_evidence": False, "conflict": True}
+    good = {"text": "요일은 원에서 확인하고 있어요.", "evidence": evidence, "no_evidence": False, "conflict": False}
+    for chunk, replies, calls, shown in ((CHUNK | {"open_lines": lines}, (clash, good), 2, good["text"]),
+                                         (CHUNK | {"open_lines": lines}, (clash, clash), 2, ""),  # 다른 충돌이 또 있으면 예전처럼 비운다
+                                         (CHUNK, (clash, good), 1, "")):
+        writer, left = Writer(None), list(replies)
+        writer.json = lambda system, user, ask=writer.json: ask(system, user) or left.pop(0)
+        result = answer.write_answer("이불 언제 보내요", [chunk], writer, Checker(), reply_card=True)
+        assert (writer.calls, answer.card_text(result)) == (calls, shown)
+
+
 def test_the_rule_reaches_the_writer_when_only_the_second_search_brings_the_lines():
     plain = {k: v for k, v in CHUNK.items() if k != "audience_lines"} | {"chunk_id": 6}
     writer = Writer({"text": "확인할게요.", "evidence": [], "no_evidence": True, "conflict": False})

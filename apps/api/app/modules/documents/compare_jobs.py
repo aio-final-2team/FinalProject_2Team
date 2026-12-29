@@ -35,7 +35,7 @@ OTHERS = f"""
              d.effective_from DESC NULLS LAST,d.id
 """
 DOCUMENTS = """
-    SELECT d.id,d.created_at,coalesce(d.display_title,d.title) AS title,d.effective_to AS "end",
+    SELECT d.id,d.created_at,d.visibility,coalesce(d.display_title,d.title) AS title,d.effective_to AS "end",
         coalesce(d.effective_from,(d.created_at AT TIME ZONE 'Asia/Seoul')::date) AS start,
         ARRAY(SELECT dc.classroom_id FROM document_classrooms dc
               WHERE (dc.document_id,dc.org_id)=(d.id,d.org_id) ORDER BY 1) AS room_ids,
@@ -215,5 +215,6 @@ def run(row, claim, *, handoff=False):
             created = save(conn, org, row["id"], doc, found)
             _notify(conn, org, doc, row["id"], created)
         # 같은 트랜잭션에서 선점 번호·기한을 다시 검사한다. 늦은 작업이 남긴 줄도 함께 되돌아간다.
-        finish = store.fail if failed else store.complete
+        # 못 맞춰 본 곳이 있으면 찾은 것은 남기고 '다시 맞춰 보기' 할 일도 남긴다.
+        finish = store.fail if failed or stats.get("lost") else store.complete
         finish(conn, org, claim, RoleResult(WorkItem(1, JOB), audit=audit))

@@ -56,8 +56,8 @@ function Retry({ doc }: { doc: Doc }) {
   });
   return (
     <section className="grid rounded-lg bg-card text-callout text-ink" style={box} aria-label="다른 자료와 맞춰 보기">
-      <b className="text-headline">다른 자료와 맞춰 보지 못했어요</b>
-      <p className="text-footnote text-ink2">날짜나 시간이 다른 자료와 다르게 적혀 있어도 아직 알려 드리지 못해요.</p>
+      <b className="text-headline">다른 자료와 못 맞춰 본 곳이 있어요</b>
+      <p className="text-footnote text-ink2">거기에 날짜나 시간이 다르게 적혀 있어도 아직 알려 드리지 못해요.</p>
       <button type="button" style={{ minHeight: 44 }} className="rounded-md bg-tint p-2 font-semibold text-accent-ink" disabled={again.isPending} onClick={() => again.mutate()}>다시 맞춰 보기</button>
     </section>
   );

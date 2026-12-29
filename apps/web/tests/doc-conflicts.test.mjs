@@ -36,6 +36,6 @@ test('고른 뒤에는 무엇으로 정했는지만 남겨요', () => {
 
 test('맞춰 보는 중이면 기다리게 하고, 못 맞춰 봤으면 다시 맞춰 보게 해요', () => {
   assert.match(draw({ comparison: 'waiting', conflicts: [] }), /맞춰 보는 중이에요/);
-  assert.match(draw({ comparison: 'failed', conflicts: [] }), /맞춰 보지 못했어요.*<button[^>]*>다시 맞춰 보기/);
+  assert.match(draw({ comparison: 'failed', conflicts: [] }), /못 맞춰 본 곳이 있어요.*<button[^>]*>다시 맞춰 보기/);
   assert.equal(draw({ comparison: 'done', conflicts: [] }), '');
 });
