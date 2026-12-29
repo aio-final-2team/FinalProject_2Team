@@ -256,7 +256,7 @@
 .v2 .meta{font-size:12px;color:var(--ink2)}
 /* 12/22 학부모 요청 목록과 같은 줄: 위 작은 상태 줄(할 일 = 파랑) · 아래 굵은 제목 · 화살표, 구분선은 아이콘 뒤부터 */
 .v2 .card.rlist{padding:4px 0;gap:0}
-.v2 .rrow{display:flex;align-items:center;gap:12px;padding:11px 16px;color:inherit;text-decoration:none;position:relative;width:100%;text-align:left}
+.v2 .rrow{display:flex;align-items:center;gap:12px;min-height:48px;padding:8px 16px;color:inherit;text-decoration:none;position:relative;width:100%;text-align:left}
 .v2 .rrow+.rrow::before{content:"";position:absolute;top:0;left:60px;right:16px;border-top:.5px solid var(--sep)}
 .v2 .rrow:active{background:color-mix(in srgb,var(--ink) 4%,transparent)}
 .v2 .rrow .av{width:32px;height:32px;font-size:13px}
@@ -424,13 +424,13 @@ html.v2-on button[aria-label$="모드로 바꾸기"]{display:none}
 .v2 .hd{padding-bottom:12px}
 .v2 .hd h1{font-size:25px;line-height:32px;letter-spacing:-.02em}
 .v2 .hd .sub{font-size:13px;line-height:18px;margin-top:2px;letter-spacing:0}
-.v2 .main{gap:16px}
-.v2 .card{padding:16px;gap:12px;border-radius:16px}
+.v2 .main{gap:12px}
+.v2 .card{padding:16px;gap:10px;border-radius:16px}
 .v2 .card.flush{padding:4px 16px}
 .v2 .sh h2{font-size:17px;line-height:22px;letter-spacing:-.01em}
 .v2 .hl{font-size:15px;line-height:1.45}
 .v2 .fn{font-size:13px;line-height:1.45}
-.v2 .li{gap:12px;min-height:52px;padding:10px 0}
+.v2 .li{gap:12px;min-height:52px;padding:8px 0}
 .v2 .li .t{font-size:15px;font-weight:600;line-height:1.35;letter-spacing:-.01em}
 .v2 .li .m{font-size:13px;line-height:1.4;margin-top:2px}
 .v2 .av{width:40px;height:40px;font-size:15px}
@@ -715,7 +715,7 @@ html[data-vnav="tab"] .v2:not(.split)>.scr>:is(.hd,.main){animation:cs-fade .22s
 
 /* 12/25 카드 안 누르는 줄: 배경(고른 줄·훑는 줄·누를 때)이 카드 끝까지 차고 첫 줄과 끝 줄은 카드 모서리를 따른다.
    글자 시작점(--in)과 구분선 자리(16)는 그대로. 구분선은 테두리 대신 배경 그림으로 그려 카드 끝까지 늘어나지 않게 한다 */
-.v2 .card.flush>.list>.li:is(a,button){--in:16px;--py:10px;width:auto!important;margin-inline:-16px;padding:var(--py) var(--in);border-top:0;background-image:linear-gradient(var(--sep),var(--sep));background-size:calc(100% - 32px) 1px;background-position:16px 0;background-repeat:no-repeat}
+.v2 .card.flush>.list>.li:is(a,button){--in:16px;--py:8px;width:auto!important;margin-inline:-16px;padding:var(--py) var(--in);border-top:0;background-image:linear-gradient(var(--sep),var(--sep));background-size:calc(100% - 32px) 1px;background-position:16px 0;background-repeat:no-repeat}
 @media (min-resolution:2dppx){.v2 .card.flush>.list>.li:is(a,button){background-size:calc(100% - 32px) .5px}}
 .v2 .card.flush>.list>.li:is(a,button):first-child{background-image:none}
 .v2 .card.flush>.list>.bopt.bopt{--in:32px;--py:12px}

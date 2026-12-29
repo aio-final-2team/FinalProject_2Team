@@ -18,7 +18,7 @@
 .pv2 .top .sub{font-size:13px;color:var(--ink2);margin:2px 0 0}
 .pv2 .iconbtn{width:44px;height:44px;border-radius:14px;background:var(--surface);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;color:var(--ink);text-decoration:none;position:relative;flex:none}
 .pv2 .iconbtn .dot{position:absolute;top:9px;right:10px;width:8px;height:8px;border-radius:50%;background:var(--now)}
-.pv2 .body{flex:1;padding:4px 16px calc(110px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px}
+.pv2 .body{flex:1;padding:4px 16px calc(110px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px}
 .pv2 .sec{font-size:13px;font-weight:700;color:var(--ink3);letter-spacing:.02em;margin:6px 4px 0;display:flex;justify-content:space-between;align-items:center}
 .pv2 .sec a{color:var(--ink2);text-decoration:none;font-weight:500}
 .pv2 .card{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:10px}
@@ -123,7 +123,7 @@
 .pv2 .flow .t{margin:0;font-size:14px;font-weight:600}
 .pv2 .flow .m{margin:2px 0 0;font-size:12.5px;color:var(--ink3)}
 .pv2 .flow .to{color:var(--ai);font-weight:700}
-.pv2 .askrow{display:flex;flex-direction:column;gap:8px;padding:14px 0;border-top:1px solid var(--line)}
+.pv2 .askrow{display:flex;flex-direction:column;gap:8px;padding:10px 0;border-top:1px solid var(--line)}
 .pv2 .askrow:first-child{border-top:none;padding-top:4px}
 .pv2 .chips{display:flex;gap:6px;flex-wrap:wrap}
 .pv2 .chip{text-decoration:none;height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--surface);display:inline-flex;align-items:center;font-size:13.5px;font-weight:600;color:var(--ink)}
@@ -393,7 +393,7 @@ html.pv2-on [data-theme-toggle]{display:none}
 
 /* 한 줄 목록(요청·확인할 일·원 일정): 카드 하나 안에 줄로, 팀 서버처럼 촘촘하게 */
 .pv2 .card.rlist{padding:4px 0;gap:0}
-.pv2 .rrow{display:flex;align-items:center;gap:12px;padding:12px 16px;text-decoration:none;color:inherit;position:relative}
+.pv2 .rrow{display:flex;align-items:center;gap:12px;min-height:48px;padding:9px 16px;text-decoration:none;color:inherit;position:relative}
 .pv2 .rrow+.rrow::before{content:"";position:absolute;top:0;left:60px;right:16px;border-top:1px solid var(--line)}
 .pv2 a.rrow:active{background:color-mix(in srgb,var(--ink) 4%,transparent)}
 .pv2 .rrow>svg{flex:none;color:var(--ink3)}
@@ -419,7 +419,7 @@ html.pv2-on [data-theme-toggle]{display:none}
    구역 제목은 작은 회색 라벨 대신 팀 홈처럼 headline(17px) 굵은 제목 */
 .pv2 h1,.pv2 h2,.pv2 h3,.pv2 h4,.pv2 .sec,.pv2 .btn.primary,.pv2 .btn.dark,.pv2 .tab,.pv2 .pill,.pv2 .rst,.pv2 .chip,.pv2 .segtabs button,.pv2 .seg button,.pv2 .fold span,.pv2 .li .t,.pv2 .albumrow b,.pv2 .prof-stats b,.pv2 .sdate b{font-family:var(--display)}
 .pv2 .card h3,.pv2 .now h3{font-weight:700;font-size:17px;line-height:1.45}
-.pv2 .sec,.pv2 .body>.sec,.pv2 .grp>.sec{font-size:17px;line-height:1.4;font-weight:700;color:var(--ink);letter-spacing:0;margin-top:14px}
+.pv2 .sec,.pv2 .body>.sec,.pv2 .grp>.sec{font-size:17px;line-height:1.4;font-weight:700;color:var(--ink);letter-spacing:0;margin-top:10px}
 .pv2 .body>.sec:first-child,.pv2 .grp:first-child>.sec{margin-top:0}
 .pv2 .chips.sugg .chip,.pv2 .rmain b,.pv2 .ipost-c{font-family:var(--text)}
 .pv2 .tab{font-weight:700}
@@ -531,7 +531,7 @@ html.pv2-on [data-theme-toggle]{display:none}
 .pv2 .top .ttl{font-size:28px;line-height:36px;font-weight:700;letter-spacing:-.01em}
 .pv2 .sec,.pv2 .body>.sec,.pv2 .grp>.sec{font-size:18px;line-height:24px}
 .pv2 .list{display:flex;flex-direction:column}
-.pv2 .li{min-height:56px;padding:8px 0;border-bottom:0;border-top:.5px solid var(--sep)}
+.pv2 .li{min-height:52px;padding:6px 0;border-bottom:0;border-top:.5px solid var(--sep)}
 .pv2 .li:first-child{border-top:none}
 .pv2 .li .t{font-family:var(--text);font-size:16px;font-weight:600;line-height:1.35}
 .pv2 .li .d{font-size:13px;color:var(--ink2)}
