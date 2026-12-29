@@ -19,7 +19,6 @@ from app.api.schemas.common import errors
 from app.core.auth import CurrentUser, current_user as note_user, require_roles as note_roles
 from app.core.access_log import viewed
 from app.core import config
-from app.modules.documents import reading_review
 from app.core.constants import DOCUMENT_SIZE_MESSAGE, MAX_DISPLAY_TITLE, MAX_DOCUMENT_BYTES
 from app.core.errors import ApiError
 from app.core.features import optional_feature
@@ -172,7 +171,10 @@ def _document(user, row, **options):
     if user.role != "parent":
         review = document.get("event_review") or {}
         hidden = {*review.get("unread_pages", []), *review.get("partial_pages", [])}
-        document["reading_review"] = reading_review.view(user, row, hidden=hidden) if config.settings.data_backend == "db" else None
+        document["reading_review"] = None
+        if config.settings.data_backend == "db":  # 가짜 저장소로 켤 때는 DB 모듈을 불러오지 않아요
+            from app.modules.documents import reading_review
+            document["reading_review"] = reading_review.view(user, row, hidden=hidden)
     return {**document, "open_conflicts": sum(c.get("choice", "old") is None for c in document["conflicts"])}
 
 
@@ -287,6 +289,7 @@ def answer_menu(document_id: UUID, body: MenuAnswers,
 def reading_image(document_id: UUID, line_id: int = Path(ge=0), user: CurrentUser = Depends(require_roles("teacher", "director"))):
     if config.settings.data_backend != "db":
         raise ApiError(404, "NOT_FOUND")
+    from app.modules.documents import reading_review
     return Response(reading_review.image(user, document_id, line_id), media_type="image/jpeg", headers={"Cache-Control": "private, no-store"})
 
 
@@ -297,6 +300,7 @@ def reading_decide(document_id: UUID, body: ReadingLineIn, background_tasks: Bac
     from app.core.jobs import dispatch
     if config.settings.data_backend != "db":
         raise ApiError(404, "NOT_FOUND")
+    from app.modules.documents import reading_review
     review, jobs = reading_review.decide(user, document_id, line_id, body.text)
     for job in jobs:
         dispatch("agent_dispatch", job, background_tasks)
