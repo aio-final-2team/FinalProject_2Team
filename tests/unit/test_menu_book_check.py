@@ -103,6 +103,17 @@ def test_a_day_borrowed_from_another_week_is_not_taken(when, day, status):
     assert rows[0]["status"] == status and bool(rows[0]["dishes"]) == (status == "pending")
 
 
+@pytest.mark.parametrize("when,status", [("월", "pending"), ("월요일", "pending"), ("수", "unread")])
+def test_a_weekday_alone_means_the_day_of_its_own_week(when, status):
+    """한 달 표에서 '월'이라고만 옮기면 14일 음식이 7일과 21일에도 붙었어요. 그 주의 날짜 줄에 있는 하루로만 읽어요."""
+    two = MONTH.split("\n")[:10]
+    line = two.index("|점심|밥14|면15|") + 1
+    rows = read("\n".join(two), when=when, day="2026-12-14", line=line, foods=[["밥14", ""]],
+                periods=[dict(first="2026-12-07", last="2026-12-15", meals=["점심"])])
+    assert {r["day"].day for r in rows if r["dishes"]} == ({14} if status == "pending" else set())
+    assert {r["status"] for r in rows if r["day"] and r["day"].day == 14} == {status}
+
+
 def test_weekday_calendar_and_closed_day():
     rows = read("12/14~12/23\n|구분|월|\n|점심|국수|", when="월", foods=[["국수", ""]],
                 periods=[dict(first="2026-12-14", last="2026-12-23", meals=["점심"])], closed=[(date(2026, 12, 16), None)])
