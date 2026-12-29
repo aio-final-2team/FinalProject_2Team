@@ -303,3 +303,9 @@ def test_move_offer_uses_calendar_permission(monkeypatch, role, scoped, allowed)
     assert bool(cards) is allowed
     if not allowed:
         assert answer == "원 전체 일정은 원장님이 고쳐요."
+
+
+def test_teacher_confirms_an_unconfirmed_whole_school_event_by_words(monkeypatch):
+    """아직 확인 전인 줄은 원 전체 자료여도 담임이 말로 고쳐 확인하는 카드를 받아요."""
+    _, [card], _ = ask(monkeypatch, LIST, [move(["e5"], "2027-01-18")], role="teacher", class_docs=())
+    assert card["kind"] == "event_add" and card["steps"][0]["body"]["date"] == "2027-01-18"

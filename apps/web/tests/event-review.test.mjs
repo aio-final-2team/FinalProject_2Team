@@ -9,7 +9,7 @@ const { draw, overview } = await fixture(`
   import { MemoryRouter } from 'react-router';
   import { EventReview } from '@/components/EventReview';
   import { OverviewPage } from '@/features/director/OverviewPage';
-  export const draw = (review, role = 'director') => { globalThis.role = role; globalThis.doc = { id: 'doc', event_review: review }; return renderToStaticMarkup(<EventReview id="doc" />); };
+  export const draw = (review, role = 'director', rooms = []) => { globalThis.role = role; globalThis.doc = { id: 'doc', event_review: review, classroom_ids: rooms }; return renderToStaticMarkup(<EventReview id="doc" />); };
   export const overview = (tasks) => { globalThis.tasks = tasks; return renderToStaticMarkup(<MemoryRouter><OverviewPage /></MemoryRouter>); };
 `, {
   '@/api/client': 'export class ApiError extends Error {}; export const api = (path, init) => { (globalThis.sent ??= []).push([init.method, path, init.body && JSON.parse(init.body)]); };',
@@ -82,4 +82,18 @@ test('[TEST] 못 읽은 쪽과 일부 그림을 덮은 쪽을 따로 알려요',
   const html = draw({ state: 'empty', rows: [], unread_pages: [2], partial_pages: [3] });
   assert.match(html, /2쪽은 못 읽었어요\. 원문을 보고 확인해 주세요\./);
   assert.match(html, /3쪽은 그림 일부를 못 읽었어요\. 원문을 보고 확인해 주세요\./);
+});
+
+test('선생님은 확인 전 줄을 확인하고, 확인했던 원 전체 일정이 바뀐 줄은 원장님께 맡겨요', () => {
+  const before = { event_id: 'old', date: '2026-12-17', end_date: null, closed: false };
+  const plain = [row(), row({ id: 'd', title: '소풍' })];
+  assert.match(draw(ready(...plain), 'teacher'), /맞아요.*고치기.*일정이 아니에요.*확인 전 2개 모두 맞아요/);
+  const moved = draw(ready(row({ before })), 'teacher');
+  assert.match(moved, /전에 확인한 원 전체 일정이 바뀌었어요\. 원장님이 정해요/);
+  assert.doesNotMatch(moved, /<button/);
+  assert.match(draw(ready(...plain, row({ id: 'b', before })), 'teacher'), /확인 전 2개 모두 맞아요/);
+  assert.match(draw(ready(row({ before })), 'teacher', ['room']), /맞아요.*고치기/);
+  const gone = draw(ready(row({ status: 'confirmed', missing: true })), 'teacher');
+  assert.match(gone, /그대로 둬요/);
+  assert.doesNotMatch(gone, /지워요|고치기/);
 });

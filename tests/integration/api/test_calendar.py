@@ -421,3 +421,58 @@ def test_calendar_move_and_remove_permissions(client, teacher, teacher_other, di
         key = changed.json()["event_id"] if expected == 201 else event["event_id"]
         err(client.delete(f"{BASE}/calendar/events/{key}", headers=teacher), 403, "FORBIDDEN_ROLE")
         assert client.delete(f"{BASE}/calendar/events/{key}", headers=director).status_code == 204
+
+
+def staff_rows(client, headers):
+    return client.get(BASE + "/calendar", headers=headers, params=PERIOD).json()["items"]
+
+
+@pytest.mark.parametrize("who", ["teacher", "director"])
+@pytest.mark.parametrize("targets", [(), (seed.CLASS_STAR,)])
+def test_teacher_settles_events_read_from_documents_before_anyone_confirmed_them(client, teacher, director, calendar_backend, targets, who):
+    """AI가 옮긴 확인 전 줄은 원 전체 자료여도 담임이 맞다고 하거나, 고쳐서 확인하거나, 일정이 아니라고 빼요."""
+    actor = {"teacher": teacher, "director": director}[who]
+    doc = add(calendar_backend, "- 숲 산책: 2026-12-17\n- 책 잔치: 2026-12-18\n- 겨울 놀이: 2026-12-21", targets=targets)
+    rows = {r["title"]: r for r in staff_rows(client, actor) if r["document_id"] == doc}
+    assert len(rows) == 3 and not any(r["confirmed"] for r in rows.values())
+
+    def save(row, **changes):
+        seen = {k: row[k] for k in ("date", "end_date", "closed")}
+        return client.post(BASE + "/calendar/events", headers=actor, json={
+            "document_id": doc, "title": row["title"], **seen, **changes, "replaces": {"event_id": row["candidate_id"], **seen}})
+
+    for _ in range(2):  # 두 번 눌러도 같은 일정이에요
+        same = save(rows["숲 산책"])
+        assert same.status_code == 201 and same.json()["date"] == "2026-12-17", same.text
+    moved = save(rows["책 잔치"], date="2026-12-22")
+    assert moved.status_code == 201 and moved.json()["date"] == "2026-12-22", moved.text
+    assert client.delete(f"{BASE}/calendar/events/{rows['겨울 놀이']['candidate_id']}", headers=actor).status_code == 204
+    left = [(r["title"], r["date"], r["confirmed"]) for r in staff_rows(client, actor) if r["document_id"] == doc]
+    assert left == [("숲 산책", "2026-12-17", True), ("책 잔치", "2026-12-22", True)]
+
+
+def test_confirmed_whole_school_event_stays_with_the_director(client, teacher, director, calendar_backend):
+    """확인한 원 전체 일정은 값이 그대로면 다시 확인해도 되고, 날·끝날·이름을 바꾸거나 내리는 것은 원장님만 해요."""
+    doc = add(calendar_backend, "- 숲 산책: 2026-12-17")
+    event = confirm(client, director, doc, title="숲 산책", day="2026-12-17")
+    seen = {"event_id": event["event_id"], "date": "2026-12-17", "end_date": None, "closed": False}
+    body = {"document_id": doc, "title": "숲 산책", "date": "2026-12-17", "end_date": None, "closed": False}
+    assert client.post(BASE + "/calendar/events", headers=teacher, json={**body, "replaces": seen}).status_code == 201
+    for change in ({"date": "2026-12-21"}, {"end_date": "2026-12-18"}, {"title": "숲 나들이"}):
+        err(client.post(BASE + "/calendar/events", headers=teacher, json={**body, **change, "replaces": seen}), 403, "FORBIDDEN_ROLE")
+    err(client.post(BASE + "/calendar/events", headers=teacher, json={**body, "end_date": "2026-12-18"}), 403, "FORBIDDEN_ROLE")
+    err(client.delete(f"{BASE}/calendar/events/{event['event_id']}", headers=teacher), 403, "FORBIDDEN_ROLE")
+    assert [(r["date"], r["end_date"]) for r in staff_rows(client, director) if r["document_id"] == doc] == [("2026-12-17", None)]
+
+
+def test_closed_day_read_from_a_document_is_still_the_directors(client, teacher, director, calendar_backend):
+    doc = add(calendar_backend, "- 겨울방학: 2026-12-24")
+    row = next(r for r in staff_rows(client, teacher) if r["document_id"] == doc)
+    seen = {k: row[k] for k in ("date", "end_date", "closed")}
+    assert row["closed"] and not row["confirmed"]
+    for closed in (True, False):
+        err(client.post(BASE + "/calendar/events", headers=teacher, json={
+            "document_id": doc, "title": row["title"], **seen, "closed": closed,
+            "replaces": {"event_id": row["candidate_id"], **seen}}), 403, "FORBIDDEN_ROLE")
+    err(client.delete(f"{BASE}/calendar/events/{row['candidate_id']}", headers=teacher), 403, "FORBIDDEN_ROLE")
+    assert client.delete(f"{BASE}/calendar/events/{row['candidate_id']}", headers=director).status_code == 204

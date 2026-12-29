@@ -7,7 +7,6 @@ import { useOverview, type Overview } from "@/api/overview";
 import { Icon } from "@/components/Icon";
 import { QueryState } from "@/components/QueryState";
 import { ScreenTop } from "@/components/ScreenTop";
-import { StateView } from "@/components/StateView";
 import { fmtDateTime } from "@/domain/datetime";
 import { dateLabel, todayKST } from "@/domain/notes";
 
@@ -157,10 +156,6 @@ export function OverviewPage() {
             ) : (
               <p className="rounded-xl bg-card p-4 text-center text-callout text-ink2 shadow-card">아직 평가 결과가 없어요</p>
             )}
-
-            <section aria-label="반별 알림장 현황" className="mt-6 rounded-xl border-[1.5px] border-dashed border-line bg-card p-4">
-              <StateView kind="empty" audience="staff" title="반별 알림장 현황은 준비 중이에요" />
-            </section>
           </>
         )}
       </QueryState>

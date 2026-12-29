@@ -130,7 +130,7 @@ class ScheduleOffers(Offers):
 
     def _change(self, event, start, end, closed):
         """지금 일정에서 날짜·쉬는 날만 바꾼 카드예요. 끝날을 말하지 않으면 원래 길이를 지켜요."""
-        if event["event_id"] or event["candidate_id"]:
+        if event["event_id"]:  # 확인 전 후보를 맞는 날로 확인하는 것은 담임도 해요
             try:
                 check_event_change(self, [event["document_id"]] if event["document_id"] in self.class_docs else [])
             except ApiError as error:
