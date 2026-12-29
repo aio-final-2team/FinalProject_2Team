@@ -84,7 +84,7 @@ WRAPPERS = {
     (API + "modules/requests/supervisor.py", "SupervisorModel.json"),
 }
 
-PHONE, NOTE, ILLNESS = "010-1234-5678", "[TEST] 견과류를 먹으면 안 돼요", "천식 진단"
+PHONE, NOTE, ILLNESS = "010-1234-5678", "[TEST] 견과류와 새우를 먹으면 안 돼요", "천식 진단"
 BODY = f"[TEST] 하늘이가 노을이랑 바다랑 갈 {EVENT} 준비물은? {PHONE}"
 # 보호자 글을 다루는 AI가 앱 길에서 상황 카드를 받았는지만 봐요. AI마다 카드에 무엇이 들어가는지는 여기에 적지 않아요.
 CARD = ("- 오늘: ", "- 글이 온 날: ", "- 이 요청의 아이: 하늘", "- 이 아이의 반: 만 4세 별빛반", "- 이 아이의 나이: 만 4세")
