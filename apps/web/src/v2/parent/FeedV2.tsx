@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useRef, useState, type UIEvent } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { api } from "@/api/client";
+import { ApiError, api } from "@/api/client";
 import { isOwnPost, useAlbum, useDeletePost, usePosts, type Photo, type Post } from "@/api/feed";
 import { useSession } from "@/app/session";
 import { AuthPhoto } from "@/components/AuthPhoto";
@@ -45,8 +45,9 @@ export default function FeedV2() {
   const orgLane = user ? { kind: "org" as const, id: user.org_id } : undefined;
   const posts = usePosts(tab === "class" ? classLane : tab === "org" ? orgLane : undefined);
   const postId = tab === "org" ? params.get("post") : null;
-  const notice = useQuery({ queryKey: ["feed", "post", postId], enabled: !!postId, queryFn: () => api<{ post: Post }>(`/api/v1/posts/${postId}`).then((r) => [r.post]) });
+  const notice = useQuery({ queryKey: ["feed", "post", postId], enabled: !!postId, retry: (count, error) => !(error instanceof ApiError && [403, 404].includes(error.status)) && count < 3, queryFn: () => api<{ post: Post }>(`/api/v1/posts/${postId}`).then((r) => [r.post]) });
   const shown = postId ? notice : posts;
+  const gone = !!postId && notice.error instanceof ApiError && [403, 404].includes(notice.error.status);
   /* 12/24 #740 새 글이 1분 넘게 안 뜨던 것: 피드를 보는 동안 30초마다, 창으로 돌아올 때 다시 읽는다(읽기만, AI 호출 없음) */
   const qc = useQueryClient();
   useEffect(() => {
@@ -101,12 +102,13 @@ export default function FeedV2() {
           /* 형제 반을 오가도 쓰던 모임 글이 지워지지 않게, 연 반은 가려만 둔다 */
           rooms.map((id) => <div key={id} hidden={id !== classLane?.id}><MeetupsV2 classroomId={id} viewerId={user?.id} /></div>)
         ) : q.isPending ? <div className="skel" style={{ height: 240 }} /> : q.isError ? (
-          <BState face="sorry"><h3>소식을 불러오지 못했어요</h3><button type="button" className="btn ghost" onClick={() => q.refetch()}>다시 불러오기</button></BState>
+          <BState face="sorry"><h3>{gone ? "내려간 글이에요" : "소식을 불러오지 못했어요"}</h3>{!gone && <button type="button" className="btn ghost" onClick={() => q.refetch()}>다시 불러오기</button>}</BState>
         ) : !rows.length ? (
           <BState face="guide"><h3>{tab === "org" ? "아직 원 소식이 없어요" : tab === "neighborhood" ? "아직 동네에 공유된 글이 없어요" : "아직 우리 반 이야기가 없어요"}</h3><p className="muted">새 글이 올라오면 여기에 보여요.</p></BState>
         ) : (
           <div className="ifeed">{rows.map((r) => tab === "org" ? <OrgPost key={r.id} row={r} /> : <InstaPost key={r.id} row={r} fresh={isNew(r.id)} />)}</div>
         )}
+        {postId && <Link to="/parent/feed?tab=org" className="btn ghost" style={{ marginTop: 12 }}>원 소식 모두 보기</Link>}
       </main>
 
       {compose && (

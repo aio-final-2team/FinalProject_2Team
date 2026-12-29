@@ -78,7 +78,7 @@ export default function OrgCompose({ org, cls, onClose, onDone }: { org: string;
       <p className="hl" style={{ flex: "none", fontSize: 19 }}>원 소식 쓰기</p>
       <textarea className="srch" aria-label="글" maxLength={2000} value={body} onChange={(e) => setBody(e.target.value)} placeholder="학부모님께 전할 이야기를 적어 주세요"
         style={{ flex: "none", minHeight: 112, padding: 12, resize: "vertical", color: "var(--ink)", fontSize: 15 }} />
-      <label className="row" style={{ flex: "none", gap: 8 }}><input type="checkbox" checked={notify} disabled={busy} onChange={(e) => setNotify(e.target.checked)} />보호자에게 알림 보내기</label>
+      <label className="row" style={{ flex: "none", gap: 8, minHeight: 44, cursor: "pointer" }}><input type="checkbox" checked={notify} disabled={busy} onChange={(e) => setNotify(e.target.checked)} />보호자에게 알림 보내기</label>
       <div style={{ flex: "none" }}><p style={{ fontWeight: 700 }}>모아 둔 사진</p><p className="cap">최근 7일 동안 올린 우리 반 사진이에요. {MAX_PHOTOS}장까지 고를 수 있고, 글만 올려도 돼요.</p></div>
       {broken.length > 0 && <LoadFailLine text="사진을 불러오지 못했어요" onRetry={() => broken.forEach((q) => void q.refetch())} />}
       {qs.some((q) => q.isLoading) ? <p className="cap" role="status">사진을 불러오고 있어요</p> : !list.length && !broken.length && <p className="cap">최근 7일 동안 올린 사진이 없어요.</p>}
