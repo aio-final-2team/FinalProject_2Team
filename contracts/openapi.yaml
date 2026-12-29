@@ -15762,7 +15762,8 @@ components:
           - type: string
           - type: 'null'
           title: Request Title
-          description: 요청에 매인 알림이면 보호자 글 첫 줄(요청 제목). 폰 푸시 글에는 넣지 않아요
+          description: 요청에 매인 알림이면 보호자 글 첫 줄(요청 제목). 보호자가 투약·귀가 칸을 고쳤으면 고친 값이에요. 폰
+            푸시 글에는 넣지 않아요
         photo_date:
           anyOf:
           - type: string

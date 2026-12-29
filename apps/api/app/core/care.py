@@ -219,6 +219,18 @@ def updated_detail(req_type, previous, body):
     return {**previous, **changes}, list(changes)
 
 
+RELATIONS = {"mother": "엄마", "father": "아빠", "grandparent": "조부모", "other": None}  # 등록된 보호자의 관계 값. 직접 적은 관계는 그대로 써요
+
+
+def edited_title(req_type, detail, title):
+    """보호자가 칸을 고친 뒤의 제목. 알림과 요청 목록에 고치기 전 약의 양이나 시각이 남지 않게 해요. 보호자 글(body)은 그대로예요."""
+    keys = MEDICATION_FIELDS if req_type == "medication" else ("pickup_name", "pickup_relation", "pickup_time")
+    values = [(detail.get(key) or "").strip() for key in keys]
+    if req_type == "pickup":
+        values[1] = RELATIONS.get(values[1], values[1])
+    return " · ".join(filter(None, values)) or title
+
+
 def note_content(content, requests):
     result = deepcopy(content)
     for line in result["items"]:
