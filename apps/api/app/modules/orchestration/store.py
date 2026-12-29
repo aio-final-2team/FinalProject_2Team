@@ -64,6 +64,14 @@ def enqueue(conn: Connection, org_id: UUID, incident: Incident) -> UUID:
     return dispatch_id
 
 
+def waiting(conn: Connection, kind: str, source_id: UUID) -> UUID | None:
+    """등록했지만 아직 아무도 잡지 않은 사건의 분류 행"""
+    return conn.scalar(text("""
+        SELECT id FROM agent_dispatch WHERE source_kind=:kind AND source_id=:id AND seq IS NULL
+          AND status='open' AND lease_until IS NULL
+    """), dict(kind=kind, id=str(source_id)))
+
+
 def enqueue_document(conn: Connection, org_id: UUID, document_id: UUID, kind: str) -> UUID | None:
     """자료 한 판에 한 번 하는 일. 판은 안 바뀌어서 그 ID가 곧 사건이고, 이미 등록했으면 None이다. 반·아이·담임이 없다."""
     key = uuid5(document_id, kind)

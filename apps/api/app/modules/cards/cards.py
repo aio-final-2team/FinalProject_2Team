@@ -540,6 +540,10 @@ def book(user, card_id, body, background_tasks=None):
     if conflict:
         raise conflict
     _resume_graph_after_commit(card, background_tasks)
+    if card["links"] and background_tasks is not None:
+        from app.core import jobs
+
+        jobs.dispatch_prep(response["booking"]["id"], background_tasks)
     return response
 
 
