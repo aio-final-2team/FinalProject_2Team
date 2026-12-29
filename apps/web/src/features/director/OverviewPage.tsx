@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { UploadSheet } from "@/features/teacher/UploadSheet";
 import { useCareRequests } from "@/api/care";
 import { useCards } from "@/api/cards";
-import { useOverview, type Overview } from "@/api/overview";
+import { useDirectorNoteSummary, useOverview, type Overview } from "@/api/overview";
 import { Icon } from "@/components/Icon";
 import { QueryState } from "@/components/QueryState";
 import { ScreenTop } from "@/components/ScreenTop";
@@ -16,9 +16,10 @@ type Task = NonNullable<Overview["document_tasks"]>[number];
 const taskLine = (t: Task) => t.kind === "closed" && t.date ? `${dateLabel(t.date)}${t.end_date ? `~${dateLabel(t.end_date)}` : ""}을 쉬는 날로 정할까요?`
   : t.kind === "choose" ? `${t.what} · 맞는 쪽을 골라 주세요` : t.kind === "events" ? "자료에 적힌 일정을 확인해 주세요" : t.what ?? "자료를 다시 읽어야 해요";
 
-/** 원장 현황 (API 21). 숫자를 누르면 받은함의 해당 목록으로 간다. 반별 알림장 현황은 API가 없어 준비 중 칸으로 둔다 */
+/** 원장 현황 (API 21). 숫자를 누르면 받은함의 해당 목록으로 간다. */
 export function OverviewPage() {
   const q = useOverview();
+  const notes = useDirectorNoteSummary(todayKST());
   const [up, setUp] = useState(false);
   const care = useCareRequests(undefined, true);
   const o = q.data;
@@ -171,6 +172,21 @@ export function OverviewPage() {
             ) : (
               <p className="rounded-xl bg-card p-4 text-center text-callout text-ink2 shadow-card">아직 평가 결과가 없어요</p>
             )}
+
+            <section aria-labelledby="director-notes-heading" className="mt-6 rounded-xl bg-card p-4 shadow-card">
+              <h2 id="director-notes-heading" className="text-headline font-bold">원 전체 오늘 알림장</h2>
+              {notes.isPending ? <p className="mt-2 text-footnote text-ink2" role="status">현황을 불러오는 중이에요</p>
+                : notes.isError ? <div className="mt-2 flex items-center justify-between gap-3 text-footnote text-ink2" role="alert"><span>알림장 현황을 불러오지 못했어요</span><button type="button" className="min-h-11 shrink-0 font-semibold text-accent-ink" onClick={() => void notes.refetch()}>다시 시도</button></div>
+                : <>
+                  <p className="mt-1 text-footnote text-ink2">오늘 초안이 만들어진 아이 {notes.data.total}명 기준</p>
+                  <dl className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    {[["보냄", notes.data.sent], ["확인 필요", notes.data.needsCheck], ["보내기 전", notes.data.ready], ["초안", notes.data.draft]].map(([label, count]) => (
+                      <div key={label} className="rounded-lg bg-fill p-3"><dt className="text-footnote text-ink2">{label}</dt><dd className="mt-1 text-title2 font-bold tabular-nums">{count}</dd></div>
+                    ))}
+                  </dl>
+                  <p className="mt-2 text-footnote text-ink2">내용 확인과 발송은 담당 선생님이 진행해요.</p>
+                </>}
+            </section>
           </>
         )}
       </QueryState>
