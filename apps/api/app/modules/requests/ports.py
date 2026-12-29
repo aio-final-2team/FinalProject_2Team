@@ -10,7 +10,7 @@ from sqlalchemy.engine import Connection
 from app.core.constants import CARE_REQUEST_TYPES
 from app.core.log_policy import visible_events
 from app.core.request_rules import classify, RECLASSIFY_TYPES
-from app.modules.documents.tools import DAYS_BEFORE
+from app.modules.documents.tools import DAYS_BEFORE, RECORD_DAYS
 from app.modules.orchestration.interfaces import Scope
 
 
@@ -102,7 +102,7 @@ def care_requests(conn, org_id, scope, day):
 
 def care(conn: Connection, org_id: UUID, scope: Scope, day: date) -> list[dict]:
     """답변 도구에는 돌봄 상세·이력·인계자 신원을 넘기지 않는다."""
-    if not scope.child_id or not 0 <= (scope.today - day).days <= DAYS_BEFORE:
+    if not scope.child_id or not 0 <= (scope.today - day).days <= RECORD_DAYS:
         raise PermissionError("아이 또는 날짜 범위 밖이에요")
     return [dict(id=str(r["id"]), request_id=str(r["id"]), source="care_request", request_date=str(day), title=r["type"],
                  content=f"{r['body']} (처리: {r['status']})")

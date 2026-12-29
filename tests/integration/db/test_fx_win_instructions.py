@@ -119,7 +119,7 @@ def test_unauthorized_or_urgent_assignment(instruction, seeded_db):
     calls.clear()
     urgent = send(["inquiry"], body="[TEST] 아이가 다쳤어요")
     assert assigned(seeded_db, urgent.json()["source_id"]) == [("inquiry", "reply", "director_report")]
-    assert not calls
+    assert [role for role, *_ in calls] == ["SUPERVISOR"] * 2  # 다친 말이면 한 번 다시 묻고, 답을 못 받으면 원장이 본다
 
 
 @pytest.mark.parametrize("deleted", [False, True])

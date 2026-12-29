@@ -75,8 +75,11 @@ def actions(user, row):
     if row["source_kind"] in ("daily_note_revision", "staff_instruction"):
         return [] if row["confirmed"] else ["confirm"]
     result = ["recheck"] if row["confirmed"] else ["confirm", "recheck"]
-    if (user.role == "teacher" and not row["holds"] and not row["card_id"] and not row["followup_request_id"]
-            and row["kind"] != "director_report" and commands.followup_allowed(row["request_type"], row["work_type"])):
+    later = row.get("later", False)
+    # 둘째 상담의 위험이 애매하면(H6) 새 접수에서 다시 가린다. 여기서 먼저 풀게 하면 부탁이 목록에서 사라진다.
+    if (user.role == "teacher" and (not row["holds"] or later and can_release_risk(user, row))
+            and not row["card_id"] and not row["followup_request_id"] and row["kind"] != "director_report"
+            and commands.followup_allowed(row["request_type"], row["work_type"], later)):
         result.append("create_followup")
     return result
 
@@ -177,15 +180,18 @@ def validate(user, row, body):
 
 # 검토안 편집과 사람 결정을 각각 한 판씩 센다. 새 편집판에는 이전 확인을 적용하지 않는다.
 # 아이별 마감은 그 아이의 검토만 대체하고, 반 전체 마감은 모든 아이의 검토를 대체한다.
-_ROWS = """
+# 둘째 상담(later)은 새 글이 이어 받지 않는다. 새 판이 생겨도 이어 갈 때까지 남긴다.
+_LATER = f"(r.kind<>'director_report' AND {store.LATER_CONSULT})"
+_ROWS = f"""
     SELECT r.*, c.display_name AS child_name, doc.id AS document_id, doc.title AS document_title, ec.conflicts,
            d.evidence_start,d.evidence_end, d.source_kind,d.source_id,d.work_type,d.status AS dispatch_status,d.followup_request_id,
-           EXISTS (SELECT FROM agent_dispatch n WHERE n.org_id=d.org_id AND n.classroom_id=d.classroom_id
+           {_LATER} AS later,
+           NOT {_LATER} AND EXISTS (SELECT FROM agent_dispatch n WHERE n.org_id=d.org_id AND n.classroom_id=d.classroom_id
                    AND n.source_kind=d.source_kind AND n.source_id=d.source_id AND n.input_version>d.input_version
                    AND (d.source_kind<>'daily_note' OR n.child_id IS NULL
                         OR n.child_id IS NOT DISTINCT FROM r.child_id)) AS stale,
            (SELECT coalesce(jsonb_object_agg(h.code,jsonb_build_object('id',h.id,'reason',h.reason) ORDER BY h.code),
-                            '{}'::jsonb) FROM agent_holds h
+                            '{{}}'::jsonb) FROM agent_holds h
             WHERE h.org_id=r.org_id AND h.dispatch_id=d.id AND h.released_at IS NULL) AS holds,
            ARRAY(SELECT h.reason FROM agent_holds h WHERE h.org_id=r.org_id AND h.dispatch_id=d.id) AS hold_reasons
     FROM agent_reviews r JOIN agent_dispatch d ON (r.org_id,r.dispatch_id)=(d.org_id,d.id)
@@ -230,7 +236,10 @@ def request_preview(body, start=None, end=None):
     return mask_sensitive(assigned.split("\n")[0])[:40]
 
 
-def _prepare(row, decisions, req):
+def _prepare(row, decisions, req, conn=None):
+    if req and row.get("later"):  # 아직 접수 전인 부탁이다. 담임이 바뀌면 지금 담임이 이어 간다
+        row["assignee_id"] = commands.homeroom_teacher(conn, req)
+        row["status"] = "pending" if row["assignee_id"] else "unassigned"
     row["request_type"] = req["type"] if req else None
     row["request_status"] = req["status"] if req else None
     row["risk_level"] = req.get("risk_level") if req else None
@@ -238,7 +247,7 @@ def _prepare(row, decisions, req):
     if row["source_kind"] == "request" and not req:
         row["stale"] = True
     if req and (req["classroom_id"] != row["classroom_id"] or req["child_id"] != row["child_id"]
-                or (row["work_type"] in (None, req["type"]) and (
+                or (row["work_type"] in (None, req["type"]) and not row.get("later") and (
                     req["status"] in ("completed", "rejected")
                     or (req["type"] in CARE_REQUEST_TYPES and req["status"] != "received")))):
         row["stale"] = True
@@ -280,7 +289,7 @@ def listing(user, kind, classroom_id, page, size):
             key = row["source_kind"], row["source_id"]
             if key not in requests:
                 requests[key] = _request(conn, row)
-            result = _prepare(dict(row, card=cards.get(row["card_id"])), history.get(str(row["id"]), []), requests[key])
+            result = _prepare(dict(row, card=cards.get(row["card_id"])), history.get(str(row["id"]), []), requests[key], conn)
             if active(result) and row["child_id"] and row["work_type"] == row["purpose"] == "consult_prep":
                 try:
                     memo = preparation.private_memo(conn, user.org_id, users.get_user(user.id, conn), UUID(row["source_id"]))
@@ -329,7 +338,7 @@ def decide(user, review_id, body):
             if actor == user.id and detail["review_version"] == body.version and detail["review_action"] == body.action:
                 return detail["review_result"]
         draft_version = row["version"]
-        validate(user, _prepare(row, decisions, req), body)
+        validate(user, _prepare(row, decisions, req, conn), body)
         linked = None
         recheck = {}
         if body.action == "create_followup":
@@ -337,6 +346,8 @@ def decide(user, review_id, body):
                 linked = commands.create_followup(conn, user.org_id, item["id"], confirmed_by=user.id)
             except PermissionError:
                 raise ApiError(404, "NOT_FOUND") from None
+            if row["holds"]:
+                store.release_hold(conn, user.org_id, UUID(row["holds"]["H6"]["id"]), user.id, reason="confirm")
         elif body.action == "recheck":
             if (item["source_kind"] == item["work_type"] == "event_check" and "H1" in row["holds"]
                     and row["kind"] == "director_report" and user.role == "director"):

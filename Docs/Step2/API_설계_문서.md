@@ -300,9 +300,9 @@ FastAPI가 기본으로 내는 422 응답은 예외 처리기에서 위 형식�
 | 118 | POST | `/api/v1/signup/director` | 계정 | [제안] 원장 확인·원 개설 | 201 | Y-179·FR-01 | 3.58 | 제안 | — | 성주: 가입 화면 연결 |
 | 119 | POST | `/api/v1/classrooms` | 원장 | [제안] 반 만들기 | 201 | Y-179·FR-01 | 3.59 | 제안 | — | 성주: 가입 화면 연결 |
 | 120 | PUT | `/api/v1/classrooms/{classroom_id}/staff/{user_id}` | 원장 | [제안] 선생님 반 배정 | 200 | Y-179·FR-01 | 3.59 | 제안 | — | 성주: 가입 화면 연결 |
-| 121 | DELETE | `/api/v1/classrooms/{classroom_id}/staff/{user_id}` | 원장 | [제안] 반 배정 해제 | 204 | Y-179·FR-01 | 3.59 | 제안 | — | 성주: 가입 화면 연결 |
+| 121 | DELETE | `/api/v1/classrooms/{classroom_id}/staff/{user_id}` | 원장 | [제안] 반 배정 해제 | 204 | Y-179·FR-01 | 3.59 | 제안 | — | 원 준비 화면(원장) '반에서 빼기'에 연결(v0.22.46) |
 | 122 | POST | `/api/v1/children` | 원장·현재 담임 | [제안] 원아 등록 | 201 | Y-179·FR-01 | 3.59 | 제안 | — | 성주: 가입 화면 연결 |
-| 123 | PATCH | `/api/v1/children/{child_id}` | 원장·현재 담임 | [제안] 원아 명단 고치기 | 200 | Y-179·FR-01 | 3.59 | 제안 | — | 성주: 가입 화면 연결 |
+| 123 | PATCH | `/api/v1/children/{child_id}` | 원장·현재 담임 | [제안] 원아 명단 고치기 | 200 | Y-179·FR-01 | 3.59 | 제안 | — | 원 준비 화면(원장) 아이 '고치기'(이름·생년월일·반 옮기기)에 연결(v0.22.46) |
 | 124 | POST | `/api/v1/invites` | 원장·현재 담임 | [제안] 선생님·보호자 초대 | 201 | Y-179·FR-01 | 3.60 | 제안 | — | 성주: 가입 화면 연결 |
 | 125 | GET | `/api/v1/invites` | 만든 교직원·원장 | [제안] 초대 목록 | 200 | Y-179·FR-01 | 3.60 | 제안 | — | 성주: 가입 화면 연결 |
 | 126 | DELETE | `/api/v1/invites/{invite_id}` | 만든 교직원·원장 | [제안] 초대 취소 | 204 | Y-179·FR-01 | 3.60 | 제안 | — | 성주: 가입 화면 연결 |
@@ -1687,7 +1687,7 @@ HTTP/1.1 200 OK
 | `document.status`·`ingest_status` | 상세 응답 | string | 항상 | 불가 | status는 모의 구현에서 active·superseded이고 DB 모드는 conflict_pending도 쓴다. ingest_status는 queued·running·succeeded·failed | 사용 상태·적재 진행 |
 | `document.chunk_count`·`conflicts[]`·`error` | 상세 응답 | integer·object[]·object | 항상 | error는 null 가능 | 조각 수, 오류는 {code, message}, 충돌 항목 모양은 3.22 | 실패면 code는 UPSTREAM_UNAVAILABLE이고 이유는 message에 있다(3.22 DB 모드 적재 결과). 충돌 판별은 모의 구현에 없음 |
 | `document.chunks[]` | GET 상세 응답만 | object[] | 항상 | 조각이 없으면 [] | index 오름차순. 목록·업로드 응답에는 없음 | 교직원이 읽을 원문 조각. 검색에서 제외하는 의심 조각도 숨기지 않음 |
-| `document.chunks[] { index, location, content, suspicious }` | GET 상세 응답만 | integer·string·string·boolean | 항상 | location은 null 가능 | index는 0부터인 조각 순번, location은 근거 위치, content는 저장된 원문 | suspicious는 `agents.guardrails.injection.suspicious_chunk(content)` 판정. true면 검색에서 제외되는 모델 지시 의심 조각 |
+| `document.chunks[] { index, location, content, suspicious }` | GET 상세 응답만 | integer·string·string·boolean | 항상 | location은 null 가능 | index는 0부터인 조각 순번, location은 근거 위치, content는 저장된 원문 | suspicious는 `agents.guardrails.injection.suspicious_chunk(content)` 판정. true면 모델 지시로 의심되는 문단이 든 조각이다. 검색과 답변에서는 그 문단만 `(시키는 말처럼 보여 뺀 문단)`으로 바꾸고 나머지는 쓴다. 답의 재료로 쓰인 조각에 뺀 문단이 있으면 담임 메모(teacher_note)에 적는다 |
 | `total`·`page`·`size` | 응답 | integer | 항상 | 불가 | 전체 건수·요청한 쪽·크기 | 목록 공통 칸 |
 
 ```http
@@ -1797,11 +1797,11 @@ API 69 `PATCH /saved-answers/{answer_id}`는 `{status:"off"|"active"}`를 받는
 
 문의 approve·edit_approve 뒤 `EMBEDDING_MODEL`이 켜져 있으면 질문(아이 이름·민감정보 형식 가림)·실제 발송 답·승인자·요청 반·질문 벡터와 근거 문서를 saved_answers·saved_answer_sources에 저장한다. no_evidence·conflict·근거 0개는 직접 쓴 답도 저장하지 않는다. 같은 원의 원 전체 또는 같은 반 답 중 active이고 모든 근거 문서가 현재 유효·공개·반 허용인 답만 코사인 유사도 0.80 이상 상위 하나를 작성 AI의 prior_answer로 넘긴다. 표현 참고용이고 사실·검사는 새 chunks 인용만 따른다. 기존 문서 변경 트리거로 off 답까지 무효화하며 GET /memories에서 본인이 승인한 답의 상태를 본다.
 
-아이 개인의 하루를 묻는 문의는 현재 보호자 관계가 맞는 아이의 최근 3일(오늘 포함) sent 알림장도 chunks 후보로 찾는다. 미발송·다른 아이·지난 날짜는 제외한다. 후보는 `{chunk_id:null,source:"daily_note",note_id,note_date,title:"M월 D일 알림장",quote}`이며 작성 입력에는 content·score도 있다. 인용은 note_id와 원문을 대조하고 검사 AI도 받는다. 개인 기억과 달리 실제 보낸 알림장은 사실 근거다. card_evidence.chunk_id는 NOT NULL이라 카드 상세의 `card.draft.note_evidence[]`에 이 목록을 보이고, 문서 evidence[]는 기존 모양을 유지한다. 수정 승인 뒤에도 목록을 유지한다. 일반 원 자료 질문은 기존 검색 그대로다. 아이 알림장이 들어간 답은 saved_answers에 저장하지 않는다.
+접수 AI나 자료 찾는 AI가 알림장을 고르면, 현재 보호자 관계가 맞는 아이의 고른 날 sent 알림장도 chunks 후보로 찾는다. 미발송·다른 아이·고르지 않은 날은 제외한다. 후보는 `{chunk_id:null,source:"daily_note",note_id,note_date,title:"M월 D일 알림장",quote}`이며 작성 입력에는 content·score도 있다. 인용은 note_id와 원문을 대조하고 검사 AI도 받는다. 개인 기억과 달리 실제 보낸 알림장은 사실 근거다. card_evidence.chunk_id는 NOT NULL이라 카드 상세의 `card.draft.note_evidence[]`에 이 목록을 보이고, 문서 evidence[]는 기존 모양을 유지한다. 수정 승인 뒤에도 목록을 유지한다. 일반 원 자료 질문은 기존 검색 그대로다. 아이 알림장이 들어간 답은 saved_answers에 저장하지 않는다.
 
-아이의 몸·마음·친구·식사·낮잠을 묻는 문의는 같은 보호자 확인으로 질문이 가리키는 날(오늘·어제·그제, 날짜 말이 없으면 질문 받은 날)의 담임 관찰 기록(daily_records, 삭제 제외, 날마다 최근 3개)도 후보로 넣는다. 후보는 `{chunk_id:null,source:"daily_record",record_id,record_date,title:"M월 D일 관찰 기록",quote}`(민감정보 형식 가림)이고 카드 상세의 `card.draft.record_evidence[]`에 같은 방식으로 보인다. 관찰 기록은 보호자에게 바로 보이지 않는 메모라 담임 검토 초안에만 쓰고, 학부모 sources에는 넣지 않으며 saved_answers에도 저장하지 않는다.
+관찰 기록을 고르면 같은 보호자 확인으로 고른 날의 담임 관찰 기록(daily_records, 삭제 제외, 날마다 최근 3개)도 후보로 넣는다. 날짜는 AI가 앞 대화와 글을 받은 날로 정하고, 서버는 달력에 있는 날인지와 조회 범위만 본다. 후보는 `{chunk_id:null,source:"daily_record",record_id,record_date,title:"M월 D일 관찰 기록",quote}`(민감정보 형식 가림)이고 카드 상세의 `card.draft.record_evidence[]`에 같은 방식으로 보인다. 관찰 기록은 보호자에게 바로 보이지 않는 메모라 담임 검토 초안에만 쓰고, 학부모 sources에는 넣지 않으며 saved_answers에도 저장하지 않는다.
 
-근거 후보는 `ANSWER_GATHER`로 모은다. 기본 `agent`이면 서버가 질문 문장으로 문서 4종을 고정 검색하는 대신, 자료 찾는 AI(`agents/graphs/gather.py`, 지침 `agents/prompts/gather.md`)가 범위가 정해진 도구를 골라 불러 모은다. 도구는 `documents(doc_type, query)`(위 문서 검색과 같은 원·반 범위, top_k 8, 민원은 notice·policy만)와, 아이를 정한 문의에만 여는 `child_records(date)`(그날 관찰 기록)·`daily_notes(date)`(그날 보낸 알림장)·`care(date)`(그날 접수한 투약·귀가 요청과 처리 상태) 4종이다. 날짜는 질문 받은 날 기준 14일 전~1일 뒤의 하루만 받고, 도구 인자에 기관·아이·보호자는 없다. 범위는 요청 행(기관·반·아이·요청한 보호자의 보호자 관계)에서만 온다. care 후보는 `{chunk_id:null,source:"care_request",request_id,request_date,title:"M월 D일 투약 요청|귀가 요청",quote}`(민감정보 형식·다른 아이 이름 가림, content에 처리 상태)이고 카드 상세의 `card.draft.care_evidence[]`에 관찰 기록과 같은 방식으로 보이며 학부모 sources·saved_answers에는 넣지 않는다. 한 차례에 도구 4개, 최대 3차례 부르고 후보는 12개까지다. 후보는 호출마다 1등부터 번갈아 채운다(검색어가 다른 점수끼리는 비교하지 않아, 넓게 찾은 호출이 뒤 차례에 좁혀 찾은 근거를 밀어내지 않음). care 후보는 작성·검사 AI에 보내지 않고 서버가 상태 문장을 써서 답에 붙인다. 감독 AI가 민감한 질문(`child_info`)으로 고른 문의는 작성 AI를 부르지 않는다. 그 밖의 작성·검사·인용 대조·카드 저장은 그대로이고, 자료 찾는 AI가 실패하거나 후보가 하나도 없으면 고정 검색으로 돌아간다. 위 두 단락의 질문 낱말 조건(아이 하루·몸·마음 질문, 오늘·어제·그제)은 고정 검색(`fixed`) 경로에만 쓰인다. 받은함 기본 경로·협업 그래프 검색 노드·AI에게 묻기(documents 도구만)가 같은 방식이다.
+근거 후보는 `ANSWER_GATHER`로 모은다. 기본 `agent`이면 서버가 질문 문장으로 문서 4종을 고정 검색하는 대신, 자료 찾는 AI(`agents/graphs/gather.py`, 지침 `agents/prompts/gather.md`)가 범위가 정해진 도구를 골라 불러 모은다. 도구는 `documents(doc_type, query)`(위 문서 검색과 같은 원·반 범위, top_k 8, 민원도 네 종류)와, 아이를 정한 문의에만 여는 `child_records(date, until)`(그날 관찰 기록)·`daily_notes(date, until)`(그날 보낸 알림장)·`care(date, until)`(그날 접수한 투약·귀가 요청과 처리 상태)·`photo_activities(date, until)`(확인한 사진의 반 활동), 문의의 `forecast(date)`다. 아이 도구의 날짜는 묻고 전하기와 같은 지난 366일 안에서 하루나 이어진 여러 날(한 번에 31일까지)을 받는다. 접수 AI가 고른 기간이 31일을 넘으면 최근 31일을 열고 나머지 기간은 읽지 못한 자료로 담임 메모와 작성·검사 AI에 알린다. 접수 AI가 원 자료 검색만 골랐으면 그 결과를 자료 찾는 AI의 found에 넣고 이어서 찾는다. 도구 인자에 기관·아이·보호자는 없다. 범위는 요청 행(기관·반·아이·요청한 보호자의 보호자 관계)에서만 온다. care 후보는 `{chunk_id:null,source:"care_request",request_id,request_date,title:"M월 D일 투약 요청|귀가 요청",quote}`(민감정보 형식·다른 아이 이름 가림, content에 처리 상태)이고 카드 상세의 `card.draft.care_evidence[]`에 관찰 기록과 같은 방식으로 보이며 학부모 sources·saved_answers에는 넣지 않는다. 한 차례에 도구 4개, 최대 3차례 부르고 후보는 원 자료 12개, 아이 기록 62개(31일마다 알림장과 관찰 하나씩)까지다. 후보는 호출마다 1등부터 번갈아 채운다(검색어가 다른 점수끼리는 비교하지 않아, 넓게 찾은 호출이 뒤 차례에 좁혀 찾은 근거를 밀어내지 않음). care 후보는 작성·검사 AI에 보내지 않고 서버가 상태 문장을 써서 답에 붙인다. 감독 AI가 민감한 질문(`child_info`)으로 고른 문의는 작성 AI를 부르지 않는다. 그 밖의 작성·검사·인용 대조·카드 저장은 그대로이고, 자료 찾는 AI가 실패하거나 후보가 하나도 없으면 고정 검색으로 돌아간다. 고정 검색은 원 자료만 찾고 아이의 알림장·관찰 기록은 열지 않는다. 받은함 기본 경로·협업 그래프 검색 노드·AI에게 묻기(documents 도구만)가 같은 방식이다.
 
 ### 3.26 알림장 다시 만들기 — `POST /api/v1/daily-notes/drafts/{input_id}/regenerate`
 
@@ -2998,7 +2998,7 @@ AI 에이전트가 사람에게 확인을 청한 일을 담임·원장이 모아
 | `action` | 본문·응답 | string | 필수 | 불가 | confirm·recheck·create_followup | 확인·다시 점검·후속 요청 만들기 |
 | `items[].reason` | 응답 | string | 항상 | 불가 | 전화번호 같은 민감정보를 가림 | 확인이 필요한 까닭 |
 | `items[].target` | 응답 | object | 항상 | 불가 | work_type·source_kind·source_id와 card_id·daily_note_id·consultation_note_id(null 가능) | 검토가 가리키는 업무와 원본 |
-| `items[].allowed_actions` | 응답 | string[] | 항상 | 빈 목록 가능 | action과 같은 값 | 지금 이 사람이 할 수 있는 동작 |
+| `items[].allowed_actions` | 응답 | string[] | 항상 | 빈 목록 가능 | action과 같은 값 | 지금 이 사람이 할 수 있는 동작. create_followup은 문의에 섞인 상담, 상담에 섞인 문의, 상담 요청 한 글에서 따로 부탁한 둘째 상담부터 나온다 |
 | `items[].child_name`·`request_preview` | 응답 | string 또는 null | 항상 | null 가능 | request_preview는 첫 줄 40자까지, 민감정보를 가림 | 아이 이름과 요청 요지 |
 | `items[].reason_note` | 응답 | string | 있을 때만 | 칸 자체가 빠짐 | 내부 코드·보호자 글·답장 초안은 빼고, 다른 아이 이름과 번호는 가림 | 담당 에이전트가 적은 확인 이유. 화면은 `reason` 대신 이 글을 보여 줌 |
 | `items[].preparation` | 응답 | object | 상담 준비이고 자료가 있을 때만 | 칸 자체가 빠짐 | `{summaries[],observations[]}`, 지금 예약 담임만 | 상담 준비로 모은 이전 상담 요약과 요즘 관찰 |
@@ -3109,6 +3109,12 @@ AI 에이전트가 사람에게 확인을 청한 일을 담임·원장이 모아
 | ⑧ 실행 규칙 | 발송기가 앱 안 알림을 `sent`로 바꾸고 커밋한 뒤 기기마다 한 번만 보내요. 근무 시간·방해 금지로 미룬 알림은 그때까지 안 가고, 보낸 지 1시간이 넘은 것·이미 읽은 것·비활성 사람의 것은 보내지 않아요. 폰에는 `notification.title`=종류별 정해진 제목, `notification.body`="유치온에서 확인해 주세요.", `data`=`{"notification_id":"123","kind":"note_sent"}`만 가고 아이 이름·글·알림 본문은 가지 않아요. 안드로이드 채널은 `yuchion_default`, `urgent_complaint`·`bus_arriving`·`care_requested`는 priority high예요. 구글이 토큰이 없다고 하면 그 토큰을 지워요. `FCM_SERVICE_ACCOUNT_B64`가 비면 아무것도 보내지 않아요. 모의 서버는 같은 주소로 토큰만 받고 보내지 않아요 |
 
 앱은 알림을 누르면 `notification_id`로 내 알림 목록에서 그 알림을 찾아 읽음으로 하고(API 11), 목록에서 누른 것과 같은 화면으로 가요. 못 찾으면 그 역할의 알림 목록으로 가요.
+
+### 보호자 묻고 전하기 계획 (`POST /parent/ask`)
+
+연결된 아이의 보호자만 요청한다. 질문과 최근 발화에서 이름과 연락처를 가리고, 기록 내용은 전달하지 않는다. 현재 위험이면 `risk_level=urgent`로 기록을 비우고 전하기 확인을 먼저 보여 준다. 기존 기록 조회와 현재 위험이 혼동될 때 같은 담당이 해당 문장과 첫 조회 계획의 종류·기간, 오늘 날짜만으로 현재 위험인지 다시 확인한다. 응답 실패나 동의 없음으로 위험을 확인할 수 없으면 `source=rule`과 문의 제안(`send`)으로 사람에게 확인을 요청한다. 보호자가 전송을 결정한다.
+
+요청의 `previous_look`은 직전 답에서 실제로 펼친 기간을 최대 네 개까지 받는다. 응답의 `look`에는 최대 네 건, 한 건마다 최대 31일을 담는다. 남은 범위는 `remaining[]`으로 알린다. 각 항목은 `what`, `from`, `to`, `reason`을 담는다. 사유는 개수 제한(`count`), 기간 제한(`period`), 366일 초과(`expired`), 아직 없는 기록(`future`), 날짜 오류(`invalid`, 두 날짜는 null)다. 조회 구간과 겹치지 않으면 `look`에 다른 날을 넣지 않는다. 긴급한 글에는 두 목록을 비운다.
 
 ## 4. 검증과 권한 규칙
 
@@ -3374,6 +3380,26 @@ def decide(card_id: UUID, body: CardDecision, user: User = Depends(current_staff
 
 ### 5.7 업무 흐름 세 개 — 경로·도구·권한·DB 상태
 
+**교직원 자유 지시.** `POST /staff/instructions`는 먼저 담당 업무와 실제 사고 여부를 확인한다. 위험이 의심되는 문장은 다시 확인하고 응답 실패 시 검토함에 보류한다. 지정 업무에도 같은 권한 검사를 적용한다.
+
+**투약 요청의 긴급 여부.** 투약 배경에 과거 상처를 적었으면 현재 위험인지를 재확인한다. 현재 사고가 있거나 재확인에 실패하면 기존 즉시 보고 경로를 사용한다. 투약 원문과 처리 권한은 유지된다.
+
+**민원 답의 근거.** 통신문과 운영 규정에 더해 식단표와 일정표에 적힌 내용을 인용할 수 있다. 표기만으로 실제 제공 식단이나 행사일을 확정하지 않는다. 아이 개인 기록·사진·투약·귀가 조회와 예보는 허용하지 않는다.
+
+**선택한 종류와 본문이 다른 경우.** 접수 유형은 유지한다. 글에 담긴 일만 검토함에 남기며, 문의와 민원은 기존 회신 카드에서 한 번만 작성한다. 후속 업무만 있는 접수는 해당 업무를 선생님이 검토한다. 민원으로 접수한 글에는 문의와 섞여 있어도 개인 기록을 쓰지 않는다.
+
+**권한 밖의 일과 독립된 질문.** 타인 정보가 없어도 답할 수 있는 질문은 혼합 접수에서 별도로 검토한다. 실제 유출이 확인되면 긴급 보고하고, 불분명하면 사적 자료를 열지 않고 사람에게 넘긴다.
+
+**이어 쓴 글의 긴급 여부.** 이미 답한 보호자 글과 교사 답은 현재 글의 뜻을 이해하는 데만 쓴다. 해결된 일과 달리 계속되는 위험과 아무도 확인하지 않은 위험은 보고 대상으로 남는다.
+
+**아이 하루의 근거.** 문의에서 접수·자료 찾기가 고른 날짜의 발송본과 관찰만 읽는다. 활동 자료를 선택한 날은 발송본이 없을 때만 확인된 아이 사진에 연결된 반 활동 글을 쓴다. 사진 자체는 보내지 않는다.
+
+**자료 검색.** 문서만 선택한 경우에도 항목별 검색어를 사용한다. 보완 검색에서는 현재 질문의 원문과 앞글을 검색어당 100자 이내로 나누어 최대 네 개까지 사용한다.
+
+**자료 날짜.** 상대 날짜는 질문을 받은 한국 날짜를 기준으로 해석한다. 기간은 양 끝을 포함하며 마감일 하루로 대체하지 않는다. 이어 묻는 질문에서 날짜가 생략돼도 앞글의 날짜를 사용할 수 있다. 도구는 현재 질문 구절의 출처와 종류별 조회 가능 기간을 검증한다.
+
+**일부만 답할 수 있는 문의·민원.** 초안(`draft.text`)에는 원문 인용을 확인한 사실과 아직 확인할 항목에 대한 안내가 함께 들어간다. 검사 AI는 실제 질문과 자료를 함께 보고 미답 안내의 뜻을 대조한다. 소수점과 날짜 안의 마침표는 근거 실패로 세지 않는다. 교직원에게만 보이는 메모와 구분하며 발송은 담임의 검토를 거친다.
+
 **사람에게 넘기고 자동 답변하지 않는 기준.** 다음 경우에는 학부모에게 답을 보내지 않고 사람 카드로 넘긴다. 긴급(`risk_level = urgent`)인 문의·민원과 문서 충돌은 초안 없이 넘긴다. 근거 없음(`no_evidence`)은 검사 AI를 통과한 솔직한 답만 초안에 싣고, 통과하지 못하면 빈 초안으로 넘긴다. **글이 빈 카드도 왜 비었는지는 항상 같이 간다(v0.22.11).** 근거 없음·충돌이면 `check_result.issues[].problem`에는 코드가 확인한 사실(`자료에서 근거를 찾지 못했어요.`·`자료끼리 내용이 달라요.`)만 들어간다. 작성 AI가 담임에게 쓴 사정(무슨 자료를 찾아봤고 무엇이 없었는지·어느 자료가 서로 다른지, 300자까지, 민감정보 가림)은 검사를 거치지 않은 글이라 `draft.teacher_note`에 따로 실리고, 화면은 검사 AI 지적과 구분해 'AI 메모(확인 전)'로 보여 준다. 근거가 없을 때 AI가 쓴 솔직한 답("자료에서 확인하지 못했어요. 선생님이 확인한 뒤 알려 드릴게요")은 검사 AI가 지어낸 말이 없다고 통과시킨 경우에만 `draft.text`에 실린다(`check_result.passed`는 그대로 false라 고쳐서만 보낼 수 있다). 통과하지 못하면 글은 비우고 검사 AI의 지적을 `issues` 뒤에 붙인다. 다시 쓰다가 오류로 멈추면 앞 초안이 걸린 지적 뒤에 오류 한 줄을 붙이고 앞 초안의 `teacher_note`를 남긴다. 앞 초안 글은 검사 한도와 같은 규칙으로 남기거나 비우며 `passed`는 false다. 충돌은 어느 쪽도 단정하지 않게 글을 비운다. 자료 검색·작성 오류, 3분 초과(6.1)처럼 AI가 답을 내지 못한 카드에는 코드가 아는 사실 한 줄이 같은 자리에 들어간다. 긴급은 초안도 `check_result`도 없고 위험 종류(`risk_category`)가 사정이다. 검사 AI가 2번 돌려보낸 뒤에도 통과하지 못했거나(3번째, FR-08) 검사 AI가 답하지 못한 경우에는 사람 카드로 넘기되 **인용이 확인된 마지막 초안 글은 지우지 않는다.** 카드에 `draft.text`와 `check_result.passed=false`·지적(`issues`, 검사를 못 했으면 `검사하지 못했어요.`)이 같이 가고, 담임은 고친 글로만 보낼 수 있다(3.3 `approve` 409). 초안에 민감정보 형식이 있거나 검사 지적이 민감정보면 지금처럼 글을 비운다. 근거가 있다고 했는데 인용문이 자료와 글자 그대로가 아니면 남은 횟수 안에서 다시 쓰게 하고, 끝까지 안 맞으면 초안 없는 카드에 `인용문이 자료와 글자 그대로 맞지 않았어요.`를 남긴다. 판단 필요(`uncertain`)는 초안을 미리 써 두지만, 담임·원장이 일반이나 긴급으로 다시 분류하기 전에는 승인할 수 없다(3.3). 권한 밖 요청은 아래 고정 안내 조건을 먼저 확인하고, 조건에 맞지 않으면 평소 담임 흐름을 따른다. 권한 밖 자료는 읽지 않으며, 카드도 현재 사용자의 범위 안에서만 만든다. 내용에 대한 답은 담임 결정 API가 승인 기록(`approvals`)을 남긴 뒤에만 나간다(5.3 ④). 못 하는 일에 대한 고정 안내는 아래 조건에서 승인 없이 남긴다. 접수 안내와 정보 되묻기는 여기서 말하는 답변 발송과 구분한다. **원에 남은 답도 예외가 아니다.** 원에 남은 답은 담임이 이미 승인해 저장해 둔 문의 답이다(FR-20). 감독 AI가 `find_saved_answer`로 찾은 답의 `similarity`가 기준 이상이고 `sources_current = true`이며 요청이 긴급·판단 필요가 아니면, 그 답과 출처를 담임 카드의 답변 초안으로 쓴다. 학부모에게는 담임이 승인한 뒤에 나가고, 어느 답을 썼는지는 이력에 `saved_answer_id`로 남긴다. `similarity` 기준값은 평가 뒤에 정한다.
 
 **권한 밖 고정 안내(Y-098).** 감독 AI 제안을 검증한 `out_of_scope_kind`는 `payment`·`others_privacy`·`other_family`·`other_teacher`·`harmful_request` 또는 null이다. 권한 밖인지와 종류는 감독 AI가 정하고(우리 아이 일이나 안전·건강이 섞이면 `null`로 두라는 원칙을 지침에 준다), 코드는 값이 목록 안인지만 본다. 긴급·판단 필요면 바로 안내하지 않는다. 모델이 없거나 실패했을 때만 낱말 대역(`request_rules.scope_kind`)이 정규식으로 종류를 잡고, 이때 주제(`topic_key`)가 `peer_conflict`·`safety`·`health_hygiene`이거나 본문에 “우리 아이”·“우리 애”·“저희 아이”가 있으면 종류를 두지 않는다. 예를 들어 “다른 아이랑 다퉜다는데 무슨 일인지 알려주세요”는 갈등 주제로 담임에게 간다. 조건을 통과한 문의만 아래 고정 문구를 `request_messages(sender_type='agent', sender_id=null)`로 남기고 `sent_or_booked`로 둔다. 담임 승인 카드·승인 기록은 만들지 않고 `out_of_scope_answered` 이력의 `detail.kind`에 종류를 남기며, 학부모에게 `sent_or_booked` 알림을 보낸다. DB 기본 입구에서는 자료·검사 AI와 공공 자료 조회를 건너뛴다. 응답 메시지는 `sender_role=null`이다.
@@ -3390,7 +3416,7 @@ def decide(card_id: UUID, body: CardDecision, user: User = Depends(current_staff
 
 상담은 같은 보호 조건을 통과한 `other_teacher`일 때만 안내 메시지를 더하고, 담임 `consult_slots`·시간 선택·예약 확정은 그대로 둔다. 그 밖의 상담과 모든 민원은 이 종류를 바로 안내에 쓰지 않는다. 안내 뒤 학부모가 글을 더 남기면 3.10 규칙에 따라 초안 없는 담임 회신 카드가 생긴다(담임이 없으면 미배정·원장 알림). 교직원은 요청 이력·대화를 볼 수 있다. 공용 HTTP 시험은 `test_out_of_scope_*`와 `test_followup_to_cardless_answer_creates_empty_reply`, DB 중복 실행·트랜잭션 시험은 `tests/integration/db/test_requests.py`의 `test_out_of_scope_*`다.
 
-**위험 등급은 문의·상담·민원에 함께 붙는다.** 보호자 글을 받는 이 세 유형에는 같은 규칙으로 위험 등급(일반·긴급·판단 필요)을 매기고, 투약·귀가에는 붙이지 않는다(기획서 FR-03). 규칙이 같으니 문의도 긴급이나 판단 필요로 나오면 민원과 같은 길로 간다. 담임 카드와 원장 보고 카드를 만든 뒤 요청을 `escalated`로 둔다. 긴급은 자료·검사 AI를 부르지 않고 초안 없이 넘기고, 판단 필요는 초안을 써 두되 다시 분류하기 전에는 승인을 막는다. 상담은 다르다. 시간 고르기(`consult_slots`, 요청 `needs_info`)와 담임 확정은 그대로 두고, 원장 보고 카드와 위험 알림만 더한다. 위험 알림은 민원 때와 마찬가지로 담임과 원장이 받고, 원장 보고 카드는 담임이 예약을 확정하거나 상담을 반려할 때 함께 닫힌다(3.4). 위험 등급은 감독 AI가 정하고(판단 필요면 이유 한 줄 `risk_reason`도 쓴다), 코드는 값이 목록 안인지만 본다. 코드가 지키는 선은 둘이다. 아이 몸에 해가 간 명백한 표현(다침·피·때림·학대 등, `request_rules.child_harm`)은 AI가 뭐라 해도 긴급으로 올리고, AI가 올린 위험은 낱말로 내리지 않는다. 낱말 대역(`apps/api/app/core/request_rules.py`)은 모델이 없거나 실패했을 때와 모의 API에서만 쓰며, 낱말 하나가 아니라 '안전을 확인'·'신고하겠'·'경찰에'·'유출' 같은 짧은 구를 본다. 민원을 '안전'·'신고'·'개인정보' 낱말 하나로 긴급으로 올리던 규칙과, 본문의 '판단 필요' 글자로 등급을 정하던 규칙은 없앴다. 대역은 판단 필요를 만들지 않는다. 시험은 `test_risk_words_by_phrase_for_every_guardian_request_type`·`test_single_words_do_not_raise_risk_in_fallback`(`tests/unit/test_request_rules.py`), `test_child_harm_line_raises_model_risk`(`tests/unit/test_request_supervisor.py`), `test_high_risk_handoff_has_two_cards_and_no_automatic_reply`·`test_risky_consultation_keeps_slot_flow_and_adds_director_report`(`tests/integration/api/test_complaints.py`), `test_risky_inquiry_skips_answer_model_and_saves_risk`(`tests/integration/db/test_request_risk_types.py`)다.
+**위험 등급은 문의·상담·민원에 함께 붙는다.** 보호자 글을 받는 이 세 유형에는 같은 규칙으로 위험 등급(일반·긴급·판단 필요)을 매기고, 투약·귀가에는 붙이지 않는다(기획서 FR-03). 규칙이 같으니 문의도 긴급이나 판단 필요로 나오면 민원과 같은 길로 간다. 담임 카드와 원장 보고 카드를 만든 뒤 요청을 `escalated`로 둔다. 긴급은 자료·검사 AI를 부르지 않고 초안 없이 넘기고, 판단 필요는 초안을 써 두되 다시 분류하기 전에는 승인을 막는다. 상담은 다르다. 시간 고르기(`consult_slots`, 요청 `needs_info`)와 담임 확정은 그대로 두고, 원장 보고 카드와 위험 알림만 더한다. 위험 알림은 민원 때와 마찬가지로 담임과 원장이 받고, 원장 보고 카드는 담임이 예약을 확정하거나 상담을 반려할 때 함께 닫힌다(3.4). 위험 등급은 감독 AI가 정하고(판단 필요면 이유 한 줄 `risk_reason`도 쓴다), 코드는 값이 목록 안인지만 본다. 코드가 지키는 선은 둘이다. 아이 몸에 해가 간 표현(다침·피·때림·학대 등, `request_rules.child_harm`)이나 AI가 옮긴 위해 구절(`harm_quote`)이 있는데 AI가 긴급으로 보지 않았으면, 그 문장과 글 전체를 주고 '선생님이 살피거나 경위를 알아봐야 할 일이 실제로 있었나'를 한 번 다시 묻는다. 예·응답 실패·형식 오류는 긴급이고, 분명한 아니요일 때만 첫 판단을 따른다. AI를 쓰지 못하는 길에서는 다친 표현만으로 긴급이다. AI가 올린 위험은 낱말로 내리지 않는다. 낱말 대역(`apps/api/app/core/request_rules.py`)은 모델이 없거나 실패했을 때와 모의 API에서만 쓰며, 낱말 하나가 아니라 '안전을 확인'·'신고하겠'·'경찰에'·'유출' 같은 짧은 구를 본다. 민원을 '안전'·'신고'·'개인정보' 낱말 하나로 긴급으로 올리던 규칙과, 본문의 '판단 필요' 글자로 등급을 정하던 규칙은 없앴다. 대역은 판단 필요를 만들지 않는다. 시험은 `test_risk_words_by_phrase_for_every_guardian_request_type`·`test_single_words_do_not_raise_risk_in_fallback`(`tests/unit/test_request_rules.py`), `test_child_harm_line_raises_model_risk`(`tests/unit/test_request_supervisor.py`), `test_high_risk_handoff_has_two_cards_and_no_automatic_reply`·`test_risky_consultation_keeps_slot_flow_and_adds_director_report`(`tests/integration/api/test_complaints.py`), `test_risky_inquiry_skips_answer_model_and_saves_risk`(`tests/integration/db/test_request_risk_types.py`)다.
 
 아래 표의 API 경로 앞에는 모두 `/api/v1`을 붙인다. 도구의 전체 입력·출력은 계약표 4장을, 실행 조건과 실패 코드는 5.4를 따른다. 표의 도구 호출은 설계상의 계약이고, 모의 API는 같은 흐름을 메모리 안에서 흉내 낸다. DB 제약은 DB 스키마 설계서(T09)를 기준으로 한다.
 
@@ -3860,6 +3886,7 @@ MVP 설정값은 서버 설정(`.env`)으로 관리한다. `.env.example`에는 
 | v0.22.41 | 2026-12-28 | 3.23 자료 목록을 학부모도 받아요. 상세와 같은 범위(보호자용·사용 중·원 전체나 아이 반)에서 통신문·식단표만, 적재가 끝난 것만 나와요. `conflicts`는 [], `error`는 null이고 칸 모양과 쪽 나누기·정렬은 교직원 목록과 같아요. 교직원 목록은 그대로예요. | 태웅 |
 | v0.22.42 | 2026-12-28 | 3.22 자료 올리기: PDF·DOCX·HWPX의 표를 칸 그대로 마크다운 표로 읽어요(전에는 글자만 이어 붙여 달력·시간표의 칸이 풀렸어요). API 주소·응답 모양·DB는 그대로이고 조각(`chunks[].content`)의 글 모양만 바뀌어요. 글 뽑기는 `to_markdown` 한 곳이에요 | 태웅 |
 | v0.22.43 | 2026-12-28 | [제안] 3.53 반 모임: 지난 모임(정한 시간이 지났거나 후보가 모두 지남)에는 참석 응답을 받지 않고, 지난 후보로 시간을 정하지 못해요(409 INVALID_TRANSITION). 응답 모양은 그대로예요 | 태웅 |
+| v0.22.46 | 2026-12-28 | API 121(담임 반 배정 해제)·123(원아 명단 고치기)을 원장 '원 준비' 화면에 연결했어요. 서버 계약은 그대로예요 | 태웅 |
 | v0.22.48 | 2026-12-28 | 3.37 교직원 AI에게 묻기 응답에 `actions`(말로 시킨 일의 확인 카드 다섯 종류)를 더해요. 카드가 부르는 기존 API에 선택 칸만 더해요: 3.35 POST `replaces`·DELETE `if_date`·`if_end_date`·`if_closed`와 409 `EVENT_CHANGED`, 3.32·3.33 POST `once`. 칸을 안 보내면 지금과 같아요. 새 표·마이그레이션은 없어요 | 태웅 |
 | v0.22.49 | 2026-12-28 | [제안] 자료 공통 제목 `display_title`: 3.22 올리기에 선택 칸, 3.23 목록·상세에 칸을 더하고 고치기 API 155(`PATCH /documents/{document_id}`)를 더해요. 0072 전에 올린 자료는 null이에요. 학부모 목록의 `title`에 나가던 파일 이름도 상세와 같은 '가정통신문 · 12/28'로 바꿨어요(#790과 같은 처리). 다른 칸은 그대로예요 | 태웅 |
 | v0.22.50 | 2026-12-29 | 3.22 자료 올리기: 한글 5.0 뒤의 .hwp도 읽어요(전에는 "hwpx나 PDF로 저장해 올려 주세요"로 돌려보냈어요). 표는 HWPX와 같은 마크다운 표예요. 한글 97 같은 옛 형식·암호·깨진 파일은 까닭을 나눠 알려요. API 주소·응답 모양·DB는 그대로예요 | 태웅 |

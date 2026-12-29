@@ -52,7 +52,10 @@ def test_semantic_block_preserves_a_urgency_and_legacy_classification():
         if legacy:
             assert result == dict(risk_level=level, boundary=blocked)
         else:
-            assert (result["risk_level"], result["risk_category"], result["urgency"]) == ("urgent", "privacy_leak", "urgent")
+            assert result["risk_level"] == "uncertain" and result["review_private"]
+            from agents.compare import holds
+            stop = holds.classification(supervisor.validate_proposal("inquiry", "[TEST]", result))
+            assert stop.code == "H6" and stop.skip_worker and stop.escalate
 
 
 def test_existing_proposal_without_boundary_keeps_legacy_values():
@@ -64,7 +67,7 @@ def test_existing_proposal_without_boundary_keeps_legacy_values():
 def test_dependent_scope_collapse_keeps_an_urgent_item():
     result = classify(dict(risk_level="normal", items=[dict(risk_level="urgent", risk_category="child_safety",
         boundary=dict(scope_kind="others_privacy", subject_child_id=None, independent=False))]))
-    assert result["urgency"] == "urgent" and "items" not in result
+    assert result["urgency"] == "urgent" and not result["items"]
 
 
 def test_nonprivate_scope_keeps_legacy_risk_and_reply_policy():

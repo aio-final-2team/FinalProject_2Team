@@ -76,7 +76,7 @@ def test_collaboration_retries_notice_once(seeded_db, monkeypatch):
 
     monkeypatch.setattr(search, "search_documents", transient)
     graph_agent.run_request(rid)
-    assert calls == ["notice", "notice", "policy"]
+    assert calls == ["notice", "notice", "schedule", "menu", "policy"]  # 민원도 지적한 일정표·식단표를 같이 찾는다
     card, = cards_of(seeded_db, rid)
     assert card["draft"]["text"] == "[TEST] 행정실 안내를 확인해 주세요."
 

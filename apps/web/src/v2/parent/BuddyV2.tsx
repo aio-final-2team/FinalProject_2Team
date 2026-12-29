@@ -18,7 +18,7 @@ import { clockMinutes, findTime, kstMinutes, toHHMM } from "@/v2/live/careClock"
 import { nameI, type DailyNote } from "@/domain/notes";
 import { Ic } from "./ParentV2Layout";
 import { BUDDY, isOpen, md, ro, useChild, useNotesOn } from "./data";
-import { dayName, Found, type Plan, type What } from "./BuddyFound";
+import { dayName, Found, remainingLine, type Plan, type What } from "./BuddyFound";
 import { guardianChips } from "./guardianChips";
 import { quoted } from "./quoted";
 import { statusKind } from "./Todo";
@@ -140,10 +140,10 @@ export default function BuddyV2() {
     }
     if (ai?.source === "ai") { shown.current = ai.look.map(({ from, to }) => ({ from, to })); return ai; }
     shown.current = [];
+    if (ai?.send) return ai; // 위험 여부를 확인하지 못했으면 조회보다 사람 확인이 먼저다.
     const hit = LOOKUP.find((l) => l.re.test(q));
     const [from, to] = ruleRange(q, kstDate(0)) ?? [date, date];
-    /* 전할 일은 서버가 급한 신호로 정한 것만. "약을 보내려면 어떻게 해요?"가 낱말로 투약 카드가 되던 것(12/24 QA) */
-    return { source: "rule", look: hit ? [{ what: hit.what, from, to }] : [], send: ai?.send ?? null, risk_level: ai?.risk_level ?? "normal" };
+    return { source: "rule", look: hit ? [{ what: hit.what, from, to }] : [], send: null, risk_level: "normal" };
   };
 
   const respond = (q: string) => {
@@ -164,8 +164,8 @@ export default function BuddyV2() {
       }
       const out: Omit<Turn, "id">[] = [];
       const send = p.send ? { kind: p.send.type as Kind, body: q, date: p.send.date, fill: p.send.care ?? undefined } : null;
-      if (p.risk_level === "urgent" && send) {
-        /* 다쳤다·아프다는 보여 주기보다 선생님께 먼저 전한다 */
+      if ((p.risk_level === "urgent" || p.source === "rule") && send) {
+        /* 다쳤다·아프다는 보여 주기보다 선생님께 먼저 전한다. AI가 답하지 못해 급한지 모를 때도 같은 말로 전한다 */
         out.push({ them: "선생님이 바로 확인하실 수 있게 먼저 전해 드릴게요." }, { draft: send });
       } else if (p.source === "rule") {
         /* AI가 답하지 못했으면 낱말로 찾은 알림장만 보여 주고, 전할 일이면 보호자가 종류를 고르게 확인 카드의 종류 고르기를 펼쳐 둔다 */
@@ -176,8 +176,11 @@ export default function BuddyV2() {
         let left = p.look.length;
         const each = send ? undefined : () => { if (--left === 0) empty(q)(); };
         p.look.forEach((l) => out.push({ them: <Found look={l} child={child} name={name} onAsk={() => offer("inquiry", q)} onEmpty={each} /> }));
+        if (p.remaining?.length) {
+          out.push({ them: <><b>더 찾을 것</b>{p.remaining.map((item, i) => <span key={i}>{remainingLine(item)}</span>)}</> });
+        }
         if (send) out.push({ them: OFFER[send.kind] }, { draft: send });
-        else if (!p.look.length) out.push({ them: noteDate ? OFFER.reply : "앱에 있는 기록에서는 찾을 수 없는 내용이에요. 선생님께 여쭤볼까요?" }, { draft: { kind: noteDate ? "reply" : "inquiry", body: q } });
+        else if (!p.look.length && !p.remaining?.length) out.push({ them: noteDate ? OFFER.reply : "앱에 있는 기록에서는 찾을 수 없는 내용이에요. 선생님께 여쭤볼까요?" }, { draft: { kind: noteDate ? "reply" : "inquiry", body: q } });
       }
       setTyping(false);
       add(out);

@@ -10,6 +10,7 @@ from datetime import date, datetime, timedelta
 from agents.graphs import missed_reads
 from agents.guardrails.injection import suspicious_chunk
 from app.core.action_cards import STUCK, guide
+from app.core.parent_ask import MAX_DAYS, OLDEST_DAYS
 from app.core.schedule import KST
 
 DOC_TYPES = ("notice", "schedule", "menu", "policy")
@@ -22,10 +23,17 @@ DOC_CONTENTS = {
 MAX_QUERY = 100
 MAX_SOURCES = 6  # 일정을 더할 때 본문까지 보여 줄 자료 조각 수
 DAYS_BEFORE, DAYS_AFTER = 14, 1
+RECORD_DAYS = OLDEST_DAYS  # 답장도 묻고 전하기와 같은 기간의 아이 기록을 연다. 어느 날인지는 AI가 고른다
 CHILD_TOOLS = {
     "child_records": "담임이 이 아이에 대해 그날 남긴 관찰 기록(놀이·친구 관계·식사·낮잠·몸 상태 메모). 날마다 최근 3개",
     "daily_notes": "그날 이 아이 보호자에게 실제로 보낸 알림장(오늘 하루·식사·준비물·아이 메모 줄)",
     "care": "그날 이 아이 보호자가 낸 투약·귀가 요청 글과 처리 상태(선생님 확인 대기·확인 완료·투약 완료·인계 완료·반려·취소)",
+}
+
+INQUIRY_TOOLS = {
+    **CHILD_TOOLS,
+    "photo_activities": "해당 날의 발송 알림장, 없으면 담임이 확인한 아이 사진에 연결된 반 활동 글. "
+                        "날짜만 지정하면 답변 시 보호자 범위에서 확인한다. 개인의 행동·식사·건강을 입증하지 않는다",
 }
 
 STAFF_TASKS = {
@@ -41,7 +49,7 @@ STAFF_TASKS = {
 
 
 def allowed_doc_types(work_type):
-    return ("notice", "policy") if work_type == "complaint" else DOC_TYPES
+    return DOC_TYPES
 
 
 def documents_spec(doc_types):
@@ -59,6 +67,17 @@ def law_spec():
     return {"name": "law_article",
             "description": f"국가법령정보센터에서 법령 조문 원문을 한 조각으로 가져와요. {keys}",
             "args": {"key": f"법령표 키 하나. {'|'.join(law_topics())}"}}
+
+
+def open_days(args, first, last):
+    """{"date":첫날,"until":끝날}을 달력대로 하루씩 편다. until이 없으면 하루다. 열 수 있는 날과 first보다 앞이라 못 연 구간을 준다."""
+    start = date.fromisoformat(args["date"])
+    end = date.fromisoformat(args["until"]) if args.get("until") else start
+    if end < start:
+        raise ValueError("until은 date보다 뒤예요")
+    left = (start, min(end, first - timedelta(days=1))) if start < first else ()
+    start, end = max(start, first), min(end, last)
+    return [start + timedelta(days=i) for i in range((end - start).days + 1)], left
 
 
 def _check_keys(args, keys):
@@ -172,15 +191,16 @@ class StaffToolbox:
 
 class RequestToolbox:
     """학부모 요청 하나의 범위(기관·반·아이·요청한 보호자·질문 받은 날)에 묶인 도구예요.
-    민원 답변은 가정통신문·운영 규정과 법령 조문을, 문의는 네 가지 자료와 예보를 찾고, 아이 도구는 아이를 정한 문의에만 열어요.
+    민원과 문의 모두 원 자료 네 종류를 읽는다. 법령은 민원, 예보는 문의에서 찾고, 아이 도구는 아이를 정한 문의에만 열어요.
     예보·법령은 외부 API를 트랜잭션 밖에서 부르고 저장만 자기 트랜잭션에서 해요(public_sources.stored_*)."""
 
-    def __init__(self, req):
+    def __init__(self, req, *, photo=False):
         from app.modules.documents.answer import asked_on
         self.req = req
         self.today = asked_on(req) or datetime.now(KST).date()
         self.doc_types = allowed_doc_types(req["type"])
         self.child = req["type"] == "inquiry" and bool(req.get("child_id"))
+        self.photo_days = set() if self.child and photo else None
         self.law_failed = set()
         self.care_days = set()  # 투약·귀가를 물은 날. 요청이 없어도 코드가 없다고 답한다
 
@@ -196,9 +216,10 @@ class RequestToolbox:
     def specs(self):
         specs = [documents_spec(self.doc_types)]
         if self.child:
-            since, until = self.today - timedelta(days=DAYS_BEFORE), self.today + timedelta(days=DAYS_AFTER)
-            specs += [{"name": name, "description": description, "args": {"date": f"YYYY-MM-DD, {since}~{until} 사이 하루"}}
-                      for name, description in CHILD_TOOLS.items()]
+            since, until = self.today - timedelta(days=RECORD_DAYS), self.today + timedelta(days=DAYS_AFTER)
+            specs += [{"name": name, "description": description,
+                       "args": {"date": f"YYYY-MM-DD, {since}~{until} 사이", "until": f"이어진 여러 날일 때만 끝날({MAX_DAYS}일까지)"}}
+                      for name, description in (INQUIRY_TOOLS if self.photo_days is not None else CHILD_TOOLS).items()]
         if self.req["type"] == "inquiry":
             since, until = self._forecast_days()
             specs.append({"name": "forecast",
@@ -217,6 +238,19 @@ class RequestToolbox:
         if day is None or not since <= day <= until:
             raise ValueError(f"date는 {since}~{until} 사이 YYYY-MM-DD예요")
         return day
+
+    def _days(self, args, last):
+        """아이 도구는 하루나 이어진 여러 날을 받는다. 상한을 넘으면 AI가 기간을 나눠 다시 부르게 한다."""
+        first = self.today - timedelta(days=RECORD_DAYS)
+        if not isinstance(args, dict) or not {"date"} <= set(args) <= {"date", "until"}:
+            raise ValueError("인자는 date, until만 받아요")
+        try:
+            days, early = open_days(args, first, last)
+        except (TypeError, ValueError):
+            days, early = [], ()
+        if not days or early or len(days) > MAX_DAYS:
+            raise ValueError(f"date와 until은 {first}~{last} 사이 YYYY-MM-DD이고 한 번에 {MAX_DAYS}일까지예요")
+        return days
 
     def prepare(self, calls):
         """이번 차례의 검색어를 한 번에 벡터로 바꿔 둬요. 하나씩 바꾸면 문의가 몰릴 때 검색마다 차례를 기다려요."""
@@ -257,12 +291,15 @@ class RequestToolbox:
                 return []
             self.law_failed.discard(key)
             return [chunk]
+        if name == "photo_activities" and self.photo_days is not None:
+            self.photo_days.update(self._days(args, self.today))
+            return []  # 실제 자료는 회신 창구가 다른 요청과 함께 한 번만 읽는다.
         if not self.child or name not in CHILD_TOOLS:
             raise ValueError("없는 도구예요")
-        day = self._day(args, self.today - timedelta(days=DAYS_BEFORE), self.today + timedelta(days=DAYS_AFTER))
+        days = self._days(args, self.today + timedelta(days=DAYS_AFTER))
         if name == "child_records":
-            return source.record_chunks(self.req, [day])
+            return source.record_chunks(self.req, days)
         if name == "daily_notes":
-            return source.sent_note_chunks(self.req, day, day)
-        self.care_days.add(day)
-        return source.care_request_chunks(self.req, day)
+            return [chunk for day in days for chunk in source.sent_note_chunks(self.req, day, day)]
+        self.care_days.update(days)
+        return [chunk for day in days for chunk in source.care_request_chunks(self.req, day)]

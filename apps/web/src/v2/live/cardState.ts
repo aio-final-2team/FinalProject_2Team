@@ -44,9 +44,12 @@ export const reviewActions = (r: Pick<StaffReview, "allowed_actions" | "confirm_
 /** 섞인 부탁의 이름. 서버가 이어 갈 수 있게 해 주는 것은 문의와 상담뿐이다(followup_allowed) */
 export const MIXED: Record<string, string> = { inquiry: "문의", consultation: "상담" };
 export const mixedNames = (list?: StaffReview[]) => [...new Set((list ?? []).map((r) => MIXED[r.target.work_type]).filter(Boolean))];
+/** 글 제목에 쓸 이름. 상담 글에 상담 부탁이 하나 더 있어도 같은 말을 두 번 적지 않는다 */
+export const allNames = (own: string, list?: StaffReview[]) => [...new Set([own, ...mixedNames(list)])];
 
 /** 글 하나에 두 가지 일이 온 것을 알리는 말. 글 종류를 모르면 지어내지 않고 부탁만 적는다 */
 export const togetherLine = (type: string | null | undefined, work: string) => {
+  if (type === "consultation" && work === type) return "상담 부탁이 하나 더 있어요"; /* 상담 하나에 시간 하나라 둘째는 따로 이어 간다 */
   const first = ({ inquiry: "문의와", complaint: "민원과", consultation: "상담과" } as Record<string, string>)[type ?? ""];
   return first ? `${first} ${work === "consultation" ? "상담이" : "문의가"} 함께 왔어요` : work === "consultation" ? "상담 부탁이 있어요" : "문의가 있어요";
 };

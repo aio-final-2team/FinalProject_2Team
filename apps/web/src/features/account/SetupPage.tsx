@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { addChild, assignStaff, createClassroom } from "@/api/account";
+import { addChild, assignStaff, createClassroom, patchChild, removeStaff } from "@/api/account";
 import { useTeachers } from "@/api/staff";
-import { useChildren } from "@/api/notes";
+import { useChildren, type ChildView } from "@/api/notes";
 import { LinkButton, PrimaryButton, SubButton } from "@/components/Dock";
 import { ScreenTop } from "@/components/ScreenTop";
 import { useToast } from "@/components/Toast";
@@ -14,6 +14,7 @@ const YEAR = new Date().getFullYear();
 /**
  * 원 준비(원장). 원을 연 뒤 반을 만들고, 담임 선생님을 정하고, 아이 명단을 넣어요.
  * 서버에 반 목록을 주는 API가 아직 없어서, 이 기기에서 만든 반과 선생님 목록에 나온 반을 보여 줘요.
+ * 담임을 반에서 빼거나(API DELETE /classrooms/{id}/staff/{user_id}) 아이 이름·생년월일·반을 고칠 수 있어요(PATCH /children/{id}).
  */
 export function SetupPage() {
   const { classes, add } = useKnownClassrooms();
@@ -28,7 +29,7 @@ export function SetupPage() {
       ) : (
         <div className="grid gap-2">
           {classes.map((c) => (
-            <ClassCard key={c.id} c={c} open={open === c.id} onToggle={() => setOpen(open === c.id ? null : c.id)} />
+            <ClassCard key={c.id} c={c} classes={classes} open={open === c.id} onToggle={() => setOpen(open === c.id ? null : c.id)} />
           ))}
         </div>
       )}
@@ -87,7 +88,7 @@ function NewClass({ onMade }: { onMade: (c: KnownClass) => void }) {
   );
 }
 
-function ClassCard({ c, open, onToggle }: { c: KnownClass; open: boolean; onToggle: () => void }) {
+function ClassCard({ c, classes, open, onToggle }: { c: KnownClass; classes: KnownClass[]; open: boolean; onToggle: () => void }) {
   const kids = useChildren(c.id);
   return (
     <section className="rounded-lg bg-card shadow-card">
@@ -98,7 +99,7 @@ function ClassCard({ c, open, onToggle }: { c: KnownClass; open: boolean; onTogg
       {open && (
         <div className="grid gap-4 border-t border-sep p-4">
           <Teacher classroomId={c.id} />
-          <Kids classroomId={c.id} names={(kids.data ?? []).map((k) => k.display_name)} />
+          <Kids classroomId={c.id} kids={kids.data ?? []} classes={classes} />
         </div>
       )}
     </section>
@@ -127,10 +128,38 @@ function Teacher({ classroomId }: { classroomId: string }) {
     }
   };
   const free = (teachers.data ?? []).filter((t) => !mine.some((m) => m.id === t.id));
+  const [asking, setAsking] = useState<string | null>(null);
+  const drop = async (userId: string, name: string) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await removeStaff(classroomId, userId);
+      await qc.invalidateQueries({ queryKey: ["staff", "teachers"] });
+      toast({ kind: "ok", title: "반에서 뺐어요", sub: name });
+      setAsking(null);
+    } catch (e) {
+      toast({ kind: "error", title: "빼지 못했어요", sub: errMsg(e) });
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
     <div className="grid gap-2">
       <h3 className="text-footnote font-semibold text-ink2">담임 선생님</h3>
-      {mine.length > 0 && <p className="text-callout">{mine.map((t) => t.display_name).join(", ")}</p>}
+      {mine.map((t) => (
+        <div key={t.id} className="flex min-h-11 items-center justify-between gap-2">
+          <span className="text-callout">{t.display_name}</span>
+          {asking === t.id ? (
+            <span className="flex items-center gap-2">
+              <span className="text-footnote text-ink2">이 반에서 뺄까요?</span>
+              <SubButton small type="button" onClick={() => drop(t.id, t.display_name)} loading={busy}>빼기</SubButton>
+              <SubButton small tone="gray" type="button" onClick={() => setAsking(null)} disabled={busy}>그대로 두기</SubButton>
+            </span>
+          ) : (
+            <SubButton small tone="gray" type="button" onClick={() => setAsking(t.id)} disabled={busy}>반에서 빼기</SubButton>
+          )}
+        </div>
+      ))}
       {free.length === 0 && mine.length === 0 ? (
         <p className="text-footnote text-ink2">초대를 받아 가입한 선생님이 있으면 여기서 정할 수 있어요.</p>
       ) : (
@@ -152,7 +181,7 @@ function Teacher({ classroomId }: { classroomId: string }) {
   );
 }
 
-function Kids({ classroomId, names }: { classroomId: string; names: string[] }) {
+function Kids({ classroomId, kids, classes }: { classroomId: string; kids: ChildView[]; classes: KnownClass[] }) {
   const toast = useToast();
   const qc = useQueryClient();
   const [name, setName] = useState("");
@@ -178,7 +207,11 @@ function Kids({ classroomId, names }: { classroomId: string; names: string[] }) 
   return (
     <div className="grid gap-2">
       <h3 className="text-footnote font-semibold text-ink2">아이 명단</h3>
-      {names.length > 0 && <p className="text-callout leading-relaxed">{names.join(", ")}</p>}
+      {kids.length > 0 && (
+        <ul className="grid gap-1">
+          {kids.map((k) => <KidRow key={k.id} kid={k} classroomId={classroomId} classes={classes} />)}
+        </ul>
+      )}
       <form className="grid grid-cols-2 gap-2" onSubmit={(e) => { e.preventDefault(); go(); }}>
         <input value={name} onChange={(e) => setName(e.target.value)} maxLength={100} placeholder="아이 이름" aria-label="아이 이름" className={FIELD} />
         <input type="date" value={birth} onChange={(e) => setBirth(e.target.value)} aria-label="생년월일" className={FIELD} />
@@ -190,5 +223,64 @@ function Kids({ classroomId, names }: { classroomId: string; names: string[] }) 
         </div>
       </form>
     </div>
+  );
+}
+
+/** 아이 한 명. [고치기]를 누르면 이름·생년월일·반을 고쳐요. 바꾼 칸만 보내요 */
+function KidRow({ kid, classroomId, classes }: { kid: ChildView; classroomId: string; classes: KnownClass[] }) {
+  const toast = useToast();
+  const qc = useQueryClient();
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(kid.display_name);
+  const [birth, setBirth] = useState(kid.birth_date ?? "");
+  const [room, setRoom] = useState(classroomId);
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const open = () => { setName(kid.display_name); setBirth(kid.birth_date ?? ""); setRoom(classroomId); setErr(""); setEditing(true); };
+  const changes = {
+    ...(name.trim() && name.trim() !== kid.display_name ? { display_name: name.trim() } : {}),
+    ...(birth && birth !== (kid.birth_date ?? "") ? { birth_date: birth } : {}),
+    ...(room !== classroomId ? { classroom_id: room } : {}),
+  };
+  const save = async () => {
+    if (!Object.keys(changes).length || busy) return;
+    setBusy(true);
+    setErr("");
+    try {
+      await patchChild(kid.id, changes);
+      await Promise.all([qc.invalidateQueries({ queryKey: ["children", classroomId] }), qc.invalidateQueries({ queryKey: ["children", room] })]);
+      toast({ kind: "ok", title: room !== classroomId ? "반을 옮겼어요" : "아이 정보를 고쳤어요", sub: changes.display_name ?? kid.display_name });
+      setEditing(false);
+    } catch (e) {
+      setErr(errMsg(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (!editing) {
+    return (
+      <li className="flex min-h-11 items-center justify-between gap-2">
+        <span className="text-callout">{kid.display_name}{kid.birth_date && <span className="ml-2 text-footnote text-ink2">{kid.birth_date}</span>}</span>
+        <SubButton small tone="gray" type="button" onClick={open}>고치기</SubButton>
+      </li>
+    );
+  }
+  return (
+    <li>
+      <form className="grid grid-cols-2 gap-2 rounded-lg bg-fill p-3" onSubmit={(e) => { e.preventDefault(); save(); }}>
+        <input value={name} onChange={(e) => setName(e.target.value)} maxLength={100} aria-label="아이 이름" className={FIELD} />
+        <input type="date" value={birth} onChange={(e) => setBirth(e.target.value)} aria-label="생년월일" className={FIELD} />
+        <select value={room} onChange={(e) => setRoom(e.target.value)} aria-label="반" className={`${FIELD} col-span-2`}>
+          {classes.map((c) => <option key={c.id} value={c.id}>{c.id === classroomId ? `${c.name} (지금 반)` : `${c.name}`}</option>)}
+        </select>
+        <div className="col-span-2 grid gap-2">
+          <FormError>{err}</FormError>
+          <div className="grid grid-cols-2 gap-2">
+            <SubButton tone="gray" type="button" className="h-11" onClick={() => setEditing(false)} disabled={busy}>닫기</SubButton>
+            <SubButton tone="tint" type="submit" className="h-11" loading={busy} disabled={!Object.keys(changes).length}>저장</SubButton>
+          </div>
+        </div>
+      </form>
+    </li>
   );
 }

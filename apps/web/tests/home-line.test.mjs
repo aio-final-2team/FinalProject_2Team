@@ -29,6 +29,7 @@ test('드문 확인은 서버가 준 종류와 이유로 무슨 일인지 적어
   assert.equal(both('inquiry', 'consultation'), '나래 문의와 상담이 함께 왔어요');
   assert.equal(both('complaint', 'consultation'), '나래 민원과 상담이 함께 왔어요');
   assert.equal(both('consultation', 'inquiry'), '나래 상담과 문의가 함께 왔어요');
+  assert.equal(both('consultation', 'consultation'), '나래 상담 부탁이 하나 더 있어요');
   assert.equal(reviewLine(review('daily_note', { reason: '문구 변경', hold_codes: ['H5'] })), '쓸 기록이 없어요');
   assert.equal(reviewLine(review('photo')), '사진 확인');
   assert.equal(reviewLine(review('daily_note', { reason: 'H5 검사 통과 후 H2', hold_codes: ['H2'] })),

@@ -1,5 +1,5 @@
 import { useSheetDrag } from "./useSheetDrag";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { OnState, LoadFail, LoadFailLine, Fail } from "./OnState";
 import { Link } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -92,10 +92,15 @@ function PostCard({ p, me, myName, onView, onComments }: { p: PV; me: string; my
 
 function Comments({ postId, onClose }: { postId: string; onClose: () => void }) {
   const qc = useQueryClient();
-  useSheetBack(true, onClose);
   const list = useQuery({ queryKey: ["feed", "comments", postId], queryFn: () => api<{ items: Cm[] }>(`/api/v1/posts/${postId}/comments?size=50`).then((r) => r.items) });
   const [text, setText] = useState("");
   const sc = useSheetDrag(onClose, !!text.trim());
+  useSheetBack(true, () => { void sc.close(); }, true);
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") void sc.close(); };
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [sc.close]);
   const add = useMutation({
     mutationFn: () => api(`/api/v1/posts/${postId}/comments`, { method: "POST", body: JSON.stringify({ body: text.trim() }) }),
     onSuccess: () => { setText(""); void qc.invalidateQueries({ queryKey: ["feed"] }); },

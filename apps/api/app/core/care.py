@@ -44,10 +44,10 @@ def result_line(req_type, text):
     return (text or "").strip() or RESULT_DONE[req_type]
 
 
-def care_line(req_type, day, status, *, name=None, cancelled=False, result=None):
+def care_line(req_type, day, status, *, name=None, cancelled=False, result=None, when=None):
     """문의 답에 코드가 쓰는 상태 한 줄. 확인과 완료를 섞지 않고, 완료를 누른 시각은 쓰지 않아요."""
     label, done = ("투약", "투약 완료") if req_type == "medication" else ("귀가", "인계 완료")
-    subject = f"{day.month}월 {day.day}일에 접수된 {label} 요청{f'({name})' if name else ''}은"
+    subject = f"{when or f'{day.month}월 {day.day}일'}에 접수된 {label} 요청{f'({name})' if name else ''}은"
     if status is None:
         return f"{subject} 없어요."
     if status == "completed":
