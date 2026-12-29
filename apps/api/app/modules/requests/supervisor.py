@@ -139,13 +139,15 @@ def validate_proposal(request_type, body, proposal):
 
 
 def card_risk_reason(fields):
+    """교직원 카드에 보일 까닭 한 줄. AI가 안 적은 긴급은 위험 종류별 한 줄로 채운다."""
     if fields.get("risk_level") not in ("urgent", "uncertain") and fields.get("urgency") != "urgent":
         return None
     reason = fields.get("risk_reason")
     if not isinstance(reason, str) or not reason.strip():
-        reason = RISK_REASON_DEFAULTS.get(fields.get("risk_category")) or (
-            "바로 확인이 필요한 내용이 있어요." if fields.get("urgency") == "urgent" or fields.get("risk_level") == "urgent"
-            else "판단이 필요한 내용이 있어요.")
+        reason = RISK_REASON_DEFAULTS.get(fields.get("risk_category"))
+        if reason is None and "urgent" not in (fields.get("risk_level"), fields.get("urgency")):
+            return None  # 판단 필요에 까닭도 종류도 없으면 화면이 'AI가 급한 일인지 정하지 못했어요'라고 말한다
+        reason = reason or "바로 확인이 필요한 내용이 있어요."
     return mask_sensitive(" ".join(reason.split()))[:RISK_REASON_MAX]
 
 

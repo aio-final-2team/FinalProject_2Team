@@ -429,3 +429,12 @@ def test_medication_prompt_keeps_item_instructions_without_fee_clause(monkeypatc
 
     assert "items에 보호자 글(open_text가 있으면 open_text)의 업무마다" in captured[0]
     assert "out_of_scope_kind의 payment는 결제 실행만이 아니라" not in captured[0]
+
+
+def test_card_reason_falls_back_by_kind_and_stays_empty_when_nothing_is_known():
+    from app.modules.requests.supervisor import RISK_REASON_DEFAULTS, card_risk_reason
+
+    assert card_risk_reason({"risk_level": "normal", "risk_reason": "[TEST] 보통 글"}) is None
+    assert card_risk_reason({"risk_level": "uncertain"}) is None  # 화면의 기본 안내가 나온다
+    assert card_risk_reason({"risk_level": "uncertain", "risk_category": "staff_attack"}) == RISK_REASON_DEFAULTS["staff_attack"]
+    assert card_risk_reason({"urgency": "urgent"}) == "바로 확인이 필요한 내용이 있어요."
