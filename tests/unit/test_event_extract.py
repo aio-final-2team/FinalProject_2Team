@@ -165,6 +165,14 @@ def test_weekly_event_whose_days_are_all_written_is_kept_without_asking(read):
     assert rows == [] and any("weekly" in data for data in asked)
 
 
+def test_weekly_event_written_in_each_calendar_cell_is_kept_without_asking(read):
+    grid = "| 1<br>놀이 체육 | 2 |\n| 8<br>놀이 체육 | 9 |\n| 15<br>놀이 체육 | 16 |"
+    weekly = event("놀이 체육", 1, "2026-12-01", "1", last="2026-12-15", last_text="15", weekdays=["화"])
+    rows, asked = read(grid, [weekly], special=False)
+    assert [(r[1], r[4]) for r in rows] == [(f"2026-12-{day}", "pending") for day in ("01", "08", "15")]
+    assert not any("weekly" in data for data in asked)
+
+
 def test_disagreeing_weekly_answers_are_left_unknown(monkeypatch):
     monkeypatch.setattr(event_book, "ask", lambda *a, **k: {"answers": [
         dict(id=0, special=True), dict(id=0, special=False), dict(id=1, special=False), dict(id=2, special=None)]})
@@ -196,18 +204,56 @@ def test_bare_calendar_day_uses_the_single_document_month(read, number, end):
     assert len(asked) == 1
 
 
+@pytest.mark.parametrize("yes", [(), (0,)])
 @pytest.mark.parametrize("title,end", [
     ("[TEST] 2월 달력", date(2028, 3, 31)),
     ("[TEST] 2월·3월 달력", None),
-    ("[TEST] 2029년 2월 달력", None),
     ("[TEST] 달력", date(2029, 2, 28)),
-    ("[TEST] 2028-03 달력", None),
 ])
-def test_bare_calendar_day_with_ambiguous_year_or_month_waits_for_a_person(read, title, end):
+def test_bare_calendar_day_that_may_fall_in_two_months_is_read_only_after_the_pair_is_confirmed(read, title, end, yes):
     (row,), asked = read("| 10 나들이 |", [event("나들이", 1, "2028-02-10", "10")],
-                         start=date(2028, 2, 1), title=title, end=end)
-    assert row[4:] == ("unread", "날 숫자만 있어 어느 연월인지 확인해 주세요")
-    assert len(asked) == 1
+                         start=date(2028, 2, 1), title=title, end=end, yes=yes)
+    assert row[4:] == (("pending", None) if yes else ("unread", "이름과 날짜의 짝을 확인해 주세요"))
+    assert [q["date"] for q in asked[1]["questions"]] == ["2028-02-10"]
+
+
+def test_bare_calendar_day_with_another_year_in_the_title_waits_for_a_person(read):
+    (row,), asked = read("| 10 나들이 |", [event("나들이", 1, "2028-02-10", "10")], start=date(2028, 2, 1), title="[TEST] 2029년 2월 달력")
+    assert row[4:] == ("unread", "날 숫자만 있어 어느 연월인지 확인해 주세요") and len(asked) == 1
+
+
+GRID = "| 월 | 화 | 수 |\n| 27<br>방학 | 28<br>방학 | 29<br>방학 |\n| 3 | 4<br>원예 | 5 |"
+
+
+@pytest.mark.parametrize("day,when,yes,status", [
+    ("2026-08-04", "4", (0,), "pending"),  # 자료는 7월에 시작하지만 달력이 8월로 이어진다
+    ("2026-08-04", "4", (), "unread"),
+    ("2026-08-05", "5", (), "unread"),  # 옆 칸의 날
+    ("2026-07-04", "4", (0,), "pending"),
+])
+def test_calendar_that_runs_into_the_next_month_keeps_each_name_with_its_own_cell(read, day, when, yes, status):
+    (row,), asked = read(GRID, [event("원예", 3, day, when)], start=date(2026, 7, 20), yes=yes, title="[TEST] 방학 안내")
+    assert row[4] == status and len([data for data in asked if "questions" in data]) == 1
+
+
+def test_name_outside_the_cell_of_its_day_is_checked_as_a_pair(read):
+    body = "| 21 | 22<br>장난감 놀이 | 23 |"
+    for when, asks in (("22", 0), ("23", 1)):
+        (row,), asked = read(body, [event("장난감 놀이", 1, f"2026-12-{when}", when)])
+        assert row[4] == ("unread" if asks else "pending") and len(asked) == 1 + asks
+    # 칸이 풀려 날짜 줄과 이름 줄이 따로면 어느 날인지 글자만으로 알 수 없다
+    (row,), asked = read("21 22 23\n장난감 놀이", [event("장난감 놀이", 2, "2026-12-22", "22", when_line=1)])
+    assert row[4] == "unread" and len(asked) == 2
+
+
+@pytest.mark.parametrize("body,when,right", [
+    ("체험: 딸기 따기(11.금)", "11.금", "2026-12-11"),
+    ("12 월 생일 축하가 30 일 ( 수 ) 로 바뀌었어요", "30 일 ( 수 )", "2026-12-30")])
+def test_day_and_weekday_written_apart_are_a_date_and_the_weekday_is_checked(read, body, when, right):
+    name = "딸기 따기" if "딸기" in body else "생일 축하"
+    assert read(body, [event(name, 1, right, when)])[0] == [(name, right, None, "event", "pending", None)]
+    (row,), _ = read(body.replace("금", "목").replace("수", "화"), [event(name, 1, right, when.replace("금", "목").replace("수", "화"))])
+    assert row[4] == "unread" and "요일" in row[5]
 
 
 @pytest.mark.parametrize("body,day,when", [
