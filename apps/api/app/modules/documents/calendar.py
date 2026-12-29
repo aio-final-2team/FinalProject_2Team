@@ -7,7 +7,7 @@ from uuid import uuid4
 from sqlalchemy import text
 
 from app.core import config, scope
-from app.core.calendar import (check_closed_day, check_replaced, confirmed_item, disputed, event_changed, items,
+from app.core.calendar import (check_closed_day, check_event_change, check_replaced, confirmed_item, disputed, event_changed, items,
                                meeting_days, reminders)
 from app.core.db import transaction
 from app.core.errors import ApiError
@@ -167,6 +167,8 @@ def confirm(user, body):
         read = one(here + " AND e.end_date IS NOT DISTINCT FROM :end_date AND e.status<>'confirmed'") or one(here + " AND e.status<>'confirmed'")
         if old and old["document_id"] != body["document_id"] and not (read and read["occasion"] == old["occasion"]):
             old = None  # 다른 자료의 다른 행사예요
+        if before:
+            check_event_change(user, (in_scope(user, old["document_id"]) if old else document)["classroom_ids"])
         if before and (done := check_replaced(before, old, target, body)):
             return confirmed_item(dict(done))
         check_closed_day(user, body["closed"], *(e["closed"] for e in (target, old, read) if e and e["status"] != "unread"))
@@ -223,6 +225,7 @@ def remove(user, event_id, before=None):
         scope._checked(user, None, False, "org_event", event_id)
     in_scope(user, event["document_id"])
     check_closed_day(user, event["closed"])
+    check_event_change(user, remove=True)
     with transaction() as connection:
         lock(connection, user.org_id)
         now = connection.execute(text(EVENTS + " AND e.id=:id FOR UPDATE OF e"),

@@ -6,7 +6,7 @@ from app.core import config
 from app.core.errors import ApiError
 from app.mock import notification_settings, store
 from app.mock.records import Notification
-from app.core.calendar import (check_closed_day, check_replaced, confirmed_item, event_changed, items, meeting_days,
+from app.core.calendar import (check_closed_day, check_event_change, check_replaced, confirmed_item, event_changed, items, meeting_days,
                                reminders)
 
 READ = ("pending", "confirmed")
@@ -72,6 +72,10 @@ def confirm(user, body):
         old = (before := body.get("replaces")) and state.org_events.get(before["event_id"])
         old = old if old and old["org_id"] == user.org_id and old["status"] != "replaced" and (
             old["document_id"] == body["document_id"] or any(e["occasion"] == old["occasion"] for e in here)) else None
+        if before:
+            origin = old["document_id"] if old else body["document_id"]
+            in_scope(user, origin)
+            check_event_change(user, state.document_classrooms.get(origin, []))
         done = check_replaced(before, old, event, body) if before else None
         if done:
             return confirmed_item(next(e for e in events(user.org_id) if e["id"] == done["id"]))
@@ -97,6 +101,7 @@ def remove(user, event_id, before=None):
             store.deny(user)
         in_scope(user, event["document_id"])
         check_closed_day(user, event["closed"])
+        check_event_change(user, remove=True)
         if before and any(event[key] != value for key, value in before.items()):
             raise event_changed(event)
         del store.state().org_events[event_id]
