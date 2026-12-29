@@ -53,3 +53,8 @@ def test_alternative_dates_ask_which_day_is_current(monkeypatch):
     event_extract._confirm(rows, [b"jpeg"], None)
     assert all("(바뀌기 전 날이나 미뤄질 때의 날이 아니라)" in q["question"] for q in seen)
     assert [r["status"] for r in rows] == ["pending", "unread"] and rows[1]["evidence"]["check_score"] == 0.89
+
+def test_visual_path_does_not_use_text_grid_guesses(monkeypatch):
+    for name in ("_grid_month", "_same_cell", "_doubt", "GRID_DAY"):
+        monkeypatch.setattr(event_extract, name, None)
+    test_calendar_and_picture_only(monkeypatch, True, "7", True, "pending")

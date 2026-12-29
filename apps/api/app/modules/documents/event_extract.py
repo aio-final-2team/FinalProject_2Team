@@ -119,7 +119,7 @@ def _dated(event, lines, start, months, end, images=()):
         if any(int(y) != event.first.year for y in re.findall(r"(?<!\d)(\d{4})(?:년|[-./])", lines[0])):
             return "날 숫자만 있어 어느 연월인지 확인해 주세요"
         if (not _bare(event.when, lines[event.when_line]) or event.first.day != int(event.when)
-                or not _grid_month(event.first, lines[0], start, end)):
+                or not images and not _grid_month(event.first, lines[0], start, end)):
             return "옮김"
         tokens = [event.when]
     if not tokens:
@@ -134,14 +134,14 @@ def _dated(event, lines, start, months, end, images=()):
     return None
 
 
-def _ends(event, lines, start, end):
+def _ends(event, lines, start, end, images=()):
     if event.last is None:
         return None
     if not 0 <= (event.last - event.first).days <= 366:
         return "옮김"
     if re.fullmatch(r"[0-9]{1,2}", event.last_text):
-        return None if (event.last.day == int(event.last_text) and _grid_month(event.last, lines[0], start, end)
-                        and any("|" in line and _bare(event.last_text, line) for line in lines.values())) else "옮김"
+        return None if (event.last.day == int(event.last_text) and (images or _grid_month(event.last, lines[0], start, end))
+                        and any((images or "|" in line) and _bare(event.last_text, line) for line in lines.values())) else "옮김"
     text, joined = "".join(event.last_text.split()), [_joined(lines, n) for n in lines]
     if not any(text and text in line for line in joined):
         return "옮김"
@@ -169,7 +169,7 @@ def _problem(event, lines, start, months, rooms, end, images=()):
         return "적용 시작일과 너무 멀다", str(event.first)
     if (why := _dated(event, lines, start, months, end, images)) == "옮김":
         return "first가 when에 적힌 날과 다르다", str(event.first)
-    if not why and (why := _ends(event, lines, start, end)) == "옮김":
+    if not why and (why := _ends(event, lines, start, end, images)) == "옮김":
         return "last가 last_text에 적힌 날과 다르거나 last_text가 원문에 없다", f"{event.last} {event.last_text}"
     if not why and event.kind == "closed":
         if rooms:
@@ -301,7 +301,7 @@ def _weekly(rows, lines, start, months, model, images=()):
     tokens = [m[0].strip() for line in lines.values() for m in TOKEN.finditer(line)]
     groups = {series: days for series, days in groups.items()
               if not all(any(_on(token, row["date"], start, months) for token in tokens)
-                         or any(_same_cell(row["title"], str(row["date"].day), line) for line in lines.values() if "|" in line) for row in days)}
+                         or not images and any(_same_cell(row["title"], str(row["date"].day), line) for line in lines.values() if "|" in line) for row in days)}
     if not groups:
         return rows
     firsts = [days[0] for days in groups.values()]
@@ -331,7 +331,7 @@ def _read(part, start, positions, months, rooms, model, until, stats, end, image
                 refs[len(refs)] = (n, match[0].strip())
     asked = dict(refs)
     # 글이 적힌 달력 칸도 무엇이었는지 묻는다. 묻지 않으면 빠뜨려도 흔적이 없다. 답이 없다고 사람을 부르지는 않는다.
-    asked |= {len(refs) + i: cell for i, cell in enumerate((n, m[0]) for n, line in part for m in GRID_DAY.finditer(line))}
+    asked |= {len(refs) + i: cell for i, cell in enumerate((n, m[0]) for n, line in (() if images else part) for m in GRID_DAY.finditer(line))}
     data = dict(effective_from=str(start), lines=part, date_refs=[[i, n, token] for i, (n, token) in asked.items()])
 
     def ask(problems=()):
