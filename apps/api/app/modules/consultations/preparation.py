@@ -1,8 +1,10 @@
 """예약·녹취 또는 담임 지시마다 한 번만 등록한다. 상세 메모는 담임이 열 때 조립한다."""
 
 import json
+import logging
 from dataclasses import replace
-from datetime import timedelta
+from datetime import date, datetime, timedelta
+from hashlib import sha256
 from uuid import UUID
 
 from sqlalchemy import text
@@ -23,6 +25,9 @@ from app.modules.orchestration.interfaces import CardDraft, Incident, RoleResult
 from app.modules.orchestration.scope import build_scope
 from app.modules.requests.ports import get_request
 from app.modules.requests import ports as requests
+
+
+RECENT_CONSULT = timedelta(days=30)  # 이보다 가까운 상담 뒤만 보면 견줄 앞 모습이 없어 학기 처음부터 읽는다
 
 
 def _scope(conn, org, booking_id, *, booking_only=False):
@@ -118,6 +123,57 @@ def _memo(conn, org_id, scope, booking_id):
     summaries = [e["content"] for e in evidence if e["source"] == "consultation_summary"]
     return dict(summaries=summaries, observations=[r["content"] for r in observations], evidence=evidence,
                 since=str(scope.today - timedelta(days=records.DAYS_BEFORE)), until=str(scope.today))
+
+
+def semester_start(day):
+    """1학기는 3월 1일, 2학기는 9월 1일에 시작한다. 1·2월은 지난해 2학기다."""
+    return date(day.year, 3, 1) if 3 <= day.month < 9 else date(day.year - (day.month < 3), 9, 1)
+
+
+def _story(conn, org_id, scope, booking_id):
+    """지난 상담 다음 날부터 보낸 알림장의 이 아이 이야기."""
+    held = [b["start"].astimezone(KST).date() for b in ports.consult_history(conn, org_id, scope)
+            if b["id"] != booking_id and b["status"] != "cancelled" and b["end"] < datetime.now(KST)]
+    since = semester_start(scope.today)
+    if held and scope.today - max(held) > RECENT_CONSULT:
+        since = max(held) + timedelta(days=1)
+    return [dict(date=r["date"], text=r["content"]) for r in records.child_story(conn, org_id, scope, since)]
+
+
+def open_memo(user, key, find=True):
+    """담임이 준비를 열 때 메모와 지난 알림장, 그동안 달라진 것을 함께 준다.
+
+    달라진 것은 담임 본인만 보는 이 준비의 검토안에 문장과 근거 날짜만 둔다. 원문은 열 때마다 알림장에서 읽어
+    고치거나 내린 글이 남지 않는다. 알림장이 그대로면 AI를 다시 부르지 않는다. None은 AI가 답하지 못한 것이다.
+    find가 거짓이면 AI를 부르지 않고 저장한 것만 준다. 화면이 지난 알림장부터 먼저 보일 때 쓴다."""
+    org = user.org_id
+    with transaction() as conn:
+        scope = _scope(conn, org, key)
+        review = conn.execute(text("""
+            SELECT r.id,r.payload->'changes' AS changes,c.display_name FROM agent_reviews r
+            JOIN agent_dispatch d ON (d.org_id,d.id)=(r.org_id,r.dispatch_id)
+            JOIN children c ON (c.org_id,c.id)=(r.org_id,r.child_id)
+            WHERE r.org_id=:org AND d.source_id=:key AND r.purpose='consult_prep' AND r.child_id=:child AND r.assignee_id=:user
+        """), dict(org=org, key=str(key), child=scope.child_id, user=user.id)).one_or_none()
+        if scope.teacher_id != user.id or not review:
+            raise PermissionError("이 담임의 상담 준비가 아니에요")
+        memo, lines = _memo(conn, org, scope, key), _story(conn, org, scope, key)
+    seen = sha256(json.dumps(lines, ensure_ascii=False).encode()).hexdigest()
+    if review.changes and review.changes["seen"] == seen:
+        return dict(memo, notes=lines, changes=review.changes["items"])
+    if not find:
+        return dict(memo, notes=lines, changes=None)
+    try:
+        with audit.changes_run(org, scope.child_id, key):
+            found = consultations.changes(lines, review.display_name)
+    except Exception as error:  # 못 찾아도 지난 알림장은 보여 준다. 다음에 열 때 다시 찾는다.
+        logging.getLogger(__name__).warning("consult_changes failed: %s", type(error).__name__)
+        return dict(memo, notes=lines, changes=None)
+    from app.modules.cards import reviews
+
+    with transaction() as conn:
+        reviews.save_changes(conn, org, review.id, dict(seen=seen, items=found))
+    return dict(memo, notes=lines, changes=found)
 
 
 def memo_reason(memo):

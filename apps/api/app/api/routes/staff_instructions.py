@@ -1,7 +1,7 @@
 """자료 조회와 별개로 검토를 요청하는 교직원 창구."""
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 
 from app import backend
 from app.api.schemas.common import errors
@@ -40,9 +40,10 @@ def submit(body: StaffInstruction, user: CurrentUser = Depends(require_roles("te
 
 @router.get("/staff/instructions/{source_id}/preparation", response_model=PreparationMemo,
             responses=errors(401, 403, 404, 422))
-def preparation(source_id: UUID, user: CurrentUser = Depends(require_roles("teacher"))):
+def preparation(source_id: UUID, find: bool = Query(default=True, description="false면 AI를 기다리지 않고 저장한 것만 줘요"),
+                user: CurrentUser = Depends(require_roles("teacher"))):
     require_complete(user)
-    return _service().memo(user, source_id)
+    return _service().memo(user, source_id, find)
 
 
 @router.get("/staff/instructions/{source_id}/summary", response_model=SummaryDraft,

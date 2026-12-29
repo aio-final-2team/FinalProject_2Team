@@ -1,4 +1,5 @@
 """교직원 글의 발신자와 원은 인증 정보에서만 얻는다."""
+import datetime as dt
 from typing import Literal
 from uuid import UUID, uuid4, uuid5
 
@@ -38,9 +39,22 @@ class StaffReceipt(BaseModel):
     source_id: UUID
 
 
+class PreparationNote(BaseModel):
+    date: dt.date
+    text: str
+
+
+class PreparationChange(BaseModel):
+    text: str
+    dates: list[dt.date] = Field(min_length=2, description="근거가 되는 알림장 날짜. notes에 그날 글이 있어요")
+
+
 class PreparationMemo(BaseModel):
     summaries: list[str]
     observations: list[str]
+    changes: list[PreparationChange] | None = Field(
+        default=None, description="그동안 달라진 것. 빈 목록은 찾지 못한 것이고 null은 AI가 답하지 못한 것이에요")
+    notes: list[PreparationNote] = Field(default_factory=list, description="지난 상담 뒤 보낸 알림장의 이 아이 이야기, 날짜순")
 
 
 class SummaryDraft(BaseModel):

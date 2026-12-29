@@ -34,6 +34,9 @@ export type StaffReview = {
   };
   allowed_actions: ReviewAction[];
 };
+export type PreparationNote = { date: string; text: string };
+/** changes: 빈 목록은 이어지는 변화가 없는 것, null은 AI가 답하지 못한 것 */
+type Preparation = { summaries: string[]; observations: string[]; notes: PreparationNote[]; changes: { text: string; dates: string[] }[] | null };
 type Page<T> = { items: T[]; total: number; page: number; size: number };
 type Decision = { id: string; version: number; action: ReviewAction };
 type ReviewResult = Decision & { followup_request_id: string | null };
@@ -98,6 +101,19 @@ export function useReviewList(cardId?: string | false) {
     staleTime: 0,
     refetchInterval: cardId ? false : 30_000,
     refetchOnWindowFocus: !!cardId,
+  });
+}
+
+/** 담임이 여는 상담 준비. sourceId는 예약 번호나 담임 지시 번호다. 알림장이 그대로면 서버가 전에 찾은 것을 준다.
+    find가 거짓이면 AI를 기다리지 않고 지난 알림장부터 받는다 */
+export function usePreparation(sourceId: string, find: boolean) {
+  const { user } = useSession();
+  return useQuery({
+    queryKey: ["consult-prep", user?.org_id, user?.id, sourceId, find],
+    queryFn: ({ signal }) => api<Preparation>(`/api/v1/staff/instructions/${sourceId}/preparation?find=${find}`, { signal }),
+    retry: false,
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
   });
 }
 

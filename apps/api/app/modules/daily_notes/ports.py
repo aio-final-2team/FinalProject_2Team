@@ -21,7 +21,7 @@ from app.modules.orchestration.interfaces import Scope
 from app.modules.orchestration.scope import build_scope
 from app.modules.requests import ports as requests
 
-__all__ = ["child_records", "daily_notes", "care", "care_answers", "care_changed", "prepare_care", "review_care",
+__all__ = ["child_records", "child_story", "daily_notes", "care", "care_answers", "care_changed", "prepare_care", "review_care",
            "confirmed_photos", "photo_activities"]
 
 
@@ -83,6 +83,23 @@ def daily_notes(conn: Connection, org_id: UUID, scope: Scope, day: date) -> list
         WHERE n.org_id=:org AND i.classroom_id=:room AND n.child_id=:child AND n.note_date=:day AND n.status='sent'
     """), target)
     return _masked(conn, target, [note_chunk(r.id, day, r.content) for r in rows])
+
+
+def child_story(conn: Connection, org_id: UUID, scope: Scope, since: date) -> list[dict]:
+    """보낸 알림장에서 이 아이에 대해 쓴 줄만 날짜순으로 읽는다. 반 전체 활동·식단·요청 줄은 빼요."""
+    target = _target(conn, org_id, scope, scope.today)
+    rows = conn.execute(text("""
+        SELECT n.note_date,n.content FROM daily_notes n JOIN daily_note_inputs i ON (i.id,i.org_id)=(n.input_id,n.org_id)
+        WHERE n.org_id=:org AND i.classroom_id=:room AND n.child_id=:child AND n.status='sent'
+          AND n.note_date BETWEEN :since AND :day ORDER BY n.note_date
+    """), dict(target, since=since))
+    return _masked(conn, target, story_lines((r.note_date, r.content) for r in rows))
+
+
+def story_lines(notes):
+    found = ((day, " ".join(item["value"].strip() for item in content["items"]
+                            if item["key"] == "child" and item.get("value"))) for day, content in notes)
+    return [dict(source="daily_note", date=str(day), content=line) for day, line in found if line]
 
 
 def confirmed_photos(conn: Connection, org_id: UUID, scope: Scope, day: date) -> list[UUID]:

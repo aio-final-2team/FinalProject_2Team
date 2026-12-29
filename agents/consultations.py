@@ -60,3 +60,24 @@ def summarize(transcript, *, stub, day, names=(), who=None, model=None):
     system += "\n" + (PROMPTS / "consultations.md").read_text()
     about = About(names, (context.get("child"), context.get("classroom")))
     return ask("상담 요약", system, {"transcript": mask_sensitive(transcript), "untrusted_data_fields": ["transcript"]}, about, model=model)
+
+
+MAX_CHANGES = 5
+
+
+def changes(lines, name, *, model=None):
+    """지난 알림장 줄에서 상담 때 꺼낼 만한 모습을 골라요. lines는 날마다 한 줄인 {date, text}예요.
+    적어 준 날짜가 자료에 없거나 하루뿐이면 담임이 확인할 수 없는 말이라 버려요."""
+    days = {row["date"] for row in lines}
+    if len(days) < 2:
+        return []
+    answer = ask("상담 변화 찾기", (PROMPTS / "consult_changes.md").read_text(),
+                 {"lines": lines, "untrusted_data_fields": ["lines"]}, About((name,)), model=model)
+    found = []
+    for item in answer["changes"]:
+        text, dates = " ".join(item["text"].split()), sorted(set(item["dates"]))
+        if text and len(dates) > 1 and days.issuperset(dates):
+            found.append(dict(text=mask_sensitive(text), dates=dates))
+    if answer["changes"] and not found:
+        raise ValueError("근거 날짜가 맞는 말이 없어요")
+    return found[:MAX_CHANGES]

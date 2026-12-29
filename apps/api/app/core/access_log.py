@@ -13,9 +13,9 @@ from app.core.request_rules import RECLASSIFY_TYPES
 
 # 동기 의존성과 라우트는 별도 스레드에서 돌아도 같은 요청의 기록 칸을 공유한다.
 pending = ContextVar("access", default=None)
-# 지울 후보 API 8개(12/28). 원래 기록은 묶음 이름(feed_photo 등)으로 남거나 교사 쓰기는 안 남아 주소별로 못 세서,
+# 지울 후보 API 7개(12/28). 원래 기록은 묶음 이름(feed_photo 등)으로 남거나 교사 쓰기는 안 남아 주소별로 못 세서,
 # 불릴 때마다 'call' 한 줄을 따로 남긴다. 전체 QA 동안 한 번도 안 불리면 주소를 지우고, 이 줄도 같이 지운다.
-WATCHED = {"resources.close_notes", "staff_instructions.submit", "staff_instructions.preparation",
+WATCHED = {"resources.close_notes", "staff_instructions.submit",
            "staff_instructions.summary", "insights.edits", "feed.face_review", "feed.face_confirm", "feed.detail"}
 
 

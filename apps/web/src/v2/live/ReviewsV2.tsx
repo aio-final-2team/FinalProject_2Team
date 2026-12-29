@@ -8,6 +8,7 @@ import { MissingHint } from "@/features/notes/MissingFields";
 import { Chev } from "./Icons";
 import { LoadFail } from "./OnState";
 import { useSheetBack } from "@/components/useSheetBack";
+import { Preparation } from "./Preparation";
 import { reviewActions, togetherLine } from "./cardState";
 import { useSheetDrag } from "./useSheetDrag";
 
@@ -151,6 +152,7 @@ function ReviewDetail({ ids, also, reviewId, onPick, onClose }: { ids: string[];
         <h2 className="hl">{heading(item)}</h2>
         {item.request_preview && <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", marginTop: 8 }}>{item.request_preview}</p>}
       </div>
+      {item.target.work_type === "consult_prep" && <Preparation sourceId={item.target.source_id} />}
       <p className="fn" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{reasonText(item)}</p>
       {conflicts.length > 0 && <ul aria-label="일정이 어긋난 까닭" className="fn" style={{ display: "grid", gap: 8 }}>
         {conflicts.map((line, i) => <li key={i}>{line}</li>)}

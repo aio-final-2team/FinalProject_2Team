@@ -19,6 +19,7 @@ import { SymbolMark } from "@/components/Brand";
 import { Back, Chev } from "./Icons";
 import { Fail, LoadFail, LoadFailLine, OnLine, OnSay, OnState } from "./OnState";
 import { ListRow } from "./ListRow";
+import { Preparation } from "./Preparation";
 import { dayWord, hm, isTodayKST, ymd } from "./when";
 import { useSheetBack } from "@/components/useSheetBack";
 import { clearRecording, savedRecording, useCallRecorder, type RecFail } from "./callRecording";
@@ -284,6 +285,7 @@ export function ConsultV2() {
                 <p className="fn">녹음하려면 시작할 때 보호자께 먼저 말씀해 주세요. 녹음 파일은 끝난 뒤 여기에서 올려요.</p>
               </section>
             )}
+            <Preparation sourceId={b.id} card />
             {phase === "during" && !until && !video && <DelayCard b={b} requestId={requestId} />}
             {/* 서버는 상담 시작 전까지만 방식을 바꿀 수 있다(consultation_video.check) */}
             {phase === "before" && <ModeSwitch b={b} requestId={requestId} />}

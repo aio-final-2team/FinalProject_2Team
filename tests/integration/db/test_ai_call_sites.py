@@ -54,6 +54,7 @@ SITES = {  # 이름: (파일, 함수). 모델에 보낼 글을 만드는 함수�
     "사진 흐림": ("agents/photos/jev.py", "_ask"),
     "상담 받아쓰기": ("agents/consultations.py", "transcribe"),
     "상담 요약": ("agents/consultations.py", "summarize"),
+    "상담 변화 찾기": ("agents/consultations.py", "changes"),
     "말투 기억": (API + "modules/memories/memories.py", "after_approval"),
     "보호자 기억": (API + "modules/memories/memories.py", "after_request"),
     "기억 안전 확인": (API + "modules/memories/memories.py", "safe_candidate"),
@@ -312,6 +313,22 @@ def 상담_녹음(app):
     bid, _ = booking(SimpleNamespace(engine=app.db))
     note = core.upload(users.get_user(seed.TEACHER), bid, (FIXTURES / "consult-01.mp3").read_bytes(), True)
     entry.run_source("consult_summary", note["id"])
+
+
+@route(상담_변화_찾기=Rule(("아이 이름", "반·나이")))
+def 상담_준비_열기(app):
+    from tests.integration.db.test_consult_changes import DAYS, START, sent_notes
+    from app.modules.consultations import preparation
+
+    app.patch.setattr(preparation, "semester_start", lambda day: START)
+    sent_notes(app.db, [f"하늘이가 노을이와 바다 옆에서 블록을 쌓았어요. {PHONE}"] * 2)
+    app.answers["상담 변화 찾기"] = dict(changes=[dict(text="블록을 되풀이해 쌓아요.", dates=[str(d) for d in DAYS[:2]])])
+    key = str(uuid4())
+    instruct(app, work_type="consult_prep", client_request_id=key)
+    with transaction() as conn:
+        source = conn.scalar(text("SELECT source_id FROM agent_dispatch WHERE work_type='consult_prep'"))
+    memo = app.client.get(f"{BASE}/staff/instructions/{source}/preparation", headers=auth(seed.TEACHER))
+    assert memo.status_code == 200 and memo.json()["changes"], memo.text
 
 
 def again(data, answer=False):

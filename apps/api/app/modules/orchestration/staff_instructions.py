@@ -135,7 +135,14 @@ def _private(kind, read, user, key):
             raise ApiError(404, "NOT_FOUND") from None
 
 
-memo = partial(_private, "consult_prep", preparation._memo)
+def memo(user, key, find=True):
+    """담임 지시로 만든 준비와 예약에서 만든 준비를 같은 창구로 연다."""
+    try:
+        return preparation.open_memo(user, key, find)
+    except (PermissionError, LookupError):
+        raise ApiError(404, "NOT_FOUND") from None
+
+
 summary = partial(_private, "consult_summary", preparation.text_summary)
 
 
