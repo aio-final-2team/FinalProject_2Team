@@ -367,7 +367,7 @@ class Toolbox:
 
                     rows[:] = [r for r in rows if "start" not in r or r["start"].astimezone(KST).date() == day]
                 self.candidates = rows[:3]
-                if question := slot_question(self.candidates):
+                if question := slot_question(self.candidates, beyond=beyond_window(self.wish, s.today)):
                     return RoleResult(item, needs_info=(question,))
                 return self.candidates
             if name == "documents":
@@ -403,5 +403,15 @@ def in_slot_window(today, day):
     return 0 <= (day - today).days <= CONSULTATION_WINDOW_DAYS
 
 
-def slot_question(candidates):
-    return "다른 가능한 날짜를 알려 주세요." if holds.slots_empty(candidates) else None
+def beyond_window(wish, today):
+    """보호자가 바란 날이 모두 상담을 잡을 수 있는 두 주 뒤인가요."""
+    first = (wish or {}).get("date_from")
+    return bool(first) and (date.fromisoformat(first) - today).days > CONSULTATION_WINDOW_DAYS
+
+
+def slot_question(candidates, *, beyond=False):
+    if not holds.slots_empty(candidates):
+        return None
+    if beyond:
+        return f"상담은 오늘부터 {CONSULTATION_WINDOW_DAYS}일 안의 날짜로 잡을 수 있어요. 그 안에서 가능한 날짜를 알려 주세요."
+    return "다른 가능한 날짜를 알려 주세요."

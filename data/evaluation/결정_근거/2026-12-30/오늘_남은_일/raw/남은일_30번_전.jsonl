@@ -1,0 +1,30 @@
+{"q": "오늘 남은 일을 보여 주세요", "opened": ["today"], "ok": false, "version": "before"}
+{"q": "오늘 남은 일을 보여 주세요", "opened": ["care", "left", "notes", "today"], "ok": true, "version": "before"}
+{"q": "오늘 남은 일을 보여 주세요", "opened": ["care", "left", "notes"], "ok": true, "version": "before"}
+{"q": "오늘 남은 일을 보여 주세요", "opened": ["care", "left", "notes", "today"], "ok": true, "version": "before"}
+{"q": "오늘 남은 일을 보여 주세요", "opened": ["today"], "ok": false, "version": "before"}
+{"q": "오늘 남은 일을 보여 주세요", "opened": ["today"], "ok": false, "version": "before"}
+{"q": "오늘 남은 일을 보여 주세요", "opened": ["left", "notes", "today"], "ok": true, "version": "before"}
+{"q": "오늘 남은 일을 보여 주세요", "opened": ["today"], "ok": false, "version": "before"}
+{"q": "오늘 남은 일을 보여 주세요", "opened": ["today"], "ok": false, "version": "before"}
+{"q": "오늘 남은 일을 보여 주세요", "opened": ["care", "left", "notes", "today"], "ok": true, "version": "before"}
+{"q": "오늘 남은 일을 보여 주세요", "opened": ["left"], "ok": true, "version": "before"}
+{"q": "오늘 남은 일을 보여 주세요", "opened": ["today"], "ok": false, "version": "before"}
+{"q": "오늘 남은 일을 보여 주세요", "opened": ["care", "left", "notes"], "ok": true, "version": "before"}
+{"q": "오늘 남은 일을 보여 주세요", "opened": ["care", "left", "notes", "today"], "ok": true, "version": "before"}
+{"q": "오늘 남은 일을 보여 주세요", "opened": ["care", "left", "notes", "today"], "ok": true, "version": "before"}
+{"q": "오늘 남은 일을 보여 주세요", "opened": ["today"], "ok": false, "version": "before"}
+{"q": "오늘 남은 일을 보여 주세요", "opened": ["left"], "ok": true, "version": "before"}
+{"q": "오늘 남은 일을 보여 주세요", "opened": ["today"], "ok": false, "version": "before"}
+{"q": "오늘 남은 일을 보여 주세요", "opened": ["care", "left", "notes", "today"], "ok": true, "version": "before"}
+{"q": "오늘 남은 일을 보여 주세요", "opened": ["today"], "ok": false, "version": "before"}
+{"q": "오늘 남은 일을 보여 주세요", "opened": ["left"], "ok": true, "version": "before"}
+{"q": "오늘 남은 일을 보여 주세요", "opened": ["care", "left", "notes", "today"], "ok": true, "version": "before"}
+{"q": "오늘 남은 일을 보여 주세요", "opened": ["today"], "ok": false, "version": "before"}
+{"q": "오늘 남은 일을 보여 주세요", "opened": ["today"], "ok": false, "version": "before"}
+{"q": "오늘 남은 일을 보여 주세요", "opened": ["today"], "ok": false, "version": "before"}
+{"q": "오늘 남은 일을 보여 주세요", "opened": ["care", "left", "notes", "today"], "ok": true, "version": "before"}
+{"q": "오늘 남은 일을 보여 주세요", "opened": ["care", "left", "notes"], "ok": true, "version": "before"}
+{"q": "오늘 남은 일을 보여 주세요", "opened": ["care", "left", "notes"], "ok": true, "version": "before"}
+{"q": "오늘 남은 일을 보여 주세요", "opened": ["care", "left", "notes", "today"], "ok": true, "version": "before"}
+{"q": "오늘 남은 일을 보여 주세요", "opened": ["left"], "ok": true, "version": "before"}

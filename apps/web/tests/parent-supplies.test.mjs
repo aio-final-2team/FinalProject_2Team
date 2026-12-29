@@ -10,6 +10,7 @@ const mocks = {
     export const useQueries = () => [{isPending: false, isError: false, data: globalThis.notes ?? []}];`,
   '@/api/feed': 'export const useAlbum = () => ({});',
   '@/api/classPhotos': 'export const useFamilyClassPhotos = () => ({}); export const onePerFile = (x) => x;',
+  '@/api/meals': `export const NO_MARK = '알레르기 표시 없음'; export const noMark = m => m.dishes.length > 0 && !m.dishes.some(d => d.numbers.length > 0); ` + 'export const useMeals = (from, to, child) => { globalThis.menuAsked = [from, to, child]; return globalThis.menu ?? {data: []}; };',
   '@/api/requests': 'export const useMyRequests = () => ({});',
   '@/api/staff': 'export const kstDate = () => "2026-12-29"; export const calendarQuery = () => ({}); export const useCalendar = () => ({}); export const kstDay = x => x; export const kstHm = x => x;',
   '@/components/AuthPhoto': 'export const AuthPhoto = () => null;',
@@ -70,4 +71,29 @@ test('[TEST] 내일 가져갈 준비물이 오늘 알림장에 있으면 알림�
   assert.match(html, /내일 수건을 챙겨 주세요/);
   assert.doesNotMatch(html, /전날 알림장에서|통신문/);
   globalThis.notes = [];
+});
+
+test('[TEST] 앞날 급식은 알림장이 없어도 식단표의 음식과 알레르기 재료로 답해요', () => {
+  const dish = (name, numbers = [], names = {}) => ({name, marks: '', numbers, names});
+  const day = {date: '2027-01-05', missing: ['오전 간식'], meals: [{meal: '점심', dishes: [dish('보리밥'), dish('미역국', [5, 6], {5: '대두', 6: null})]}, {meal: '오후 간식', dishes: [dish('고구마')]}]};
+  const ask = (from, to = from) => renderToStaticMarkup(createElement(Found, {...props, look: {what: 'meal', from, to}}));
+  globalThis.notes = []; globalThis.query = {isPending: false};
+  globalThis.menu = {data: [day], isPending: false, isError: false};
+  const html = ask('2027-01-05');
+  assert.deepEqual(globalThis.menuAsked, ['2027-01-05', '2027-01-05', 'own-child']);
+  assert.match(html, /1월 5일 식단표에 이렇게 적혀 있어요\./);
+  assert.match(html, /점심 · 보리밥, 미역국\(대두·6번 원에 확인 중\)/);
+  assert.match(html, /오후 간식 · 고구마 \(알레르기 표시 없음\)/);
+  assert.equal(html.match(/알레르기 표시 없음/g).length, 1);
+  assert.match(html, /오전 간식 · 원에 확인 중이에요/);
+  globalThis.menu = {data: [], isPending: false, isError: false};
+  assert.match(ask('2027-01-05'), /1월 5일 식단은 알림장과 식단표에 없어요\./);
+  globalThis.menu = {data: [], isPending: false, isError: true};
+  assert.match(ask('2027-01-05'), /식단을 다 불러오지 못했어요/);
+  globalThis.notes = [{child_id: 'own-child', content: {items: [{key: 'meal', value: '알림장 식단'}]}}];
+  globalThis.menu = {data: [{...day, date: '2026-12-29'}], isPending: false, isError: false};
+  const today = ask('2026-12-29');
+  assert.match(today, /알림장 식단/);
+  assert.doesNotMatch(today, /보리밥/);
+  globalThis.notes = undefined; globalThis.menu = undefined;
 });

@@ -3,6 +3,7 @@
 import base64
 from concurrent.futures import Future
 from datetime import date, datetime
+from difflib import SequenceMatcher
 from io import BytesIO
 import json
 import os
@@ -72,6 +73,17 @@ def note_photos(items, photos, org_id, classroom_id, note_date, child_id):
             result.append({"photo_id": allowed[key]["id"], "file_url": f"/api/v1/class-photos/{key}/file",
                            "caption": item["title"]})
     return result
+
+
+def still_told(text, day_text):
+    """정정한 알림장에 그 활동 글이 남아 있나요. 말끝이나 오타만 고친 글은 같은 활동으로 봐서 함께 보낸 사진을 남겨요.
+
+    처음 글자의 다섯에 넷이 두 글자 넘게 이어진 채 남았는지만 세요. 활동을 지우거나 다른 글로 바꾸면 사진도 빠져요.
+    """
+    if text in day_text:
+        return True
+    blocks = SequenceMatcher(None, text, day_text, autojunk=False).get_matching_blocks()
+    return sum(block.size for block in blocks if block.size > 1) >= len(text) * .8
 
 
 def activity_evidence(items):

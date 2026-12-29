@@ -1,5 +1,6 @@
 """[TEST] 글로만 온 투약·귀가 요청을 AI가 읽어 빈 칸을 채우는 흐름을 임시 DB에서 검사해요."""
 
+import json
 from dataclasses import replace
 from datetime import datetime, timedelta
 from types import SimpleNamespace
@@ -75,6 +76,26 @@ def test_text_only_medication_request_stops_warning_about_what_the_parent_wrote(
     care = db_client.get(f"{BASE}/requests/{rid}", headers=login(db_client, "teacher01")).json()["care"]
     assert (care["medication_name"], care["medication_dose"], care["medication_time"]) == ("콧물 시럽", "2.5ml", "점심 먹고")
     assert care_read.read_care(rid, reader) is False and reader.calls == 1  # 채울 칸이 없으면 모델을 다시 부르지 않아요
+
+
+def test_reader_gets_the_requesters_calendar_only_when_the_day_is_open(db_client, seeded_db):
+    """[TEST] "개학날 하원"을 보낸 날 일로 두지 않게, 할 날을 읽을 때만 보호자 달력의 이름과 날을 같이 준다"""
+    class Seen(Reader):
+        def json(self, system, user):
+            self.data = json.loads(user)
+            return super().json(system, user)
+
+    tomorrow = datetime.now(KST).date() + timedelta(days=1)
+    reader = Seen({"care_date": tomorrow.isoformat()})
+    rid = submit(db_client, "pickup", "[TEST] 개학날 4시에 할머니가 데리러 가요")
+    assert care_read.read_care(rid, reader)
+    assert all(set(e) == {"name", "from", "to", "closed"} for e in reader.data["events"])
+    assert "events" in reader.data["untrusted_data_fields"]
+    with seeded_db.connect() as conn:
+        assert commands.get_request(conn, seed.ORG, UUID(rid))["care_date"] == tomorrow
+    chosen = submit(db_client, "pickup", "[TEST] 할머니가 가요", care_date=tomorrow.isoformat())
+    care_read.read_care(chosen, reader)
+    assert "events" not in reader.data
 
 
 def test_missing_stays_missing_and_made_up_values_are_dropped(db_client, seeded_db):

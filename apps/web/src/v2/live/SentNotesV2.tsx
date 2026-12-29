@@ -225,7 +225,8 @@ export function SentOne() {
   const { today } = thisWeek();
   const day = q.get("date") ?? today;
   const cls = useClassId();
-  const name = useKids().data?.find((k) => k.id === childId)?.display_name ?? "";
+  const kids = useKids().data ?? [];
+  const name = kids.find((k) => k.id === childId)?.display_name ?? "";
   const notes = useNotes(day);
   const note = notes.data?.find((n) => n.child_id === childId);
   const own = note ? receivedLines(noteDifferences(note, sharedNote((notes.data ?? []).filter((n) => n.status === "sent"))).content.items) : [];
@@ -249,7 +250,7 @@ export function SentOne() {
             {note.status === "sent" && (
               <button type="button" className="btn gray" onClick={() => setCorrecting(note.id)}>보낸 내용 정정하기</button>
             )}
-            {note.id === correcting && <NoteCorrectSheet note={note} child={name} onClose={() => setCorrecting(null)} cid={cls} date={day} />}
+            {note.id === correcting && <NoteCorrectSheet note={note} child={name} others={kids.filter((k) => k.id !== childId).map((k) => k.display_name)} onClose={() => setCorrecting(null)} cid={cls} date={day} />}
           </>
         )}
       </main>

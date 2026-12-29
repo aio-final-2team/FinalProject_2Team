@@ -137,3 +137,14 @@ def dispatch_if_a(request_id, background_tasks):
         design = store.started_design(conn, "request", request_id)
     if design == "a":
         dispatch("request", request_id, background_tasks)
+
+
+def dispatch_prep(booking_id, background_tasks):
+    """상담을 확정하면 준비를 바로 시작해요. 주기 점검을 기다리면 확정한 담임이 상담을 열어도 몇 분 동안 준비가 안 보여요."""
+    from app.core.db import transaction
+    from app.modules.orchestration import store
+
+    with transaction() as conn:
+        key = store.waiting(conn, "consult_prep", booking_id)
+    if key:
+        dispatch("agent_dispatch", key, background_tasks)

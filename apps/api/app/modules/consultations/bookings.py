@@ -134,7 +134,7 @@ def confirmed(connection, org_id, request_id):
         SELECT b.*,r.name AS room,n.created_at AS noted_at
         FROM consultation_bookings b JOIN rooms r ON (r.id,r.org_id)=(b.room_id,b.org_id)
         LEFT JOIN consultation_notes n ON (n.booking_id,n.org_id)=(b.id,b.org_id)
-        WHERE b.request_id=:request AND b.org_id=:org AND b.status='confirmed'
+        WHERE b.request_id=:request AND b.org_id=:org AND b.status IN ('confirmed','done')
     """), {"org": org_id, "request": request_id}).mappings().one_or_none()
     if row is None:
         return None

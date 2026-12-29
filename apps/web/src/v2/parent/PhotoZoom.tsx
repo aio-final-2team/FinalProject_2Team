@@ -27,8 +27,9 @@ async function savePhoto(url: string) {
   a.click();
 }
 
-export default function PhotoZoom({ photos, start, onClose, caption }: { photos: { id: string; file_url: string }[]; start: number; onClose: () => void; caption?: (i: number) => ReactNode }) {
-  useSheetBack(true, onClose);
+/** foot: 사진 아래에 붙는 일(아이 앨범의 '우리 반에 올리기'). back=false: 여는 화면이 이미 뒤로 칸을 쓰고 있을 때 */
+export default function PhotoZoom({ photos, start, onClose, caption, foot, back = true }: { photos: { id: string; file_url: string }[]; start: number; onClose: () => void; caption?: (i: number) => ReactNode; foot?: (i: number) => ReactNode; back?: boolean }) {
+  useSheetBack(back, onClose);
   const [i, setI] = useState(start);
   const [v, setV] = useState<View>(FIT);
   const [moving, setMoving] = useState(false);
@@ -123,6 +124,7 @@ export default function PhotoZoom({ photos, start, onClose, caption }: { photos:
       {i > 0 && !big && <button type="button" className="pz-b pz-nav l" aria-label="이전 사진" onClick={() => go(-1)}>{Ic.prev}</button>}
       {i < photos.length - 1 && !big && <button type="button" className="pz-b pz-nav r" aria-label="다음 사진" onClick={() => go(1)}>{Ic.next}</button>}
       {note && <p className="pz-cap">{note}</p>}
+      {foot && <div className="pz-foot">{foot(i)}</div>}
     </div>
   );
 }

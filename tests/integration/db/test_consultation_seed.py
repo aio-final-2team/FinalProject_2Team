@@ -15,6 +15,7 @@ from app.modules.consultations import reminders
 from app.modules.notifications import delivery
 from db.seeds.consultations import seed_consultations
 from tests.integration.api.test_consultation_reminders import booking, user
+from tests.integration.db.test_cards import BASE, auth
 
 REQUEST_IDS = [seed.demo_id(f"7b{n}") for n in (1, 2, 3)]
 
@@ -135,3 +136,13 @@ def test_consultation_seed_supports_delay_report_and_ending_ten_minutes_before_r
         assert c.scalar(text("SELECT count(*) FROM events WHERE action='consultation_delay_reported'")) == 1
         assert c.scalar(text("SELECT count(*) FROM events WHERE action='consultation_reminded'")) == 2
         assert c.scalar(text("SELECT count(*) FROM notifications WHERE kind='consultation_delayed'")) == 1
+
+
+def test_a_finished_consultation_still_shows_its_time(db_client, seeded_db):
+    """끝난 상담도 언제 했는지 보여야 해요. 예약을 빼고 내려 주면 화면은 '시간 후보를 고르고 있어요'라고 말해요."""
+    with seeded_db.begin() as c:
+        seed_consultations(c, on=datetime.now(KST).date())
+        rid, start = c.execute(text("SELECT request_id,lower(period) FROM consultation_bookings WHERE status='done'")).one()
+    got = db_client.get(f"{BASE}/requests/{rid}", headers=auth(seed.TEACHER)).json()
+    assert got["request"]["status"] == "completed"
+    assert datetime.fromisoformat(got["consultation"]["booking"]["period"]["start"]) == start

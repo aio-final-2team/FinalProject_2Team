@@ -187,3 +187,11 @@ def test_sentence_values_are_joined_without_stray_marks():
         dict(side="new", value="**책장 왼쪽 칸**에서 받습니다."), dict(side="new", value="담임 선생님이 전달합니다."),
         dict(side="old", value="준비물: 노란 봉투")]))
     assert data == dict(name="노란 봉투 준비", before="준비물: 노란 봉투", after="책장 왼쪽 칸에서 받습니다, 담임 선생님이 전달합니다")
+
+
+@pytest.mark.parametrize("text,kept", [
+    (f"{NAME}의 맞는 날짜는 {AFTER}입니다.", False),  # 앞서 안내한 날짜가 빠지면 무엇이 바뀌었는지 모른다
+    (f"{NAME}는 12월 17일이 아니라 {AFTER}입니다.", True),
+])
+def test_correction_keeps_the_earlier_date(text, kept):
+    assert write(Model(dict(text=text)), Model(dict(answer=True))) == (text if kept else FALLBACK)

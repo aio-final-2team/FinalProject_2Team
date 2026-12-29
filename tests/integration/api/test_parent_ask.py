@@ -42,9 +42,27 @@ def test_plan_goes_back_with_dates_checked_and_nothing_but_the_text_is_sent(clie
     assert res.status_code == 200, res.text
     assert res.json() == {"source": "ai", "remaining": [{"what": "photos", "from": "2026-12-25", "to": "2026-12-27", "reason": "future"}], "look": [{"what": "photos", "from": "2026-12-21", "to": "2026-12-24"}], "send": None, "risk_level": "normal"}
     sent = json.loads(outside.sent[0][1])
-    assert set(sent) == {"today", "week", "opened_note_date", "text", "recent", "untrusted_data_fields"}
+    assert set(sent) == {"today", "week", "opened_note_date", "events", "text", "recent", "untrusted_data_fields"}
     assert sent["today"] == "2026-12-24(목)" and sent["week"] == {"from": "2026-12-21(월)", "to": "2026-12-27(일)"}
     assert "하늘" not in outside.sent[0][1] and "010-1234-5678" not in outside.sent[0][1]  # 이 아이 이름도, 연락처도 안 가요
+
+
+def test_the_plan_sees_only_the_event_names_and_days_on_this_parents_calendar(client, parent, outside, monkeypatch):
+    """"개학날"이 며칠인지 AI가 알게 보호자 달력의 이름과 날만 줘요. 자료 이름·원문 줄은 안 가고, 같은 날 같은 일은 한 번만 가요"""
+    from app import backend
+    asked = []
+    row = {"title": "[TEST] 개학", "date": date(2027, 1, 4), "end_date": None, "closed": False,
+           "document_title": "[TEST] 비공개 자료 이름", "quote": "[TEST] 원문 줄"}
+    monkeypatch.setattr(backend.calendar, "listing", lambda user, start, end: asked.append((user.role, start, end)) or {"items": [row, dict(row)]})
+    assert client.post(URL, headers=parent, json={"child_id": str(seed.CHILD), "text": "[TEST] 개학날 준비물이 뭐예요?"}).status_code == 200
+    assert asked == [("parent", date(2026, 11, 23), date(2027, 1, 24))]
+    assert json.loads(outside.sent[0][1])["events"] == [{"name": "[TEST] 개학", "from": "2027-01-04(월)", "to": "2027-01-04(월)", "closed": False}]
+    assert "비공개" not in outside.sent[0][1] and "원문 줄" not in outside.sent[0][1]
+
+
+def test_a_day_the_plan_cannot_find_is_asked_again_not_answered_with_today():
+    plan = parent_ask.validate({"look": [{"what": "supplies", "from": "unknown", "to": "unknown", "need": None}], "send": None}, TODAY)
+    assert plan["look"] == [] and plan["remaining"] == [{"what": "supplies", "reason": "invalid"}]
 
 
 def test_other_parents_child_is_not_found_and_teacher_cannot_call(client, parent, teacher, outside):

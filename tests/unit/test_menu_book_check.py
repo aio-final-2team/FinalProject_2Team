@@ -6,7 +6,7 @@ from datetime import date
 import pytest
 
 from agents.llm import ModelError
-from app.modules.documents.menu_check import dish, extract, source
+from app.modules.documents.menu_check import batches, dish, extract, source
 
 MON = date(2026, 12, 14)
 TABLE = "| 날짜 | 점심 | 오후 간식 |\n|---|---|---|\n| 12/14 | 백김치9 | 우유② |\n⑨ 새우 ② 우유"
@@ -50,6 +50,57 @@ def test_sideways_header_and_omission():
     first, missing = read(body, line=2, foods=[["우유", "②"]])
     assert first["status"] == "pending" and missing["evidence"]["unused"][0]["token"] == "12/15"
     assert read(body, line=2, foods=[["새우죽", "⑨"]])[0]["status"] == "unread"
+
+
+@pytest.mark.parametrize("header", ["|구분|14(월)|15 (화요일)|", "|구분|월<br>(14)|화요일<br>15일|", "|구분|14<br>월|15<br>화|",
+                                    "|구분|14|15|\n|---|---|---|\n|요일|월|화|"])
+def test_date_cells_written_in_other_shapes_are_the_same_day(header):
+    """날짜 칸은 원마다 다르게 적는다. 어떤 꼴이든 같은 날이고, 옆 칸 음식은 여전히 받지 않는다."""
+    body = header + "\n|점심|우유②|새우죽⑨|\n|단백질|18|19|"
+    line = body.count("\n")
+    first, missing = read(body, when="14일", line=line, foods=[["우유", "②"]])
+    assert first["status"] == "pending" and first["dishes"][0]["name"] == "우유"
+    assert missing["evidence"]["unused"][0]["token"] == "15일"
+    assert read(body, when="14일", line=line, foods=[["새우죽", "⑨"]])[0]["status"] == "unread"
+
+
+@pytest.mark.parametrize("cell,shown", [
+    ("2. 8.(월)", "2월 8일(월)"), ("2027. 2. 8.(월)", "2027년 2월 8일(월)"), ("2/8(월)", "2월 8일(월)"),
+    ("8월", "8월"), ("월", "월"), ("8", "8"), ("김치9(5.6)", "김치9(5.6)"), ("5.6.", "5.6."), ("우유②", "우유②"),
+])
+def test_only_cells_with_a_date_and_weekday_are_rewritten(cell, shown):
+    lines = lambda **kw: dict(source("[TEST]", MON, [(0, f"|구분|{cell}|\n|열량|18|")], **kw)[0]["lines"])
+    assert [c.strip() for c in lines(menu=True)[1].split("|")] == ["", "구분", shown, ""]
+    assert lines()[1] == f"|구분|{cell}|" and lines(menu=True)[2] == "|열량|18|"  # 식단표가 아니면 원문 그대로
+
+
+# 한 달 식단표. 주마다 날짜 줄이 다시 나오고, 마지막 주 칸에는 날짜 뒤에 말이 붙어 있다.
+MONTH = "|일자|" + "\n|열량|18|19|\n|일자|".join(
+    f"{day}(월)|{day + 1}(화){note}|\n|오전간식|죽{day}|떡{day + 1}|\n|점심|밥{day}|면{day + 1}|\n|오후간식|빵{day}|귤{day + 1}|"
+    for day, note in ((7, ""), (14, ""), (21, ""), (28, "_국없는날"))).replace("|\n|오전", "|\n|---|---|---|\n|오전", 1)
+
+
+def test_every_part_of_a_month_starts_with_its_own_week():
+    data = source("[TEST]", date(2026, 12, 1), [(0, MONTH)], menu=True)[0]
+    lines, parts = dict(data["lines"]), list(batches(data))
+    assert len(parts) > 1
+    for part in parts:
+        week = None
+        for n, line in part["lines"][1:]:
+            if "일자" in line:
+                week = line
+            elif "열량" not in line and "---" not in line:
+                day = int(line.split("|")[2].strip("죽밥빵"))
+                assert f"|{day}일(" in week.replace(" ", ""), (week, line)
+    assert "29일(화)_국없는날" in lines[max(n for n, line in lines.items() if "일자" in line)]
+
+
+@pytest.mark.parametrize("when,day,status", [("14일", "2026-12-14", "pending"), ("7일", "2026-12-07", "unread")])
+def test_a_day_borrowed_from_another_week_is_not_taken(when, day, status):
+    two = MONTH.split("\n")[:10]  # 두 주까지는 한 번에 읽는다
+    line = two.index("|점심|밥14|면15|") + 1
+    rows = read("\n".join(two), when=when, day=day, line=line, foods=[["밥14", ""]])
+    assert rows[0]["status"] == status and bool(rows[0]["dishes"]) == (status == "pending")
 
 
 def test_weekday_calendar_and_closed_day():

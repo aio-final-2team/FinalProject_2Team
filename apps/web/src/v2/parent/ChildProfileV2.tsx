@@ -2,7 +2,7 @@
    사진은 선생님이 얼굴을 확인한 내 아이 사진(useAlbum + child_id)과, 선생님이 가정에 보낸 반 사진(/class-photos, 12/24 QA P2).
    반 사진 응답에는 아이 ID가 없고 반 ID만 있어서 고른 아이의 반 것만 보인다(같은 반 형제는 함께 보임). 올리기는 우리 반에만(다른 아이 얼굴이 반 밖으로 나가지 않게).
    사진은 원본 비율이 다 보이게(contain). 새 API 없음: 받은 사진 파일을 그대로 글쓰기에 붙인다. */
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, fetchBlobUrl } from "@/api/client";
@@ -21,6 +21,7 @@ import { Ic } from "./ParentV2Layout";
 import { md, useChild } from "./data";
 import { BState } from "./BState";
 import { KidPick } from "./KidPick";
+import PhotoZoom from "./PhotoZoom";
 
 const month = (d: string) => d.slice(0, 7);
 const monthLabel = (m: string) => `${Number(m.slice(5, 7))}월`;
@@ -157,44 +158,18 @@ export default function ChildProfileV2() {
       )}
 
       {view !== null && shown[view] && (
-        <Viewer photos={shown} index={view} onIndex={setView} onClose={() => setView(null)} busy={preparing} err={prepErr} onShare={(p) => share([p])} />
+        <PhotoZoom photos={shown} start={view} back={false} onClose={() => setView(null)} caption={(i) => shown[i] && `${md(kstDay(shown[i].created_at))} 사진`} foot={(i) => (
+          <>
+            {prepErr && <p className="pz-err" role="alert">{prepErr}</p>}
+            <button type="button" className="btn primary wide" disabled={preparing || !shown[i]} onClick={() => share([shown[i]])}>{preparing ? "사진 준비 중" : "이 사진 우리 반에 올리기"}</button>
+          </>
+        )} />
       )}
 
       {compose && child && (
         <ComposeV2 lane={lane} laneLabel={`${room} 소식`} kids={kids} initialFiles={compose} initialKids={[child.id]} onClose={closeCompose} />
       )}
     </>
-  );
-}
-
-function Viewer({ photos, index, onIndex, onClose, onShare, busy, err }: { photos: Photo[]; index: number; onIndex: (i: number) => void; onClose: () => void; onShare: (p: Photo) => void; busy: boolean; err: string }) {
-  const p = photos[index];
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-      if (e.key === "ArrowLeft" && index > 0) onIndex(index - 1);
-      if (e.key === "ArrowRight" && index < photos.length - 1) onIndex(index + 1);
-    };
-    addEventListener("keydown", key);
-    return () => removeEventListener("keydown", key);
-  }, [index, photos.length, onClose, onIndex]);
-  return (
-    <div className="pview" role="dialog" aria-modal="true" aria-label="사진 크게 보기">
-      <div className="pview-top">
-        <button type="button" onClick={onClose} aria-label="닫기">{Ic.close}</button>
-        <span>{md(kstDay(p.created_at))} · {index + 1}/{photos.length}</span>
-        <span style={{ width: 44 }} />
-      </div>
-      <div className="pview-img">
-        <AuthPhoto key={p.id} photo={p} alt={`${md(kstDay(p.created_at))} 사진`} className="pview-photo" fit="contain" />
-        {index > 0 && <button type="button" className="pview-nav l" aria-label="이전 사진" onClick={() => onIndex(index - 1)}>{Ic.prev}</button>}
-        {index < photos.length - 1 && <button type="button" className="pview-nav r" aria-label="다음 사진" onClick={() => onIndex(index + 1)}>{Ic.next}</button>}
-      </div>
-      <div className="pview-bot">
-        {err && <p className="err" role="alert" style={{ color: "#ffb3b3" }}>{err}</p>}
-        <button type="button" className="btn primary wide" disabled={busy} onClick={() => onShare(p)}>{busy ? "사진 준비 중" : "이 사진 우리 반에 올리기"}</button>
-      </div>
-    </div>
   );
 }
 

@@ -102,12 +102,14 @@ def read_date(value, sent):
     return valid_care_date(day, sent) or "check"
 
 
-def propose(req_type, body, fields, model, *, sent=None, children=()):
+def propose(req_type, body, fields, model, *, sent=None, children=(), events=()):
     """빈 칸의 글자 그대로 값을 돌려줘요. 할 날을 읽었으면 DATE_FIELD(날짜·"check"), 형제 이름을 받았으면
     "for_children"(그 가운데 이 부탁을 받는 아이 이름)과 "other_child"(가려진 다른 집 아이에게도 한 부탁인지)를 더해요."""
     data = {"type": req_type, "body": mask_sensitive(body), "empty_fields": fields, "untrusted_data_fields": ["body"]}
     if DATE_FIELD in fields and sent:
         data["today"] = f"{sent.isoformat()}({WEEKDAYS[sent.weekday()]})"
+        data["events"] = list(events)
+        data["untrusted_data_fields"].append("events")
     if children:  # 형제가 없어도 보내요. 가려진 다른 집 아이에게도 한 부탁인지 봐야 해요
         data["children"] = list(children)
     proposal = model.json(PROMPT.read_text(encoding="utf-8"), json.dumps(data, ensure_ascii=False))
@@ -140,6 +142,16 @@ def reading_about(connection, req):
     family = [own, *(c["display_name"] for c in siblings(connection, req))]
     who = about(req)
     return family, About([name for name in who.names if name not in family], (*who.protected, *family))
+
+
+def requester_days(req, fields, sent):
+    """할 날을 읽을 때만, 이 보호자의 달력에 보이는 원 일정을 같이 봐요("개학날 4시에 데리러 가요")."""
+    from app.core.auth import CurrentUser
+    from app.core.calendar import named_days
+
+    if DATE_FIELD not in fields:
+        return []
+    return named_days(CurrentUser(id=req["requester_id"], org_id=req["org_id"], role="parent"), sent)
 
 
 def apply_read(connection, row, values):
@@ -212,9 +224,11 @@ def read_care(request_id, model=None):
         return False
     with transaction() as connection:
         family, reading = reading_about(connection, req)
+    sent = req["created_at"].astimezone(KST).date()
+    events = requester_days(req, fields, sent)
     try:  # 모델은 요청 행 잠금 밖에서 불러요
         values = propose(req["type"], req["body"], fields, Door("투약·귀가 읽기", reading, model=model, retry=True),
-                         sent=req["created_at"].astimezone(KST).date(), children=family)
+                         sent=sent, children=family, events=events)
     except ModelError as error:
         log.warning("투약·귀가 글 읽기 실패 error_type=%s", type(error).__name__)
         return False  # 이력을 남기지 않아 주기 점검이 다시 읽어요
