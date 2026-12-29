@@ -95,7 +95,7 @@ def assign_staff(user, classroom_id, user_id, is_homeroom):
         """), {"org": user.org_id, "class": classroom_id, "teacher": user_id, "homeroom": is_homeroom}).mappings().one()
         _event(connection, user, "classroom_staff_assigned", classroom_id=classroom_id, user_id=user_id,
                is_homeroom=is_homeroom)
-        hand_over_class(connection, user, classroom_id, None)
+        hand_over_class(connection, user, classroom_id, arrived=user_id)
         return dict(row)
 
 
@@ -107,7 +107,7 @@ def remove_staff(user, classroom_id, user_id):
             {"org": user.org_id, "class": classroom_id, "teacher": user_id}).rowcount
         _event(connection, user, "classroom_staff_assigned", classroom_id=classroom_id, user_id=user_id, removed=True)
         if removed:  # 반에 없던 선생님이면 원장이 일부러 맡긴 글이라 옮기지 않아요
-            hand_over_class(connection, user, classroom_id, user_id)
+            hand_over_class(connection, user, classroom_id, previous=user_id)
 
 
 def _roster_classroom(connection, user, classroom_id):

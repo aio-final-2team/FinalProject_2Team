@@ -68,7 +68,7 @@ def assign_staff(user, classroom_id, user_id, is_homeroom):
         rows.append(row)
         _event(user, "classroom_staff_assigned", classroom_id=str(classroom_id), user_id=str(user_id),
                is_homeroom=is_homeroom)
-        hand_over_class(user, classroom_id, None)
+        hand_over_class(user, classroom_id, arrived=user_id)
         return asdict(row)
 
 
@@ -80,7 +80,7 @@ def remove_staff(user, classroom_id, user_id):
         rows[:] = [r for r in rows if (r.classroom_id, r.user_id) != (classroom_id, user_id)]
         _event(user, "classroom_staff_assigned", classroom_id=str(classroom_id), user_id=str(user_id), removed=True)
         if len(rows) < before:
-            hand_over_class(user, classroom_id, user_id)
+            hand_over_class(user, classroom_id, previous=user_id)
 
 
 def _roster_classroom(user, classroom_id):

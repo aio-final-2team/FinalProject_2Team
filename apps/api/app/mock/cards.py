@@ -4,7 +4,7 @@ from uuid import uuid4
 
 from app.core import consultation_video as rules
 from app.core.errors import ApiError
-from app.core.constants import CLASS_HANDOVER_REASON, REASSIGN_AFTER_INSTRUCTION
+from app.core.constants import CARE_REQUEST_TYPES, CLASS_HANDOVER_REASON, REASSIGN_AFTER_INSTRUCTION
 from app.core.request_rules import RECLASSIFY_TYPES, my_turn, wrap_up_left
 from app.core.schedule import due_at
 from app.mock import consultation_video, store
@@ -344,12 +344,12 @@ def _hand_over_booking(req, target):
         booking.teacher_id = store.state().slots[booking.slot_id].teacher_id = target
 
 
-def hand_over_class(user, classroom_id, previous):
+def hand_over_class(user, classroom_id, *, previous=None, arrived=None):
     """DB판 cards.hand_over_class와 같은 뜻이에요."""
     target, state = store.homeroom_teacher(classroom_id), store.state()
     if not any(s.is_homeroom for s in state.classroom_staff if (s.classroom_id, s.user_id) == (classroom_id, target)):
         target = None
-    if target == previous:
+    if target == previous or arrived not in (None, target):
         return
     closed = ("completed", "rejected")
     mine = [c for c in state.cards.values() if c.kind not in ("director_report", "rule_proposal")
@@ -359,11 +359,14 @@ def hand_over_class(user, classroom_id, previous):
             _move(card, None, target)
     for req in [r for r in state.requests.values() if r.classroom_id == classroom_id and (previous or r.status not in closed)]:
         cards = [c for c in mine if c.request_id == req.id]
+        held = any(c.assignee_id for c in store.cards_of(req.id) if c.kind != "director_report")
+        if not cards and (req.assignee_id != previous or (previous is None and held)):
+            continue
+        owned = req.assignee_id in (previous, None)
         for row in state.agent_reviews.values():
             if (row["source_id"], row["assignee_id"]) == (str(req.id), previous) and row["kind"] != "director_report":
                 row.update(assignee_id=target, status={"pending": "unassigned", "unassigned": "pending"}.get(
                     row["status"], row["status"]) if None in (previous, target) else row["status"])
-        owned = req.assignee_id == previous
         if owned:
             req.assignee_id = target
         again = [c for c in cards if _move(c, req, target)]
@@ -371,8 +374,11 @@ def hand_over_class(user, classroom_id, previous):
             _hand_over_booking(req, target)
         if owned and req.status not in closed:
             card = next((c for c in cards if c.status not in ("done", "rejected")), cards[-1] if cards else None)
+            todo = req.type in CARE_REQUEST_TYPES or card and (
+                card.status not in ("done", "rejected") or req.type in ("complaint", "consultation"))
             store.add_event(req, "reassigned", card=card, actor_type="user", actor_id=user.id,
-                            **{"from": previous, "to": target, "reason": CLASS_HANDOVER_REASON})
+                            **{"from": previous, "to": target, "reason": CLASS_HANDOVER_REASON},
+                            **({} if todo else {"record_only": True}))
         for card in again:
             store.set_request_status(req, "needs_info", action="info_requested", card=card)
 

@@ -235,3 +235,16 @@ def test_medication_notice_moves(client, parent, teacher, director, aide):
     swap(client, director)
     assert notified(client, teacher, rid) == [] and notified(client, aide, rid) == ["reassigned"]
     err(client.post(f"{BASE}/notifications/{notice['id']}/read", headers=teacher), 404, "NOT_FOUND")
+
+
+def test_only_the_new_homeroom_hears_about_letters_left_to_do(client, parent, teacher, director, aide):
+    todo, _ = create(client, parent, teacher, type="inquiry")
+    answered, cid = create(client, parent, teacher, type="inquiry")
+    assert decision(client, teacher, cid).status_code == 200
+    put(client, director, seed.TEACHER_AIDE)
+    for who in (teacher, aide):  # 새 담임을 넣기만 해서는 아무에게도 알리지 않아요
+        notified(client, who, todo)
+        items = client.get(BASE + "/notifications?size=100", headers=who).json()["items"]
+        assert "reassigned" not in [row["kind"] for row in items]
+    remove(client, director, seed.TEACHER)
+    assert notified(client, aide, todo) == ["reassigned"] and notified(client, aide, answered) == []

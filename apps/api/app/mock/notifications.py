@@ -36,6 +36,8 @@ def create(ev, recipient_id, kind, body=None, subject_id=None, *, dedupe_key=Non
 
 
 def notify_event(ev, req, card):
+    if ev.detail.get("record_only"):
+        return
     if ev.action == "reassigned":
         create(ev, (card or req).assignee_id, "reassigned")
         return
