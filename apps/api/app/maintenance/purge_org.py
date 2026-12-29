@@ -9,6 +9,7 @@ from uuid import UUID
 from sqlalchemy import text
 
 from agents.photos.org_model import forget
+from app.core import page_images
 from app.core.db import transaction
 from app.maintenance.withdraw_child import remove_files
 from app.modules.photos.class_photos import lock_org
@@ -35,6 +36,7 @@ def purge(org_id, apply=False):
         if not connection.scalar(text("SELECT id FROM organizations WHERE id=:org" +
                                       (" FOR UPDATE" if apply else "")), key):
             return None
+        docs = list(connection.scalars(text("SELECT id FROM documents WHERE org_id=:org"), key))
         accounts = signup_accounts(connection, org_id)
         # 다른 원에서 쓰는 경로는 남겨요. 업로드한 문서는 원본 파일 없이 조각만 DB에 있어요.
         names = list(connection.scalars(text("""
@@ -72,6 +74,8 @@ def purge(org_id, apply=False):
     if apply:
         forget(org_id)
         remove_files(names)
+        for doc in docs:
+            page_images.remove(doc)
         result["at"] = datetime.now(timezone.utc).isoformat()
         log.info("원 삭제 %s", json.dumps(result))
     return result

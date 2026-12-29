@@ -619,6 +619,8 @@ class DocumentEventRow(BaseModel):
 
 
 class DocumentEventReview(BaseModel):
+    unread_pages: list[int] = Field(default_factory=list)
+    partial_pages: list[int] = Field(default_factory=list)
     state: Literal["reading", "failed", "empty", "ready"]
     rows: list[DocumentEventRow]
 
@@ -651,7 +653,24 @@ class CheckingLine(BaseModel):
     changed: bool = False  # 원에서 다른 자료가 맞다고 정해서 이 값은 이제 맞지 않아요
 
 
+class ReadingLine(BaseModel):
+    id: str
+    page: int
+    text: str
+    has_box: bool
+
+
+class ReadingReview(BaseModel):
+    lines: list[ReadingLine]
+    notes: list[str]
+
+
+class ReadingReviewResponse(BaseModel):
+    reading_review: ReadingReview | None
+
+
 class DocumentView(BaseModel):
+    reading_review: ReadingReview | None = None
     menu_review: MenuReview | None = None
     event_review: DocumentEventReview | None = None  # AI가 이 자료에서 옮긴 일정이에요. 학부모와 이 기능 전 자료는 null
     comparison: Literal["waiting", "failed", "done"] | None = None  # 다른 자료와 맞춰 보는 일. 이 기능 전 자료는 null

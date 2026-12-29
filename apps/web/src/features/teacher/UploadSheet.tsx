@@ -1,4 +1,5 @@
 import { DocConflicts } from "@/components/DocConflicts";
+import { ReadingReview } from "@/components/ReadingReview";
 import { EventReview } from "@/components/EventReview";
 import { MenuReview } from "@/components/MenuReview";
 import { useState } from "react";
@@ -50,7 +51,7 @@ export function UploadSheet({ open, onClose, classroomId }: { open: boolean; onC
 
   if (uploaded) return (
     <Sheet open={open} onClose={close} title="자료 올리기">
-      <DocConflicts id={uploaded} /><EventReview id={uploaded} /><MenuReview id={uploaded} /><button type="button" className="w-full p-3" onClick={close}>완료</button>
+      <DocConflicts id={uploaded} /><ReadingReview id={uploaded} /><EventReview id={uploaded} /><MenuReview id={uploaded} /><button type="button" className="w-full p-3" onClick={close}>완료</button>
     </Sheet>
   );
 

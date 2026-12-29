@@ -1,3 +1,4 @@
+import { ReadingReview } from "@/components/ReadingReview";
 import { useState } from "react";
 import { useLocation, useParams, useSearchParams } from "react-router";
 import { DOC_TYPE_LABEL, useDocument, type Chunk } from "@/api/documents";
@@ -21,6 +22,7 @@ export function DocumentPage() {
       <QueryState queries={[q]} skeleton={3} errorTitle="자료를 불러오지 못했어요">
         {d && (
           <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-3">
+            <ReadingReview id={d.id} />
             {d.chunks && d.chunks.length > 0 ? (
               d.chunks.map((c) => <ChunkCard key={c.index} c={c} />)
             ) : (

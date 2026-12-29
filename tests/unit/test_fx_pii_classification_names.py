@@ -2,12 +2,14 @@
 
 import json
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from types import SimpleNamespace
 
 import pytest
 
 from agents.ask import About, Door
 from agents.llm import ModelError
+from app.core import config
 from app.modules.documents import answer, reply_service
 from app.modules.requests import supervisor
 
@@ -53,6 +55,7 @@ def test_legacy_dependency_binding_is_isolated_and_unchanged_without_other_names
     from agents.graphs import answer as writing
 
     original_answer, original_draft = answer.answer_for_request, writing.draft_answer
+    monkeypatch.setattr(config, "settings", replace(config.settings, data_backend="mock"))
     calls = []
 
     class Model:

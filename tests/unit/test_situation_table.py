@@ -97,8 +97,8 @@ def test_card_table_and_every_model_file_have_a_declared_ai():
     model_files = {path.relative_to(root).as_posix() for base in (root / "agents", root / "apps/api/app")
                    for path in base.rglob("*.py") if "agents/compare/" not in path.relative_to(root).as_posix()
                    and "OpenAIModel(" in path.read_text(encoding="utf-8")}
-    # 글을 보내는 AI는 모두 agents/ask.py를 지나요. 바깥 모델도 거기서만 만들어요.
-    assert model_files == {"agents/ask.py"}
+    # 글을 보내는 AI는 ask.py를 지나요. 쪽 옮기기는 45초/생각 정도를 한 부름에만 주는 모델을 만들어요.
+    assert model_files == {"agents/ask.py", "agents/page_read.py"}
     assert all(site.card in CARDS or site.card in NO_CARD for site in SITES.values())
 
 

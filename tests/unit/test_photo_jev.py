@@ -13,6 +13,8 @@ from agents.photos import jev
 
 @pytest.fixture
 def photo(monkeypatch):
+    from app.core import ai_runs
+    monkeypatch.setattr(ai_runs, "record", lambda **k: None)
     monkeypatch.setenv("TYPESAFE_API_KEY", "[TEST]")
     output = BytesIO()
     exif = Image.Exif()
@@ -74,3 +76,30 @@ def test_no_consent_keeps_laplacian_without_jev(photo, post):
     assert jev.photo_status(photo, 129, allow_jev=False) == "blurry"
     assert jev.photo_status(photo, 150, allow_jev=False) == "ready"
     post.assert_not_called()
+
+@pytest.mark.parametrize("valid", [True, False])
+def test_document_box_and_three_second_timeout(photo, post, monkeypatch, valid):
+    client, timeouts = httpx.AsyncClient, []
+    monkeypatch.setattr(httpx, "AsyncClient", lambda **kw: (timeouts.append(kw["timeout"]), client(**kw))[1])
+    box = dict(top=.1, bottom=.2, left=.3, right=.4 if valid else .2)
+    post.return_value = httpx.Response(200, request=httpx.Request("POST", "https://test.invalid"), json={"answers": {"diff": {"type": "noul", "noul": .3}, "where": {"type": "box", "box": box}}})
+    result = jev.probabilities([photo], {"diff": "[TEST] differs?", "where": {"type": "box", "instructions": "[TEST] line"}})
+    assert timeouts == [3] and result == ({"diff": .3, "where": box} if valid else {"diff": .3})
+    assert json.loads(post.await_args.kwargs["files"]["request"][1])["questions"]["where"]["type"] == "box"
+    jev.blur_probability(photo)
+    assert timeouts == [3, 3]
+
+def test_document_resizes_every_big_page_before_sending(photo, post):
+    pages = []
+    for size in ((1654, 2340), (2340, 1654)):
+        output = BytesIO()
+        Image.new("RGB", size).save(output, "JPEG")
+        pages.append(output.getvalue())
+    post.return_value = httpx.Response(200, request=httpx.Request("POST", "https://test.invalid"), json={"answers": {"diff": {"type": "noul", "noul": .2}}})
+    assert jev.probabilities(pages, {"diff": "[TEST] different?"}) == {"diff": .2}
+    files = post.await_args.kwargs["files"]
+    refs = json.loads(files["request"][1])["assets"]
+    assert len(refs) == 2
+    for ref in refs:
+        with Image.open(BytesIO(files[ref][1])) as sent:
+            assert max(sent.size) <= 1568 and sent.mode == "RGB" and not sent.getexif()

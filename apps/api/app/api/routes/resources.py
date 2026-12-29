@@ -7,13 +7,13 @@ from uuid import UUID
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Path, Query, Response, UploadFile
 from pydantic import StringConstraints
 
-from app.api.schemas.actions import NoteDraftIn, NoteBatchIn, NotePatchIn, NoteCorrectIn, MemoryConfirmIn, SavedAnswerStatusIn, DocumentPatchIn, ConflictChoiceIn
+from app.api.schemas.actions import NoteDraftIn, NoteBatchIn, NotePatchIn, NoteCorrectIn, MemoryConfirmIn, SavedAnswerStatusIn, DocumentPatchIn, ConflictChoiceIn, ReadingLineIn
 from app.api.schemas.actions import NoteCloseIn, NoteRevisionIn, NoteRevisionResponse
 from app.api.schemas.auth import ChildList
 from app.api.schemas.views import (NotificationList, NotificationResponse, DraftResponse, NoteList, NoteResponse,
                                   SendResponse, DocumentResponse, DocumentDetailResponse, DocumentList,
                                   MemoryKind, MemoryList, RegenerateResponse, MemoryConfirmation, SavedAnswerResponse,
-                                  MealDays, MenuAnswers, MenuConfirmation, MenuReviewResponse)
+                                  MealDays, MenuAnswers, MenuConfirmation, MenuReviewResponse, ReadingReviewResponse)
 from app.api.schemas.base import NulFreeString
 from app.api.schemas.common import errors
 from app.core.auth import CurrentUser, current_user as note_user, require_roles as note_roles
@@ -168,6 +168,13 @@ def _document(user, row, **options):
     document = {**backend.documents.view(row, **options), "menu_review": backend.documents.menu_review(user, row),
                 "event_review": backend.documents.event_review(user, row),
                 **backend.documents.comparison(user, row)}
+    if user.role != "parent":
+        review = document.get("event_review") or {}
+        hidden = {*review.get("unread_pages", []), *review.get("partial_pages", [])}
+        document["reading_review"] = None
+        if config.settings.data_backend == "db":  # 가짜 저장소로 켤 때는 DB 모듈을 불러오지 않아요
+            from app.modules.documents import reading_review
+            document["reading_review"] = reading_review.view(user, row, hidden=hidden)
     return {**document, "open_conflicts": sum(c.get("choice", "old") is None for c in document["conflicts"])}
 
 
@@ -275,3 +282,26 @@ def confirm_menu(document_id: UUID, body: MenuConfirmation, background_tasks: Ba
 def answer_menu(document_id: UUID, body: MenuAnswers,
                 user: CurrentUser = Depends(require_roles("teacher", "director"))):
     return {"menu_review": backend.documents.answer_menu(user, document_id, body)}
+
+
+@router.get("/documents/{document_id}/reading/{line_id}/image", response_class=Response,
+            responses=errors(401, 403, 404, 409, 422), summary="옮긴 글의 가린 그림 조각")
+def reading_image(document_id: UUID, line_id: int = Path(ge=0), user: CurrentUser = Depends(require_roles("teacher", "director"))):
+    if config.settings.data_backend != "db":
+        raise ApiError(404, "NOT_FOUND")
+    from app.modules.documents import reading_review
+    return Response(reading_review.image(user, document_id, line_id), media_type="image/jpeg", headers={"Cache-Control": "private, no-store"})
+
+
+@router.post("/documents/{document_id}/reading/{line_id}", response_model=ReadingReviewResponse,
+             responses=errors(401, 403, 404, 409, 422), summary="옮긴 글 한 줄 확인·고치기")
+def reading_decide(document_id: UUID, body: ReadingLineIn, background_tasks: BackgroundTasks,
+                   line_id: int = Path(ge=0), user: CurrentUser = Depends(require_roles("teacher", "director"))):
+    from app.core.jobs import dispatch
+    if config.settings.data_backend != "db":
+        raise ApiError(404, "NOT_FOUND")
+    from app.modules.documents import reading_review
+    review, jobs = reading_review.decide(user, document_id, line_id, body.text)
+    for job in jobs:
+        dispatch("agent_dispatch", job, background_tasks)
+    return {"reading_review": review}

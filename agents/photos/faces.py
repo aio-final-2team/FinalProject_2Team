@@ -53,12 +53,20 @@ def fixture_faces(image_bytes):
             for row in rows if row["det"] >= DET_SCORE]
 
 
-@lru_cache(maxsize=1)
-def _load_model(model_dir):
+@lru_cache(maxsize=2)
+def _load_model(model_dir, detection_only=False):
     # 빠진 가중치를 실행 중에 내려받지 않아요. 빌드할 때 두 파일을 준비해요.
     folder = Path(model_dir).expanduser() / "models" / audit.MODEL
-    if not all((folder / name).is_file() for name in ("det_10g.onnx", "w600k_r50.onnx")):
+    if not all((folder / name).is_file() for name in (("det_10g.onnx",) if detection_only else ("det_10g.onnx", "w600k_r50.onnx"))):
         raise RuntimeError("얼굴 모델 두 파일을 PHOTO_MODEL_DIR/models/buffalo_l에 넣어 주세요.")
+    if detection_only:
+        from insightface.model_zoo import get_model
+        from onnxruntime import SessionOptions
+        options = SessionOptions()
+        options.intra_op_num_threads = _INFER_THREADS or 1
+        detector = get_model(str(folder / "det_10g.onnx"), providers=["CPUExecutionProvider"], sess_options=options)
+        detector.prepare(ctx_id=-1, input_size=audit.SIZE, det_thresh=0.5)
+        return detector
     from insightface.app import FaceAnalysis
 
     model = FaceAnalysis(name=audit.MODEL, root=model_dir, allowed_modules=["detection", "recognition"],
@@ -83,9 +91,9 @@ def _load_model(model_dir):
     return model
 
 
-def _model(model_dir):
+def _model(model_dir, detection_only=False):
     with _MODEL_LOCK:
-        return _load_model(model_dir)
+        return _load_model(model_dir, True) if detection_only else _load_model(model_dir)
 
 
 def real():
@@ -144,3 +152,11 @@ def detect(image_bytes):
         found = model.get(image)
     return [Face((face.bbox * photo.times).tolist(), float(face.det_score), face.normed_embedding.astype(float))
             for face in found if face.det_score >= DET_SCORE]
+
+
+def boxes(image):
+    """쪽 그림은 식별 특징 없이 검출 모델만 읽고, 0.5부터 얼굴 자리로 봐요."""
+    model = _model(os.getenv("PHOTO_MODEL_DIR", "/opt/insightface"), detection_only=True)
+    with _INFER_SLOTS:
+        found, _ = model.detect(np.asarray(image)[:, :, ::-1], max_num=0, metric="default")
+    return [box[:4] for box in found if box[4] >= 0.5]
