@@ -41,5 +41,5 @@ test('[TEST] 한 줄에 묶인 요청 모두의 현재 상태를 세고, 일부 
   assert.equal(careStatusText(grouped), '완료 전 2건 · 투약 완료 1건');
   assert.equal(careDone(grouped), false);
   assert.equal(careDone({ ...grouped, request_statuses: { a: 'completed', b: 'completed', c: 'completed' } }), true);
-  assert.equal(careStatusText({ ...grouped, request_statuses: { a: 'completed', b: 'completed', c: 'completed' } }), '투약 완료 3건');
+  assert.equal(careStatusText({ ...grouped, request_statuses: { a: 'completed', b: 'completed', c: 'completed' } }), '투약 완료');
 });

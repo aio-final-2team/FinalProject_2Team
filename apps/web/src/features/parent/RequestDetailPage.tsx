@@ -15,7 +15,7 @@ import { statusTone } from "./parts";
 import { ScreenTop } from "@/components/ScreenTop";
 import { QueryState } from "@/components/QueryState";
 import { MemoryCandidates } from "./MemoryCandidates";
-import { term } from "@/domain/wording";
+import { ro, term } from "@/domain/wording";
 
 const STEPS = ["접수", "선생님 확인", "답변", "완료"];
 /** 유형별 3번째 단계 이름: 상담은 예약, 투약·귀가는 처리, 문의·민원은 답변 */
@@ -26,8 +26,6 @@ const STEP_OF: Record<string, number> = { received: 0, classified: 0, needs_info
 /* 등록 보호자를 고르면 서버가 관계를 코드로 준다(mother·father·grandparent·other). 직접 적은 관계는 그대로 */
 const RELATION: Record<string, string> = RELATION_LABEL;
 const hm = (iso: string) => new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(iso));
-/** 받침이 있으면 '으로'(상담·민원·투약), 없으면 '로'(문의·귀가) */
-const ro = (word: string) => { const c = word.charCodeAt(word.length - 1) - 0xac00; return c >= 0 && c % 28 !== 0 && c % 28 !== 8 ? "으로" : "로"; };
 
 /** 투약·귀가에서 대화로 고칠 수 있는 칸과 버디가 묻는 말 */
 const CARE_FIELDS: Record<"medication" | "pickup", { key: CareKey; label: string; q: string; placeholder: string }[]> = {

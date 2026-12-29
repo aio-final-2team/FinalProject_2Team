@@ -37,7 +37,8 @@ export function careStatusText(it: { key: string } & CareState): string | null {
       const label = careStatusText({ key: it.key, request_status: status });
       if (label) counts.set(label, (counts.get(label) ?? 0) + 1);
     }
-    return [...counts].map(([label, count]) => `${label} ${count}건`).join(" · ") || null;
+    /* 상태가 모두 같으면 건수를 적지 않는다. 같은 부탁을 세 번 보낸 것이지 세 번 먹인 것이 아니다 */
+    return counts.size === 1 ? [...counts.keys()][0] : [...counts].map(([label, count]) => `${label} ${count}건`).join(" · ") || null;
   }
   const s = it.request_status;
   if (!s || (it.key !== "medication" && it.key !== "pickup")) return null;
