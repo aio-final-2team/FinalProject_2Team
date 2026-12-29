@@ -299,7 +299,7 @@ def photos_by_note(connection, org_id, notes):
                 if note.get("corrected_at"):
                     day_text = "\n".join(item.get("value", "") for item in note["content"]["items"]
                                           if item.get("key") == "day")
-                    activities = [item for item in activities if item["text"] in day_text]
+                    activities = [item for item in activities if note_activities.still_told(item["text"], day_text)]
                 result[note["id"]] = note_activities.note_photos(
                     activities, finished if active else photos, org_id,
                     entry["classroom_id"], entry["note_date"], note["child_id"])

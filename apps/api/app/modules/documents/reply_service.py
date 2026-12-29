@@ -351,7 +351,9 @@ def correction_text(name, before, after, *, names=(), writer=None, checker=None,
         return fallback
     # 숫자 대조는 뜻 판정이 아니다. 이름 속 호차·층수는 입력 이름 그대로인 경우만 허용한다.
     numbers = lambda value: set(re.findall(r"\d+(?:[.,]\d+)*", value))
-    if name not in message or after not in message or numbers(message.replace(name, "")) - numbers(before + " " + after):
+    # 앞서 안내한 날짜가 빠지면 보호자는 무엇이 바뀌었는지 모른다. 연도는 빼고 적어도 된다.
+    dropped = {n for n in numbers(before) if len(n) < 4} - numbers(message)
+    if name not in message or after not in message or dropped or numbers(message.replace(name, "")) - numbers(before + " " + after):
         stats["fallback"] = "source"
         return fallback
     checker = observed_model(Door("답 검사", about, model=checker) if checker else answer_model("답 검사", about), role="checker")
