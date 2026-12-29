@@ -284,8 +284,8 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
 
       {!director && c.type === "consult" && c.status === "sent_or_booked" && c.requestId !== "-" && <ConsultDelay requestId={c.requestId} />}
 
-      {c.escalationNote && <section aria-label="원장님께 물을 말" className="grid gap-2 rounded-2xl bg-g px-4 py-3">
-        <h3 className="text-sub font-medium text-ink2">원장님께 물을 말</h3>
+      {c.escalationNote && <section aria-label="원장님께 물은 말" className="grid gap-2 rounded-2xl bg-g px-4 py-3">
+        <h3 className="text-sub font-medium text-ink2">원장님께 물은 말</h3>
         <p className="whitespace-pre-wrap text-callout text-ink">{c.escalationNote.text}</p>
         <p className="text-caption text-ink2">{c.escalationNote.by.display_name} · {fmtDateTime(c.escalationNote.at)}</p>
       </section>}

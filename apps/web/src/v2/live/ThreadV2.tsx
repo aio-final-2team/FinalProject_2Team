@@ -468,8 +468,8 @@ export default function ThreadV2() {
       </header>
       {sheet && <ReasonSheet kind={sheet} onClose={() => setSheet(null)} onSubmit={submit} />}
       <main ref={mainRef} className="main bb" style={{ gap: 10, paddingBottom: barH + 16 }}>
-        {d.escalation_note && <section aria-label="원장님께 물을 말" className="card tight">
-          <p className="cap">원장님께 물을 말</p><p style={{ whiteSpace: "pre-wrap" }}>{d.escalation_note.text}</p>
+        {d.escalation_note && <section aria-label="원장님께 물은 말" className="card tight">
+          <p className="cap">원장님께 물은 말</p><p style={{ whiteSpace: "pre-wrap" }}>{d.escalation_note.text}</p>
           <p className="fn num">{d.escalation_note.by.display_name} · {when(d.escalation_note.at)}</p>
         </section>}
         {urgent && <p className="uband">긴급{escalated ? " · 원장님께 보고됨" : ""}</p>}

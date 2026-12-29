@@ -91,7 +91,7 @@ def test_write_save_then_read_as_director_on_both_screens(day, client, parent, t
     open_page('director', f'/director/inbox/{report}')
     page.get_by_text(NOTE, exact=True).wait_for() if phase != 'before' else page.get_by_role('article').get_by_role('heading', name='[TEST] 버스가 늦었어요', exact=True).wait_for()
     page.screenshot(path=str(ASSETS / f'{phase}_{surface}_{width}_director.png'), full_page=True)
-    shown = page.get_by_role('region', name='원장님께 물을 말', exact=True)
+    shown = page.get_by_role('region', name='원장님께 물은 말', exact=True)
     expect(shown.get_by_text(NOTE, exact=True)).to_be_visible()
     expect(shown.get_by_text(store.state().users[seed.TEACHER].display_name, exact=False)).to_be_visible()
     expect(shown).to_contain_text(re.compile(r"\d{1,2}:\d{2}"))
