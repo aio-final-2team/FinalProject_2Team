@@ -315,6 +315,12 @@ def teachers_of(org_id: UUID, on: date | None = None, connection=None) -> list[d
             for u in teachers]
 
 
+def classrooms_of(org_id: UUID, connection=None) -> list[dict]:
+    """같은 기관의 모든 반. 맡은 선생님이 아직 없는 반도 들어 있어요."""
+    return sorted(({"id": c.id, "name": c.name} for c in _state.classrooms.values() if c.org_id == org_id),
+                  key=lambda c: (c["name"], c["id"]))
+
+
 def homeroom_teacher(classroom_id: UUID) -> UUID | None:
     rows = sorted(_state.classroom_staff, key=lambda s: not s.is_homeroom)
     return next((s.user_id for s in rows if s.classroom_id == classroom_id

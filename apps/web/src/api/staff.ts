@@ -138,4 +138,8 @@ export const useStaffAsk = () => useMutation({ mutationFn: (question: string) =>
 
 /** 재배정할 선생님 목록(원장 전용). 아직 맡은 카드가 없는 선생님과 반이 없는 보조 교사도 나온다 */
 export type TeacherItem = { id: string; display_name: string; classrooms: { id: string; name: string }[] };
-export const useTeachers = (enabled = true) => useQuery({ queryKey: ["staff", "teachers"], enabled, queryFn: () => api<{ items: TeacherItem[] }>("/api/v1/staff/teachers").then((r) => r.items), staleTime: 60_000 });
+/** 선생님 목록과 원의 모든 반. 두 훅이 한 번 받은 답을 나눠 쓴다 */
+type TeachersOut = { items: TeacherItem[]; classrooms?: TeacherItem["classrooms"] };
+const teachersQuery = (enabled: boolean) => ({ queryKey: ["staff", "teachers"], enabled, queryFn: () => api<TeachersOut>("/api/v1/staff/teachers"), staleTime: 60_000 });
+export const useTeachers = (enabled = true) => useQuery({ ...teachersQuery(enabled), select: (r: TeachersOut) => r.items });
+export const useOrgClassrooms = (enabled = true) => useQuery({ ...teachersQuery(enabled), select: (r: TeachersOut) => r.classrooms ?? [] });

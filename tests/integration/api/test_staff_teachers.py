@@ -96,3 +96,13 @@ def test_teacher_from_list_without_classroom_can_take_reassigned_card(client, pa
     assert res.status_code == 200, res.text
     teacher03 = {"Authorization": f"Bearer {res.json()['access_token']}"}
     assert detail(client, teacher03, cid)["request"]["id"] == rid
+
+
+def test_new_classroom_without_a_teacher_is_listed(client, director):
+    """[TEST] 원장이 방금 만든, 맡은 선생님이 없는 반도 다른 기기에서 보여요."""
+    made = client.post(BASE + "/classrooms", headers=director,
+                       json=dict(name="[TEST] 새 반", age_group=4, school_year=2027)).json()["classroom"]
+    out = client.get(BASE + "/staff/teachers", headers=director).json()
+    assert {"id": made["id"], "name": "[TEST] 새 반"} in out["classrooms"]
+    assert {STAR["id"], SUN["id"]} <= {c["id"] for c in out["classrooms"]}
+    assert all(made["id"] not in [c["id"] for c in t["classrooms"]] for t in out["items"])

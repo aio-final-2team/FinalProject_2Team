@@ -18956,6 +18956,12 @@ components:
             $ref: '#/components/schemas/TeacherItem'
           type: array
           title: Items
+        classrooms:
+          items:
+            $ref: '#/components/schemas/TeacherClassroom'
+          type: array
+          title: Classrooms
+          description: 같은 기관의 모든 반(이름순). 맡은 선생님이 아직 없는 반도 들어 있어요
       type: object
       required:
       - items
