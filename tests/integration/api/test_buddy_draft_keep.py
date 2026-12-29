@@ -1,0 +1,160 @@
+"""[TEST] 가상 응답만 써서 미전송 돌봄 칸을 390·1280에서 직접 눌러 확인해요."""
+
+import json
+import os
+from pathlib import Path
+from urllib.parse import urlsplit
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[3]
+DIST = ROOT / "apps/web/dist"
+
+
+@pytest.fixture(params=[390, 1280])
+def scene(request):
+    pw = pytest.importorskip("playwright.sync_api")
+    if not (DIST / "index.html").exists():
+        pytest.skip("apps/web 빌드 필요")
+    with pw.sync_playwright() as runner:
+        browser = runner.chromium.launch(headless=True)
+        page = browser.new_page(viewport={"width": request.param, "height": 1000}, reduced_motion="reduce")
+        page.set_default_timeout(5000)
+        user = dict(id="parent-test", org_id="org-test", role="parent", display_name="[TEST] 보호자",
+                    classroom_ids=[], consents_complete=True)
+        kids = [dict(id=f"child-{n}", display_name=f"[TEST] 아이{n}") for n in (1, 2)]
+        state = dict(kind="pickup", care={}, writes=[], errors=[])
+        page.on("pageerror", lambda error: state["errors"].append(str(error)))
+
+        def route(r):
+            url = urlsplit(r.request.url)
+            if url.netloc != "localhost":
+                return r.abort()
+            if r.request.resource_type == "document":
+                return r.fulfill(path=DIST / "index.html")
+            if not url.path.startswith("/api/"):
+                asset = (DIST / url.path.lstrip("/")).resolve()
+                return r.fulfill(path=asset) if asset.is_relative_to(DIST) and asset.is_file() else r.abort()
+            if url.path.endswith("/stream") or url.path.endswith("/telemetry/screens"):
+                return r.fulfill(status=204)
+            if url.path.endswith("/me"):
+                return r.fulfill(json=dict(user=user, children=kids))
+            if url.path.endswith("/pickup-guardians"):
+                return r.fulfill(json={"items": [dict(id="guardian-test", display_name="[TEST] 김봄", relation="엄마")]})
+            if url.path.endswith("/parent/ask"):
+                return r.fulfill(json={"source": "ai", "look": [], "risk_level": "normal", "send": {
+                    "type": state["kind"], "date": None, "care": state["care"]}})
+            if url.path == "/api/v1/requests" and r.request.method == "POST":
+                state["writes"].append(r.request.post_data_json)
+                return r.fulfill(status=202, json={"request": {"id": "sent-test", "status": "received"}})
+            if url.path == "/api/v1/requests/sent-test":
+                return r.fulfill(json={"request": dict(id="sent-test", type="pickup", status="received", title="[TEST] 하원",
+                    status_label="접수됨", created_at="2026-12-29T00:00:00Z", next_action=None, missing_fields=[]),
+                    "messages": [], "timeline": [], "care": None})
+            return r.fulfill(json={"items": [], "total": 0, "counts": {}})
+
+        page.route("**/*", route)
+        page.add_init_script(f"sessionStorage.setItem('yuchion.user', JSON.stringify({json.dumps(user)}));"
+                             "sessionStorage.setItem('yuchion.token', '[TEST] token');")
+        yield page, state
+        assert not state["errors"], state["errors"]
+        browser.close()
+
+
+def open_card(page, kind="pickup"):
+    page.goto(f"http://localhost/parent/buddy?type={kind}&form=1")
+    card = page.get_by_role("region", name="보내기 전에 확인")
+    card.wait_for()
+    page.get_by_text("[TEST] 아이1 보호자님", exact=False).first.wait_for()
+    return card
+
+
+def say(page, text):
+    page.get_by_label("유치온 친구에게 말하기").fill(text)
+    page.get_by_role("button", name="보내기", exact=True).click()
+    page.wait_for_function("text => document.querySelector('textarea')?.value === text", arg=text)
+    return page.get_by_role("region", name="보내기 전에 확인")
+
+
+def photo(page):
+    if folder := os.getenv("SMALL_CAPTURE"):
+        path = Path(folder)
+        path.mkdir(parents=True, exist_ok=True)
+        page.get_by_label("유치온 친구에게 말하기").blur()
+        page.screenshot(path=str(path / f"pickup-{page.viewport_size['width']}-{os.getenv('SMALL_PHASE', 'after')}.png"),
+                        full_page=True)
+
+
+def test_pickup_keeps_unsent_fields_and_prefers_new_server_values(scene):
+    page, state = scene
+    card = open_card(page)
+    card.get_by_role("button", name="[TEST] 김봄", exact=True).click()
+    card.get_by_label("관계", exact=True).fill("엄마")
+    card.get_by_label("시간", exact=True).fill("23:50")
+    card = say(page, "[TEST] 하원 부탁을 덧붙여요")
+    photo(page)
+    assert card.get_by_label("오는 분", exact=True).input_value() == "[TEST] 김봄"
+    assert card.get_by_label("시간", exact=True).input_value() == "23:50"
+    assert card.get_by_role("button", name="[TEST] 김봄", exact=True).get_attribute("aria-pressed") == "true"
+    state["care"] = dict(pickup_time="23:55", pickup_relation="")
+    card = say(page, "[TEST] 23:55로 부탁해요")
+    assert card.get_by_label("시간", exact=True).input_value() == "23:55"
+    assert card.get_by_label("관계", exact=True).input_value() == "엄마"
+    state["care"] = dict(pickup_name="[TEST] 이가을")
+    card = say(page, "[TEST] 이가을이 가요")
+    assert card.get_by_label("오는 분", exact=True).input_value() == "[TEST] 이가을"
+    assert card.get_by_role("button", name="[TEST] 김봄", exact=True).get_attribute("aria-pressed") == "false"
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    card.get_by_role("button", name="선생님께 보내기", exact=True).click()
+    card.wait_for(state="detached")
+    assert state["writes"][0]["pickup_name"] == "[TEST] 이가을"
+    assert state["writes"][0]["pickup_time"] == "23:55"
+    assert "pickup_guardian_id" not in state["writes"][0]
+
+
+def test_kind_and_child_changes_never_inherit(scene):
+    page, state = scene
+    card = open_card(page)
+    card.get_by_label("시간", exact=True).fill("23:50")
+    state["kind"] = "medication"
+    card = say(page, "[TEST] 약도 부탁해요")
+    assert card.get_by_label("시간", exact=True).input_value() == ""
+    card = open_card(page)
+    card.get_by_label("오는 분", exact=True).fill("[TEST] 김봄")
+    card.get_by_label("시간", exact=True).fill("23:50")
+    page.get_by_role("button", name="[TEST] 아이2", exact=True).click()
+    state["kind"] = "pickup"
+    card = say(page, "[TEST] 둘째 하원 부탁해요")
+    assert "[TEST] 아이2" in card.inner_text()
+    assert card.get_by_label("오는 분", exact=True).input_value() == ""
+    assert card.get_by_label("시간", exact=True).input_value() == ""
+
+
+def test_sent_card_never_inherits(scene):
+    page, state = scene
+    card = open_card(page)
+    card.get_by_label("오는 분", exact=True).fill("[TEST] 김봄")
+    card.get_by_label("시간", exact=True).fill("23:50")
+    card.get_by_role("button", name="선생님께 보내기", exact=True).click()
+    card.wait_for(state="detached")
+    assert len(state["writes"]) == 1
+    page.get_by_role("button", name="다른 내용 새로 말하기", exact=True).click()
+    card = say(page, "[TEST] 새 하원 부탁이에요")
+    assert card.get_by_label("오는 분", exact=True).input_value() == ""
+    assert card.get_by_label("시간", exact=True).input_value() == ""
+
+
+def test_medication_keeps_only_when_no_new_medication_field_exists(scene):
+    page, state = scene
+    for care, body, expected in [
+        ({}, "[TEST] 부탁을 덧붙여요", ("[TEST] 시럽", "5ml", "점심 먹은 뒤")),
+        ({"medication_name": "새약"}, "[TEST] 새약 부탁해요", ("새약", "", "")),
+        ({"medication_dose": "2ml"}, "[TEST] 2ml 부탁해요", ("", "2ml", "")),
+        ({"medication_time": "간식 먹은 뒤"}, "[TEST] 간식 먹은 뒤 부탁해요", ("", "", "간식 먹은 뒤")),
+    ]:
+        card = open_card(page, "medication")
+        for label, value in zip(("약", "양", "시간"), ("[TEST] 시럽", "5ml", "점심 먹은 뒤")):
+            card.get_by_label(label, exact=True).fill(value)
+        state.update(kind="medication", care=care)
+        card = say(page, body)
+        assert tuple(card.get_by_label(label, exact=True).input_value() for label in ("약", "양", "시간")) == expected

@@ -82,7 +82,8 @@ const OFFER: Record<Kind, string> = {
   reply: "선생님께 이렇게 답장할까요?",
 };
 
-type Turn = { id: number; me?: string; them?: ReactNode; draft?: { kind: Kind; body: string; date?: string | null; fill?: CareInput; pick?: boolean } };
+type Turn = { id: number; me?: string; them?: ReactNode; draft?: { kind: Kind; body: string; date?: string | null; fill?: CareInput; keep?: CareInput; pick?: boolean } };
+type PendingCare = { childId?: string; kind: Kind; care: CareInput };
 
 export default function BuddyV2() {
   const [params] = useSearchParams();
@@ -105,6 +106,7 @@ export default function BuddyV2() {
   const [typing, setTyping] = useState(false);
   const [text, setText] = useState("");
   const [thread, setThread] = useState<string | null>(null);
+  const pending = useRef<PendingCare | null>(null);
   const id = useRef(2);
   const end = useRef<HTMLDivElement>(null);
   const said = useRef<string[]>([]); /* 이 대화에서 앞서 쓴 글(최대 3개). '그날' 같은 말을 AI가 풀 때만 쓴다 */
@@ -116,11 +118,22 @@ export default function BuddyV2() {
 
   useEffect(() => { end.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [turns.length, typing]);
   /* 아이를 바꾸면 쓰던 대화를 새 아이 대화에 섞지 않는다 */
-  const switchKid = (k: string) => { if (k === child?.id) return; talk.current++; setTyping(false); pick(k); setTurns([]); setUsed([]); setKind(null); setText(""); setThread(null); said.current = []; shown.current = []; };
+  const switchKid = (k: string) => { if (k === child?.id) return; talk.current++; pending.current = null; setTyping(false); pick(k); setTurns([]); setUsed([]); setKind(null); setText(""); setThread(null); said.current = []; shown.current = []; };
   /* '다른 내용 새로 말하기': 보낸 요청은 요청 탭에 남기고 대화를 새로 시작한다 */
-  const restart = () => { talk.current++; setTyping(false); setThread(null); setTurns([]); setUsed([]); setKind(null); setText(""); said.current = []; shown.current = []; };
+  const restart = () => { talk.current++; pending.current = null; setTyping(false); setThread(null); setTurns([]); setUsed([]); setKind(null); setText(""); said.current = []; shown.current = []; };
 
-  const add = (ts: Omit<Turn, "id">[]) => setTurns((x) => [...x.filter((t) => !t.draft), ...ts.map((t) => ({ ...t, id: id.current++ }))]);
+  const add = (ts: Omit<Turn, "id">[]) => {
+    const old = pending.current;
+    pending.current = null;
+    const next = ts.map((t) => {
+      const d = t.draft;
+      const same = child?.id && old?.childId === child.id && old.kind === d?.kind;
+      // 새 투약 값이 하나라도 있으면 앞 약·양·시간 전체를 이어받지 않는다.
+      const keep = same && !(d?.kind === "medication" && Object.values(d.fill ?? {}).some(Boolean)) ? old.care : undefined;
+      return { ...t, id: id.current++, ...(d ? { draft: { ...d, keep } } : {}) };
+    });
+    setTurns((x) => [...x.filter((t) => !t.draft), ...next]);
+  };
   const later = (ts: Omit<Turn, "id">[]) => { const now = talk.current; setTyping(true); window.setTimeout(() => { if (talk.current !== now) return; setTyping(false); add(ts); }, 480); };
   const offer = (k: Kind, body: string) => later([{ them: OFFER[k] }, { draft: { kind: k, body } }]);
   /* 찾아봤는데 하나도 없을 때만 확인 카드를 띄운다(찾은 답 아래에는 늘 작은 '선생님께 묻기'가 있다) */
@@ -205,9 +218,9 @@ export default function BuddyV2() {
         </Them>
 
         {turns.map((t) => t.me ? <p key={t.id} className="bubble me appear">{t.me}</p> : t.draft ? (
-          <Draft key={t.id} kind={t.draft.kind} body={t.draft.body} date={t.draft.date} fill={t.draft.fill} pick={t.draft.pick} prev={prev} note={note} childId={child?.id} childName={child?.display_name}
-            onFix={(b) => { setTurns((x) => x.filter((v) => v.id !== t.id)); setText(b); input.current?.focus(); }}
-            onSent={(rid, said) => { setTurns((x) => [...x.filter((v) => v.id !== t.id), ...(said ? [{ id: id.current++, me: said }] : [])]); setThread(rid); }} />
+          <Draft key={t.id} kind={t.draft.kind} body={t.draft.body} date={t.draft.date} fill={t.draft.fill} keep={t.draft.keep} onCare={(v) => { pending.current = v; }} pick={t.draft.pick} prev={prev} note={note} childId={child?.id} childName={child?.display_name}
+            onFix={(b) => { pending.current = null; setTurns((x) => x.filter((v) => v.id !== t.id)); setText(b); input.current?.focus(); }}
+            onSent={(rid, said) => { pending.current = null; setTurns((x) => [...x.filter((v) => v.id !== t.id), ...(said ? [{ id: id.current++, me: said }] : [])]); setThread(rid); }} />
         ) : (
           <Them key={t.id} appear><div className="bubble them" style={{ display: "flex", flexDirection: "column", gap: 8 }}>{t.them}</div></Them>
         ))}
@@ -259,7 +272,7 @@ function TimeRead({ raw }: { raw: string }) {
   return <p className="small" style={{ margin: "4px 0 0" }}>{h < 12 ? "오전" : "오후"} {h % 12 || 12}시{mi ? ` ${mi}분으로` : "로"} 보내요</p>;
 }
 /** P12 '보내기 전에 확인해 주세요' */
-function Draft({ kind: first, body: firstBody, date, fill, pick, prev, note, childId, childName, onFix, onSent }: { kind: Kind; body: string; date?: string | null; fill?: CareInput; pick?: boolean; prev?: string | null; note?: DailyNote; childId?: string; childName?: string; onFix: (body: string) => void; onSent: (requestId: string, said?: string) => void }) {
+function Draft({ kind: first, body: firstBody, date, fill, keep, onCare, pick, prev, note, childId, childName, onFix, onSent }: { kind: Kind; body: string; date?: string | null; fill?: CareInput; keep?: CareInput; onCare: (v: PendingCare) => void; pick?: boolean; prev?: string | null; note?: DailyNote; childId?: string; childName?: string; onFix: (body: string) => void; onSent: (requestId: string, said?: string) => void }) {
   const create = useCreateRequest();
   const reply = useNoteReply(note?.id);
   const [kind, setKind] = useState<Kind>(first);
@@ -291,8 +304,9 @@ function Draft({ kind: first, body: firstBody, date, fill, pick, prev, note, chi
       if (t) c.pickup_time = t;
     }
     if (first === "medication" && said && !c.medication_time) c.medication_time = said;
-    return { ...c, ...typed };
-  }, [body, fill, first, said, typed]);
+    return { ...(kind === first ? keep : {}), ...c, ...(c.pickup_name ? { pickup_guardian_id: undefined } : {}), ...typed };
+  }, [body, fill, first, kind, keep, said, typed]);
+  useEffect(() => { onCare({ childId, kind, care }); }, [childId, kind, care, onCare]);
   /* 누르거나 쓴 칸은 미리 채운 값과 같아도 보호자가 정한 값으로 남긴다. 오는 분의 이름과 등록 번호는 늘 같이 바뀐다(이름은 비고 번호만 숨어서 가지 않게) */
   const setCare = (v: CareInput) => setTyped((t) => ({ ...t, ...v }));
   /* 상담 방식: 선택 기능(화상)이 켜져 있을 때만 고르고, 보호자가 누른 방식만 보낸다. 글에서 짐작해 미리 고르지 않는다 */
