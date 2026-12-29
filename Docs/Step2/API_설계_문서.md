@@ -2942,7 +2942,7 @@ Content-Type: application/json
 | ④ 요청 본문 | `{note_date,photo_ids,teacher_text?}`. 사진은 중복 없는 1~10개 UUID, 날짜는 한국 날짜 오늘 또는 지난날, 선생님 메모는 최대 1,000자예요. 정의하지 않은 칸은 거절해요. |
 | ⑤ 검증·권한 | 오늘 유효한 classroom_staff의 is_homeroom 담임 또는 같은 원 원장만 가능해요. 다른 반 교사·학부모는 403, 다른 원/없는 반은 404예요. 역할·기관·반 검사 뒤 사진 조회·파일 읽기·모델 호출 전에 현재 판의 필수 동의를 확인하며, 미완료면 403 CONSENT_REQUIRED예요(mock·DB 공통). 사진은 그 원·반·note_date(taken_on)의 ready·published만 허용해요. |
 | 사진 속 아이 확인 | 얼굴마다 아이가 정해져 있어야 하고, 아이마다 보호자 한 명 이상이 현재 판의 AI 처리와 자녀 개인정보 처리에 모두 동의해야 해요. 하루 마감과 같은 `photo_send_check`로 현재 반 명부·얼굴 기준·동의·교사 확인을 대조해요. 조건에 맞지 않는 사진만 빼고 나머지로 찾아요. 얼굴이 하나도 없으면 담당 교사가 ‘아이 없음’을 확인해야 보낼 수 있어요. |
-| ⑥ 정상 응답 | 200 `{activities:[{title,text,photo_ids,cover_photo_id,sources,confirmed,check_note}],unused_photo_ids,skipped_photos:[{photo_id,reason}],skipped_photo_count}`예요. 보낼 사진이 있으면 후보는 1~6개예요. 전부 제외되면 AI를 부르지 않고 200과 빈 activities와 요청 사진 전체의 unused_photo_ids, 제외 수·사유를 돌려줘요. 후보 수는 그날 한 활동 수와 같아요. 한 가지만 했으면 하나예요. 같은 활동의 다른 장면은 한 후보로 묶고, 7개 이상이면 앞 6개만 써요. mock은 적은 글로 하나, 글이 없으면 고른 사진 전체로 하나를 만들어요. |
+| ⑥ 정상 응답 | 200 `{activities:[{candidate_id,title,text,photo_ids,cover_photo_id,sources,confirmed,check_note}],unused_photo_ids,skipped_photos:[{photo_id,reason}],skipped_photo_count}`예요. 보낼 사진이 있으면 후보는 1~6개예요. 전부 제외되면 AI를 부르지 않고 200과 빈 activities와 요청 사진 전체의 unused_photo_ids, 제외 수·사유를 돌려줘요. 후보 수는 그날 한 활동 수와 같아요. 한 가지만 했으면 하나예요. 같은 활동의 다른 장면은 한 후보로 묶고, 7개 이상이면 앞 6개만 써요. mock은 적은 글로 하나, 글이 없으면 고른 사진 전체로 하나를 만들어요. |
 | ⑦ 오류 응답 | 토큰 오류 401 UNAUTHENTICATED, 역할 밖 403 FORBIDDEN_ROLE, 필수 동의 미완료 403 CONSENT_REQUIRED, 다른 원/없는 반 404 NOT_FOUND, 선택 기능 스위치(`OPTIONAL_FEATURES=false`)가 꺼져 있어도 404 NOT_FOUND, 날짜·중복·장수·사진 범위/상태 오류 422 VALIDATION_FAILED, 제공자 실패 503 AI_UNAVAILABLE("지금은 활동 글을 제안하지 못해요. 직접 적어 주세요.")예요. 사진 조건 실패는 details.photo_id로 어떤 사진인지 알려요. |
 | ⑧ 실행 규칙 | 동기 호출이에요. 기본 mock은 메모로 결정적인 후보를 만들며 외부 호출이 없어요. openai는 메모리에서 긴 변 1024px 이하로 줄이고 EXIF·위치 등 메타데이터를 뺀 JPEG 사본과 가린 메모·관찰 본문을 보내요. 원본은 읽기만 하고 사본은 저장하지 않아요. 보낼 사진이 있을 때 모델 키 없음·30초 초과·깨진 JSON/응답·모델 후보 0개는 503이며 자동 재시도하지 않아요. 성공 때 note_activities_suggested 이력에 전송 가능한 photo_count·activity_count·provider만 남겨요. 전부 제외되면 수는 0·0, provider는 none이에요. |
 
@@ -2952,6 +2952,7 @@ Content-Type: application/json
 | `note_date` | 본문 | date | 필수 | 불가 | YYYY-MM-DD, KST 오늘 또는 지난날 | 사진 taken_on·관찰 기록 note_date와 일치 |
 | `photo_ids` | 본문 | UUID[] | 필수 | 불가 | 1~10개·중복 없음 | ready 또는 published, blurry·processing·removed 불가 |
 | `teacher_text` | 본문 | string 또는 null | 선택 | 생략·null·빈 문자열 가능 | 최대 1,000자 | 관찰 기록과 함께 아이 이름·민감정보를 가려 보냄 |
+| `activities[].candidate_id` | 응답 | UUID | 항상 | 불가 | 서버가 응답마다 새로 부여 | 같은 목록의 선택·수정·기기 임시 저장은 이 번호로만 이어요. 제목은 식별에 쓰지 않아요. 새로 찾은 후보에는 옛 수정을 덮지 않고 다시 골라요. 초안 요청·저장 본문·학부모 글에는 넣지 않아요. |
 | `activities[].title`·`text` | 응답 | string | 항상 | 공백뿐인 글 불가 | 제목 1~50자·글 1~500자 | 활동 단위의 후보 |
 | `activities[].photo_ids` | 응답 | UUID[] | 항상 | 빈 목록 가능 | 요청 사진에 포함된 ID만, 중복 제거 | 요청 밖 ID는 버림 |
 | `activities[].cover_photo_id` | 응답 | UUID 또는 null | 항상 | null 가능 | 해당 후보 photo_ids 안의 ID만 | 범위 밖이면 null |
@@ -3922,4 +3923,4 @@ MVP 설정값은 서버 설정(`.env`)으로 관리한다. `.env.example`에는 
 | v0.22.52 | 2026-12-29 | [제안] 3.18·3.22·3.23에 식단 확인 상태와 할 일을 더하고 원문 확인·날짜별 식단 조회를 연결해요(156~158, 3.23.1). 번호로 알 수 없는 알레르기 음식은 올린 사람에게 물어요. DB 0074. | 태웅 |
 | v0.22.53 | 2026-12-29 | [제안] 다른 자료와 다르게 적힌 곳(3.23.2): 자료를 세우지 않고 그 줄만 물어요. 3.22·3.23의 `conflicts[]`에 칸을 더하고 `comparison`·`open_conflicts`·`checking`, 3.18의 `document_tasks`, API 159·160를 더해요. 새로 올린 자료는 `conflict_pending`이 되지 않아요. DB 0075. | 태웅 |
 | v0.22.55 | 2026-12-29 | 3.19 준비물: 쓴 글은 통신문과 어긋나도 지우지 않고 확인을 함께 붙여요. 비우면 통신문 전체에서 다음 등원일 것을 찾아요. 보낸 알림장의 정정 글에 다른 아이 이름과 같은 글자가 있으면 AI가 문장을 보고 정하며, 다른 아이 이야기이거나 확인하지 못했을 때만 422예요. 3.65 활동 후보는 그날 한 활동 수만큼 나와요. 주소·응답 칸은 그대로예요. | 태웅 |
-| v0.22.56 | 2026-12-29 | 3.25에 서버 생성 제목·사유 표시를 더해요. 직접 쓴 글과 표시가 없는 옛 기억은 보존해요. | 태웅 |
+| v0.22.56 | 2026-12-29 | 3.25에 서버 생성 제목·사유 표시, 3.65에 서버가 부여한 후보 번호를 더해요. 직접 쓴 글과 표시가 없는 옛 기억은 보존하며 같은 제목의 활동도 별개로 골라요. | 태웅 |

@@ -15,7 +15,7 @@ const FIELD = "w-full rounded-md border-[1.5px] border-line bg-card px-3 text-bo
  */
 export function PickCard({ cid, date, cands, cover, initial, onConfirm, onBack }: { cid: string; date: string; cands: ActivityItem[]; cover?: string | null; initial: ActivityItem[]; onConfirm: (items: ActivityItem[]) => void; onBack: () => void; /** 사진 AI에 실제로 넘긴 자료(근거 칩) */ inputs?: { photos: number; memo: boolean; records: number } }) {
   const { day } = useClassPhotos(cid, date);
-  const same = (a: ActivityItem, b: ActivityItem) => a.title === b.title;
+  const same = (a: ActivityItem, b: ActivityItem) => !!a.candidate_id && a.candidate_id === b.candidate_id;
   const [on, setOn] = useState<number[]>(() => cands.map((c, i) => (initial.some((x) => same(x, c)) ? i : -1)).filter((i) => i >= 0));
   const [texts, setTexts] = useState<string[]>(() => cands.map((c) => initial.find((x) => same(x, c))?.text ?? c.text));
   const [editing, setEditing] = useState<number | null>(null);
