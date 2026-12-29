@@ -67,7 +67,8 @@ def test_answers_stay_and_only_the_added_food_waits(screen, seeded_db):
     page.get_by_role("button", name="알레르기 확인함").click()
     assert [sheet.get_by_role("checkbox", name=name).is_checked() for name in ("떡볶이", "미역국")] == [True, False]
     assert answers() == {"떡볶이": "yes", "미역국": "no"}
-    menu.locator("summary").first.click()
+    menu.get_by_text("스케줄 에이전트가 읽은 식단").click()
+    menu.locator("summary").nth(1).click()
     menu.get_by_role("button", name="+ 음식 추가").click()
     menu.get_by_label("음식", exact=True).last.fill("잡채")
     menu.get_by_label("표시 원문", exact=True).last.fill("⑤")
@@ -88,7 +89,8 @@ def test_a_renamed_food_does_not_take_the_old_answer(screen, choice):
     sheet.get_by_role("checkbox", name=choice).check()
     sheet.get_by_role("button", name="한 번에 저장").click()
     page.get_by_role("button", name="알레르기 확인함").wait_for()
-    menu.locator("summary").first.click()
+    menu.get_by_text("스케줄 에이전트가 읽은 식단").click()
+    menu.locator("summary").nth(1).click()
     menu.get_by_label("음식", exact=True).fill("잡채")
     menu.get_by_label("표시 원문", exact=True).fill("⑤")
     menu.get_by_role("button", name="식단 확인", exact=True).click()
@@ -116,7 +118,8 @@ def test_the_disagreeing_line_the_allergy_question_and_the_menu_wait_on_one_page
     assert sheet.get_by_role("checkbox", name="떡볶이").is_checked()  # 맞는 쪽을 골라도 표시해 둔 답이 안 지워져요
     sheet.get_by_role("button", name="한 번에 저장").click()
     page.get_by_role("button", name="알레르기 확인함").wait_for()
+    menu.get_by_text("스케줄 에이전트가 읽은 식단").click()
     menu.get_by_role("button", name="식단 확인", exact=True).click()
-    menu.get_by_text("식단 확인함").wait_for()
+    menu.get_by_text("확인함", exact=True).wait_for()
     assert chosen.is_visible() and page.get_by_role("button", name="알레르기 확인함").is_visible()
     assert answers() == {"떡볶이": "yes"}

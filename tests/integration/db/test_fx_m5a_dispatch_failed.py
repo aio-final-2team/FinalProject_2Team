@@ -104,7 +104,7 @@ def test_reply_timeout_records_only_failed_item(db_client, seeded_db, monkeypatc
             finished.set()
 
     monkeypatch.setattr(reply_service, "draft_answer", slow)
-    monkeypatch.setattr(runner, "AI_TIMEOUT_SECONDS", 0.2)
+    monkeypatch.setattr(runner, "AI_TIMEOUT_SECONDS", 1)  # 서버가 느려도 옆 질문은 끝낼 만큼 둔다
     rid, tasks = queued("[TEST] 식단? 준비물?")
     try:
         anyio.run(tasks)

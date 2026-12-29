@@ -24,14 +24,14 @@ from app.modules.orchestration.scope import build_scope
 
 def test_routes_match_design_a():
     # 자료를 읽는 일은 감독이 고르지 않고 코드가 바로 맡겨서, 비교용 설계에는 없어요.
-    assert ROUTES == Design.routes | {"menu_read": "schedule", "doc_compare": "schedule"}
+    assert ROUTES == Design.routes | {"menu_read": "schedule", "event_read": "schedule", "doc_compare": "schedule"}
     assert set(get_args(WorkType)) == ROUTES.keys() == WRITE_KINDS.keys()
     assert set(get_args(Role)) == set(ROUTES.values()) == ROLE_TOOLS.keys()
 
 
 def test_role_tools_deny_other_owners_and_human_actions():
-    # 비교판의 도구에 실제 보호자 문의의 확인 사진 조회만 추가해요.
-    assert {role: tuple(t for t in tools if t != "photo_activities") for role, tools in ROLE_TOOLS.items()} == {
+    # 비교판의 도구에 실제 보호자 문의의 확인 사진·기간별 식단 조회를 추가해요.
+    assert {role: tuple(t for t in tools if t not in ("photo_activities", "meals")) for role, tools in ROLE_TOOLS.items()} == {
         name: role.tools for name, role in Design.roles.items()}
     assert [role for role, tools in ROLE_TOOLS.items() if "photo_activities" in tools] == ["reply"]
     for job, role in ROUTES.items():

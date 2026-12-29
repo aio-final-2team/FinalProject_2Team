@@ -57,9 +57,9 @@ def p():
     return ports
 
 
-# 자료 읽기(menu_read)와 맞춰 보기(doc_compare)는 아이·담임이 없어 이 실행기를 거치지 않는다.
-# 배정을 선점한 자리에서 documents의 menu_jobs·compare_jobs가 바로 한다.
-WORK = {job: role for job, role in ROUTES.items() if job not in ("menu_read", "doc_compare")}
+# 자료 읽기(menu_read·event_read)와 맞춰 보기(doc_compare)는 아이·담임이 없어 이 실행기를 거치지 않는다.
+# 배정을 선점한 자리에서 documents의 menu_jobs·event_jobs·compare_jobs가 바로 한다.
+WORK = {job: role for job, role in ROUTES.items() if job not in ("menu_read", "event_read", "doc_compare")}
 
 
 @pytest.mark.parametrize("job,role", WORK.items())

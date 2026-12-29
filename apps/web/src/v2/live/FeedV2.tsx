@@ -8,14 +8,16 @@ import { useDeletePost, usePhotoUrl, usePosts, type Post } from "@/api/feed";
 import { useSession } from "@/app/session";
 import { useSheetBack } from "@/components/useSheetBack";
 import { Back } from "./Icons";
+import { useToast } from "@/components/Toast";
+import { useClassId } from "./media";
+import OrgCompose from "./OrgCompose";
 import PhotoViewer from "./PhotoViewer";
 
 /**
- * 원 소식(v2) · 캔버스 V2T11Feed 모양. 12/23 성주·태웅: 반 글은 보호자끼리만 보는 서버 규칙(lane_access)이라 선생님은 반 피드를 열 수 없어서, 원 소식(organizations/{org}/posts)을 보여 주고 올리기는 숨긴다.
+ * 원 소식(v2) · 캔버스 V2T11Feed 모양. 12/23 성주·태웅: 반 글은 보호자끼리만 보는 서버 규칙(lane_access)이라 선생님은 반 피드를 열 수 없어서, 원 소식(organizations/{org}/posts)을 보여 준다. 12/29 성주: 글쓰기는 모아 둔 사진을 골라 올린다(OrgCompose).
  * 12/21 성주: 이웃 공유는 이번에 뺀다.
  * API: GET classrooms/{id}/posts(PostView: like_count·liked_by_me·comment_count), PUT/DELETE posts/{id}/like, GET/POST posts/{id}/comments, DELETE posts/{id}.
- * 글쓴이는 author_id만 와서 내 글이면 내 이름, 아니면 '선생님'. 숨기기는 원장·원 칸 글만이라 선생님 화면에는 없다.
- * 올리기는 오늘 사진 화면의 '반 피드에 올리기' 시트(/teacher/photos?feed=1)를 쓴다.
+ * 글쓴이는 author_id만 와서 내 글이면 내 이름, 아니면 학부모 화면처럼 '원 소식'. 숨기기는 원장·원 칸 글만이라 선생님 화면에는 없다.
  */
 type PV = Post & { like_count: number; liked_by_me: boolean; comment_count: number };
 type Cm = { id: string; body: string; author_label: string; created_at: string; can_delete: boolean };
@@ -47,7 +49,7 @@ function PostCard({ p, me, myName, onView, onComments }: { p: PV; me: string; my
     onSuccess: () => qc.invalidateQueries({ queryKey: ["feed"] }),
   });
   const mine = p.author_id === me;
-  const who = mine ? `${myName} 선생님` : "선생님";
+  const who = mine ? `${myName} 선생님` : "원 소식";
   const long = p.body.length > 60;
   return (
     <section className="card flush" style={{ gap: 0, overflow: "hidden" }}>
@@ -130,6 +132,9 @@ function Comments({ postId, onClose }: { postId: string; onClose: () => void }) 
 
 export default function FeedV2() {
   const { user } = useSession();
+  const cls = useClassId();
+  const toast = useToast();
+  const [write, setWrite] = useState(false);
   const posts = usePosts(user ? { kind: "org", id: user.org_id } : undefined);
   const [view, setView] = useState<{ post: PV; i: number } | null>(null);
   const [cm, setCm] = useState<string | null>(null);
@@ -138,7 +143,8 @@ export default function FeedV2() {
   return (
     <>
       <header className="hd">
-        <div className="f1"><Link to="/teacher/all" className="back"><Back />전체</Link><h1>원 소식</h1><p className="sub">원 전체에 올라온 이야기와 사진이에요</p></div>
+        <div className="f1"><Link to="/teacher/all" className="back"><Back />전체</Link><h1>원 소식</h1><p className="sub">원에서 학부모님께 올린 글이에요</p></div>
+        <button type="button" className="btn sm" disabled={!user} onClick={() => setWrite(true)}>글쓰기</button>
       </header>
       <main className="main">
         {list.map((p) => <PostCard key={p.id} p={p} me={user?.id ?? ""} myName={myName} onView={(i) => setView({ post: p, i })} onComments={() => setCm(p.id)} />)}
@@ -148,6 +154,7 @@ export default function FeedV2() {
           <OnState title="아직 올라온 소식이 없어요" />
         )}
       </main>
+      {write && user && <OrgCompose org={user.org_id} cls={cls} onClose={() => setWrite(false)} onDone={() => { setWrite(false); toast({ kind: "ok", title: "원 소식에 올렸어요" }); }} />}
       {cm && <Comments postId={cm} onClose={() => setCm(null)} />}
       {view && <PhotoViewer photos={view.post.photos} start={view.i} onClose={() => setView(null)} name={() => ""} caption={view.post.body} />}
     </>

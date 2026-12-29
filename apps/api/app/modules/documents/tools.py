@@ -36,6 +36,14 @@ INQUIRY_TOOLS = {
                         "날짜만 지정하면 답변 시 보호자 범위에서 확인한다. 개인의 행동·식사·건강을 입증하지 않는다",
 }
 
+# 장부에서 기간으로 찾는 도구. 낱말로 찾지 않아서 이름을 몰라도 되고, 기간 안의 것을 빠짐없이 준다
+SPAN_TOOLS = {
+    "calendar": "원이 올린 자료에서 옮겨 둔 행사·접수 기간·방학·쉬는 날의 이름과 날짜. 기간 안의 것을 모두 준다. "
+                "언제 하는지를 물었으면 이름만 비슷해도 되니 앞으로의 기간을 넓게 잡는다. 시간·장소·준비물은 documents도 함께 찾는다",
+    "meals": "날마다 끼니별로 나오는 음식 이름. 어떤 음식이 언제 나오는지도 물은 기간을 통째로 찾는다. 대체식·알레르기 안내는 documents로 찾는다",
+}
+SPAN_DAYS = {"calendar": 366, "meals": 31}
+
 STAFF_TASKS = {
     "today": "원 달력에서 오늘 날짜에 잡힌 일정의 제목. 오늘 하루만 나온다",
     "left": "이 선생님이 확인할 받은함 글 전부(문의·민원·상담 요청)와 그 건수, 긴급 건수",
@@ -67,6 +75,29 @@ def law_spec():
     return {"name": "law_article",
             "description": f"국가법령정보센터에서 법령 조문 원문을 한 조각으로 가져와요. {keys}",
             "args": {"key": f"법령표 키 하나. {'|'.join(law_topics())}"}}
+
+
+def span_specs(today):
+    since, until = today - timedelta(days=366), today + timedelta(days=366)
+    return [{"name": name, "description": description,
+             "args": {"date": f"첫날 YYYY-MM-DD, {since}~{until} 사이", "until": f"끝날 YYYY-MM-DD. 하루면 생략, 한 번에 {SPAN_DAYS[name]}일까지"}}
+            for name, description in SPAN_TOOLS.items()]
+
+
+def spans(name, args, today):
+    """{"date":첫날,"until":끝날}을 한 번에 읽을 길이로 나눈 (첫날, 끝날) 목록. 앞뒤 1년 밖은 자른다."""
+    if not isinstance(args, dict) or not {"date"} <= set(args) <= {"date", "until"}:
+        raise ValueError("인자는 date, until만 받아요")
+    try:
+        first = date.fromisoformat(args["date"])
+        last = date.fromisoformat(args["until"]) if args.get("until") else first
+    except (TypeError, ValueError):
+        raise ValueError("date와 until은 YYYY-MM-DD예요") from None
+    first, last = max(first, today - timedelta(days=366)), min(last, today + timedelta(days=366))
+    if last < first:
+        raise ValueError("until은 date보다 뒤이고 앞뒤 1년 안이어야 해요")
+    step = timedelta(days=SPAN_DAYS[name])
+    return [(first + step * n, min(first + step * (n + 1) - timedelta(days=1), last)) for n in range((last - first) // step + 1)]
 
 
 def open_days(args, first, last):
@@ -214,7 +245,7 @@ class RequestToolbox:
         return self.today, self.today + timedelta(days=FORECAST_DAYS)
 
     def specs(self):
-        specs = [documents_spec(self.doc_types)]
+        specs = [documents_spec(self.doc_types), *span_specs(self.today)]
         if self.child:
             since, until = self.today - timedelta(days=RECORD_DAYS), self.today + timedelta(days=DAYS_AFTER)
             specs += [{"name": name, "description": description,
@@ -274,6 +305,18 @@ class RequestToolbox:
             user = SimpleNamespace(id=self.req["requester_id"], org_id=self.req["org_id"], role="parent")
             return source.search_documents(user, str(self.req["org_id"]), doc_type, query,
                                            classroom_id=self.req["classroom_id"], top_k=8)["chunks"]
+        if name in SPAN_TOOLS:
+            from app.core.db import transaction
+            from app.modules.documents import ports
+            from app.modules.orchestration.interfaces import Scope
+
+            (first, last), *rest = spans(name, args, self.today)
+            if rest:
+                raise ValueError(f"한 번에 {SPAN_DAYS[name]}일까지예요. 기간을 나눠 불러요")
+            scope = Scope(self.req["org_id"], self.req["classroom_id"], self.req["requester_id"], self.today,
+                          child_id=self.req.get("child_id"), guardian_id=self.req["requester_id"])
+            with transaction() as conn:
+                return getattr(ports, name)(conn, scope.org_id, scope, self.req["type"], first, last)
         if name == "forecast" and self.req["type"] == "inquiry":
             day = self._day(args, *self._forecast_days())
             chunk = public_sources.legacy_source(public_sources.stored_forecast, self.req["org_id"], day,

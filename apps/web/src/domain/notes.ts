@@ -26,20 +26,19 @@ export type NoteItem = {
   request_status?: import("./status").Status | null;
 };
 
-/** 투약·귀가 줄 처리 상태 한 마디(교직원 화면). 상태가 없으면 null */
+/** 투약·귀가 줄의 결론 한 마디(보호자·교직원 화면 공통). 접수·확인 같은 중간 단계는 적지 않는다(12/29 성주). 상태가 없으면 null.
+ *  완료 이름은 서버·투약하원 화면과 같은 '투약 완료'·'인계 완료'. rejected는 원이 돌려보낸 것과 보호자가 취소한 것을 가를 수 없어 둘 다 맞는 말로 쓴다 */
 export function careStatusText(it: { key: string; request_status?: string | null }): string | null {
   const s = it.request_status;
   if (!s || (it.key !== "medication" && it.key !== "pickup")) return null;
-  const what = it.key === "pickup" ? "하원" : "투약";
-  if (s === "completed") return `${what} 완료`;
-  if (s === "rejected") return "반려";
-  if (s === "on_hold") return "보류";
-  if (s === "assigned" || s === "approved" || s === "awaiting_review" || s === "sent_or_booked") return "확인함";
-  return "접수";
+  if (s === "completed") return it.key === "pickup" ? "인계 완료" : "투약 완료";
+  return s === "rejected" ? "처리 안 함" : "완료 전";
 }
 
 export type ActivitySource = "teacher_text" | "daily_record" | "photo" | "teacher";
 export type ActivityItem = {
+  /** 후보 선택·복원 번호. 기기 임시 저장에만 남기고 초안 본문에는 보내지 않아요. */
+  candidate_id?: string;
   title: string;
   text: string;
   sources: ActivitySource[];
@@ -151,4 +150,26 @@ export function dateLabel(iso: string): string {
 export function nameI(n: string): string {
   const c = n.charCodeAt(n.length - 1);
   return c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 !== 0 ? `${n}이` : n;
+}
+
+/* 보호자가 받는 알림장의 정해진 구성. 보호자 화면과 선생님의 보낸 알림장이 같이 써서 순서와 이름이 갈라지지 않는다(12/29 성주) */
+const NOTE_ORDER = ["day", "child", "medication", "pickup", "inquiry", "meal", "supplies"];
+/* 목록에 없는 줄 종류는 맨 위가 아니라 맨 아래로(indexOf가 -1이면 맨 위로 올라간다) */
+const noteOrder = (key: string) => (NOTE_ORDER.includes(key) ? NOTE_ORDER.indexOf(key) : NOTE_ORDER.length);
+export const receivedLines = <T extends { key: string; value: string }>(items: T[]) =>
+  items.filter((i) => i.value?.trim()).sort((a, b) => noteOrder(a.key) - noteOrder(b.key));
+export const receivedLabel = (it: { key: string; label: string }, child?: string) =>
+  it.key === "day" ? "오늘 반 활동" : it.key === "child" ? `${child ? nameI(child) : "아이"} 이야기` : it.key === "meal" ? "오늘 식단"
+    : it.key === "medication" || it.key === "pickup" ? "보호자 요청" : itemLabel(it);
+
+export const isCareLine = (it: { key: string }) => it.key === "medication" || it.key === "pickup";
+export const careDone = (it: { request_status?: string | null }) => it.request_status === "completed";
+/** 투약·하원 줄 글. 이름('보호자 요청')과 지금 결론이 옆에 있으면 서버가 붙이는 '투약 요청이 있었어요(아직 투약 완료 표시 전이에요)'는
+ *  겹치거나 사실과 달라져 빼고 내용만 남긴다(캔버스 '감기 시럽 3ml', 12/29 성주). 상태를 못 받았으면 보낸 글 그대로 둔다 */
+export const careLineText = (it: { key: string; value: string; request_status?: string | null }) =>
+  noMd(careStatusText(it) ? it.value.replace(/\s*\(아직 투약 완료 표시 전이에요\)/, "").replace(/ (?:투약|인계) 요청이 있었어요(?= — |$)/, "") : it.value);
+/** 투약·하원 줄은 첫 줄 자리에 한 묶음으로 모은다. 나머지 줄은 하나씩 */
+export function noteSections<T extends { key: string }>(items: T[]): T[][] {
+  const care = items.filter(isCareLine);
+  return items.flatMap((it) => (!isCareLine(it) ? [[it]] : it === care[0] ? [care] : []));
 }

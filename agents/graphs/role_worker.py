@@ -69,20 +69,20 @@ def handoff_items(event, initial, body, latest, planner):
 def _preference(body, today):
     from app.core.schedule import KST
     from app.modules.consultations.slots import fallback_preference
-    from app.modules.documents.conflicts import _ISO, _date_span, _infer_year
+    from app.core.written_dates import ISO, date_span, infer_year
     from app.modules.documents.public_sources import MONTH_DAY
 
     fields = fallback_preference(body, datetime.combine(today, time(), KST)) or {}
-    if span := _date_span(body, today):
+    if span := date_span(body, today):
         start, _, end = span.partition("~")
         fields.update(date_from=start, date_to=end or start)
     elif short := MONTH_DAY.search(body):
         month, number = (int(v) for v in short.groups() if v)
-        if day := _infer_year(month, number, today):
+        if day := infer_year(month, number, today):
             fields["date_from"] = fields["date_to"] = day.isoformat()
         else:
             fields["invalid_date"] = True
-    elif _ISO.search(body):
+    elif ISO.search(body):
         fields["invalid_date"] = True
     if "after" in fields and fields["after"] >= "12:00":
         fields["part_of_day"] = "pm"
@@ -100,10 +100,10 @@ def _unsplit_preference(text, span, body, latest, today):
 def _weekday_clash(text, today):
     """'12월 29일 수요일'처럼 붙여 적은 날짜와 요일이 달력과 다른지 본다. 어느 쪽이 맞는지는 보호자만 안다."""
     from agents.compare.design_a.ports import DATE
-    from app.modules.documents.conflicts import _infer_year, _safe_date
+    from app.core.written_dates import infer_year, safe_date
 
     for year, month, day, short, long in DATE.findall(text):
-        when = _safe_date(int(year), int(month), int(day)) if year else _infer_year(int(month), int(day), today)
+        when = safe_date(int(year), int(month), int(day)) if year else infer_year(int(month), int(day), today)
         if when and (short or long) and "월화수목금토일"[when.weekday()] != (short or long):
             return True
     return False
@@ -111,7 +111,7 @@ def _weekday_clash(text, today):
 
 def _slot_quote(row, item, part):
     """접수 때 뽑은 희망 시간 구절. 희망이 없다고 답했으면 빈 글, 원문과 맞지 않아 믿을 수 없으면 None이다."""
-    from app.modules.documents.conflicts import _FULL_KO, _ISO
+    from app.core.written_dates import FULL_KO, ISO
     from app.modules.documents.public_sources import MONTH_DAY
 
     if (not isinstance(row, dict) or row.get("work_type") not in (item.work_type, "consultation")
@@ -124,7 +124,7 @@ def _slot_quote(row, item, part):
         return None
     # 연도나 월의 앞자리만 잘라 낸 인용으로 원문 날짜를 바꾸지 않는다.
     start = part.index(quote)
-    if any(m.start() < edge < m.end() for pattern in (_FULL_KO, _ISO, MONTH_DAY)
+    if any(m.start() < edge < m.end() for pattern in (FULL_KO, ISO, MONTH_DAY)
            for m in pattern.finditer(part) for edge in (start, start + len(quote))):
         return None
     return quote

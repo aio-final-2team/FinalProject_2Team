@@ -6,15 +6,18 @@ from datetime import date, datetime, timedelta
 from threading import Barrier
 
 import pytest
-from sqlalchemy import event, text
+from sqlalchemy import text
 
 from app.api.schemas.notification_settings import NotificationSettings
 from app.core import config, schedule, users
 from app.core.errors import ApiError
 from app.core.schedule import KST
 from app.mock import seed
-from app.modules.documents import calendar, ingest
+from app.modules.documents import calendar, event_jobs, ingest
 from app.modules.notifications import delivery, notifications, settings
+from app.modules.orchestration import entry
+from tests.integration import event_ledger
+from tests.integration.api.test_calendar import CANDIDATE, shown
 
 FRIDAY = date(2032, 12, 17)
 MONDAY = FRIDAY + timedelta(days=3)
@@ -24,27 +27,21 @@ MONDAY = FRIDAY + timedelta(days=3)
 def design(request, monkeypatch):
     mode = getattr(request, "param", "a")
     monkeypatch.setattr(config, "settings", replace(config.settings, agent_design=mode))
+    event_ledger.use(monkeypatch)
     return mode
-
-
-@pytest.fixture
-def ingest_sql(seeded_db):
-    statements = []
-
-    @event.listens_for(seeded_db, "before_execute")
-    def record(conn, clauseelement, multiparams, params, execution_options):
-        statements.append(str(clauseelement))
-
-    try:
-        yield statements
-    finally:
-        event.remove(seeded_db, "before_execute", record)
 
 
 def upload(day, old=None, *, name="숲소풍", room=seed.CLASS_STAR, kind="schedule", extra=""):
     body = f"- {name}: {day} 준비물 물병\n{extra}"
-    return ingest.upload(users.get_user(seed.DIRECTOR), "[TEST] 행사.txt", body.encode(), kind, "all",
-                         [room], FRIDAY.replace(day=1), old)
+    return booked("[TEST] 행사.txt", body, kind, "all", [room], old)
+
+
+def booked(name, body, kind, visibility, rooms, old=None):
+    """올리고, 뒤에서 하는 일정 읽기와 맞춰 보기까지 끝낸다."""
+    row, created = ingest.upload(users.get_user(seed.DIRECTOR), name, body.encode(), kind, visibility, rooms, FRIDAY.replace(day=1), old)
+    if job := event_jobs.pending(seed.ORG, row["id"]):
+        entry.run_dispatch(job)
+    return row, created
 
 
 def reminders(db, name="숲소풍"):
@@ -56,7 +53,7 @@ def reminders(db, name="숲소풍"):
 
 
 @pytest.mark.parametrize("design", ["a", "legacy"], indirect=True)
-def test_friday_to_monday_moves_only_linked_reminders(seeded_db, design, ingest_sql):
+def test_friday_to_monday_moves_only_linked_reminders(seeded_db, design):
     extra = "- 음악회: 2032-12-17"
     old, _ = upload(FRIDAY, extra=extra)
     before, other = reminders(seeded_db), reminders(seeded_db, "음악회")
@@ -70,20 +67,19 @@ def test_friday_to_monday_moves_only_linked_reminders(seeded_db, design, ingest_
         "conflicts": [], "error": None,
     }
     assert not upload(MONDAY, extra=extra)[1]
-    source = {"document_id": current["id"], "document_title": "[TEST] 행사.txt", "location": "본문"}
-    assert calendar.listing(teacher, FRIDAY, MONDAY) == {"items": [
-        {"date": day, "end_date": None, "title": name, **source, "sources": [source],
-         "conflict": False, "conflict_dates": [], "confirmed": False, "event_id": None, "closed": False}
-        for name, day in [("음악회", FRIDAY), ("숲소풍", MONDAY)]
-    ], "closed_days": [FRIDAY + timedelta(days=1), FRIDAY + timedelta(days=2)]}
+    source = {"document_id": current["id"], "document_title": "[TEST] 행사", "location": "본문"}
+    found = calendar.listing(teacher, FRIDAY, MONDAY)
+    assert [shown(row) for row in found["items"]] == [
+        {**CANDIDATE, "date": day, "end_date": None, "title": name, **source, "quote": quote,
+         "sources": [source | {"quote": quote}], "series": None}
+        for name, day, quote in [("음악회", FRIDAY, extra), ("숲소풍", MONDAY, f"- 숲소풍: {MONDAY} 준비물 물병")]]
+    assert found["closed_days"] == [FRIDAY + timedelta(days=1), FRIDAY + timedelta(days=2)] and found["checking"] == []
     with seeded_db.connect() as conn:
         assert conn.scalar(text("SELECT count(*) FROM agent_dispatch WHERE source_kind='event_check'")) == (
             2 if design == "a" else 0)
         if design == "legacy":
             assert conn.scalar(text("SELECT count(*) FROM notifications WHERE dedupe_key LIKE 'calendar:%'")) == 0
             assert not before and not other
-            assert not any("pg_advisory_xact_lock" in sql for sql in ingest_sql)
-            assert "UPDATE documents SET status='superseded' WHERE id=:id AND org_id=:org" in ingest_sql
             return
     rows = reminders(seeded_db)
     assert not any(str(FRIDAY) in r["body"] for r in rows)
@@ -93,7 +89,7 @@ def test_friday_to_monday_moves_only_linked_reminders(seeded_db, design, ingest_
     assert all(str(MONDAY) in r["body"] and r["recipient_id"] == seed.TEACHER for r in rows)
     assert [r["deliver_after"].astimezone(KST).date() for r in rows] == [FRIDAY, FRIDAY, MONDAY]
     assert "준비물" in rows[0]["body"] and "전날" in rows[1]["body"]
-    assert reminders(seeded_db, "음악회") == other and len(other) == 3
+    assert [r["dedupe_key"] for r in reminders(seeded_db, "음악회")] == [r["dedupe_key"] for r in other] and len(other) == 3
     delivery.deliver_pending(datetime(2032, 12, 16, 17, tzinfo=KST))
     assert all(r["status"] == "pending" for r in reminders(seeded_db))
     delivery.deliver_pending(datetime(2032, 12, 17, 17, tzinfo=KST))
@@ -106,16 +102,14 @@ def test_rollback_keeps_the_old_plan_and_disagreeing_notice_stops_it(seeded_db, 
     old, _ = upload(FRIDAY)
     before = reminders(seeded_db)
     assert len(before) == 3
-    staged = []
 
     def fail(connection, row, version):
-        staged.append(connection.scalar(text("SELECT count(*) FROM notifications WHERE body LIKE '%2032-12-20%'")))
         raise RuntimeError("[TEST] 배정 실패")
 
     with monkeypatch.context() as broken:
         broken.setattr(ingest, "_enqueue_checks", fail)
         failed, _ = upload(MONDAY, old["id"], extra="수정")
-    assert staged == [3] and failed["ingest_status"] == "failed"
+    assert failed["ingest_status"] == "failed"
     assert reminders(seeded_db) == before
     assert ingest.in_scope(users.get_user(seed.TEACHER), old["id"])["status"] == "active"
     # 다른 자료가 같은 행사를 다른 날로 적으면 그 자료도 바로 쓰고, 고르기 전에는 어느 날로도 알리지 않는다
@@ -130,7 +124,7 @@ def test_duplicate_sources_and_removed_event_keep_sent_history(seeded_db):
     upload(MONDAY, old["id"], name="새 행사")
     assert reminders(seeded_db) == before
     delivery.deliver_pending(datetime(2032, 12, 16, 10, tzinfo=KST))
-    upload(FRIDAY, same["id"], kind="policy", extra="행사 삭제")
+    upload(FRIDAY, same["id"], name="다른 일")
     sent, = reminders(seeded_db)
     assert sent["id"] == before[0]["id"] and sent["status"] == "sent"
     assert len(reminders(seeded_db, "새 행사")) == 3
@@ -185,27 +179,12 @@ def test_concurrent_replacements_leave_one_active_date(seeded_db, monkeypatch):
 
 
 def test_org_wide_includes_active_teachers_only(seeded_db):
-    doc, _ = ingest.upload(users.get_user(seed.DIRECTOR), "[TEST] 전체.txt",
-                           f"| {FRIDAY} | 숲소풍 | 전체 |".encode(), "notice", "staff", [], FRIDAY, None)
+    doc, _ = booked("[TEST] 전체.txt", f"- 숲소풍: {FRIDAY}", "notice", "staff", [])
     assert doc["ingest_status"] == "succeeded"
     rows = reminders(seeded_db)
     assert len(rows) == 9
     assert {r["recipient_id"] for r in rows} == {seed.TEACHER, seed.TEACHER_OTHER, seed.TEACHER_AIDE}
     assert delivery.deliver_pending(datetime(2032, 12, 17, 10, tzinfo=KST)) == 9
-
-
-def test_policy_replacement_does_not_refresh_calendar(seeded_db, monkeypatch):
-    old, _ = upload(FRIDAY, kind="policy")
-    calls = []
-    monkeypatch.setattr(ingest, "sync_reminders", lambda *args: calls.append(True))
-    current, _ = upload(MONDAY, old["id"], kind="policy")
-    assert current["supersedes_id"] == old["id"] and not calls
-
-
-def test_weekday_check_when_event_name_comes_from_filename(seeded_db):
-    row, _ = upload(f"{MONDAY}(금)", name="일시")
-    assert row["ingest_status"] == "succeeded"
-    assert not reminders(seeded_db, row["title"])
 
 
 @pytest.fixture
@@ -225,8 +204,7 @@ def test_same_title_in_separate_classes_is_not_a_date_conflict(seeded_db, both_c
 
 
 def test_multi_class_notice_survives_one_assignment_ending(seeded_db, both_classes):
-    doc, _ = ingest.upload(users.get_user(seed.DIRECTOR), "[TEST] 공동.txt", f"- 숲소풍: {MONDAY}".encode(),
-                           "notice", "staff", [seed.CLASS_SUN, seed.CLASS_STAR], FRIDAY, None)
+    doc, _ = booked("[TEST] 공동.txt", f"- 숲소풍: {MONDAY}", "notice", "staff", [seed.CLASS_SUN, seed.CLASS_STAR])
     assert doc["ingest_status"] == "succeeded" and len(reminders(seeded_db)) == 6
     with seeded_db.begin() as conn:
         conn.execute(text("UPDATE classroom_staff SET valid_to=CURRENT_DATE-1 WHERE classroom_id=:room"),

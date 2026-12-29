@@ -130,7 +130,7 @@ export function ClassCommunity({ classroomId, viewerId, only }: { classroomId: s
                 <option value="weekend_day">주말 낮</option><option value="weekday_evening">평일 저녁</option>
               </select>
             </label>
-            <p className="text-ink2">원 일정과 하원 시간을 피해 가능한 시간 최대 3개를 보여 드려요.</p>
+            <p className="text-ink2">원 행사와 하원 시간을 피해 가능한 시간 최대 3개를 보여 드려요.</p>
             {formError && <p role="alert" className="text-danger">{formError}</p>}
             {createMeetup.isError && <p role="alert" className="text-danger">모임을 열지 못했어요. 내용을 확인하고 다시 시도해 주세요.</p>}
             <Button type="submit" loading={createMeetup.isPending}>모임 열기</Button>

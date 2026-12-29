@@ -295,13 +295,13 @@ def detail(user, card_id):
         messages = ports.messages(connection, user.org_id, req["id"]) if req else []
         if has_reply and any(m["sender_role"] == "parent" and suspicious_chunk(m["body"]) for m in messages):
             warnings.append("partly_hidden")  # AI에 보낸 복사본에서만 가렸다. 담임은 원문을 그대로 본다.
-        instruction = (
+        annotations = (
             connection.execute(
                 text("""
-            SELECT a.reason_text AS text,a.created_at AS at,u.id,u.display_name
+            SELECT DISTINCT ON (a.decision) a.decision,a.reason_text AS text,a.created_at AS at,u.id,u.display_name
             FROM approvals a JOIN cards c ON (c.id,c.org_id)=(a.card_id,a.org_id)
             JOIN users u ON (u.id,u.org_id)=(a.decided_by,a.org_id)
-            WHERE c.request_id=:request AND c.org_id=:org AND a.decision='instruct'
+            WHERE c.request_id=:request AND c.org_id=:org AND a.decision IN ('instruct','escalate')
               AND (:legacy OR EXISTS (SELECT FROM agent_reviews x JOIN agent_reviews y USING (org_id,dispatch_id)
                               WHERE x.org_id=:org AND x.card_id=:card AND y.card_id=c.id)
                    OR EXISTS (SELECT FROM agent_reviews x  -- 새 글 뒤에도 그 질문의 원문 위치를 덮는 카드에 남는 지시
@@ -311,16 +311,18 @@ def detail(user, card_id):
                                 AND dy.evidence_end<=dx.evidence_end
                               JOIN agent_reviews y ON (y.org_id,y.dispatch_id)=(dy.org_id,dy.id)
                               WHERE x.org_id=:org AND x.card_id=:card AND y.card_id=c.id))
-            ORDER BY a.id DESC LIMIT 1
+            ORDER BY a.decision,a.id DESC
         """),
                 {"request": card["request_id"], "org": user.org_id, "card": card_id,
                  "legacy": store.started_design(connection, "request", req["id"]) == "legacy"},
             )
             .mappings()
-            .one_or_none()
+            .all()
             if req
-            else None
+            else []
         )
+        instruction = next((row for row in annotations if row["decision"] == "instruct"), None)
+        escalation = next((row for row in annotations if row["decision"] == "escalate"), None)
         if instruction and card["kind"] == "reply_draft":
             # 지시에 아이 건강·가정 이야기가 들어갈 수 있어 AI에는 보내지 않고, 답을 고칠 선생님에게만 보여요.
             evidence.append(dict(document_title="원장님 지시", location="원장님 지시", quote=instruction["text"], is_current=True,
@@ -390,6 +392,9 @@ def detail(user, card_id):
             }
             if instruction
             else None,
+            "escalation_note": {"text": escalation["text"],
+                                "by": {"id": escalation["id"], "display_name": escalation["display_name"]},
+                                "at": escalation["at"]} if escalation and escalation["text"] else None,
             "timeline": timeline,
         }
 
@@ -406,9 +411,9 @@ def overview(user):
             k: int(row[k]) if row else 0
             for k in ("unassigned", "waiting", "delayed", "done_today", "completed_unconfirmed")
         }
-        from app.modules.documents import compare_review, menu_book
+        from app.modules.documents import compare_review, event_review, menu_book
         result["menu_tasks"] = menu_book.overview(connection, user.org_id)
-        result["document_tasks"] = compare_review.overview(connection, user.org_id)
+        result["document_tasks"] = event_review.tasks(connection, user.org_id) + compare_review.overview(connection, user.org_id)
         result["reassignments"] = [
             {"card_id": ev["card_id"], **ev["detail"], "at": ev["created_at"]}
             for ev in connection.execute(

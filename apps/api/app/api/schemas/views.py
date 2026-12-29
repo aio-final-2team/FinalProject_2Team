@@ -1,6 +1,6 @@
 """목록과 상세의 화면 계약."""
 
-from datetime import date, datetime
+from datetime import date, date as Date, datetime
 from typing import Literal
 from uuid import UUID
 
@@ -284,6 +284,8 @@ class CardDetail(BaseModel):
     previous_request: PreviousRequest | None = Field(
         default=None, description="보호자가 끝난 요청을 이어서 새로 보냈을 때 그 앞 요청(같은 반일 때만). 없으면 null")
     rule: RuleView | None
+    escalation_note: InstructionView | None = Field(
+        default=None, description="같은 업무에서 교직원이 원장에게 마지막으로 물은 말·작성자·시각. 보호자·AI에는 제공하지 않아요.")
     director_instruction: InstructionView | None = Field(
         description="같은 요청의 최신 원장 지시. 원장 보고 카드와 담임 카드 상세에 함께 제공해요.",
     )
@@ -345,10 +347,13 @@ class MenuTasks(BaseModel):
 
 
 class DocumentTask(BaseModel):
-    kind: Literal["choose", "retry"]  # 다르게 적힌 곳에서 맞는 쪽 고르기 / 맞춰 보지 못한 자료 다시 맞춰 보기
+    # 쉬는 날로 정할지 / 다르게 적힌 곳에서 맞는 쪽 고르기 / 날짜를 확인할 일정 / 읽지 못한 자료 다시 읽기
+    kind: Literal["closed", "choose", "events", "retry"]
     id: UUID
     title: str
     what: str | None
+    date: Date | None = None  # closed일 때만 채워요
+    end_date: Date | None = None
 
 
 class Overview(BaseModel):
@@ -495,6 +500,7 @@ class MemoryView(BaseModel):
     structured: dict
     created_at: datetime
     title: str
+    title_generated: bool = False
     child_id: UUID | None = None
     child_name: str | None = None
     confirm_status: Literal["pending", "confirmed", "discarded"] = "confirmed"
@@ -587,6 +593,36 @@ class MenuReviewResponse(BaseModel):
     menu_review: MenuReview | None
 
 
+class EventReplaced(BaseModel):
+    event_id: UUID
+    date: Date
+    end_date: Date | None
+    closed: bool
+
+
+class DocumentEventRow(BaseModel):
+    id: UUID
+    status: Literal["pending", "unread", "confirmed"]  # unread는 날짜를 사람이 확인하기 전에는 어디에도 안 써요
+    title: str
+    date: Date
+    end_date: Date | None
+    closed: bool
+    kind: Literal["event", "period"]
+    location: str | None
+    quote: str
+    reason: str | None  # 사람이 확인해야 하는 까닭이에요
+    weekdays: list[str]  # 매주 하는 일이면 요일들이에요. date는 첫 회, last_date는 마지막 회예요
+    last_date: Date | None
+    conflict: bool  # 다른 자료와 다르게 적혀 있어요. conflicts에서 맞는 쪽을 골라요
+    missing: bool  # 앞 판에서 확인했는데 새 판에 없는 일정이에요
+    before: EventReplaced | None  # 앞 판에서 확인한 날이에요. 확인할 때 replaces로 그대로 보내요
+
+
+class DocumentEventReview(BaseModel):
+    state: Literal["reading", "failed", "empty", "ready"]
+    rows: list[DocumentEventRow]
+
+
 class MealDish(BookedDish):
     names: dict[str, str | None]
     uncertain: bool
@@ -617,6 +653,7 @@ class CheckingLine(BaseModel):
 
 class DocumentView(BaseModel):
     menu_review: MenuReview | None = None
+    event_review: DocumentEventReview | None = None  # AI가 이 자료에서 옮긴 일정이에요. 학부모와 이 기능 전 자료는 null
     comparison: Literal["waiting", "failed", "done"] | None = None  # 다른 자료와 맞춰 보는 일. 이 기능 전 자료는 null
     checking: list[CheckingLine] = []  # 학부모에게만 채워요. 원에서 확인 중이거나 바뀐 이 자료의 줄이에요
     open_conflicts: int = 0

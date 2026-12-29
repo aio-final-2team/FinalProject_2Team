@@ -250,10 +250,12 @@ def _situation_rules(who):
 
 
 def _audience_rule(candidates):
-    """원이 확인한 문장별 대상(audience_lines)이나 원이 맞는 쪽을 고르는 줄(open_lines)이 자료에 있을 때만 그 읽는 법을 붙인다.
+    """원이 확인한 문장별 대상(audience_lines), 원이 맞는 쪽을 고르는 줄(open_lines), 장부에서 읽은 일정·식단(day_lines)이
+    자료에 있을 때만 그 읽는 법을 붙인다.
     없으면 지시문이 한 글자도 안 바뀐다."""
     return "".join("\n" + _prompt(f"{key}.md", head).rstrip() + "\n"
-                   for key, head in (("audience_lines", "## 안내 대상"), ("open_lines", "## 다르게 적힌 줄"))
+                   for key, head in (("audience_lines", "## 안내 대상"), ("open_lines", "## 다르게 적힌 줄"),
+                                     ("day_lines", "## 원 일정과 식단"))
                    if any(c.get(key) for c in candidates or ()))
 
 

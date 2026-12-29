@@ -82,7 +82,7 @@ def test_forecast_tool_limits_dates_to_asked_day_and_forecast_window(monkeypatch
 def test_law_tool_shows_table_without_when_words_and_rejects_unknown_keys(monkeypatch):
     monkeypatch.setattr(public_sources, "stored_law", lambda org, key: LAW if key == "infection" else None)
     box = toolbox("complaint")
-    assert [s["name"] for s in box.specs()] == ["documents", "law_article"]
+    assert [s["name"] for s in box.specs()] == ["documents", "calendar", "meals", "law_article"]
     spec = next(s for s in box.specs() if s["name"] == "law_article")
     for key, topic in public_sources.law_topics().items():
         assert f"{key}={topic['law_name']} {topic['article']}({topic['why']})" in spec["description"]

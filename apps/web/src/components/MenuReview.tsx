@@ -4,6 +4,7 @@ import { api, ApiError } from "@/api/client";
 import { useDocument, type Doc, type MenuReview as Review, type MenuRow } from "@/api/documents";
 import { AllergyQuestions } from "./AllergyQuestions";
 import { fmtDate } from "@/domain/datetime";
+import { AGENT } from "@/domain/agentNames";
 
 const meals = ["아침", "오전 간식", "점심", "오후 간식", "저녁"];
 const when = (r: { day?: string | null; meal?: string | null }) => [r.day && fmtDate(r.day), r.meal].filter(Boolean).join(" ");
@@ -48,17 +49,18 @@ function Editor({ doc, review }: {doc: Doc; review: Review}) {
     },
   });
   const patch = (i:number, change:Partial<ReturnType<typeof editable>>) => setRows(rows.map((r, k) => i === k ? {...r,...change} : r));
-  const done = review.rows.every(r => r.status === "confirmed") && !other.length;
-  return (
-    <section className="grid gap-3 rounded-lg bg-card p-3 text-callout text-ink" style={{padding: 16, gap: 12}} aria-label="식단 확인">
-      <b className="text-headline">식단 {done ? "확인함" : "확인 전"}</b>
+  /* 못 읽었거나 다른 자료와 다를 때만 펼쳐 보인다. 그 밖에는 고칠 때만 열게 한 줄로 접는다(12/29 성주) */
+  const trouble = !dated.length || !!other.length || review.rows.some(r => r.status === "unread");
+  if (!trouble && !review.editable) return null;
+  const body = (
+    <>
       {review.rows.filter(r=>r.status==="unread").map(r =>
         <p role="alert" key={r.id}>못 읽음 · {when(r)} {r.evidence.reason} {r.evidence.unused?.map(t=>t.token).join(", ")}</p>)}
       {other.map(r => <p key={r.id}>다른 자료와 달라요 · {r.title} · {when(r)} · {r.dishes.map(d=>d.name+d.marks).join(", ")}</p>)}
       {rows.map((r,i) => {
         const original = dated.find(o => o.id === r.id);
         return (
-          <details key={r.id ?? i} className="rounded-md bg-fill p-2">
+          <details key={r.id ?? i} className="rounded-md border border-line p-2">
             <summary style={{padding: 10}}>{when(r)} · {r.foods.map(([name,mark]) => name+mark).join(", ") || "채우기"}</summary>
             <div className="mt-2 grid gap-2">
               {original?.evidence.lines?.map((line,j) => <p className="break-words text-footnote" key={j}>{line.quote}</p>)}
@@ -75,14 +77,14 @@ function Editor({ doc, review }: {doc: Doc; review: Review}) {
                   <input className={field+" flex-1"} aria-label="끼니 원문" placeholder="예) 점심" value={r.label} onChange={e=>patch(i,{label:e.target.value})}/>
                 </div>
                 <Pairs values={r.foods} labels={["음식","표시 원문"]} onChange={foods=>patch(i,{foods})}/>
-                <button type="button" onClick={()=>setRows(rows.filter((_,k)=>k!==i))}>이 끼니 제외</button>
+                <button type="button" style={{minHeight:44}} className="text-footnote font-semibold text-danger" onClick={()=>setRows(rows.filter((_,k)=>k!==i))}>이 끼니 제외</button>
               </>}
             </div>
           </details>
         );
       })}
       {review.editable && <>
-        <button className="text-accent-ink" type="button" onClick={()=>setRows([...rows,editable()])}>+ 빠진 날짜·끼니 채우기</button>
+        <button className="rounded-md bg-tint p-2 font-semibold text-accent-ink" style={{minHeight:44}} type="button" onClick={()=>setRows([...rows,editable()])}>+ 빠진 날짜·끼니 채우기</button>
         <details><summary>알레르기 번호 풀이 {legend.length}개</summary>
           <Pairs values={legend} labels={["번호","품목"]} onChange={setLegend} />
         </details>
@@ -90,11 +92,27 @@ function Editor({ doc, review }: {doc: Doc; review: Review}) {
           {doc.chunks?.map(c=><p className="whitespace-pre-wrap break-words" key={c.index}>{c.content}</p>)}
         </details>
         {!rows.length && !legend.length && <label><input type="checkbox" checked={noMenu} onChange={e=>setNoMenu(e.target.checked)}/> 옮길 식단이 없어요</label>}
-        <button type="button" style={{minHeight:44}} className="rounded-md bg-ink p-3 text-card" disabled={save.isPending}
+        <button type="button" style={{minHeight:44}} className="rounded-md bg-accent p-3 font-semibold text-on-accent disabled:opacity-50" disabled={save.isPending}
           onClick={()=>save.mutate()}>{save.isPending ? "저장 중" : other.length ? "이 자료가 맞아요" : "식단 확인"}</button>
         {save.isError && <p role="alert">{save.error instanceof ApiError && save.error.status===409 ?
           "자료가 바뀌었어요. 다시 열어 주세요." : "날짜·끼니·음식과 번호를 원문에 맞춰 주세요."}</p>}
       </>}
+    </>
+  );
+  const box = "rounded-lg bg-card text-callout text-ink shadow-card";
+  return trouble ? (
+    <section className={"grid gap-3 " + box} style={{padding: 16, gap: 12}} aria-label="식단 확인">
+      <b className="text-headline">확인할 식단이 있어요</b>
+      {body}
+    </section>
+  ) : (
+    <section className={box} aria-label="식단 확인">
+      <details>
+        <summary className="font-semibold" style={{padding: "14px 16px", cursor: "pointer"}}>{AGENT.schedule}가 읽은 식단
+          {review.rows.every(r => r.status === "confirmed") ? <span className="ml-2 text-footnote font-normal text-ink2">확인함</span>
+            : <span className="block text-footnote font-normal text-ink2">원문과 맞는지 보고, 다르면 고쳐 주세요.</span>}</summary>
+        <div className="grid gap-3" style={{padding: "0 16px 16px", gap: 12}}>{body}</div>
+      </details>
     </section>
   );
 }
@@ -102,12 +120,12 @@ function Editor({ doc, review }: {doc: Doc; review: Review}) {
 export function MenuReview({id}: {id:string}) {
   const q = useDocument(id);
   const review = q.data?.menu_review;
-  if (q.isError) return <button type="button" onClick={()=>void q.refetch()}>식단 다시 불러오기</button>;
-  if (q.isLoading || review?.state==="reading") return <p role="status">식단을 읽는 중이에요. 창을 닫아도 자료에서 다시 볼 수 있어요.</p>;
+  if (q.isError) return <button type="button" style={{minHeight:44}} className="rounded-md bg-tint p-2 font-semibold text-accent-ink" onClick={()=>void q.refetch()}>식단 다시 불러오기</button>;
+  if (q.isLoading || review?.state==="reading") return <p role="status" className="text-footnote text-ink2">식단을 읽는 중이에요. 창을 닫아도 자료에서 다시 볼 수 있어요.</p>;
   if (!q.data || !review || review.state === "empty") return null;
   const asks = review.questions;
   return <>
-    {asks === null && <p role="status">알레르기 물음을 준비하는 중이에요.</p>}
+    {asks === null && <p role="status" className="text-footnote text-ink2">알레르기 물음을 준비하는 중이에요.</p>}
     {!!asks?.length && <AllergyQuestions key={asks.map(a=>a.item+a.foods.map(f=>f.day+f.meal+f.name)).join()} doc={q.data} questions={asks}/>}
     <Editor key={review.rows.map(r=>r.id).join()} doc={q.data} review={review}/>
   </>;

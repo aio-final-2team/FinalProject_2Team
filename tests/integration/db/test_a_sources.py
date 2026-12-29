@@ -70,8 +70,8 @@ def test_active_sources_and_parent_visibility(seeded_db, pending):
                      dict(end=TODAY - timedelta(days=1), id=expired["id"]))
         rows = ports.documents(conn, ORG, PARENT, "inquiry", "notice", EVENT)
         assert [r["content"] for r in rows] == [f"{EVENT} 현재"]
-        assert [r["document_id"] for r in ports.calendar(conn, ORG, PARENT, "inquiry", EVENT)] == [current["id"]]
-        assert len(ports.calendar(conn, ORG, STAFF, "event_check", EVENT)) == 2
+        assert [r["document_id"] for r in ports.event_lines(conn, ORG, PARENT, "inquiry", EVENT)] == [current["id"]]
+        assert len(ports.event_lines(conn, ORG, STAFF, "event_check", EVENT)) == 2
 
 
 def test_class_and_complaint_scope(seeded_db, pending):
@@ -80,13 +80,13 @@ def test_class_and_complaint_scope(seeded_db, pending):
     upload(f"{EVENT} 통신문", [])
     with seeded_db.begin() as conn:
         assert len(ports.documents(conn, ORG, STAFF, "daily_note", "notice", EVENT)) == 1
-        rows = ports.calendar(conn, ORG, PARENT, "complaint", EVENT)
+        rows = ports.event_lines(conn, ORG, PARENT, "complaint", EVENT)
         assert {r["content"] for r in rows} == {f"{EVENT} 통신문", f"{EVENT} 일정"}
         for kind in ("child_records", "daily_notes", "care", "consult_timetable"):
             with pytest.raises(ValueError):
                 ports.documents(conn, ORG, PARENT, "complaint", kind, EVENT)
         with pytest.raises(PermissionError):
-            ports.calendar(conn, uuid4(), STAFF, "daily_note", EVENT)
+            ports.event_lines(conn, uuid4(), STAFF, "daily_note", EVENT)
 
 
 def test_validate_entire_replacement_before_card_write(seeded_db, monkeypatch, pending):
@@ -100,7 +100,7 @@ def test_validate_entire_replacement_before_card_write(seeded_db, monkeypatch, p
     monkeypatch.setattr(FakeLaw, "fail", False)
     law = ports.law_article(PARENT, "infection")
     with seeded_db.begin() as conn:
-        notice, schedule = sorted(ports.calendar(conn, ORG, PARENT, "inquiry", EVENT), key=lambda r: r["source"])
+        notice, schedule = sorted(ports.event_lines(conn, ORG, PARENT, "inquiry", EVENT), key=lambda r: r["source"])
         good = dict(chunk_id=notice["id"], quote="수건", score=1.0)
         args = conn, ORG, PARENT, "complaint", card
         for bad in (dict(good, quote="없는 구절"), dict(good, chunk_id=schedule["id"], quote="수건"),
@@ -149,7 +149,7 @@ def test_document_transport_error_only_once(error, expected):
         raise error
 
     with pytest.raises(expected):
-        ports.calendar(SimpleNamespace(execute=execute), ORG, STAFF, "event_check", EVENT)
+        ports.event_lines(SimpleNamespace(execute=execute), ORG, STAFF, "event_check", EVENT)
     assert len(calls) == 1
 
 
@@ -257,5 +257,5 @@ def test_enqueue_failure_rolls_back_activation(seeded_db, pending, monkeypatch):
     row, _ = upload(EVENT, old=old["id"])
     assert row["ingest_status"] == "failed" and row["chunk_count"] == 0
     with seeded_db.begin() as conn:
-        rows = ports.calendar(conn, ORG, STAFF, "event_check", EVENT)
+        rows = ports.event_lines(conn, ORG, STAFF, "event_check", EVENT)
         assert [r["document_id"] for r in rows] == [old["id"]]
