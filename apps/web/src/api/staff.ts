@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api } from "./client";
+import { api, ApiError } from "./client";
 
 /** 한국 시간(KST) 기준 날짜 도우미. 서버 날짜·시간이 모두 KST라서 브라우저 시간대와 무관하게 맞춘다 */
 const DAY = 86_400_000;
@@ -59,6 +59,28 @@ export function useCreateBusyBlock() {
     mutationFn: (b: { date: string; start: string; end: string; kind: BusyKind }) =>
       api<BusyBlock>("/api/v1/staff/busy-blocks", { method: "POST", body: JSON.stringify({ start_at: kstIso(b.date, b.start), end_at: kstIso(b.date, b.end), kind: b.kind }) }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["busy-blocks"] }),
+  });
+}
+
+/** 바쁜 시간 여러 날 저장. 새로 만든 날만 옛것을 지워, 중간에 안 돼도 있던 시간이 사라지지 않는다. once라 다시 눌러도 겹쳐 생기지 않는다 */
+export function useSaveBusy() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { start: string; end: string; kind: BusyKind; add: string[]; remove: { id: number; after: string | null }[] }) => {
+      const taken: string[] = [], failed: string[] = [];
+      const left: number[] = [];
+      for (const date of v.add) {
+        try {
+          await api<BusyBlock>("/api/v1/staff/busy-blocks", { method: "POST", body: JSON.stringify({ start_at: kstIso(date, v.start), end_at: kstIso(date, v.end), kind: v.kind, once: true }) });
+        } catch (e) { (e instanceof ApiError && e.code === "SLOT_TAKEN" ? taken : failed).push(date); }
+      }
+      for (const r of v.remove) {
+        if (r.after && (taken.includes(r.after) || failed.includes(r.after))) continue;
+        try { await api<void>(`/api/v1/staff/busy-blocks/${r.id}`, { method: "DELETE" }); } catch { left.push(r.id); }
+      }
+      return { taken, failed, left };
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: ["busy-blocks"] }),
   });
 }
 
