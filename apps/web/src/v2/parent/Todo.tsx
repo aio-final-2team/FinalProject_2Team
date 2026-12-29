@@ -4,6 +4,7 @@
    - 홈 할 일은 같은 종류·같은 할 일을 한 줄로 묶어 'N건', 주인 화면(상담·요청)으로 보낸다.
    - 웹(1240px 이상)은 본문을 넓히고 오른쪽 칸에 확인할 일·원 일정.
    상태 글은 서버 status_label·next_action 그대로 쓴다. */
+import { mergeEvents } from "@/domain/calendar";
 import { Fragment, type ReactNode } from "react";
 import { isCancelled } from "@/domain/status";
 import { Link } from "react-router";
@@ -260,19 +261,6 @@ export function WebRail() {
   );
 }
 
-/** 통신문끼리 날짜가 달라 같은 일정이 두 줄로 오면(겨울방학 24일·26일) 앞 날짜 한 줄로 합친다. 다른 날짜는 안내 줄에 남는다 */
-export function mergeEvents(items: CalendarItem[]): CalendarItem[] {
-  const kept = new Map<string, CalendarItem>();
-  const out: CalendarItem[] = [];
-  for (const e of items) {
-    if (!e.conflict || !e.conflict_dates?.length) { out.push(e); continue; }
-    const k = `${e.title}|${[...e.conflict_dates].sort().join(",")}`;
-    const first = kept.get(k);
-    if (!first) { const c = { ...e, sources: [...(e.sources ?? [])] }; kept.set(k, c); out.push(c); continue; }
-    for (const src of e.sources ?? []) if (!first.sources.some((x) => x.document_id === src.document_id)) first.sources.push(src);
-  }
-  return out;
-}
 
 const WD = (d: string) => "일월화수목금토"[new Date(`${d}T12:00:00Z`).getUTCDay()];
 const mdk = (d: string) => `${Number(d.slice(5, 7))}월 ${Number(d.slice(8, 10))}일`;

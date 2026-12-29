@@ -1,3 +1,4 @@
+import { EventRow, MonthCal, ScheduleList, useSchedule } from "../MonthCal";
 import { distinctNotifications } from "@/api/notifications";
 import { setTheme, useTheme } from "@/app/theme";
 /* 학부모 v2 · 전체(P10)와 알림(P9). 캔버스 형태 그대로.
@@ -170,37 +171,18 @@ export function AlertsV2() {
 
 /** 원 일정(12/23 벤치마킹: Google·Apple 캘린더 목록): 달별로 묶고, 줄은 날짜·제목·남은 날. 출처는 맨 아래 한 줄로 모은다 */
 export function ScheduleV2() {
-  const cal = useCalendar(kstDate(0), kstDate(30));
-  const items = mergeEvents(cal.data ?? []);
-  const thisYear = kstDate(0).slice(0, 4);
-  const months: { key: string; title: string; items: typeof items }[] = [];
-  for (const e of items) {
-    const key = e.date.slice(0, 7);
-    let m = months.find((x) => x.key === key);
-    if (!m) { m = { key, title: `${key.slice(0, 4) === thisYear ? "" : `${key.slice(0, 4)}년 `}${Number(key.slice(5, 7))}월`, items: [] }; months.push(m); }
-    m.items.push(e);
-  }
+  const today = kstDate(0);
+  const s = useSchedule(today);
+  const rows = s.rows.map((e) => ({ e, node: (
+    <EventRow key={`${e.date}-${e.title}-${e.document_id}`} e={e} today={today} to={`/parent/notice/${e.document_id}`}
+      warn={e.conflict && e.conflict_dates?.length ? `통신문마다 날짜가 달라요(${e.conflict_dates.map(md).join(", ")}). 선생님께 확인해 주세요.` : undefined} />
+  ) }));
   return (
     <>
-      <BackTop to="/parent/all" label="전체" title="원 일정" sub="앞으로 30일" />
+      <BackTop to="/parent/all" label="전체" title="원 일정" sub="원에서 확정한 일정이에요. 누르면 원문이 열려요." />
       <main className="body">
-        {cal.isPending ? <div className="skel" /> : cal.isError ? (
-          <BState face="sorry"><h3>일정을 불러오지 못했어요</h3><button type="button" className="btn ghost" onClick={() => cal.refetch()}>다시 불러오기</button></BState>
-        ) : items.length === 0 ? (
-          <BState face="guide"><h3>앞으로 30일 안에 잡힌 원 일정이 없어요</h3></BState>
-        ) : (
-          <>
-            {months.map((m) => (
-              <section key={m.key} className="pweek">
-                <p className="pweek-t">{m.title}</p>
-                <div className="card rlist pnotes">
-                  {m.items.map((e) => <SchedRow key={`${e.date}-${e.title}`} e={e} />)}
-                </div>
-              </section>
-            ))}
-            <p className="small" style={{ textAlign: "center", margin: "4px 0 0" }}>선생님이 확인한 일정이에요. 누르면 통신문 원문이 열려요</p>
-          </>
-        )}
+        <MonthCal s={s} />
+        <ScheduleList s={s} rows={rows} fail={<BState face="sorry"><h3>일정을 불러오지 못했어요</h3><button type="button" className="btn ghost" onClick={() => void s.q.refetch()}>다시 불러오기</button></BState>} />
       </main>
     </>
   );

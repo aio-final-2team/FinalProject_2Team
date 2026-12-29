@@ -22,7 +22,7 @@ export type MenuQuestion = { item: string; suggested: string[];
 /** questions가 null이면 서버가 알레르기 물음을 준비하는 중이에요 */
 export type MenuReview = { state: "reading" | "empty" | "ready"; rows: MenuRow[]; editable: boolean;
   alternatives?: (Pick<MenuRow, "id" | "day" | "meal" | "dishes" | "legend"> & { title: string })[]; questions?: MenuQuestion[] | null };
-export type Doc = { menu_review?: MenuReview | null; id: string; title: string; display_title?: string | null; doc_type: string; status: string; effective_from: string; effective_to: string | null; ingest_status: string; chunk_count: number; classroom_ids?: string[]; chunks?: Chunk[]; conflicts?: DocConflict[]; comparison?: "waiting" | "failed" | "done" | null; open_conflicts?: number; checking?: { index: number; line: number; value: string; changed?: boolean }[]; error?: { code: string; message: string } | null };
+export type Doc = { menu_review?: MenuReview | null; visibility?: string; id: string; title: string; display_title?: string | null; doc_type: string; status: string; effective_from: string; effective_to: string | null; ingest_status: string; chunk_count: number; classroom_ids?: string[]; chunks?: Chunk[]; conflicts?: DocConflict[]; comparison?: "waiting" | "failed" | "done" | null; open_conflicts?: number; checking?: { index: number; line: number; value: string; changed?: boolean }[]; error?: { code: string; message: string } | null };
 
 export const DOC_TYPE_LABEL: Record<string, string> = { notice: "가정통신문", menu: "식단표", schedule: "일정", policy: "운영 규정", consult_timetable: "상담 시간표", law: "법령", public_data: "공공 자료" };
 
