@@ -116,7 +116,7 @@ def must(rows):
     cells = {(p["item"], p["dish"], p["marks"]): [[seen.get((week, r, p["item"], p["dish"], p["marks"])) for week in p["weeks"]]
                                                   for r in rounds] for p in pairs}
     done = sum(all(v is True for week in v3 for v in week) for v3 in cells.values())
-    ok = say(done == len(pairs) and rounds, f"꼭 물어야 할 {len(pairs)}쌍 가운데 {done}쌍을 {len(rounds)}회 모두, 나오는 주마다 물음")
+    ok = say(done == len(pairs) and bool(rounds), f"꼭 물어야 할 {len(pairs)}쌍 가운데 {done}쌍을 {len(rounds)}회 모두, 나오는 주마다 물음")
     table(["", "품목", "음식", "적힌 번호의 이름", *(f"{r}회 물음/나온 주" for r in rounds)], [
         ["" if all(v is True for week in v3 for v in week) else "**빠짐**", *key,
          *(f"{sum(v is True for v in week)}/{len(week)}" + (f" (못 읽음 {week.count(None)})" if None in week else "") for week in v3)]
