@@ -619,6 +619,7 @@ class DocumentEventRow(BaseModel):
 
 
 class DocumentEventReview(BaseModel):
+    unread_pages: list[int] = Field(default_factory=list)
     state: Literal["reading", "failed", "empty", "ready"]
     rows: list[DocumentEventRow]
 

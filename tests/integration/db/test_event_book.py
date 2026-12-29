@@ -177,4 +177,4 @@ def test_failed_reading_is_shown_and_retried_with_the_comparison(db_client, monk
 def test_past_events_ask_nothing(db_client):
     past = (datetime.now(KST).date() - timedelta(days=3)).isoformat()
     doc = upload(db_client, f"- 휴원: {past}", effective_from=past)
-    assert show(db_client, doc)["event_review"] == {"state": "empty", "rows": []} and tasks(db_client) == []
+    assert show(db_client, doc)["event_review"] == {"state": "empty", "rows": [], "unread_pages": []} and tasks(db_client) == []

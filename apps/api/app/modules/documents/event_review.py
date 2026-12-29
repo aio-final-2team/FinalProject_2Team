@@ -3,6 +3,7 @@
 from sqlalchemy import text
 
 from app.core.calendar import disputed
+from app.core import page_images
 from app.core.db import transaction
 from app.modules.documents import calendar, compare_jobs, compare_review
 
@@ -50,7 +51,7 @@ def view(user, doc):
             return None
         lines = _lines(rows, compare_review.unsettled(conn, user.org_id),
                        compare_jobs.state(conn, user.org_id, doc["id"]) == "done")
-    return dict(state=STATES.get(job) or ("ready" if lines else "empty"), rows=lines)
+    return dict(state=STATES.get(job) or ("ready" if lines else "empty"), rows=lines, unread_pages=page_images.missing(doc["id"]))
 
 
 def tasks(conn, org):
