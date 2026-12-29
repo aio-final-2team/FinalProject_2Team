@@ -7,6 +7,7 @@ import { Link } from "react-router";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useAlbum } from "@/api/feed";
 import { onePerFile, useFamilyClassPhotos } from "@/api/classPhotos";
+import { useMeals, type Dish } from "@/api/meals";
 import { useMyRequests, type CareInput, type RequestSummary, type RequestType } from "@/api/requests";
 import { calendarQuery, kstDate, kstDay, kstHm, useCalendar } from "@/api/staff";
 import { AuthPhoto } from "@/components/AuthPhoto";
@@ -53,6 +54,7 @@ type Props = { look: Look; child: Child; name: string; onAsk?: () => void; onEmp
 export function Found(p: Props) {
   if (p.look.what === "supplies" && p.look.need && p.look.from > kstDate(0)) return <SuppliesFound {...p} />;
   if (p.look.what === "medication" || p.look.what === "pickup") return <CareFound {...p} />;
+  if (p.look.what === "meal") return <MealFound {...p} />;
   if (NOTE_KEYS[p.look.what]) return <NoteFound {...p} />;
   if (p.look.what === "photos") return <PhotoFound {...p} />;
   if (p.look.what === "calendar" || p.look.what === "notices") return <CalFound {...p} />;
@@ -118,6 +120,37 @@ function NoteFound({ look, child, name, onAsk, onEmpty }: Props) {
       {links}
       {hits.length > SHOWN && <p className="small" style={{ margin: 0 }}>{hits.length - SHOWN}개 더 있어요. 날짜를 좁혀 물어봐 주세요.</p>}
       {missing.length > 0 && hits.length > 0 && <p className="small" style={{ margin: 0 }}>{missing.map((d) => md(d)).join(", ")} 알림장은 아직 없어요.</p>}
+    </Shell>
+  );
+}
+
+const dishText = (d: Dish) => d.name + (d.numbers.length ? `(${d.numbers.map((n) => d.names[n] ?? `${n}번 원에 확인 중`).join("·")})` : "");
+
+/** 식단은 알림장에 적힌 날은 알림장으로, 아직 알림장이 없는 날(오늘·앞날)은 원이 올린 식단표로 답한다 */
+function MealFound({ look, child, name, onAsk, onEmpty }: Props) {
+  const { days, ready, failed, hits, links } = useNoteHits(look, child, name);
+  const menu = useMeals(look.from, look.to, child.id);
+  const plan = menu.data.filter((d) => d.meals.length > 0 && !hits.some((h) => h.d === d.date));
+  const broken = failed || menu.isError;
+  const count = hits.length + plan.length;
+  useEmpty(ready && !menu.isPending && !broken, count, onEmpty);
+  if (!ready || menu.isPending) return <>식단을 찾고 있어요.</>;
+  const where = span(look.from, look.to);
+  const line = !count ? (broken ? "식단을 다 불러오지 못했어요. 잠시 뒤 다시 물어봐 주세요." : `${where} 식단은 알림장과 식단표에 없어요.`)
+    : days.length > 1 ? `${where} 식단이에요.` : `${where} ${hits.length ? "알림장" : "식단표"}에 이렇게 적혀 있어요.`;
+  const shown = plan.slice(0, SHOWN);
+  return (
+    <Shell line={line} onAsk={onAsk} quiet={!count && !broken && !!onEmpty}>
+      {links}
+      {shown.map((d) => (
+        <Link key={d.date} className="src" to="/parent/all/meals"><b>{md(d.date)}({weekday(d.date)}) 식단표</b>
+          {d.meals.map((m) => <span key={m.meal}>{m.meal} · {m.dishes.map(dishText).join(", ")}</span>)}
+          {d.missing.length > 0 && <span>{d.missing.join(", ")} · 원에 확인 중이에요</span>}
+        </Link>
+      ))}
+      {shown.some((d) => d.meals.some((m) => m.dishes.some((x) => x.numbers.length))) && <p className="small" style={{ margin: 0 }}>괄호 안은 식단표에 적힌 알레르기 재료예요.</p>}
+      {Math.max(0, hits.length - SHOWN) + plan.length - shown.length > 0 && <p className="small" style={{ margin: 0 }}>{Math.max(0, hits.length - SHOWN) + plan.length - shown.length}개 더 있어요. 날짜를 좁혀 물어봐 주세요.</p>}
+      {broken && count > 0 && <p className="small" style={{ margin: 0 }}>다 불러오지 못해 더 있을 수 있어요.</p>}
     </Shell>
   );
 }
