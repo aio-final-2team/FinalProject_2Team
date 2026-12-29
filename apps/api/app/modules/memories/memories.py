@@ -504,7 +504,7 @@ def _save_rejection(connection, user, card, decision, reason_code, content, *, r
     """), {"org": user.org_id, "owner": user.id, "code": reason_code,
            "content": content,
            "structured": json.dumps({"decision": decision, "card_version": card["version"],
-                                     "reason_generated": reason_generated}), "card": card["id"]})
+                                     **({"reason_generated": True} if reason_generated else {})}), "card": card["id"]})
 
 
 def suggest_rule_after_commit(user, card, reason_code):

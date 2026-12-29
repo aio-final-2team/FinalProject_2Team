@@ -4,13 +4,14 @@ from pathlib import Path
 from uuid import uuid4
 
 import pytest
-from playwright.sync_api import expect
 
 from tests.integration.api.test_mt_web_reviews import browser as browser, web as web
 
 
 @pytest.mark.parametrize("width", [390, 1280])
 def test_same_title_candidates_keep_only_the_second_edit(web, width):
+    from playwright.sync_api import expect
+
     page, open_page, writes, _ = web
     page.set_viewport_size(dict(width=width, height=1000))
     photos = [str(uuid4()), str(uuid4())]

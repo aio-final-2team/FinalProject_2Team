@@ -41,7 +41,10 @@ def test_rejection_origin_survives_storage(monkeypatch, reason, mode):
         saved, = rows
         content, structured = saved["content"], json.loads(saved["structured"])
     assert content == (reason or "거절 이유: policy")
-    assert structured == dict(decision="reject", card_version=1, reason_generated=not reason)
+    expected = dict(decision="reject", card_version=1)
+    if not reason:
+        expected["reason_generated"] = True
+    assert structured == expected
 
 
 def test_only_the_server_rule_title_is_marked_generated():
