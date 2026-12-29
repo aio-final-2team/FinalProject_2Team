@@ -454,3 +454,33 @@ def test_conflicting_date_refs_trigger_one_retry_and_keep_both_events(read):
                        {"events": items, "event_dates": linked})
     assert len(rows) == len(asked) == 2 and all(r[4] == "pending" for r in rows)
     assert "서로 다른 답" in asked[-1]["wrong_cells"][0][1]
+
+
+@pytest.mark.parametrize("name", ["겨울공연", "겨울공연 안내"])
+@pytest.mark.parametrize("weekday", ["월", "목"])
+def test_duplicate_calendar_mismatch_survives_both_name_and_key_merges(read, name, weekday):
+    items = [event("겨울공연", 0, "2026-12-24", "12월 24일"),
+             event(name, 1, "2026-12-24", f"12/24({weekday})")]
+    rows, _ = read(f"{name} 12/24({weekday})", items, title="[TEST] 겨울공연 12월 24일")
+    assert len(rows) == 1 and rows[0][4] == ("unread" if weekday == "월" else "pending")
+    assert weekday != "월" or rows[0][5] == "날짜와 요일이 달력과 맞지 않아요"
+
+
+def test_pair_confirmation_doubt_does_not_replace_a_read_duplicate(read):
+    items = [event("겨울공연", 0, "2026-12-24", "12월 24일"),
+             event("겨울 공연", 1, "2026-12-24", "12/24(목)")]
+    rows, asked = read("겨울공연 12/24(목)", items, title="[TEST] 겨울공연 12월 24일", yes=[])
+    assert len(rows) == 1 and rows[0][4:] == ("pending", None) and "questions" in asked[-1]
+
+
+def test_source_copy_doubt_does_not_replace_a_read_duplicate(read):
+    items = [event("겨울공연", 0, "2026-12-24", "12월 24일"), event("겨울공연", 1, "2026-12-24", "12/25")]
+    rows, asked = read("겨울공연 12/24(목)", items, title="[TEST] 겨울공연 12월 24일")
+    assert len(rows) == 1 and rows[0][4:] == ("pending", None) and "wrong_cells" in asked[-1]
+
+
+def test_duplicate_end_weekday_mismatch_is_left_for_a_person(read):
+    items = [event("겨울공연", 0, "2026-12-24", "12월 24일", last="2026-12-25", last_text="12월 25일"),
+             event("겨울공연", 1, "2026-12-24", "12/24", last="2026-12-25", last_text="12/25(월)")]
+    rows, _ = read("겨울공연 12/24~12/25(월)", items, title="[TEST] 겨울공연 12월 24일부터 12월 25일")
+    assert len(rows) == 1 and rows[0][4:] == ("unread", "끝나는 날짜와 요일이 달력과 맞지 않아요")

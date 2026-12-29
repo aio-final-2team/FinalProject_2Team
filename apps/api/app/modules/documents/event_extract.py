@@ -97,7 +97,7 @@ def _dated(event, lines, start, months, end):
     if not _on(tokens[0], event.first, start, months):
         return "옮김"
     if not event.weekdays and (weekday := _weekday(line, event.when, tokens[0])) and weekday != WEEK[event.first.weekday()]:
-        return "날짜와 요일이 달력과 맞지 않아요"
+        return "날짜와 요일이 달력과 맞지 않아요", True
     return None
 
 
@@ -114,7 +114,7 @@ def _ends(event, lines, start):
     for token in tokens:
         if _on(token, event.last, start, near):
             weekday = next((w for line in joined if (w := _weekday(line, text, token))), None)
-            return "끝나는 날짜와 요일이 달력과 맞지 않아요" if weekday and weekday != WEEK[event.last.weekday()] else None
+            return ("끝나는 날짜와 요일이 달력과 맞지 않아요", True) if weekday and weekday != WEEK[event.last.weekday()] else None
     # '1박 2일', '3일간'은 날짜가 아니라 날수다
     if (event.last - event.first).days + 1 in map(int, re.findall(r"\d+", text)):
         return None
@@ -192,6 +192,7 @@ def _check(events, dates, wrong, refs, lines, positions, start, months, rooms, e
     far = []
     for i, event in enumerate(events):
         problem, why = _problem(event, lines, start, months, rooms, end)
+        why, calendar_mismatch = why if isinstance(why, tuple) else (why, False)
         if problem:
             wrong.append([f"events.{i}", problem, why])
             why = "원문과 맞춰 보지 못했어요"
@@ -199,7 +200,7 @@ def _check(events, dates, wrong, refs, lines, positions, start, months, rooms, e
             far.append(event)
         spans, weekly = _expand(event) if not why else ([(event.first, event.last)], {})
         why = why or weekly.get("reason")
-        extra = weekly | (dict(reason=why) if why else {})
+        extra = weekly | (dict(reason=why, calendar_mismatch=calendar_mismatch) if why else {})
         rows += [_row(event, day, last, "unread" if why else "pending", positions, lines, extra) for day, last in spans]
     for number, ref in refs.items():
         if number not in dates or dates[number] is not None and dates[number] not in ids:
@@ -212,7 +213,7 @@ def _check(events, dates, wrong, refs, lines, positions, start, months, rooms, e
 def _merged(rows):
     """같은 일을 같은 날로 여러 줄에 적은 것은 한 줄이다. 읽힌 줄을 앞세운다."""
     kept = {}
-    for row in sorted(rows, key=lambda row: row["status"] != "pending"):
+    for row in sorted(rows, key=lambda row: (not row["evidence"].get("calendar_mismatch"), row["status"] != "pending")):
         kept.setdefault((row["title"].replace(" ", ""), row["date"], row["end_date"]), row)
     seen, result = set(), []
     for row in kept.values():
