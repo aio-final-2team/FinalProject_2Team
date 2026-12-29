@@ -1,7 +1,10 @@
 """사람이 고른 정정만 반마다 검토로 남긴다. 원문·초안은 한 event_checks 줄에서 공유한다."""
 
+from datetime import date
+
 from sqlalchemy import text
 
+from app.core.action_cards import day_text
 from app.core.db import transaction
 from app.modules.cards import commands as cards
 from app.modules.consultations import ports as checks
@@ -62,8 +65,16 @@ def changed(conn, user, old, body, event_id):
         return dict(side=side, document_id=str(row["document_id"]), chunk=-1, line=0,
                     quote=value, value=value, key=value, days=[str(row["date"])])
     facts = [fact("old", old), fact("new", body)]
+    key = str(uuid5(event_id, str(facts)))  # 표시만 바꾸고 같은 고침의 번호와 날짜 근거는 유지한다.
+    years = {day.year for row in (old, body) for day in (row["date"], row["end_date"]) if day}
+    basis = date.min if len(years) > 1 else old["date"]
+    for item, row in zip(facts, (old, body)):
+        value = " ~ ".join(day_text(day, basis).replace("일 (", "일(")
+                           for day in (row["date"], row["end_date"]) if day)
+        value += " 휴원" if row["closed"] else " 정상 운영" if old["closed"] != body["closed"] else ""
+        item.update(quote=value, value=value)
     check = checks.open_document_check(conn, user.org_id, dispatch,
-        str(uuid5(event_id, str(facts))), facts, dict(what=body["title"], closed=body["closed"]))
+        key, facts, dict(what=body["title"], closed=body["closed"]))
     checks.choose_document_check(conn, check["id"], "new", user.id)
     enqueue(conn, user.org_id, check["id"], lost=[old])
 
