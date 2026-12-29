@@ -8,7 +8,7 @@ from app.modules.consultations import bookings, slot_audit
 from app.api.labels import notice_kinds, parent_label, resolution, staff_label, timeline_stage
 from app.api.schemas.requests import RequestType
 from app.core import config, scope
-from app.core.constants import CARE_REQUEST_TYPES, MEDICATION_FIELDS
+from app.core.constants import CARE_REQUEST_TYPES, CONSULTATION_WINDOW_DAYS, MEDICATION_FIELDS
 from app.core.care import request_intent
 from app.core.db import transaction
 from app.core.schedule import KST
@@ -285,14 +285,14 @@ def _slot_candidates(connection, req, teacher, now, preference, count=3):
     from app.modules.consultations import slots
     from app.modules.memories.memories import load_preferences
 
-    if not teacher:
+    if not teacher or (preference or {}).get("invalid_date"):
         return []
     org = req["org_id"]
     rules = slots.slot_rules(connection, org, teacher)
     explicit = preference or {}
     ranking = slots.preferred_or_memory(explicit, load_preferences(connection, org, req["requester_id"]))
     candidates = []
-    for offset in range(1, 15):
+    for offset in range(1, CONSULTATION_WINDOW_DAYS + 1):
         day = now.date() + timedelta(days=offset)
         iso = day.isoformat()
         if not explicit.get("date_from", iso) <= iso <= explicit.get("date_to", iso):

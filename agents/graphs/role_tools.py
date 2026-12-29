@@ -10,7 +10,7 @@ from agents.graphs.work_types import ROUTES
 from agents.guardrails.injection import suspicious_value
 from agents.guardrails.sensitive import mask_nested, mask_sensitive
 from app.modules.orchestration import flow_audit
-from app.core.constants import MEDICATION_FIELDS
+from app.core.constants import CONSULTATION_WINDOW_DAYS, MEDICATION_FIELDS
 from app.core.request_rules import RECLASSIFY_TYPES
 from app.modules.documents.tools import CHILD_TOOLS, INQUIRY_TOOLS, DOC_TYPES, MAX_DAYS, MAX_QUERY, RECORD_DAYS, _doc_args, open_days
 from app.modules.orchestration.interfaces import CardDraft, Hold, HoldCode, Report, RoleResult
@@ -407,7 +407,7 @@ class Toolbox:
 
 
 def in_slot_window(today, day):
-    return 0 <= (day - today).days <= 14
+    return 0 <= (day - today).days <= CONSULTATION_WINDOW_DAYS
 
 
 def slot_question(candidates):

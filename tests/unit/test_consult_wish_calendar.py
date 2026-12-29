@@ -1,0 +1,63 @@
+"""[TEST] 연말 달력과 모순된 날짜를 고르지 않는 상담 희망 읽기예요."""
+import json
+from datetime import datetime, timezone
+from unittest.mock import Mock
+
+import pytest
+
+from app.core.constants import CONSULTATION_WINDOW_DAYS
+from app.core.schedule import KST
+from app.modules.consultations import ports, slots
+from app.modules.requests.requests import _slot_candidates
+
+NOW = datetime(2026, 12, 28, 9, tzinfo=KST)
+WRONG = dict(date_from="2027-01-01", date_to="2027-01-01", weekdays=[3])
+RIGHT = dict(date_from="2026-12-31", date_to="2026-12-31", weekdays=[3])
+
+
+def test_calendar_uses_korean_today_and_includes_the_last_allowed_day():
+    data = slots.preference_input("[TEST] 목요일 010-1234-5678", NOW.astimezone(timezone.utc))
+    assert data["today"] == data["calendar"][0] == "2026-12-28 (월)"
+    assert data["calendar"][3] == "2026-12-31 (목)"
+    assert data["calendar"][-1] == "2027-01-11 (월)"
+    assert len(data["calendar"]) == CONSULTATION_WINDOW_DAYS + 1
+    assert "010-1234-5678" not in data["text"]
+    midnight = NOW.replace(hour=0, minute=1).astimezone(timezone.utc)
+    assert slots.preference_input("[TEST] 내일", midnight)["today"] == "2026-12-28 (월)"
+
+
+@pytest.mark.parametrize("weekdays", [[3], [0, 3]])
+def test_a_single_day_with_a_different_weekday_is_a_format_error(weekdays):
+    with pytest.raises(ValueError):
+        slots.checked_preference(dict(WRONG, weekdays=weekdays))
+    assert slots.checked_preference(RIGHT) == dict(date_from="2026-12-31", date_to="2026-12-31")
+    span = dict(WRONG, date_from="2026-12-28")
+    assert slots.checked_preference(span)["weekdays"] == [3]
+
+
+@pytest.mark.parametrize("second,expected", [(RIGHT, dict(date_from="2026-12-31", date_to="2026-12-31")),
+    (WRONG, {"invalid_date": True}), (TimeoutError("[TEST]"), {"invalid_date": True})])
+def test_retry_uses_the_same_calendar_and_never_guesses_after_a_conflict(second, expected):
+    model = Mock()
+    model.json.side_effect = [WRONG, second]
+    assert slots.read_preference("[TEST] 목요일 5시", NOW, model=model, fallback=WRONG) == expected
+    assert model.json.call_count == 2
+    before, after = model.json.call_args_list
+    assert json.loads(before.args[1]) == json.loads(after.args[1]) == slots.preference_input("[TEST] 목요일 5시", NOW)
+    assert "날짜와 요일이 다르다" in after.args[0]
+
+
+def test_rejected_date_produces_no_candidates_in_both_query_paths():
+    rejected = {"invalid_date": True}
+    # 두 경로 모두 잘못 읽은 날을 조회하거나 저장하지 않고 기존 '다른 날짜' 흐름으로 넘겨요.
+    assert _slot_candidates(None, {}, object(), NOW, rejected) == []
+    assert ports.available(None, None, {}, object(), NOW.date(), rejected) == []
+    assert slots.propose_slots(None, {}, {}, object(), explicit=rejected) == []
+
+
+def test_model_absent_and_non_calendar_failures_keep_the_existing_fallback(monkeypatch):
+    monkeypatch.delenv("LLM_MODEL_SUPERVISOR", raising=False)
+    model = Mock()
+    model.json.side_effect = TimeoutError("[TEST]")
+    assert slots.read_preference("[TEST] 목요일 5시", NOW, model=model) == slots.fallback_preference("[TEST] 목요일 5시", NOW)
+    assert model.json.call_count == 1
