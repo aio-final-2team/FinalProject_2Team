@@ -43,7 +43,7 @@ def test_only_the_wished_time_is_read_again(seeded_db, sent, mode):
     if mode == "followed":  # 부탁한 뒤 새 글로 때를 알리면 그 구절만 읽는다
         body = f"{STORY} 상담하고 싶어요."
         parts = [dict(quote=body, work_type="consultation", slot_quote=None),
-                 dict(quote=more, work_type="consultation", slot_quote=wish)]
+                 dict(quote=more, work_type="consultation", slot_quote=wish, continues=True)]
     elif mode == "changed_quote":
         parts[0]["slot_quote"], want = f"{label(future())} 저녁 7시", body  # 원문에 없는 시간은 믿지 않아요.
     elif mode == "missing_quote":
@@ -54,7 +54,10 @@ def test_only_the_wished_time_is_read_again(seeded_db, sent, mode):
         with seeded_db.begin() as conn:
             commands.append_message(conn, ORG, rid, seed.PARENT, more)
         run_all(seeded_db, rid, split(*parts))
-    run(seeded_db, rid, split(*parts))
+    if mode == "followed":
+        run_all(seeded_db, rid, split(*parts))
+    else:
+        run(seeded_db, rid, split(*parts))
     assert sent == [want]
     with seeded_db.connect() as conn:
         card, = [r for r in links(conn, rid) if r.kind == "consult_slots"]

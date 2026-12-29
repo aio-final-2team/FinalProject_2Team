@@ -10,6 +10,7 @@ from app.core.errors import ApiError
 from app.mock import store
 from app.modules.cards.reviews import review_payload
 from app.modules.orchestration import review_actions as policy
+from app.modules.requests.commands import followup_allowed
 
 
 def add(org_id, classroom_id, assignee_id, kind, purpose, work_type, source_kind, source_id, payload, holds=None):
@@ -59,11 +60,15 @@ def _current(row):
         row["child_name"] = child.display_name if child else None
         row["risk_level"] = req.risk_level if req else None
         row["request_preview"] = policy.request_preview(req.body, row.get("evidence_start"), row.get("evidence_end")) if req else None
+        # 담임이 이어 가야 하는 부탁은 새 글이 와도 남는다(orchestration.store.ASK와 같은 기준).
+        row["ask"] = bool(req and row["kind"] != "director_report" and followup_allowed(req.type, row["work_type"])
+                          and (row["work_type"], req.type) != ("inquiry", "complaint"))
+        row["passed"] = bool(req) and any(m.sender_role == "parent" and m.id > row["input_version"] for m in store.messages_of(req.id))
         row["stale"] = (not req or req.org_id != row["org_id"] or req.classroom_id != row["classroom_id"]
                         or (row["work_type"] in (None, req.type) and (
                             req.status in ("completed", "rejected")
                             or (req.type in CARE_REQUEST_TYPES and req.status != "received")))
-                        or any(m.sender_role == "parent" and m.id > row["input_version"] for m in store.messages_of(req.id)))
+                        or row["passed"] and not row["ask"])
     if row["source_kind"] == "event_check":
         doc = store.state().documents.get(UUID(row["source_id"]))
         row["document_id"] = doc.id if doc and doc.org_id == row["org_id"] else None
@@ -101,6 +106,7 @@ def decide(user, review_id, body):
                                              type=row["work_type"], body=quote,
                                              child_id=req.child_id, previous_request_id=None, trace_id=None)
             row["followup_request_id"] = linked.id
+            row["holds"].clear()
         elif body.action == "recheck":
             row["dispatch_status"] = "open"
         elif policy.can_release_risk(user, row):
