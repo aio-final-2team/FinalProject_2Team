@@ -21,7 +21,7 @@ from uuid import uuid5
 
 from sqlalchemy import text
 
-from app.core import config, scope
+from app.core import config, page_images, scope
 from app.core.db import transaction
 from app.core.document_text import extract_text
 from app.core.errors import ApiError
@@ -340,6 +340,9 @@ def run_ingest(document_id, data: bytes, replaces):
             row = connection.execute(text(_ROW.replace("WHERE d.id=:id AND d.org_id=:org", "WHERE d.id=:id")),
                                      {"id": document_id}).mappings().one()
             parsed = _parsed_from_upload(row, data)
+            if row["title"].lower().endswith(".pdf") and row["doc_type"] in ("notice", "schedule"):
+                names = connection.scalars(text("SELECT DISTINCT display_name FROM children WHERE org_id=:org"), {"org": row["org_id"]}).all()
+                page_images.store(document_id, data, names)
             lock(connection, row["org_id"])
             suspicious_indexes = [chunk.index for chunk in parsed.chunks if suspicious_chunk(chunk.content)]
             for chunk in parsed.chunks:
@@ -370,6 +373,7 @@ def run_ingest(document_id, data: bytes, replaces):
             if config.settings.agent_design == "a" and row["doc_type"] in ("schedule", "notice"):  # 옛 행사 점검이 보는 두 종류
                 _enqueue_checks(connection, row, version)
     except Exception as error:  # noqa: BLE001 - 어떤 실패든 화면에 failed로 보이게 한다
+        page_images.remove(document_id)
         message = str(error) if isinstance(error, DocumentFormatError) else "자료를 읽지 못했어요."
         log.warning("자료 적재 실패 %s: %s", document_id, type(error).__name__)
         with transaction() as connection:

@@ -5,6 +5,7 @@ from datetime import datetime
 
 from sqlalchemy import text
 
+from app.core import page_images
 from app.core.db import transaction
 from app.core.schedule import KST
 from app.modules.documents import compare_review
@@ -42,8 +43,10 @@ def store_public(connection, org_id, doc_type, title, source_url, fetched_at, lo
 
 def discard_failed(user, document_id):
     with transaction() as connection:
-        connection.execute(text("DELETE FROM documents WHERE id=:id AND org_id=:org AND ingest_status='failed'"),
-                           {"id": document_id, "org": user.org_id})
+        deleted = connection.execute(text("DELETE FROM documents WHERE id=:id AND org_id=:org AND ingest_status='failed'"),
+                           {"id": document_id, "org": user.org_id}).rowcount
+    if deleted:
+        page_images.remove(document_id)
 
 
 PARENT_DOC_TYPES = ("notice", "menu")
