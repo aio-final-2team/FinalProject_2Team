@@ -1149,7 +1149,7 @@ html.pv2-on{overscroll-behavior-y:contain}
 .pv2 .today-note-card .today-note-thumb{width:88px;height:88px;aspect-ratio:1;flex:none;border-radius:12px;object-fit:contain;background:color-mix(in srgb,var(--now) 5%,var(--surface))}
 .pv2 .today-note-copy{min-width:0;flex:1;display:flex;flex-direction:column;gap:4px}
 .pv2 .today-note-copy .between{gap:8px;align-items:flex-start}
-.pv2 .today-note-copy .muted{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.pv2 .today-note-copy h3{min-width:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 @media (min-width:1024px){.pv2 .today-note-card .today-note-thumb{width:96px;height:96px}.pv2.home-wide .h-note{max-width:680px}}
 /* 줄을 누를 때 배경이 카드 안에 네모로 뜨지 않고 카드 끝까지, 모서리를 따라 찬다. 회색 대신 연한 파랑 */
 .pv2{--press:color-mix(in srgb,var(--now) 15%,var(--surface))}

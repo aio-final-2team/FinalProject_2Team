@@ -103,12 +103,12 @@ export default function HomeV2() {
 /** P3 오늘 알림장 카드 */
 function TodayNote({ note }: { note: DailyNote }) {
   const photo = note.photos?.[0];
+  const preview = noMd(noteItem(note, "child") || noteItem(note, "day")) || "알림장 내용 보기";
   return (
     <Link className="card today-note-card" to={`/parent/notes/${note.note_date}`}>
       {photo && <AuthPhoto photo={photo} alt={photo.caption || "오늘의 대표 사진"} className="photo today-note-thumb" fit="contain" />}
       <div className="today-note-copy">
-        <div className="between"><h3>오늘 알림장이 왔어요</h3>{note.corrected_at ? <span className="pill ai">고친 내용 있음</span> : <span className="pill now">새 글</span>}</div>
-        <p className="muted">{noMd(noteItem(note, "child") || noteItem(note, "day"))}</p>
+        <div className="between"><h3>{preview}</h3>{note.corrected_at ? <span className="pill ai">고친 내용 있음</span> : <span className="pill now">받음</span>}</div>
         <p className="small">선생님 · {hm(note.sent_at)}</p>
       </div>
     </Link>
