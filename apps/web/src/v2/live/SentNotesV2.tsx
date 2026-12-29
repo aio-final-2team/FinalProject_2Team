@@ -10,7 +10,7 @@ import { useNotes as useClassNotes } from "@/api/notes";
 import { useRequest } from "@/api/requests";
 import { findCardsOf } from "@/api/reviews";
 import { NoteCorrectSheet } from "./NoteCorrectSheet";
-import { careLineText, COMMON_KEYS, isCareLine, noMd, noteSections, receivedLabel, receivedLines, type DailyNote, type NoteReply } from "@/domain/notes";
+import { COMMON_KEYS, isCareLine, noMd, noteSections, receivedLabel, receivedLines, type DailyNote, type NoteReply } from "@/domain/notes";
 import { CareLines } from "../CareLines";
 import { dayLong, Face, thisWeek, useClassId, useKids, useMealPhotos } from "./media";
 import { PAGE, SPAN, daysBefore, spanOf } from "./pastDays";
@@ -55,11 +55,11 @@ export function noteDifferences(note: Note, common: Note | null) {
   };
 }
 /** 아이 줄 설명: 그 아이에게만 들어간 줄 이름만. 반 활동은 위 공통 내용에 있어 줄마다 되풀이하지 않는다(12/29 성주 정리) */
-export const whatWent = (own: { key: string; label: string }[]) => [...new Set(own.map((l) => receivedLabel(l)))].join(", ") || "공통 내용만";
+export const whatWent = (own: { key: string; label: string }[]) => [...new Set(own.map((l) => receivedLabel(l)))].join(", ");
 
 /** 날짜별 보낸 알림장(12/21 프로토타입 '지난 알림장' 기준): 모든 가정이 받은 공통 알림장 한 장 + 아이별로 다른 줄만 펼쳐 보기.
  *  공통 줄은 서버와 같은 기준(day·supplies·meal), 그 밖(아이 메모·돌봄·보호자 요청)은 아이별 줄 */
-/* 12/23 발송 결과(GET .../delivery)와 다시 보내기(POST .../delivery/retry). 앱 알림이 안 갔거나 가는 중일 때만 띠를 띄운다 */
+/* 12/23 발송 결과(GET .../delivery)와 다시 보내기(POST .../delivery/retry). 앱 알림이 안 갔을 때만 띠를 띄운다(가는 중 문구는 뺌, 12/29 성주) */
 type Delivery = { failed_count: number; pending_count: number; retryable_count: number };
 function DeliveryBand({ inputId }: { inputId: string }) {
   const path = `/api/v1/daily-notes/drafts/${inputId}/delivery`;
@@ -80,13 +80,8 @@ function DeliveryBand({ inputId }: { inputId: string }) {
     </section>
   );
   if (!q.data) return null;
-  const { failed_count: failed, pending_count: pending, retryable_count: can } = q.data;
-  if (!failed && !pending && !msg) return null;
-  if (!failed) return (
-    <p className="fn num" role="status" aria-label="앱 알림 발송 결과">
-      {msg || `앱 알림은 ${pending}명에게 전달 대기 중이에요.`}
-    </p>
-  );
+  const { failed_count: failed, retryable_count: can } = q.data;
+  if (!failed) return msg ? <p className="fn num" role="status" aria-label="앱 알림 발송 결과">{msg}</p> : null;
   return (
     <section className="card" aria-label="앱 알림 발송 결과" style={{ gap: 8 }}>
       <div className="row" style={{ gap: 10, alignItems: "center" }}>
@@ -149,63 +144,30 @@ export function SentList() {
   );
 }
 
-/** 아이별 알림장 줄(보낸 직후·날짜별 화면 공통, 12/21): 무엇이 들어갔는지 + 펼치면 그 아이에게만 간 줄과 보호자 답장.
- *  반 활동만 + 답장 없음이면 누르지 않는 줄 */
+/** 아이별 알림장 줄: 누르면 펼치지 않고 바로 아이 알림장으로 들어간다(12/29 성주). 무엇이 들어갔는지와 답장·준비물 표시만 둔다 */
 function KidNoteRows({ list, date, common }: { list: Note[]; date: string; common: Note | null }) {
   const kids = useKids();
-  const [open, setOpen] = useState<string | null>(null);
-  const kid = (id: string) => kids.data?.find((k) => k.id === id);
   return <>{list.map((n) => {
-                  const k = kid(n.child_id);
-                  const difference = noteDifferences(n, common);
-                  const mine = difference.content.items;
-                  const on = open === n.id;
-                  const m = n.sent_at ? whatWent(mine) : STATUS[n.status]; /* 12/21: 보낸 시각 대신 무엇이 들어갔는지 */
-                  if (!n.sent_at) return (
-                    <div key={n.id} className="li">
-                      <Face name={k?.display_name ?? "?"} photo={k?.profile_photo} />
-                      <div className="f1"><p className="t">{k?.display_name ?? "아이"}</p><p className="m">{m}</p></div>
-                    </div>
-                  );
-                  return (
-                    <div key={n.id}>
-                      <button type="button" className="li" aria-expanded={on} onClick={() => setOpen(on ? null : n.id)} style={{ width: "100%", textAlign: "left" }}>
-                        <Face name={k?.display_name ?? "?"} photo={k?.profile_photo} />
-                        <div className="f1"><p className="t">{k?.display_name ?? "아이"}</p><p className="m num">{m}</p></div>
-                        {n.supplies_checked_at && <span className="chip">준비물 챙김</span>}
-                        {(n.replies?.length ?? 0) > 0 && <span className="chip blue">답장 {(n.replies?.length ?? 0)}</span>}
-                        <span className="chev" style={{ transform: on ? "rotate(90deg)" : undefined }}><Chev /></span>
-                      </button>
-                      {on && (
-                        <div className="kn">
-                          {byLabel(receivedLines(mine), k?.display_name).map(([label, lines]) => <FoldLine key={label} label={label} lines={lines} />)}
-                          {!!n.replies?.length && <Replies list={n.replies} name={k?.display_name ?? ""} plain />}
-                          <Link to={`/teacher/notes/history/${n.child_id}?date=${date}`} className="kn-all">자세히 보기<Chev /></Link>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}</>;
-}
-
-/** 같은 이름의 줄(보호자 요청 두 건 등)은 이름 하나 아래에 모은다 */
-const byLabel = (items: Note["content"]["items"], child?: string) => {
-  const m = new Map<string, Note["content"]["items"]>();
-  for (const l of items) { const k = receivedLabel(l, child); m.set(k, [...(m.get(k) ?? []), l]); }
-  return [...m];
-};
-
-/** 아이별 내용 한 갈래(12/29 성주: 접이식으로 간결하게). 접으면 이름과 첫머리 한 줄, 누르면 전체 글. 한 줄로 다 보이는 짧은 글은 접지 않는다 */
-function FoldLine({ label, lines }: { label: string; lines: Note["content"]["items"] }) {
-  const care = isCareLine(lines[0]);
-  const values = lines.map((l) => (care ? careLineText(l) : noMd(l.value)));
-  if (!care && values.length === 1 && !values[0].includes("\n") && values[0].length <= 16) return <div className="kn-f"><p className="kn-h"><b>{label}</b><span>{values[0]}</span></p></div>;
-  return (
-    <details className="kn-f">
-      <summary className="kn-h"><b>{label}{lines.length > 1 && ` ${lines.length}`}</b><span>{values[0].replace(/\n/g, " ")}</span><i className="chev"><Chev /></i></summary>
-      {care ? <CareLines items={lines} /> : values.map((v, i) => <p key={i} className="kn-v">{v}</p>)}
-    </details>
-  );
+    const k = kids.data?.find((x) => x.id === n.child_id);
+    const replies = n.replies?.length ?? 0;
+    const own = noteDifferences(n, common).content.items;
+    const row = (
+      <>
+        <Face name={k?.display_name ?? "?"} photo={k?.profile_photo} />
+        <div className="f1"><p className="t">{k?.display_name ?? "아이"}</p>{(!n.sent_at || own.length > 0) && <p className="m">{n.sent_at ? whatWent(own) : STATUS[n.status]}</p>}</div>
+      </>
+    );
+    if (!n.sent_at) return <div key={n.id} className="li">{row}</div>;
+    return (
+      <Link key={n.id} to={`/teacher/notes/history/${n.child_id}?date=${date}`} className="li">
+        {row}
+        {!own.length && <span className="chip">반 공통 내용만</span>}
+        {n.supplies_checked_at && <span className="chip">준비물 챙김</span>}
+        {replies > 0 && <span className="chip blue">답장 {replies}</span>}
+        <span className="chev"><Chev /></span>
+      </Link>
+    );
+  })}</>;
 }
 
 export function PastRow({ date, today, closed }: { date: string; today?: boolean; closed?: boolean }) {
@@ -281,7 +243,7 @@ export function SentOne() {
           <>
             {/* 사진·반 활동·식단·준비물은 날짜별 화면의 반 공통 내용에 있다. 여기는 이 아이에게만 간 글만(12/29 성주).
                 정정해서 이 아이만 달라진 공통 줄은 공통 내용에 없으므로 여기 남는다 */}
-            {own.length ? <NoteBody items={own} child={name} date={note.note_date} /> : <p className="cap">반 공통 내용만 보냈어요</p>}
+            {own.length ? <NoteBody items={own} child={name} date={note.note_date} /> : <section className="card nbody"><div><p className="npart-k">반 공통 내용만 보냈어요</p><p className="npart-v">{name} 이야기나 보호자 요청은 들어가지 않았어요.</p></div></section>}
             {!!note.replies?.length && <Replies list={note.replies} name={name} />}
             {note.corrected_at && <p className="fn num" style={{ padding: "0 4px" }}>{mdText(note.corrected_at)} {hm(note.corrected_at)}에 정정했어요</p>}
             {note.status === "sent" && (
@@ -299,21 +261,11 @@ export function SentOne() {
  *  보낸 답은 받은함 대화창과 같은 말풍선으로 붙인다. 답한 뒤 상태는 sent_or_booked·completed */
 const DONE = ["sent_or_booked", "completed"];
 const sentWhen = (iso: string) => `${dayWord(iso)} ${hm(iso)}`;
-function Replies({ list, name, plain }: { list: NoteReply[]; name: string; /** 목록에서 펼친 자리: 이미 카드 안이라 상자를 또 두지 않고 접어 둔다. 답할 글이 있으면 펼쳐 둔다 */ plain?: boolean }) {
-  const threads = list.map((r) => <ReplyThread key={r.request_id} reply={r} name={name} />);
-  if (plain) {
-    const waiting = list.some((r) => !DONE.includes(r.status) && r.status !== "rejected");
-    return (
-      <details className="kn-f" open={waiting}>
-        <summary className="kn-h"><b>보호자 답장 {list.length}</b><span>{list[list.length - 1].body}</span><i className="chev"><Chev /></i></summary>
-        <div className="talks">{threads}</div>
-      </details>
-    );
-  }
+function Replies({ list, name }: { list: NoteReply[]; name: string }) {
   return (
     <section className="card" style={{ flex: "none", gap: 12 }}>
       <p className="hl">보호자 답장 {list.length}</p>
-      <div className="talks">{threads}</div>
+      <div className="talks">{list.map((r) => <ReplyThread key={r.request_id} reply={r} name={name} />)}</div>
     </section>
   );
 }
@@ -406,7 +358,7 @@ function NotePics({ photos, cap }: { photos?: Note["photos"]; cap?: (id: string)
 }
 
 /** 알림장 글 카드: 작은 회색 이름 + 글, 항목 사이는 가는 줄. 투약·하원은 한 묶음(캔버스 P4·DS3, 12/29 성주) */
-function NoteBody({ items, child, date }: { items: Note["content"]["items"]; child?: string; date?: string }) {
+export function NoteBody({ items, child, date }: { items: Note["content"]["items"]; child?: string; date?: string }) {
   if (!items.length) return null;
   return (
     <section className="card nbody">
