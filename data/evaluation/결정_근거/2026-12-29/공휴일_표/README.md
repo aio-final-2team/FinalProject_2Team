@@ -22,3 +22,5 @@
 다시 확인하기: 저장소 루트에서 `pytest tests/unit/test_public_holidays.py tests/integration/db/test_bus_schedule.py tests/integration/db/test_consultations.py -k 'public_table or lunar_new_year or test_public_holidays' -q`로 날짜 계약을 확인해요. DB 시험은 전용 시험 DB가 필요해요. 전체 회귀 범위는 `tests/unit tests/integration/db`예요.
 
 바뀐 판 결과는 `after.txt`: 날짜 계약 **20/20 통과**, 관련 회귀 **169 passed, 7 warnings in 15.45s**. 기존 설정 시험 한 곳은 두 날짜만 들어온다는 옛 계약을 새 표 합집합 계약으로 바꿨어요. 날짜를 우연히 골라 기대값을 고친 시험은 없어요. 전체 회귀는 이 변경을 커밋한 머리에서 두 폴더 전부 실행해 PR 결과에 기록해요.
+
+날짜에 닿은 기존 시험은 빈 DB 달력 시험 하나예요. 우연히 조회일로 2025-01-01 신정을 골랐고 `closed_days=[]`를 기대했어요. 저장된 원 일정이 없어도 공휴일은 달력에서 쉬는 날이어야 하므로 신정의 휴일 표시와 다음 평일(01-02)의 빈 달력을 함께 검증하도록 나눴어요. 새 표의 날짜를 지우거나 기대값만 옮기지 않았어요. 기존 설정 단위 시험은 휴일 두 개만 존재한다는 예전 설정 계약을 확인하던 것이어서, 서버 입력 보존을 확인하고 별도 20문항에서 합집합 전체를 정확히 비교해요.
