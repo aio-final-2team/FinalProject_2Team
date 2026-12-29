@@ -7,7 +7,7 @@ const { renderPage } = await fixture(`import {CalendarV2} from '@/v2/live/MoreV2
   import {QueryClient,QueryClientProvider} from '@tanstack/react-query';
   export function renderPage() {let tree;function Capture(){tree=CalendarV2();return null;}
     renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={['/?date=2026-12-24']}><Capture/></MemoryRouter></QueryClientProvider>);return tree;}`, {
-  '@/v2/live/media': `export const ALLERGY_RE=/.^/,dayLong=d=>d,dayShort=d=>d,Face=()=>null,MealImg=()=>null,thisWeek=()=>({today:'2026-12-23'}),
+  '@/v2/live/media': `export const AiLine = () => null; export const ALLERGY_RE=/.^/,dayLong=d=>d,dayShort=d=>d,Face=()=>null,MealImg=()=>null,thisWeek=()=>({today:'2026-12-23'}),
     useAllergyNames=()=>({}),useClassId=()=>'c',useKids=()=>({}),useMealPhotos=()=>({}),useWeekMenu=()=>({});`,
   '@/components/Toast': 'export const useToast=()=>()=>{};',
   '@/v2/live/OnState': 'export const LoadFail=()=>null,LoadFailLine=LoadFail,Fail=LoadFail,OnState=LoadFail;',
