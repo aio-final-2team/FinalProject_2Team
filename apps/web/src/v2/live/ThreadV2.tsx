@@ -170,7 +170,7 @@ export default function ThreadV2() {
   const { cardId = "" } = useParams();
   const nav = useNavigate();
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: ["v2-card", cardId], queryFn: () => api<Detail>(`/api/v1/cards/${cardId}`) });
+  const q = useQuery({ queryKey: ["v2-card", cardId], queryFn: () => api<Detail>(`/api/v1/cards/${cardId}`), refetchInterval: 15_000 }); /* 열어 둔 사이 보호자가 덧붙인 말도 보인다. 쓰던 답장(edit)은 그대로다 */
   const [edit, setEdit] = useState(() => keptEdit(cardId));
   useEffect(dropEdits, []);
   const [sent, setSent] = useState(false);

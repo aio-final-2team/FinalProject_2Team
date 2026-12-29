@@ -510,3 +510,51 @@ def test_teacher_alerts_say_which_child_and_which_letter(thread):
     assert "하늘 · 문의 · “[TEST] 내일 준비물이 뭐예요”" in texts[0], texts
     assert "바다 · 투약 · “[TEST] 감기약 5ml 부탁드려요”" in texts[1], texts
     assert "·" not in texts[2].split("\n")[0], texts
+
+
+def test_open_inbox_shows_a_letter_that_arrives_later(thread):
+    """받은함을 켜 둔 채로도 새 글이 보인다. 메뉴 숫자만 늘고 목록이 그대로면 선생님이 새 글을 놓친다."""
+    rows = [dict(id=str(uuid4()), kind="reply_draft", status="pending", status_label="확인 필요", child_name="하늘", request_type="inquiry",
+                 title=f"[TEST] {n} 글", is_urgent=False, version=1) for n in ("먼저 온", "나중에 온")]
+    arrived, broken = [1], []
+    page = thread(card(), "/teacher/checks")
+
+    def cards(route):
+        if broken:
+            return route.fulfill(status=503, json={"error": {"code": "UPSTREAM_UNAVAILABLE", "message": "[TEST]"}})
+        items = rows[:arrived[0]] if "filter=needs_review" in route.request.url and "kind=daily_note" not in route.request.url else []
+        return route.fulfill(json=dict(items=items, total=len(items), page=1, size=20, counts=dict(needs_review=len(items))))
+
+    page.route(re.compile(r"/api/v1/cards\?"), cards)
+    page.goto("http://localhost/teacher/inbox")
+    page.get_by_text("[TEST] 먼저 온 글").wait_for()
+    assert not page.get_by_text("[TEST] 나중에 온 글").count()
+    arrived[0] = 2
+    page.get_by_text("[TEST] 나중에 온 글").wait_for(timeout=25_000)
+    broken.append(1)  # 잠깐 끊겨도 보이던 목록을 지우지 않는다
+    page.wait_for_timeout(17_000)
+    assert page.get_by_text("[TEST] 먼저 온 글").is_visible() and page.get_by_text("[TEST] 나중에 온 글").is_visible()
+
+
+def test_open_letter_shows_what_the_parent_adds_and_keeps_my_reply(thread):
+    data = card(draft={"text": "[TEST] 초안"})
+    page = thread(data)
+    page.get_by_label("답장 내용").fill("[TEST] 쓰던 답장")
+    data["messages"].append(dict(id=2, sender_type="user", sender_role="parent", body="[TEST] 덧붙인 말", created_at=AT.format(1)))
+    page.get_by_text("[TEST] 덧붙인 말").wait_for(timeout=25_000)
+    assert page.get_by_label("답장 내용").input_value() == "[TEST] 쓰던 답장"
+
+
+def test_director_card_has_no_teacher_only_words_or_links(web, monkeypatch):
+    """원장님이 여는 긴급 카드에는 원장님께 알렸다는 말과 선생님 화면으로 가는 링크가 없다."""
+    monkeypatch.setattr(backend, "users", store)
+    page, open_page, *_ = web
+    data = card(is_urgent=True, draft={"text": "", "risk_reason": "[TEST] 많이 부었다고 알림"})
+    data["request"].update(risk_level="urgent", status="escalated",
+                           source_note=dict(note_id=str(uuid4()), note_date=datetime.now(timezone(timedelta(hours=9))).date().isoformat()))
+    page.route(re.compile(rf"/api/v1/cards/{CARD}$"), lambda r: r.fulfill(json=data))
+    open_page("director", f"/director/inbox/{CARD}")
+    page.get_by_text("초안 없이 바로 올라온 카드예요.", exact=False).wait_for()
+    body = page.locator("body").inner_text()
+    assert "알림장에 대한 답장" in body and "원장님께도 함께 알렸어요" not in body
+    assert not page.locator('a[href^="/teacher/"]').count()

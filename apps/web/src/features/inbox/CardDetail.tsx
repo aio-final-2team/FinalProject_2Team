@@ -268,7 +268,6 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
         {c.sourceNote && (
           <p className="text-sub text-ink2">
             {dateLabel(c.sourceNote.note_date)} 알림장에 대한 답장
-            {c.sourceNote.note_date === todayKST() && <> · <Link to={`/teacher/notes/${c.sourceNote.note_id}`} className="font-semibold text-accent-ink">알림장 보기</Link></>}
           </p>
         )}
         {[c.className, c.childName, c.requesterName].filter(Boolean).length > 0 && (
@@ -296,7 +295,7 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
             <b>긴급 · {c.urgentReason}</b>
             {c.riskReason && <><br />{c.riskReason}</>}
             <br />
-            초안 없이 바로 올라온 카드예요. 원장님께도 함께 알렸어요.
+            초안 없이 바로 올라온 카드예요.{!director && " 원장님께도 함께 알렸어요."}
           </p>
         </div>
       )}

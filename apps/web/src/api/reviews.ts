@@ -96,6 +96,7 @@ export function useReviewList(cardId?: string | false) {
     retry: false,
     gcTime: 0,
     staleTime: 0,
+    refetchInterval: cardId ? false : 30_000,
     refetchOnWindowFocus: !!cardId,
   });
 }

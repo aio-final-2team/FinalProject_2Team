@@ -83,6 +83,12 @@ def check_event_change(user, classroom_ids=(), *, remove=False):
         raise ApiError(403, "FORBIDDEN_ROLE", "원 일정은 원장님만 내릴 수 있어요." if remove else "원 전체 일정은 원장님이 고쳐요.")
 
 
+def check_confirmed_change(user, event, body, classroom_ids):
+    """이미 확인한 일정의 값이 달라질 때만 날짜 고치기로 봐요. 자료에서 옮긴 확인 전 줄은 담임도 맞다고 하거나 고쳐서 확인해요."""
+    if event and event["status"] == "confirmed" and any(event[key] != body[key] for key in ("title", "date", "end_date", "closed")):
+        check_event_change(user, classroom_ids)
+
+
 def check_replaced(before, old, target, body):
     """옮기기 전에 봐요. 화면이 본 값 그대로면 None(옮겨도 됨), 이미 이대로 옮겨져 있으면 그 일정, 다르게 바뀌었으면 409예요.
     old는 부르는 쪽이 같은 자료나 같은 행사(occasion)의 일정인지 보고 줘요. 아니면 None이라 지금 값도 알려 주지 않아요."""
