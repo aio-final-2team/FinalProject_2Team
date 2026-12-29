@@ -44,6 +44,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--org", type=UUID)
     parser.add_argument("--document", type=UUID)
+    parser.add_argument("--backfill", action="store_true", help="일정 읽기·자료 맞춰 보기 뒤 옛 점검을 닫아요")
     parser.add_argument("--apply", action="store_true")
     args = parser.parse_args()
+    if args.backfill:
+        from app.maintenance.doc_compare import backfill
+        backfill(args.org, args.document, apply=args.apply)
     print(json.dumps(retire(args.org, args.document, apply=args.apply), ensure_ascii=False))

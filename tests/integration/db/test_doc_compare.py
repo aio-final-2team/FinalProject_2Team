@@ -448,10 +448,11 @@ def test_legacy_event_question_stays_visible_until_moved(db_client, seeded_db, r
         if checked:
             report, = [r for r in reports if r["target"]["source_id"] == doc]
             assert "하늘체험" in report["reason"] and not report["allowed_actions"]
-    # 이관 명령이 완료한 뒤에만 사라진다. 아직 없는 장부 읽기 배정을 시험이 대신 실행하지 않는다.
-    with seeded_db.begin() as conn:
-        conn.execute(text("UPDATE agent_dispatch SET status='done' WHERE id=ANY(:ids)"), dict(ids=keys))
-        conn.execute(text("UPDATE agent_reviews SET status='done' WHERE dispatch_id=ANY(:ids)"), dict(ids=keys))
+    # 실제 채우기 명령이 읽기·맞춰 보기를 마친 뒤에만 옛 물음을 닫는다.
+    from app.maintenance.menu_book import backfill as fill
+    assert fill(seed.ORG, UUID(doc), stage="events", apply=True)
+    with seeded_db.connect() as conn:
+        assert set(conn.scalars(text("SELECT status FROM agent_dispatch WHERE id=ANY(:ids)"), dict(ids=keys))) == {"done"}
     assert not [t for t in tasks(db_client) if t["id"] == doc]
 
 
