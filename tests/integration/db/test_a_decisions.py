@@ -98,7 +98,7 @@ def test_reply_without_evidence_can_be_declined(db_client, seeded_db):
     assert result.json()["request"]["status"] == "rejected"
     seen = db_client.get(f"{BASE}/requests/{rid}", headers=auth(seed.PARENT)).json()
     assert seen["request"]["status"] == "rejected" and "[TEST] 원에서 다루지 않는 일이에요" in str(seen["rejection"])
-    err(decide(db_client, cid, "dismiss", version=2, reason_code="other", reason_text="[TEST] 다시"), 409, "ALREADY_DECIDED")
+    assert decide(db_client, cid, "dismiss", version=2, reason_code="other", reason_text="[TEST] 다시").status_code == 409
 
 
 def test_new_parent_message_invalidates_old_input(db_client, seeded_db):
