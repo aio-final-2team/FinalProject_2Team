@@ -10,6 +10,7 @@ test('시작일을 고르기 전에는 올리기를 막고 안내해요', async 
     export const html = renderToStaticMarkup(<UploadSheet open onClose={()=>{}}/>);
   `, {
     '@/api/documents': `export const DOC_FILE_RE=/\\.pdf$/; export const DOC_FILE_TYPES='.pdf';
+      export const DOC_FILE_HINT='자료 파일'; export const DOC_IMAGE_RE=/\\.jpg$/; export const fitDocument=async(f)=>f;
       export const DOC_TYPE_LABEL={notice:'가정통신문',menu:'식단표',schedule:'일정',policy:'운영 규정'};
       export const MAX_DOC_BYTES=2000000; export const VISIBILITY_LABEL={all:'모두'};
       export const useUploadDocument=()=>({mutate(){},isPending:false});`,
