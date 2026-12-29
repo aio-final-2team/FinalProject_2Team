@@ -1,6 +1,5 @@
 """[TEST] 원 일정과 식단은 AI가 고른 기간으로 찾고, 찾은 날짜와 쉬는 날이 답까지 이어진다."""
 
-import json
 from datetime import date
 from types import SimpleNamespace
 from uuid import uuid4
@@ -14,7 +13,6 @@ from app.modules.orchestration.interfaces import Incident, Scope, WorkItem
 
 TODAY = date(2026, 12, 22)
 
-
 def test_period_is_split_by_what_one_read_can_hold_and_kept_within_a_year():
     assert tools.spans("calendar", {"date": "2026-12-22"}, TODAY) == [(TODAY, TODAY)]
     assert tools.spans("meals", {"date": "2027-01-01", "until": "2027-02-05"}, TODAY) == [
@@ -23,7 +21,6 @@ def test_period_is_split_by_what_one_read_can_hold_and_kept_within_a_year():
     for wrong in ({}, {"date": "내일"}, {"date": "2026-12-22", "until": "2026-12-21"}, {"date": "2030-01-01"}, {"query": "재롱잔치"}):
         with pytest.raises(ValueError):
             tools.spans("calendar", wrong, TODAY)
-
 
 def test_reader_opens_the_periods_the_ai_chose():
     org, room, parent, child = (uuid4() for _ in range(4))
@@ -41,7 +38,6 @@ def test_reader_opens_the_periods_the_ai_chose():
                      ("meals", dict(date="2027-02-01", until="2027-02-10"))]
     assert box.call(*reads[0]) == [row] == box.sources and calls == [(date(2027, 1, 1), date(2027, 1, 31))]
 
-
 def test_day_facts_survive_the_candidate_limit_and_the_same_chunk_found_twice():
     words = [dict(chunk_id=n, content=f"안내 {n}", score=0.9) for n in range(20)]
     days = [dict(chunk_id=n, content="짧은 줄", score=1.0, day_lines=[f"사실 {n}"]) for n in range(15, 35)]
@@ -51,7 +47,6 @@ def test_day_facts_survive_the_candidate_limit_and_the_same_chunk_found_twice():
     seen, = gather._items([days[0]])
     assert seen["day_lines"] == ["사실 15"]
 
-
 def test_reread_keeps_only_given_lines_when_found_by_day_alone():
     now = dict(chunk_id=7, content="12월 소식\n재롱잔치 12/18(금)\n준비물 안내")
     day = dict(chunk_id=7, content="재롱잔치 12/18(금)", score=1.0, day_lines=["재롱잔치: 2026-12-18(금)"])
@@ -59,5 +54,3 @@ def test_reread_keeps_only_given_lines_when_found_by_day_alone():
     both = reply_service._reread(now, [day, dict(chunk_id=7, content=now["content"], score=0.4)])
     assert (both["content"], both["day_lines"], both["score"]) == (now["content"], day["day_lines"], 0.4)
     assert "day_lines" not in reply_service._reread(now, [dict(chunk_id=7, content="", score=0.4)])
-
-

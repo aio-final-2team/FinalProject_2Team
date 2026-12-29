@@ -104,3 +104,43 @@ def test_no_meal_is_read_for_a_closed_day(menu, db_client):
     assert confirm(db_client, doc, "겨울 휴원", "2032-12-24", closed=True).status_code == 201
     assert found("meals") == {}
     assert "원이 쉬는 날" in next(iter(found("calendar")))
+
+
+def test_day_tools_reach_writer_and_saved_card(db_client, seeded_db, menu, monkeypatch):
+    import json
+    from datetime import datetime
+    from agents.llm import OpenAIModel
+    from app.core.schedule import KST, next_school_day
+    from tests.integration.db.test_a_reply import model, run, start
+
+    day = str(next_school_day(datetime.now(KST).date(), ()))
+    upload(db_client, f"- 재롱잔치: {day}", effective_from=day)
+    menu((day, "카레라이스"), effective_from=day)
+    upload(db_client, f"- 교사 연수: {day}", visibility="staff", effective_from=day)
+    upload(db_client, f"- 햇살 소풍: {day}", rooms=[seed.CLASS_SUN], effective_from=day)
+    menu((day, "교직원 비밀식"), visibility="staff", effective_from=day)
+    menu((day, "다른반 비밀식"), rooms=[seed.CLASS_SUN], effective_from=day)
+    calls, seen = [], []
+    def gather(self, system, user):
+        data = json.loads(user)
+        reads = [dict(tool=t, args=dict(date=day)) for t in ("calendar", "meals")] if data["round"] == 1 else []
+        calls.extend(reads)
+        return dict(calls=reads, done=not reads)
+    def write(data):
+        seen.extend(data["chunks"])
+        facts = str([c.get("day_lines", []) for c in data["chunks"]])
+        assert "재롱잔치" in facts and "카레라이스" in facts
+        assert all(word not in str(data) for word in ("교사 연수", "햇살 소풍", "교직원 비밀식", "다른반 비밀식"))
+        evidence = [dict(chunk_id=c["chunk_id"], quote=c["content"]) for c in data["chunks"] if c.get("day_lines")]
+        return dict(text=f"{day}에 재롱잔치가 있고 카레라이스가 나와요.", evidence=evidence, no_evidence=False, conflict=False)
+    monkeypatch.setattr(OpenAIModel, "json", gather)
+    monkeypatch.setenv("ANSWER_GATHER", "agent")
+    model(monkeypatch, write)
+    with transaction() as conn:
+        rid = start(conn, body=f"[TEST] {day} 행사와 점심은 뭐예요?")
+    result = run(seeded_db, rid)
+    assert calls == [dict(tool=t, args=dict(date=day)) for t in ("calendar", "meals")]
+    assert result.cards[0].payload["check_result"]["passed"] and seen
+    with transaction() as conn:
+        quotes = conn.scalars(text("SELECT e.quote FROM card_evidence e JOIN cards c ON c.id=e.card_id WHERE c.request_id=:rid"), dict(rid=rid)).all()
+    assert len(quotes) == 2 and "재롱잔치" in str(quotes) and "카레라이스" in str(quotes)
