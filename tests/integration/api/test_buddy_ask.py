@@ -144,6 +144,18 @@ def test_supplies_this_week_answers_from_notes(tour, planner):
     assert not seen["console"] and not seen["http"], (seen["console"], seen["http"])
 
 
+def test_pickup_without_a_day_says_it_goes_as_today_before_sending(tour, planner):
+    """[TEST] 글에서 할 날을 못 읽으면 보낸 날 일로 가니, 보내기 전 카드에서 보호자가 먼저 알게 한다"""
+    page, seen = tour
+    planner.plans["졸업사진"] = {"look": [], "send": {"type": "pickup", "date": None}, "risk_level": "normal"}
+    page.goto("http://localhost/parent/buddy")
+    say(page, "[TEST] 졸업사진 찍는 날 4시에 데리러 갈게요")
+    card = page.get_by_role("region", name="보내기 전에 확인")
+    card.wait_for()
+    assert "글에 다른 날이 없으면 오늘 일로 전해요" in card.inner_text(), card.inner_text()
+    assert not seen["console"] and not seen["http"], (seen["console"], seen["http"])
+
+
 def test_medication_with_dose_opens_card_with_date(tour, planner):
     page, seen = tour
     from app.core.parent_ask import kst_today

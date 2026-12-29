@@ -149,6 +149,23 @@ def items(user, events, start, end, checks=()):
     return {"items": rows, "closed_days": closed_days(events, start, end), "checking": checking}
 
 
+NAMED_DAYS = 31  # 행사 이름으로 말한 날을 찾을 앞뒤 범위예요. 요청의 할 날도 보낸 날~31일 뒤예요
+
+
+def named_days(user, today):
+    """보호자가 "개학날"처럼 행사 이름으로 말한 날을 AI가 찾을 수 있게, 보호자 달력에 보이는 일정의 이름과 날만 줘요.
+    날짜가 엇갈려 확인 중인 행사는 달력처럼 빠져요."""
+    from app import backend
+
+    around = timedelta(days=NAMED_DAYS)
+    rows = []
+    for e in backend.calendar.listing(user, today - around, today + around)["items"]:
+        row = {"name": e["title"], "from": dated(e["date"]), "to": dated(e["end_date"] or e["date"]), "closed": bool(e["closed"])}
+        if row not in rows:
+            rows.append(row)
+    return rows
+
+
 def meeting_days(user, events, checks=()):
     """보호자 모임이 피할 원 행사예요. 신청 기간·방학처럼 걸쳐 있는 일은 빼요. 날짜가 엇갈려 확인 중인 행사는 두 날을 다 담아요."""
     classes, open_checks = _classes(user), disputed(events, checks)

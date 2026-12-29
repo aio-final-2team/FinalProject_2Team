@@ -79,9 +79,10 @@ def _proposal(kind, snapshot, target):
     # 등록된 보호자를 눌러 보내면 빈 칸이 없다. 그래도 형제가 있으면 "둘 다 데리러 가요"인지 글을 읽어야 그 아이 칸도 생긴다.
     if not fields and (detail.get("copied_from") or len(family) < 2):
         return {}
+    sent = sent.astimezone(KST).date()
     # 지시로 보이는 문장만 가리고 나머지 칸은 읽는다. 글자 위치가 그대로라 인용 대조도 같다.
     return care_read.propose(kind, hide_suspicious(body), fields, Door("투약·귀가 읽기", about),
-                             sent=sent.astimezone(KST).date(), children=family)
+                             sent=sent, children=family, events=care_read.requester_days(target, fields, sent))
 
 
 def _claimed(conn, org_id, incident, item):

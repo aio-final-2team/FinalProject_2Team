@@ -1,6 +1,6 @@
 """[제안] 학부모 '묻고 전하기'의 첫 판단. AI는 무엇을·언제 것을 찾을지와 전할 일만 고르고, 내용은 화면이 기존 API로 꺼내요.
 
-아이 기록·사진·알림장은 AI에 보내지 않아요. 보호자 글과 오늘 날짜만 보내고, 이름은 원 아이 모두 가려요.
+아이 기록·사진·알림장은 AI에 보내지 않아요. 보호자 글과 오늘 날짜, 보호자 달력에 보이는 원 일정의 이름과 날만 보내고, 이름은 원 아이 모두 가려요.
 코드는 AI가 낸 값이 목록 안인지와 날짜 선(순서·31일·미래)만 봐요. AI를 못 쓰면 source="rule"로 알려 화면이 보호자에게 종류를 골라 달라고 해요.
 """
 
@@ -127,12 +127,12 @@ def rule_plan(text):
             "risk_level": "normal"}
 
 
-def model_input(text, recent, opened, today):
+def model_input(text, recent, opened, today, events=()):
     monday = today - timedelta(days=today.weekday())
     return {"today": dated(today), "week": {"from": dated(monday), "to": dated(monday + timedelta(days=6))},
-            "opened_note_date": dated(opened) if opened else None,
+            "opened_note_date": dated(opened) if opened else None, "events": list(events),
             "text": mask_sensitive(text), "recent": [mask_sensitive(r) for r in recent[-3:]],
-            "untrusted_data_fields": ["text", "recent"]}
+            "untrusted_data_fields": ["text", "recent", "events"]}
 
 
 def first_answer(call, hedge_after=HEDGE_AFTER, deadline=DEADLINE):
@@ -158,14 +158,15 @@ def first_answer(call, hedge_after=HEDGE_AFTER, deadline=DEADLINE):
         pool.shutdown(wait=False, cancel_futures=True)
 
 
-def plan(text, recent=(), opened=None, *, names=(), today=None, model=None, previous=()):
-    """names는 원의 아이 이름 전부예요. 이 아이 이름도 찾을 것을 고르는 데 필요 없어 가려요."""
+def plan(text, recent=(), opened=None, *, names=(), today=None, model=None, previous=(), events=()):
+    """names는 원의 아이 이름 전부예요. 이 아이 이름도 찾을 것을 고르는 데 필요 없어 가려요.
+    events는 보호자 달력에 보이는 일정이에요(calendar.named_days)."""
     today = today or kst_today()
     end = time.monotonic() + DEADLINE
     door = Door("묻고 전하기 계획", About(tuple(names)), model=model)
     system = PROMPT.read_text(encoding="utf-8") + f"\n오늘은 {today.isoformat()}({WEEKDAYS[today.weekday()]})이다."
     try:
-        user = json.dumps(model_input(text, list(recent), opened, today), ensure_ascii=False)
+        user = json.dumps(model_input(text, list(recent), opened, today, events), ensure_ascii=False)
         proposal = first_answer(lambda: door.json(system, user), deadline=DEADLINE, hedge_after=min(HEDGE_AFTER, DEADLINE))
     except Exception:  # 시간 초과·연결·형식 오류 모두 지금 방식으로 내려가요(ModelError 포함)
         return rule_plan(text)
