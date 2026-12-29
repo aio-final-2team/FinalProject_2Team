@@ -341,7 +341,7 @@ FastAPI가 기본으로 내는 422 응답은 예외 처리기에서 위 형식�
 | 158 | PUT | `/api/v1/documents/{document_id}/menu/allergies` | 올린 담임·원장 | 번호로 알 수 없는 알레르기 물음에 답하기 | 200 | FR-13 | 3.23.1 | DB 연결 | — | 올린 자료 확인 |
 | 159 | POST | `/api/v1/documents/{document_id}/conflicts/{check_id}` | 원장, 반 자료끼리면 겹치는 반 담임 | [제안] 다르게 적힌 곳에서 맞는 쪽 고르기 | 200 | FR-13 | 3.23.2 | DB 연결 | — | 자료 올리기·자료 상세 |
 | 160 | POST | `/api/v1/documents/{document_id}/comparison` | 교직원(담임은 볼 수 있는 자료) | [제안] 맞춰 보지 못한 자료 다시 맞춰 보기 | 202 | FR-13 | 3.23.2 | DB 연결 | — | 자료 상세 |
-| 163 | GET | `/api/v1/children/{child_id}/supplies?date=` | 연결된 보호자 | [제안] 앞날에 가져갈 준비물이 적힌 통신문·일정표 줄 찾기 | 200 | FR-13 | 3장 끝 '앞날 준비물' | DB 연결 | — | 묻고 전하기 |
+| 163 | GET | `/api/v1/children/{child_id}/supplies` | 연결된 보호자 | [제안] 앞날에 가져갈 준비물이 적힌 통신문·일정표 줄 찾기 | 200 | FR-13 | 3장 끝 '앞날 준비물' | DB 연결 | — | 묻고 전하기 |
 
 알림장 MVP의 ○는 `origin/taewoong-fb020-rehearsal:tools/rehearse_daily_note.py`의 실제 호출이다. `/me`·알림 읽음·다시 만들기는 그 리허설이 부르지 않아 ○를 붙이지 않는다. 팀 확인 남음은 코드 기본값(`LLM_MODEL_SUPERVISOR` 비움, `ANSWER_WRITER=stub`, `DAILY_NOTE_WRITER=app.modules.daily_notes.stub_writer:write`)과 WBS T43(할일), 2.1의 화면 미확인 범위를 뜻한다. 권한 밖 문의의 고정 안내는 DB·모의 두 모드에서 학부모 대화에 바로 남긴다(3.1·5.7). 이 표시가 API 미구현이나 팀 서버의 현재 스위치 값을 뜻하지는 않는다.
 
