@@ -44,3 +44,9 @@ test('이름은 해마다 같은 공휴일, 원 일정 순으로 찾고 모르�
   assert.equal(closedName('2026-12-28', [event]), '겨울방학');
   assert.equal(closedName('2027-02-08'), '쉬는 날');
 });
+
+test('음식 옆에는 알레르기 재료 이름만, 모르는 번호는 번호와 확인 중을 보여 줘요', () => {
+  const dishes = [{ name: '스파게티', numbers: [2, 6], names: { 2: '우유', 6: '밀' } }, { name: '수프', numbers: [19], names: { 19: null } }, { name: '사과', numbers: [], names: {} }];
+  const html = draw({ cal, menu: [{ date: '2026-12-21', missing: [], meals: [{ meal: '점심', dishes }] }] });
+  assert.match(html, /<dt>점심<\/dt>.*스파게티<small> 우유, 밀<\/small>.*수프<small> 19번 원에 확인 중<\/small>.*<p>사과<\/p>.*알레르기 재료예요/);
+});

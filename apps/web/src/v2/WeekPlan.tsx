@@ -1,6 +1,6 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { addDays } from "@/api/meals";
+import { addDays, type Meal } from "@/api/meals";
 import { calendarQuery } from "@/api/staff";
 import { closedName } from "@/domain/closedDay";
 
@@ -51,4 +51,25 @@ export function DaySlide({ day, children }: { day: string; children: ReactNode }
   const [last, setLast] = useState({ day, dir: 0 });
   if (last.day !== day) setLast({ day, dir: day > last.day ? 1 : -1 });
   return <div key={day} className="wp-in" style={{ "--dir": last.dir } as CSSProperties}>{children}</div>;
+}
+
+/** 고른 날 식단. 끼니 → 음식 → 알레르기 재료 순으로 눈에 띄게(12/29 성주). 재료 이름은 서버(names)가 준 것만 쓰고, 모르는 번호는 번호와 unknown을 쓴다 */
+export function MealList({ meals, unknown }: { meals: Meal[]; unknown: string }) {
+  return (
+    <>
+      <dl className="wp-meals">
+        {meals.map((m) => (
+          <div key={m.meal}>
+            <dt>{m.meal}{m.status === "pending" && <small>확인 전</small>}</dt>
+            <dd>
+              {m.dishes.map((d, i) => (
+                <p key={i}>{d.name}{d.numbers.length > 0 && <small> {d.numbers.map((n) => d.names[n] ?? `${n}번 ${unknown}`).join(", ")}</small>}</p>
+              ))}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {meals.some((m) => m.dishes.some((d) => d.numbers.length > 0)) && <p className="wp-note">음식 옆 작은 글씨는 알레르기 재료예요.</p>}
+    </>
+  );
 }

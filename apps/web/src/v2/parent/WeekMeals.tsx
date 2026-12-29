@@ -2,10 +2,11 @@ import { useState } from "react";
 import { addDays, mondayOf, useMeals } from "@/api/meals";
 import { kstDate } from "@/api/staff";
 import { dateLabel } from "@/domain/notes";
-import { useChild, md } from "./data";
+import { range } from "../live/when";
+import { useChild } from "./data";
 import { MealPhotoOf } from "./NoteV2";
 import { BackTop } from "./ParentV2Layout";
-import { DaySlide, DayTabs, useWeekDays, WeekTabs } from "../WeekPlan";
+import { DaySlide, DayTabs, MealList, useWeekDays, WeekTabs } from "../WeekPlan";
 
 const WEEKS = ["지난주", "이번 주", "다음 주"];
 
@@ -29,25 +30,18 @@ export default function WeekMeals() {
       <BackTop to="/parent/all" label="전체" title="식단표" sub={child?.display_name} />
       <main className="body">
         <WeekTabs label="기간" value={String(week)} onPick={(k) => { setWeek(Number(k)); setPick(null); }}
-          items={WEEKS.map((label, i) => ({ k: String(i), label, sub: `${md(start(i))}~${md(addDays(start(i), 4))}` }))} />
+          items={WEEKS.map((label, i) => ({ k: String(i), label, sub: range(start(i), addDays(start(i), 4)) }))} />
       {!child || q.isLoading ? <div className="skel" /> : q.isError ?
         <button type="button" className="btn ghost" onClick={() => void q.refetch()}>식단 다시 불러오기</button> :
         <>
           <DayTabs days={days} value={on} today={today} onPick={setPick} />
           <DaySlide day={on}>
             <section className="card" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 12, padding: 16 }}>
+              {day && <div className="wp-photo"><MealPhotoOf date={on} /></div>}
               <h3>{on === today ? "오늘 식단" : dateLabel(on)}</h3>
               {!day && (closed ? <><p className="wp-off" style={{ margin: 0 }}>{closed}</p><p className="small" style={{ margin: 0 }}>원이 쉬는 날이라 식단이 없어요.</p></> : <p className="small" style={{ margin: 0 }}>등록된 식단이 없어요.</p>)}
-              {day?.meals.map((m) => (
-                <div key={m.meal} style={{ display: "grid", gap: 4 }}>
-                  <p className="small" style={{ margin: 0 }}>{m.meal}</p>
-                  {m.dishes.map((dish, i) => (
-                    <p key={i} style={{ margin: 0 }}>{dish.name}{dish.numbers.length > 0 && <span className="small"> {dish.numbers.map((n) => `${n} ${dish.names[n] ?? "원에 확인 중"}`).join(", ")}</span>}</p>
-                  ))}
-                </div>
-              ))}
+              {day && <MealList meals={day.meals} unknown="원에 확인 중" />}
               {day && day.missing.length > 0 && <p className="small" style={{ margin: 0 }}>{day.missing.join(", ")}은 원에 확인 중이에요</p>}
-              {day && <MealPhotoOf date={on} />}
             </section>
           </DaySlide>
         </>}

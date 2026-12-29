@@ -1,6 +1,6 @@
 import { LoadFail, LoadFailLine, Fail, OnState } from "./OnState";
 import { useToast } from "@/components/Toast";
-import { DaySlide, DayTabs, useWeekDays, WeekTabs } from "../WeekPlan";
+import { DaySlide, DayTabs, MealList, useWeekDays, WeekTabs } from "../WeekPlan";
 import { dayWord, mdText, range } from "./when";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
@@ -78,25 +78,15 @@ export function MealsV2() {
                 <MealImg photo={photo} alt={`${dayShort(day.date)} 점심 참고 사진`} className="pic" style={{}} />
                 <span className="chip" style={{ position: "absolute", left: 8, bottom: 8, background: "rgba(255,255,255,.92)" }}>참고 사진</span>
               </div>}
-              <h2 className="t">{day.date === today ? "오늘 식단" : dayLong(day.date)}</h2>
-              {day.meals.map(m => (
-                <section key={m.meal} style={{ display: "grid", gap: 6 }}>
-                  <p className="cap">{m.meal}{m.status === "pending" && " · 확인 전"}</p>
-                  {m.dishes.map((dish, i) => (
-                    <div key={i} className="row" style={{ gap: 6, flexWrap: "wrap" }}>
-                      <span className="t">{dish.name}</span>
-                      {dish.numbers.map(n => <span className="chip" key={n}>{n} {dish.names[n] ?? "풀이 확인 중"}</span>)}
-                    </div>
-                  ))}
-                </section>
-              ))}
+              <h2 className="hl dp">{day.date === today ? "오늘 식단" : dayLong(day.date)}</h2>
+              <MealList meals={day.meals} unknown="풀이 확인 중" />
               {day.missing.length > 0 && <p className="m" role="status">{day.missing.join(" · ")} · 식단을 읽지 못했어요. 원 자료를 확인해 주세요.</p>}
             </div>
           </section></DaySlide>
         ) : (
           !menu.isLoading && !menu.isError && (
             <DaySlide day={on}><section className="card">
-              <h2 className="t">{on === today ? "오늘 식단" : dayLong(on)}</h2>
+              <h2 className="hl dp">{on === today ? "오늘 식단" : dayLong(on)}</h2>
               {closed ? <><p className="wp-off">{closed}</p><p className="cap">원이 쉬는 날이라 식단이 없어요.</p></> : <p className="cap">등록된 식단표가 없어요.</p>}
             </section></DaySlide>
           )

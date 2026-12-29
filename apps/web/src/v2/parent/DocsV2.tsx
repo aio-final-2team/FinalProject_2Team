@@ -6,7 +6,7 @@ import { kstDate } from "@/api/staff";
 import { docKind, docTitle } from "@/domain/docTitle";
 import { BackTop, Ic } from "./ParentV2Layout";
 import { BState } from "./BState";
-import { md } from "./data";
+import { range } from "../live/when";
 import { WeekTabs } from "../WeekPlan";
 
 const DOC_ORDER = ["notice", "schedule", "menu", "policy"];
@@ -23,9 +23,9 @@ export default function DocsV2() {
   const shown = items.filter((d) => kind === "all" || d.doc_type === kind);
   const spans: [string, (d: string) => boolean][] = [
     ["그 뒤", (d) => d >= later],
-    [`다음 주 (${md(next)}~${md(addDays(later, -1))})`, (d) => d >= next && d < later],
-    [`이번 주 (${md(mon)}~${md(addDays(next, -1))})`, (d) => d >= mon && d < next],
-    [`지난주 (${md(last)}~${md(addDays(mon, -1))})`, (d) => d >= last && d < mon],
+    [`다음 주 (${range(next, addDays(later, -1))})`, (d) => d >= next && d < later],
+    [`이번 주 (${range(mon, addDays(next, -1))})`, (d) => d >= mon && d < next],
+    [`지난주 (${range(last, addDays(mon, -1))})`, (d) => d >= last && d < mon],
     ["그 전", (d) => d < last],
   ];
   return (

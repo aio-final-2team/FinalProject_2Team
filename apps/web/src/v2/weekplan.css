@@ -25,4 +25,20 @@
 }
 .wp-in{animation:wp-in .28s var(--wp-ease)}
 @keyframes wp-in{from{opacity:0;transform:translateX(calc(var(--dir)*14px))}to{opacity:1;transform:none}}
+/* 학부모 식단 사진: 카드 맨 위, 선생님 화면과 같은 '참고 사진' 표시. 사진이 없으면 자리도 없다 */
+.wp-photo{position:relative;justify-self:start;width:100%;max-width:360px}
+.wp-photo:empty{display:none}
+.wp-photo .nmeal{margin-top:0;aspect-ratio:auto}
+.wp-photo .nmeal .photo{height:auto;object-fit:contain;display:block}
+.wp-photo:has(.nmeal)::after{content:"참고 사진";position:absolute;left:8px;bottom:8px;padding:3px 10px;border-radius:999px;background:rgba(255,255,255,.92);color:#0B1F3A;font-size:12px;font-weight:600;pointer-events:none}
+/* 식단 글자: 끼니(굵게) → 음식(본문) → 알레르기 재료(작게) */
+.wp-meals{margin:0;display:grid}
+.wp-meals>div{display:grid;grid-template-columns:68px minmax(0,1fr);gap:12px;padding:14px 0;border-top:.5px solid var(--sep)}
+.wp-meals>div:last-child{padding-bottom:0}
+.wp-meals dt{font-size:14px;font-weight:700;line-height:24px;color:var(--ink)}
+.wp-meals dt small{display:block;font-size:12px;font-weight:500;line-height:16px;color:var(--ink2)}
+.wp-meals dd{margin:0;display:grid;gap:6px}
+.wp-meals dd p{margin:0;font-size:16px;font-weight:500;line-height:24px;color:var(--ink);word-break:keep-all;overflow-wrap:anywhere}
+.wp-meals dd small{margin-left:4px;font-size:13px;font-weight:400;color:var(--ink2)}
+.wp-note{margin:0;font-size:12px;color:var(--ink2)}
 @media (prefers-reduced-motion:reduce){.wp-thumb,:is(.wp-tabs,.wp-days) button{transition:none}.wp-in{animation:none}:is(.wp-tabs,.wp-days) button:active{transform:none}}
