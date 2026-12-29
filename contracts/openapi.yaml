@@ -13665,6 +13665,10 @@ components:
         title:
           type: string
           title: Title
+        title_generated:
+          type: boolean
+          title: Title Generated
+          default: false
         child_id:
           anyOf:
           - type: string
@@ -18106,6 +18110,10 @@ components:
       title: StopOut
     SuggestedActivity:
       properties:
+        candidate_id:
+          type: string
+          format: uuid
+          title: Candidate Id
         title:
           type: string
           maxLength: 50
@@ -18150,6 +18158,7 @@ components:
           title: Check Note
       type: object
       required:
+      - candidate_id
       - title
       - text
       - photo_ids

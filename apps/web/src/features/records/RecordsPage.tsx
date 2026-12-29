@@ -4,7 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { useNotes } from "@/api/notes";
 import { useCalendar } from "@/api/staff";
-import { useNextMeal } from "@/api/meals";
+import { useMeals } from "@/api/meals";
 import type { QuickGroup } from "./RecordSheet";
 import { useToast } from "@/components/Toast";
 import { useChildren } from "@/api/notes";
@@ -103,20 +103,19 @@ export function RecordsPage() {
   );
 }
 
-const PLAIN = /(밥|김치|국|우유|과일|물)$/;
 /** 반 전체의 자유 글은 다른 아이의 빠른 기록으로 재사용하지 않아요. */
 function useQuickGroups(date: string, common: string[]): QuickGroup[] {
   const cal = useCalendar(date, date).data ?? [];
-  const meal = useNextMeal(date).data;
+  const meals = useMeals(date, date).data.find((day) => day.date === date)?.meals ?? [];
   const hour = Number(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hour12: false, timeZone: "Asia/Seoul" }).format(new Date()));
   const events = cal.filter((e) => e.date <= date && (e.end_date ?? e.date) >= date).slice(0, 2).map((e) => `${e.title} 잘 참여함`);
-  const lunch = meal?.today ? meal.lunch : undefined;
-  const dish = lunch?.split(/[,·]/).map((x) => x.trim()).find((x) => x && !PLAIN.test(x));
-  const food = lunch ? [...(dish ? [`${dish} 잘 먹음`] : []), "점심 다 먹음", "점심 반 남김"] : [];
-  const afternoon = ["낮잠 푹 잠", "낮잠 짧음", ...(meal?.today && meal.snack ? ["간식 잘 먹음"] : [])];
+  const lunch = meals.find((meal) => meal.meal === "점심" && meal.status === "confirmed");
+  const food = lunch?.dishes.length ? [...lunch.dishes.map((dish) => `${dish.name} 잘 먹음`), "점심 다 먹음", "점심 반 남김"] : [];
+  const snack = meals.some((meal) => meal.meal === "오후 간식" && meal.status === "confirmed" && meal.dishes.length);
+  const afternoon = ["낮잠 푹 잠", "낮잠 짧음", ...(snack ? ["간식 잘 먹음"] : [])];
   const today = hour < 11 ? [...events, ...food] : hour < 14 ? [...food, ...events] : [...afternoon, ...food, ...events];
   const groups: QuickGroup[] = [];
-  const items = [...new Set(today)].slice(0, 5);
+  const items = [...new Set(today)];
   if (items.length) groups.push({ title: "오늘", items });
   const choices = common.filter((item) => !items.includes(item));
   if (choices.length) groups.push({ title: "공통 기록", items: choices });

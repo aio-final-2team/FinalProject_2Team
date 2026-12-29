@@ -264,7 +264,7 @@ export function CalendarV2() {
           <EventError error={confirm.error} />
         </Group>
         {/* 12/29 성주: 일정 더하기는 원장님 화면에만 둔다. 선생님은 자료에서 찾은 일정을 확인만 한다 */}
-        {canClose ? <AddEvent date={sel} /> : <p className="cap">쉬는 날(휴원·방학)은 원장님이 정하고 취소해요.</p>}
+        {canClose ? <AddEvent date={sel} /> : <p className="cap">쉬는 날(휴원·방학)은 원장님이 정하고 취소해요. 다른 일정은 AI에게 묻기에서 말로 넣을 수 있어요.</p>}
         {!q.isLoading && !q.isError && items.length === 0 && role === "teacher" && <Link to="/teacher/notices" className="cap" style={{ color: "var(--blue)", fontWeight: 700 }}>가정통신문 올리기 ›</Link>}
         {q.isError && <LoadFail title="일정을 불러오지 못했어요" onRetry={() => void q.refetch()} />}
       </main>
@@ -343,7 +343,7 @@ export function ConsentsV2() {
 /* ── 내 AI 기억 = 말투 기억 (기존 MemoryPage). GET /memories, 지우기 DELETE /memories/{id} ── */
 /* 서버의 title은 승인한 답만 질문이고 나머지는 묶음 이름("말투"·"선호")이라, 기억한 말은 content예요.
    보호자 이유 글이 없는 거절은 content가 코드 글이라 위의 이유 이름만 보여요 */
-const memoryText = (i: Memory) => (i.kind === "saved_answer" ? i.title ?? i.content : i.content === `거절 이유: ${i.reason_code}` ? "" : i.content);
+const memoryText = (i: Memory) => (i.kind === "saved_answer" ? i.title ?? i.content : i.structured.reason_generated === true ? "" : i.content);
 export function MemoryV2() {
   const q = useMemories();
   const del = useDeleteMemory();

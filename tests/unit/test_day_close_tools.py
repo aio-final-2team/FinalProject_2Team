@@ -2,6 +2,7 @@ import ast
 from datetime import date
 from pathlib import Path
 from types import SimpleNamespace
+from uuid import uuid4
 
 import pytest
 from sqlalchemy.exc import DBAPIError
@@ -69,7 +70,7 @@ def test_suggestion_result_is_returned_without_writing_its_text_to_events(monkey
     from app.core.note_activities import ActivitySuggestions, SuggestedActivity
     from app.modules.daily_notes import notes
 
-    item = SuggestedActivity(title="놀이", text="민감할 수 있는 활동 문장", photo_ids=[], cover_photo_id=None, sources=["teacher_text"], confirmed=False)
+    item = SuggestedActivity(candidate_id=uuid4(), title="놀이", text="민감할 수 있는 활동 문장", photo_ids=[], cover_photo_id=None, sources=["teacher_text"], confirmed=False)
     monkeypatch.setattr(notes, "suggest_activities", lambda *args: ActivitySuggestions(activities=[item], unused_photo_ids=[]))
     monkeypatch.setattr(toolbox, "_ready_photo_ids", lambda: ["11111111-1111-4111-8111-111111111111"])
     result = toolbox.call("suggest_activities")
