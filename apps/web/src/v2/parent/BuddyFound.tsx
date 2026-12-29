@@ -1,3 +1,4 @@
+import { api } from "@/api/client";
 /* 학부모 v2 · 묻고 전하기에서 찾은 것. AI는 무엇을·언제 것을 찾을지만 정하고(POST /parent/ask),
    내용은 여기서 기존 API(알림장·앨범·원 일정·보낸 요청·버스)로 꺼내 기록된 그대로 보여 준다. 그래서 권한도 기존 그대로다.
    일부만 있으면 있는 것을 먼저 보이고 없는 날은 없다고 말한다. 아무것도 없으면 onEmpty로 '선생님께 묻기' 카드를 띄운다. */
@@ -14,8 +15,8 @@ import { md, notesOn, useBus } from "./data";
 import { ReqLine } from "./Todo";
 
 export type What = "photos" | "supplies" | "child_day" | "meal" | "medication" | "pickup" | "calendar" | "notices" | "my_requests" | "consultation" | "bus";
-export type Look = { what: What; from: string; to: string };
-type Remaining = { what: What; from: string | null; to: string | null; reason: "count" | "period" | "expired" | "future" | "invalid" };
+export type Look = { what: What; from: string; to: string; need?: string | null };
+type Remaining = { what: What; need?: string | null; from: string | null; to: string | null; reason: "count" | "period" | "expired" | "future" | "invalid" };
 export type Plan = { remaining?: Remaining[]; source: "ai" | "rule"; look: Look[]; send: { type: RequestType; date: string | null; care?: CareInput | null } | null; risk_level: "normal" | "urgent" };
 
 const NOTE_KEYS: Partial<Record<What, string[]>> = { supplies: ["supplies"], child_day: ["child", "day"], meal: ["meal"], medication: ["medication"], pickup: ["pickup"] };
@@ -25,7 +26,7 @@ export function remainingLine(item: Remaining) {
     count: "한 번에 네 가지까지 볼 수 있어요. 따로 물어봐 주세요.",
     period: "한 번에 31일까지 볼 수 있어요. 기간을 나눠 물어봐 주세요.",
     expired: "지난 366일까지만 찾아볼 수 있어요.",
-    future: "아직 기록이 없는 날이에요.",
+    future: item.what === "supplies" ? "준비물을 들고 갈 날짜를 알려 주세요." : "아직 기록이 없는 날이에요.",
     invalid: "날짜를 다시 알려 주세요.",
   };
   return `${WHAT_LABEL[item.what]}${item.from && item.to ? ` ${span(item.from, item.to)}` : ""} · ${why[item.reason]}`;
@@ -50,6 +51,7 @@ const josa = (w: string) => { const c = w.charCodeAt(w.length - 1) - 0xac00; ret
 type Props = { look: Look; child: Child; name: string; onAsk: () => void; onEmpty?: () => void };
 
 export function Found(p: Props) {
+  if (p.look.what === "supplies" && p.look.need && p.look.from > kstDate(0)) return <SuppliesFound {...p} />;
   if (p.look.what === "medication" || p.look.what === "pickup") return <CareFound {...p} />;
   if (NOTE_KEYS[p.look.what]) return <NoteFound {...p} />;
   if (p.look.what === "photos") return <PhotoFound {...p} />;
@@ -101,7 +103,9 @@ function useNoteHits(look: Look, child: Child, name: string) {
 
 function NoteFound({ look, child, name, onAsk, onEmpty }: Props) {
   const { days, ready, failed, hits, missing, links } = useNoteHits(look, child, name);
-  useEmpty(ready && !failed, hits.length, onEmpty);
+  const fallback = look.what === "supplies" && !!look.need && ready && !failed && !hits.length;
+  useEmpty(ready && !failed && !fallback, hits.length, onEmpty);
+  if (fallback) return <SuppliesFound look={look} child={child} name={name} onAsk={onAsk} onEmpty={onEmpty} />;
   if (!ready) return <>알림장을 찾고 있어요.</>;
   const where = span(look.from, look.to);
   const what = WHAT_LABEL[look.what];
@@ -116,6 +120,25 @@ function NoteFound({ look, child, name, onAsk, onEmpty }: Props) {
       {missing.length > 0 && hits.length > 0 && <p className="small" style={{ margin: 0 }}>{missing.map((d) => md(d)).join(", ")} 알림장은 아직 없어요.</p>}
     </Shell>
   );
+}
+
+type Supplies = { date: string; items: { document_title: string; lines: string[] }[] };
+export const suppliesText = (line: string) => line.replace(/^\s*-\s+/, "").replace(/\*\*|__/g, "");
+
+export function SuppliesFound({ look, child, onAsk, onEmpty }: Props) {
+  const day = look.need!;
+  const query = useQuery({ queryKey: ["child-supplies", child.id, day], retry: false,
+    queryFn: () => api<Supplies>(`/api/v1/children/${child.id}/supplies?date=${day}`) });
+  const items = query.data?.items ?? [];
+  useEmpty(!query.isPending && !query.isError, items.length, onEmpty);
+  if (query.isPending) return <>통신문과 일정표를 찾고 있어요.</>;
+  if (query.isError) return <>지금은 찾지 못했어요. 잠시 뒤 다시 물어봐 주세요.</>;
+  const when = `${md(day)}(${weekday(day)})`;
+  return <Shell line={items.length ? `${when} 준비물은 이렇게 안내했어요.` : `${when} 준비물은 통신문과 일정표에 아직 없어요.`}
+    onAsk={onAsk} quiet={!!onEmpty || !!items.length}>
+    {items.map((item, i) => <div className="src" key={i}><b>{item.document_title}</b>{item.lines.map((line, j) => <span key={j}>{suppliesText(line)}</span>)}</div>)}
+    {items.length > 0 && day > kstDate(0) && <p className="small" style={{ margin: 0 }}>전날 알림장에서 한 번 더 확인해 주세요.</p>}
+  </Shell>;
 }
 
 function PhotoFound({ look, child, name, onAsk, onEmpty }: Props) {

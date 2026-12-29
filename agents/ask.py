@@ -45,6 +45,7 @@ SITES = {
     "알림장 쓰기": Site("DOCUMENT", "note"),
     "알림장 검사": Site("CHECKER", "note"),
     "준비물 쓰기": Site("DOCUMENT", "supplies_text"),
+    "보호자 준비물 찾기": Site("DOCUMENT", "supplies_text", timeout=8.0, retry=False),
     "상담 요약": Site("DOCUMENT", "consultation"),
     "말투 기억": Site("MEMORY", "tone_memory"),
     "보호자 기억": Site("MEMORY", "memory"),

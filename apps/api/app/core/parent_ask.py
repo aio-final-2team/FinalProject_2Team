@@ -96,6 +96,9 @@ def validate(proposal, today, opened=None, text="", previous=()):
         seen.add((what, start, end))
         for left, right, reason in _ranges(what, start, end, today):
             row = {"what": what, "from": left.isoformat(), "to": right.isoformat()}
+            need = _day(item.get("need")) if what == "supplies" else None
+            if need and today <= need <= today + timedelta(days=SEND_AHEAD_DAYS):
+                row["need"] = need.isoformat()
             if reason or len(look) >= MAX_LOOK:
                 remaining.append(dict(row, reason=reason or "count"))
             else:
