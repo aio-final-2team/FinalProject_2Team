@@ -4,13 +4,12 @@
    - 홈 할 일은 같은 종류·같은 할 일을 한 줄로 묶어 'N건', 주인 화면(상담·요청)으로 보낸다.
    - 웹(1240px 이상)은 본문을 넓히고 오른쪽 칸에 확인할 일·원 일정.
    상태 글은 서버 status_label·next_action 그대로 쓴다. */
-import { mergeEvents } from "@/domain/calendar";
 import { Fragment, type ReactNode } from "react";
 import { isCancelled } from "@/domain/status";
 import { Link } from "react-router";
 import { TYPE_LABEL, useRequest, type RequestSummary, reqTitle } from "@/api/requests";
 import { RELATION_LABEL } from "@/api/account";
-import { kstDate, kstDay, useCalendar, type CalendarItem } from "@/api/staff";
+import { kstDate, kstDay, useCalendar, useChecking, type CalendarItem } from "@/api/staff";
 import { nameI, noMd } from "@/domain/notes";
 import { term } from "@/domain/wording";
 import { Ic } from "./ParentV2Layout";
@@ -215,7 +214,7 @@ function CareLine({ type, r }: { type: "pickup" | "medication"; r: RequestSummar
 }
 
 /** 웹 오른쪽 칸(1240px 이상): 확인할 일 + 다가오는 원 일정 3개 */
-/* 12/23 원 일정 한 줄(원 일정 화면): 날짜(숫자·요일) · 제목 · 기간 · 엇갈림 안내 · 남은 날 */
+/* 12/23 원 일정 한 줄(원 일정 화면): 날짜(숫자·요일) · 제목 · 기간 · 남은 날 */
 const WDK = (d: string) => "일월화수목금토"[new Date(`${d}T12:00:00Z`).getUTCDay()];
 const dayDiff = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 864e5);
 function left(d: string, end?: string | null) {
@@ -226,14 +225,12 @@ function left(d: string, end?: string | null) {
 export function SchedRow({ e }: { e: CalendarItem }) {
   const range = e.end_date && e.end_date !== e.date;
   const l = left(e.date, e.end_date);
-  const diff = e.conflict && e.conflict_dates?.length ? e.conflict_dates.map((d) => `${Number(d.slice(8, 10))}일`).join("·") : null;
   return (
     <Link className="rrow pnote sev" to={`/parent/notice/${e.document_id}`} aria-label={`${e.title}, ${e.document_title} 원문 보기`}>
       <span className="pnote-d"><b>{Number(e.date.slice(8, 10))}</b><span>{WDK(e.date)}</span></span>
       <span className="sev-m">
         <b>{e.title}</b>
         {range && <span className="sev-s">{Number(e.end_date!.slice(5, 7))}월 {Number(e.end_date!.slice(8, 10))}일({WDK(e.end_date!)})까지 · {dayDiff(e.date, e.end_date!) + 1}일간</span>}
-        {diff && <span className="sev-w">통신문마다 날짜가 달라요({diff}). 선생님께 확인해 주세요.</span>}
       </span>
       <span className={`sev-l${l === "오늘" || l === "진행 중" ? " now" : ""}`}>{l}</span>
     </Link>
@@ -245,12 +242,13 @@ const rel = (r?: string) => (r ? (RELATION_LABEL as Record<string, string>)[r] ?
 
 export function WebRail() {
   const cal = useCalendar(kstDate(0), kstDate(30));
-  const soon = mergeEvents(cal.data ?? []).slice(0, 3);
+  const soon = (cal.data ?? []).slice(0, 3);
   return (
     <aside className="rail" aria-label="확인할 일과 원 일정">
       <TodayTodo rail />
       <section className="grp" aria-labelledby="rail-cal">
         <div className="between"><h2 className="sec" id="rail-cal">원 일정</h2><Link className="more" to="/parent/schedule">모두 보기</Link></div>
+        <Checking from={kstDate(0)} to={kstDate(30)} />
         {soon.length ? (
           <div className="card rlist">
             {soon.map((e) => <EventRow key={`${e.date}-${e.title}`} e={e} />)}
@@ -261,27 +259,29 @@ export function WebRail() {
   );
 }
 
+/** 날짜가 엇갈려 원에서 확인 중인 행사. 어느 날도 보이지 않고 이름만 알린다 */
+export function Checking({ from, to }: { from: string; to: string }) {
+  return <>{useChecking(from, to).map((e) => <p key={e.id} className="card small" role="status"><b>{e.title}</b>: 원에서 날짜를 확인하고 있어요</p>)}</>;
+}
 
 const WD = (d: string) => "일월화수목금토"[new Date(`${d}T12:00:00Z`).getUTCDay()];
 const mdk = (d: string) => `${Number(d.slice(5, 7))}월 ${Number(d.slice(8, 10))}일`;
 
-/** 원 일정 한 줄: 날짜, 기간(끝나는 날), 통신문끼리 날짜가 다를 때 안내, 어느 통신문에서 왔는지 */
+/** 원 일정 한 줄: 날짜, 기간(끝나는 날), 어느 통신문에서 왔는지 */
 export function EventRow({ e }: { e: CalendarItem }) {
   const today = kstDate(0);
   const range = e.end_date && e.end_date !== e.date;
   const when = e.date === today ? "오늘" : `${WD(e.date)}요일`;
   const span = range ? `${mdk(e.date)}(${WD(e.date)}) ~ ${mdk(e.end_date!)}(${WD(e.end_date!)})` : when;
   const titles = e.sources?.length ? e.sources.map((x) => x.document_title) : [e.document_title];
-  const from = e.conflict ? titles.slice(0, 2).join("·") : titles[0];
-  const others = Math.max(0, titles.length - (e.conflict ? 2 : 1));
-  const diff = e.conflict && e.conflict_dates?.length ? e.conflict_dates.map((d) => `${Number(d.slice(8, 10))}일`).join("·") : null;
+  const from = titles[0];
+  const others = titles.length - 1;
   return (
     <Link className="rrow ev" to={`/parent/notice/${e.document_id}`} aria-label={`${e.title}, ${e.document_title} 원문 보기`}>
       <span className="sdate"><b>{Number(e.date.slice(8, 10))}</b><span>{Number(e.date.slice(5, 7))}월</span></span>
       <span className="rmain">
         <b>{e.title}</b>
         <span className={`rst${e.date === today ? " act" : ""}`}>{span}</span>
-        {diff && <span className="ev-diff">통신문마다 날짜가 달라요({diff}). 선생님께 확인해 주세요.</span>}
         {from && <span className="ev-src">{from}{others ? ` 외 ${others}건` : ""}에서</span>}
       </span>
     </Link>

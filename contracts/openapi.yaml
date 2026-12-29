@@ -9739,6 +9739,12 @@ components:
             format: date
           type: array
           title: Conflict Dates
+        conflict_group_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Conflict Group Id
         confirmed:
           type: boolean
           title: Confirmed
@@ -9748,6 +9754,25 @@ components:
             format: uuid
           - type: 'null'
           title: Event Id
+        candidate_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Candidate Id
+        occasion:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Occasion
+        kind:
+          type: string
+          enum:
+          - event
+          - period
+          title: Kind
+          default: event
         closed:
           type: boolean
           title: Closed
@@ -9779,6 +9804,12 @@ components:
             format: date
           type: array
           title: Closed Days
+        checking:
+          items:
+            $ref: '#/components/schemas/CheckingEvent'
+          type: array
+          title: Checking
+          default: []
       type: object
       required:
       - items
@@ -10755,6 +10786,20 @@ components:
       - passed
       - issue_count
       title: CheckSummary
+    CheckingEvent:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        title:
+          type: string
+          title: Title
+      type: object
+      required:
+      - id
+      - title
+      title: CheckingEvent
     CheckingLine:
       properties:
         index:
@@ -11926,6 +11971,10 @@ components:
           anyOf:
           - $ref: '#/components/schemas/MenuReview'
           - type: 'null'
+        event_review:
+          anyOf:
+          - $ref: '#/components/schemas/DocumentEventReview'
+          - type: 'null'
         comparison:
           anyOf:
           - type: string
@@ -12032,6 +12081,113 @@ components:
       - error
       - chunks
       title: DocumentDetailView
+    DocumentEventReview:
+      properties:
+        state:
+          type: string
+          enum:
+          - reading
+          - failed
+          - empty
+          - ready
+          title: State
+        rows:
+          items:
+            $ref: '#/components/schemas/DocumentEventRow'
+          type: array
+          title: Rows
+      type: object
+      required:
+      - state
+      - rows
+      title: DocumentEventReview
+    DocumentEventRow:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        status:
+          type: string
+          enum:
+          - pending
+          - unread
+          - confirmed
+          title: Status
+        title:
+          type: string
+          title: Title
+        date:
+          type: string
+          format: date
+          title: Date
+        end_date:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: End Date
+        closed:
+          type: boolean
+          title: Closed
+        kind:
+          type: string
+          enum:
+          - event
+          - period
+          title: Kind
+        location:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Location
+        quote:
+          type: string
+          title: Quote
+        reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Reason
+        weekdays:
+          items:
+            type: string
+          type: array
+          title: Weekdays
+        last_date:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Last Date
+        conflict:
+          type: boolean
+          title: Conflict
+        missing:
+          type: boolean
+          title: Missing
+        before:
+          anyOf:
+          - $ref: '#/components/schemas/EventReplaced'
+          - type: 'null'
+      type: object
+      required:
+      - id
+      - status
+      - title
+      - date
+      - end_date
+      - closed
+      - kind
+      - location
+      - quote
+      - reason
+      - weekdays
+      - last_date
+      - conflict
+      - missing
+      - before
+      title: DocumentEventRow
     DocumentList:
       properties:
         total:
@@ -12079,7 +12235,9 @@ components:
         kind:
           type: string
           enum:
+          - closed
           - choose
+          - events
           - retry
           title: Kind
         id:
@@ -12094,6 +12252,18 @@ components:
           - type: string
           - type: 'null'
           title: What
+        date:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Date
+        end_date:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: End Date
       type: object
       required:
       - kind
@@ -12106,6 +12276,10 @@ components:
         menu_review:
           anyOf:
           - $ref: '#/components/schemas/MenuReview'
+          - type: 'null'
+        event_review:
+          anyOf:
+          - $ref: '#/components/schemas/DocumentEventReview'
           - type: 'null'
         comparison:
           anyOf:
@@ -12420,6 +12594,14 @@ components:
           type: boolean
           title: Closed
           default: false
+        kind:
+          anyOf:
+          - type: string
+            enum:
+            - event
+            - period
+          - type: 'null'
+          title: Kind
         replaces:
           anyOf:
           - $ref: '#/components/schemas/EventBefore'
@@ -12430,6 +12612,32 @@ components:
       - title
       - date
       title: EventIn
+    EventReplaced:
+      properties:
+        event_id:
+          type: string
+          format: uuid
+          title: Event Id
+        date:
+          type: string
+          format: date
+          title: Date
+        end_date:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: End Date
+        closed:
+          type: boolean
+          title: Closed
+      type: object
+      required:
+      - event_id
+      - date
+      - end_date
+      - closed
+      title: EventReplaced
     EventReview:
       properties:
         document_id:
@@ -16894,6 +17102,7 @@ components:
           - consult_summary
           - event_check
           - menu_read
+          - event_read
           - doc_compare
           - inquiry
           - complaint

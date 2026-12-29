@@ -11,7 +11,7 @@ const { draw } = await fixture(`
 `, {
   '@/api/requests': `export const TYPE_LABEL = { consultation: '상담', pickup: '하원', medication: '투약' }; export const reqTitle = (t) => t; export const useRequest = () => ({});`,
   '@/api/account': 'export const RELATION_LABEL = {};',
-  '@/api/staff': `export const kstDate = () => '2026-12-29'; export const kstDay = (d) => d.slice(0, 10); export const useCalendar = () => ({});`,
+  '@/api/staff': `export const kstDate = () => '2026-12-29'; export const kstDay = (d) => d.slice(0, 10); export const useCalendar = () => ({}); export const useChecking = () => [];`,
   '@/v2/parent/ParentV2Layout': 'export const Ic = {};',
   '@/v2/parent/data': `export const isOpen = (r) => r.status !== 'completed' && r.status !== 'rejected'; export const when = (x) => x; export const consultStart = () => null;
     export const useChild = () => ({ child: undefined, kids: [] });

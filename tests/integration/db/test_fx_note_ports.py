@@ -48,8 +48,8 @@ def test_meetup_avoids_visible_calendar_range(seeded_db, monkeypatch):
     end = saturday + timedelta(days=7)
     body = MeetupIn(title="[TEST] 모임", place="[TEST] 공원", date_from=saturday, date_to=end,
                     preference="weekend_day", duration_minutes=60)
-    listing = Mock(return_value={"items": [{"date": saturday, "end_date": saturday + timedelta(days=1)}]})
-    monkeypatch.setattr(calendar, "listing", listing)
+    events = Mock(return_value=[{"date": saturday, "end_date": saturday + timedelta(days=1)}])
+    monkeypatch.setattr(calendar, "meeting_events", events)
     result = meetups.create(parent, seed.CLASS_STAR, body)
-    listing.assert_called_once_with(parent, saturday, end)
+    events.assert_called_once_with(parent, saturday, end)
     assert [slot["start_at"].astimezone(KST).date() for slot in result["slots"]] == [end] * 3

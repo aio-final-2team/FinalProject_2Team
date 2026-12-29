@@ -1,4 +1,5 @@
 import { DocConflicts } from "@/components/DocConflicts";
+import { EventReview } from "@/components/EventReview";
 import { MenuReview } from "@/components/MenuReview";
 import { useState } from "react";
 import { ApiError } from "@/api/client";
@@ -40,7 +41,7 @@ export function UploadSheet({ open, onClose, classroomId }: { open: boolean; onC
         onSuccess: (d) => {
           if (d.ingest_status === "failed") toast({ kind: "error", title: "자료를 읽지 못했어요", sub: d.error?.message || "파일이 열리는지 확인해 주세요" });
           else toast({ kind: "ok", title: "자료를 올렸어요", sub: `${DOC_TYPE_LABEL[d.doc_type] ?? "자료"}로 올렸어요` });
-          if (d.menu_review || d.comparison) setUploaded(d.id);
+          if (d.menu_review || d.event_review || d.comparison) setUploaded(d.id);
           else if (d.ingest_status !== "failed") close();
         },
         onError: (e) => toast({ kind: "error", title: e instanceof ApiError && (e.status === 413 || e.status === 422) ? "자료를 올리지 못했어요" : "올리지 못했어요", sub: e instanceof ApiError && (e.status === 413 || e.status === 422) ? "파일 크기와 날짜를 확인해 주세요" : "연결을 확인하고 다시 눌러 주세요" }),
@@ -49,7 +50,7 @@ export function UploadSheet({ open, onClose, classroomId }: { open: boolean; onC
 
   if (uploaded) return (
     <Sheet open={open} onClose={close} title="자료 올리기">
-      <DocConflicts id={uploaded} /><MenuReview id={uploaded} /><button type="button" className="w-full p-3" onClick={close}>완료</button>
+      <DocConflicts id={uploaded} /><EventReview id={uploaded} /><MenuReview id={uploaded} /><button type="button" className="w-full p-3" onClick={close}>완료</button>
     </Sheet>
   );
 

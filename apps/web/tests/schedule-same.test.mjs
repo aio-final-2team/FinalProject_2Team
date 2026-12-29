@@ -13,9 +13,9 @@ const { draw } = await fixture(`
     if (tab && s.tab !== tab) s.setTab(tab);
     return <><MonthCal s={s} /><ScheduleList s={s} fail={<p>실패</p>} rows={s.rows.map((e) => ({ e, node: <EventRow key={e.title} e={e} today="2026-12-29" to={'/n/' + e.document_id} /> }))} /></>;
   }
-  export const draw = (items, props) => { globalThis.cal = items; return renderToStaticMarkup(<MemoryRouter><Page {...props} /></MemoryRouter>); };
+  export const draw = (items, props, checking = []) => { globalThis.cal = items; globalThis.checking = checking; return renderToStaticMarkup(<MemoryRouter><Page {...props} /></MemoryRouter>); };
 `, {
-  '@tanstack/react-query': `export const useQuery = ({ from, to }) => ({ data: { closed_days: ['2026-12-25'], items: globalThis.cal.filter((e) => e.date <= to && (e.end_date ?? e.date) >= from) } });`,
+  '@tanstack/react-query': `export const useQuery = ({ from, to }) => ({ data: { checking: globalThis.checking, closed_days: ['2026-12-25'], items: globalThis.cal.filter((e) => e.date <= to && (e.end_date ?? e.date) >= from) } });`,
   '@/api/staff': 'export const calendarQuery = (from, to) => ({ from, to });',
   '@/api/meals': 'export const addDays = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);',
   '@/v2/WeekPlan': `export const DaySlide = ({ children }) => <div>{children}</div>;
@@ -37,4 +37,13 @@ test('날짜를 골라 열면 그날 일정만, 달력에는 쉬는 날과 일�
   assert.deepEqual(titles(html), ['방학']);
   assert.match(html, /aria-label="12월 25일 금요일, 쉬는 날, 일정 1개"/);
   assert.match(draw(items, { first: '2026-12-15' }), /이날은 일정이 없어요/);
+});
+
+
+test('[TEST] 서버가 구분한 같은 이름의 두 행사는 합치지 않고 확인 중인 행사는 날짜 없이 보여요', () => {
+  const pair = ['a', 'b'].map(occasion => ({ ...ev('소풍', '2027-01-04'), document_id: occasion, occasion, conflict: true, conflict_dates: ['2027-01-04', '2027-01-05'] }));
+  assert.deepEqual(titles(draw(pair)), ['a', 'b']);
+  const html = draw([], undefined, [{ id: 'c', title: '재롱잔치' }]);
+  assert.match(html, /role="status"><b>재롱잔치<\/b>: 원에서 날짜를 확인하고 있어요/);
+  assert.doesNotMatch(html, /href="\/n\/|날짜 다름|스케줄 에이전트|가정통신문에서 읽은 일정이에요/);
 });

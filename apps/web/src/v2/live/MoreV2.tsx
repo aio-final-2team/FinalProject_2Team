@@ -15,7 +15,7 @@ import { BEFORE_FIRST, docSpans } from "@/domain/docSpans";
 import { docKind, docTitle } from "@/domain/docTitle";
 import { isDeletable, KIND_LABEL, REASON_LABEL, statusOf, useDeleteMemory, useMemories, useRuleDecision, useSavedAnswerStatus, type Memory } from "@/api/memory";
 import { RELATION_LABEL, useDecideJoinRequest, useJoinRequests } from "@/api/account";
-import { useConfirmEvent, BUSY_LABEL, kstDate, kstDay, kstHm, useBusyBlocks, useCreateBusyBlock, useDeleteBusyBlock, useNotificationSettings, useSaveNotificationSettings, type BusyKind } from "@/api/staff";
+import { useConfirmEvent, BUSY_LABEL, kstDate, kstDay, kstHm, useBusyBlocks, useCreateBusyBlock, useDeleteBusyBlock, useNotificationSettings, useSaveNotificationSettings, type BusyKind, type CalendarItem } from "@/api/staff";
 import { usePushOpen } from "@/app/usePushOpen";
 import { useNotifications, useReadNotification, type Notification } from "@/api/notifications";
 import { TYPE_LABEL } from "@/api/requests";
@@ -105,9 +105,7 @@ export function MealsV2() {
 }
 
 /* ── 원 일정: 달력(아이엠스쿨 학사일정처럼 일정 있는 날만 점) + 고른 날 목록. 데이터는 원 일정 API(63) ── */
-type CalSource = { document_id: string; document_title: string; location: string };
-type CalItem = CalSource & { date: string; end_date: string | null; title: string; conflict?: boolean; conflict_dates?: string[]; sources?: CalSource[]; confirmed?: boolean; event_id?: string | null; closed?: boolean };
-const calendarName = (item: CalItem) => item.title.replace(/\s+/g, "");
+type CalItem = CalendarItem;
 const comparisonDates = (item: CalItem) => [...new Set([item.date, ...(item.conflict_dates ?? [])])].sort();
 
 function CalendarDateComparison({ event, items, selected, role }: { event: CalItem; items: CalItem[]; selected: string; role: string | null }) {
@@ -121,7 +119,7 @@ function CalendarDateComparison({ event, items, selected, role }: { event: CalIt
       <dl className="list" style={{ margin: 0 }}>
         {comparisonDates(event).map((date) => {
           const sources = new Map(items
-            .filter((item) => item.date === date && calendarName(item) === calendarName(event))
+            .filter((item) => item.date === date && (event.conflict_group_id ? item.conflict_group_id === event.conflict_group_id : item === event))
             .flatMap((item) => item.sources?.length ? item.sources : [item])
             .map((source) => [source.document_id, source]));
           return (
@@ -162,7 +160,7 @@ export function CalendarV2() {
   /* 원 전체 일정은 원장님이, 우리 반 자료의 일정은 선생님도 날짜를 고친다. 서버는 쉬는 날만 막아서 화면에서 가린다 */
   const canEdit = (e: CalItem) => !!e.event_id && (canClose || (!e.closed && !!docs.data?.find((d) => d.id === e.document_id)?.classroom_ids?.length));
   const comparisons = new Map(items.filter((event) => event.conflict)
-    .map((event) => [JSON.stringify([calendarName(event), comparisonDates(event)]), event]));
+    .map((event) => [event.conflict_group_id ?? event.candidate_id ?? `${event.document_id}:${event.location}`, event]));
   return (
     <>
       <Head title="원 일정" sub="올린 자료의 날짜를 모았어요. 확정한 일정만 학부모님께 보여요." back={role === "director" ? "현황" : "전체"} to={home} right={<button type="button" className="btn sm" onClick={() => setAdding(true)}>일정 더하기</button>} />
@@ -175,10 +173,11 @@ export function CalendarV2() {
           </Group>
         )}
         <MonthCal s={s} />
+        {(role === "teacher" || canClose) && [...s.items, ...(s.q.data?.items ?? [])].some((e) => !e.confirmed) && <AiLine who={AGENT.schedule}>가정통신문에서 읽은 일정이에요. 원문과 맞춰 보고 확정해 주세요.</AiLine>}
         <ScheduleList s={s} fail={<LoadFail title="일정을 불러오지 못했어요" onRetry={() => void s.q.refetch()} />}
           rows={s.rows.map((e) => ({ e, node: (
-                <EventRow key={e.date + e.title + e.document_id} e={e} today={today} note={[...new Set([e.location, ...(e.sources ?? [e]).map((source) => source.document_title)])].filter(Boolean).join(", ")} warn={e.conflict ? "자료마다 날짜가 달라요." : undefined}>
-                  {/* 12/24 원 일정 하나로: 확정한 일정만 보호자에게 간다. 후보는 '확정하기'(쉬는 날이면 '쉬는 날로 확정'), 확정한 것은 '수정하기'(12/29 성주: 학부모 화면에서 내리는 것은 원장님만). 날짜는 AI가 아니라 서버 규칙(extract_facts)이 찾아서 에이전트 이름을 쓰지 않는다 */}
+                <EventRow key={`${e.occasion ?? e.candidate_id ?? e.event_id ?? e.document_id}:${e.date}`} e={e} today={today} note={[...new Set([e.location, ...(e.sources ?? [e]).map((source) => source.document_title)])].filter(Boolean).join(", ")} warn={e.conflict ? "자료마다 날짜가 달라요." : undefined}>
+                  {/* 스케줄 에이전트가 원문에서 읽은 후보를 서버 장부로 받아요. 확정한 일정만 학부모에게 보이고, 쉬는 날의 확정·수정은 원장님만 해요. */}
                   {e.confirmed ? (
                     <div className="row" style={{ gap: 6 }}>
                       <span className="chip">{e.closed ? "쉬는 날" : "확정"}</span>
@@ -189,7 +188,7 @@ export function CalendarV2() {
                       )}
                       {canEdit(e) && <button type="button" className="btn gray sm" onClick={() => setEditing(e)}>수정하기</button>}
                     </div>
-                  ) : (
+                  ) : e.closed && !canClose ? <span className="cap">쉬는 날은 원장님이 정해요.</span> : (
                     <div className="row" style={{ gap: 6 }}>
                       {(canClose ? [false, true] : [false]).map((closed) => (
                         <button key={String(closed)} type="button" className="btn gray sm" disabled={confirm.isPending}
