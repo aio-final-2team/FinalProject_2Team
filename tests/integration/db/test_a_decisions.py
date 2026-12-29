@@ -201,6 +201,11 @@ def test_requested_video_uses_busy_room_and_books_video(db_client, seeded_db):
                             json=dict(version=1, slot_id=slot["id"]))
     assert result.status_code == 200, result.text
     assert result.json()["booking"]["mode"] == "video"
+    # 확정한 담임이 바로 상담을 열어도 준비가 있어야 해요. 주기 점검을 기다리지 않아요.
+    with seeded_db.connect() as conn:
+        rows = conn.execute(text("SELECT status FROM agent_dispatch WHERE source_kind='consult_prep' AND source_id=:id"),
+                            dict(id=result.json()["booking"]["id"])).scalars().all()
+    assert rows == ["done", "done"]
 
 
 @pytest.mark.parametrize("expired", [False, True])
