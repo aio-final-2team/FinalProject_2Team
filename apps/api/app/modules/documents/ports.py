@@ -102,13 +102,6 @@ def closed_spans(conn: Connection, org_id: UUID, *, unconfirmed: bool = False) -
     return spans(conn, org_id, unconfirmed=unconfirmed)
 
 
-def unread_lines(conn: Connection, org_id: UUID) -> set[str]:
-    """날짜를 사람이 확인하기로 한 일정의 원문 줄. 옛 행사 점검이 같은 줄을 또 묻지 않게 한다."""
-    from app.modules.documents.calendar import events
-
-    return {event["evidence"].get("quote", "").strip() for event in events(conn, org_id, ("unread",))}
-
-
 def day_meals(conn: Connection, org_id: UUID, classroom_id: UUID, day: date) -> tuple[list[dict], list[str]]:
     """반 한 곳의 그날 식단 장부. 끼니마다 음식과 번호 풀이를 주고, 못 읽었거나 엇갈린 끼니는 이름만 따로 준다."""
     from app.modules.documents.menu_book import fetch, select_day

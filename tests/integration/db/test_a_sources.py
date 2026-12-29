@@ -199,7 +199,7 @@ def test_public_miss_and_save(seeded_db, monkeypatch):
             assert conn.scalar(text("SELECT content FROM document_chunks WHERE id=:id"), dict(id=first)) == source["content"]
 
 
-@pytest.mark.parametrize("design,count", [("a", 2), ("legacy", 0)])
+@pytest.mark.parametrize("design,count", [("a", 0), ("legacy", 0)])
 def test_only_one_activation_per_version(seeded_db, pending, monkeypatch, design, count):
     monkeypatch.setattr(config, "settings", replace(config.settings, agent_design=design))
     body = f"- {EVENT}: 12월 23일"
@@ -210,19 +210,21 @@ def test_only_one_activation_per_version(seeded_db, pending, monkeypatch, design
     assert clash["status"] == "active"
     # 판마다 한 번이다. 날짜가 어긋난 자료도 바로 쓰고 같은 점검을 받는다
     assert len(pending) == count
-    if count:
-        assert sorted((j.source_kind, str(j.source_id), j.scope.classroom_id) for j in pending) == sorted(
-            ("event_check", str(r["id"]), ROOM) for r in (row, clash))
+    with seeded_db.connect() as conn:
+        registered = conn.execute(text("""SELECT source_id,source_kind,count(*) FROM agent_dispatch
+            WHERE source_id=ANY(:ids) GROUP BY source_id,source_kind"""), dict(ids=[str(row["id"]), str(clash["id"])])).all()
+        assert registered and all(kind != "event_check" and copies == 1 for _, kind, copies in registered)
 
 
 def test_org_wide_activation_and_read_only_tools(seeded_db, pending, monkeypatch):
     monkeypatch.setenv("ANSWER_GATHER", "fixed")
     user = users.get_user(seed.TEACHER)
-    upload(f"- {EVENT}: 12월 22일 준비물 수건", [])
-    assert {i.scope.classroom_id for i in pending} == {ROOM, seed.CLASS_SUN}
-    assert len({i.incident_id for i in pending}) == 2
-    assert len({i.input_version for i in pending}) == 1
+    doc, _ = upload(f"- {EVENT}: 12월 22일 준비물 수건", [])
+    assert not pending  # 원 전체 자료도 반마다 옛 행사 점검을 만들지 않는다.
     with seeded_db.begin() as conn:
+        registered = conn.execute(text("""SELECT source_kind,input_version,classroom_id FROM agent_dispatch
+            WHERE org_id=:org AND source_id=:doc ORDER BY source_kind"""), dict(org=ORG, doc=str(doc["id"]))).all()
+        assert registered == [("doc_compare", 1, None), ("event_read", 1, None), ("menu_read", 1, None)]
         before = conn.scalar(text("SELECT count(*) FROM events"))
         last_id = conn.scalar(text("SELECT coalesce(max(id),0) FROM events"))
         tables = ("requests", "request_messages", "cards", "card_evidence", "approvals",
@@ -245,7 +247,7 @@ def test_org_wide_activation_and_read_only_tools(seeded_db, pending, monkeypatch
         assert EVENT not in json.dumps(detail, ensure_ascii=False)
         assert business == {table: conn.scalars(text(f"SELECT to_jsonb(t) FROM {table} t ORDER BY 1")).all()
                             for table in tables}
-        assert len(pending) == 2
+        assert not pending
 
 
 def test_enqueue_failure_rolls_back_activation(seeded_db, pending, monkeypatch):
@@ -253,7 +255,7 @@ def test_enqueue_failure_rolls_back_activation(seeded_db, pending, monkeypatch):
         raise ConnectionError("[TEST] 배정 실패")
 
     old, _ = upload(f"{EVENT} 이전")
-    monkeypatch.setattr(sys.modules["app.modules.orchestration.store"], "enqueue", fail)
+    monkeypatch.setattr(sys.modules["app.modules.orchestration.store"], "enqueue_document", fail)
     row, _ = upload(EVENT, old=old["id"])
     assert row["ingest_status"] == "failed" and row["chunk_count"] == 0
     with seeded_db.begin() as conn:

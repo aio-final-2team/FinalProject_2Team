@@ -16,7 +16,7 @@ from app.core import config, consultation_notes, media, users
 from app.core.schedule import KST
 from app.mock import seed
 from app.modules.cards import commands as cards
-from app.modules.consultations import event_checks, notes, preparation
+from app.modules.consultations import notes, preparation
 from app.modules.daily_notes import review
 from app.modules.documents import reply_service
 from app.modules.orchestration import entry, store
@@ -31,10 +31,10 @@ from tools.eval_a_mentor7 import Meter, write_report
 
 EXPECTED = dict(photo="needs_info", daily_note="daily_note", medication="needs_info", pickup="needs_info",
                 consultation="consult_slots", consult_prep="director_report", consult_summary="consult_summary",
-                event_check="director_report", inquiry="reply_draft", complaint="reply_draft", correction="reply_draft")
-EXTRA = dict(H1=("event_check", "correction"), H2=("inquiry", "consultation"), H3=("inquiry",), H4=("photo",),
+                inquiry="reply_draft", complaint="reply_draft")
+EXTRA = dict(H2=("inquiry", "consultation"), H3=("inquiry",), H4=("photo",),
              H5=("daily_note",), H6=("inquiry",), H7=("inquiry",), H8=("consultation",),
-             mixed=("inquiry", "consultation"), uncertain=("inquiry",), correction=("event_check", "correction"))
+             mixed=("inquiry", "consultation"), uncertain=("inquiry",))
 CONSULT = "상담 시간도 알려 주세요."
 
 
@@ -110,11 +110,7 @@ def prepare(engine, case, job, patch):
             owner.card_id = None
             ports = replace(entry.owner_ports(), notes=owner, cards=owner)
         else:
-            if job == "event_check":
-                source = upload(f"{EVENT} 2026-12-23(수)", kind="schedule")[0]["id"]
-                if case != job:
-                    upload(f"{EVENT} 2026-12-24(목)")
-            elif job in ("consult_prep", "consult_summary"):
+            if job in ("consult_prep", "consult_summary"):
                 source, _ = booking(SimpleNamespace(engine=engine), datetime.now(KST))
                 if job == "consult_prep":
                     preparation.enqueue(conn, ORG, source)
@@ -131,8 +127,7 @@ def prepare(engine, case, job, patch):
             incident, root = entry._incident(conn, row), row["id"]
         until = deadline(conn)
         claim = store.claim(conn, ORG, root, until)
-        if job == "event_check":
-            inputs = event_checks.event_inputs(conn, incident, claim, EVENT)
+
     if job == "daily_note":
         # 14의 적용 콜백은 마감 트랜잭션 안에서 실행한다.
         original = owner.draft_daily_notes

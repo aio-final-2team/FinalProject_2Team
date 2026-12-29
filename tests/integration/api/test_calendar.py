@@ -324,7 +324,7 @@ def test_only_director_sets_or_cancels_closed_days(client, teacher, director, ca
     err(post(teacher, winter | {"closed": False}), 403, "FORBIDDEN_ROLE")  # 쉬는 날을 보통 일정으로 바꾸기도 막아요
     err(client.delete(f"{BASE}/calendar/events/{closed['event_id']}", headers=teacher), 403, "FORBIDDEN_ROLE")
     assert "2026-12-24" in client.get(BASE + "/calendar", headers=teacher, params=PERIOD).json()["closed_days"]
-    assert client.delete(f"{BASE}/calendar/events/{ordinary['event_id']}", headers=teacher).status_code == 204
+    err(client.delete(f"{BASE}/calendar/events/{ordinary['event_id']}", headers=teacher), 403, "FORBIDDEN_ROLE")
     assert client.delete(f"{BASE}/calendar/events/{closed['event_id']}", headers=director).status_code == 204
     assert "2026-12-24" not in client.get(BASE + "/calendar", headers=teacher, params=PERIOD).json()["closed_days"]
 
@@ -405,3 +405,19 @@ def test_replacing_document_keeps_confirmed_events_until_someone_decides(client,
         "document_id": old, "title": "숲소풍", "date": "2032-12-17"}), 422, "VALIDATION_FAILED")
     last = upload("우리 반 겨울 안내예요.", replaces_document_id=new, classroom_ids=str(seed.CLASS_STAR))
     assert calendar() == ([(trip, "2032-12-17", last)], False)
+
+
+@pytest.mark.parametrize("targets", [(), (seed.CLASS_STAR,)])
+def test_calendar_move_and_remove_permissions(client, teacher, teacher_other, director, calendar_backend, targets):
+    doc = add(calendar_backend, targets=targets)
+    for n, (actor, expected) in enumerate(((teacher, 201 if targets else 403), (teacher_other, 404 if targets else 403), (director, 201))):
+        event = confirm(client, director, doc, title=f"행사{n}")
+        body = {"document_id": doc, "title": event["title"], "date": "2026-12-19", "replaces": {
+            "event_id": event["event_id"], "date": event["date"], "end_date": event["end_date"], "closed": event["closed"]}}
+        changed = client.post(BASE + "/calendar/events", headers=actor, json=body)
+        assert changed.status_code == expected, changed.text
+        if expected == 403:
+            assert changed.json()["error"]["message"] == "원 전체 일정은 원장님이 고쳐요."
+        key = changed.json()["event_id"] if expected == 201 else event["event_id"]
+        err(client.delete(f"{BASE}/calendar/events/{key}", headers=teacher), 403, "FORBIDDEN_ROLE")
+        assert client.delete(f"{BASE}/calendar/events/{key}", headers=director).status_code == 204

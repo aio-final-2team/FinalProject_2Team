@@ -86,6 +86,7 @@ def main(args: list[str]) -> None:
     if args == ["changes"]:
         try:
             names = changed_files()
+            web = any(name.startswith("apps/web/") or name in (".github/workflows/ci.yml", "tools/ci_tests.py") for name in names)
             code = "\n".join(path.read_text(encoding="utf-8") for folder in ("tests", "apps/api", "agents", "db")
                              for path in (ROOT / folder).rglob("*.py"))
             full = not docs_only(names, unicodedata.normalize("NFC", code))
@@ -93,6 +94,8 @@ def main(args: list[str]) -> None:
         except Exception as error:  # 바뀐 파일을 확실히 모르면 전부 돌려요.
             print(f"바뀐 파일을 알 수 없어 전부 돌려요: {error}", file=sys.stderr)
             full = True
+            web = True
+        print(f"web={str(web).lower()}")
         print(f"full={str(full).lower()}", file=sys.stderr)
         print(f"full={str(full).lower()}")
         return

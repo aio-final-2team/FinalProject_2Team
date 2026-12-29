@@ -46,6 +46,10 @@ def backfill(org=None, document=None, *, apply=False):
             run_dispatch(job)
         with transaction() as conn:
             counts[d.org_id][compare_jobs.state(conn, d.org_id, d.id) if job else "existing"] += 1
+    if apply:
+        from app.maintenance.event_checks import retire
+        for owner in counts:
+            counts[owner]["retired"] = retire(owner, document, apply=True)["retired"]
     names = {d.org_id: d.name for d in documents}
     return {key: dict(name=names[key], **found) for key, found in counts.items()}
 

@@ -1,7 +1,7 @@
 import { AGENT } from "@/domain/agentNames";
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "@/api/client";
 import { useClassroomConsents } from "@/api/consents";
 import { blockedFaces, settleBlocked } from "./blockedFaces";
@@ -51,13 +51,16 @@ export default function FacesV2() {
   const fromNotes = params.get("return") === "notes";
   const q = useQuery({ queryKey: ["v2-photo-day", cls, date], queryFn: () => api<Day>(`/api/v1/classrooms/${cls}/class-photos?taken_on=${date}`), refetchInterval: (query) => query.state.data?.items.some((item) => item.status === "processing") ? 2000 : false });
   const kids = useKids();
+  const qc = useQueryClient();
   const [done, setDone] = useState<Record<string, string>>({});
   const [other, setOther] = useState(false);
   const [selected, setSelected] = useState<string | "not-class" | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [full, setFull] = useState(false);
-  const ambiguous = (q.data?.review ?? []).filter((r) => r.decision === "ambiguous");
+  /* 흐려서 뺀 사진의 얼굴은 묻지 않는다. 선생님이 그 사진을 다시 넣었거나 사진에서 직접 눌러 온 때만 */
+  const withBlurry = params.get("blurry") === "1";
+  const ambiguous = (q.data?.review ?? []).filter((r) => r.decision === "ambiguous" && (withBlurry || q.data?.items.find((p) => p.id === r.photo_id)?.status !== "blurry"));
   /* 보내기에서 서버가 막은 얼굴도 여기서 정한다. 이미 붙은 이름은 맨 위 후보로 두고, 맞으면 그대로 확정하면 된다 */
   const blocked = useMemo(() => blockedFaces(cls, date), [cls, date]);
   const list: Review[] = [...ambiguous, ...blocked.filter((b) => !ambiguous.some((r) => r.id === b.face_id)).flatMap((b) => {
@@ -85,6 +88,7 @@ export default function FacesV2() {
     try {
       await api(`/api/v1/class-photos/${cur.photo_id}/faces/${cur.id}`, { method: "PATCH", body: JSON.stringify({ child_id: childId }) });
       settleBlocked(cls, date, cur.id);
+      void qc.invalidateQueries({ queryKey: ["class-photos", cls, date] }); /* 사진 화면으로 돌아가면 남은 얼굴 수가 바로 맞게 */
       setDone((v) => ({ ...v, [cur.id]: childId ?? "none" }));
       setOther(false);
       setSelected(null);
@@ -144,7 +148,7 @@ export default function FacesV2() {
               <OnState mood="working" status title="사진을 정리하고 있어요" sub="얼굴 확인이 준비되면 여기에 보여드릴게요." />
             ) : q.data?.items.length ? (
               <OnState mood={list.length ? "done" : "empty"} title={list.length ? "얼굴 확인을 마쳤어요" : "확인할 얼굴이 없어요"}>
-                {fromNotes ? <Link to={back.to} className="btn" style={{ alignSelf: "stretch" }}>{back.label}으로 돌아가기</Link> : <Link to={`/teacher/photos?step=destination${dateQuery}`} className="b1" style={{ alignSelf: "stretch" }}>다음 · 보낼 곳 고르기</Link>}
+                {fromNotes ? <Link to={back.to} className="btn" style={{ alignSelf: "stretch" }}>{back.label}으로 돌아가기</Link> : <Link to={`/teacher/photos?step=destination${dateQuery}`} className="b1" style={{ alignSelf: "stretch" }}>다음 · 가정에 보낼 사진 고르기</Link>}
               </OnState>
             ) : (
               <OnState title="사진이 아직 없어요">

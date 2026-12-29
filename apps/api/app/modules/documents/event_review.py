@@ -1,10 +1,13 @@
 """AI가 자료에서 옮긴 일정을 원문 줄과 같이 보여 준다. 확인하고 고치는 것은 원 일정의 확인(calendar.confirm)이 한다."""
 
+from datetime import timedelta
+
 from sqlalchemy import text
 
 from app.core.calendar import disputed
 from app.core import page_images
 from app.core.db import transaction
+from app.core.schedule import school_day
 from app.modules.documents import calendar, compare_jobs, compare_review
 
 
@@ -70,6 +73,8 @@ def tasks(conn, org):
         for line in lines:
             span = line["date"], line["end_date"]
             if (line["closed"] and line["status"] == "pending" and not line["conflict"] and not line["before"]
+                    and any(school_day(span[0] + timedelta(days=n))
+                            for n in range(((span[1] or span[0]) - span[0]).days + 1))
                     and not any(first <= span[0] and (span[1] or span[0]) <= (last or first) for first, last in shut)):
                 closed.setdefault(span, dict(about, kind="closed", what=line["title"], date=span[0], end_date=span[1]))
         if any(line["status"] == "unread" or line["missing"] or line["before"] and not line["conflict"] for line in lines) and not any(

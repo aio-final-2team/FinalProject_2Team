@@ -22,7 +22,7 @@ export function AccountPage() {
   const [pw, setPw] = useState("");
   const [err, setErr] = useState("");
 
-  const back = role === "parent" ? { to: "/parent/all/me", label: "내 정보" } : role === "teacher" ? { to: "/teacher/all", label: "전체" } : { to: role ? HOME[role] : "/login", label: "홈" };
+  const back = role === "parent" ? { to: "/parent/all/me", label: "내 정보" } : role === "teacher" ? { to: "/teacher/me", label: "내 정보" } : { to: role ? HOME[role] : "/login", label: "홈" };
   if (!account)
     return (
       <div className="mx-auto max-w-[680px] px-4 pb-10">

@@ -23,6 +23,8 @@ def test_written_and_legacy_text_survive_and_generated_reason_folds(web, width, 
     page.route("**/api/v1/memories*", lambda r: r.fulfill(json={"items": items, "total": len(items)}))
     open_page(path.split("/")[1], path)
     page.get_by_text("[TEST] 규칙 본문", exact=True).first.wait_for()
+    if path == "/teacher/memory":  # 거절한 이유는 바로 쓰지 않아 접혀 있어요
+        page.get_by_role("button", name="아직 쓰지 않는 기억 3개 보기").click()
     shots = Path("Docs/QA/assets/화면/2026-12-29_E3")
     shots.mkdir(parents=True, exist_ok=True)
     page.screenshot(path=str(shots / f"W30-{path.replace('/', '-')}-{width}.png"), full_page=True)
@@ -34,7 +36,7 @@ def test_written_and_legacy_text_survive_and_generated_reason_folds(web, width, 
     if path == "/teacher/memory":
         page.route("**/api/v1/memories/1", lambda r: r.fulfill(status=204))
         with page.expect_request("**/api/v1/memories/1") as deletion:
-            page.get_by_role("button", name="지우기", exact=True).first.click()
+            page.get_by_role("region", name="아직 쓰지 않는 기억").get_by_role("button", name="지우기", exact=True).first.click()
         assert deletion.value.method == "DELETE"
     else:
         page.get_by_role("button", name="이 기억 지우기", exact=True).first.click()

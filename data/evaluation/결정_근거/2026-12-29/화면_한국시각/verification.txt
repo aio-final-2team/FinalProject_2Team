@@ -1,0 +1,26 @@
+[TEST] BEGIN TZ=UTC node --test --test-concurrency=2 tests/*.test.mjs
+[TEST] ℹ tests 238
+[TEST] ℹ pass 238
+[TEST] ℹ fail 0
+[TEST] ℹ skipped 0
+[TEST] ℹ duration_ms 18270.162515
+[TEST] END TZ=UTC exit=0
+[TEST] BEGIN TZ=Asia/Seoul node --test --test-concurrency=2 tests/*.test.mjs
+[TEST] ℹ tests 238
+[TEST] ℹ pass 238
+[TEST] ℹ fail 0
+[TEST] ℹ skipped 0
+[TEST] ℹ duration_ms 12745.625912
+[TEST] END TZ=Asia/Seoul exit=0
+[TEST] BEGIN TZ=America/Los_Angeles node --test --test-concurrency=2 tests/*.test.mjs
+[TEST] ℹ tests 238
+[TEST] ℹ pass 238
+[TEST] ℹ fail 0
+[TEST] ℹ skipped 0
+[TEST] ℹ duration_ms 20436.954316
+[TEST] END TZ=America/Los_Angeles exit=0
+[TEST] BEGIN typecheck
+[TEST] END typecheck exit=0
+[TEST] BEGIN build
+[TEST] END build exit=0
+[TEST] ALL_DONE exit=0

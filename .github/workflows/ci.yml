@@ -18,6 +18,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       full: ${{ steps.changes.outputs.full }}
+      web: ${{ steps.changes.outputs.web }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -27,6 +28,25 @@ jobs:
         run: |
           # 문서(Docs 아래 .md)만 바뀐 PR이면 full=false예요. 조금이라도 모르면 전부 돌려요.
           python3 tools/ci_tests.py changes >> "$GITHUB_OUTPUT"
+
+  test-web:
+    name: Test web
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: changes
+    if: needs.changes.outputs.web != 'false'
+    defaults:
+      run:
+        shell: bash
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - run: (npm ci && npm test) 2>&1 | sed 's/^/[TEST] /'
 
   test-mock:
     name: Test API (mock)
@@ -180,7 +200,7 @@ jobs:
   tests:
     name: Tests
     if: always()
-    needs: [changes, test-mock, test-db, test-http]
+    needs: [changes, test-mock, test-db, test-http, test-web]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -191,11 +211,16 @@ jobs:
           MOCK: ${{ needs.test-mock.result }}
           DB: ${{ needs.test-db.result }}
           HTTP: ${{ needs.test-http.result }}
+          WEB_CHANGED: ${{ needs.changes.outputs.web }}
+          WEB: ${{ needs.test-web.result }}
         run: |
           echo "full=$FULL changes=$CHANGES mock=$MOCK db=$DB http=$HTTP"
           # 문서만 바뀐 PR에서 건너뛴 것만 통과로 봐요. 실패·취소·시간 초과·그 밖의 건너뜀은 빨강이에요.
           expected=success
           if [ "$FULL" = false ]; then expected=skipped; fi
+          web_expected=success
+          if [ "$WEB_CHANGED" = false ]; then web_expected=skipped; fi
+          test "$WEB" = "$web_expected"
           test "$CHANGES" = success && test "$MOCK" = success && test "$DB" = "$expected" && test "$HTTP" = "$expected"
 
   build-images:
