@@ -4,7 +4,7 @@ from uuid import uuid4
 
 from app.core import consultation_video as rules
 from app.core.errors import ApiError
-from app.core.constants import REASSIGN_AFTER_INSTRUCTION
+from app.core.constants import CLASS_HANDOVER_REASON, REASSIGN_AFTER_INSTRUCTION
 from app.core.request_rules import RECLASSIFY_TYPES, my_turn, wrap_up_left
 from app.core.schedule import due_at
 from app.mock import consultation_video, store
@@ -299,47 +299,104 @@ def instruct(user, card_id, body):
         return response
 
 
+def _move(card, req, target):
+    """DB판 cards._move와 같아요. 보호자가 시간을 다시 골라야 하면 True예요."""
+    card.assignee_id = target
+    if card.status in ("done", "rejected"):
+        return False
+    if target is None and card.status in ("pending", "in_review"):
+        card.status = "unassigned"
+    elif target and card.status == "unassigned":
+        card.status = "pending"
+    touch(card)
+    if not (target and req and card.kind == "consult_slots"
+            and req.status not in ("sent_or_booked", "completed", "rejected") and store.confirmed_booking_of(req.id) is None):
+        return False
+    slots = [s for s in store.slots_of_request(req.id) if s.card_id == card.id
+             and s.status in ("proposed", "chosen_by_parent")]
+    discarded = [s for s in slots if store.slot_conflicts(
+        card.org_id, target, s.room_id, s.period, store.consult_mode(card))]
+    reset = any(s.status == "chosen_by_parent" for s in discarded)
+    for slot in slots:
+        if slot in discarded:
+            slot.status = "discarded"
+        else:
+            slot.teacher_id = target
+            if reset:
+                slot.status, slot.chosen_at = "proposed", None
+    round_no = max((s.round for s in store.slots_of_request(req.id) if s.card_id == card.id), default=0) + 1
+    remaining = len(discarded) if slots else 3
+    while remaining:
+        candidates = store._propose_slots(card, target, round_no, count=min(remaining, 3))
+        if not candidates:
+            break
+        remaining -= len(candidates)
+        round_no += 1
+    return reset or not slots
+
+
+def _hand_over_booking(req, target):
+    booking = store.confirmed_booking_of(req.id)
+    if booking and booking.period["start"] > store.now() and not any(
+            b.id != booking.id and b.status == "confirmed" and b.teacher_id == target
+            and b.period["start"] < booking.period["end"] and booking.period["start"] < (b.expected_end_at or b.period["end"])
+            for b in store.state().bookings.values()):
+        booking.teacher_id = store.state().slots[booking.slot_id].teacher_id = target
+
+
+def hand_over_class(user, classroom_id, previous):
+    """DB판 cards.hand_over_class와 같은 뜻이에요."""
+    target, state = store.homeroom_teacher(classroom_id), store.state()
+    if not any(s.is_homeroom for s in state.classroom_staff if (s.classroom_id, s.user_id) == (classroom_id, target)):
+        target = None
+    if target == previous:
+        return
+    closed = ("completed", "rejected")
+    mine = [c for c in state.cards.values() if c.kind not in ("director_report", "rule_proposal")
+            and c.assignee_id == previous and c.org_id == user.org_id and classroom_of(c) == classroom_id]
+    for card in mine:
+        if card.request_id is None and (previous or card.status not in ("done", "rejected")):
+            _move(card, None, target)
+    for req in [r for r in state.requests.values() if r.classroom_id == classroom_id and (previous or r.status not in closed)]:
+        cards = [c for c in mine if c.request_id == req.id]
+        for row in state.agent_reviews.values():
+            if (row["source_id"], row["assignee_id"]) == (str(req.id), previous) and row["kind"] != "director_report":
+                row.update(assignee_id=target, status={"pending": "unassigned", "unassigned": "pending"}.get(
+                    row["status"], row["status"]) if None in (previous, target) else row["status"])
+        owned = req.assignee_id == previous
+        if owned:
+            req.assignee_id = target
+        again = [c for c in cards if _move(c, req, target)]
+        if target and req.type == "consultation":
+            _hand_over_booking(req, target)
+        if owned and req.status not in closed:
+            card = next((c for c in cards if c.status not in ("done", "rejected")), cards[-1] if cards else None)
+            store.add_event(req, "reassigned", card=card, actor_type="user", actor_id=user.id,
+                            **{"from": previous, "to": target, "reason": CLASS_HANDOVER_REASON})
+        for card in again:
+            store.set_request_status(req, "needs_info", action="info_requested", card=card)
+
+
 def reassign(user, card_id, body):
     with store._lock:
         card = in_scope(user, card_id)
         target = store.get_user(body.assignee_id)
         if target is None or target.org_id != user.org_id or target.role != "teacher" or not target.is_active:
             store.deny(user)
-        if card.kind in ("director_report", "rule_proposal") or card.status in ("done", "rejected"):
-            raise ApiError(409, "INVALID_TRANSITION")
-        previous, card.assignee_id = card.assignee_id, target.id
         req = store.state().requests.get(card.request_id)
+        left = card.status == "done" and card.assignee_id is None and req and req.status == "sent_or_booked"
+        if card.kind in ("director_report", "rule_proposal") or (card.status in ("done", "rejected") and not left):
+            raise ApiError(409, "INVALID_TRANSITION")
+        previous = card.assignee_id
         if req:
             req.assignee_id = target.id
-        if card.status == "unassigned":
-            card.status = "pending"
-        touch(card)
+        reset = _move(card, req, target.id)
+        if left:
+            _hand_over_booking(req, target.id)
         store.add_event(req, "reassigned", card=card, actor_type="user", actor_id=user.id,
                         **{"from": previous, "to": target.id, "reason": body.reason})
-        if req and card.kind == "consult_slots" and store.confirmed_booking_of(req.id) is None:
-            slots = [s for s in store.slots_of_request(req.id) if s.card_id == card.id
-                     and s.status in ("proposed", "chosen_by_parent")]
-            discarded = [s for s in slots if store.slot_conflicts(
-                card.org_id, target.id, s.room_id, s.period, store.consult_mode(card))]
-            reset = any(s.status == "chosen_by_parent" for s in discarded)
-            for slot in slots:
-                if slot in discarded:
-                    slot.status = "discarded"
-                else:
-                    slot.teacher_id = target.id
-                    if reset:
-                        slot.status, slot.chosen_at = "proposed", None
-            if discarded or not slots:
-                round_no = max((s.round for s in store.slots_of_request(req.id) if s.card_id == card.id), default=0) + 1
-                remaining = len(discarded) if slots else 3
-                while remaining:
-                    candidates = store._propose_slots(card, target.id, round_no, count=min(remaining, 3))
-                    if not candidates:
-                        break
-                    remaining -= len(candidates)
-                    round_no += 1
-            if reset or not slots:
-                store.set_request_status(req, "needs_info", action="info_requested", card=card)
+        if reset:
+            store.set_request_status(req, "needs_info", action="info_requested", card=card)
         return {"card": {"assignee": {"id": target.id, "display_name": target.display_name, "role": target.role},
                          "version": card.version}}
 

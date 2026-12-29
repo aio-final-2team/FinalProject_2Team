@@ -7,6 +7,7 @@ from app.core import onboarding as rules, signup
 from app.core.config import settings
 from app.core.errors import ApiError
 from app.mock import store
+from app.mock.cards import hand_over_class
 
 
 def _claimed(row):
@@ -67,6 +68,7 @@ def assign_staff(user, classroom_id, user_id, is_homeroom):
         rows.append(row)
         _event(user, "classroom_staff_assigned", classroom_id=str(classroom_id), user_id=str(user_id),
                is_homeroom=is_homeroom)
+        hand_over_class(user, classroom_id, None)
         return asdict(row)
 
 
@@ -74,8 +76,11 @@ def remove_staff(user, classroom_id, user_id):
     with store._lock:
         _staff_scope(user, classroom_id, user_id)
         rows = store.state().classroom_staff
+        before = len(rows)
         rows[:] = [r for r in rows if (r.classroom_id, r.user_id) != (classroom_id, user_id)]
         _event(user, "classroom_staff_assigned", classroom_id=str(classroom_id), user_id=str(user_id), removed=True)
+        if len(rows) < before:
+            hand_over_class(user, classroom_id, user_id)
 
 
 def _roster_classroom(user, classroom_id):

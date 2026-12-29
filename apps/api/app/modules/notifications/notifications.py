@@ -104,7 +104,7 @@ def notify_event(connection, event, req, card):
     if event["detail"].get("record_only"):
         return
     if event["action"] == "reassigned":
-        enqueue(connection, event, req, card["assignee_id"], "reassigned")
+        enqueue(connection, event, req, (card or req)["assignee_id"], "reassigned")
         return
     if req is None:
         if card and card["kind"] == "rule_proposal" and event["action"] == "created":
@@ -275,6 +275,13 @@ CALENDAR_ACCESS = """(n.dedupe_key NOT LIKE 'calendar:%' OR EXISTS (
       AND (s.valid_from IS NULL OR s.valid_from<=CURRENT_DATE) AND (s.valid_to IS NULL OR s.valid_to>=CURRENT_DATE)
     WHERE (t.org_id,t.id)=(n.org_id,n.recipient_id) AND t.is_active AND t.role='teacher'
       AND string_to_array(split_part(n.dedupe_key,':',2),',') && ARRAY['all',s.classroom_id::text]))"""
+# 선생님의 요청 알림은 지금 그 요청을 볼 수 있을 때만 남아요(scope.request_visible과 같은 조건).
+REQUEST_ACCESS = """(n.request_id IS NULL
+    OR NOT EXISTS (SELECT 1 FROM users t WHERE (t.org_id,t.id)=(n.org_id,n.recipient_id) AND t.role='teacher')
+    OR EXISTS (SELECT 1 FROM cards k WHERE (k.org_id,k.request_id,k.assignee_id)=(n.org_id,n.request_id,n.recipient_id))
+    OR EXISTS (SELECT 1 FROM requests q JOIN classroom_staff s ON (s.org_id,s.classroom_id)=(q.org_id,q.classroom_id)
+      WHERE (q.org_id,q.id)=(n.org_id,n.request_id) AND s.user_id=n.recipient_id
+        AND (s.valid_from IS NULL OR s.valid_from<=CURRENT_DATE) AND (s.valid_to IS NULL OR s.valid_to>=CURRENT_DATE)))"""
 
 
 def _failed_photo_dates(connection, user, rows):
@@ -295,7 +302,7 @@ def listing(user, page, size, sort):
         rows = [dict(row) for row in connection.execute(text(f'''
             SELECT n.*,{CHILD_ID} AS child_id FROM notifications n
             WHERE n.org_id=:org AND n.recipient_id=:user AND n.deliver_after<=now()
-              AND {CALENDAR_ACCESS}
+              AND {CALENDAR_ACCESS} AND {REQUEST_ACCESS}
             ORDER BY n.created_at,n.id
         '''), {'org': user.org_id, 'user': user.id}).mappings()]
         if sort.startswith('-'):
@@ -326,7 +333,7 @@ def read(user, notification_id):
         row = connection.execute(text(f'''
             UPDATE notifications n SET read_at=coalesce(read_at,clock_timestamp())
             WHERE id=:id AND org_id=:org AND recipient_id=:user AND deliver_after<=now()
-              AND {CALENDAR_ACCESS} RETURNING *
+              AND {CALENDAR_ACCESS} AND {REQUEST_ACCESS} RETURNING *
         '''), {'id': notification_id, 'org': user.org_id, 'user': user.id}).mappings().one_or_none()
         if row is None:
             scope._checked(user, None, False, "notification", notification_id)
