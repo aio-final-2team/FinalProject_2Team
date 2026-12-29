@@ -71,6 +71,12 @@ def mixed_items(kind, body, proposal):
             first, added = remaining[0][0], bool(remaining[0][0])
     if not found and unplaced and unread < first:  # 상담 접수는 AI가 대화를 다시 읽는다. 거절할 말이 앞 글에 있는지도 본다
         found, first = supervisor.placed(masked, supervisor.parent_spans(body, unread), quotes), unread
+    fallback = None
+    if not found and kept and kind == "consultation":
+        fresh = supervisor.placed(masked, supervisor.parent_spans(body, body.latest_start), quotes)
+        if fresh and not urgent and any(p["work_type"] == "inquiry" for p in parts):
+            found, first = fresh, body.latest_start
+            fallback = (getattr(body, "answered", 0), len(body))
     if not found:
         return whole, unplaced
     items, begin = [], first
@@ -100,6 +106,8 @@ def mixed_items(kind, body, proposal):
     supervisor.drop_old_fee(kind, whole,
                             [fields for _, (start, end), fields in items if end > first], body)
     whole, items = supervisor.route_fees(kind, whole, items)
+    if fallback is not None:
+        return whole, [(kind, fallback, whole), *(piece for piece in items if piece[0] != kind)]
     jobs = {job for job, _, _ in items}
     if whole.get("by_hand") == "fee" and not any(fields.get("by_hand") == "fee" for _, _, fields in items):
         # 전체에만 payment가 있으면 문의·민원은 통째로 원장에게 보내되 케어·상담은 보존한다.

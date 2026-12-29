@@ -101,7 +101,9 @@ def test_kept_second_ask_does_not_let_the_ai_skip_the_first(seeded_db, db_client
     append(seeded_db, rid, QUESTION)
     # B의 검토만 남았는데 AI가 A를 빼먹은 계획은 전체 계획으로 받아들이면 안 돼요.
     drain(seeded_db, rid, Items((QUESTION, dict(work_type="inquiry"))))
-    assert offered(db_client, rid) and len(asks(db_client)) == 1
+    left = [row["request_preview"] for row in asks(db_client)]
+    assert offered(db_client, rid) and left.count(SECOND) == 1
+    assert left.count(QUESTION) == 1
 
 
 def test_a_plan_fully_claimed_by_old_reviews_finishes(seeded_db, db_client, monkeypatch):

@@ -810,7 +810,7 @@ pickup 항목에는 pickup_relation·pickup_time, medication 항목에는 medica
                     WHERE d.org_id=:org AND d.incident_id=:rid AND r.status IN ('pending','in_review','unassigned','on_hold')
                       AND (c.id IS NULL OR c.status IN ('pending','in_review','unassigned','on_hold'))
                 """), dict(org=event.org_id, rid=event.incident_id))
-            if status and not waiting:
+            if status and not waiting and status != req["status"]:
                 set_status(conn, req, status, action="checked", dispatch_id=str(claim.dispatch_id))
 
     def flags(self, conn, req, row, item):
