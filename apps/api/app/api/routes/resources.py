@@ -7,18 +7,19 @@ from uuid import UUID
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Path, Query, Response, UploadFile
 from pydantic import StringConstraints
 
-from app.api.schemas.actions import NoteDraftIn, NoteBatchIn, NotePatchIn, NoteCorrectIn, MemoryConfirmIn, SavedAnswerStatusIn, DocumentPatchIn, ConflictChoiceIn
+from app.api.schemas.actions import NoteDraftIn, NoteBatchIn, NotePatchIn, NoteCorrectIn, MemoryConfirmIn, SavedAnswerStatusIn, DocumentPatchIn, ConflictChoiceIn, ReadingLineIn
 from app.api.schemas.actions import NoteCloseIn, NoteRevisionIn, NoteRevisionResponse
 from app.api.schemas.auth import ChildList
 from app.api.schemas.views import (NotificationList, NotificationResponse, DraftResponse, NoteList, NoteResponse,
                                   SendResponse, DocumentResponse, DocumentDetailResponse, DocumentList,
                                   MemoryKind, MemoryList, RegenerateResponse, MemoryConfirmation, SavedAnswerResponse,
-                                  MealDays, MenuAnswers, MenuConfirmation, MenuReviewResponse)
+                                  MealDays, MenuAnswers, MenuConfirmation, MenuReviewResponse, ReadingReviewResponse)
 from app.api.schemas.base import NulFreeString
 from app.api.schemas.common import errors
 from app.core.auth import CurrentUser, current_user as note_user, require_roles as note_roles
 from app.core.access_log import viewed
 from app.core import config
+from app.modules.documents import reading_review
 from app.core.constants import DOCUMENT_SIZE_MESSAGE, MAX_DISPLAY_TITLE, MAX_DOCUMENT_BYTES
 from app.core.errors import ApiError
 from app.core.features import optional_feature
@@ -168,6 +169,8 @@ def _document(user, row, **options):
     document = {**backend.documents.view(row, **options), "menu_review": backend.documents.menu_review(user, row),
                 "event_review": backend.documents.event_review(user, row),
                 **backend.documents.comparison(user, row)}
+    if user.role != "parent":
+        document["reading_review"] = reading_review.view(user, row) if config.settings.data_backend == "db" else None
     return {**document, "open_conflicts": sum(c.get("choice", "old") is None for c in document["conflicts"])}
 
 
@@ -212,7 +215,7 @@ def document_list(page: int = Query(1, ge=1), size: int = Query(20, ge=1, le=100
     return listing
 
 
-@router.get("/documents/{document_id}", response_model=DocumentDetailResponse, responses=errors(401, 403, 404, 422))
+@router.get("/documents/{document_id}", response_model=DocumentDetailResponse, response_model_exclude_unset=True, responses=errors(401, 403, 404, 422))
 def document_detail(document_id: UUID, user: CurrentUser = Depends(require_roles("teacher", "director", "parent"))):
     # 학부모는 원 일정의 출처 통신문을 열 때 와요. 보호자용 사용 중 자료 중 원 전체·아이 반 것만 봐요(in_scope).
     row = backend.documents.in_scope(user, document_id)
@@ -275,3 +278,24 @@ def confirm_menu(document_id: UUID, body: MenuConfirmation, background_tasks: Ba
 def answer_menu(document_id: UUID, body: MenuAnswers,
                 user: CurrentUser = Depends(require_roles("teacher", "director"))):
     return {"menu_review": backend.documents.answer_menu(user, document_id, body)}
+
+
+@router.get("/documents/{document_id}/reading/{line_id}/image", response_class=Response,
+            responses=errors(401, 403, 404, 409, 422), summary="옮긴 글의 가린 그림 조각")
+def reading_image(document_id: UUID, line_id: int = Path(ge=0), user: CurrentUser = Depends(require_roles("teacher", "director"))):
+    if config.settings.data_backend != "db":
+        raise ApiError(404, "NOT_FOUND")
+    return Response(reading_review.image(user, document_id, line_id), media_type="image/jpeg", headers={"Cache-Control": "private, no-store"})
+
+
+@router.post("/documents/{document_id}/reading/{line_id}", response_model=ReadingReviewResponse,
+             responses=errors(401, 403, 404, 409, 422), summary="옮긴 글 한 줄 확인·고치기")
+def reading_decide(document_id: UUID, body: ReadingLineIn, background_tasks: BackgroundTasks,
+                   line_id: int = Path(ge=0), user: CurrentUser = Depends(require_roles("teacher", "director"))):
+    from app.core.jobs import dispatch
+    if config.settings.data_backend != "db":
+        raise ApiError(404, "NOT_FOUND")
+    review, jobs = reading_review.decide(user, document_id, line_id, body.text)
+    for job in jobs:
+        dispatch("agent_dispatch", job, background_tasks)
+    return {"reading_review": review}

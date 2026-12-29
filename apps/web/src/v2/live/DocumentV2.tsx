@@ -1,4 +1,5 @@
 import { DocConflicts } from "@/components/DocConflicts";
+import { ReadingReview } from "@/components/ReadingReview";
 import { EventReview } from "@/components/EventReview";
 import { MenuReview } from "@/components/MenuReview";
 import { Fail, LoadFail } from "./OnState";
@@ -47,6 +48,7 @@ export default function DocumentV2() {
         {q.isError && <LoadFail title="자료를 불러오지 못했어요" onRetry={() => void q.refetch()} />}
         {d && !chunks.length && <Empty title="본문이 아직 없어요" sub="파일을 읽는 중이면 잠시 뒤 다시 열어 주세요." />}
         {d && <DocConflicts id={d.id} />}
+        {d && <ReadingReview id={d.id} />}
         {d && <EventReview id={d.id} />}
         {d?.menu_review && <MenuReview id={d.id} />}
         {d && d.ingest_status === "succeeded" && <AudienceCard id={d.id} classroomIds={d.classroom_ids} />}

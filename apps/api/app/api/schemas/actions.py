@@ -235,3 +235,7 @@ class ConflictChoiceIn(BaseModel):
 
 class DocumentPatchIn(BaseModel):
     display_title: DisplayTitle
+
+
+class ReadingLineIn(BaseModel):
+    text: Annotated[NulFreeString, StringConstraints(min_length=1, max_length=8000)] | None

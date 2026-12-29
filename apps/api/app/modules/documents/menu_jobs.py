@@ -55,9 +55,12 @@ def run(row, claim, *, handoff=False):
             SELECT id FROM documents WHERE org_id=:org AND id=:doc AND status IN ('active','conflict_pending')
               AND ingest_status='succeeded' FOR UPDATE
         """), dict(org=org, doc=doc))
-        if current and not conn.scalar(text("SELECT 1 FROM menu_book WHERE org_id=:org AND document_id=:doc LIMIT 1"),
-                                       dict(org=org, doc=doc)):
-            insert(conn, org, doc, result or [menu_check.marker("unread", "자료를 읽지 못했어요")])
+        if current:
+            held = set(conn.execute(text("SELECT day,meal FROM menu_book WHERE org_id=:org AND document_id=:doc AND status='confirmed'"), dict(org=org, doc=doc)).all())
+            conn.execute(text("DELETE FROM menu_book WHERE org_id=:org AND document_id=:doc AND status IN ('pending','unread','empty')"), dict(org=org, doc=doc))
+            fresh = [r for r in (result or [menu_check.marker("unread", "자료를 읽지 못했어요")]) if (r["day"], r["meal"]) not in held]
+            if fresh:
+                insert(conn, org, doc, fresh)
         # 같은 트랜잭션에서 선점 번호·기한을 다시 검사한다. 늦은 작업의 장부도 함께 되돌아간다.
         finish = store.fail if failed else store.complete
         finish(conn, org, claim, RoleResult(WorkItem(1, JOB), audit=dict(tool_mode="model", steps_used=1)))
