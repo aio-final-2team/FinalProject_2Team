@@ -173,10 +173,11 @@ export function CalendarV2() {
           </Group>
         )}
         <MonthCal s={s} />
+        {(role === "teacher" || canClose) && [...s.items, ...(s.q.data?.items ?? [])].some((e) => !e.confirmed) && <AiLine who={AGENT.schedule}>가정통신문에서 읽은 일정이에요. 원문과 맞춰 보고 확정해 주세요.</AiLine>}
         <ScheduleList s={s} fail={<LoadFail title="일정을 불러오지 못했어요" onRetry={() => void s.q.refetch()} />}
           rows={s.rows.map((e) => ({ e, node: (
                 <EventRow key={`${e.occasion ?? e.candidate_id ?? e.event_id ?? e.document_id}:${e.date}`} e={e} today={today} note={[...new Set([e.location, ...(e.sources ?? [e]).map((source) => source.document_title)])].filter(Boolean).join(", ")} warn={e.conflict ? "자료마다 날짜가 달라요." : undefined}>
-                  {/* 12/24 원 일정 하나로: 확정한 일정만 보호자에게 간다. 후보는 '확정하기'(쉬는 날이면 '쉬는 날로 확정'), 확정한 것은 '수정하기'(12/29 성주: 학부모 화면에서 내리는 것은 원장님만). 날짜는 AI가 아니라 서버 규칙(extract_facts)이 찾아서 에이전트 이름을 쓰지 않는다 */}
+                  {/* 스케줄 에이전트가 원문에서 읽은 후보를 서버 장부로 받아요. 확정한 일정만 학부모에게 보이고, 쉬는 날의 확정·수정은 원장님만 해요. */}
                   {e.confirmed ? (
                     <div className="row" style={{ gap: 6 }}>
                       <span className="chip">{e.closed ? "쉬는 날" : "확정"}</span>
@@ -187,7 +188,7 @@ export function CalendarV2() {
                       )}
                       {canEdit(e) && <button type="button" className="btn gray sm" onClick={() => setEditing(e)}>수정하기</button>}
                     </div>
-                  ) : (
+                  ) : e.closed && !canClose ? <span className="cap">쉬는 날은 원장님이 정해요.</span> : (
                     <div className="row" style={{ gap: 6 }}>
                       {(canClose ? [false, true] : [false]).map((closed) => (
                         <button key={String(closed)} type="button" className="btn gray sm" disabled={confirm.isPending}
