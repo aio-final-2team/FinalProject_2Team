@@ -1,5 +1,6 @@
 import { LoadFail, LoadFailLine, Fail, OnState } from "./OnState";
 import { useToast } from "@/components/Toast";
+import { DaySlide, DayTabs, MealList, MenuDocs, useWeekDays, WeekTabs } from "../WeekPlan";
 import { dayWord, mdText, range } from "./when";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
@@ -9,6 +10,7 @@ import { Back, Chev, Pill } from "./Icons";
 import { useQuery } from "@tanstack/react-query";
 import { api, ApiError } from "@/api/client";
 import { DOC_TYPE_LABEL, useDocuments } from "@/api/documents";
+import { BEFORE_FIRST, docSpans } from "@/domain/docSpans";
 import { docKind, docTitle } from "@/domain/docTitle";
 import { isDeletable, KIND_LABEL, REASON_LABEL, statusOf, useDeleteMemory, useMemories, useRuleDecision, useSavedAnswerStatus, type Memory } from "@/api/memory";
 import { RELATION_LABEL, useDecideJoinRequest, useJoinRequests } from "@/api/account";
@@ -18,7 +20,8 @@ import { useNotifications, useReadNotification, type Notification } from "@/api/
 import { TYPE_LABEL } from "@/api/requests";
 import { failedPhotoPath } from "@/features/notes/photos/photoDate";
 import DocUploadSheet from "./DocUploadSheet";
-import { dayLong, dayShort, Face, MealImg, thisWeek, useClassId, useKids, useMealPhotos, useWeekMenu } from "./media";
+import { AGENT } from "@/domain/agentNames";
+import { AiLine, dayLong, dayShort, Face, MealImg, thisWeek, useClassId, useKids, useMealPhotos, useWeekMenu } from "./media";
 
 /**
  * 캔버스 v2에 시안이 없던 '전체' 안 화면들(12/18 성주 "없는 내용은 만들어줘").
@@ -42,21 +45,8 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
     </section>
   );
 }
-/* 주 단위 고르기(지난주·이번주·다음주). 식단표·가정통신문이 같은 모양을 쓴다(12/21 성주: 정렬이 확실히 보이게) */
+/* 주 단위 고르기는 학부모 화면과 같은 부품(WeekPlan) */
 const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86400_000).toISOString().slice(0, 10);
-function WeekTabs({ items, value, onPick }: { items: { k: string; label: string; sub?: string }[]; value: string; onPick: (k: string) => void }) {
-  return (
-    <div role="tablist" aria-label="기간" style={{ display: "grid", gridTemplateColumns: `repeat(${items.length}, 1fr)`, gap: 4, padding: 4, borderRadius: 14, background: "transparent", boxShadow: "inset 0 0 0 1px var(--line)" }}>
-      {items.map((t) => (
-        <button key={t.k} type="button" role="tab" aria-selected={value === t.k} onClick={() => onPick(t.k)}
-          style={{ padding: "7px 0", borderRadius: 10, background: value === t.k ? "var(--card)" : "transparent", boxShadow: value === t.k ? "var(--shadow)" : "none", color: "var(--ink)", display: "flex", flexDirection: "column", alignItems: "center", gap: 1 }}>
-          <span style={{ fontSize: 14, fontWeight: 700 }}>{t.label}</span>
-          {t.sub && <span className="num" style={{ fontSize: 11, color: "var(--ink2)" }}>{t.sub}</span>}
-        </button>
-      ))}
-    </div>
-  );
-}
 const Row = ({ t, m, to, right }: { t: React.ReactNode; m?: React.ReactNode; to?: string; right?: React.ReactNode }) => {
   const inner = (<><div className="f1"><p className="t">{t}</p>{m && <p className="m num">{m}</p>}</div>{right}{to && <span className="chev"><Chev /></span>}</>);
   return to ? <Link to={to} className="li">{inner}</Link> : <div className="li">{inner}</div>;
@@ -64,6 +54,7 @@ const Row = ({ t, m, to, right }: { t: React.ReactNode; m?: React.ReactNode; to?
 
 /* ── 식단표 (기존 ClassPage). 식단표 파일 목록은 가정통신문 화면으로(12/21) ── */
 export function MealsV2() {
+  const classId = useClassId();
   const { today, from: mon } = thisWeek();
   const [wk, setWk] = useState("0");
   const from = addDays(mon, Number(wk) * 7), to = addDays(from, 4);
@@ -71,7 +62,10 @@ export function MealsV2() {
   const photos = useMealPhotos(from, to);
   const [pick, setPick] = useState<string | null>(null);
   const weeks = [["-1", "지난주"], ["0", "이번 주"], ["1", "다음 주"]].map(([k, label]) => ({ k, label, sub: range(addDays(mon, Number(k) * 7), addDays(mon, Number(k) * 7 + 4)) }));
-  const day = menu.data.find((m) => m.date === (pick ?? today)) ?? menu.data.find((m) => m.date > today) ?? menu.data[0];
+  const days = useWeekDays(from);
+  const on = pick ?? (menu.data.find((m) => m.date >= today) ?? menu.data[0])?.date ?? from;
+  const day = menu.data.find((m) => m.date === on);
+  const closed = days.find((d) => d.date === on)?.closed;
   const photo = day && photos.data?.find((p) => p.meal_date === day.date);
   return (
     <>
@@ -79,45 +73,30 @@ export function MealsV2() {
       <main className="main">
         <WeekTabs items={weeks} value={wk} onPick={(k) => { setWk(k); setPick(null); }} />
         {menu.isError && <LoadFailLine text="최신 식단을 모두 불러오지 못했어요" onRetry={() => void menu.refetch()} />}
-        {menu.data.length > 0 && (
-          <div role="tablist" aria-label="요일" style={{ display: "grid", gridTemplateColumns: `repeat(${menu.data.length}, 1fr)`, gap: 6 }}>
-            {menu.data.map((m) => {
-              const on = m.date === day?.date;
-              return (
-                <button key={m.date} type="button" role="tab" aria-selected={on} onClick={() => setPick(m.date)}
-                  style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 2, padding: "8px 0", borderRadius: 14, background: on ? "var(--ink)" : "var(--card)", color: on ? "var(--page)" : "var(--ink)", boxShadow: on ? "none" : "var(--shadow)" }}>
-                  <span style={{ fontSize: 12, opacity: on ? 0.8 : 0.6 }}>{dayShort(m.date).slice(0, 1)}{m.date === today ? " · 오늘" : ""}</span>
-                  <span className="num" style={{ fontSize: 17, fontWeight: 700 }}>{Number(m.date.slice(8))}</span>
-                </button>
-              );
-            })}
-          </div>
-        )}
+        {!menu.isLoading && !menu.isError && <DayTabs days={days} value={on} today={today} onPick={setPick} />}
         {day ? (
-          <section className="card" style={{ padding: 0, overflow: "hidden", gap: 0 }}>
+          <DaySlide day={on}><section className="card" style={{ padding: 0, overflow: "hidden", gap: 0 }}>
             <div style={{ padding: 16, display: "flex", flexDirection: "column", gap: 12 }}>
               {photo && <div style={{ position: "relative", alignSelf: "flex-start", maxWidth: "100%" }}>
                 <MealImg photo={photo} alt={`${dayShort(day.date)} 점심 참고 사진`} className="pic" style={{}} />
                 <span className="chip" style={{ position: "absolute", left: 8, bottom: 8, background: "rgba(255,255,255,.92)" }}>참고 사진</span>
               </div>}
-              <h2 className="t">{day.date === today ? "오늘 식단" : dayLong(day.date)}</h2>
-              {day.meals.map(m => (
-                <section key={m.meal} style={{ display: "grid", gap: 6 }}>
-                  <p className="cap">{m.meal}{m.status === "pending" && " · 확인 전"}</p>
-                  {m.dishes.map((dish, i) => (
-                    <div key={i} className="row" style={{ gap: 6, flexWrap: "wrap" }}>
-                      <span className="t">{dish.name}</span>
-                      {dish.numbers.map(n => <span className="chip" key={n}>{n} {dish.names[n] ?? "풀이 확인 중"}</span>)}
-                    </div>
-                  ))}
-                </section>
-              ))}
+              <h2 className="hl dp">{day.date === today ? "오늘 식단" : dayLong(day.date)}</h2>
+              <MealList meals={day.meals} unknown="풀이 확인 중" />
               {day.missing.length > 0 && <p className="m" role="status">{day.missing.join(" · ")} · 식단을 읽지 못했어요. 원 자료를 확인해 주세요.</p>}
             </div>
-          </section>
+          </section></DaySlide>
         ) : (
-          !menu.isLoading && !menu.isError && <p className="cap">{wk === "0" ? "등록된 식단표가 없어요" : `${weeks.find((w) => w.k === wk)?.label} 식단표가 없어요`}</p>
+          !menu.isLoading && !menu.isError && (
+            <DaySlide day={on}><section className="card">
+              <h2 className="hl dp">{on === today ? "오늘 식단" : dayLong(on)}</h2>
+              {closed ? <><p className="wp-off">{closed}</p><p className="cap">원이 쉬는 날이라 식단이 없어요.</p></> : <p className="cap">등록된 식단표가 없어요.</p>}
+            </section></DaySlide>
+          )
         )}
+        {/* 사람이 원문과 맞춰 보기 전인 식단만(#815). 끼니마다 붙이지 않고 한 줄로(12/29 성주) */}
+        {day?.meals.some((m) => m.status === "pending") && <AiLine who={AGENT.schedule}>식단표를 읽고 옮긴 식단이에요. 아래 원문과 맞춰 볼 수 있어요.</AiLine>}
+        <MenuDocs classroom={classId} to={(id) => `/teacher/class/${id}`} />
       </main>
     </>
   );
@@ -591,14 +570,14 @@ export function NoticesV2() {
   const docs = useDocuments(true);
   const [up, setUp] = useState(false);
   const toast = useToast();
-  const [more, setMore] = useState<string[]>([]);
+  const [more, setMore] = useState(false);
   const [kind, setKind] = useState("all");
-  const { from: mon } = thisWeek();
-  const SPANS = [["next", "앞으로 적용"], ["this", `이번 주 (${range(mon, addDays(mon, 6))})`], ["last", `지난주 (${range(addDays(mon, -7), addDays(mon, -1))})`], ["older", "그 전"]] as const;
-  const spanOf = (d: string) => (d > addDays(mon, 6) ? "next" : d >= mon ? "this" : d >= addDays(mon, -7) ? "last" : "older");
-  const list = (docs.data ?? []).filter((d) => (DOC_ORDER as readonly string[]).includes(d.doc_type) && d.status === "active")
-    .sort((a, b) => b.effective_from.localeCompare(a.effective_from));
-  const asking = list.filter((d) => d.open_conflicts);
+  /* 선생님은 식단표 파일을 식단표 화면의 '식단표 원문'에서 본다(12/29 성주: 두 곳에 나오지 않게). 원장님은 식단표 화면이 없어 여기 그대로 */
+  const kinds = DOC_ORDER.filter((t) => director || t !== "menu");
+  const active = (docs.data ?? []).filter((d) => (DOC_ORDER as readonly string[]).includes(d.doc_type) && d.status === "active");
+  /* 다르게 적힌 자료는 식단표라도 맨 위에서 알리고, 아래 묶음에는 다시 넣지 않는다 */
+  const asking = active.filter((d) => d.open_conflicts);
+  const list = active.filter((d) => !d.open_conflicts && (kinds as readonly string[]).includes(d.doc_type));
   const shown = list.filter((d) => kind === "all" || d.doc_type === kind);
   return (
     <>
@@ -611,25 +590,24 @@ export function NoticesV2() {
             </div></section>
           </Group>
         )}
-        <WeekTabs items={[{ k: "all", label: "전체" }, ...DOC_ORDER.map((t) => ({ k: t, label: DOC_TYPE_LABEL[t] }))]} value={kind} onPick={setKind} />
-        {/* 12/21 성주: 언제 자료인지 바로 보이게 적용 시작일 기준 최신순, 이번 주·지난주·그 전으로 나눔 */}
-        {SPANS.map(([key, label]) => {
-          const rows = shown.filter((d) => spanOf(d.effective_from) === key);
-          const open = more.includes(key) || key !== "older";
-          return rows.length ? (
+        <WeekTabs items={[{ k: "all", label: "전체" }, ...kinds.map((t) => ({ k: t, label: DOC_TYPE_LABEL[t] }))]} value={kind} onPick={setKind} />
+        {/* 12/29 성주: 이번 주 → 다음 주 → 이전. 학부모 화면과 같은 묶음 */}
+        {docSpans(shown, thisWeek().today).map(({ key, label, rows }) => {
+          const open = more || key !== "before" || rows.length <= BEFORE_FIRST;
+          return (
             <Group key={key} title={label}>
               <section className="card flush"><div className="list">
-                {(open ? rows : rows.slice(0, 3)).map((d) => <Row key={d.id} t={docTitle(d)} m={docKind(d)} to={`/${role}/class/${d.id}?from=notices`} />)}
-                {!open && rows.length > 3 && <button type="button" className="li" style={{ justifyContent: "center", color: "var(--blue)", fontWeight: 700, fontSize: 14 }} onClick={() => setMore((v) => [...v, key])}>{rows.length - 3}개 더 보기</button>}
+                {(open ? rows : rows.slice(0, BEFORE_FIRST)).map((d) => <Row key={d.id} t={docTitle(d)} m={docKind(d)} to={`/${role}/class/${d.id}?from=notices`} />)}
+                {!open && <button type="button" className="li" style={{ justifyContent: "center", color: "var(--blue)", fontWeight: 700, fontSize: 14 }} onClick={() => setMore(true)}>{rows.length - BEFORE_FIRST}개 더 보기</button>}
               </div></section>
             </Group>
-          ) : null;
+          );
         })}
-        {docs.isSuccess && list.length > 0 && shown.length === 0 && <p className="cap">{DOC_TYPE_LABEL[kind]} 자료가 없어요</p>}
-        {docs.isSuccess && list.length === 0 && <p className="cap">올린 자료가 없어요</p>}
+        {docs.isSuccess && active.length > 0 && shown.length === 0 && (kind !== "all" || !asking.length) && <p className="cap">{DOC_TYPE_LABEL[kind]} 자료가 없어요</p>}
+        {docs.isSuccess && active.length === 0 && <p className="cap">올린 자료가 없어요</p>}
         {docs.isError && <LoadFail title="자료를 불러오지 못했어요" onRetry={() => void docs.refetch()} />}
       </main>
-      {up && <DocUploadSheet classroomId={user?.classroom_ids[0]} onClose={() => setUp(false)} onDone={(m) => { setUp(false); toast({ kind: "ok", title: m }); }} />}
+      {up && <DocUploadSheet classroomId={user?.classroom_ids[0]} onClose={() => setUp(false)} onDone={(m) => { setUp(false); toast({ kind: "ok", title: !director && m.startsWith(DOC_TYPE_LABEL.menu) ? `${m}. 식단표 화면에서 볼 수 있어요.` : m }); }} />}
     </>
   );
 }
