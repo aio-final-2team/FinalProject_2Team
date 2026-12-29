@@ -47,7 +47,7 @@ def p():
 
     ports.store.register_items.side_effect = register
     ports.store.complete.side_effect = complete
-    ports.store.later_consult.side_effect = lambda c, o, key: any(
+    ports.store.is_ask.side_effect = lambda c, o, key: any(
         i.work_type == "consultation" and i.seq < registered[key].seq for i in registered.values())
     ports.store.claim.side_effect = lambda c, o, key, until: Claim(key, 1)
     ports.reply.draft_answer.side_effect = lambda e, i, rows: RoleResult(i, (
@@ -212,14 +212,11 @@ def test_server_conditions(p):
     p.photos.photo_results.return_value = [{"id": 1, "consent_missing": True}]
     p.photos.review_photos.side_effect = lambda c, o, e, i: RoleResult(i, (CardDraft("needs_info", "photo", {}),))
     data = dict(close_inputs=("", [], []), event_key="key", facts=[], conflicts=[1], correction_pending=True)
-    photo, note, event = run(p, None, triggers=("photo", "daily_note", "event_check"), inputs=data)
-    assert [r.holds[0].code for r in (photo, note, event)] == ["H4", "H5", "H1"]
-    assert photo.cards and photo.reports and note.needs_info and not event.reports
+    photo, note = run(p, None, triggers=("photo", "daily_note"), inputs=data)
+    assert [r.holds[0].code for r in (photo, note)] == ["H4", "H5"]
+    assert photo.cards and photo.reports and note.needs_info
     assert [c.args[3].kind for c in p.cards.save_review.call_args_list] == [
-        "needs_info", "director_report", "needs_info", "director_report"]
-    data["correction_pending"] = False
-    event, correction = run(p, None, triggers=("event_check",), inputs=data)
-    assert event.reports[0].needed == "correction" and correction.cards and not correction.holds
+        "needs_info", "director_report", "needs_info"]
 
 
 def test_staff_assignment_and_recovery(p):

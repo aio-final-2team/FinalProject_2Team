@@ -70,6 +70,7 @@ class About:
 
     names: tuple = ()
     protected: tuple = ()
+    family: tuple = ()  # 검증된 형제 이름도 가리되 관계를 자리표로 전해요
 
     def __post_init__(self):
         # 반 이름이 다른 아이 이름과 같으면 가리는 쪽을 따라요.
@@ -105,11 +106,15 @@ class Door:
         if self.about is None:
             raise ValueError(f"{self.site}: 누구 일인지(About) 정하지 않고 AI를 불렀어요")
         _without_connection(self.site)
+        if '"day_lines"' in user:
+            data = json.loads(user, object_hook=lambda row: {
+                "원 일정과 식단" if key == "day_lines" else key: value for key, value in row.items()})
+            user = json.dumps(data, ensure_ascii=False)
         if self.spec.contacts:
             data = json.loads(user)
             if (masked := mask_nested(data)) != data:
                 user = json.dumps(masked, ensure_ascii=False)
-        return NameModel(self._outside(), self.about.names, protected=self.about.protected).json(system, user)
+        return NameModel(self._outside(), self.about.names, protected=self.about.protected, family=self.about.family).json(system, user)
 
 
 def ask(site, system, data, about, *, model=None):

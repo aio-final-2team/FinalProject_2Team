@@ -1,3 +1,4 @@
+import { hourKST } from "@/domain/datetime";
 /* 통학버스 운행 (12/23 성주: "선생님이 운행을 시작하면 보호자에게 운행이 보여야지").
    흐름은 팀 문서 Docs/Step2/선택기능_화면_연결_안내.md '통학버스(모의 운행)' 그대로: 노선 고르기 → 등원·하원 → 운행 시작 → 운행 중(화면이 열려 있는 동안 폰 위치를 보냄) → 끝내기.
    API: GET /bus/routes, POST /bus/routes/{id}/runs {direction}, POST /bus/runs/{id}/positions {latitude, longitude}, POST /bus/runs/{id}/end.
@@ -75,7 +76,7 @@ export function BusV2() {
   const routes = useRoutes();
   const startedHere = useRef(0); /* 막 시작한 운행을 시작 전 목록으로 끝내지 않게 */
   const [pick, setPick] = useState<string | null>(null);
-  const [dir, setDir] = useState<Dir>(() => (new Date().getHours() < 12 ? "inbound" : "outbound"));
+  const [dir, setDir] = useState<Dir>(() => (hourKST() < 12 ? "inbound" : "outbound"));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const items = routes.data?.items ?? [];

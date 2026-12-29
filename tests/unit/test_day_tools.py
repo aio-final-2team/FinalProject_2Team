@@ -54,3 +54,30 @@ def test_reread_keeps_only_given_lines_when_found_by_day_alone():
     both = reply_service._reread(now, [day, dict(chunk_id=7, content=now["content"], score=0.4)])
     assert (both["content"], both["day_lines"], both["score"]) == (now["content"], day["day_lines"], 0.4)
     assert "day_lines" not in reply_service._reread(now, [dict(chunk_id=7, content="", score=0.4)])
+
+
+def test_internal_day_field_never_reaches_gather_writer_or_checker():
+    import json
+    from agents.ask import NO_PERSON, Door
+    from agents.graphs.answer import write_answer
+    from tests.unit.test_ask import Outside
+
+    source = dict(chunk_id=7, content="숲놀이: 2027-01-14", score=1.0,
+                  day_lines=["숲놀이: 2027-01-14(목). 원이 확인했다"])
+    tools = SimpleNamespace(specs=lambda: [dict(name="calendar", description="원 일정", args=["date"])],
+                            call=lambda name, args: [source])
+    reader = Outside(lambda data: dict(calls=[dict(tool="calendar", args=dict(date="2027-01-14"))], done=False)
+                     if data["round"] == 1 else dict(calls=[], done=True))
+    found = gather.gather("숲놀이 언제예요?", tools, Door("자료 찾기", NO_PERSON, model=reader), today=TODAY)
+    writer = Outside(dict(text="숲놀이는 1월 14일이에요.", evidence=[dict(chunk_id=7, quote=source["content"])],
+                          no_evidence=False, conflict=False))
+    checker = Outside(dict(passed=True, issues=[]))
+    result = write_answer("숲놀이 언제예요?", found, Door("답 쓰기", NO_PERSON, model=writer),
+                          Door("답 검사", NO_PERSON, model=checker), today=TODAY)
+    assert result["check_result"]["passed"] and found[0]["day_lines"] == source["day_lines"]
+    sent = [message for model in (reader, writer, checker) for message in model.sent]
+    assert len(reader.sent) == 2 and len(writer.sent) == len(checker.sent) == 1
+    assert sum((system + user).count("day_lines") for system, user in sent) == 0
+    assert json.loads(reader.sent[-1][1])["found"][0]["items"][0]["원 일정과 식단"] == source["day_lines"]
+    for model in (writer, checker):
+        assert json.loads(model.sent[0][1])["chunks"][0]["원 일정과 식단"] == source["day_lines"]

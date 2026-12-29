@@ -1,3 +1,4 @@
+import { dayKST } from "@/domain/datetime";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { addChild, assignStaff, createClassroom, patchChild, removeStaff } from "@/api/account";
@@ -9,7 +10,7 @@ import { useToast } from "@/components/Toast";
 import { useKnownClassrooms, type KnownClass } from "./classrooms";
 import { FIELD, Field, FormError, errMsg } from "./ui";
 
-const YEAR = new Date().getFullYear();
+const YEAR = Number(dayKST().slice(0, 4));
 
 /**
  * 원 준비(원장). 원을 연 뒤 반을 만들고, 담임 선생님을 정하고, 아이 명단을 넣어요.

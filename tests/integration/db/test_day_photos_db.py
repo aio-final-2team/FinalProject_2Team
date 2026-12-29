@@ -57,6 +57,8 @@ def test_upload_photo_then_delete_it(web, client, width):
     page.wait_for_timeout(2500)
     assert "불러오지 못했어요" not in page.locator("body").inner_text()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    # 한 가지 색으로 만든 시험 사진은 흐린 사진으로 빠져 접혀 있어요
+    page.get_by_role("region", name="오늘 사진", exact=True).get_by_role("button", name="보기", exact=True).click()
     page.locator('main button:has(img[style*="aspect-ratio"])').first.click()
     page.get_by_role("dialog", name="사진 크게 보기").wait_for()
     page.get_by_role("button", name="이 사진 지우기").click()

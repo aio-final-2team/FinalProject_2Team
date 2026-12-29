@@ -41,20 +41,24 @@ def test_every_nested_result_restores_distinct_names_and_keeps_reference_ids(bou
     assert original == before
 
 
-@pytest.mark.parametrize("damage", ["truncate", "strip_brackets", "renumber", "erase_identity", "anonymous"])
+@pytest.mark.parametrize("damage", ["truncate", "strip_brackets", "left_bracket", "renumber", "erase_identity", "anonymous"])
 @pytest.mark.parametrize("boundary", ["request", "note"])
-def test_unrecoverable_placeholder_uses_existing_model_error(boundary, damage):
+def test_bracket_damage_restores_and_unknown_identity_uses_model_error(boundary, damage):
     def respond(system, user):
         value = json.loads(user)["body"]
         damaged = {"truncate": value.replace("⟫", ""), "strip_brackets": value.replace("⟪", "").replace("⟫", ""),
+                   "left_bracket": value.replace("⟪", ""),
                    "renumber": "⟪아이999⟫",
                    "erase_identity": value.replace("⟪아이", "⟪"), "anonymous": "○○가 놀았어요."}[damage]
         return dict(text=damaged)
 
     raw = SimpleNamespace(json=respond)
     model = Door("답 쓰기", About(["노을"]), model=raw) if boundary == "request" else _ChildModel(raw, PAYLOAD, CHILD)
-    with pytest.raises(ModelError, match="자리표"):
-        model.json("[TEST]", json.dumps(dict(body="노을")))
+    if damage in {"truncate", "strip_brackets", "left_bracket"}:
+        assert model.json("[TEST]", json.dumps(dict(body="노을"))) == dict(text="노을")
+    else:
+        with pytest.raises(ModelError, match="자리표"):
+            model.json("[TEST]", json.dumps(dict(body="노을")))
 
 
 def test_restored_other_child_runs_original_note_check_without_tokens():
@@ -129,3 +133,85 @@ def test_unknown_short_placeholder_still_requires_human_review_with_literal_inpu
     raw = SimpleNamespace(json=lambda *args: dict(text="⟪아이1⟫ ⟪아이999⟫"))
     with pytest.raises(ModelError, match="자리표"):
         Door("답 쓰기", About(["노을"]), model=raw).json("[TEST]", json.dumps(dict(body="⟪아이1⟫ 노을에게")))
+
+
+def test_mixed_brackets_restore_whole_numbers_and_keep_model_inputs_identical():
+    names = [f"가상{n:02}" for n in range(1, 19)]
+    sent = []
+    raw = SimpleNamespace(json=lambda *args: sent.append(args) or dict(text="아이1과 ⟪아이18⟫", nested=["⟪아이1", "아이18⟫"]))
+    result = Door("답 쓰기", About(names), model=raw).json("[TEST]", json.dumps(dict(body=" ".join(names))))
+    assert result == dict(text="가상01과 가상18", nested=["가상01", "가상18"])
+    assert sent == [("[TEST]", json.dumps(dict(body=" ".join(f"⟪아이{n}⟫" for n in range(1, 19))), ensure_ascii=False))]
+
+
+@pytest.mark.parametrize("where", ["system", "body"])
+@pytest.mark.parametrize("literal", ["아이 1명", "아이\t1명", "아이\n1명"])
+def test_spaced_literal_number_is_reserved_before_masking(where, literal):
+    def reply(system, user):
+        body = json.loads(user)["body"]
+        assert "⟪아이2⟫" in body and "⟪아이1⟫" not in body
+        return dict(text=body.replace(literal, "아이1명"))
+
+    system = f"[TEST] {literal}" if where == "system" else "[TEST]"
+    body = f"{literal} 노을에게" if where == "body" else "노을에게"
+    result = Door("답 쓰기", About(["노을"]), model=SimpleNamespace(json=reply)).json(system, json.dumps(dict(body=body)))
+    assert result["text"] == body.replace(literal, "아이1명")
+
+
+def test_bracketless_name_reaches_the_real_record_confirmation_card():
+    from datetime import date
+    from agents.graphs.gather import gather
+    from app.modules.daily_records.offers import RecordOffers
+    from app.modules.documents.tools import StaffToolbox
+
+    today = date(2026, 12, 29)
+    body = "하늘이가 블록으로 성을 쌓았어요."
+    question = f"[TEST] {body} 오늘 관찰 기록으로 남겨줘."
+    offer = RecordOffers(today, "teacher", question, [dict(id="kid-1", name="하늘", classroom_id="class-1")])
+    box = StaffToolbox(lambda *_: pytest.fail("[TEST] 기록 전에 검색하지 않아요"), [offer])
+    raw = SimpleNamespace(json=lambda *_: dict(calls=[dict(tool="add_record", args=dict(
+        child="아이1", body="아이1이가 블록으로 성을 쌓았어요.", date=""))], done=True))
+    assert gather(question, box, Door("자료 찾기", About(["하늘"]), model=raw), today=today) == []
+    assert len(box.actions) == 1 and box.actions[0]["steps"][0]["body"] == dict(
+        child_id="kid-1", body=body, note_date="2026-12-29", once=True)
+
+
+@pytest.mark.parametrize("reply,expected", [("아이1", ("ok", None)), ("아이999", ("failed", "name_restore"))])
+def test_name_restoration_failure_updates_the_single_ai_run(monkeypatch, reply, expected):
+    from agents.llm import OpenAIModel, reply_check
+    from dataclasses import replace
+    from app.core import ai_runs, config
+
+    rows = []
+    monkeypatch.setattr(config, "settings", replace(config.settings, data_backend="db"))  # 가짜 저장소에는 AI 기록 표가 없어요
+    monkeypatch.setattr(ai_runs, "write", lambda sql, params: rows.append((sql, params)) or None)
+    model = OpenAIModel("GATHER")
+    monkeypatch.setattr(model, "_call", lambda *_: json.dumps(dict(child=reply)))
+    scoped = Door("자료 찾기", About(["하늘"]), model=model)
+    if expected[0] == "failed":
+        with pytest.raises(ModelError, match="자리표"):
+            scoped.json("[TEST]", json.dumps(dict(body="하늘에게")))
+    else:
+        assert scoped.json("[TEST]", json.dumps(dict(body="하늘에게"))) == dict(child="하늘")
+    assert len(rows) == 1 and "INSERT INTO ai_runs" in rows[0][0]
+    assert (rows[0][1]["outcome"], rows[0][1]["error"]) == expected
+    assert "하늘" not in str(rows) and reply not in str(rows)
+    assert reply_check.get() is None
+
+
+@pytest.mark.parametrize("damage", [("", ""), ("⟫", ""), ("⟪", "")])
+def test_family_placeholder_restores_like_other_children(damage):
+    seen = []
+
+    def respond(system, user):
+        data = json.loads(user)
+        seen.append(data["body"])
+        return dict(text=data["body"].replace(*damage) if damage[0] else data["body"])
+
+    model = Door("답 쓰기", About(["노을", "바다"], family=("바다",)), model=SimpleNamespace(json=respond))
+    body = "[TEST] 바다도 입학 상담을 부탁드려요. 노을이와 놀았어요."
+    assert model.json("[TEST]", json.dumps(dict(body=body)))["text"] == body
+    assert "보호자의 다른 자녀" in seen[0] and "바다" not in seen[0] and "노을" not in seen[0]
+    unknown = SimpleNamespace(json=lambda *_: dict(text="보호자의 다른 자녀99도 와요."))
+    with pytest.raises(ModelError, match="자리표"):
+        Door("답 쓰기", About(["바다"], family=("바다",)), model=unknown).json("[TEST]", json.dumps(dict(body="바다도 와요.")))

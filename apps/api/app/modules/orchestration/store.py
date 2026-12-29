@@ -75,6 +75,19 @@ def enqueue_document(conn: Connection, org_id: UUID, document_id: UUID, kind: st
                trace=active_trace_id.get() or str(key)))
 
 
+def enqueue_correction(conn, org_id, check_id, document_id, room, teacher):
+    key = uuid5(check_id, str(room))
+    dispatch = conn.scalar(text("""
+        INSERT INTO agent_dispatch(org_id,incident_id,input_version,seq,work_type,role,source_kind,source_id,
+                                   classroom_id,teacher_id,trace_id)
+        VALUES (:org,:key,1,1,'correction','reply','event_check',:doc,:room,:teacher,:trace)
+        ON CONFLICT (org_id,incident_id,input_version,seq,work_type) DO NOTHING RETURNING id
+    """), dict(org=org_id, key=key, doc=document_id, room=room, teacher=teacher, trace=str(check_id)))
+    if dispatch:
+        events.record(conn, dict(org_id=org_id, id=None), "checked", dispatch_id=str(dispatch), shared_check=str(check_id))
+    return dispatch
+
+
 def reopen_dispatch(conn: Connection, org_id: UUID, dispatch_id: UUID) -> bool:
     """사람의 재점검 결정으로 닫힌 배정을 다시 열고 이전 선점 번호를 폐기한다."""
     row = conn.execute(text("""
@@ -216,16 +229,42 @@ def release_hold(conn: Connection, org_id: UUID, hold_id: UUID, released_by: UUI
                 release_reason=review_audit.release(reason))
 
 
-# 상담 접수 한 건은 시간을 한 번만 잡는다. 한 글에서 따로 부탁한 둘째 상담부터는(d) 선생님이 자기 접수로 이어 간다.
-LATER_CONSULT = """(d.work_type='consultation' AND EXISTS (
-    SELECT FROM agent_dispatch b JOIN requests q ON (q.org_id,q.id,q.type)=(b.org_id,b.incident_id,'consultation')
-    WHERE (b.org_id,b.incident_id,b.input_version,b.work_type)=(d.org_id,d.incident_id,d.input_version,d.work_type)
-      AND b.seq<d.seq))"""
+# 접수 종류와 달라 선생님이 자기 접수로 이어 가야 하는 문의·상담 부탁(d). 문의와 민원은 같은 답장 카드가 맡으므로 뺀다.
+# 상담 접수 한 건은 시간을 한 번만 잡아서, 한 글에서 따로 부탁한 둘째 상담부터도 여기에 든다.
+ASK = """(d.source_kind='request' AND d.work_type IN ('inquiry','consultation') AND EXISTS (
+    SELECT FROM requests q WHERE (q.org_id,q.id)=(d.org_id,d.incident_id) AND CASE
+      WHEN q.type=d.work_type THEN q.type='consultation' AND EXISTS (
+        SELECT FROM agent_dispatch b WHERE b.seq<d.seq
+          AND (b.org_id,b.incident_id,b.input_version,b.work_type)=(d.org_id,d.incident_id,d.input_version,d.work_type))
+      ELSE d.work_type='consultation' OR q.type<>'complaint' END))"""
+# 이어 간 뒤에도 열린 것으로 본다(두 번 눌러도 같은 접수를 돌려준다). 보호자가 거두거나 바꾼 부탁만 닫힌다(cards.close_ask).
+OPEN_ASK = f"""({ASK} AND NOT EXISTS (SELECT FROM agent_reviews x
+    WHERE (x.org_id,x.dispatch_id)=(d.org_id,d.id) AND x.kind<>'director_report' AND x.status='rejected'))"""
 
 
-def later_consult(conn: Connection, org_id: UUID, dispatch_id: UUID) -> bool:
-    return bool(conn.scalar(text(f"SELECT {LATER_CONSULT} FROM agent_dispatch d WHERE d.org_id=:org AND d.id=:id"),
+def is_ask(conn: Connection, org_id: UUID, dispatch_id: UUID, *, still_open: bool = False) -> bool:
+    return bool(conn.scalar(text(f"SELECT {OPEN_ASK if still_open else ASK} FROM agent_dispatch d WHERE d.org_id=:org AND d.id=:id"),
                             dict(org=org_id, id=dispatch_id)))
+
+
+def waiting_asks(conn: Connection, org_id: UUID, incident_id: UUID, before: int) -> list[dict]:
+    """앞 판에서 담임에게 남겼고 아직 이어 가지도 닫지도 않은 부탁. 위험을 정하지 않은 부탁은 새 글로 닫지 않게 뺀다."""
+    return [dict(row) for row in conn.execute(text(f"""
+        SELECT d.id,d.work_type,d.evidence_start,d.evidence_end,
+               (SELECT e.detail->'flags'->'consultation_spans' FROM events e
+                WHERE e.org_id=d.org_id AND e.request_id=d.incident_id AND e.action='assigned'
+                  AND e.detail->>'dispatch_id'=d.id::text AND e.detail ? 'flags'
+                ORDER BY e.id DESC LIMIT 1) AS consultation_spans FROM agent_dispatch d
+        WHERE d.org_id=:org AND d.incident_id=:incident AND d.input_version<:before AND d.evidence_start IS NOT NULL
+          AND d.followup_request_id IS NULL AND {OPEN_ASK}
+          AND NOT EXISTS (SELECT FROM agent_holds h WHERE (h.org_id,h.dispatch_id)=(d.org_id,d.id) AND h.released_at IS NULL
+            AND h.code<>'H3')
+          AND EXISTS (SELECT FROM agent_reviews r WHERE (r.org_id,r.dispatch_id)=(d.org_id,d.id) AND r.kind<>'director_report'
+            AND (SELECT e.detail->>'review_action' FROM events e WHERE (e.org_id,e.request_id)=(r.org_id,d.incident_id) AND e.action='checked'
+                   AND e.detail->>'review_id'=r.id::text AND e.detail ? 'review_result' ORDER BY e.id DESC LIMIT 1)
+                IS DISTINCT FROM 'confirm')
+        ORDER BY d.input_version,d.seq
+    """), dict(org=org_id, incident=incident_id, before=before)).mappings()]
 
 
 def link_followup(conn: Connection, org_id: UUID, dispatch_id: UUID, request_id: UUID) -> None:

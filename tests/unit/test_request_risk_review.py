@@ -78,11 +78,11 @@ def test_a_quoted_past_wound_is_asked_not_raised():
     for answer, level in ((False, "normal"), (True, "urgent"), (None, "urgent")):
         asked, wholes = fresh_plan(body, {"yes": answer}, harm_quote="무릎 상처는 다 아물었어요.")
         assert len(asked) == 1 and [w["risk_level"] for w in wholes] == [level] * 2
-    # AI가 스스로 긴급·판단 필요로 본 글은 다시 물어 내리지 않는다.
+    # 첫 긴급·판단 필요와 위해 인용도 재확인의 분명한 아니요일 때만 내린다.
     for own in ("urgent", "uncertain"):
         asked, wholes = fresh_plan(body, {"yes": False}, harm_quote="무릎 상처는 다 아물었어요.", risk_level=own,
                                    risk_category="child_safety")
-        assert not asked and [w["risk_level"] for w in wholes] == ["urgent"] * 2
+        assert len(asked) == 1 and [w["risk_level"] for w in wholes] == ["normal"] * 2
 
 
 def test_neither_the_ai_nor_the_message_can_claim_the_review():

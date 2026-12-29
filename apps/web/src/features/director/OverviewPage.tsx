@@ -15,7 +15,7 @@ const when = fmtDateTime;
 
 type Task = NonNullable<Overview["document_tasks"]>[number];
 const taskLine = (t: Task) => t.kind === "closed" && t.date ? `${dateLabel(t.date)}${t.end_date ? `~${dateLabel(t.end_date)}` : ""}을 쉬는 날로 정할까요?`
-  : t.kind === "choose" ? `${t.what} · 맞는 쪽을 골라 주세요` : t.kind === "events" ? "자료에 적힌 일정을 확인해 주세요" : "다른 자료와 못 맞춰 본 곳이 있어요";
+  : t.kind === "choose" ? `${t.what} · 맞는 쪽을 골라 주세요` : t.kind === "events" ? "자료에 적힌 일정을 확인해 주세요" : t.what ?? "자료를 다시 읽어야 해요";
 
 /** 원장 현황 (API 21). 숫자를 누르면 받은함의 해당 목록으로 간다. 반별 알림장 현황은 API가 없어 준비 중 칸으로 둔다 */
 export function OverviewPage() {
