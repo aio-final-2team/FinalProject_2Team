@@ -13,7 +13,7 @@ from app.core import scope
 from app.core.consultation_video import booking_mode
 from app.core.db import transaction
 from app.core.errors import ApiError
-from app.core.constants import REASSIGN_AFTER_INSTRUCTION
+from app.core.constants import CARE_REQUEST_TYPES, CLASS_HANDOVER_REASON, REASSIGN_AFTER_INSTRUCTION
 from app.core.request_rules import RECLASSIFY_TYPES, my_turn, wrap_up_left
 from app.core.schedule import due_at
 from app.modules.cards import commands, ports, reply_audit
@@ -56,10 +56,10 @@ def _lock_items(conn, card, req, decision):
         SELECT id,code FROM agent_holds WHERE org_id=:org AND dispatch_id=ANY(:ids) AND released_at IS NULL
     """), dict(org=org, ids=ids)).all()
     releasable = {"reclassify": HoldCode.RISK, "instruct": HoldCode.OUT_OF_SCOPE}
-    # 근거가 모자라 멈춘 글(H3)도 선생님이 미뤄 두고(hold) 다시 꺼내고(resume) 위험을 정할(reclassify) 수 있어요. 근거는 고친 답을 보낼 때 풀려요.
+    # 근거가 모자라 멈춘 글(H3)도 선생님이 까닭을 적어 거절하고(dismiss) 미뤄 두고(hold) 다시 꺼내고(resume) 위험을 정할(reclassify) 수 있어요. 근거는 고친 답을 보낼 때 풀려요.
     if any(h.code != releasable.get(decision)
            and not (h.code == HoldCode.ANSWER_GAP
-                    and decision in ("edit_approve", "escalate", "instruct", "reject", "hold", "resume", "reclassify")) for h in holds):
+                    and decision in ("edit_approve", "escalate", "instruct", "reject", "dismiss", "hold", "resume", "reclassify")) for h in holds):
         raise ApiError(409, "INVALID_TRANSITION")
     # 원장 보고·지시·재초안 요청은 근거를 보완하지 않으므로 H3을 유지해요.
     return [dict(row) for row in links], [h.id for h in holds
@@ -484,7 +484,8 @@ def rule_decision(user, rule_id, body):
         card = dict(card)
         action = "approve" if body.decision == "activate" else "reject"
         status = "active" if body.decision == "activate" else "declined"
-        approval(connection, card, user, action, reason_code=rule["reason_code"])
+        # 직접 쓴 까닭(other)에서 나온 규칙은 이유 글도 남겨야 저장돼요.
+        approval(connection, card, user, action, reason_code=rule["reason_code"], reason_text=rule["rule_text"])
         connection.execute(text("UPDATE memory_rules SET status=:status,decided_at=clock_timestamp() WHERE id=:id"),
                            {"id": rule_id, "status": status})
         touch(connection, card, "done")
@@ -539,6 +540,10 @@ def book(user, card_id, body, background_tasks=None):
     if conflict:
         raise conflict
     _resume_graph_after_commit(card, background_tasks)
+    if card["links"] and background_tasks is not None:
+        from app.core import jobs
+
+        jobs.dispatch_prep(response["booking"]["id"], background_tasks)
     return response
 
 
@@ -700,15 +705,110 @@ def instruct(user, card_id, body):
 def _assign_card(conn, card, target):
     card.update(conn.execute(text("""
         UPDATE cards SET assignee_id=:target,status=CASE
-            WHEN status='unassigned' THEN 'pending'
+            WHEN CAST(:target AS uuid) IS NULL AND status IN ('pending','in_review') THEN 'unassigned'
+            WHEN CAST(:target AS uuid) IS NOT NULL AND status='unassigned' THEN 'pending'
             WHEN status='on_hold' AND kind='consult_slots' THEN 'in_review'
             ELSE status END
         WHERE org_id=:org AND id=:id RETURNING *
     """), dict(target=target, org=card["org_id"], id=card["id"])).mappings().one())
     conn.execute(text("""
-        UPDATE agent_reviews SET assignee_id=:target,status=CASE WHEN status='unassigned' THEN 'pending' ELSE status END,
+        UPDATE agent_reviews SET assignee_id=:target,status=CASE
+            WHEN CAST(:target AS uuid) IS NULL AND status IN ('pending','in_review') THEN 'unassigned'
+            WHEN CAST(:target AS uuid) IS NOT NULL AND status='unassigned' THEN 'pending' ELSE status END,
             version=version+1,updated_at=clock_timestamp() WHERE org_id=:org AND card_id=:id
     """), dict(target=target, org=card["org_id"], id=card["id"]))
+
+
+def _move(connection, card, req, target):
+    """카드와 상담 시간을 새 담당에게 옮겨요. target이 없으면 '배정 전'이에요. 보호자가 시간을 다시 골라야 하면 True예요."""
+    if card["status"] in ("done", "rejected"):  # 끝난 카드는 판과 끝난 때를 그대로 둬요
+        _assign_card(connection, card, target)
+        return False
+    # 기한 보류 중에도 담당은 바뀔 수 있다. 같은 잠금 안에서 시간표를 검토한 뒤 원래 기한과 상태로 저장한다.
+    held = card["status"] == "on_hold"
+    _assign_card(connection, card, target)
+    reset = False
+    if target and req and card["kind"] == "consult_slots" and req["status"] not in (
+            "sent_or_booked", "completed", "rejected") and not connection.scalar(text("""
+        SELECT EXISTS (SELECT 1 FROM consultation_bookings WHERE request_id=:id AND status='confirmed')
+    """), {"id": req["id"]}):
+        if card["links"]:
+            remaining, reset = schedule.reassign_slots(connection, card["org_id"], card["id"])
+        else:
+            remaining, reset = schedule.reassign_legacy_slots(connection, card)
+        while remaining:
+            candidates = _refill(connection, req, card, count=min(remaining, 3))
+            if not candidates:
+                break
+            remaining -= len(candidates)
+    touch(connection, card, "on_hold" if held else None)
+    return reset and not (held and card["links"])
+
+
+def hand_over_class(connection, user, classroom_id, *, previous=None, arrived=None):
+    """반에서 빠진 선생님(previous)의 그 반 글을 지금 담임에게 넘겨요. 담임이 없으면 '배정 전'에 둬요.
+    arrived가 그 반의 담임이 됐으면 담당이 비어 있던 글을 끝난 글까지 넘겨요. 담임이 이미 있던 반이면 아무것도 옮기지 않아요."""
+    target = intake.homeroom_teacher(connection, {"org_id": user.org_id, "classroom_id": classroom_id})
+    if target and not connection.scalar(text("SELECT is_homeroom FROM classroom_staff WHERE classroom_id=:room AND user_id=:id"),
+                                        {"room": classroom_id, "id": target}):
+        target = None  # 보조 선생님만 남았어요. '배정 전'에 둬야 새 담임이 오면 그 담임에게 가요
+    if target == previous or arrived not in (None, target):
+        return
+    keys = {"org": user.org_id, "room": classroom_id, "old": previous, "new": target}
+    requests = [dict(row) for row in connection.execute(text("""
+        SELECT r.* FROM requests r WHERE r.org_id=:org AND r.classroom_id=:room
+          AND (EXISTS (SELECT 1 FROM cards c WHERE c.org_id=r.org_id AND c.request_id=r.id AND c.kind<>'director_report'
+                       AND c.assignee_id IS NOT DISTINCT FROM CAST(:old AS uuid))
+            -- 요청의 담당 칸이 비어 있어도 카드에 담당이 있으면 '배정 전'이 아니에요.
+            OR (r.assignee_id IS NOT DISTINCT FROM CAST(:old AS uuid) AND (r.assignee_id IS NOT NULL OR NOT EXISTS (
+              SELECT 1 FROM cards c WHERE c.org_id=r.org_id AND c.request_id=r.id AND c.kind<>'director_report'
+                AND c.assignee_id IS NOT NULL))))
+        ORDER BY r.id FOR NO KEY UPDATE OF r
+    """), keys).mappings()]
+    keys["ids"] = [req["id"] for req in requests]
+    # AI가 아직 초안을 쓰는 글도 새 담당의 카드로 나오게 배정과 카드 없는 검토를 같이 옮겨요.
+    store.hand_over(connection, user.org_id, keys["ids"], previous, target)
+    cards = [dict(row) for row in connection.execute(text("""
+        SELECT c.* FROM cards c LEFT JOIN daily_note_inputs n
+          ON c.subject_type='daily_note_batch' AND (n.id,n.org_id)=(c.subject_id,c.org_id)
+        WHERE c.org_id=:org AND c.kind<>'director_report' AND c.assignee_id IS NOT DISTINCT FROM CAST(:old AS uuid)
+          AND (c.request_id=ANY(:ids) OR n.classroom_id=:room)
+        ORDER BY c.id FOR NO KEY UPDATE OF c
+    """), keys).mappings()]
+    connection.execute(text("""
+        UPDATE agent_reviews SET assignee_id=:new,version=version+1,updated_at=clock_timestamp(),status=CASE
+            WHEN CAST(:new AS uuid) IS NULL AND status IN ('pending','in_review') THEN 'unassigned'
+            WHEN CAST(:new AS uuid) IS NOT NULL AND status='unassigned' THEN 'pending' ELSE status END
+        WHERE org_id=:org AND incident_id=ANY(:ids) AND card_id IS NULL AND kind<>'director_report'
+          AND assignee_id IS NOT DISTINCT FROM CAST(:old AS uuid)
+    """), keys)
+    for req in [*requests, None]:
+        mine = [card for card in cards if card["request_id"] == (req and req["id"])]
+        # 원장이 다른 선생님에게 맡긴 요청은 그대로 두고, 빠진 선생님 이름의 카드만 옮겨요.
+        owned = req is not None and req["assignee_id"] in (previous, None)
+        if owned:
+            req["assignee_id"] = target
+            intake.assign(connection, user.org_id, req["id"], target)
+        again = []
+        for card in mine:
+            card["links"] = [dict(row) for row in connection.execute(text("""
+                SELECT dispatch_id,kind,purpose FROM agent_reviews WHERE org_id=:org AND card_id=:id ORDER BY dispatch_id,id
+            """), {"org": user.org_id, "id": card["id"]}).mappings()]
+            if _move(connection, card, req, target):
+                again.append(card)
+        if target and req and req["type"] == "consultation":
+            bookings.hand_over(connection, user.org_id, req["id"], target)
+        if owned and req["status"] not in ("completed", "rejected"):
+            # 요청마다 이력 하나만 남겨요. 이어 쓴 글이 이 이력의 to를 따라가고, 비어 있으면 그때 담임에게 가요.
+            card = next((c for c in mine if c["status"] not in ("done", "rejected")), mine[-1] if mine else None)
+            # 답이 끝난 문의처럼 새 담당이 할 일이 없으면 이력만 남겨요. 초안을 쓰는 중이면 카드가 나올 때 알려요.
+            todo = req["type"] in CARE_REQUEST_TYPES or card and (
+                card["status"] not in ("done", "rejected") or req["type"] in ("complaint", "consultation"))
+            record(connection, req, "reassigned", card=card, actor_type="user", actor_id=user.id,
+                   **{"from": str(previous) if previous else None, "to": str(target) if target else None,
+                      "reason": CLASS_HANDOVER_REASON, **({} if todo else {"record_only": True})})
+        for card in again:
+            set_status(connection, req, "needs_info", action="info_requested", card=card)
 
 
 def reassign(user, card_id, body):
@@ -725,32 +825,21 @@ def reassign(user, card_id, body):
         )
         if target is None:
             scope._checked(user, None, False, "assignee", body.assignee_id)
-        if card["kind"] in ("director_report", "rule_proposal") or card["status"] in ("done", "rejected"):
+        # 답을 보냈거나 상담을 잡은 뒤 담임이 빠져 '배정 전'이 된 글은 마무리할 선생님을 정할 수 있어요.
+        left = (card["status"] == "done" and card["assignee_id"] is None and req is not None
+                and req["status"] == "sent_or_booked")
+        if card["kind"] in ("director_report", "rule_proposal") or (card["status"] in ("done", "rejected") and not left):
             raise ApiError(409, "INVALID_TRANSITION")
         previous = card["assignee_id"]
         if card["links"] and previous == target["id"]:
             raise ApiError(409, "ALREADY_DECIDED")
-        # 기한 보류 중에도 원장 재배정은 가능하다. 같은 잠금 안에서 시간표를 검토한 뒤
-        # 원래 기한과 상태로 저장한다. 미해제 agent_holds는 locked에서 이미 차단했다.
-        held = card["status"] == "on_hold"
-        _assign_card(connection, card, target["id"])
         if req:
             req["assignee_id"] = target["id"]
             intake.assign(connection, user.org_id, req["id"], target["id"])
-        reset = False
-        if req and card["kind"] == "consult_slots" and not connection.scalar(text("""
-            SELECT EXISTS (SELECT 1 FROM consultation_bookings WHERE request_id=:id AND status='confirmed')
-        """), {"id": req["id"]}):
-            if card["links"]:
-                remaining, reset = schedule.reassign_slots(connection, user.org_id, card_id)
-            else:
-                remaining, reset = schedule.reassign_legacy_slots(connection, card)
-            while remaining:
-                candidates = _refill(connection, req, card, count=min(remaining, 3))
-                if not candidates:
-                    break
-                remaining -= len(candidates)
-        touch(connection, card, "on_hold" if held else None)
+        # 미해제 agent_holds는 locked에서 이미 차단했다.
+        reset = _move(connection, card, req, target["id"])
+        if left:
+            bookings.hand_over(connection, user.org_id, req["id"], target["id"])
         record(
             connection,
             req,
@@ -760,7 +849,7 @@ def reassign(user, card_id, body):
             actor_id=user.id,
             **{"from": str(previous) if previous else None, "to": str(target["id"]), "reason": body.reason},
         )
-        if reset and not (held and card["links"]):
+        if reset:
             set_status(connection, req, "needs_info", action="info_requested", card=card)
         return {"card": {"assignee": dict(target), "version": card["version"]}}
 

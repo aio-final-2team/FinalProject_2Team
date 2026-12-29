@@ -17,7 +17,16 @@ from app.core.schedule import school_day
 # 날짜처럼 적힌 원문 위치는 빠짐 검사에만 쓴다. 이 목록에서 식사를 만들지 않는다.
 # 뒤에 '주'가 오면 뺀다. '12월 3주'의 3은 날이 아니라 몇째 주여서, 두면 12월 3일을 빠뜨린 것으로 센다.
 DATE = re.compile(r"(?<![\d.])(?:(?:(\d{4})\s*[-./년]\s*)?(\d{1,2})\s*[-./월]\s*(\d{1,2})\s*일?|(\d{1,2})일)(?!\d|\s*주)")
+# 식단표의 날짜 칸은 '8(월)'·'2. 8.(월)'·'월<br>(8)'처럼 원마다 다르게 적는다. '8일(월)' 한 꼴로 맞춘 뒤 읽고 대조한다.
+_DOW, _GAP = r"([월화수목금토일])(?:요일)?", r"(?:\s|<br>)*"
+DAY_FIRST = re.compile(rf"(?:(\d{{4}})\s*[.년]\s*)?(?:(\d{{1,2}})\s*[./월]\s*)?(\d{{1,2}})\s*[.일]?{_GAP}(?:\(\s*|(?<=>)){_DOW}\s*\)?")
+DOW_FIRST = re.compile(rf"{_DOW}{_GAP}\(?\s*(?:(\d{{1,2}})\s*[./월]\s*)?(\d{{1,2}})\s*[.일]?\s*\)?")
+BARE_DAY = re.compile(r"(?<![^\s~(])(\d{1,2})(?=\s*\(\s*[월화수목금토일](?:요일)?\s*\))")
+# 표에서 날짜가 나란히 적힌 줄의 칸. '5.6' 같은 알레르기 번호 칸은 날짜로 보지 않는다.
+DAY_CELL = re.compile(r"\s*(?:\d{4}\s*[-./년]\s*)?(?:(?:\d{1,2}\s*[-./월]\s*)?\d{1,2}일(?!\s*주).*|\d{1,2}/\d{1,2}\s*(?:\([월화수목금토일]\))?\s*)")
 MARKS = re.compile(r"[①-⑳]|\d{1,2}")
+# '돈육(오징어⑰)볶음⑤⑥', '(김치⑨)콩나물국⑤', '김치(9)볶음밥(5.6)'처럼 이름 가운데 적힌 번호
+INNER = re.compile(r"[①-⑳]|(?<=\()\s*\d{1,2}(?:\s*[.,·]\s*\d{1,2})*\s*\.?\s*(?=\))")
 WEEK = "월화수목금토일"
 
 
@@ -47,9 +56,58 @@ def _words(groups):
     return "\n".join(raw for group in groups for _, raw in group)
 
 
-def source(title, start, chunks, names=(), *, person=False):
+def _day_cell(cell):
+    """요일이 함께 적힌 날짜 칸을 '2월 8일(월)' 꼴로 맞춘다. 날짜 칸이 아니면 그대로 둔다."""
+    text = cell.strip()
+    if match := DAY_FIRST.fullmatch(text):
+        year, month, day, dow = match.groups()
+    elif match := DOW_FIRST.fullmatch(text):
+        year, (dow, month, day) = None, match.groups()
+    else:
+        return BARE_DAY.sub(r"\1일", cell)  # '31(수)_국없는날'처럼 뒤에 말이 붙은 칸
+    return f" {year + '년 ' if year and month else ''}{month + '월 ' if month else ''}{day}일({dow}) "
+
+
+def _same_dates(body):
+    """표의 날짜 칸과 줄글의 '8(월)'을 한 꼴로 맞춘다. 줄 수와 칸 수는 바뀌지 않는다."""
+    lines = body.splitlines()
+    for n, line in enumerate(lines):
+        if "|" not in line:
+            lines[n] = BARE_DAY.sub(r"\1일", line)
+            continue
+        cells = line.split("|")
+        # 숫자만 적힌 줄은 바로 아래 줄에 요일이 나란히 있을 때만 날짜로 본다. 열량·번호 줄은 그대로 둔다.
+        below = next((row.split("|") for row in lines[n + 1:n + 3] if re.search("[월화수목금토일]", row)), [])
+        paired = [i for i, cell in enumerate(cells) if re.fullmatch(r"\d{1,2}", cell.strip()) and i < len(below)
+                  and re.fullmatch(_DOW, below[i].strip())]
+        lines[n] = "|".join(f" {cell.strip()}일 " if len(paired) > 1 and i in paired else _day_cell(cell)
+                            for i, cell in enumerate(cells))
+    return "\n".join(lines)
+
+
+def _dated(line):
+    """날짜가 나란히 적힌 표의 줄인지. 한 달 식단표는 주마다 이런 줄이 다시 나온다."""
+    return "|" in line and sum(bool(DAY_CELL.fullmatch(cell)) for cell in line.split("|")) > 1
+
+
+def _other_week(row, lines):
+    """바로 위 날짜 줄에 없는 날짜로 옮긴 답인지. 다른 주의 날짜 줄에서 빌려 온 날짜는 받지 않는다."""
+    if not DATE.search(row.when):  # 요일로 적은 답은 기간과 함께 대조한다
+        return False
+    n = row.line
+    while (line := lines.get(n)) and line.strip().startswith("|"):
+        if _dated(line):
+            return not re.search(rf"(?<!\d){re.escape(row.when)}", line)
+        n -= 1
+    return False
+
+
+def source(title, start, chunks, names=(), *, person=False, menu=False):
     """AI에 보낼 줄과 원문 위치, 보내지 않은 문단. 지시처럼 적힌 문단만 빼고 나머지는 읽는다.
-    person은 사람이 채운 칸을 원문과 맞출 때다. AI에 보내지 않아서 빼지 않는다."""
+    person은 사람이 채운 칸을 원문과 맞출 때다. AI에 보내지 않아서 빼지 않는다.
+    menu는 식단표다. 날짜 칸을 한 꼴로 맞춰 적어 AI의 답과 원문 대조가 같은 날짜 글자를 쓴다."""
+    if menu:
+        chunks = [(index, _same_dates(body)) for index, body in chunks]
     lines, positions, left = [], {}, []
     for index, body in [(-1, title), *chunks]:
         groups = list(_paragraphs(body))
@@ -140,12 +198,17 @@ def dish(name, marks, line, *, when="", label="", lines=(), person=False):
         raise ValueError("그 날짜·끼니 칸에 이 이름과 표시가 그대로 없다")
     if not person and all(_splits(line, at, at + len(name)) for at in spots):
         raise ValueError("빗금으로 이은 음식 전체에 붙은 번호다. 빗금까지 넣어 이름 하나로 적는다")
-    return dict(name=name, marks=marks, numbers=numbers(marks))
+    # 이름 가운데 번호도 이 음식의 재료다. 빼면 그 재료로 묻거나 아이 알레르기와 맞춰 볼 때 놓친다.
+    inner = [n for m in INNER.findall(name) for n in numbers(m)]
+    return dict(name=name, marks=marks, numbers=list(dict.fromkeys(inner + numbers(marks))))
 
 
 def _misquoted(reading, lines):
     """원문에 그 글자 그대로 없는 음식 칸. AI에 돌려주고 다시 옮기게 한다."""
     for i, row in enumerate(reading.rows):
+        if row.foods and _other_week(row, lines):
+            yield [f"rows.{i}.when", f"{row.line}번 줄 · 바로 위 날짜 줄에 이 날짜가 없다", row.when]
+            continue
         for j, (name, marks) in enumerate(row.foods):
             try:
                 dish(name, marks, lines.get(row.line, ""), when=row.when, label=row.label, lines=lines.values())
@@ -223,7 +286,7 @@ def check(data, positions, reading, closed=(), left=()):
             issues.append("제공일 확인")
             failures.add("other")
             continue
-        dishes = _foods(r, line, lines.values()) if dates and line and r.line != 0 else []
+        dishes = _foods(r, line, lines.values()) if dates and line and r.line != 0 and not _other_week(r, lines) else []
         for day in dates or [r.day]:
             covered.add(day)
             key = day, r.meal
@@ -270,7 +333,8 @@ MAX_LINES, MAX_CHARS, MAX_LINE = 300, 12000, 48000
 
 
 def batches(data):
-    """조각 번호와 원문 줄 번호를 유지한다. 긴 표는 머리와 구분선을 다음 묶음에도 보낸다."""
+    """조각 번호와 원문 줄 번호를 유지한다. 긴 표는 머리와 구분선을 다음 묶음에도 보낸다.
+    주마다 날짜 줄이 다시 나오는 표는 가장 가까운 날짜 줄을 보낸다. 첫 주 줄을 보내면 셋째 주 음식이 첫 주 날짜로 읽힌다."""
     lines = data["lines"]
     if not lines:
         raise ValueError("본문 없음")
@@ -285,6 +349,8 @@ def batches(data):
             header, cells = [], 0
         if tabular and cells < 2:
             header.append(pair)
+        elif tabular and _dated(line):
+            header = [p for p in header if not _dated(p[1])] + [pair]
         if len(batch) > len(title) and (len(batch) >= MAX_LINES or length + len(line) > MAX_CHARS
                                         or (tabular and cells >= 12)):
             yield _part(data, batch)
@@ -334,7 +400,7 @@ def _reading(part, lines, model, stats, until):
 
 
 def extract(title, start, chunks, closed=(), names=(), *, model=None, stats=None):
-    data, positions, left = source(title, start, chunks, names)
+    data, positions, left = source(title, start, chunks, names, menu=True)
     parts = list(batches(data))
     if len(parts) > 32 or not (parts or left):  # 문단이 모두 빠졌으면 그 날짜라도 사람에게 남긴다
         raise ValueError("자료 확인 필요")

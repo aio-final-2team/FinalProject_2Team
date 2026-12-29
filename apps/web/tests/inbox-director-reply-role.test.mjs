@@ -91,6 +91,17 @@ test('원장 화면에서 담임 담당 민원에는 답장 입력이 없어요'
   assert.doesNotMatch(html, /<textarea/);
 });
 
+test('상담을 잡은 뒤 담임이 빠진 카드는 원장이 담당만 정할 수 있어요', () => {
+  const booked = detail();
+  Object.assign(booked.card, { kind: 'consult_slots', status: 'done', assignee: null });
+  Object.assign(booked.request, { type: 'consultation', status: 'sent_or_booked' });
+  const html = renderCardDetail(booked, { id: 'director-1', role: 'director' });
+  assert.match(html, /담당 바꾸기/);
+  assert.doesNotMatch(html, /지시 남기기|확정하기|<textarea/);
+  booked.card.assignee = { id: 'teacher-1', display_name: '담임', role: 'teacher' };
+  assert.doesNotMatch(renderCardDetail(booked, { id: 'director-1', role: 'director' }), /담당 바꾸기/);
+});
+
 test('긴급 카드에 riskReason이 보인다', () => {
   const urgent = detail({ risk: 'urgent' });
   urgent.card.draft.risk_reason = '아이 안전을 바로 확인해야 해요';

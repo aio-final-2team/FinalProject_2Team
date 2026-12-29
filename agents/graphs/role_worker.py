@@ -7,7 +7,7 @@ from agents.compare import holds
 from agents.graphs.answer import by_hand, child_info, related_questions
 from agents.graphs.missed_reads import MissedRead
 from agents.graphs.role_policy import ROLE_TOOLS, _ARGUMENTS, check_tool
-from agents.graphs.role_tools import Toolbox, in_slot_window, slot_question, stopped
+from agents.graphs.role_tools import Toolbox, beyond_window, in_slot_window, slot_question, stopped
 from agents.graphs.work_types import ROUTES
 from agents.guardrails.child_names import NameModel
 from agents.guardrails.sensitive import mask_nested
@@ -269,7 +269,7 @@ def run_worker(ports, incident, assignments, inputs, model):
                         pref = box.read_wish(preferences[item] if item in preferences else _preference(body, today))
                     args = _slot_args(pref, today, args)
                     if args is None:
-                        box.result = RoleResult(item, needs_info=(slot_question([]),))
+                        box.result = RoleResult(item, needs_info=(slot_question([], beyond=beyond_window(pref, today)),))
                         break
                 # 작성기의 별도 실행 스레드도 이 호출의 문맥만 복사한다.
                 token = related_questions.set(related if name == "draft_answer" else ())

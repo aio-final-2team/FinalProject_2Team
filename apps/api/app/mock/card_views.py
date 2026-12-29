@@ -15,6 +15,9 @@ FILTERS = ("unassigned", "needs_review", "uncertain", "on_hold", "in_progress", 
 
 def inbox_filter(card):
     req = store.state().requests.get(card.request_id)
+    if (card.kind == "consult_slots" and card.status == "done" and card.assignee_id is None
+            and req and req.status == "sent_or_booked"):
+        return "unassigned"  # 상담을 잡은 뒤 담임이 빠졌어요(DB의 _bucket·overview와 같은 판정)
     # 회신 카드는 발송 뒤 done이어도 민원의 확인·처리 완료 차례를 계속 표시한다.
     waiting_completion = req and req.type == "complaint" and req.status == "sent_or_booked" and card.kind == "reply_draft" and card.status != "rejected"
     if (card.status in ("rejected", "done") and not waiting_completion) or (req and req.status in ("completed", "rejected")):
@@ -198,4 +201,5 @@ def overview(user):
                 "done_today": sum(c.status == "done" and c.closed_at is not None and c.closed_at.date() == store.now().date() for c in all_cards),
                 "completed_unconfirmed": sum(r.type == "complaint" and r.status == "completed" and r.parent_confirmed_at is None for r in unconfirmed),
                 "reassignments": [{"card_id": e.card_id, **e.detail, "at": e.created_at} for e in store.state().events
-                                  if e.org_id == user.org_id and e.action == "reassigned"], "eval": []}
+                                  if e.org_id == user.org_id and e.action == "reassigned"
+                                  and e.card_id and e.detail["to"]], "eval": []}

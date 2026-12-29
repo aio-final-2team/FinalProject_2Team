@@ -14,7 +14,7 @@ const { draw, closedName } = await fixture(`
   'react-router': 'export const Link = ({ to, children }) => <a href={to}>{children}</a>;',
   '@/api/documents': `export const DOC_TYPE_LABEL = { menu: '식단표' }; export const useDocuments = () => ({ data: globalThis.docs ?? [] });`,
   '@/api/staff': `export const kstDate = () => '2026-12-25'; export const calendarQuery = () => ({});`,
-  '@/api/meals': `export const addDays = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
+  '@/api/meals': `export const NO_MARK = '알레르기 표시 없음'; export const noMark = m => m.dishes.length > 0 && !m.dishes.some(d => d.numbers.length > 0); export const addDays = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
     export const mondayOf = () => '2026-12-21'; export const useMeals = () => ({ data: globalThis.menu });`,
   '@/domain/notes': 'export const dateLabel = (d) => d;',
   '@/v2/parent/data': `export const md = (d) => d; export const useChild = () => ({ child: { id: 'c', classroom_id: 'room', display_name: '하늘' } });`,
@@ -51,6 +51,9 @@ test('음식 옆에는 알레르기 재료 이름만, 모르는 번호는 번호
   const dishes = [{ name: '스파게티', numbers: [2, 6], names: { 2: '우유', 6: '밀' } }, { name: '수프', numbers: [19], names: { 19: null } }, { name: '사과', numbers: [], names: {} }];
   const html = draw({ cal, menu: [{ date: '2026-12-21', missing: [], meals: [{ meal: '점심', dishes }] }] });
   assert.match(html, /<dt>점심<\/dt>.*스파게티<small> 우유, 밀<\/small>.*수프<small> 19번 원에 확인 중<\/small>.*<p>사과<\/p>.*알레르기 재료예요/);
+  assert.doesNotMatch(html, /알레르기 표시 없음/);
+  const bare = draw({ cal, menu: [{ date: '2026-12-21', missing: [], meals: [{ meal: '점심', dishes }, { meal: '오후 간식', dishes: [dishes[2]] }] }] });
+  assert.match(bare, /<dt>오후 간식<\/dt>.*<p>사과<\/p><p><small>알레르기 표시 없음<\/small><\/p>/);
 });
 
 test('식단표 원문은 우리 반이 보는 식단표만 최신순으로 접어 두고, 없으면 줄도 없어요', () => {

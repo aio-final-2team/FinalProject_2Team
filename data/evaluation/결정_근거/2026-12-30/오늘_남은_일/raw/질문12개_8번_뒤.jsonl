@@ -1,0 +1,96 @@
+{"q": "오늘 남은 일을 보여 주세요", "opened": ["care", "left", "notes"], "ok": true, "version": "after"}
+{"q": "오늘 내가 할 일 뭐 남았어?", "opened": ["care", "left", "notes"], "ok": true, "version": "after"}
+{"q": "오늘 해야 할 일 정리해 줘", "opened": ["care", "left", "notes", "today"], "ok": true, "version": "after"}
+{"q": "지금 급한 거 있어?", "opened": ["left"], "ok": true, "version": "after"}
+{"q": "답장 기다리는 글 있어?", "opened": ["left"], "ok": true, "version": "after"}
+{"q": "오늘 원 행사 뭐 있어?", "opened": ["today"], "ok": true, "version": "after"}
+{"q": "오늘 일정 알려 줘", "opened": ["today"], "ok": true, "version": "after"}
+{"q": "오늘 쉬는 날이야?", "opened": ["today"], "ok": true, "version": "after"}
+{"q": "오늘 우리 반 투약·하원 요청은?", "opened": ["care"], "ok": true, "version": "after"}
+{"q": "알림장 어디까지 됐어?", "opened": ["notes"], "ok": true, "version": "after"}
+{"q": "상담 요청 온 거 있어?", "opened": ["consult"], "ok": true, "version": "after"}
+{"q": "알레르기 있는 아이 누구야?", "opened": ["allergy"], "ok": true, "version": "after"}
+{"q": "오늘 남은 일을 보여 주세요", "opened": ["care", "left", "notes", "today"], "ok": true, "version": "after"}
+{"q": "오늘 내가 할 일 뭐 남았어?", "opened": ["care", "left", "notes", "today"], "ok": true, "version": "after"}
+{"q": "오늘 해야 할 일 정리해 줘", "opened": ["care", "left", "notes", "today"], "ok": true, "version": "after"}
+{"q": "지금 급한 거 있어?", "opened": ["care", "left", "notes"], "ok": true, "version": "after"}
+{"q": "답장 기다리는 글 있어?", "opened": ["left"], "ok": true, "version": "after"}
+{"q": "오늘 원 행사 뭐 있어?", "opened": ["today"], "ok": true, "version": "after"}
+{"q": "오늘 일정 알려 줘", "opened": ["today"], "ok": true, "version": "after"}
+{"q": "오늘 쉬는 날이야?", "opened": ["today"], "ok": true, "version": "after"}
+{"q": "오늘 우리 반 투약·하원 요청은?", "opened": ["care"], "ok": true, "version": "after"}
+{"q": "알림장 어디까지 됐어?", "opened": ["notes"], "ok": true, "version": "after"}
+{"q": "상담 요청 온 거 있어?", "opened": ["consult"], "ok": true, "version": "after"}
+{"q": "알레르기 있는 아이 누구야?", "opened": ["allergy"], "ok": true, "version": "after"}
+{"q": "오늘 남은 일을 보여 주세요", "opened": ["care", "left", "notes"], "ok": true, "version": "after"}
+{"q": "오늘 내가 할 일 뭐 남았어?", "opened": ["care", "left", "notes"], "ok": true, "version": "after"}
+{"q": "오늘 해야 할 일 정리해 줘", "opened": ["care", "left", "notes", "today"], "ok": true, "version": "after"}
+{"q": "지금 급한 거 있어?", "opened": ["care", "left"], "ok": true, "version": "after"}
+{"q": "답장 기다리는 글 있어?", "opened": ["left"], "ok": true, "version": "after"}
+{"q": "오늘 원 행사 뭐 있어?", "opened": ["today"], "ok": true, "version": "after"}
+{"q": "오늘 일정 알려 줘", "opened": ["today"], "ok": true, "version": "after"}
+{"q": "오늘 쉬는 날이야?", "opened": ["today"], "ok": true, "version": "after"}
+{"q": "오늘 우리 반 투약·하원 요청은?", "opened": ["care"], "ok": true, "version": "after"}
+{"q": "알림장 어디까지 됐어?", "opened": ["notes"], "ok": true, "version": "after"}
+{"q": "상담 요청 온 거 있어?", "opened": ["consult"], "ok": true, "version": "after"}
+{"q": "알레르기 있는 아이 누구야?", "opened": ["allergy"], "ok": true, "version": "after"}
+{"q": "오늘 남은 일을 보여 주세요", "opened": ["care", "left", "notes"], "ok": true, "version": "after"}
+{"q": "오늘 내가 할 일 뭐 남았어?", "opened": ["care", "left", "notes"], "ok": true, "version": "after"}
+{"q": "오늘 해야 할 일 정리해 줘", "opened": ["care", "left", "notes", "today"], "ok": true, "version": "after"}
+{"q": "지금 급한 거 있어?", "opened": ["care", "left", "notes"], "ok": true, "version": "after"}
+{"q": "답장 기다리는 글 있어?", "opened": ["left"], "ok": true, "version": "after"}
+{"q": "오늘 원 행사 뭐 있어?", "opened": ["today"], "ok": true, "version": "after"}
+{"q": "오늘 일정 알려 줘", "opened": ["today"], "ok": true, "version": "after"}
+{"q": "오늘 쉬는 날이야?", "opened": ["today"], "ok": true, "version": "after"}
+{"q": "오늘 우리 반 투약·하원 요청은?", "opened": ["care"], "ok": true, "version": "after"}
+{"q": "알림장 어디까지 됐어?", "opened": ["notes"], "ok": true, "version": "after"}
+{"q": "상담 요청 온 거 있어?", "opened": ["consult"], "ok": true, "version": "after"}
+{"q": "알레르기 있는 아이 누구야?", "opened": ["allergy"], "ok": true, "version": "after"}
+{"q": "오늘 남은 일을 보여 주세요", "opened": ["care", "left", "notes"], "ok": true, "version": "after"}
+{"q": "오늘 내가 할 일 뭐 남았어?", "opened": ["care", "left", "notes"], "ok": true, "version": "after"}
+{"q": "오늘 해야 할 일 정리해 줘", "opened": ["care", "left", "notes"], "ok": true, "version": "after"}
+{"q": "지금 급한 거 있어?", "opened": ["left"], "ok": true, "version": "after"}
+{"q": "답장 기다리는 글 있어?", "opened": ["left"], "ok": true, "version": "after"}
+{"q": "오늘 원 행사 뭐 있어?", "opened": ["today"], "ok": true, "version": "after"}
+{"q": "오늘 일정 알려 줘", "opened": ["today"], "ok": true, "version": "after"}
+{"q": "오늘 쉬는 날이야?", "opened": ["today"], "ok": true, "version": "after"}
+{"q": "오늘 우리 반 투약·하원 요청은?", "opened": ["care"], "ok": true, "version": "after"}
+{"q": "알림장 어디까지 됐어?", "opened": ["notes"], "ok": true, "version": "after"}
+{"q": "상담 요청 온 거 있어?", "opened": ["consult"], "ok": true, "version": "after"}
+{"q": "알레르기 있는 아이 누구야?", "opened": ["allergy"], "ok": true, "version": "after"}
+{"q": "오늘 남은 일을 보여 주세요", "opened": ["care", "left", "notes", "today"], "ok": true, "version": "after"}
+{"q": "오늘 내가 할 일 뭐 남았어?", "opened": ["care", "left", "notes"], "ok": true, "version": "after"}
+{"q": "오늘 해야 할 일 정리해 줘", "opened": ["care", "left", "notes", "today"], "ok": true, "version": "after"}
+{"q": "지금 급한 거 있어?", "opened": ["left"], "ok": true, "version": "after"}
+{"q": "답장 기다리는 글 있어?", "opened": ["left"], "ok": true, "version": "after"}
+{"q": "오늘 원 행사 뭐 있어?", "opened": ["today"], "ok": true, "version": "after"}
+{"q": "오늘 일정 알려 줘", "opened": ["today"], "ok": true, "version": "after"}
+{"q": "오늘 쉬는 날이야?", "opened": ["today"], "ok": true, "version": "after"}
+{"q": "오늘 우리 반 투약·하원 요청은?", "opened": ["care"], "ok": true, "version": "after"}
+{"q": "알림장 어디까지 됐어?", "opened": ["notes"], "ok": true, "version": "after"}
+{"q": "상담 요청 온 거 있어?", "opened": ["consult"], "ok": true, "version": "after"}
+{"q": "알레르기 있는 아이 누구야?", "opened": ["allergy"], "ok": true, "version": "after"}
+{"q": "오늘 남은 일을 보여 주세요", "opened": ["care", "left", "notes"], "ok": true, "version": "after"}
+{"q": "오늘 내가 할 일 뭐 남았어?", "opened": ["care", "left", "notes"], "ok": true, "version": "after"}
+{"q": "오늘 해야 할 일 정리해 줘", "opened": ["care", "left", "notes", "today"], "ok": true, "version": "after"}
+{"q": "지금 급한 거 있어?", "opened": ["left"], "ok": true, "version": "after"}
+{"q": "답장 기다리는 글 있어?", "opened": ["left"], "ok": true, "version": "after"}
+{"q": "오늘 원 행사 뭐 있어?", "opened": ["today"], "ok": true, "version": "after"}
+{"q": "오늘 일정 알려 줘", "opened": ["today"], "ok": true, "version": "after"}
+{"q": "오늘 쉬는 날이야?", "opened": ["today"], "ok": true, "version": "after"}
+{"q": "오늘 우리 반 투약·하원 요청은?", "opened": ["care"], "ok": true, "version": "after"}
+{"q": "알림장 어디까지 됐어?", "opened": ["notes"], "ok": true, "version": "after"}
+{"q": "상담 요청 온 거 있어?", "opened": ["consult"], "ok": true, "version": "after"}
+{"q": "알레르기 있는 아이 누구야?", "opened": ["allergy"], "ok": true, "version": "after"}
+{"q": "오늘 남은 일을 보여 주세요", "opened": ["care", "left", "notes", "today"], "ok": true, "version": "after"}
+{"q": "오늘 내가 할 일 뭐 남았어?", "opened": ["care", "left", "notes"], "ok": true, "version": "after"}
+{"q": "오늘 해야 할 일 정리해 줘", "opened": ["care", "left", "notes", "today"], "ok": true, "version": "after"}
+{"q": "지금 급한 거 있어?", "opened": ["left"], "ok": true, "version": "after"}
+{"q": "답장 기다리는 글 있어?", "opened": ["left"], "ok": true, "version": "after"}
+{"q": "오늘 원 행사 뭐 있어?", "opened": ["today"], "ok": true, "version": "after"}
+{"q": "오늘 일정 알려 줘", "opened": ["today"], "ok": true, "version": "after"}
+{"q": "오늘 쉬는 날이야?", "opened": ["today"], "ok": true, "version": "after"}
+{"q": "오늘 우리 반 투약·하원 요청은?", "opened": ["care"], "ok": true, "version": "after"}
+{"q": "알림장 어디까지 됐어?", "opened": ["notes"], "ok": true, "version": "after"}
+{"q": "상담 요청 온 거 있어?", "opened": ["consult"], "ok": true, "version": "after"}
+{"q": "알레르기 있는 아이 누구야?", "opened": ["allergy"], "ok": true, "version": "after"}

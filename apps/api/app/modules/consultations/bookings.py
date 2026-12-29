@@ -69,6 +69,21 @@ def book_slot(connection, slot, *, request_id, confirmed_by, card=None, mode="in
         raise
 
 
+def hand_over(connection, org_id, request_id, teacher):
+    """아직 시작하지 않은 확정 상담을 새 담임에게 넘겨요. 그 시간에 새 담임의 다른 확정 상담이 있으면 그대로 둬요."""
+    row = connection.execute(text("""
+        SELECT * FROM consultation_bookings WHERE org_id=:org AND request_id=:request AND status='confirmed'
+          AND teacher_id<>:teacher AND lower(period)>clock_timestamp()
+    """), {"org": org_id, "request": request_id, "teacher": teacher}).mappings().one_or_none()
+    if row is None:
+        return
+    lock_resources(connection, [row, {**row, "teacher_id": teacher}])
+    if not _taken(connection, row, row["period"].lower, row["period"].upper, mode="video", teacher=teacher):
+        values = {"id": row["id"], "slot": row["slot_id"], "teacher": teacher}
+        connection.execute(text("UPDATE consultation_bookings SET teacher_id=:teacher WHERE id=:id"), values)
+        connection.execute(text("UPDATE consultation_slots SET teacher_id=:teacher WHERE id=:slot"), values)
+
+
 def require_room(connection, booking, start, end):
     """화상을 대면으로 바꾸기 전에 봐요. 다른 대면 예약이나 다른 보호자가 24시간 확보한 대면 후보가 있으면 409예요."""
     if _taken(connection, booking, start, end, mode="in_person") or connection.scalar(text("""
@@ -119,7 +134,7 @@ def confirmed(connection, org_id, request_id):
         SELECT b.*,r.name AS room,n.created_at AS noted_at
         FROM consultation_bookings b JOIN rooms r ON (r.id,r.org_id)=(b.room_id,b.org_id)
         LEFT JOIN consultation_notes n ON (n.booking_id,n.org_id)=(b.id,b.org_id)
-        WHERE b.request_id=:request AND b.org_id=:org AND b.status='confirmed'
+        WHERE b.request_id=:request AND b.org_id=:org AND b.status IN ('confirmed','done')
     """), {"org": org_id, "request": request_id}).mappings().one_or_none()
     if row is None:
         return None

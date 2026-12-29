@@ -88,6 +88,19 @@ def test_only_the_held_item_is_blocked_and_release_does_not_send(db_client, seed
         assert [m["body"] for m in intake.messages(conn, ORG, rid)][-2:] == ["[TEST] 답 1", "[TEST] 답 0"]
 
 
+def test_reply_without_evidence_can_be_declined(db_client, seeded_db):
+    """자료에서 근거를 찾지 못한 글도 선생님이 까닭을 적어 거절하면 보호자에게 그 까닭이 가고 글이 끝나요."""
+    rid, (cid,), (key,) = prepare(seeded_db)
+    with seeded_db.begin() as conn:
+        store.add_hold(conn, ORG, key, Hold(HoldCode.ANSWER_GAP, "[TEST] 근거 확인"))
+    result = decide(db_client, cid, "dismiss", reason_code="other", reason_text="[TEST] 원에서 다루지 않는 일이에요")
+    assert result.status_code == 200, result.text
+    assert result.json()["request"]["status"] == "rejected"
+    seen = db_client.get(f"{BASE}/requests/{rid}", headers=auth(seed.PARENT)).json()
+    assert seen["request"]["status"] == "rejected" and "[TEST] 원에서 다루지 않는 일이에요" in str(seen["rejection"])
+    assert decide(db_client, cid, "dismiss", version=2, reason_code="other", reason_text="[TEST] 다시").status_code == 409
+
+
 def test_new_parent_message_invalidates_old_input(db_client, seeded_db):
     rid, (cid,), _ = prepare(seeded_db)
     response = db_client.post(f"{BASE}/requests/{rid}/messages", headers=auth(seed.PARENT), json={"body": "[TEST] 추가"})
@@ -188,6 +201,11 @@ def test_requested_video_uses_busy_room_and_books_video(db_client, seeded_db):
                             json=dict(version=1, slot_id=slot["id"]))
     assert result.status_code == 200, result.text
     assert result.json()["booking"]["mode"] == "video"
+    # 확정한 담임이 바로 상담을 열어도 준비가 있어야 해요. 주기 점검을 기다리지 않아요.
+    with seeded_db.connect() as conn:
+        rows = conn.execute(text("SELECT status FROM agent_dispatch WHERE source_kind='consult_prep' AND source_id=:id"),
+                            dict(id=result.json()["booking"]["id"])).scalars().all()
+    assert rows == ["done", "done"]
 
 
 @pytest.mark.parametrize("expired", [False, True])

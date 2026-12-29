@@ -10,7 +10,7 @@ from app.core.db import transaction
 from app.core.consultation_alerts import ENDING, EXTENDED, KINDS, STARTING, alerts, notification_key
 from app.core.schedule import IMMEDIATE_KINDS, KST, deliver_after
 from app.modules.notifications import audit, push
-from app.modules.notifications.notifications import CALENDAR_ACCESS
+from app.modules.notifications.notifications import CALENDAR_ACCESS, REQUEST_ACCESS
 
 log = logging.getLogger(__name__)
 MAX_ATTEMPTS = 3
@@ -50,7 +50,7 @@ def deliver_pending(now=None):
     with transaction() as connection:
         rows = connection.execute(text(f"""
             SELECT n.*,u.role,u.is_active,r.risk_level,r.risk_category,r.type AS request_type,
-                   {CALENDAR_ACCESS} AS calendar_access
+                   ({CALENDAR_ACCESS} AND {REQUEST_ACCESS}) AS accessible
             FROM notifications n JOIN users u ON (u.id,u.org_id)=(n.recipient_id,n.org_id)
             LEFT JOIN requests r ON (r.id,r.org_id)=(n.request_id,n.org_id)
             WHERE n.status='pending' AND n.attempts<:max
@@ -58,7 +58,7 @@ def deliver_pending(now=None):
             ORDER BY n.deliver_after,n.id LIMIT 100 FOR UPDATE OF n SKIP LOCKED
         """), {"now": now, "max": MAX_ATTEMPTS}).mappings().all()
         for row in rows:
-            if not row["calendar_access"]:
+            if not row["accessible"]:
                 connection.execute(text("DELETE FROM notifications WHERE id=:id"), {"id": row["id"]})
                 continue
             due = None

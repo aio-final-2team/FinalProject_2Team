@@ -208,6 +208,22 @@ def reject_with(client, code, reason_text):
     assert response.status_code == 200, response.text
 
 
+@pytest.mark.parametrize("decision, status, saved", (("activate", "active", "approve"), ("decline", "declined", "reject")))
+def test_rule_from_written_reasons_can_be_decided(db_client, seeded_db, monkeypatch, decision, status, saved):
+    """[TEST] 담임이 까닭을 직접 써서 세 번 거절해 생긴 규칙도 켜거나 거절할 수 있어요."""
+    fake_memory_model(monkeypatch, {"rule": {"rule_text": "[TEST] 전화로 답할 물음은 전화로 답해요", "rule_json": {}}})
+    for index in range(3):
+        reject_with(db_client, "other", f"[TEST] 전화로 말씀드릴게요 {index}")
+    with seeded_db.connect() as connection:
+        rid = connection.scalar(text("SELECT id FROM memory_rules WHERE reason_code='other'"))
+    response = db_client.post(f"{BASE}/memory-rules/{rid}/decision", headers=auth(seed.TEACHER), json={"decision": decision})
+    assert response.status_code == 200 and response.json()["rule"]["status"] == status
+    with seeded_db.connect() as connection:
+        assert connection.execute(text("""
+            SELECT a.decision,a.reason_text FROM approvals a JOIN cards c ON c.id=a.card_id WHERE c.subject_id=:id
+        """), {"id": rid}).one() == (saved, "[TEST] 전화로 답할 물음은 전화로 답해요")
+
+
 def test_ai_rule_from_rejection_texts_feeds_consultation_time_after_activation(db_client, seeded_db, monkeypatch):
     """[TEST] 기억 AI가 쌓인 거절 글로 규칙 문장·시간 조건을 제안하고, 켠 뒤 상담 후보가 그 값을 받아요."""
     seen = fake_memory_model(monkeypatch, {"rule": {"rule_text": "[TEST] 상담은 14시 이후에만 잡아요",

@@ -95,6 +95,38 @@ def test_confirming_one_day_in_the_calendar_is_the_same_choice(db_client):
     assert days(db_client) == [("숲소풍", "2032-12-15", True), ("재롱잔치", "2032-12-17", False), ("재롱잔치", "2032-12-18", False)]
 
 
+def test_changing_a_day_twice_leaves_only_the_latest_correction(db_client, seeded_db, monkeypatch):
+    """확정한 날을 두 번 고치면 담임 할 일에는 마지막 정정만 남는다. 같은 자료·같은 날의 다른 행사 정정은 그대로다."""
+    from app.modules.documents import correction_jobs, reply_service
+
+    monkeypatch.setattr(reply_service, "correction_text", lambda name, before, after, **kw: f"{name} {before} 아니라 {after}")
+    monkeypatch.setattr(correction_jobs, "homeroom_teacher", lambda conn, req: seed.TEACHER)
+    doc = upload(db_client, "- 숲소풍: 2032-12-14", "- 인형극: 2032-12-14", rooms=[seed.CLASS_STAR])
+
+    def move(title, day):
+        row = next(r for r in listed(db_client)["items"] if r["title"] == title)
+        before = dict(event_id=row["event_id"], date=row["date"], end_date=row["end_date"], closed=row["closed"])
+        done = confirm(db_client, doc, title, day, replaces=before)
+        assert done.status_code in (200, 201), done.text
+
+    def notices():
+        from app.modules.orchestration import entry
+        entry.sweep(entry.datetime.now(entry.KST), "api")
+        rows = db_client.get(f"{BASE}/staff/reviews?size=100", headers=headers(seed.TEACHER)).json()["items"]
+        return sorted(r["request_preview"] for r in rows if r["target"]["work_type"] == "correction")
+
+    for title in ("숲소풍", "인형극"):
+        assert confirm(db_client, doc, title, "2032-12-14").status_code == 201
+    move("숲소풍", "2032-12-15")
+    move("인형극", "2032-12-15")
+    first = notices()
+    assert len(first) == 2
+    move("숲소풍", "2032-12-16")
+    left = notices()
+    assert len(left) == 2 and first[1] in left  # 인형극 정정은 남는다
+    assert [t for t in left if "숲소풍" in t][0].endswith("16일(목)")
+
+
 def test_both_keeps_two_events_apart_even_after_reading_again(db_client, seeded_db):
     first, second = (upload(db_client, f"- 생일잔치: 2032-12-{day}") for day in (14, 21))
     item, = show(db_client, second)["conflicts"]

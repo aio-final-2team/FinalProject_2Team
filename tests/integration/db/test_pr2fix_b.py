@@ -236,5 +236,7 @@ def test_corrected_note_drops_cover_when_original_activity_is_removed(teacher, m
         assert [p["photo_id"] for p in notes.photos_by_note(conn, seed.ORG, [note])[key]] == [pid]
         note["corrected_at"] = "2026-12-28T12:00:00+09:00"
         assert [p["photo_id"] for p in notes.photos_by_note(conn, seed.ORG, [note])[key]] == [pid]
+        note["content"]["items"][0]["value"] = "[TEST] 산책 했어요!\n[TEST] 간식도 먹었어요."  # 띄어쓰기만 고치고 한 줄 더했어요
+        assert [p["photo_id"] for p in notes.photos_by_note(conn, seed.ORG, [note])[key]] == [pid]
         note["content"]["items"][0]["value"] = "[TEST] 오늘은 실내에서 놀았어요."
         assert notes.photos_by_note(conn, seed.ORG, [note])[key] == []

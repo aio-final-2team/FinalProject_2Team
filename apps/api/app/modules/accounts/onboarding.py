@@ -10,6 +10,7 @@ from app.core.config import settings
 from app.core.db import transaction
 from app.core.errors import ApiError
 from app.core.schedule import KST
+from app.modules.cards.cards import hand_over_class
 
 
 def directory(q, region, limit):
@@ -94,15 +95,19 @@ def assign_staff(user, classroom_id, user_id, is_homeroom):
         """), {"org": user.org_id, "class": classroom_id, "teacher": user_id, "homeroom": is_homeroom}).mappings().one()
         _event(connection, user, "classroom_staff_assigned", classroom_id=classroom_id, user_id=user_id,
                is_homeroom=is_homeroom)
+        hand_over_class(connection, user, classroom_id, arrived=user_id)
         return dict(row)
 
 
 def remove_staff(user, classroom_id, user_id):
     with transaction() as connection:
         _staff_scope(connection, user, classroom_id, user_id)
-        connection.execute(text("DELETE FROM classroom_staff WHERE org_id=:org AND classroom_id=:class AND user_id=:teacher"),
-                           {"org": user.org_id, "class": classroom_id, "teacher": user_id})
+        removed = connection.execute(
+            text("DELETE FROM classroom_staff WHERE org_id=:org AND classroom_id=:class AND user_id=:teacher"),
+            {"org": user.org_id, "class": classroom_id, "teacher": user_id}).rowcount
         _event(connection, user, "classroom_staff_assigned", classroom_id=classroom_id, user_id=user_id, removed=True)
+        if removed:  # 반에 없던 선생님이면 원장이 일부러 맡긴 글이라 옮기지 않아요
+            hand_over_class(connection, user, classroom_id, previous=user_id)
 
 
 def _roster_classroom(connection, user, classroom_id):

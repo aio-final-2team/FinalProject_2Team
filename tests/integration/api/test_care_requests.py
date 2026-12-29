@@ -624,6 +624,12 @@ def test_parent_medication_patch_updates_values_missing_fields_and_invalidates_o
     assert detail["request"]["missing_fields"] == [] and detail["messages"] == original["messages"]
     row = next(r for r in client.get(BASE + "/care-requests?size=100", headers=teacher).json()["items"] if r["id"] == rid)
     assert row["missing_fields"] == [] and row["version"] == 2 and row["next_action"] == "confirm"
+    # 요청 목록과 알림이 쓰는 제목도 고친 값이다. 보호자가 보낸 글은 위에서 그대로인지 봤다.
+    title = "[TEST] 원래 약 · [TEST] 2mL · [TEST] 점심 뒤"
+    assert detail["request"]["title"] == row["title"] == title
+    assert decide(client, teacher, rid, version=2).status_code == 200
+    told = [n for n in client.get(BASE + "/notifications?size=100", headers=parent).json()["items"] if n["request_id"] == rid]
+    assert told and {n["request_title"] for n in told} == {title}
     if care_backend == "mock":
         stored = store.state().requests[UUID(rid)]
         assert stored.care_detail["medication_dose"] == "[TEST] 2mL" and stored.missing_fields == []
@@ -666,6 +672,8 @@ def test_pickup_patch_refreshes_snapshot_and_warns_for_changed_unregistered_iden
     care = registered.json()["care"]
     assert care["pickup_guardian_id"] == str(seed.PARENT) and not care["unregistered_pickup"]
     assert care["pickup_name"] not in ("[TEST] 할머니", "[TEST] 이모") and care["pickup_relation"] != "[TEST] 친척"
+    title = client.get(f"{BASE}/requests/{rid}", headers=parent).json()["request"]["title"]
+    assert title.startswith(care["pickup_name"]) and "이모" not in title and care["pickup_relation"] not in title
     confirmed = decide(client, teacher, rid, pickup_guardian_id=str(seed.PARENT))
     assert confirmed.status_code == 200 and confirmed.json()["care"] == {**care, "confirmed_at": confirmed.json()["care"]["confirmed_at"]}
     assert len([n for n in notices(care_backend, rid) if n["body"] == "미등록 인계자 확인"]) == 2

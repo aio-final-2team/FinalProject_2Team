@@ -150,6 +150,12 @@ export function todayKST(): string {
 
 /** 알림장 항목 글에 섞여 오는 마크다운 강조(**)를 화면에서는 걷어 낸다. 고치기 입력칸에는 원문을 그대로 둔다 */
 export const noMd = (s: string) => s.replace(/\*\*/g, "");
+/** 자료 원문 한 줄을 사람이 읽는 글로. 표 줄은 칸을 가운뎃점으로 잇고, 굵은 글씨·목록·제목 기호는 뺀다. 글자는 바꾸지 않는다 */
+export const quoteText = (s: string) => s.split("\n").filter((l) => !/^\s*\|(\s*:?-+:?\s*\|)+\s*$/.test(l)).map((l) => {
+  const row = /^\s*\|(.*)\|\s*$/.exec(l);
+  const line = row ? row[1].replace(/\\\|/g, "\0").split("|").map((c) => c.replace(/\0/g, "|").trim()).filter(Boolean).join(" · ") : l.replace(/^\s*(?:[-*+]|#{1,6})\s+/, "");
+  return line.replace(/\*\*|__/g, "");
+}).join("\n");
 
 export function dateLabel(iso: string): string {
   const [y, m, d] = iso.split("-").map(Number);

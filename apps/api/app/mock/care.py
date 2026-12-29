@@ -3,7 +3,7 @@
 from uuid import UUID
 
 from app.core.schedule import KST
-from app.core.care import LIST_KEYS, sort_minute, care_view, check_decision, check_parent_change, request_intent, result_line, updated_detail
+from app.core.care import LIST_KEYS, sort_minute, care_view, check_decision, check_parent_change, edited_title, request_intent, result_line, updated_detail
 from app.core.constants import CARE_REQUEST_TYPES, UNREGISTERED_PICKUP_CHECK
 from app.core.errors import ApiError
 from app.mock import seed, store
@@ -97,6 +97,7 @@ def update(user, request_id, body):
         changed_pickup = req.type == "pickup" and not detail.get("pickup_guardian_id") and any(
             v != req.care_detail.get(k) for k, v in identity.items())
         req.care_detail = detail
+        req.title = edited_title(req.type, detail, req.title)
         req.missing_fields = care_view([], req.type, detail)["missing_fields"]
         store.set_request_status(req, "received", action="care_updated", actor_type="user", actor_id=user.id,
                                  fields=fields, version=current["version"] + 1)
