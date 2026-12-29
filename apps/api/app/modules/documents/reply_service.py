@@ -22,7 +22,7 @@ from app.core.request_rules import RECLASSIFY_TYPES
 from app.modules.cards import commands as cards
 from app.modules.daily_notes import ports as notes
 from app.modules.documents import answer, ports, private_reply, tools
-from app.modules.documents.ports import calendar, documents, forecast, law_article, meals, save_public_source
+from app.modules.documents.ports import calendar, documents, event_lines, forecast, law_article, meals, save_public_source
 from app.modules.orchestration import store
 from app.modules.orchestration.interfaces import CardDraft, Hold, HoldCode, Incident, RoleResult, WorkItem
 from app.modules.orchestration.scope import build_scope
@@ -32,7 +32,7 @@ from app.modules.requests import audit
 log = logging.getLogger(__name__)
 EARLIER_MAX = 300  # 앞글은 질문이 가리키는 일을 알 만큼만 준다(글자 수)
 
-__all__ = ["calendar", "documents", "forecast", "law_article", "meals", "save_public_source", "draft_answer"]
+__all__ = ["calendar", "documents", "event_lines", "forecast", "law_article", "meals", "save_public_source", "draft_answer"]
 
 
 class SkippedReply(RoleResult):
