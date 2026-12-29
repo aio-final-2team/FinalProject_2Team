@@ -207,20 +207,17 @@ def bounded_openai(payload, photos):
 
 
 def mock_suggest(payload):
+    """대역은 사진을 읽지 못해요. 적은 글마다 하나, 글이 없으면 고른 사진 전체를 한 후보로 내요."""
     ids = payload["photo_ids"]
-    evidence = []
-    if payload["teacher_text"]:
-        evidence.append(("선생님이 남긴 활동", payload["teacher_text"], "teacher_text"))
-    evidence.extend(("관찰 기록 속 활동", value, "daily_record") for value in payload["daily_records"])
+    rows = [("선생님이 남긴 활동", payload["teacher_text"], "teacher_text")] if payload["teacher_text"] else []
+    rows += [("관찰 기록 속 활동", value, "daily_record") for value in payload["daily_records"]]
+    rows = rows[:6] or [("오늘의 활동 장면", "오늘 반에서 함께 활동했어요.", "photo")]
     activities = []
-    count = max(3, min(6, len(ids)))
-    for index in range(count):
-        group = ids[index::count] or [ids[index % len(ids)]]
-        title, text, source = evidence[index] if index < len(evidence) else (
-            ("오늘의 활동 장면", "함께한 활동 기록", "활동 돌아보기")[index % 3],
-            "오늘 반에서 함께 활동했어요.", "photo")
+    for index, (title, text, source) in enumerate(rows):
+        group = ids[index::len(rows)]
         activities.append({"title": title, "text": text[:500], "photo_ids": group,
-                           "cover_photo_id": group[0], "sources": [source], "confirmed": source != "photo"})
+                           "cover_photo_id": group[0] if group else None, "sources": [source],
+                           "confirmed": source != "photo"})
     return {"activities": activities}
 
 

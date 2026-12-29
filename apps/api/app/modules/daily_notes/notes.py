@@ -269,6 +269,14 @@ def draft(user, body: NoteBatchIn, background_tasks, *, closing=False, child_id=
         elif created:
             card_commands.create_legacy_note_batch(connection, user.org_id, entry["id"], user.id,
                                                    due_at(datetime.now(KST), kind="daily_note"))
+    if isinstance(proposed, review.NameQuestion):
+        # AI에게 묻는 동안 연결과 잠금을 쥐지 않는다. 다시 들어와 권한·발송판·명부를 처음부터 대조한다.
+        proposed.ask()
+        with transaction() as connection:
+            target = review.close_scope(connection, user, body.classroom_id, child_id)
+            connection.execute(text("SELECT id FROM daily_note_inputs WHERE id=:id AND org_id=:org FOR UPDATE"),
+                               {"id": entry["id"], "org": user.org_id})
+            proposed = review.propose(connection, target, entry["id"], body, cleared=proposed)
     if created:
         dispatch("daily_note", entry["id"], background_tasks)
     return draft_view(entry), created or proposed

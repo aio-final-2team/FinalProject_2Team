@@ -960,9 +960,10 @@ def _item(row):
 _RECHECK_SOURCES = ("photo", "daily_note")
 
 
-def _recheck(conn, row):
+def _recheck(conn, row, asked=None):
+    """asked는 이 배정의 준비물을 밖에서 AI에게 물은 (읽은 자료, 판단)이다. 없으면 자료를 들고 나가 묻고 다시 들어온다."""
     from app.core import scope
-    from app.modules.daily_notes import review, runner
+    from app.modules.daily_notes import review, runner, supplies
 
     org, key = row["org_id"], row["id"]
     claim = store.claim(conn, org, key, datetime.now(KST) + INTERVAL)
@@ -1015,8 +1016,12 @@ def _recheck(conn, row):
     target = build_scope(conn, org, teacher, classroom_id=row["classroom_id"])
     payload = runner._payload(conn, dict(batch, target=target))
     result = stopped(RoleResult(item), holds.empty_close(*runner.close_inputs(payload)))
-    if not result.holds and (hold := review.supplies_check(conn, target, batch["note_date"], payload["supplies"])):
-        result = RoleResult(item, holds=(hold,))
+    if not result.holds and payload["supplies"].strip():
+        material = supplies.material(conn, target, batch["note_date"], payload["supplies"])
+        if material and not asked:
+            raise supplies.Undecided(material, payload)
+        if material and (hold := supplies.settle(asked[1], asked[0], material)["hold"]):
+            result = RoleResult(item, holds=(hold,))
     store.complete(conn, org, claim, result)
 
 
@@ -1090,15 +1095,23 @@ def _expired_recheck_limit(conn, row):
 
 
 def run_dispatch(dispatch_id, *, handoff=False, expected_attempt=None, inputs=None):
+    from app.core.config import settings
+    from app.modules.daily_notes import supplies
+
+    options = dict(handoff=handoff, expected_attempt=expected_attempt, inputs=inputs)
     try:
-        return _run_dispatch_once(dispatch_id, handoff=handoff, expected_attempt=expected_attempt, inputs=inputs)
+        try:
+            return _run_dispatch_once(dispatch_id, **options)
+        except supplies.Undecided as need:
+            decided = supplies.decide(need.material, need.payload, live=settings.daily_note_writer == "graph")
+            return _run_dispatch_once(dispatch_id, **options, asked=(need.material, decided))
     except Exception as error:
         if _record_recheck_failure(dispatch_id, expected_attempt, error):
             return
         raise
 
 
-def _run_dispatch_once(dispatch_id, *, handoff=False, expected_attempt=None, inputs=None):
+def _run_dispatch_once(dispatch_id, *, handoff=False, expected_attempt=None, inputs=None, asked=None):
     from app.modules.requests import runner
 
     if expected_attempt is None and isinstance(dispatch_id, str) and ":" in dispatch_id:
@@ -1117,7 +1130,7 @@ def _run_dispatch_once(dispatch_id, *, handoff=False, expected_attempt=None, inp
             if _lock_attempt(conn, row):
                 if handoff and _expired_recheck_limit(conn, row):
                     return _finish_recheck_handoff(conn, row)
-                return _recheck(conn, row)
+                return _recheck(conn, row, asked)
             return
         if row["source_kind"] not in SOURCES:
             return
