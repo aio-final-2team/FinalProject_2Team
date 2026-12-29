@@ -1,5 +1,6 @@
 import { LoadFail, LoadFailLine, Fail, OnState } from "./OnState";
 import { useToast } from "@/components/Toast";
+import { DaySlide, DayTabs, useWeekDays, WeekTabs } from "../WeekPlan";
 import { dayWord, mdText, range } from "./when";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
@@ -42,21 +43,8 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
     </section>
   );
 }
-/* 주 단위 고르기(지난주·이번주·다음주). 식단표·가정통신문이 같은 모양을 쓴다(12/21 성주: 정렬이 확실히 보이게) */
+/* 주 단위 고르기는 학부모 화면과 같은 부품(WeekPlan) */
 const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86400_000).toISOString().slice(0, 10);
-function WeekTabs({ items, value, onPick }: { items: { k: string; label: string; sub?: string }[]; value: string; onPick: (k: string) => void }) {
-  return (
-    <div role="tablist" aria-label="기간" style={{ display: "grid", gridTemplateColumns: `repeat(${items.length}, 1fr)`, gap: 4, padding: 4, borderRadius: 14, background: "transparent", boxShadow: "inset 0 0 0 1px var(--line)" }}>
-      {items.map((t) => (
-        <button key={t.k} type="button" role="tab" aria-selected={value === t.k} onClick={() => onPick(t.k)}
-          style={{ padding: "7px 0", borderRadius: 10, background: value === t.k ? "var(--card)" : "transparent", boxShadow: value === t.k ? "var(--shadow)" : "none", color: "var(--ink)", display: "flex", flexDirection: "column", alignItems: "center", gap: 1 }}>
-          <span style={{ fontSize: 14, fontWeight: 700 }}>{t.label}</span>
-          {t.sub && <span className="num" style={{ fontSize: 11, color: "var(--ink2)" }}>{t.sub}</span>}
-        </button>
-      ))}
-    </div>
-  );
-}
 const Row = ({ t, m, to, right }: { t: React.ReactNode; m?: React.ReactNode; to?: string; right?: React.ReactNode }) => {
   const inner = (<><div className="f1"><p className="t">{t}</p>{m && <p className="m num">{m}</p>}</div>{right}{to && <span className="chev"><Chev /></span>}</>);
   return to ? <Link to={to} className="li">{inner}</Link> : <div className="li">{inner}</div>;
@@ -71,7 +59,10 @@ export function MealsV2() {
   const photos = useMealPhotos(from, to);
   const [pick, setPick] = useState<string | null>(null);
   const weeks = [["-1", "지난주"], ["0", "이번 주"], ["1", "다음 주"]].map(([k, label]) => ({ k, label, sub: range(addDays(mon, Number(k) * 7), addDays(mon, Number(k) * 7 + 4)) }));
-  const day = menu.data.find((m) => m.date === (pick ?? today)) ?? menu.data.find((m) => m.date > today) ?? menu.data[0];
+  const days = useWeekDays(from);
+  const on = pick ?? (menu.data.find((m) => m.date >= today) ?? menu.data[0])?.date ?? from;
+  const day = menu.data.find((m) => m.date === on);
+  const closed = days.find((d) => d.date === on)?.closed;
   const photo = day && photos.data?.find((p) => p.meal_date === day.date);
   return (
     <>
@@ -79,22 +70,9 @@ export function MealsV2() {
       <main className="main">
         <WeekTabs items={weeks} value={wk} onPick={(k) => { setWk(k); setPick(null); }} />
         {menu.isError && <LoadFailLine text="최신 식단을 모두 불러오지 못했어요" onRetry={() => void menu.refetch()} />}
-        {menu.data.length > 0 && (
-          <div role="tablist" aria-label="요일" style={{ display: "grid", gridTemplateColumns: `repeat(${menu.data.length}, 1fr)`, gap: 6 }}>
-            {menu.data.map((m) => {
-              const on = m.date === day?.date;
-              return (
-                <button key={m.date} type="button" role="tab" aria-selected={on} onClick={() => setPick(m.date)}
-                  style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 2, padding: "8px 0", borderRadius: 14, background: on ? "var(--ink)" : "var(--card)", color: on ? "var(--page)" : "var(--ink)", boxShadow: on ? "none" : "var(--shadow)" }}>
-                  <span style={{ fontSize: 12, opacity: on ? 0.8 : 0.6 }}>{dayShort(m.date).slice(0, 1)}{m.date === today ? " · 오늘" : ""}</span>
-                  <span className="num" style={{ fontSize: 17, fontWeight: 700 }}>{Number(m.date.slice(8))}</span>
-                </button>
-              );
-            })}
-          </div>
-        )}
+        {!menu.isLoading && !menu.isError && <DayTabs days={days} value={on} today={today} onPick={setPick} />}
         {day ? (
-          <section className="card" style={{ padding: 0, overflow: "hidden", gap: 0 }}>
+          <DaySlide day={on}><section className="card" style={{ padding: 0, overflow: "hidden", gap: 0 }}>
             <div style={{ padding: 16, display: "flex", flexDirection: "column", gap: 12 }}>
               {photo && <div style={{ position: "relative", alignSelf: "flex-start", maxWidth: "100%" }}>
                 <MealImg photo={photo} alt={`${dayShort(day.date)} 점심 참고 사진`} className="pic" style={{}} />
@@ -114,9 +92,14 @@ export function MealsV2() {
               ))}
               {day.missing.length > 0 && <p className="m" role="status">{day.missing.join(" · ")} · 식단을 읽지 못했어요. 원 자료를 확인해 주세요.</p>}
             </div>
-          </section>
+          </section></DaySlide>
         ) : (
-          !menu.isLoading && !menu.isError && <p className="cap">{wk === "0" ? "등록된 식단표가 없어요" : `${weeks.find((w) => w.k === wk)?.label} 식단표가 없어요`}</p>
+          !menu.isLoading && !menu.isError && (
+            <DaySlide day={on}><section className="card">
+              <h2 className="t">{on === today ? "오늘 식단" : dayLong(on)}</h2>
+              {closed ? <><p className="wp-off">{closed}</p><p className="cap">원이 쉬는 날이라 식단이 없어요.</p></> : <p className="cap">등록된 식단표가 없어요.</p>}
+            </section></DaySlide>
+          )
         )}
       </main>
     </>

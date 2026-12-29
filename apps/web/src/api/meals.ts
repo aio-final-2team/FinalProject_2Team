@@ -12,6 +12,9 @@ export const addDays = (iso: string, n: number) => {
   return d.toISOString().slice(0, 10);
 };
 
+/** 그 주 월요일 */
+export const mondayOf = (day: string) => addDays(day, -((new Date(day).getUTCDay() + 6) % 7));
+
 export function useMeals(from: string, to: string, child?: string) {
   const { role, user } = useSession();
   const room = user?.classroom_ids?.[0];

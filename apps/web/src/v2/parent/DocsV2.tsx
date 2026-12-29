@@ -1,13 +1,13 @@
 import { Link } from "react-router";
 import { useState } from "react";
 import { DOC_TYPE_LABEL, useDocuments } from "@/api/documents";
-import { addDays } from "@/api/meals";
+import { addDays, mondayOf } from "@/api/meals";
 import { kstDate } from "@/api/staff";
 import { docKind, docTitle } from "@/domain/docTitle";
 import { BackTop, Ic } from "./ParentV2Layout";
 import { BState } from "./BState";
 import { md } from "./data";
-import { mondayOf, WeekTabs } from "./WeekTabs";
+import { WeekTabs } from "../WeekPlan";
 
 const DOC_ORDER = ["notice", "schedule", "menu", "policy"];
 

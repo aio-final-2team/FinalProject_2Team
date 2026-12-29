@@ -4,6 +4,7 @@ import { useLocation } from "react-router";
 import { NoClass, useClassId } from "./live/media";
 import meta from "./screens/meta.json";
 import "./v2.css";
+import "./weekplan.css";
 
 /**
  * 기존 선생님 틀(StaffLayout: 유치온 로고·왼쪽 메뉴·아래 탭 바) 안에 캔버스 v2 화면 하나를 넣는다(홈과 전체).

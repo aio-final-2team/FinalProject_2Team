@@ -11,6 +11,7 @@ import { WebRail } from "./Todo";
 import { useScrolled } from "./motion";
 import { PullRefresh } from "./AppFeel";
 import "./pv2.css";
+import "../weekplan.css";
 
 const S = (w: number, sw = 1.8) => ({ width: w, height: w, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: sw, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true });
 /* 아이콘은 캔버스 보드에 그려진 것과 같은 선 */
