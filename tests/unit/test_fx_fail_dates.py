@@ -174,6 +174,18 @@ def test_the_day_the_ai_read_wins_over_the_first_written_day(p, wish, offset, te
         assert call.args[-2] == TODAY + timedelta(days=offset) and call.kwargs["wish"] == read and result.cards
 
 
+@pytest.mark.parametrize("first,last", [("2027-02-08", "2027-02-08"), ("2027-02-08", "2027-02-09")])
+def test_a_wish_after_the_two_week_window_is_asked_back_with_the_reason(p, first, last):
+    """두 주 뒤 날짜를 바란 상담에 까닭 없이 이번 주 시간만 보여 주지 않는다."""
+    p.schedule.read_wish.side_effect = lambda *_: dict(date_from=first, date_to=last, part_of_day="pm")
+    p.schedule.consult_slots.return_value = []
+    event = replace(EVENT, request_type="consultation", scope=replace(EVENT.scope, today=date(2026, 12, 30)))
+    result, = dispatch(event, p, Claim(uuid4(), 1), body="[TEST] 2월 8일 오후에 상담하고 싶어요.",
+                       lease_until=datetime.max.replace(tzinfo=timezone.utc))
+    assert result.needs_info == ("상담은 오늘부터 14일 안의 날짜로 잡을 수 있어요. 그 안에서 가능한 날짜를 알려 주세요.",)
+    assert not result.cards
+
+
 @pytest.mark.parametrize("text,asks", [
     ("12월 29일 수요일 오후요", True), ("12/29(수) 오후요", True),
     ("12월 29일 화요일 오후요", False), ("12월 30일은 안 되고 화요일 오후요", False),
