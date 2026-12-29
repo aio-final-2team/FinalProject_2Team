@@ -547,6 +547,19 @@ def test_batch_card_shows_missing_child_and_regenerate_only_creates_unprotected_
     assert batch_card(client, teacher, done=True)["version"] == done["version"]
 
 
+def test_send_ignores_obsolete_child_selection_and_sends_whole_class(client, teacher):
+    schema = client.get("/openapi.json").json()["components"]["schemas"]["NoteBatchIn"]
+    field = "skip_" + "child_ids"
+    assert field not in schema["properties"]
+
+    draft(client, teacher, activities="[TEST] 반 전체 발송")
+    confirm_all(client, teacher, note_list(client, teacher).json()["items"])
+    sent = client.post(BASE + "/daily-notes/send", headers=teacher,
+                       json={**batch(), field: [str(seed.CHILD)]})
+    assert sent.status_code == 200 and sent.json() == {"sent_count": 20}
+    assert len(note_list(client, teacher).json()["items"]) == 20
+
+
 @pytest.mark.parametrize("status,label", [("queued", "만드는 중"), ("running", "만드는 중"),
                                          ("failed", "만들기 실패 · 다시 만들기"), ("succeeded", "확인 필요")])
 def test_batch_card_reports_job_status_in_list_and_detail(client, teacher, note_flow_backend, status, label):

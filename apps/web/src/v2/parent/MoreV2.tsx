@@ -213,12 +213,19 @@ const markChecking = (c: Chunk, checking: Doc["checking"] = []) => c.content.spl
     return line.includes(value) ? line.replace(value, () => value + mark) : `${line} ${mark}`;
   }, text)).join("\n");
 
+/** 본문 첫 줄이 제목과 같으면 뺀다(선생님 DocumentV2와 같은 규칙). '확인 중' 표시는 원문 줄 번호로 붙으므로 표시를 붙인 글에서 뺀다 */
+function dropTitle(text: string, titles: string[]) {
+  const [first, ...rest] = text.trimStart().split("\n");
+  return titles.includes(first.replace(/^#+\s*/, "").trim()) ? rest.join("\n").trim() : text;
+}
+
 /** 원 일정의 출처 통신문 원문(12/24). 데이터는 GET /documents/{id}: 보호자가 볼 수 있는 사용 중 자료만 서버가 준다 */
 export function NoticeV2() {
   const { id } = useParams();
   const q = useDocument(id);
   const back = useSearchParams()[0].get("from") === "docs" ? { to: "/parent/all/docs", label: "목록" } : { to: "/parent/schedule", label: "원 일정" };
   const d = q.data;
+  const chunks = (d?.chunks ?? []).filter((c) => !c.suspicious && c.content.trim());
   return (
     <>
       <BackTop {...back} title={d ? docTitle(d) : "통신문"} sub={(d && docKind(d)) ?? undefined} />
@@ -227,9 +234,8 @@ export function NoticeV2() {
           <BState face="sorry"><h3>통신문을 열지 못했어요</h3></BState>
         ) : (
           <section className="card" style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr)", gap: 12, padding: 16 }}>
-            <h2 className="sec" style={{ margin: 0 }}>{docTitle(d)}</h2>
             {d.checking?.some((at) => !at.changed) && <p className="small" role="note" style={{ margin: 0 }}>원에서 확인하고 있는 내용이 있어요. 아래에 '확인 중'이라고 적힌 곳이에요.</p>}
-            {(d.chunks ?? []).filter((c) => !c.suspicious && c.content.trim()).map((c) => <Markdown key={c.index} text={markChecking(c, d.checking)} />)}
+            {chunks.map((c, i) => ({ index: c.index, text: i ? markChecking(c, d.checking) : dropTitle(markChecking(c, d.checking), [d.title, docTitle(d)]) })).filter((c) => c.text.trim()).map((c) => <Markdown key={c.index} text={c.text} />)}
           </section>
         )}
       </main>

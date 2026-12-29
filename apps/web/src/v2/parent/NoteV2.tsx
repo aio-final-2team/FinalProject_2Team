@@ -2,6 +2,7 @@
    답장은 유치온 친구로 이어진다(같은 아이·날짜를 넘김, 공용 인계 12/22). */
 import { useState } from "react";
 import { Link, useParams } from "react-router";
+import { useMeals } from "@/api/meals";
 import { useSuppliesCheck } from "@/api/notes";
 import { kstDate, kstDay } from "@/api/staff";
 import { PARENT_LABEL, type Status } from "@/domain/status";
@@ -10,6 +11,7 @@ import PhotoZoom from "./PhotoZoom";
 import { isCareLine, noMd, noteSections, receivedLabel, receivedLines, type DailyNote, type NoteItem } from "@/domain/notes";
 import { BackTop, useBackTo } from "./ParentV2Layout";
 import { hm, md, useChild, useMealPhoto, useNotesOn } from "./data";
+import { mealLegend } from "./allergy";
 import { BState } from "./BState";
 import { CareLines } from "../CareLines";
 import { KidPick } from "./KidPick";
@@ -54,6 +56,7 @@ export default function NoteV2() {
                   ) : (
                     <p style={{ fontSize: 14.5, margin: 0 }}>{noMd(i.value)}</p>
                   )}
+                  {i.key === "meal" && <MealLegend date={note.note_date} childId={note.child_id} meal={i.value} />}
                   {i.key === "meal" && <MealPhotoOf date={note.note_date} />}
                   <SourceLine i={i} />
                 </div>
@@ -105,6 +108,12 @@ function NotePhotos({ photos }: { photos: NonNullable<DailyNote["photos"]> }) {
 function SourceLine({ i }: { i: NoteItem }) {
   const t = i.source?.type === "document" ? i.source.document_title : null;
   return t ? <p className="ev-src" style={{ margin: 0 }}>{t}에서</p> : null;
+}
+
+/** 식단에 붙은 알레르기 번호 풀이(12/29 #740). 서버가 그날 식단에 준 번호 이름만 쓰고, 없으면 쓰지 않는다 */
+function MealLegend({ date, childId, meal }: { date: string; childId: string; meal: string }) {
+  const legend = mealLegend(useMeals(date, date, childId).data, meal);
+  return legend ? <p className="small" style={{ margin: 0 }}>{legend}</p> : null;
 }
 
 /** 그날 급식 참고 사진 1장. 누르면 크게 본다. 사진이 없거나 못 불러오면 아무것도 그리지 않는다 */
