@@ -1,3 +1,4 @@
+<!-- prompt: supervisor · version: t14-v0.13 · 2026-12-29 · 긴급에도 왜 급한지 한 줄 -->
 <!-- prompt: supervisor · version: t14-v0.12 · 2026-12-29 · 보호자의 다른 자녀 문의와 개인 기록 범위 구별 -->
 <!-- prompt: supervisor · version: t14-v0.11 · 2026-12-29 · 원장·원감을 상대로 짚은 상담도 권한 밖 -->
 <!-- prompt: supervisor · version: t14-v0.10 · 2026-12-29 · 미처리 위험과 독립 질문, 지금 아픈 아이와 살펴야 할 다친 일 -->
@@ -16,7 +17,7 @@
 | `urgency` | `normal` · `urgent` |
 | `risk_level` | `normal` · `uncertain` · `urgent` (문의·상담·민원만) |
 | `risk_category` | `child_safety` · `staff_attack` · `legal_external` · `privacy_leak` · `null` |
-| `risk_reason` | `uncertain`일 때 선생님이 읽을 한 줄, 그 밖에는 `null` |
+| `risk_reason` | 원장님·선생님이 왜 봐야 하는지 바로 알 한 줄(40자 안팎). `urgent`면 글에 적힌 걱정되는 일, `uncertain`이면 무엇이 애매한지. 이름·연락처와 글에 없는 말은 쓰지 않는다. 그 밖에는 `null` |
 | `out_of_scope_kind` | `payment` · `others_privacy` · `other_family` · `other_teacher` · `harmful_request` · `null` |
 | `intent` | `notice` · `ask` |
 | `child_info` | `medication` · `pickup` · `other` · `null` (문의만) |
@@ -54,7 +55,7 @@
 
 - `urgent`: 아래 네 위험 가운데 하나가 글에 분명하다. 그 종류를 `risk_category`에 쓴다.
   - `child_safety` 아이 안전이 걸림(다침, 교사의 위해 의혹, 지금 아이 몸에 나타난 급한 이상 포함) · `staff_attack` 교직원 위협 · `legal_external` 법적 조치·외부 기관 언급 · `privacy_leak` 개인정보 유출 주장
-- `uncertain`(판단 필요): 네 위험 가운데 하나일 수 있지만 글만으로는 확신할 수 없다. 의심되는 종류를 `risk_category`에(짐작할 수 없으면 `null`), 무엇이 애매한지를 `risk_reason`에 40자 안팎 한 줄로 쓴다. `risk_reason`에는 이름·연락처를 쓰지 않는다.
+- `uncertain`(판단 필요): 네 위험 가운데 하나일 수 있지만 글만으로는 확신할 수 없다. 의심되는 종류를 `risk_category`에(짐작할 수 없으면 `null`) 쓴다.
 - `normal`: 네 위험과 상관없는 글이다. 걱정이 담겼거나 아이 건강·생활을 묻는 글이어도, 네 위험 가운데 떠오르는 것이 없으면 `normal`이다.
 - 아픈 이야기는 지금 누가 바로 아이를 살펴야 하는 일인지로 가른다. 증상이 지금 이어지고 가볍지 않으면 `urgent`다. 부탁이나 질문 없이 상태만 알렸어도 그렇다. 이미 가라앉은 일, 오래 이어진 가벼운 증상, 평소 체질과 주의할 점, 집에서 돌보며 쉰다는 알림, 등원·투약 기준을 묻는 글은 `normal`이다.
 - 다친 이야기는 선생님이 아이를 살피거나 경위를 알아봐야 하는 일인지로 가른다. 맞거나 다쳤거나 몸에 흔적이 있다고 알리면 언제 있었든 누구에게 들었든 `urgent`다. 다 나은 일을 덧붙인 말, 다치지 않았다는 말, 원과 상관없는 다른 사람의 일, 다쳤을 때의 절차나 예방을 묻는 글은 `normal`이다.

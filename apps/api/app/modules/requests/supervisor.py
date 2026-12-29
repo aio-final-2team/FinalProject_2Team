@@ -700,8 +700,9 @@ subject_child_id는 조회하려는 기록의 아이 ID 또는 null, independent
         parts = [part for part in (proposal, *items) if isinstance(part, dict)]
         seen = [value for part in parts
                 for value in (part.get("risk_level"), part.get("urgency")) if isinstance(value, str)]
-        urgent = dict(proposal, risk_level="urgent", risk_category="child_safety", urgency="urgent",
-                      out_of_scope_kind=None, intent="ask")
+        # 애매하다던 까닭은 급함으로 올리면 맞지 않는다. 급하다고 본 답의 까닭만 가져간다
+        urgent = dict(proposal, risk_level="urgent", risk_category="child_safety", urgency="urgent", out_of_scope_kind=None,
+                      intent="ask", risk_reason=proposal.get("risk_reason") if proposal.get("risk_level") == "urgent" else None)
         recheck = "urgent" in seen or bool(quote and set(seen) != {"normal"})
         if recheck and any(part.get("risk_category") not in (None, "child_safety") for part in parts
                            if "urgent" in (part.get("risk_level"), part.get("urgency"))):
