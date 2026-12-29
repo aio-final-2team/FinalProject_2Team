@@ -16,6 +16,124 @@ from tests.integration.api.helpers import BASE, err, make_notifications_due
 from tests.integration.api.test_resources import draft, note_list
 
 
+@pytest.fixture
+def history_note(note_backend):
+    """[TEST] 작성기 호출 없이 기간 경계·권한을 시험할 알림장만 저장해요."""
+    import json
+    from app.core.db import transaction
+    from app.mock.records import Note, NoteInput
+
+    def add(day, child=seed.CHILD, status="sent"):
+        room = seed.CLASS_SUN if child == seed.CHILD_OTHER else seed.CLASS_STAR
+        content = {"items": [{"key": "day", "label": "오늘 하루", "value": "[TEST] 블록 놀이",
+                              "source": {"type": "teacher_input"}}]}
+        iid, nid, now = uuid4(), uuid4(), store.now()
+        if note_backend == "mock":
+            entry = next((i for i in store.state().note_inputs.values()
+                          if i.classroom_id == room and i.note_date == day), None)
+            if entry is None:
+                entry = NoteInput(iid, seed.ORG, room, day, "[TEST] 놀이", "", seed.TEACHER)
+                store.state().note_inputs[iid] = entry
+            store.state().notes[nid] = Note(nid, seed.ORG, entry.id, child, day, content, status,
+                                           confirmed_by=seed.TEACHER, confirmed_at=now,
+                                           sent_at=now if status == "sent" else None)
+        else:
+            with transaction() as conn:
+                values = dict(iid=iid, nid=nid, org=seed.ORG, room=room, day=day, child=child,
+                              teacher=seed.TEACHER, status=status, content=json.dumps(content),
+                              now=now, sent=now if status == "sent" else None)
+                values["iid"] = conn.scalar(text("""
+                    INSERT INTO daily_note_inputs(id,org_id,classroom_id,note_date,author_id,draft_status)
+                    VALUES (:iid,:org,:room,:day,:teacher,'succeeded')
+                    ON CONFLICT (classroom_id,note_date) DO UPDATE SET note_date=EXCLUDED.note_date RETURNING id
+                """), values)
+                conn.execute(text("""
+                    INSERT INTO daily_notes(id,org_id,input_id,child_id,note_date,status,content,
+                                            confirmed_by,confirmed_at,sent_at)
+                    VALUES (:nid,:org,:iid,:child,:day,:status,CAST(:content AS jsonb),:teacher,:now,:sent)
+                """), values)
+        return str(nid)
+    return add
+
+
+def history_get(client, headers, **params):
+    response = client.get(BASE + "/daily-notes", headers=headers, params={"date": "2026-12-28", **params})
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def test_history_range_includes_both_edges_and_keeps_daily_default(client, parent, history_note):
+    ids = {history_note(date(2026, 12, d)) for d in (15, 28)}
+    history_note(date(2026, 12, 29))
+    older = history_note(date(2026, 12, 14))
+    month_edge = history_note(date(2026, 11, 28))
+    result = history_get(client, parent, days=14)
+    assert {n["id"] for n in result["items"]} == ids and result["total"] == 2
+    assert result["previous_note_dates"] == {str(seed.CHILD): "2026-12-14"}
+    daily = history_get(client, parent)
+    assert len(daily["items"]) == 1 and daily["items"][0]["note_date"] == "2026-12-28"
+    assert "previous_note_dates" not in daily and older not in ids
+    assert month_edge in {n["id"] for n in history_get(client, parent, days=31)["items"]}
+
+
+def test_history_range_validates_maximum_and_required_date(client, parent):
+    for days in (0, -1, 32):
+        err(client.get(BASE + "/daily-notes", headers=parent,
+                       params={"date": "2026-12-28", "days": days}), 422, "VALIDATION_FAILED")
+    err(client.get(BASE + "/daily-notes", headers=parent, params={"days": 14}), 422, "VALIDATION_FAILED")
+    assert history_get(client, parent, days=31)["total"] == 0
+    assert history_get(client, parent, date="0001-01-01", days=31)["total"] == 0
+
+
+def test_history_hides_other_children_and_unsent_in_items_and_cursor(client, parent, history_note):
+    mine = history_note(date(2026, 12, 28))
+    for day in (date(2026, 12, 27), date(2026, 8, 1)):
+        history_note(day, seed.CHILD_OTHER)
+        history_note(day, status="ready")
+        history_note(day - timedelta(days=1), status="draft")
+        history_note(day - timedelta(days=2), status="needs_check")
+    result = history_get(client, parent, days=14)
+    assert [n["id"] for n in result["items"]] == [mine] and result["previous_note_dates"] == {}
+    assert history_get(client, parent, days=14, classroom_id=str(seed.CLASS_SUN))["total"] == 0
+
+
+def test_history_empty_fortnight_jumps_over_long_holiday_and_exhausts(client, parent, history_note):
+    old = history_note(date(2026, 8, 3))
+    result = history_get(client, parent, days=14)
+    assert result["items"] == [] and result["previous_note_dates"] == {str(seed.CHILD): "2026-08-03"}
+    previous = history_get(client, parent, date=result["previous_note_dates"][str(seed.CHILD)], days=31)
+    assert [n["id"] for n in previous["items"]] == [old] and previous["previous_note_dates"] == {}
+
+
+def test_history_sibling_cursors_are_separate(client, parent, history_note, note_backend):
+    if note_backend == "mock":
+        store.state().children[seed.CHILD_OTHER].guardian_ids.append(seed.PARENT)
+    else:
+        from app.core.db import transaction
+        with transaction() as conn:
+            conn.execute(text("INSERT INTO child_guardians(child_id,org_id,user_id,relation) VALUES (:c,:o,:p,'other')"),
+                         dict(c=seed.CHILD_OTHER, o=seed.ORG, p=seed.PARENT))
+    ids = {history_note(date(2026, 12, 28)), history_note(date(2026, 12, 28), seed.CHILD_OTHER)}
+    history_note(date(2026, 9, 1))
+    history_note(date(2026, 10, 1), seed.CHILD_OTHER)
+    result = history_get(client, parent, days=14)
+    assert {n["id"] for n in result["items"]} == ids
+    assert result["previous_note_dates"] == {str(seed.CHILD): "2026-09-01", str(seed.CHILD_OTHER): "2026-10-01"}
+
+
+def test_history_pagination_and_staff_scope_still_apply(client, parent, teacher, teacher_other, director, history_note):
+    ids = {history_note(date(2026, 12, d)) for d in (15, 20, 28)}
+    pages = [history_get(client, parent, days=14, size=1, page=p) for p in (1, 2, 3)]
+    assert all(p["total"] == 3 for p in pages) and {p["items"][0]["id"] for p in pages} == ids
+    assert history_get(client, parent, days=14, page=4, size=1)["items"] == []
+    err(client.get(BASE + "/daily-notes", headers=teacher, params={"date": "2026-12-28", "days": 14}),
+        422, "VALIDATION_FAILED")
+    err(client.get(BASE + "/daily-notes", headers=teacher_other,
+                   params={"date": "2026-12-28", "days": 14, "classroom_id": str(seed.CLASS_STAR)}), 404, "NOT_FOUND")
+    assert history_get(client, teacher, days=14, classroom_id=str(seed.CLASS_STAR))["total"] == 3
+    assert history_get(client, director, days=14)["total"] == 3
+
+
 @pytest.fixture(autouse=True, params=["mock", "db"])
 def note_backend(request, monkeypatch):
     if request.param == "db":

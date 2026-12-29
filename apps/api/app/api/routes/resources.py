@@ -141,8 +141,10 @@ def saved_answer_status(answer_id: UUID, body: SavedAnswerStatusIn,
 
 @router.get("/daily-notes", response_model=NoteList, responses=errors(401, 403, 404, 422))
 def note_list(date: Date, classroom_id: UUID | None = None, page: int = Query(1, ge=1), size: int = Query(20, ge=1, le=100),
-              sort: Sort = "-created_at", user: CurrentUser = Depends(note_user)):
-    return viewed("daily_note", backend.notes.list_notes(user, date, classroom_id, page, size, sort))
+              sort: Sort = "-created_at", days: int = Query(1, ge=1, le=31,
+                  description="date를 마지막 날로 포함하는 기간(최대 31일). 생략하면 기존 하루 조회"),
+              user: CurrentUser = Depends(note_user)):
+    return viewed("daily_note", backend.notes.list_notes(user, date, classroom_id, page, size, sort, days=days))
 
 
 @router.patch("/daily-notes/{note_id}", response_model=NoteResponse, responses=errors(401, 403, 404, 409, 422))
