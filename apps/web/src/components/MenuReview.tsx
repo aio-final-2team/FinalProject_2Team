@@ -5,6 +5,7 @@ import { useDocument, type Doc, type MenuReview as Review, type MenuRow } from "
 import { AllergyQuestions } from "./AllergyQuestions";
 import { fmtDate } from "@/domain/datetime";
 import { AGENT } from "@/domain/agentNames";
+import { quoteText } from "@/domain/notes";
 
 const meals = ["아침", "오전 간식", "점심", "오후 간식", "저녁"];
 const when = (r: { day?: string | null; meal?: string | null }) => [r.day && fmtDate(r.day), r.meal].filter(Boolean).join(" ");
@@ -63,7 +64,7 @@ function Editor({ doc, review }: {doc: Doc; review: Review}) {
           <details key={r.id ?? i} className="rounded-md border border-line p-2">
             <summary style={{padding: 10}}>{when(r)} · {r.foods.map(([name,mark]) => name+mark).join(", ") || "채우기"}</summary>
             <div className="mt-2 grid gap-2">
-              {original?.evidence.lines?.map((line,j) => <p className="break-words text-footnote" key={j}>{line.quote}</p>)}
+              {original?.evidence.lines?.map((line,j) => <p className="break-words text-footnote" key={j}>{quoteText(line.quote)}</p>)}
               {review.editable && <>
                 <div className="flex gap-2">
                   <input className={field+" flex-1"} aria-label="제공일" type="date" value={r.day} onChange={e=>patch(i,{day:e.target.value})} />

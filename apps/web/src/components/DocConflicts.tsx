@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "@/api/client";
 import { useDocument, type Doc, type DocConflict } from "@/api/documents";
+import { quoteText } from "@/domain/notes";
 
 const CHOICES = [["new", "새 자료가 맞아요"], ["old", "원래 자료가 맞아요"], ["both", "다른 행사라 둘 다 맞아요"]] as const;
 const CHOSEN = { new: "새 자료가 맞다고 정했어요", old: "원래 자료가 맞다고 정했어요", both: "서로 다른 행사라 둘 다 맞다고 정했어요" };
@@ -30,7 +31,7 @@ function Question({ doc, c }: { doc: Doc; c: DocConflict }) {
           {c.lines?.filter((line) => line.side === side).map((line, i) => (
             <p key={i} className="break-words">
               <span className="block text-footnote text-ink2">{side === "new" ? "새 자료" : "원래 자료"} · {line.document_title}</span>
-              <Quote quote={line.quote} value={line.value} />
+              <Quote quote={quoteText(line.quote)} value={quoteText(line.value)} />
             </p>
           ))}
         </div>

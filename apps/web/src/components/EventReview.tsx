@@ -5,7 +5,7 @@ import { useDocument, type Doc, type EventRow } from "@/api/documents";
 import type { EventIn } from "@/api/staff";
 import { useSession } from "@/app/session";
 import { canSetClosedDay } from "@/domain/calendar";
-import { dateLabel } from "@/domain/notes";
+import { dateLabel, quoteText } from "@/domain/notes";
 
 const KIND = { event: "모이는 날", period: "기간", closed: "쉬는 날" };
 const kindOf = (r: EventRow): keyof typeof KIND => (r.closed ? "closed" : r.kind);
@@ -53,7 +53,7 @@ function Line({ doc, r, closes, busy, save }: { doc: Doc; r: EventRow; closes: b
         <span className="block">{r.before ? `${span(r.before.date, r.before.end_date)} → ${when(r)}로 바뀌었어요` : r.status === "unread" ? `${when(r)}이 맞나요?` : when(r)}</span>
       </p>
       {r.missing ? <p className="text-footnote text-ink2">앞 자료에는 있었는데 새 자료에는 없어요.</p>
-        : r.quote && <p className="break-words text-footnote text-ink2">원문 · {r.quote}</p>}
+        : r.quote && <p className="break-words text-footnote text-ink2">원문 · {quoteText(r.quote)}</p>}
       {r.status === "unread" && r.reason && <p className="text-footnote text-danger">{r.reason}</p>}
       {r.conflict ? <p className="text-footnote text-ink2">다른 자료와 달라요. 위에서 맞는 쪽을 골라 주세요.</p>
         : r.status === "confirmed" && !r.missing ? <p className="text-footnote text-ink2">확인했어요</p>

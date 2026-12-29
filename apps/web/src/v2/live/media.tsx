@@ -9,6 +9,7 @@ import type { ProfilePhoto } from "@/components/ChildAvatar";
 import { useSession } from "@/app/session";
 import { useSheetBack } from "@/components/useSheetBack";
 import { OnState } from "./OnState";
+import { quoteText } from "@/domain/notes";
 
 /** 식단은 날짜별 장부, 급식 사진은 기존 사진 API에서 받아요. */
 export const useWeekMenu = useMeals;
@@ -115,7 +116,7 @@ export function EvidenceChips({ items }: { items: Evidence[] }) {
             <p className="cap">근거 자료</p>
             <p className="hl">{evTitle(open)}</p>
             <p className="cap num">{[open.location, evDate(open) && `${evDate(open)} 시행`].filter(Boolean).join(" · ")}</p>
-            {open.quote && <blockquote style={{ margin: 0, whiteSpace: "pre-line", padding: "12px 14px", borderRadius: 12, background: "transparent", boxShadow: "inset 0 0 0 1px var(--line)", fontSize: 15, lineHeight: 1.55, color: "var(--ink)" }}>{open.quote}</blockquote>}
+            {open.quote && <blockquote style={{ margin: 0, whiteSpace: "pre-line", padding: "12px 14px", borderRadius: 12, background: "transparent", boxShadow: "inset 0 0 0 1px var(--line)", fontSize: 15, lineHeight: 1.55, color: "var(--ink)" }}>{quoteText(open.quote)}</blockquote>}
             <button type="button" className="btn gray" onClick={() => void sc.close()}>닫기</button>
           </div>
         </>

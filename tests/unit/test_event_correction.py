@@ -177,3 +177,13 @@ def test_outbound_correction_masks_names_in_every_value_and_checker_text():
     text_ = reply.correction_text(name, before, after, names=["노을"], writer=outside, checker=outside)
     assert name in text_ and after in text_ and len(outside.calls) == 2
     reply.correction_text(name, before + " 010-1234-5678", after, names=["노을"], writer=outside, checker=outside)
+
+
+def test_sentence_values_are_joined_without_stray_marks():
+    """[TEST] 문장째 온 값 둘을 이어도 '받습니다., 필요한'처럼 되지 않아요."""
+    from app.modules.documents.correction_jobs import values
+
+    data = values(dict(choice="new", conflicts=[dict(what="노란 봉투 준비")], facts=[
+        dict(side="new", value="**책장 왼쪽 칸**에서 받습니다."), dict(side="new", value="담임 선생님이 전달합니다."),
+        dict(side="old", value="준비물: 노란 봉투")]))
+    assert data == dict(name="노란 봉투 준비", before="준비물: 노란 봉투", after="책장 왼쪽 칸에서 받습니다, 담임 선생님이 전달합니다")
