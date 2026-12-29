@@ -8,6 +8,7 @@ import { createPortal } from "react-dom";
 import { ApiError } from "@/api/client";
 import { DOC_FILE_RE, DOC_FILE_TYPES, DOC_FILE_HINT, DOC_IMAGE_RE, fitDocument, DOC_TYPE_LABEL, MAX_DOC_BYTES, VISIBILITY_LABEL, useUploadDocument, type Doc } from "@/api/documents";
 import { MAX_DOC_TITLE, titleFromFile } from "@/domain/docTitle";
+import { ro } from "@/domain/wording";
 import { useSheetBack } from "@/components/useSheetBack";
 import AudienceCard from "./AudienceCard";
 import { Fail } from "./OnState";
@@ -76,6 +77,7 @@ export default function DocUploadSheet({ classroomId, onClose, onDone }: { class
     },
   );
 
+  const kindName = DOC_TYPE_LABEL[uploaded?.doc_type ?? ""] ?? "자료";
   return createPortal(
     <>
       <div className="scrim" onClick={() => void sc.close()} />
@@ -87,12 +89,12 @@ export default function DocUploadSheet({ classroomId, onClose, onDone }: { class
         </div>
         {uploaded ? (
           <>
-            <p className="m">{DOC_TYPE_LABEL[uploaded.doc_type] ?? "자료"}로 올렸어요.</p>
+            <p className="m">{kindName}{ro(kindName)} 올렸어요.</p>
             <DocConflicts id={uploaded.id} />
             <ReadingReview id={uploaded.id} /><EventReview id={uploaded.id} />
             <MenuReview id={uploaded.id} />
             <AudienceCard id={uploaded.id} classroomIds={uploaded.classroom_ids} autoSuggest />
-            <button type="button" className="b1" style={{ flex: "none" }} onClick={() => onDone(`${DOC_TYPE_LABEL[uploaded.doc_type] ?? "자료"}로 올렸어요`)}>완료</button>
+            <button type="button" className="b1" style={{ flex: "none" }} onClick={() => onDone(`${kindName}${ro(kindName)} 올렸어요`)}>완료</button>
           </>
         ) : (
           <>

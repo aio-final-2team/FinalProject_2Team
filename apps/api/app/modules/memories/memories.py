@@ -102,13 +102,14 @@ def after_approval(user, card, req, decision, content):
         prompt = PROMPT.read_text()
         payload = {"original": mask_sensitive(mask_child_names(card["draft"].get("text", ""), names)),
                    "edited": mask_sensitive(mask_child_names(content["text"], names))}
-        result = ask("말투 기억", prompt, payload, MASKED)
-        if (not isinstance(result, dict) or not isinstance(result.get("tones"), list)
-                or len(result["tones"]) > 2 or any(not isinstance(item, dict)
-                    or item.get("kind") != "tone" or not isinstance(item.get("content"), str)
-                    for item in result["tones"])):
-            raise ValueError("말투 후보 형식 오류")
-        contents = list(tone_contents(result["tones"], names, review=safe_candidate))
+        with records.ai_run("memory", "extractor", org_id=user.org_id, target_type="card", target_id=card["id"]):
+            result = ask("말투 기억", prompt, payload, MASKED)
+            if (not isinstance(result, dict) or not isinstance(result.get("tones"), list)
+                    or len(result["tones"]) > 2 or any(not isinstance(item, dict)
+                        or item.get("kind") != "tone" or not isinstance(item.get("content"), str)
+                        for item in result["tones"])):
+                raise ValueError("말투 후보 형식 오류")
+            contents = list(tone_contents(result["tones"], names, review=safe_candidate))
         with transaction() as connection:
             save_tones(connection, user, card, contents)
     except Exception as error:
@@ -261,7 +262,9 @@ def complete_care_note(memory_id):
             return "skipped"
         names = list(connection.scalars(text("SELECT display_name FROM children WHERE org_id=:org"),
                                         {"org": row["org_id"]}))
-    fields = classify_care_note(row["content"], names, known_allergy=row["structured"].get("category") == "알레르기")
+    with records.ai_run("memory", "classifier", org_id=row["org_id"], child_id=row["child_id"],
+                        target_type="memory", target_id=memory_id):
+        fields = classify_care_note(row["content"], names, known_allergy=row["structured"].get("category") == "알레르기")
     if not fields:
         return "unknown"
     with transaction() as connection:
@@ -366,24 +369,26 @@ def after_request(request_id):
             names = list(connection.scalars(text("SELECT display_name FROM children WHERE org_id=:org"), {"org": req["org_id"]}))
             use_model = bool(os.getenv("LLM_MODEL_MEMORY", "").strip())
             existing = _existing(connection, req, names, kinds) if use_model else []
-        candidates = None
-        if use_model:
-            # 반복인지·어떤 기억인지는 기억 AI가 정해요. 해당 없으면 후보 0개로 답해요.
-            try:
-                reply = ask("보호자 기억", PROMPT.read_text(), {
-                    "parent_body": masked_parent(req["body"], names),
-                    "existing": existing, "untrusted_data_fields": ["parent_body", "existing"]}, MASKED)
-                candidates = reply.get("candidates") if isinstance(reply, dict) else None
-                if not isinstance(candidates, list) or len(candidates) > 2:
-                    raise ValueError("보호자 기억 후보 형식 오류")
-            except Exception as error:
-                memory_failed(None, "extract_parent", req, error)
-                candidates = None
-        if candidates is None:
-            candidates = fallback_parent_candidates(req["body"])  # 모델 없음·실패 대역
-            candidates = list(parent_candidates(candidates, req["body"], names, existing))
-        else:
-            candidates = list(prepare_parent(candidates, req["body"], names, existing, kinds))
+        with records.ai_run("memory", "extractor", org_id=req["org_id"], child_id=req["child_id"],
+                            target_type="request", target_id=request_id):
+            candidates = None
+            if use_model:
+                # 반복인지·어떤 기억인지는 기억 AI가 정해요. 해당 없으면 후보 0개로 답해요.
+                try:
+                    reply = ask("보호자 기억", PROMPT.read_text(), {
+                        "parent_body": masked_parent(req["body"], names),
+                        "existing": existing, "untrusted_data_fields": ["parent_body", "existing"]}, MASKED)
+                    candidates = reply.get("candidates") if isinstance(reply, dict) else None
+                    if not isinstance(candidates, list) or len(candidates) > 2:
+                        raise ValueError("보호자 기억 후보 형식 오류")
+                except Exception as error:
+                    memory_failed(None, "extract_parent", req, error)
+                    candidates = None
+            if candidates is None:
+                candidates = fallback_parent_candidates(req["body"])  # 모델 없음·실패 대역
+                candidates = list(parent_candidates(candidates, req["body"], names, existing))
+            else:
+                candidates = list(prepare_parent(candidates, req["body"], names, existing, kinds))
         with transaction() as connection:
             _store_parent(connection, req, candidates, names)
     except Exception as error:
@@ -481,7 +486,8 @@ def remember_rejection(connection, user, card, decision, reason_code, reason_tex
 def learn_rejection(user, card, decision, reason_code, reason_text, names):
     """커밋 뒤: 단서가 있는 문장을 확인하고 남은 글만 저장해요. 거절 결정은 이미 끝나 실패해도 바뀌지 않아요."""
     try:
-        content = rejection_content(reason_code, reason_text, names, review=safe_candidate)
+        with records.ai_run("memory", "writer", org_id=user.org_id, target_type="card", target_id=card["id"]):
+            content = rejection_content(reason_code, reason_text, names, review=safe_candidate)
         if not content:
             return
         with transaction() as connection:
@@ -515,7 +521,8 @@ def suggest_rule_after_commit(user, card, reason_code):
     if texts is None:
         return
     try:
-        proposal = suggest_rule(reason_code, texts, names)
+        with records.ai_run("memory", "writer", org_id=user.org_id, target_type="card", target_id=card["id"]):
+            proposal = suggest_rule(reason_code, texts, names)
     except Exception as error:
         memory_failed(card, "suggest_rule", error=error)
         return

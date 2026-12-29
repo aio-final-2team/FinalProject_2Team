@@ -29,3 +29,12 @@ test('위치 전·마지막 정류장·예정 시각이 없으면 받은 자리 
   assert.equal(busProgressNow({ ...bus, progress: 3 }, at('3:30')), 3);
   assert.equal(busProgressNow({ ...bus, stops: bus.stops.map((s, i) => (i === 2 ? stop(null, null) : s)) }, at('1:45')), 1.5);
 });
+
+test('[TEST] 운행 중 10초, 종료·조회 전 30초로 두 보호자 화면이 함께 바뀌어요', async () => {
+  const { busPollInterval } = await fixture(`export { busPollInterval } from '@/api/bus';`, {
+    '@/api/client': 'export const api = () => {};',
+  });
+  assert.equal(busPollInterval({ state: { data: { running: true } } }), 10_000);
+  assert.equal(busPollInterval({ state: { data: { running: false } } }), 30_000);
+  assert.equal(busPollInterval({ state: {} }), 30_000);
+});

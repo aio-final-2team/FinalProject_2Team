@@ -82,7 +82,7 @@ const OFFER: Record<Kind, string> = {
   reply: "선생님께 이렇게 답장할까요?",
 };
 
-type Turn = { id: number; me?: string; them?: ReactNode; draft?: { kind: Kind; body: string; date?: string | null; fill?: CareInput; keep?: CareInput; pick?: boolean } };
+type Turn = { id: number; me?: string; them?: ReactNode; draft?: { kind: Kind; body: string; date?: string | null; fill?: CareInput; question?: boolean; keep?: CareInput; pick?: boolean } };
 type PendingCare = { childId?: string; kind: Kind; care: CareInput };
 
 export default function BuddyV2() {
@@ -174,7 +174,8 @@ export default function BuddyV2() {
         return setTurns((x) => [...x, { id: id.current++, them: "인터넷 연결을 확인하고 다시 보내 주세요." }]);
       }
       const out: Omit<Turn, "id">[] = [];
-      const send = p.send ? { kind: p.send.type as Kind, body: q, date: p.send.date, fill: p.send.care ?? undefined } : null;
+      const question = p.source === "ai" && !!p.send && ["medication", "pickup"].includes(p.send.type) && !!(p.look.length || p.remaining?.length);
+      const send = p.send ? { kind: p.send.type as Kind, body: q, date: p.send.date, fill: p.send.care ?? undefined, question } : null;
       if ((p.risk_level === "urgent" || p.source === "rule") && send) {
         /* 다쳤다·아프다는 보여 주기보다 선생님께 먼저 전한다. AI가 답하지 못해 급한지 모를 때도 같은 말로 전한다 */
         out.push({ them: "선생님이 바로 확인하실 수 있게 먼저 전해 드릴게요." }, { draft: send });
@@ -190,7 +191,7 @@ export default function BuddyV2() {
         const remaining = (p.remaining ?? []).filter((l) => !upcoming.includes(l));
         let left = looks.length;
         const each = send ? undefined : () => { if (--left === 0) empty(q)(); };
-        looks.forEach((l) => out.push({ them: <Found look={l} child={child} name={name} onAsk={() => offer("inquiry", q)} onEmpty={each} /> }));
+        looks.forEach((l) => out.push({ them: <Found look={l} child={child} name={name} onAsk={send?.question ? undefined : () => offer("inquiry", q)} onEmpty={each} /> }));
         if (remaining.length) {
           out.push({ them: <><b>더 찾을 것</b>{remaining.map((item, i) => <span key={i}>{remainingLine(item)}</span>)}</> });
         }
@@ -222,7 +223,7 @@ export default function BuddyV2() {
         </Them>
 
         {turns.map((t) => t.me ? <p key={t.id} className="bubble me appear">{t.me}</p> : t.draft ? (
-          <Draft key={t.id} kind={t.draft.kind} body={t.draft.body} date={t.draft.date} fill={t.draft.fill} keep={t.draft.keep} onCare={(v) => { pending.current = v; }} pick={t.draft.pick} prev={prev} note={note} childId={child?.id} childName={child?.display_name}
+          <Draft key={t.id} kind={t.draft.kind} body={t.draft.body} date={t.draft.date} fill={t.draft.fill} question={t.draft.question} keep={t.draft.keep} onCare={(v) => { pending.current = v; }} pick={t.draft.pick} prev={prev} note={note} childId={child?.id} childName={child?.display_name}
             onFix={(b) => { pending.current = null; setTurns((x) => x.filter((v) => v.id !== t.id)); setText(b); input.current?.focus(); }}
             onSent={(rid, said) => { pending.current = null; setTurns((x) => [...x.filter((v) => v.id !== t.id), ...(said ? [{ id: id.current++, me: said }] : [])]); setThread(rid); }} />
         ) : (
@@ -276,7 +277,7 @@ function TimeRead({ raw }: { raw: string }) {
   return <p className="small" style={{ margin: "4px 0 0" }}>{h < 12 ? "오전" : "오후"} {h % 12 || 12}시{mi ? ` ${mi}분으로` : "로"} 보내요</p>;
 }
 /** P12 '보내기 전에 확인해 주세요' */
-function Draft({ kind: first, body: firstBody, date, fill, keep, onCare, pick, prev, note, childId, childName, onFix, onSent }: { kind: Kind; body: string; date?: string | null; fill?: CareInput; keep?: CareInput; onCare: (v: PendingCare) => void; pick?: boolean; prev?: string | null; note?: DailyNote; childId?: string; childName?: string; onFix: (body: string) => void; onSent: (requestId: string, said?: string) => void }) {
+function Draft({ kind: first, body: firstBody, date, fill, question, keep, onCare, pick, prev, note, childId, childName, onFix, onSent }: { kind: Kind; body: string; date?: string | null; fill?: CareInput; question?: boolean; keep?: CareInput; onCare: (v: PendingCare) => void; pick?: boolean; prev?: string | null; note?: DailyNote; childId?: string; childName?: string; onFix: (body: string) => void; onSent: (requestId: string, said?: string) => void }) {
   const create = useCreateRequest();
   const reply = useNoteReply(note?.id);
   const [kind, setKind] = useState<Kind>(first);
@@ -399,6 +400,7 @@ function Draft({ kind: first, body: firstBody, date, fill, keep, onCare, pick, p
             </dd></Fragment>
           );
         })}
+        {question && !edited && CARE[kind] && <><dt>질문</dt><dd>글에 적은 질문은 문의로 따로 남겨요</dd></>}
         <dt>보낼 말</dt>
         <dd><textarea value={body} onChange={(e) => setBody(e.target.value)} rows={2} maxLength={2000} aria-label="선생님께 보낼 말" style={{ width: "100%", font: "inherit", fontWeight: 600, border: 0, borderBottom: "1px solid var(--line)", background: "transparent", color: "var(--ink)", resize: "vertical", padding: "2px 0" }} /></dd>
       </dl>

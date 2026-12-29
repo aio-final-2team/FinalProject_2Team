@@ -609,3 +609,41 @@ def test_past_time_says_if_today_when_an_undated_text_is_edited(tour, planner):
     card.get_by_label("선생님께 보낼 말").fill("[TEST] 내일 할머니가 00:01에 데리러 가요")
     card.get_by_role("button", name="선생님께 보내기").click()
     card.get_by_text("오늘이면 00:01은 벌써 지난 시각이에요").wait_for()
+
+
+@pytest.mark.parametrize("kind,source", [("pickup", "look"), ("medication", "remaining"), ("inquiry", "look")])
+def test_question_with_a_care_send_keeps_the_card_and_the_original_payload(tour, kind, source):
+    """[TEST] 함께 적은 질문을 알리고 하원·투약 카드가 문의 단추로 바뀌지 않아요."""
+    from app.core.parent_ask import kst_today
+    page, seen = tour
+    today = kst_today().isoformat()
+    plan = {"source": "ai", "look": [], "remaining": [], "send": {"type": kind, "date": today if kind != "inquiry" else None}, "risk_level": "normal"}
+    plan[source] = [{"what": "supplies", "from": "2026-12-21", "to": "2026-12-24", **({"reason": "period"} if source == "remaining" else {})}]
+    page.route("**/api/v1/parent/ask", lambda r: r.fulfill(json=plan))
+    posts = []
+    page.on("request", lambda r: posts.append(r.post_data_json) if r.method == "POST" and r.url.endswith("/api/v1/requests") else None)
+    page.goto("http://localhost/parent/buddy")
+    body = "[TEST] 내일 준비물이 뭐예요? 오늘 16:45에 하원할게요" if kind == "pickup" else "[TEST] 준비물이 뭐예요? 점심에 시럽 3ml 먹여 주세요"
+    say(page, body)
+    card = page.get_by_role("region", name="보내기 전에 확인")
+    card.wait_for()
+    line = card.get_by_text("글에 적은 질문은 문의로 따로 남겨요", exact=True)
+    if kind == "inquiry":
+        assert line.count() == 0
+        page.get_by_role("button", name="선생님께 묻기", exact=True).wait_for()
+    else:
+        line.wait_for()
+        assert card.locator("dt", has_text="질문").count() == 1
+        page.wait_for_timeout(600)
+        assert page.get_by_role("button", name="선생님께 묻기", exact=True).count() == 0
+        box = card.get_by_label("선생님께 보낼 말")
+        box.fill(body + " 고쳤어요")
+        assert line.count() == 0
+        box.fill(body)
+        line.wait_for()
+    card.get_by_role("button", name="선생님께 보내기").click()
+    if kind == "pickup" and card.get_by_role("alert").count():  # 이미 지난 시각은 한 번 더 확인해요.
+        card.get_by_role("button", name="선생님께 보내기").click()
+    card.wait_for(state="detached")
+    assert len(posts) == 1 and posts[0]["type"] == kind and posts[0]["body"] == body
+    assert not seen["console"] and not seen["http"], seen
