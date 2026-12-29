@@ -1237,7 +1237,6 @@ def _retry_followup(row):
 def sweep(now, mode):
     """각 배정의 재전달 시각을 같은 잠금 아래 남긴다. 전송 실패도 다음 회차에 인계한다."""
     from app.core.jobs import isolated_step, publish
-    from app.modules.documents.answer import graph_enabled
     from app.modules.notifications.notifications import missing_followups
 
     pending = []
@@ -1254,8 +1253,7 @@ def sweep(now, mode):
     for row in followups:
         isolated_step("parent_message", lambda: _retry_followup(row))
     with transaction() as conn:
-        args = dict(kinds=list(SOURCES), rechecks=list(_RECHECK_SOURCES), now=now, before=now - INTERVAL,
-                    comparing=graph_enabled())
+        args = dict(kinds=list(SOURCES), rechecks=list(_RECHECK_SOURCES), now=now, before=now - INTERVAL)
         for org in conn.scalars(text("""
             SELECT DISTINCT org_id FROM agent_dispatch WHERE source_kind=ANY(:kinds)
               AND status='open' AND lease_until<=:now ORDER BY org_id
@@ -1266,10 +1264,6 @@ def sweep(now, mode):
               AND (source_kind=ANY(:kinds) OR (source_kind=ANY(:rechecks) AND seq IS NOT NULL AND attempt>1))
               AND NOT (source_kind='event_check' AND work_type IS DISTINCT FROM 'correction')
               AND lease_until IS NULL AND (created_at<=:before OR source_kind<>'request' OR attempt>1)
-              -- 자료 맞춰 보기가 찾을 엇갈림을 행사 점검이 먼저 묻지 않게, 원에 도는 것이 있으면 다음 차례에 본다
-              AND NOT (:comparing AND source_kind='event_check' AND EXISTS (
-                  SELECT FROM agent_dispatch c WHERE c.org_id=agent_dispatch.org_id
-                    AND c.source_kind='doc_compare' AND c.status='open'))
               AND NOT (source_kind='doc_compare' AND EXISTS (
                   SELECT FROM agent_dispatch r WHERE r.org_id=agent_dispatch.org_id AND r.source_kind='event_read'
                     AND r.source_id=agent_dispatch.source_id AND r.status='open'))
