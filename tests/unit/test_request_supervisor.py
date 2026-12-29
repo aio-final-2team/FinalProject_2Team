@@ -153,9 +153,37 @@ def test_model_topic_and_normal_risk_beat_fallback_words():
 @pytest.mark.parametrize("level", ["normal", "uncertain"])
 def test_child_harm_line_raises_model_risk(level):
     got = validate_proposal("complaint", "[TEST] 아이가 친구에게 맞고 왔어요", {"topic_key": "peer_conflict",
-                            "risk_level": level, "risk_reason": "[TEST] 이유"})
+                            "risk_level": level})
     assert (got["risk_level"], got["risk_category"], got["urgency"]) == ("urgent", "child_safety", "urgent")
     assert got["risk_reason"] == "아이가 다쳤거나 아프다는 내용이 있어요."
+
+
+def test_ai_risk_reason_wins_over_child_harm():
+    got = validate_proposal("complaint", "[TEST] 아이가 친구에게 맞고 왔어요", {
+        "topic_key": "peer_conflict", "risk_level": "normal", "risk_reason": "[TEST] AI가 준 까닭",
+    })
+    assert got["risk_reason"] == "[TEST] AI가 준 까닭"
+
+
+def test_risk_category_default_reason_is_used_without_ai_or_child_harm():
+    got = validate_proposal("complaint", "[TEST] 급식 민원", {
+        "risk_level": "urgent", "risk_category": "staff_attack",
+    })
+    assert got["risk_reason"] == "선생님을 향한 거친 말이나 위협이 있어요."
+
+
+def test_risk_category_default_reason_precedes_child_harm_reason():
+    got = validate_proposal("complaint", "[TEST] 아이가 친구에게 맞고 왔어요", {
+        "risk_level": "urgent", "risk_category": "child_safety",
+    })
+    assert got["risk_reason"] == "아이 안전이 걱정되는 내용이 있어요."
+
+
+def test_risk_reason_uses_generic_default_without_any_reason_source():
+    got = validate_proposal("complaint", "[TEST] 급식 민원", {
+        "risk_level": "urgent", "risk_category": "unknown",
+    })
+    assert got["risk_reason"] == "바로 확인이 필요한 내용이 있어요."
 
 
 def test_risk_reason_is_one_masked_line_for_urgent_and_uncertain():

@@ -84,6 +84,7 @@ def validate_proposal(request_type, body, proposal):
     result = {"topic_key": ai["topic_key"] if ai.get("topic_key") in TOPICS else fallback["topic_key"],
               "urgency": ai["urgency"] if ai.get("urgency") in ("normal", "urgent") else fallback["urgency"]}
     if request_type in RISK_TYPES:
+        requested_urgent = ai.get("risk_level") == "urgent"
         level = ai.get("risk_level")
         if level in LEVEL:
             category = ai.get("risk_category") if ai.get("risk_category") in RISK_CATEGORIES else None
@@ -94,21 +95,23 @@ def validate_proposal(request_type, body, proposal):
         else:
             level, category = fallback["risk_level"], fallback["risk_category"]
         harm_found = child_harm(body)
+        reason_category = category
         if level != "urgent" and not reviewed and harm_found:
             level, category = "urgent", "child_safety"
         result.update(risk_level=level, risk_category=category)
         if level == "urgent":
             result["urgency"] = "urgent"
         reason = ai.get("risk_reason")
-        if level == "urgent":
-            if harm_found:
-                result["risk_reason"] = CHILD_HARM_REASON
-            elif isinstance(reason, str) and reason.strip():
-                result["risk_reason"] = mask_sensitive(" ".join(reason.split()))[:RISK_REASON_MAX]
-            else:
-                result["risk_reason"] = RISK_REASON_DEFAULTS.get(category, "바로 확인이 필요한 내용이 있어요.")
-        elif level == "uncertain" and isinstance(reason, str) and reason.strip():
+        if level in ("urgent", "uncertain") and isinstance(reason, str) and reason.strip():
             result["risk_reason"] = mask_sensitive(" ".join(reason.split()))[:RISK_REASON_MAX]
+        elif level == "urgent":
+            result["risk_reason"] = (
+                RISK_REASON_DEFAULTS[reason_category] if reason_category in RISK_REASON_DEFAULTS
+                else CHILD_HARM_REASON if harm_found
+                else "바로 확인이 필요한 내용이 있어요."
+            )
+        elif requested_urgent and not reason_category:
+            result["risk_reason"] = "바로 확인이 필요한 내용이 있어요."
     suggested = ai.get("out_of_scope_kind", "missing")
     result["out_of_scope_kind"] = (suggested if suggested is None or suggested in OUT_OF_SCOPE_KINDS
                                    else scope_kind(body, result["topic_key"]))

@@ -132,8 +132,6 @@ def test_high_risk_handoff_has_two_cards_and_no_automatic_reply(
         }
         if risk == "uncertain":
             expected_reason = fake_supervisor.REASON
-        elif category == "child_safety" and "다쳤어요" in body:
-            expected_reason = "아이가 다쳤거나 아프다는 내용이 있어요."
         else:
             expected_reason = urgent_reasons[category]
         assert item["card"]["draft"].get("risk_reason") == expected_reason
@@ -225,7 +223,7 @@ def test_risky_consultation_keeps_slot_flow_and_adds_director_report(
     assert saved["consult_slots"]["assignee"]["id"] == str(seed.TEACHER)
     assert saved["director_report"]["assignee"]["id"] == str(seed.DIRECTOR)
     assert all(c["risk_level"] == risk for c in saved.values())
-    reason = fake_supervisor.REASON if risk == "uncertain" else "아이가 다쳤거나 아프다는 내용이 있어요."
+    reason = fake_supervisor.REASON if risk == "uncertain" else "아이 안전이 걱정되는 내용이 있어요."
     assert all(detail(client, director, c["id"])["card"]["draft"].get("risk_reason") == reason for c in saved.values())
     start = datetime.fromisoformat(detail(client, director, saved["director_report"]["id"])["request"]["created_at"])
     assert all(datetime.fromisoformat(c["due_at"]) == start + timedelta(hours=2) for c in saved.values())

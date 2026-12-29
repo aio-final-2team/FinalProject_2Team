@@ -114,7 +114,7 @@ def test_child_harm_reason_is_fixed_even_when_ai_has_no_reason():
 def test_urgent_without_category_gets_generic_reason(monkeypatch):
     from app.modules.requests import supervisor
 
-    monkeypatch.setattr(supervisor, "classify", lambda *_: {
+    monkeypatch.setattr(supervisor, "classify", lambda *_args, **_kwargs: {
         "topic_key": "other", "urgency": "urgent", "risk_level": "urgent", "risk_category": None,
     })
     fields = validate_proposal("complaint", "급히 확인해 주세요.", {})
