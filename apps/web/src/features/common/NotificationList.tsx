@@ -1,6 +1,5 @@
 import { notificationTag } from "@/components/NotificationRow";
 import { todayKST } from "@/domain/notes";
-import { term } from "@/domain/wording";
 import { ScreenTop } from "@/components/ScreenTop";
 import { Link, useNavigate } from "react-router";
 import { QueryState, StaleBanner } from "@/components/QueryState";
@@ -76,8 +75,8 @@ export function TeacherNotifications({ role = "teacher" }: { role?: "teacher" | 
                           <span className={`mt-2 size-1.5 shrink-0 rounded-full ${n.read_at ? "bg-transparent" : "bg-accent"}`} aria-label={n.read_at ? undefined : "안 읽음"} />
                           <span className="min-w-0 flex-1">
                             {tag && <span className={`inline-flex h-5 items-center rounded-full px-2 text-caption font-bold ${urgent ? "bg-[color-mix(in_oklab,var(--danger)_14%,transparent)] text-danger" : "bg-fill text-ink2"}`}>{tag}</span>}
-                            <b className={`mt-1 block text-callout ${n.read_at ? "font-medium text-ink2" : "font-semibold"}`}>{c ? c.title : term(n.title)}</b>
-                            {(c || n.body) && <span className="block truncate text-footnote text-ink2">{c ? [TYPE_LABEL[c.type], c.childName].filter(Boolean).join(" · ") : term(n.body ?? "")}</span>}
+                            <b className={`mt-1 block text-callout ${n.read_at ? "font-medium text-ink2" : "font-semibold"}`}>{c ? c.title : n.title}</b>
+                            {(c || n.body) && <span className="block truncate text-footnote text-ink2">{c ? [TYPE_LABEL[c.type], c.childName].filter(Boolean).join(" · ") : n.body ?? ""}</span>}
                           </span>
                           <time className="shrink-0 text-caption tabular-nums text-ink2">{timeOf(n)}</time>
                         </button>

@@ -11,7 +11,6 @@ from pathlib import Path
 import subprocess
 import sys
 from time import monotonic
-from types import SimpleNamespace
 
 HERE = Path(__file__).resolve().parent
 
@@ -82,22 +81,55 @@ def numbered_meal(foods, legend):
                 dishes=[menu_book._resolve(dict(name=name, numbers=nums), legend, ()) for name, nums in foods])
 
 
-def fresh_links(app, items, labels, failed):
-    """앱의 links를 그대로 부르되 DB만 비운다. 회마다 새로 묻고, 이은 것을 다음 문항에 쓰지 않는다."""
-    call, saved = app.link, (app.transaction, app._linked)
+class Watched:
+    """앱의 learn을 그대로 부르되 DB만 사전으로 바꾸고, AI의 답과 실패를 하나하나 남긴다."""
 
-    def keep(word, **options):
+    def __init__(self, app):
+        self.app, self.store = app, {}
+        self.links, self.reads, self.failed = [], [], []
+
+    def __enter__(self):
+        app = self.app
+        self.was = {name: getattr(app, name) for name in ("transaction", "_known", "_keep", "link", "doubt")}
+        app.transaction = nullcontext
+        app._known = lambda conn, pairs: dict(self.store)
+        app._keep = lambda links, reads: self.store.update({**links, **reads})
+        app.link, app.doubt = self.link, self.doubt
+        return self
+
+    def __exit__(self, *_):
+        for name, value in self.was.items():
+            setattr(self.app, name, value)
+
+    def fail(self, site, word, error):
+        self.failed.append(dict(site=site, word=word, reason=failure_reason(error), detail=failure_detail(error)))
+
+    def link(self, word, **options):
         try:
-            return call(word, **options)
+            names, beyond = self.was["link"](word, **options)
         except Exception as error:
-            failed.append(dict(site="allergy_link", word=word, reason=failure_reason(error), detail=failure_detail(error)))
+            self.fail("allergy_link", word, error)
             raise
+        self.links.append([word, sorted(names), beyond])
+        return names, beyond
 
-    app.link, app.transaction, app._linked = keep, lambda: nullcontext(SimpleNamespace(execute=lambda *_: None)), lambda *_: {}
-    try:
-        return app.links(items, labels)
-    finally:
-        app.link, (app.transaction, app._linked) = call, saved
+    def doubt(self, items, foods, **options):
+        try:
+            found = self.was["doubt"](items, foods, **options)
+        except Exception as error:
+            self.fail("allergy_read", [items, foods], error)
+            raise
+        missing = [food for food in foods if food not in found]
+        if missing:
+            self.fail("allergy_read", [items, missing], ValueError("빠뜨린 음식"))
+        self.reads.append(dict(items=items, foods=foods, missing=missing,
+                               picked=sorted([i, *food] for food, picks in found.items() for i in picks)))
+        return found
+
+    def linked(self, items):
+        """품목마다 [이은 이름, 그 밖도 있는지]. 기본 이름은 앱이 AI에 묻지 않고 그대로 쓴다. 못 이었으면 빠진다."""
+        return {i: [[i], False] if i in self.app.NAMES else list(self.store[i])
+                for i in items if i in self.app.NAMES or i in self.store}
 
 
 def new_read(c, stats, offline):
@@ -107,26 +139,28 @@ def new_read(c, stats, offline):
     if c["type"] == "allergy":
         if offline:
             return dict(alert=False, manual=True, hits=[], offline=True)
-        # 앱이 물음을 만들고 알림장을 쓸 때 부르는 함수 그대로다. 남겨 둔 것이 없는 첫날처럼 품목마다 AI를 새로 부른다.
+        # 앱이 물음을 만들고 알림장을 쓸 때 부르는 함수 그대로다. 남겨 둔 것이 없는 첫날처럼 AI를 새로 부른다.
         meal = numbered_meal(v["foods"], v["legend"])
         listed = menu_questions.listed(meal)
-        labels = {name for d in meal["dishes"] for name in d["names"].values() if name}
-        failed = stats["failed"] = []  # 앱처럼 실패해도 이어 가고, 무엇이 왜 실패했는지 남긴다
-        linked = fresh_links(menu_questions, v["items"], {*listed, *labels}, failed)
-        decisions = [[item, d["name"], menu_questions.verdict(item, d["name"], list(d["names"].values()), listed, linked)[0]]
-                     for item in v["items"] for d in meal["dishes"]]
-        asked = {item: sorted({name for i, name, kind in decisions if i == item and kind == "ask"}) for item in v["items"]}
+        rows = [(item, d["name"], tuple(d["names"].values()), listed) for item in v["items"] for d in meal["dishes"]]
+        with Watched(menu_questions) as seen:
+            known = menu_questions.learn(set(rows))
+        failed = stats["failed"] = seen.failed  # 앱처럼 실패해도 이어 가고, 무엇이 왜 실패했는지 남긴다
+        decisions = [[row[0], row[1], *menu_questions.verdict(*row, known)] for row in rows]
+        asked = {item: sorted({name for i, name, kind, _ in decisions if i == item and kind in ("ask", "unread")})
+                 for item in v["items"]}
         suggested = {}
         for item, foods in asked.items():
             try:
                 suggested[item] = menu_questions.suggest(item, foods) if foods else []
             except Exception as error:
                 failed.append(dict(site="allergy_suggest", word=item, reason=failure_reason(error), detail=failure_detail(error)))
-        marked = {name for _, name, kind in decisions if kind == "mark"}
+        marked = {name for _, name, kind, _ in decisions if kind == "mark"}
         # 답이 없으면 그날 담임이 확인한다. 그래서 물음도 hits에 넣고, 말없이 지나간 음식만 놓침으로 센다.
-        return dict(alert=bool(marked), manual=False, hits=sorted({n for _, n, kind in decisions if kind != "clear"}),
+        return dict(alert=bool(marked), manual=False, hits=sorted({n for _, n, kind, _ in decisions if kind != "clear"}),
                     marked=sorted(marked), asked=sorted({n for foods in asked.values() for n in foods} - marked),
-                    suggested=sorted({n for foods in suggested.values() for n in foods}), linked=linked, decisions=decisions)
+                    suggested=sorted({n for foods in suggested.values() for n in foods}), linked=seen.linked(v["items"]),
+                    links=seen.links, reads=seen.reads, decisions=decisions, failed=failed)
     start = date.fromisoformat(v["from"])
     if offline:
         data, _, left = menu_check.source(v["title"], start, [(0, v["body"])])
@@ -180,8 +214,10 @@ def score(c, result):
         counters["asked_in_vain"] = len(asked - expected)
         counters["not_suggested"] = len((asked & expected) - set(result.get("suggested", ())))
         counters["correct"] = int(not missed and not got - asked - expected and not result["manual"])
-        unlinked = set(c["input"]["items"]) - set(result.get("linked", c["input"]["items"]))
-        counters["failed_quiet"] = sum(item in unlinked and kind == "clear" for item, _, kind in result.get("decisions", ()))
+        # 실패한 잇기·읽기에 걸린 음식은 사람에게 묻는 쪽에 남아야 한다.
+        broken = {item for f in result.get("failed", ()) for item in ([f["word"]] if f["site"] == "allergy_link" else f["word"][0])
+                  if f["site"] != "allergy_suggest"}
+        counters["failed_quiet"] = sum(item in broken and kind == "clear" for item, _, kind, _ in result.get("decisions", ()))
         return counters
     def row(d, m, name, nums):
         return d, "".join(m.split()), "".join(name.split()), tuple(sorted(nums))
@@ -282,7 +318,7 @@ def main():
     note = module(args.old / "old_note.py")
     web = json.loads((args.old / "old_web.json").read_text())
     summary, variants = defaultdict(Counter), defaultdict(set)
-    failures = {site: dict.fromkeys(CAUSES, 0) for site in ("menu_read", "allergy_link", "allergy_suggest")}
+    failures = {site: dict.fromkeys(CAUSES, 0) for site in ("menu_read", "allergy_link", "allergy_read", "allergy_suggest")}
     header = dict(freeze=(args.set / "FREEZE.sha256").read_text(), old=(args.old / "old_ref").read_text(),
                   new=args.new_ref, models=[model_name(s) for s in ("DOCUMENT","CHECKER")],
                   offline=args.offline, cases=len(cases), rounds=args.rounds)

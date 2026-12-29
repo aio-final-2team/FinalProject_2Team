@@ -10,7 +10,7 @@ from tests.integration.db.test_memories import fake_memory_model, reject_with
 from tests.integration.db.test_memory_learning import approve
 
 
-def test_private_words_in_parent_body_are_masked_before_the_memory_model(db_client, monkeypatch):
+def test_private_words_in_parent_body_are_masked_before_the_memory_model(db_client, monkeypatch, ai_draft):
     """병명과 가정사는 가린 채로만 기억 AI에 가요. 같은 글의 다른 부탁은 볼 수 있고, AI가 고르지 않으면 저장도 없어요."""
     calls = fake_memory_model(monkeypatch, {"candidates": []})
     card, _, _ = create_card(db_client, "[TEST] 아이가 천식 진단을 받았어요. " + CARE["content"])

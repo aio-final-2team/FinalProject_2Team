@@ -4,10 +4,10 @@ import { Sheet } from "@/components/Sheet";
 import type { RecordEntry } from "./store";
 
 const QUICK = ["점심 다 먹음", "점심 반 남김", "낮잠 짧음", "친구 도와줌", "블록놀이 집중", "컨디션 좋음"];
-/** 빠른 버튼 묶음. 화면이 오늘 식단·행사·시간대와 자주 쓴 기록으로 채워 준다. 없으면 기본 6개 */
-export type QuickGroup = { title: string; items: string[]; /** 이 묶음을 고른 근거(버터 칩). 화면 코드가 고른 것이라 AI라고 부르지 않는다(12/07 성주) */ sources?: string[] };
+/** 빠른 버튼 묶음. 화면이 오늘 식단·행사·시간대와 공통 기록으로 채워 준다. 없으면 기본 6개 */
+export type QuickGroup = { title: string; items: string[] };
 
-/** 저장하지 않고 닫은 글을 아이 이름별로 기억한다. 저장하면 지운다 */
+/** 저장하지 않고 닫은 글을 아이 번호별로 기억한다. 저장하면 지운다 */
 const unsaved = new Map<string, { picked: string[]; text: string }>();
 
 /** A-02 한 줄 기록 시트: 빠른 버튼 + 한 줄 (디자인 시스템 7.13 시트) */
@@ -17,13 +17,13 @@ export function RecordSheet({ name, entries, open, onClose, onSave, onRemove, on
   const [withIds, setWithIds] = useState<string[]>([]);
   const [pick, setPick] = useState(false);
   const [editing, setEditing] = useState<number | null>(null);
-  const [picked, setPicked] = useState<string[]>(() => unsaved.get(name)?.picked ?? []);
-  const [text, setText] = useState(() => unsaved.get(name)?.text ?? "");
+  const [picked, setPicked] = useState<string[]>(() => (selfId && unsaved.get(selfId)?.picked) || []);
+  const [text, setText] = useState(() => (selfId && unsaved.get(selfId)?.text) || "");
   const close = () => {
     /* 고치던 중에 닫으면 고치기만 그만둔다(새 기록 임시 저장에 섞지 않음) */
     if (editing !== null) { setEditing(null); setText(""); onClose(); return; }
-    if (picked.length || text.trim()) unsaved.set(name, { picked, text });
-    else unsaved.delete(name);
+    if (selfId && (picked.length || text.trim())) unsaved.set(selfId, { picked, text });
+    else if (selfId) unsaved.delete(selfId);
     onClose();
   };
   const saved = useRef(false); /* 닫히는 동안 한 번 더 눌려도 기록은 한 번만 남긴다 */
@@ -45,7 +45,7 @@ export function RecordSheet({ name, entries, open, onClose, onSave, onRemove, on
     }
     setEditing(null);
     setWithIds([]);
-    unsaved.delete(name);
+    if (selfId) unsaved.delete(selfId);
     setPicked([]);
     setText("");
     if (shown.current) onClose();

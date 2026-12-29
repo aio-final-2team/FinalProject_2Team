@@ -52,9 +52,9 @@ def check(page, open_page, writes, client, waiting):
     page.reload()  # 화면을 나갔다 와도 서버가 답을 돌려준다
     ask = page.get_by_label("얼굴을 찾지 못한 사진")
     ask.get_by_role("button", name=re.compile("아이 없음.*되돌리기")).wait_for()
-    ask.get_by_role("button", name=re.compile("하늘 있음.*되돌리기")).wait_for()
+    ask.get_by_role("button", name=re.compile("하늘.*되돌리기")).wait_for()
     assert not ask.get_by_role("button", name="있어요").count()
-    page.get_by_role("group", name="보낼 곳").get_by_role("button", name="가정에 보내기").click()
+    page.get_by_role("button", name="가정에 보낼 사진 고르기 · 1장").click()
     page.get_by_role("dialog", name="가정에 보내기").get_by_role("button", name="다음 · 1장").click()
     page.get_by_role("button", name="1장 · 1가정에 보내기").click()
     page.get_by_text("1장을 1가정 앨범에 보냈어요.", exact=True).wait_for()

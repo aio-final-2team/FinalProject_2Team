@@ -53,11 +53,12 @@ def _resolve(dish, legend, guides):
 
 
 def listed(row, guides=()):
-    """그 끼니에 쓰는 번호 풀이에 이름이 오른 식품. 여기 없는 식품은 번호가 안 붙어도 안 들었다는 뜻이 아니다."""
+    """그 끼니에 쓰는 번호 풀이에 이름이 오른 식품과 그 번호. 여기 없는 식품은 번호가 안 붙어도 안 들었다는 뜻이 아니다."""
     numbers = {key for source in (row, *guides) for key in source["legend"]}
     if numbers:
-        return set(_resolve(dict(numbers=numbers), row["legend"], guides)["names"].values()) - {None}
-    return set() if row["evidence"].get("legend_unread") else set(DEFAULT_NAMES.values())
+        names = _resolve(dict(numbers=numbers), row["legend"], guides)["names"]
+        return {name: number for number, name in names.items() if name}
+    return {} if row["evidence"].get("legend_unread") else {name: str(n) for n, name in DEFAULT_NAMES.items()}
 
 
 def _differ(rows, guides=()):

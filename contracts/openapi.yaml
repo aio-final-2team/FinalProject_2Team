@@ -4174,6 +4174,65 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Unprocessable Entity
+  /api/v1/documents/{document_id}/menu/allergies:
+    put:
+      tags:
+      - 알림장·자료
+      summary: 식단 번호로 가릴 수 없는 알레르기 물음에 답하기
+      operationId: answer_menu_api_v1_documents__document_id__menu_allergies_put
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: document_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Document Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MenuAnswers'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MenuReviewResponse'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
   /api/v1/documents/{document_id}/audience:
     get:
       tags:
@@ -8861,6 +8920,76 @@ components:
       - size
       - items
       title: Album
+    AskedFood:
+      properties:
+        day:
+          type: string
+          maxLength: 10
+          minLength: 1
+          title: Day
+        meal:
+          type: string
+          maxLength: 10
+          minLength: 1
+          title: Meal
+        name:
+          type: string
+          maxLength: 100
+          minLength: 1
+          title: Name
+        answer:
+          type: string
+          enum:
+          - 'yes'
+          - 'no'
+          - unknown
+          title: Answer
+      type: object
+      required:
+      - day
+      - meal
+      - name
+      - answer
+      title: AskedFood
+    AskedFoodView:
+      properties:
+        day:
+          type: string
+          maxLength: 10
+          minLength: 1
+          title: Day
+        meal:
+          type: string
+          maxLength: 10
+          minLength: 1
+          title: Meal
+        name:
+          type: string
+          maxLength: 100
+          minLength: 1
+          title: Name
+        answer:
+          anyOf:
+          - type: string
+            enum:
+            - 'yes'
+            - 'no'
+            - unknown
+          - type: 'null'
+          title: Answer
+        absent:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Absent
+      type: object
+      required:
+      - day
+      - meal
+      - name
+      - answer
+      - absent
+      title: AskedFoodView
     AssignmentResult:
       properties:
         child_id:
@@ -10179,6 +10308,15 @@ components:
       title: CareOut
     CareRequestItem:
       properties:
+        resolution:
+          anyOf:
+          - type: string
+            enum:
+            - cancelled
+            - rejected
+          - type: 'null'
+          title: Resolution
+          description: 현재 요청의 취소 또는 거절 결과
         id:
           type: string
           format: uuid
@@ -10254,6 +10392,14 @@ components:
           format: date
           title: Care Date
           description: 투약·귀가를 할 날(KST). 오늘 케어·알림장·AI 답은 이 날짜로 걸러요
+        sort_minute:
+          anyOf:
+          - type: integer
+            exclusiveMaximum: 1440.0
+            minimum: 0.0
+          - type: 'null'
+          title: Sort Minute
+          description: 정렬용 한국 시각. 자정부터 분, 미정이면 null
         medication_time:
           anyOf:
           - type: string
@@ -11236,6 +11382,12 @@ components:
           - type: string
           - type: 'null'
           title: Failure Reason
+        failure_message:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Failure Message
+          description: 담임에게 보여 줄 안내. 예외 이름과 내부 사유는 포함하지 않아요
         created_by:
           type: string
           format: uuid
@@ -11365,6 +11517,11 @@ components:
       title: DailyRecordOut
     DailyRecordsOut:
       properties:
+        quick_options:
+          items:
+            $ref: '#/components/schemas/QuickOption'
+          type: array
+          title: Quick Options
         items:
           items:
             $ref: '#/components/schemas/DailyRecordOut'
@@ -12159,6 +12316,14 @@ components:
         is_current:
           type: boolean
           title: Is Current
+        source_kind:
+          type: string
+          enum:
+          - document
+          - director_instruction
+          title: Source Kind
+          description: 원 자료 인용인지, 선생님에게만 보이는 원장님 지시인지
+          default: document
       type: object
       required:
       - document_title
@@ -13357,6 +13522,38 @@ components:
       - legend
       - title
       title: MenuAlternative
+    MenuAnswer:
+      properties:
+        item:
+          type: string
+          maxLength: 100
+          minLength: 1
+          title: Item
+        foods:
+          items:
+            $ref: '#/components/schemas/AskedFood'
+          type: array
+          maxItems: 2000
+          minItems: 1
+          title: Foods
+      type: object
+      required:
+      - item
+      - foods
+      title: MenuAnswer
+    MenuAnswers:
+      properties:
+        answers:
+          items:
+            $ref: '#/components/schemas/MenuAnswer'
+          type: array
+          maxItems: 200
+          minItems: 1
+          title: Answers
+      type: object
+      required:
+      - answers
+      title: MenuAnswers
     MenuConfirmation:
       properties:
         version:
@@ -13452,6 +13649,45 @@ components:
       - label
       - foods
       title: MenuCorrection
+    MenuQuestion:
+      properties:
+        item:
+          type: string
+          title: Item
+        suggested:
+          items:
+            type: string
+          type: array
+          title: Suggested
+        foods:
+          items:
+            $ref: '#/components/schemas/AskedFoodView'
+          type: array
+          title: Foods
+      type: object
+      required:
+      - item
+      - suggested
+      - foods
+      title: MenuQuestion
+    MenuQuestionTask:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        title:
+          type: string
+          title: Title
+        count:
+          type: integer
+          title: Count
+      type: object
+      required:
+      - id
+      - title
+      - count
+      title: MenuQuestionTask
     MenuReview:
       properties:
         state:
@@ -13474,6 +13710,14 @@ components:
             $ref: '#/components/schemas/MenuAlternative'
           type: array
           title: Alternatives
+          default: []
+        questions:
+          anyOf:
+          - items:
+              $ref: '#/components/schemas/MenuQuestion'
+            type: array
+          - type: 'null'
+          title: Questions
           default: []
       type: object
       required:
@@ -13582,6 +13826,12 @@ components:
             format: date
           type: array
           title: Missing
+        questions:
+          items:
+            $ref: '#/components/schemas/MenuQuestionTask'
+          type: array
+          title: Questions
+          default: []
       type: object
       required:
       - documents
@@ -13600,6 +13850,12 @@ components:
       title: MessageIn
     MessageOut:
       properties:
+        scope_notice_kind:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Scope Notice Kind
+          description: 교직원 전용. 실제로 나간 권한 밖 안내의 종류
         id:
           type: integer
           title: Id
@@ -14718,6 +14974,13 @@ components:
           - type: 'null'
           title: Request Title
           description: 요청에 매인 알림이면 보호자 글 첫 줄(요청 제목). 폰 푸시 글에는 넣지 않아요
+        photo_date:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Photo Date
+          description: 정리하지 못한 사진의 활동 날짜. class_photo_failed 목록에만 있어요
       type: object
       required:
       - id
@@ -14850,7 +15113,7 @@ components:
           items:
             $ref: '#/components/schemas/Shown'
           type: array
-          maxItems: 3
+          maxItems: 4
           title: Previous Look
           description: 바로 앞 답에서 보여 준 기간. 이어 묻는 말이면 이 기간을 이어 써요
       additionalProperties: false
@@ -14872,6 +15135,11 @@ components:
             $ref: '#/components/schemas/Look'
           type: array
           title: Look
+        remaining:
+          items:
+            $ref: '#/components/schemas/Remaining'
+          type: array
+          title: Remaining
         send:
           anyOf:
           - $ref: '#/components/schemas/Send'
@@ -15137,10 +15405,20 @@ components:
         display_name:
           type: string
           title: Display Name
+        relation:
+          type: string
+          enum:
+          - mother
+          - father
+          - grandparent
+          - other
+          title: Relation
+          description: 아이와의 관계. 이름이 같은 인계자를 가를 때 써요
       type: object
       required:
       - id
       - display_name
+      - relation
       title: PickupGuardian
     PickupGuardiansOut:
       properties:
@@ -15488,6 +15766,24 @@ components:
       - name
       - login_prefix
       title: QAOrg
+    QuickOption:
+      properties:
+        key:
+          type: string
+          title: Key
+        label:
+          type: string
+          title: Label
+        source:
+          type: string
+          const: common
+          title: Source
+          default: common
+      type: object
+      required:
+      - key
+      - label
+      title: QuickOption
     RSVPIn:
       properties:
         attendance:
@@ -15691,6 +15987,49 @@ components:
       required:
       - reason_code
       title: RejectionOut
+    Remaining:
+      properties:
+        what:
+          type: string
+          enum:
+          - photos
+          - supplies
+          - child_day
+          - meal
+          - medication
+          - pickup
+          - calendar
+          - notices
+          - my_requests
+          - consultation
+          - bus
+          title: What
+        from:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: From
+        to:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: To
+        reason:
+          type: string
+          enum:
+          - count
+          - period
+          - expired
+          - future
+          - invalid
+          title: Reason
+      type: object
+      required:
+      - what
+      - reason
+      title: Remaining
     RequestAccepted:
       properties:
         id:
@@ -15874,6 +16213,15 @@ components:
       description: 학부모용. 위험 등급·보류 이유·도구 호출·처리한 교직원은 넣지 않는다(계약표 2.1).
     RequestItem:
       properties:
+        resolution:
+          anyOf:
+          - type: string
+            enum:
+            - cancelled
+            - rejected
+          - type: 'null'
+          title: Resolution
+          description: 현재 요청의 취소 또는 거절 결과
         id:
           type: string
           format: uuid
@@ -16026,6 +16374,15 @@ components:
       title: RequestState
     RequestView:
       properties:
+        resolution:
+          anyOf:
+          - type: string
+            enum:
+            - cancelled
+            - rejected
+          - type: 'null'
+          title: Resolution
+          description: 현재 요청의 취소 또는 거절 결과
         id:
           type: string
           format: uuid
@@ -16911,6 +17268,25 @@ components:
       title: StaffAskIn
     StaffAskOut:
       properties:
+        task_keys:
+          items:
+            type: string
+            enum:
+            - today
+            - left
+            - notes
+            - consult
+          type: array
+          title: Task Keys
+        show_care_link:
+          type: boolean
+          title: Show Care Link
+          default: false
+        display_answer:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Display Answer
         answer:
           type: string
           title: Answer
@@ -16989,6 +17365,15 @@ components:
       title: StaffOut
     StaffRequest:
       properties:
+        resolution:
+          anyOf:
+          - type: string
+            enum:
+            - cancelled
+            - rejected
+          - type: 'null'
+          title: Resolution
+          description: 현재 요청의 취소 또는 거절 결과
         id:
           type: string
           format: uuid
@@ -17122,6 +17507,15 @@ components:
       title: StaffRequest
     StaffRequestItem:
       properties:
+        resolution:
+          anyOf:
+          - type: string
+            enum:
+            - cancelled
+            - rejected
+          - type: 'null'
+          title: Resolution
+          description: 현재 요청의 취소 또는 거절 결과
         id:
           type: string
           format: uuid
@@ -17301,6 +17695,27 @@ components:
         reason:
           type: string
           title: Reason
+        hold_codes:
+          items:
+            type: string
+          type: array
+          title: Hold Codes
+        risk_level:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Risk Level
+        can_resolve_in_inbox:
+          type: boolean
+          title: Can Resolve In Inbox
+          description: 받은함의 그 글에서 답장·위험 정하기로 끝낼 수 있으면 true. 같은 카드의 보류를 모두 봐요. 없으면
+            false예요
+          default: false
+        confirm_resolves:
+          type: boolean
+          title: Confirm Resolves
+          description: confirm을 누르면 이 검토가 끝나면 true. 없으면 false예요
+          default: false
         target:
           $ref: '#/components/schemas/ReviewTarget'
         allowed_actions:
@@ -17659,6 +18074,16 @@ components:
       title: TeachersOut
     TimelineItem:
       properties:
+        stage:
+          anyOf:
+          - type: string
+            enum:
+            - received
+            - review
+            - answered
+            - closed
+          - type: 'null'
+          title: Stage
         label:
           type: string
           title: Label

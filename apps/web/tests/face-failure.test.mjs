@@ -84,3 +84,9 @@ test('마지막에 쓴 카메라를 아이별로 적어 두고, 화면을 다시
   face.saveCamera('kid-a', true, broken);
   assert.equal(face.readCamera('kid-a', broken), null);
 });
+
+test('[TEST] W-27 오류 문구와 관계없이 브라우저의 권한 거부만 안내한다', async () => {
+  const { cameraFailure } = await fixture(`export { cameraFailure } from '@/features/face/failure';`);
+  assert.ok(cameraFailure(new DOMException('카메라 접근이 차단됐어요', 'NotAllowedError')).denied);
+  assert.ok(!cameraFailure(new DOMException('허용된 카메라가 없어요', 'NotFoundError')).denied);
+});

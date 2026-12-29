@@ -244,7 +244,7 @@ def test_partial_answer_reaches_teacher_card_with_evidence_and_warning():
                     "facts": [{"text": "재롱잔치는 12월 12일이고 준비물은 흰 양말이에요.",
                                "evidence": [{"chunk_id": 21, "quote": chunks[0]["content"]}]}],
                     "no_evidence": True, "conflict": False, "partial": True,
-                    "unanswered": ["그날 하원 시간 바뀌는지"]}
+                    "unanswered": ["하원 시간 변경은 선생님이 확인한 뒤 알려 드릴게요."]}
 
     class Checker:
         def json(self, *_):

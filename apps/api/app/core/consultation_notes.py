@@ -22,6 +22,7 @@ JOB_TIMEOUT = timedelta(minutes=5)
 NO_SUMMARY = "받아쓰기는 마쳤는데 요약을 만들지 못했어요. 받아쓴 글을 보고 직접 적거나, 녹음을 다시 올려 주세요."
 MORE_FAILED = "이어 녹음한 뒷부분을 정리하지 못했어요. 앞부분 기록은 그대로 있어요. 뒷부분은 직접 적어 주세요."
 MORE_NO_SUMMARY = "이어 녹음한 뒷부분은 받아쓰기만 됐어요. 받아쓴 글을 보고 요약에 더해 주세요."
+QUEUE_FAILED = "분석 작업을 전달하지 못했어요. 음성을 다시 올려 주세요."
 
 
 class SummaryFailed(Exception):
@@ -55,6 +56,16 @@ def _out(note):
         shown["status"] = step
     elif "adding" in (note["ai_original"] or {}):
         shown["failure_reason"] = MORE_FAILED
+    # failure_reason에는 예외 이름도 들어가요. 서버가 정해 둔 문장일 때만 그대로 보여 주고, 아니면 남은 결과로 안내해요.
+    if shown.get("failure_reason") and shown["status"] in ("failed", "draft"):
+        if shown["failure_reason"] in public_reasons():
+            shown["failure_message"] = shown["failure_reason"]
+        elif shown.get("content"):
+            shown["failure_message"] = MORE_NO_SUMMARY if _heard(note) else MORE_FAILED
+        elif (shown["ai_original"] or {}).get("transcript"):
+            shown["failure_message"] = NO_SUMMARY
+        else:
+            shown["failure_message"] = "녹음을 정리하지 못했어요. 녹음 파일을 확인한 뒤 다시 올려 주세요."
     return ConsultationNoteOut.model_validate(shown).model_dump()
 
 
@@ -102,6 +113,12 @@ def consent_problem(guardian, is_complete, action="상담 녹음을 올릴"):
     if not is_complete(guardian):
         return f"보호자가 필수 항목을 모두 확인·동의해야 {action} 수 있어요."
     return None
+
+
+def public_reasons():
+    """담임에게 그대로 보여 줘도 되는 문장이에요. 모두 이 서버가 정해 둔 말이라 대화나 오류 이름이 섞이지 않아요."""
+    return {NO_SUMMARY, MORE_FAILED, MORE_NO_SUMMARY, QUEUE_FAILED, analysis.STUB_AUDIO_ERROR,
+            consent_problem(None, complete), consent_problem("guardian", lambda _: False)}
 
 
 def require_transcript_consent(guardians, is_complete=complete):
@@ -308,5 +325,4 @@ def expire_unconfirmed():
 def queue_failed(note_id):
     repo = _repo()
     if note := repo.claim(UUID(str(note_id))):
-        repo.finish(note, **_failed(note, MORE_FAILED if _front(note) else
-                                    "분석 작업을 전달하지 못했어요. 음성을 다시 올려 주세요."))
+        repo.finish(note, **_failed(note, MORE_FAILED if _front(note) else QUEUE_FAILED))

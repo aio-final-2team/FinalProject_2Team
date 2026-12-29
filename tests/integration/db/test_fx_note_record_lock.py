@@ -18,9 +18,10 @@ from app.modules.daily_records import records
 from app.modules.documents import reply_service
 from tests.integration.db import test_a_reply as flow
 from tests.integration.db.test_a_sources import ORG, PARENT
+from tests.integration.db.test_care_read import Reader
 from tests.integration.db.test_request_lock_timeout import cards_of
 
-QUOTE = "같이 그림을 그렸어요"
+QUESTION, QUOTE = "[TEST] 오늘 친구랑 잘 지냈나요?", "같이 그림을 그렸어요"
 
 
 @pytest.fixture
@@ -54,7 +55,7 @@ def wait_for_blocker(conn, pid, future):
 
 def test_erasure_waits_until_reply_and_review_commit(seeded_db, observation, monkeypatch, observation_clock):
     with seeded_db.begin() as conn:
-        rid = flow.start(conn, body="[TEST] 오늘 친구랑 잘 지냈나요?")
+        rid = flow.start(conn, body=QUESTION)
         # 오늘 질문의 입력 시각도 관찰과 같은 한 번 잡은 시계로 준비해요.
         conn.execute(text("UPDATE request_messages SET created_at=:at WHERE request_id=:rid"),
                      dict(at=observation_clock, rid=rid))
@@ -86,7 +87,8 @@ def test_erasure_waits_until_reply_and_review_commit(seeded_db, observation, mon
             return save(conn, org, key, draft)
 
         monkeypatch.setattr(cards, "save_card", before_save)
-        flow.run(seeded_db, rid)
+        plan = {"care_sources": [dict(tool="child_records", quote=QUESTION, args=dict(date=str(PARENT.today)))]}
+        flow.run(seeded_db, rid, Reader(plan))
         assert len(deletion) == 1
         visible = deletion[0].result(timeout=10)
     assert blocked == [True], "[TEST] 관찰 삭제가 회신 저장 커밋보다 먼저 끝났어요"

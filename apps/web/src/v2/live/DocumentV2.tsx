@@ -15,7 +15,7 @@ import { Empty } from "./InboxV2";
 /**
  * 가정통신문 원문(v2, 12/22). 데이터는 GET /documents/{id} 그대로. 팀 화면(features/teacher/DocumentPage)과 같은 뒤로 가기 규칙.
  * 원문은 카드 하나에 이어서(조각 위치 이름은 소제목), 본문 첫 줄이 제목과 같으면 숨김. 게시 보류면 맨 위에 달라진 날짜.
- * 보안 검사에 걸린 조각(suspicious)은 접어 두고, 검색·답변에는 쓰지 않는다는 것을 알린다.
+ * 시키는 말처럼 보이는 문단이 든 조각(suspicious)은 접어 두고, 그 문단은 빼고 답변에 쓴다는 것을 알린다.
  */
 const conflictValue = (v: string) => v.split("~").map((p) => (/^\d{4}-\d{2}-\d{2}$/.test(p) ? dateLabel(p) : p)).join(" ~ ");
 const md = (iso: string) => `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}`;
@@ -104,7 +104,7 @@ function Part({ c }: { c: Chunk }) {
       {c.suspicious && (
         <div style={{ display: "grid", gap: 4, padding: 12, borderRadius: 12, background: "transparent", boxShadow: "inset 0 0 0 1px var(--line)" }}>
           <p className="t" style={{ fontWeight: 700, color: "var(--danger)" }}>확인이 필요한 부분이에요</p>
-          <p className="cap">AI 보안 검사에서 걸러져서 검색과 답변에는 쓰지 않아요.</p>
+          <p className="cap">AI에게 시키는 말처럼 보이는 문단이 있어요. 그 문단은 빼고 답변에 써요.</p>
           <button type="button" className="btn gray sm" style={{ justifySelf: "start" }} aria-expanded={open} onClick={() => setOpen((v) => !v)}>{open ? "내용 접기" : "내용 보기"}</button>
         </div>
       )}

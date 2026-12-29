@@ -159,7 +159,7 @@ def open_review(page, item, place="받은함"):
 
 
 def test_waiting_list_shows_the_written_reason(thread):
-    item = dict(id="r1", version=1, kind="needs_info", reason="H8 · [TEST] 원문", reason_note="투약 시간 칸이 비어 있어요",
+    item = dict(id="r1", version=1, kind="needs_info", reason="H8 · [TEST] 원문", hold_codes=["H8"], reason_note="투약 시간 칸이 비어 있어요",
                 child_name="하늘", request_preview=None, event_check=None, allowed_actions=["confirm"],
                 target=dict(work_type="medication", source_kind="request", source_id="x", card_id=None,
                             daily_note_id=None, consultation_note_id=None))
@@ -316,7 +316,7 @@ def test_followup_comes_before_confirm_in_the_new_checks(thread):
     """확인을 먼저 누르면 후속 요청을 만들 수 없다. 만들 수 있는 동안에는 그 단추가 앞이고 그 까닭도 보인다."""
     row = dict(id=str(uuid4()), version=1, kind="reply_draft", reason="검토해 주세요", child_name="하늘", request_preview="[TEST] 문의와 상담",
                target=dict(card_id=None, work_type="inquiry", source_kind="request", source_id=str(uuid4())),
-               allowed_actions=["confirm", "recheck", "create_followup"])
+               allowed_actions=["confirm", "recheck", "create_followup"], confirm_resolves=True)
     sheet = open_review(thread(card(), "/teacher/notices"), row)
     sheet.get_by_text("확인만 하면 후속 요청을 만들 수 없어요.", exact=True).wait_for()
     names = [x for x in sheet.locator(".btn").all_text_contents() if x in ("후속 요청 만들기", "확인하고 계속")]
@@ -346,6 +346,8 @@ def test_consult_waiting_for_a_time_is_named_so_in_ask(thread):
     page = thread(card(), "/teacher/checks")
     row = dict(id=CARD, kind="consult_slots", status="pending", status_label="확인 필요", child_name="하늘", request_type="consultation", title="[TEST] 상담")
     page.route(re.compile(r"/api/v1/cards\?"), lambda r: r.fulfill(json=dict(items=[row], total=1, counts={})))
+    page.route("**/api/v1/staff/ask", lambda r: r.fulfill(json=dict(answer="위의 '상담 준비' 버튼에서 바로 볼 수 있어요.", evidence=[],
+                                                                    conflict=False, actions=[], task_keys=["consult"], display_answer="")))
     page.goto("http://localhost/teacher/ask")
     page.get_by_role("button", name=re.compile("^상담 요청 확인해 줘")).click()
     page.get_by_role("button", name="보내기", exact=True).click()

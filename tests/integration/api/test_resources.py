@@ -159,7 +159,7 @@ def test_sources_hide_staff_docs_and_warn_on_stale_evidence(client, parent, teac
     detail = client.get(f"{BASE}/requests/{rid}", headers=parent).json()
     assert all(s["document_title"] != "가상 식단표" for s in detail["sources"])
     assert "risk_level" not in detail["request"]
-    assert all(set(t) == {"label", "at"} for t in detail["timeline"])
+    assert all(set(t) == {"label", "at", "stage"} for t in detail["timeline"])
     assert all(set(s) == {"document_title", "location", "effective_from"} for s in detail["sources"])
 
 

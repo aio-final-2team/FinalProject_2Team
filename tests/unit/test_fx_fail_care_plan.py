@@ -61,7 +61,7 @@ def test_direct_lookup_cannot_change_parent_or_child(ports, scope):
 
 
 @pytest.mark.parametrize("call", [
-    dict(CALL, args={"date": str(SCOPE.today)}),
+    dict(CALL, args={"date": "2026-02-30"}),
     dict(CALL, args={"date": str(DAY), "guardian_id": str(uuid4())}),
     dict(CALL, args={"date": ["어제"]}),
     dict(CALL, args=None), dict(CALL, quote="다른 질문"), dict(CALL, tool=["care"]),
@@ -91,10 +91,12 @@ def test_source_quote_is_only_for_its_assignment(ports):
 def test_delayed_dispatch_uses_the_day_of_the_parent_message(ports):
     ports.requests.messages.return_value[0]["created_at"] = datetime.combine(DAY, datetime.min.time(), KST)
     model = Mock()
-    model.json.return_value = {"care_sources": [CALL]}
+    asked_day = DAY - timedelta(days=1)
+    model.json.return_value = {"care_sources": [dict(CALL, args={"date": str(asked_day)})]}
     dispatch(EVENT, ports, Claim(uuid4(), 1), lease_until=datetime.now(KST) + timedelta(minutes=5),
-             body=QUESTION, supervisor=model, parallel=False)
-    ports.requests.care.assert_called_once_with(None, SCOPE.org_id, SCOPE, DAY - timedelta(days=1))
+             body=QUESTION, supervisor=model, parallel=False, inputs={"asked_on": DAY})
+    assert f"글이 온 날은 {DAY}" in model.json.call_args.args[0]
+    ports.requests.care.assert_called_once_with(None, SCOPE.org_id, SCOPE, asked_day)
 
 
 def test_legacy_request_cannot_use_a_lookup(ports):

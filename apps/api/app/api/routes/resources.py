@@ -235,9 +235,13 @@ def meals(date_from: Date = Query(alias="from"), date_to: Date = Query(alias="to
 
 @router.put("/documents/{document_id}/menu", response_model=MenuReviewResponse,
             responses=errors(401, 403, 404, 409, 422), summary="식단 원문 대조와 확인")
-def confirm_menu(document_id: UUID, body: MenuConfirmation,
+def confirm_menu(document_id: UUID, body: MenuConfirmation, background_tasks: BackgroundTasks,
                  user: CurrentUser = Depends(require_roles("teacher", "director"))):
-    return {"menu_review": backend.documents.confirm_menu(user, document_id, body)}
+    review = backend.documents.confirm_menu(user, document_id, body)
+    if review["questions"] is None:  # 고친 음식 이름을 새로 읽어야 하면 다음 점검을 기다리지 않고 바로 준비해요
+        from app.core.jobs import isolated_step
+        background_tasks.add_task(isolated_step, "menu_questions", lambda: backend.documents.prepare_questions(user.org_id))
+    return {"menu_review": review}
 
 
 @router.put("/documents/{document_id}/menu/allergies", response_model=MenuReviewResponse,
