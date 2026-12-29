@@ -11,6 +11,7 @@ from sqlalchemy import text
 import agents
 from agents.ask import MASKED, ask
 from agents.guardrails.sensitive import mask_sensitive
+from app.core.ai_runs import ai_run
 from app.core.db import transaction
 from app.core.errors import ApiError
 from app.core.memory_rules import mask_child_names
@@ -225,14 +226,16 @@ def refresh(org):
 
     with transaction() as conn:
         pairs = _pairs(_foods(conn, org))
-    learn(pairs, ai=graph_enabled())
+    with ai_run("document_menu", "checker", org_id=org, target_type="organization", target_id=org):
+        learn(pairs, ai=graph_enabled())
     with transaction() as conn:
         asked, saved = _open(conn, org)
     for (doc, item), wanted in asked.items():
         if (doc, item) in saved:
             continue
         try:
-            picks = suggest(item, sorted({name for _, _, name, _ in wanted.values()})) if graph_enabled() else []
+            with ai_run("document_menu", "checker", org_id=org, target_type="document", target_id=doc):
+                picks = suggest(item, sorted({name for _, _, name, _ in wanted.values()})) if graph_enabled() else []
         except Exception as error:
             log.warning("알레르기 음식 추천 실패 error_type=%s", type(error).__name__)
             picks = []
