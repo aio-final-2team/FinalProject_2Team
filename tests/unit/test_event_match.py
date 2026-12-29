@@ -75,11 +75,12 @@ def test_event_match_prompt_version():
     assert reader.PROMPT.read_text().splitlines()[0] == "<!-- prompt: event_match · version: v2 · 2026-12-29 -->"
 
 
-def test_uncertain_pair_without_source_cannot_silently_skip_choose():
-    new, old = row("n", "책 토론", "new"), row("o", "춤 모임", "old")
-    old["evidence"] = dict(carried=True, quote="[TEST] 원문 위치 없는 확인 일정")
-    with pytest.raises(ValueError, match="사람이 고를 원문"):
-        event_match.conflicts([], {}, [], choose=[([new], [old])])
+def test_uncertain_pair_without_source_does_not_drop_other_choices():
+    lost, new, old = row("l", "흙 놀이", "new"), row("n", "책 토론", "new"), row("o", "춤 모임", "old")
+    carried = row("c", "사진 모임", "new") | dict(evidence=dict(carried=True, quote="[TEST] 원문 위치 없는 확인 일정"))
+    found, starts = [], dict(new=date(2026, 12, 1), old=date(2026, 12, 1))
+    event_match.conflicts([], starts, found, choose=[([lost], [carried]), ([new], [old])])
+    assert [item["what"] for item in found] == ["춤 모임 / 책 토론"]
 
 
 def test_compare_job_saves_disagreement_for_choice_and_never_links_it(monkeypatch):

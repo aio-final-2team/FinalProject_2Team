@@ -149,8 +149,7 @@ def conflicts(pairs, starts, found, *, choose=()):
     for group, other in [*pairs, *choose]:
         uncertain = (group, other) in choose
         for one, there in twins(group, other):
-            if uncertain and any("chunk" not in row["evidence"] for row in (one, there)):
-                raise ValueError("같은 행사인지 사람이 고를 원문 줄이 없어요")
+            # 견줄 원문 줄이 없는 짝은 묶지 않는다. 새 일정은 '확인 전'으로 남아 사람이 본다
             if (not uncertain and not differs(one, there)) or "chunk" not in one["evidence"] or "chunk" not in there["evidence"]:
                 continue
             by_end = one["date"] == there["date"]
