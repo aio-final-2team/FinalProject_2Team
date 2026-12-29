@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { fixture } from './render.mjs';
 
 const mocks = {
-  '@/api/client': 'export const api = url => { globalThis.suppliesUrl = url; return Promise.resolve({items: []}); };',
+  '@/api/client': 'export const api = (url, init) => { globalThis.suppliesUrl = url; globalThis.suppliesSignal = init?.signal; return Promise.resolve({items: []}); };',
   '@tanstack/react-query': `export const useQuery = options => { globalThis.lastQuery = options; return globalThis.query; };
     export const useQueries = () => [{isPending: false, isError: false, data: globalThis.notes ?? []}];`,
   '@/api/feed': 'export const useAlbum = () => ({});',
@@ -30,7 +30,12 @@ test('[TEST] 앞날 준비물은 제목과 표시를 뺀 원문, 전날 재확�
   assert.match(html, /물통·원 가방/);
   assert.match(html, /전날 알림장에서 한 번 더 확인해 주세요\./);
   assert.doesNotMatch(html, /아직 기록이 없는 날|\*\*|__|- 물통/);
-  await globalThis.lastQuery.queryFn();
+  const originalTimeout = AbortSignal.timeout;
+  let deadline;
+  AbortSignal.timeout = ms => { deadline = ms; return originalTimeout(ms); };
+  try { await globalThis.lastQuery.queryFn(); } finally { AbortSignal.timeout = originalTimeout; }
+  assert.equal(deadline, 45_000);
+  assert.equal(globalThis.suppliesSignal.aborted, false);
   assert.equal(globalThis.suppliesUrl, '/api/v1/children/own-child/supplies?date=2027-01-07');
   assert.equal(suppliesText('  - **물통**·__가방__'), '물통·가방');
 });

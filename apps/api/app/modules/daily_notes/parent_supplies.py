@@ -5,6 +5,7 @@ from agents.llm import ModelError
 from agents.supplies import lines_for
 from app import backend
 from app.core import parent_ask
+from app.core.ai_runs import ai_run
 from app.core.config import settings
 from app.core.consents import require_complete
 from app.core.errors import ApiError
@@ -29,7 +30,8 @@ def find(user, child_id, day):
         material = build(day, day, documents.closed_spans(conn, user.org_id), "",
                          documents.note_materials(conn, user.org_id, scope, day))
     try:
-        items = lines_for(material, NO_PERSON)
+        with ai_run("request", "writer", org_id=user.org_id, child_id=child_id, target_type="parent_supplies"):
+            items = lines_for(material, NO_PERSON)
     except (ModelError, ValueError) as error:
         raise ApiError(503, "UPSTREAM_UNAVAILABLE") from error
     return dict(date=day, items=[dict(document_title=item["document_title"], lines=item["lines"]) for item in items])

@@ -128,7 +128,7 @@ export const suppliesText = (line: string) => line.replace(/^\s*-\s+/, "").repla
 export function SuppliesFound({ look, child, onAsk, onEmpty }: Props) {
   const day = look.need!;
   const query = useQuery({ queryKey: ["child-supplies", child.id, day], retry: false,
-    queryFn: () => api<Supplies>(`/api/v1/children/${child.id}/supplies?date=${day}`) });
+    queryFn: () => api<Supplies>(`/api/v1/children/${child.id}/supplies?date=${day}`, { signal: AbortSignal.timeout(45_000) }) });
   const items = query.data?.items ?? [];
   useEmpty(!query.isPending && !query.isError, items.length, onEmpty);
   if (query.isPending) return <>통신문과 일정표를 찾고 있어요.</>;
