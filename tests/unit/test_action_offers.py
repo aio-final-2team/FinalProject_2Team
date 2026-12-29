@@ -186,6 +186,21 @@ def test_add_event_uses_the_document_the_ai_picked(monkeypatch):
     assert card["steps"][0]["body"]["document_id"] == "doc-7" and card["note"] == "‘[TEST] 1월 안내’에 있는 일정이에요."
 
 
+@pytest.mark.parametrize("when,accepted", [("1월 21일(목)", True), ("1월 22일", False), ("1월 21일(금)", False), ("날짜 미정", False)])
+def test_new_event_name_can_be_reworded_but_its_date_and_quote_must_agree(monkeypatch, when, accepted):
+    body = f"[TEST] 신청서를 {when}까지 내 주세요."
+    args = {"ref": "d1", "quote": body, "title": "신청서 제출", "date": "2027-01-21"}
+    _, cards, _ = ask(monkeypatch, FIND, [("add_event", args)], found={"notice": [DOC | {"content": body}]})
+    assert bool(cards) == accepted
+    if accepted:
+        assert body in cards[0]["note"] and cards[0]["steps"][0]["body"]["title"] == args["title"]
+
+
+def test_new_reworded_name_still_requires_an_actual_source_quote(monkeypatch):
+    args = {"ref": "d1", "quote": "[TEST] 원문에 없는 1월 21일 안내", "title": "신청서 제출", "date": "2027-01-21"}
+    assert ask(monkeypatch, FIND, [("add_event", args)])[1] == []
+
+
 @pytest.mark.parametrize("first", [
     {"ref": "d1", "quote": "", "title": "눈썰매 체험"},                          # 문장을 안 옮김
     {"ref": "d1", "quote": "1월 21일 눈썰매 체험", "title": "눈썰매 체험"},       # 다른 자료에 있는 문장 (12/28 측정 A5)
@@ -211,12 +226,12 @@ def test_director_sets_and_removes_closed_days(monkeypatch):
     [turned] = ask(monkeypatch, LIST, closed(refs=["e1"]), role="director")[1]
     assert [row[1]["text"] for row in (turned["before"], turned["after"])] == ["보통 일정", "쉬는 날"]
     assert turned["kind"] == "event_closed" and turned["steps"][0]["body"]["closed"] is True
-    [added] = ask(monkeypatch, FIND, closed(refs=["d1"], title="눈썰매 체험", quote="눈썰매 체험", date="2027-01-04"), role="director")[1]
+    [added] = ask(monkeypatch, FIND, closed(refs=["d1"], title="눈썰매 체험", quote=DOC["content"], date="2027-01-21"), role="director")[1]
     assert added["steps"][0]["body"]["closed"] is True and "replaces" not in added["steps"][0]["body"]
     [gone] = ask(monkeypatch, LIST, closed(refs=["e4"], cancel="yes"), role="director")[1]
     assert gone["after"][0]["text"] == "원 일정에서 빠져요" and gone["steps"] == [{"method": "DELETE", "body": None,
         "path": "/api/v1/calendar/events/id-4?if_date=2026-12-30&if_end_date=2027-01-02&if_closed=true"}]
-    answer, cards, _ = ask(monkeypatch, FIND, closed(refs=["d1"], title="눈썰매 체험", quote="눈썰매 체험", date="2027-01-04"), role="director", class_docs=["doc-7"])
+    answer, cards, _ = ask(monkeypatch, FIND, closed(refs=["d1"], title="눈썰매 체험", quote=DOC["content"], date="2027-01-21"), role="director", class_docs=["doc-7"])
     assert cards == [] and answer == "쉬는 날은 원 전체 자료로만 정할 수 있어요."
 
 

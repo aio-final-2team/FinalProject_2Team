@@ -420,3 +420,37 @@ def test_wrapped_date_cannot_borrow_a_table_row_or_start_its_digits_on_the_next_
     rows, asked = read(body, [event("신청서", 1, "2027-03-05", when)], start=date(2027, 3, 1))
     assert rows[0][4] == "unread" and len(asked) == 2
     assert "이 날짜 글자가" in asked[-1]["wrong_cells"][0][1]
+
+
+def test_spaced_calendar_digits_keep_their_original_boundaries(read):
+    rows, asked = read("1 2 3 4 5 신청서", [event("신청서", 1, "2026-12-03", "3")])
+    assert rows[0][4] == "pending" and len(asked) == 1
+
+
+def test_conflicting_pair_answers_do_not_count_as_yes(monkeypatch):
+    monkeypatch.setattr(event_book, "ask", lambda *a, **k: {"answers": [{"id": 0, "yes": True}, {"id": 0, "yes": False}]})
+    assert event_book.confirm([{"id": 0}], lines=[]) == set()
+
+
+@pytest.mark.parametrize("same", [False, True])
+def test_duplicate_date_answers_are_reasked_only_when_they_disagree(monkeypatch, same):
+    for extra in ({"event_dates": [{"ref": 0, "id": 1}, {"ref": 0, "id": 1 if same else 2}]},
+                  {"other_dates": [0, 0] if same else [0], "not_dates": [] if same else [0]}):
+        monkeypatch.setattr(event_book, "ask", lambda *a, **k: {"events": [], **extra})
+        _, _, wrong = event_book.read({})
+        assert bool(wrong) == (not same)
+
+
+def test_weekly_period_with_no_occurrence_is_left_for_a_person(read):
+    item = event("숲 산책", 1, "2026-12-07", "12/7", last="2026-12-08", last_text="12/8", weekdays=["금"])
+    rows, _ = read("숲 산책 12/7~12/8 매주 금요일", [item])
+    assert len(rows) == 1 and rows[0][4:] == ("unread", "요일과 기간이 맞지 않아요")
+
+
+def test_conflicting_date_refs_trigger_one_retry_and_keep_both_events(read):
+    items = [event("산책", 1, "2026-12-10", "12/10"), event("잔치", 1, "2026-12-10", "12/10", id=2)]
+    linked = [{"ref": 0, "id": 1}, {"ref": 1, "id": 2}]
+    rows, asked = read("산책 12/10, 잔치 12/10", {"events": items, "event_dates": linked + [{"ref": 0, "id": 2}]},
+                       {"events": items, "event_dates": linked})
+    assert len(rows) == len(asked) == 2 and all(r[4] == "pending" for r in rows)
+    assert "서로 다른 답" in asked[-1]["wrong_cells"][0][1]

@@ -9,6 +9,7 @@ from agents.guardrails.sensitive import mask_sensitive
 from app.core.action_cards import ORDER, Offers, card, clock, day, day_text, field, span_text, word
 from app.core.calendar import CLOSED_DAY_ROLES
 from app.core.schedule import KST
+from app.modules.documents import event_extract
 
 BUSY = {"class": "수업", "meeting": "회의", "duty": "당번", "off": "쉬는 날", "other": "기타"}  # 화면 BUSY_LABEL과 같아요
 MAX_LISTED = 80
@@ -20,7 +21,7 @@ WHOLE_ONLY = "쉬는 날은 원 전체 자료로만 정할 수 있어요."
 REFS = "그 말이 가리킬 수 있는 일정의 ref를 모두 적은 목록. 하나로 정해지면 하나만, 이름이 같은 일정이 여럿인데 어느 것인지 말하지 않았으면 전부 적는다. 없으면 빈 목록"
 DAY = "YYYY-MM-DD. 말하지 않았으면 빈 글"
 QUOTE = "그 자료에서 이 일정이 적힌 문장을 글자 그대로 옮긴 글. 앞부분(head)에 안 보이면 빈 글"
-NAME = "일정 이름만 짧게. quote에 적힌 이름 그대로"
+NAME = "보호자가 알아볼 짧은 일정 이름. 원문에 없는 사실은 더하지 않는다"
 END = "여러 날일 때만 끝나는 날 YYYY-MM-DD. 말하지 않았으면 빈 글"
 
 
@@ -146,6 +147,7 @@ class ScheduleOffers(Offers):
         if not event["confirmed"]:
             note = (f"자료에는 {span_text(old, old_end, today)}로 적혀 있어요."
                     if (start, end) != (old, old_end) else self._from(event["document_title"]))
+            note += "\n원문 · " + event["quote"] if event.get("quote") else ""
             return self.add(card("event_closed" if closed else "event_add", f"{event['title']} 넣기", None, shown(start, end, closed),
                                  "POST", "/calendar/events", body, note))
         if (start, end, closed) == (old, old_end, event["closed"]):
@@ -195,7 +197,9 @@ class ScheduleOffers(Offers):
                       and any(s["document_id"] == source["document_id"] and self._squeeze(s.get("quote") or e["title"]) in quote
                               for s in e["sources"])), None)
         if (source is None or not quote or quote not in self._squeeze(chunk["content"])
-                or self._squeeze(title) not in quote and event is None):
+                or event is None and not any(event_extract._on(m[0], start, source.get("effective_date") or self.today, {start.month})
+                    and (not (w := event_extract._weekday(quote, m[0], m[0])) or w == event_extract.WEEK[start.weekday()])
+                    for m in event_extract.TOKEN.finditer(quote))):
             if "sources" in self.seen or not (sources := self.find(title)):
                 return self.ask(NO_DOCUMENT)
             self.looked.add("sources")
@@ -209,6 +213,7 @@ class ScheduleOffers(Offers):
         event = event or {"title": title, "date": start, "end_date": end, "closed": False, "confirmed": False, "event_id": None,
                           "candidate_id": None, "occasion": None, "series": None,
                           "document_id": source["document_id"], "document_title": source["title"]}
+        event = dict(event, quote=word(args, "quote", 500) if self._squeeze(title) not in quote else "")
         return self._change(event, start, end or event["end_date"], closed)
 
     def set_closed_day(self, args):

@@ -62,11 +62,17 @@ def read(data, *, model=None, problems=()):
         return [], {}, [["", str(error), ""]]
     events, wrong = _items(Event, answer.get("events"), "events")
     linked, more = _items(EventDate, answer.get("event_dates", []), "event_dates")
+    seen = {}
+    for key, ref, value in [("event_dates", c.ref, c.id) for c in linked] + [
+            (key, n, None) for key in ("other_dates", "not_dates") for n in answer.get(key) or [] if type(n) is int]:
+        seen.setdefault(ref, set()).add((key, value))
+    more += [[f"date_refs {n}", "같은 날짜 번호에 서로 다른 답이 있어요", str(values)] for n, values in seen.items() if len(values) > 1]
     dates = {n: None for key in ("other_dates", "not_dates") for n in answer.get(key) or [] if type(n) is int}
-    return events, dates | {cell.ref: cell.id for cell in linked}, wrong + more
+    return events, {n: v for n, v in (dates | {c.ref: c.id for c in linked}).items() if len(seen[n]) == 1}, wrong + more
 
 
 def confirm(questions, *, lines, model=None):
     """예라고 답한 질문 번호들."""
     answer = ask("원 자료 옮기기", (PROMPTS / "event_pair.md").read_text(), {"lines": lines, "questions": questions}, MASKED, model=model)
-    return {cell.id for cell in _items(Answer, answer.get("answers"), "answers")[0] if cell.yes}
+    cells = _items(Answer, answer.get("answers"), "answers")[0]
+    return {c.id for c in cells if c.yes} - {c.id for c in cells if not c.yes}

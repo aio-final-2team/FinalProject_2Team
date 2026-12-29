@@ -79,6 +79,7 @@ def _dated(event, lines, start, months, end):
     """원문이 이 날을 말하지 않는 까닭. '옮김'이면 AI에게 다시 묻고, 나머지는 사람에게 묻는다."""
     line, tokens = _joined(lines, event.when_line), [m[0].strip() for m in TOKEN.finditer(event.when)]
     if not tokens and re.fullmatch(r"[0-9]{1,2}", event.when):
+        line = lines[event.when_line]
         title = lines[0]
         if (end and (end.year, end.month) != (start.year, start.month)
                 or any(int(m[1] or m[2]) != start.month for m in TITLE_MONTH.finditer(title))
@@ -160,7 +161,8 @@ def _expand(event):
     days = [event.first + timedelta(days=n) for n in range((event.last - event.first).days + 1)]
     weekly = dict(series=str(uuid4()), weekdays=sorted(set(event.weekdays), key=WEEK.index),
                   first=str(event.first), last=str(event.last))
-    return [(day, None) for day in days if WEEK[day.weekday()] in event.weekdays], weekly
+    spans = [(day, None) for day in days if WEEK[day.weekday()] in event.weekdays]
+    return spans or [(event.first, event.last)], weekly if spans else dict(reason="요일과 기간이 맞지 않아요")
 
 
 def _row(event, day, last, status, positions, lines, more):
@@ -196,6 +198,7 @@ def _check(events, dates, wrong, refs, lines, positions, start, months, rooms, e
         elif not why and (event.name not in lines[event.name_line] or _far(event, events, lines, start)):
             far.append(event)
         spans, weekly = _expand(event) if not why else ([(event.first, event.last)], {})
+        why = why or weekly.get("reason")
         extra = weekly | (dict(reason=why) if why else {})
         rows += [_row(event, day, last, "unread" if why else "pending", positions, lines, extra) for day, last in spans]
     for number, ref in refs.items():
