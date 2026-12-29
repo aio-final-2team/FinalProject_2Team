@@ -17,8 +17,11 @@ from app.core.schedule import school_day
 # 날짜처럼 적힌 원문 위치는 빠짐 검사에만 쓴다. 이 목록에서 식사를 만들지 않는다.
 # 뒤에 '주'가 오면 뺀다. '12월 3주'의 3은 날이 아니라 몇째 주여서, 두면 12월 3일을 빠뜨린 것으로 센다.
 DATE = re.compile(r"(?<![\d.])(?:(?:(\d{4})\s*[-./년]\s*)?(\d{1,2})\s*[-./월]\s*(\d{1,2})\s*일?|(\d{1,2})일)(?!\d|\s*주)")
-# 한글 식단표의 머리칸은 '8(월)'처럼 '일' 없이 적는 일이 많다. 앞에 다른 글자가 붙은 수('3/8(월)'·'12.8(월)')는 이미 읽는다.
-BARE_DAY = re.compile(r"(?<![^\s|~(])(\d{1,2})(?=\s*\(\s*[월화수목금토일](?:요일)?\s*\))")
+# 식단표의 날짜 칸은 '8(월)'·'2. 8.(월)'·'월<br>(8)'처럼 원마다 다르게 적는다. '8일(월)' 한 꼴로 맞춘 뒤 읽고 대조한다.
+_DOW, _GAP = r"([월화수목금토일])(?:요일)?", r"(?:\s|<br>)*"
+DAY_FIRST = re.compile(rf"(?:(\d{{4}})\s*[.년]\s*)?(?:(\d{{1,2}})\s*[./월]\s*)?(\d{{1,2}})\s*[.일]?{_GAP}(?:\(\s*|(?<=>)){_DOW}\s*\)?")
+DOW_FIRST = re.compile(rf"{_DOW}{_GAP}\(?\s*(?:(\d{{1,2}})\s*[./월]\s*)?(\d{{1,2}})\s*[.일]?\s*\)?")
+BARE_DAY = re.compile(r"(?<![^\s~(])(\d{1,2})(?=\s*\(\s*[월화수목금토일](?:요일)?\s*\))")
 MARKS = re.compile(r"[①-⑳]|\d{1,2}")
 WEEK = "월화수목금토일"
 
@@ -49,12 +52,41 @@ def _words(groups):
     return "\n".join(raw for group in groups for _, raw in group)
 
 
+def _day_cell(cell):
+    """요일이 함께 적힌 날짜 칸을 '2월 8일(월)' 꼴로 맞춘다. 날짜 칸이 아니면 그대로 둔다."""
+    text = cell.strip()
+    if match := DAY_FIRST.fullmatch(text):
+        year, month, day, dow = match.groups()
+    elif match := DOW_FIRST.fullmatch(text):
+        year, (dow, month, day) = None, match.groups()
+    else:
+        return cell
+    return f" {year + '년 ' if year and month else ''}{month + '월 ' if month else ''}{day}일({dow}) "
+
+
+def _same_dates(body):
+    """표의 날짜 칸과 줄글의 '8(월)'을 한 꼴로 맞춘다. 줄 수와 칸 수는 바뀌지 않는다."""
+    lines = body.splitlines()
+    for n, line in enumerate(lines):
+        if "|" not in line:
+            lines[n] = BARE_DAY.sub(r"\1일", line)
+            continue
+        cells = line.split("|")
+        # 숫자만 적힌 줄은 바로 아래 줄에 요일이 나란히 있을 때만 날짜로 본다. 열량·번호 줄은 그대로 둔다.
+        below = next((row.split("|") for row in lines[n + 1:n + 3] if re.search("[월화수목금토일]", row)), [])
+        paired = [i for i, cell in enumerate(cells) if re.fullmatch(r"\d{1,2}", cell.strip()) and i < len(below)
+                  and re.fullmatch(_DOW, below[i].strip())]
+        lines[n] = "|".join(f" {cell.strip()}일 " if len(paired) > 1 and i in paired else _day_cell(cell)
+                            for i, cell in enumerate(cells))
+    return "\n".join(lines)
+
+
 def source(title, start, chunks, names=(), *, person=False, menu=False):
     """AI에 보낼 줄과 원문 위치, 보내지 않은 문단. 지시처럼 적힌 문단만 빼고 나머지는 읽는다.
     person은 사람이 채운 칸을 원문과 맞출 때다. AI에 보내지 않아서 빼지 않는다.
-    menu는 식단표다. '8(월)'을 '8일(월)'로 맞춰 적어 AI의 답과 원문 대조가 같은 날짜 글자를 쓴다."""
+    menu는 식단표다. 날짜 칸을 한 꼴로 맞춰 적어 AI의 답과 원문 대조가 같은 날짜 글자를 쓴다."""
     if menu:
-        chunks = [(index, BARE_DAY.sub(r"\1일", body)) for index, body in chunks]
+        chunks = [(index, _same_dates(body)) for index, body in chunks]
     lines, positions, left = [], {}, []
     for index, body in [(-1, title), *chunks]:
         groups = list(_paragraphs(body))

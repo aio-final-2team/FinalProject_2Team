@@ -52,16 +52,26 @@ def test_sideways_header_and_omission():
     assert read(body, line=2, foods=[["새우죽", "⑨"]])[0]["status"] == "unread"
 
 
-def test_header_with_only_a_day_number_and_weekday():
-    """한글 식단표의 '14(월)' 머리칸도 '14일(월)'과 같은 날이다. 옆 칸 음식은 여전히 받지 않는다."""
-    body = "|구분|14(월)|15 (화요일)|\n|점심|우유②|새우죽⑨|"
-    first, missing = read(body, when="14일", line=2, foods=[["우유", "②"]])
+@pytest.mark.parametrize("header", ["|구분|14(월)|15 (화요일)|", "|구분|월<br>(14)|화요일<br>15일|", "|구분|14<br>월|15<br>화|",
+                                    "|구분|14|15|\n|---|---|---|\n|요일|월|화|"])
+def test_date_cells_written_in_other_shapes_are_the_same_day(header):
+    """날짜 칸은 원마다 다르게 적는다. 어떤 꼴이든 같은 날이고, 옆 칸 음식은 여전히 받지 않는다."""
+    body = header + "\n|점심|우유②|새우죽⑨|\n|단백질|18|19|"
+    line = body.count("\n")
+    first, missing = read(body, when="14일", line=line, foods=[["우유", "②"]])
     assert first["status"] == "pending" and first["dishes"][0]["name"] == "우유"
     assert missing["evidence"]["unused"][0]["token"] == "15일"
-    assert read(body, when="14일", line=2, foods=[["새우죽", "⑨"]])[0]["status"] == "unread"
-    lines = dict(source("[TEST]", MON, [(0, "3/8(월) 12.8(월) 2월 9(화) 김치9(5.6)")], menu=True)[0]["lines"])
-    assert lines[1] == "3/8(월) 12.8(월) 2월 9일(화) 김치9(5.6)"
-    assert "9(화)" in dict(source("[TEST]", MON, [(0, "2월 9(화)")])[0]["lines"])[1]  # 식단표가 아니면 원문 그대로
+    assert read(body, when="14일", line=line, foods=[["새우죽", "⑨"]])[0]["status"] == "unread"
+
+
+@pytest.mark.parametrize("cell,shown", [
+    ("2. 8.(월)", "2월 8일(월)"), ("2027. 2. 8.(월)", "2027년 2월 8일(월)"), ("2/8(월)", "2월 8일(월)"),
+    ("8월", "8월"), ("월", "월"), ("8", "8"), ("김치9(5.6)", "김치9(5.6)"), ("5.6.", "5.6."), ("우유②", "우유②"),
+])
+def test_only_cells_with_a_date_and_weekday_are_rewritten(cell, shown):
+    lines = lambda **kw: dict(source("[TEST]", MON, [(0, f"|구분|{cell}|\n|열량|18|")], **kw)[0]["lines"])
+    assert [c.strip() for c in lines(menu=True)[1].split("|")] == ["", "구분", shown, ""]
+    assert lines()[1] == f"|구분|{cell}|" and lines(menu=True)[2] == "|열량|18|"  # 식단표가 아니면 원문 그대로
 
 
 def test_weekday_calendar_and_closed_day():
