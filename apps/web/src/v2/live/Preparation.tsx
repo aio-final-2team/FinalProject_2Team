@@ -32,7 +32,7 @@ export function Preparation({ sourceId, card }: { sourceId: string; card?: boole
   if (q.isError) return q.error instanceof ApiError && q.error.status === 404 ? null
     : wrap(<LoadFailLine text="지난 알림장을 불러오지 못했어요" onRetry={() => void q.refetch()} />);
   const { notes } = q.data, changes = q.data.changes ?? found.data?.changes;
-  if (!notes.length) return null;
+  if (!notes?.length) return null; // 배포 중 옛 서버가 답하면 목록이 없다. 상담 화면은 그대로 열려야 한다
   const months = [...new Set(notes.map((n) => n.date.slice(0, 7)))].reverse();
   return wrap(
     <>
