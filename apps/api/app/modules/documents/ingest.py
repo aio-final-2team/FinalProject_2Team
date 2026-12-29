@@ -21,7 +21,7 @@ from pathlib import PurePath
 
 from sqlalchemy import text
 
-from app.core import ai_runs, config, page_images, scope
+from app.core import ai_runs, page_images, scope
 from app.core.db import transaction
 from app.core.document_text import IMAGE_SUFFIXES, UNREAD_DOCUMENT, extract_text
 from app.core.errors import ApiError
@@ -29,7 +29,7 @@ from app.core.schedule import KST
 from agents.guardrails.injection import suspicious_chunk
 from agents.guardrails.sensitive import mask_sensitive
 
-from . import conflicts, embedding
+from . import embedding
 from .calendar import carry_events, lock, sync_reminders
 from .public_title import new_display_title, public_title
 from .parsing import DocumentFormatError, DocumentMeta, ParsedDocument, parse_document, split_chunks
@@ -188,6 +188,8 @@ def run_ingest(document_id, data: bytes, replaces, *, prior_type=None):
             row = connection.execute(text(_ROW.replace("WHERE d.id=:id AND d.org_id=:org", "WHERE d.id=:id")),
                                      {"id": document_id}).mappings().one()
             names = connection.scalars(text("SELECT DISTINCT display_name FROM children WHERE org_id=:org"), {"org": row["org_id"]}).all()
+        if row["status"] == "superseded":
+            return
         from agents import page_read
         from .answer import graph_enabled
         with ai_runs.ai_run("document_read", "reader", org_id=row["org_id"], target_type="document", target_id=document_id):
@@ -199,6 +201,9 @@ def run_ingest(document_id, data: bytes, replaces, *, prior_type=None):
             page_images.store(document_id, data, names, result=reading)
         with transaction() as connection:
             lock(connection, row["org_id"])
+            if connection.scalar(text("SELECT status FROM documents WHERE id=:id FOR UPDATE"),
+                                 {"id": document_id}) == "superseded":
+                return
             suspicious_indexes = [chunk.index for chunk in parsed.chunks if suspicious_chunk(chunk.content)]
             for chunk in parsed.chunks:
                 connection.execute(text("""
@@ -215,7 +220,7 @@ def run_ingest(document_id, data: bytes, replaces, *, prior_type=None):
                 """), {"id": replaces, "org": row["org_id"]}).scalar_one()
                 carry_events(connection, row["org_id"], replaces, document_id, rooms=row["classroom_ids"])
                 sync_reminders(connection, row["org_id"])
-            version = connection.scalar(text("""
+            connection.scalar(text("""
                 INSERT INTO events (org_id, actor_type, action, detail)
                 VALUES (:org, 'system', 'checked', CAST(:detail AS jsonb)) RETURNING id
             """), {"org": row["org_id"], "detail": json.dumps(
