@@ -162,8 +162,9 @@ def _request(conn, event, *, lock=False):
         body.kept = [tuple(row) for row in conn.execute(text(f"""
             SELECT d.work_type,d.evidence_start,d.evidence_end FROM agent_dispatch d
             WHERE d.org_id=:org AND d.incident_id=:id AND d.input_version<:latest AND d.evidence_start IS NOT NULL
-              AND {store.ASK} AND NOT EXISTS (SELECT FROM agent_reviews r
-                WHERE (r.org_id,r.dispatch_id)=(d.org_id,d.id) AND r.kind='director_report')
+              AND {store.ASK} AND EXISTS (SELECT FROM agent_reviews r
+                WHERE (r.org_id,r.dispatch_id)=(d.org_id,d.id)
+                  AND (r.kind<>'director_report' OR r.status<>'rejected'))
         """), dict(org=org, id=rid, latest=latest))]
         body.asks = store.waiting_asks(conn, org, rid, latest)
         return req, body
@@ -337,7 +338,8 @@ def _advance(conn, req, claim, result, notices=None):
             _scope_notice(conn, req, result, notices, key)
         return
     notice = _scope_notice(conn, req, result, notices, key)
-    if notice == "other_teacher" and req["type"] == result.item.work_type == "consultation":
+    ask = store.is_ask(conn, org, key)
+    if notice == "other_teacher" and req["type"] == result.item.work_type == "consultation" and not ask:
         # 타 교사 지목을 담임 예약 동의로 바꾸지 않는다. H7 아래 담임 확인 카드만 연결한다.
         draft = CardDraft("consult_slots", "manual", {})
         # 접수 잠금 안에서 같은 입력의 H7 확인 카드를 공유하고 항목별 검토 연결은 남긴다.
@@ -353,7 +355,7 @@ def _advance(conn, req, claim, result, notices=None):
             cards.save_card(conn, org, key, draft)
     reviews = cards.reviews(conn, org, key)
     _notify_followup(conn, req, key, reviews)
-    if req["status"] == "escalated" or result.item.work_type != req["type"]:
+    if ask or req["status"] == "escalated" or result.item.work_type != req["type"]:
         return
     if any(r.needed == "human" for r in result.reports):
         # 원장 알림은 카드 주인이 이미 기록했다.

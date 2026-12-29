@@ -689,6 +689,8 @@ def staff_listing(user, status, page, size, sort, answered_by, classroom_id, typ
 
 
 def parent_message(connection, user, request_id, body):
+    from app.modules.orchestration import store
+
     scope.request_in_scope(user, request_id, connection=connection)
     require_complete(user, connection)
     req = _expire(connection, _lock(connection, request_id))
@@ -696,9 +698,14 @@ def parent_message(connection, user, request_id, body):
     reopened = False
     if is_a:
         # 보류된 상담 후보도 새 입력으로 대체되면 선택한 시간을 돌려줘야 한다.
-        superseded = connection.execute(text("""
+        superseded = connection.execute(text(f"""
             SELECT * FROM cards WHERE request_id=:id AND kind IN ('director_report','consult_slots','reply_draft')
               AND (status IN ('pending','in_review','unassigned') OR (kind='consult_slots' AND status='on_hold'))
+              AND NOT (kind='director_report' AND EXISTS (
+                SELECT FROM agent_reviews r JOIN agent_dispatch d ON (d.org_id,d.id)=(r.org_id,r.dispatch_id)
+                JOIN agent_holds h ON (h.org_id,h.dispatch_id)=(d.org_id,d.id)
+                WHERE (r.org_id,r.card_id)=(cards.org_id,cards.id) AND {store.ASK}
+                  AND h.code='H7' AND h.released_at IS NULL))
             ORDER BY id FOR NO KEY UPDATE
         """), {"id": request_id}).mappings().all()
     if req["type"] in CARE_REQUEST_TYPES:
