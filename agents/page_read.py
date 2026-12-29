@@ -1,0 +1,81 @@
+"""쪽 그림을 자료의 글로 옮겨요. read는 DB 없이 같은 업로드 경로를 재는 입구예요."""
+from concurrent.futures import ThreadPoolExecutor, wait
+import json
+import logging
+from time import monotonic
+from agents.ask import MASKED, ask
+from agents.event_book import PROMPTS
+from agents.llm import OpenAIModel, keep_trace
+from agents.photos import jev
+from app.core import page_images
+
+BUDGET = 45
+DIFF_PASS = 0.3  # 숫자 하나 바꾼 글 68/69를 이 값에서 잡았어요.
+WORDS = json.loads((PROMPTS / "page_read_questions.json").read_text())
+
+def _page(number, image, states, until, model, reasoning_effort):
+    before, doubt, raw = "", [], []
+    try:
+        for attempt in range(2):
+            if monotonic() >= until:
+                return
+            answer = ask("원 자료 옮기기", (PROMPTS / "page_read.md").read_text(),
+                         dict(before=before, doubt=doubt), MASKED, images=[image],
+                         model=model or OpenAIModel("DOCUMENT", timeout=max(.01, until-monotonic()), retry_delays=(), reasoning_effort=reasoning_effort))
+            raw = [*raw, dict(answer=answer)]
+            if not isinstance(content := answer.get("text"), str) or not content.strip():
+                raise ValueError("page_read_text")
+            states[number] = dict(text=content, doubt=[], marks=["unverified"], raw=raw)
+            if monotonic() >= until:
+                return
+            lines = {str(i): line.removeprefix("## ") for i, line in enumerate(content.splitlines()) if line.strip()}
+            questions = {"diff": WORDS["diff"] + "\n" + "\n".join(line.removeprefix("## ") for line in content.splitlines())} | {i: WORDS["line"].format(text=line) for i, line in lines.items()}
+            if attempt:
+                questions |= {"box"+i: {"type": "box", "instructions": WORDS["box"].format(text=line)} for i, line in lines.items()}
+            scores = jev.probabilities([image], questions)
+            raw = [*raw[:-1], dict(raw[-1], scores=scores)]
+            if "diff" not in scores:
+                states[number] = dict(states[number], raw=raw)
+                return
+            if scores["diff"] < DIFF_PASS:
+                states[number] = dict(text=content, doubt=[], marks=[], raw=raw)
+                return
+            if any(i not in scores for i in lines):
+                states[number] = dict(states[number], raw=raw)
+                return
+            low = [i for i in lines if scores[i] < .5] or sorted(lines, key=lambda i: scores[i])[:3]
+            doubt = [dict(page=number, text=lines[i], score=scores[i], box=scores.get("box"+i)) for i in low]
+            states[number] = dict(text=content, doubt=doubt, marks=["doubt"], raw=raw)
+            before = content
+    except Exception as error:
+        logging.getLogger(__name__).warning("page_read_failed error_type=%s", type(error).__name__)
+        states[number] = dict(states[number], raw=raw)
+
+def read(filename, data, names, *, enabled=True, model=None, reasoning_effort=None):
+    """글(text)·의심 줄(doubt)·초(seconds)·AI 원답(raw), 가린 그림과 안내를 반환해요."""
+    started = monotonic()
+    result = dict(skipped=[], unread=[], partial=[], texts=[])
+    images = page_images.pages(filename, data, names, **result)
+    result.update(images=images, text=None, doubt=[], marks=[], raw={})
+    if images and enabled and monotonic()-started < BUDGET:
+        numbers = [i for i in range(1, 7) if i not in result["skipped"]][:len(images)]
+        states = {n: dict(text=None, doubt=[], marks=["text_only"], raw=[]) for n in numbers}
+        pool = ThreadPoolExecutor(max_workers=6)
+        jobs = [pool.submit(keep_trace(lambda n=n, image=image: _page(n, image, states, started+BUDGET, model, reasoning_effort))) for n, image in zip(numbers, images)]
+        _, pending = wait(jobs, timeout=max(0, BUDGET-(monotonic()-started)))
+        pool.shutdown(wait=False, cancel_futures=True)
+        done = {n: states[n] for n in numbers}
+        # 기한 안에 돌아온 사전만 저장하고, 늦은 스레드의 답은 넣지 않아요.
+        result["text"] = "\n\n".join(s["text"] for s in done.values() if s["text"]) or None
+        if result["text"] and result["texts"]:
+            result["text"] = "\n\n".join(done.get(n, {}).get("text") or old for n, old in enumerate(result["texts"], 1) if n not in result["unread"])
+        result["doubt"] = [d for s in done.values() for d in s["doubt"]]
+        result["marks"] = [dict(page=n, kind=mark, text=WORDS[mark]) for n, s in done.items() for mark in s["marks"]]
+        result["marks"] += [dict(page=n, kind="text_only", text=WORDS["text_only"]) for n in result["skipped"] if n not in result["unread"]]
+        result["raw"] = {n: s["raw"] for n, s in done.items()}
+        if pending:
+            result["marks"].append(dict(page=0, kind="timeout", text=WORDS["timeout"]))
+    if result["text"] is None:
+        result["marks"].append(dict(page=0, kind="text_only", text=WORDS["text_only"]))
+    result["seconds"] = round(monotonic()-started, 3)
+    return result

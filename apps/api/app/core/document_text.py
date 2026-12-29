@@ -214,6 +214,10 @@ def _docx_table(table) -> list[str]:
 
 
 def _pdf(data) -> str:
+    return "\n".join(pdf_pages(data))
+
+
+def pdf_pages(data) -> list[str]:
     """쪽마다 선으로 그은 표는 칸대로, 그 밖의 글은 줄대로 위에서 아래 순서로 둔다."""
     pages = []
     with pdfplumber.open(BytesIO(data)) as pdf:
@@ -228,4 +232,4 @@ def _pdf(data) -> str:
                 grid = [[_cell((value or "").splitlines()) for value in row] for row in table.extract()]
                 blocks.append((table.bbox[1], _table(grid)))
             pages.append("\n".join(line for _, lines in sorted(blocks, key=lambda block: block[0]) for line in lines))
-    return "\n".join(pages)
+    return pages

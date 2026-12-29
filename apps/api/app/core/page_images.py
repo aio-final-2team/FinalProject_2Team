@@ -12,6 +12,13 @@ from agents.photos import faces
 
 log = logging.getLogger(__name__)
 
+def pages(filename, data, names, *, texts=None, **notes):
+    images = masked_pages(data, names, **notes) if filename.lower().endswith(".pdf") else []
+    if images and texts is not None:
+        from app.core.document_text import pdf_pages
+        texts.extend(pdf_pages(data))
+    return images
+
 def masked_pages(data, names, *, skipped=None, unread=None, partial=None):
     skipped = [] if skipped is None else skipped
     unread = [] if unread is None else unread
@@ -69,11 +76,13 @@ def masked_pages(data, names, *, skipped=None, unread=None, partial=None):
 def remove(doc):
     media.remove_files([f"_document_pages/{doc}.zip"])
 
-def store(doc, data, names):
+def store(doc, data, names, *, result=None):
     try:
         remove(doc)
         skipped, unread, partial = [], [], []
-        images = masked_pages(data, names, skipped=skipped, unread=unread, partial=partial)
+        images = masked_pages(data, names, skipped=skipped, unread=unread, partial=partial) if result is None else result["images"]
+        if result is not None:
+            skipped, unread, partial = (result[key] for key in ("skipped", "unread", "partial"))
         output = BytesIO()
         with ZipFile(output, "w") as archive:
             for n, image in zip((i for i in range(1, 7) if i not in skipped), images):
@@ -81,6 +90,7 @@ def store(doc, data, names):
             archive.writestr("skipped.json", json.dumps(skipped))
             archive.writestr("unread.json", json.dumps(unread))
             archive.writestr("partial.json", json.dumps(partial))
+            archive.writestr("read.json", json.dumps({k: result[k] for k in ("doubt", "marks")} if result else {}))
         media.save(output.getvalue(), {"extension": "zip"}, file_id=f"_document_pages/{doc}")
     except Exception as error:
         log.warning("page_images_store_failed error_type=%s", type(error).__name__)

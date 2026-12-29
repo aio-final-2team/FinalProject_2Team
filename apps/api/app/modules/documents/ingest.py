@@ -159,8 +159,8 @@ def rename(user, document_id, display_title):
         return _row(connection, user.org_id, document_id)
 
 
-def _parsed_from_upload(row, data: bytes) -> ParsedDocument:
-    content = extract_text(row["title"], data)
+def _parsed_from_upload(row, data: bytes, content=None) -> ParsedDocument:
+    content = extract_text(row["title"], data) if content is None else content
     if content.lstrip().startswith("---"):
         parsed = parse_document(content)
         body, chunks = parsed.body, parsed.chunks
@@ -339,10 +339,14 @@ def run_ingest(document_id, data: bytes, replaces):
         with transaction() as connection:
             row = connection.execute(text(_ROW.replace("WHERE d.id=:id AND d.org_id=:org", "WHERE d.id=:id")),
                                      {"id": document_id}).mappings().one()
-            parsed = _parsed_from_upload(row, data)
-            if row["title"].lower().endswith(".pdf") and row["doc_type"] in ("notice", "schedule"):
-                names = connection.scalars(text("SELECT DISTINCT display_name FROM children WHERE org_id=:org"), {"org": row["org_id"]}).all()
-                page_images.store(document_id, data, names)
+            names = connection.scalars(text("SELECT DISTINCT display_name FROM children WHERE org_id=:org"), {"org": row["org_id"]}).all()
+        from agents import page_read
+        from .answer import graph_enabled
+        reading = page_read.read(row["title"], data, names, enabled=graph_enabled()) if row["doc_type"] in ("notice", "schedule", "menu", "policy") else None
+        parsed = _parsed_from_upload(row, data, reading["text"]) if reading and reading["text"] is not None else _parsed_from_upload(row, data)
+        if reading:
+            page_images.store(document_id, data, names, result=reading)
+        with transaction() as connection:
             lock(connection, row["org_id"])
             suspicious_indexes = [chunk.index for chunk in parsed.chunks if suspicious_chunk(chunk.content)]
             for chunk in parsed.chunks:

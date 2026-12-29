@@ -49,6 +49,10 @@ async def _ask(jpeg, key, *, questions=None):
         values = {k: a["noul"] for k, a in answers.items() if k in wanted and a["type"] == "noul"}
         if any(type(v) not in (int, float) or not 0 <= v <= 1 for v in values.values()):
             raise ValueError
+        values |= {k: b for k, a in answers.items() if k in wanted and a["type"] == "box"
+                   and isinstance(b := a.get("box"), dict) and set(b) == {"top", "bottom", "left", "right"}
+                   and all(type(v) in (int, float) and 0 <= v <= 1 for v in b.values())
+                   and b["top"] < b["bottom"] and b["left"] < b["right"]}
         return values["answer"] if questions is None else values
 
 
@@ -78,7 +82,7 @@ def probabilities(images, questions):
         return {}
     try:
         with model_call(MODEL, "DOCUMENT"):
-            return asyncio.run(_ask(images, key, questions={str(k): {"type": "noul", "instructions": q}
+            return asyncio.run(_ask(images, key, questions={str(k): q if isinstance(q, dict) else {"type": "noul", "instructions": q}
                                                           for k, q in questions.items()}))
     except Exception as error:
         logging.getLogger(__name__).warning("Jev document %s", type(error).__name__)
