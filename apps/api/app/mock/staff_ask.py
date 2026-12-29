@@ -4,7 +4,7 @@ from datetime import timedelta
 
 from app.core.memory_rules import mask_child_names
 from app.core.staff_ask import offered, respond, staff_offers
-from app.mock import calendar, care, documents, store
+from app.mock import calendar, care, documents, memories, store
 from app.modules.documents.tools import StaffToolbox
 
 # AI 없이 확인 카드 화면을 보는 고정 문항이에요. AI가 고를 도구를 차례대로 적어 두고 카드는 같은 코드가 만들어요.
@@ -30,6 +30,8 @@ def ask(user, question, writer=None, checker=None):
                  and mask_child_names(question, [c.display_name]) != question]
         mine = set(store.classroom_ids_of(user.id))
         kids = [{"id": c.id, "name": c.display_name, "classroom_id": c.classroom_id} for c in named if c.classroom_id in mine]
+        names = [c.display_name for c in store.state().children.values() if c.org_id == user.org_id]
+        ours = {c.id for c in store.state().children.values() if c.org_id == user.org_id and c.classroom_id in mine}
         today = store.now().date()
         offers = staff_offers(user, question, today, lambda start, end: calendar.listing(user, start, end)["items"], sources,
                               [d for d in docs if store.state().document_classrooms.get(d)], kids, len(kids) < len(named))
@@ -46,9 +48,11 @@ def ask(user, question, writer=None, checker=None):
                     toolbox.call(name, args)
                 result = offered(toolbox)
                 return result
-            result = respond(question, search, sources, writer, checker, care=lambda: [
+            result = respond(question, search, sources, writer, checker, names, care=lambda: [
                 row for status in ("received", "assigned")
-                for row in care.listing(user, None, status, 1, 100, "created_at")["items"]], offers=offers, role=user.role)
+                for row in care.listing(user, None, status, 1, 100, "created_at")["items"]], notes=lambda: memories.care_notes_to_ask(user.org_id, ours),
+                named={"mine": sorted(c["name"] for c in kids), "other": len(kids) < len(named)} if user.role == "teacher" else None,
+                offers=offers, role=user.role)
             return result
         finally:
             store.add_event(None, "tool_called" if result is not None else "tool_failed",

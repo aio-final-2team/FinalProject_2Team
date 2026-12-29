@@ -153,6 +153,22 @@ def classroom_care_notes(connection, org_id, child_ids):
     return notes
 
 
+def care_notes_to_ask(connection, org_id, child_ids):
+    """담임이 물을 때 찾아볼 챙길 것이에요. 아이 화면처럼 보호자가 확인한 글만 주고, 지금 동의가 빠진 보호자의 글은 AI에 보내지 않게 표시해요.
+    누가 볼 수 있는지는 부르는 쪽이 반 범위로 먼저 확인해요."""
+    rows = connection.execute(text(f"""
+        SELECT c.display_name AS child_name,m.content,m.structured->>'category' AS category,
+               ARRAY(SELECT s.item FROM user_consents s WHERE s.org_id=m.org_id AND s.user_id=m.owner_id
+                     AND s.terms_version=:version) AS agreed
+        FROM memories m JOIN children c ON (c.id,c.org_id)=(m.child_id,m.org_id)
+        WHERE m.org_id=:org AND m.child_id=ANY(CAST(:ids AS uuid[])) AND m.kind='care_note'
+          AND m.confirm_status='confirmed' AND {CURRENT_MEMORY}
+        ORDER BY c.display_name,c.id,m.created_at DESC,m.id DESC
+    """), {"org": org_id, "ids": [str(i) for i in child_ids], "version": CONSENT_VERSION}).mappings()
+    return [{**{key: row[key] for key in ("child_name", "content", "category")},
+             "agreed": "care_note" in memory_kinds(set(row["agreed"]))} for row in rows]
+
+
 def classroom_allergy_items(connection, org_id, classroom_id):
     """반 아이들의 확인된 알레르기 품목. 누구 것인지는 넘기지 않아요."""
     return sorted({item for row in connection.execute(text(f"""

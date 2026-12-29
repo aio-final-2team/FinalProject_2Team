@@ -43,6 +43,8 @@ by_hand = ContextVar("by_hand", default=None)
 empty_reads = ContextVar("empty_reads", default=None)
 # 민감한 아이 정보를 묻는 항목의 종류(medication·pickup·other). 있으면 작성 AI를 부르지 않고 코드가 기록을 연다.
 child_info = ContextVar("child_info", default=None)
+# 교직원 질문에서 코드가 답 아래에 따로 붙이는 아이 기록. 작성·검사 AI는 원 자료에 있는 것만 본다.
+handled_below = ContextVar("handled_below", default="")
 HANDLED = "투약·귀가 요청의 처리 상태는 서버가 기록을 보고 답에 따로 적는다."
 # 문서 조각이 아닌 아이 개인 근거. card_evidence 대신 카드 초안에 남기고 이 칸들로 원 후보와 대조해요.
 PERSONAL = {"daily_note": ("note_id", "note_date"), "daily_record": ("record_id", "record_date"),
@@ -293,6 +295,11 @@ def _question_context(prompt, payload, use):
         payload["handled_by_server"] = HANDLED
         prompt += ("\nhandled_by_server에 적힌 부분은 서버가 답에 따로 적는다. 작성은 그 부분을 언급하지 않고 나머지만 답하고, "
                    "검사는 그 부분이 빠진 것을 누락으로 지적하지 않는다.")
+    if below := handled_below.get():
+        payload["handled_by_server"] = below
+        prompt += ("\nhandled_by_server에 적힌 아이 이야기는 선생님이 이 답 바로 아래에서 함께 읽는다. 이 답은 질문에서 그 부분을 뺀 나머지만 물은 것으로 보고 쓴다. "
+                   "자료에 없다거나 안내할 수 없다거나 다른 데서 확인하라고 쓰면 바로 아래 글과 어긋난다. 그 부분은 text·unanswered에 적지 않고, 답하지 못한 항목(partial·rest)이나 누락으로 세지 않는다. "
+                   "규정·일정·준비물처럼 chunks에 있는 안내는 그대로 답한다.")
     if (reads := empty_reads.get()) is not None:
         undated = [c["chunk_id"] for c in payload["chunks"] if c.get("chunk_id") is not None
                    and not str(c.get("effective_from") or "").strip()]
@@ -488,7 +495,7 @@ def _review(model, question, draft, candidates, attempt, trace, today=None, who=
                    "자료(chunks)에 없는 사실·날짜·숫자·준비물을 답처럼 말하거나 추측을 섞었으면 통과시키지 않는다. "
                    "확인해서 알려 주겠다는 말만 있으면 통과다.")
     if draft.get("conflict"):
-        prompt += "\nconflict=true인 draft는 질문의 답이 아니라 자료끼리 어떻게 다른지 쓴 설명이다. 자료마다 적힌 내용을 인용 그대로 옮겼는지 대조한다."
+        prompt += "\nconflict=true인 draft는 질문의 답이 아니라 자료끼리 어떻게 다른지 쓴 설명이다. 자료마다 적힌 내용을 뜻이 바뀌지 않게 옮겼는지 대조한다. 말을 줄이거나 날짜를 다른 꼴로 적은 것은 괜찮다."
     if "rest" in draft and not draft.get("conflict"):
         prompt += REST_CHECK
     payload = {"question": mask_sensitive(question), "asked_on": day_label(today), "draft": draft["text"],
@@ -578,9 +585,13 @@ def draft_answer(question: str, search, writer=None, checker=None, *, memories=(
         candidates = sorted((item for item in candidates if not suspicious_chunk(item["content"])),
                             key=lambda item: (item.get("source") in PERSONAL, item["score"]), reverse=True)[:8]
         candidates = gathered(gather_tools, "reply", 1, range(calls), (), candidates)
-    return write_answer(question, candidates, writer, checker, memories=memories, prior_answer=prior_answer,
-                        preferences=preferences, today=today, who=who,
-                        explain_conflict=explain_conflict, reply_card=reply_card, tell_rest=tell_rest, trace=trace, meta=meta)
+    token = handled_below.set(getattr(gather_tools, "handled", ""))
+    try:
+        return write_answer(question, candidates, writer, checker, memories=memories, prior_answer=prior_answer,
+                            preferences=preferences, today=today, who=who,
+                            explain_conflict=explain_conflict, reply_card=reply_card, tell_rest=tell_rest, trace=trace, meta=meta)
+    finally:
+        handled_below.reset(token)
 
 
 def write_answer(question, candidates, writer, checker, *, memories=(), prior_answer=None, preferences=(),

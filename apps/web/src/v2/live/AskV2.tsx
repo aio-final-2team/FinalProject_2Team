@@ -281,6 +281,7 @@ export default function AskV2() {
             <details className="card" style={{ padding: "10px 12px", gap: 8 }}>
               <summary style={{ cursor: "pointer", fontSize: 13, fontWeight: 700 }}>AI와 무엇을 함께할 수 있나요?</summary>
               <p className="fn">“이번 주 행사 준비물은?”처럼 물으면 필요한 자료를 찾아 답해요. 연결된 일은 말로 시킬 수도 있어요.</p>
+              {role !== "director" && <p className="fn">“우유 대신 두유 마시는 아이 있어?”처럼 물으면 보호자가 적어 준 챙길 것에서 찾아요.</p>}
               <p className="fn">“해 드릴까요?”라는 확인 카드에서 [네]를 누르면 이 대화에서 완료해요. 바꾸려면 [고치기]를 눌러 다시 말씀해 주세요.</p>
             </details>
           </section>}
@@ -319,7 +320,7 @@ function Answer({ turn, onRetry, onResult, onOther }: { turn: Turn; onRetry: (id
   if (turn.pending || turn.a === undefined) return <OnGroup><Dots /></OnGroup>;
   return (
     <OnGroup>
-      {turn.conflict && <span className="chip ai in">자료끼리 날짜가 달라요</span>}
+      {turn.conflict && <span className="chip ai in">자료끼리 내용이 달라요</span>}
       {turn.a && <div className="bub ans in" style={{ whiteSpace: "pre-line" }}><Typed text={turn.a} onDone={() => setTyped(true)} /></div>}
       {typed && turn.evidence && turn.evidence.length > 0 && <div className="in"><EvidenceChips items={turn.evidence} /></div>}
       {typed && turn.actions && turn.actions.length > 0 && <ActionCards cards={turn.actions} results={turn.results} onResult={onResult} onOther={onOther} />}

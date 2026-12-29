@@ -52,7 +52,21 @@ STAFF_TASKS = {
     "care": "보호자가 이 앱으로 보낸 투약(약 먹일 아이)과 귀가(누가 몇 시에 데리러 오는지) 요청 가운데 아직 안 끝난 것. "
             "받은함과 알림장에는 안 나온다",
     "allergy": "이 선생님 반 아이 가운데 보호자가 확인한 알레르기 메모가 있는 아이. 식단표의 알레르기 번호나 대체식은 안 나온다",
+    "child_notes": "이 선생님 반 아이마다 보호자가 적어 준 챙길 것(음식·잠·몸·마음·놀이·버릇에 관한 부탁)에서 질문에 맞는 아이와 그 글. "
+                   "어떤 아이가 그런지, 어떤 아이를 신경 써야 하는지, 한 아이를 어떻게 챙길지 물을 때 연다. "
+                   "담임이 맡은 아이들이라 보여 줘도 되고, 적어 준 것이 없으면 없다고 알려 주니 있을지 몰라도 연다. "
+                   "모두에게 알린 규정·행사·준비물은 안 나온다. 알레르기를 물었으면 이것 말고 allergy를 연다. "
+                   "알레르기 글도 여기 들어 있어서, 알레르기를 묻지 않았으면 allergy를 같이 열지 않는다",
     "attendance": "오늘 몇 명 오는지, 누가 왔거나 결석했는지. 앱에 기록이 없다고 알려 준다",
+}
+# 자료가 아니라 기록이라, 고르기만 하면 답은 코드가 써요.
+RECORD_TASKS = ("care", "allergy", "child_notes", "attendance")
+# 자료로 답을 쓰고 검사하는 AI에게, 그 답 아래에 무엇이 따로 붙는지 알려 주는 말이에요.
+RECORD_PARTS = {
+    "care": "약 먹일 아이와 누가 언제 데리러 오는지는 보호자가 앱으로 보낸 요청에서",
+    "allergy": "알레르기가 있는 아이가 누구인지는 보호자가 적어 준 글에서",
+    "child_notes": "어떤 아이가 그런지, 그 아이를 어떻게 챙길지는 보호자가 적어 준 글에서",
+    "attendance": "오늘 누가 왔는지는 출석 기록에서",
 }
 
 
@@ -137,6 +151,7 @@ class StaffToolbox:
     def __init__(self, search, offers=(), cards=tuple(STAFF_TASKS)):
         self.search, self.offers, self.cards = search, offers, cards
         self.searched, self.opened = False, set()
+        self.idle = False  # AI가 아무 데도 찾아보지 않고 끝냈는지
         self.unfinished, self.stuck = False, ""  # 목록만 봤거나 값이 틀려 한 번 더 골라야 하는지, 시킨 일을 끝내 카드로 못 만들면 할 말
         self.guide = guide(offers[0].today) if offers else ""
         self.found = {}  # 자료 조각 ref → 조각. 제안 도구가 있을 때만 붙여요
@@ -154,6 +169,7 @@ class StaffToolbox:
     def prepare(self, calls):
         """이번 차례를 시작해요. 제안 도구는 AI가 앞 차례에 이미 본 것만 받아요."""
         self.unfinished = False
+        self.idle = not (calls or self.searched or self.opened)
         if any(call["tool"] in offer.tools for call in calls for offer in self.offers):
             self.stuck = ""
         for offer in self.offers:
@@ -187,7 +203,12 @@ class StaffToolbox:
     @property
     def records(self):
         """개인 기록은 자료와 같이 찾았어도 코드가 답하도록 골라 둬요."""
-        return [task for task in STAFF_TASKS if task in self.opened and task in {"care", "allergy", "attendance"}]
+        return [task for task in STAFF_TASKS if task in self.opened and task in RECORD_TASKS]
+
+    @property
+    def handled(self):
+        """답 쓰는 AI와 검사 AI에게 알려 줄, 코드가 따로 답하는 부분이에요."""
+        return " ".join(f"{RECORD_PARTS[task]} 서버가 따로 찾아 이 답 바로 아래에 붙인다." for task in self.records)
 
     def specs(self):
         cards = "; ".join(f"{task}={STAFF_TASKS[task]}" for task in self.cards)

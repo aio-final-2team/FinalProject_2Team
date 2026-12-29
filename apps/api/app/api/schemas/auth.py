@@ -48,7 +48,7 @@ class ChildCareNote(BaseModel):
 
 
 class ClassChildOut(ChildOut):
-    care_notes: list[ChildCareNote] = Field(default_factory=list, description="보호자가 확인한 돌봄 메모(새것부터). 그 반 담임·같은 원 원장이 보는 화면용이고 AI에는 보내지 않아요")
+    care_notes: list[ChildCareNote] = Field(default_factory=list, description="보호자가 확인한 돌봄 메모(새것부터). 그 반 담임·같은 원 원장이 보는 화면용이에요. 담임이 'AI에게 묻기'에서 물으면 이름을 가린 글만 찾는 AI에 보내요")
 
 
 class ChildList(BaseModel):

@@ -59,6 +59,7 @@ SITES = {  # 이름: (파일, 함수). 모델에 보낼 글을 만드는 함수�
     "보호자 기억": (API + "modules/memories/memories.py", "after_request"),
     "기억 안전 확인": (API + "modules/memories/memories.py", "safe_candidate"),
     "돌봄 메모 분류": (API + "modules/memories/memories.py", "classify_care_note"),
+    "챙길 것 고르기": ("agents/care_notes.py", "pick.answer"),
     "거절 규칙": (API + "modules/memories/memories.py", "suggest_rule"),
     "놓친 얘기": (API + "core/missed.py", "summary"),
     "품질 채점": (API + "core/online_judge.py", "evaluate"),
@@ -289,6 +290,15 @@ def 교직원_질문(app):
     from app.modules.documents.staff_ask import ask as staff_ask
 
     assert staff_ask(users.get_user(seed.TEACHER), BODY)["evidence"]
+
+
+@route(자료_찾기=Rule(("아이 이름",)), 챙길_것_고르기=Rule(("아이 이름",), sends=("돌봄 메모",)))
+def 챙길_것_질문(app):
+    from app.modules.documents.staff_ask import ask as staff_ask
+
+    app.answers["자료 찾기"] = dict(calls=[dict(tool="open_task", args=dict(task="child_notes"))], done=True)
+    app.answers["챙길 것 고르기"] = lambda data: dict(notes=[dict(no=row["no"], fits=True) for row in data["notes"]])
+    assert f"· 하늘 · “{NOTE}”" in staff_ask(users.get_user(seed.TEACHER), f"하늘이 챙길 것 알려 줘 {PHONE}")["answer"]
 
 
 TALK = f"교사: 하늘이가 노을이와 다퉜어요. 보호자: 바다에게도 물어볼게요. {PHONE}"
