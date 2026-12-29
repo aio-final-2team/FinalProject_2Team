@@ -17,23 +17,40 @@ from docx import Document
 from docx.table import Table
 from docx.text.paragraph import Paragraph
 import pdfplumber
+from PIL import Image, ImageOps
 
 from app.core.constants import DOCUMENT_SIZE_MESSAGE, MAX_DOCUMENT_BYTES
 from app.modules.documents.parsing import DocumentFormatError
 
 SAVE_AS_MESSAGE = "한글에서 hwpx나 PDF로 저장해 올려 주세요"
 MAX_TABLE_CELLS = 100_000
+IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".webp"}
+UNREAD_DOCUMENT = "서류를 읽지 못했어요. 글씨가 또렷하게 보이게 다시 올려 주세요."
+
+
+def document_image(data):
+    try:
+        with Image.open(BytesIO(data)) as image:
+            if image.format not in {"JPEG", "PNG", "WEBP"}:
+                raise ValueError("document_image_format")
+            image.load()
+            return ImageOps.exif_transpose(image).convert("RGB")
+    except Exception as error:
+        raise DocumentFormatError(UNREAD_DOCUMENT) from error
 
 
 def extract_text(filename: str, data: bytes) -> str:
     suffix = PurePath(filename).suffix.lower()
+    if suffix in IMAGE_SUFFIXES:
+        document_image(data).close()
+        return ""
     if suffix in {".md", ".markdown", ".txt"}:
         try:
             return data.decode("utf-8")
         except UnicodeDecodeError as error:
             raise DocumentFormatError("UTF-8 글 파일이 아니에요") from error
     if suffix not in {".pdf", ".docx", ".hwpx", ".hwp"}:
-        raise DocumentFormatError("지금은 .md·.txt·.pdf·.docx·.hwpx·.hwp 글 파일만 읽을 수 있어요")
+        raise DocumentFormatError("PDF·한글·워드·글 파일이나 찍은 서류를 올릴 수 있어요")
     try:
         content = to_markdown(suffix, data)
     except DocumentFormatError:
@@ -41,7 +58,7 @@ def extract_text(filename: str, data: bytes) -> str:
     except Exception as error:  # 잘못된 컨테이너·PDF·XML도 기존 적재 오류로 표시한다.
         raise DocumentFormatError("자료를 읽지 못했어요.") from error
     if not content.strip():
-        raise DocumentFormatError(SAVE_AS_MESSAGE)
+        raise DocumentFormatError(UNREAD_DOCUMENT if suffix == ".pdf" else SAVE_AS_MESSAGE)
     return content
 
 

@@ -1,11 +1,12 @@
 """문서 업로드·조각·근거의 메모리 구현."""
 
 from hashlib import sha256
+from pathlib import PurePath
 from uuid import uuid4
 
 from app.core import config
 from app.core.errors import ApiError
-from app.core.document_text import extract_text
+from app.core.document_text import IMAGE_SUFFIXES, UNREAD_DOCUMENT, extract_text
 from app.modules.documents.parsing import DocumentFormatError, split_chunks
 from app.modules.documents.public_title import new_display_title, public_title
 from app.mock import store
@@ -94,6 +95,8 @@ def upload(user, filename, data, doc_type, visibility, classroom_ids, effective_
             if "[실패]" in filename:
                 raise DocumentFormatError("자료를 읽지 못했어요.")
             content = extract_text(filename, data)
+            if not content and PurePath(filename).suffix.lower() in IMAGE_SUFFIXES:
+                raise DocumentFormatError(UNREAD_DOCUMENT)
         except DocumentFormatError as error:
             message = str(error)
         failed = message is not None

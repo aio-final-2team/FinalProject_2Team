@@ -1,23 +1,53 @@
-"""PDF의 가린 쪽만 MEDIA_DIR 안에 둬요. 공개 사진 행이나 주소는 만들지 않아요."""
+"""자료 쪽 그림을 MEDIA_DIR에 비공개로 둬요. 글자 PDF만 가리고 스캔·찍은 서류는 그대로 읽어요."""
 from io import BytesIO
 from zipfile import ZipFile
 import logging
 import json
-from PIL import ImageDraw
+from pathlib import PurePath
+from PIL import Image, ImageDraw
 import pdfplumber
 from app.core import config, media
 from app.core.memory_rules import mask_child_names
-from agents.guardrails.sensitive import SENSITIVE
+from agents.guardrails.sensitive import SENSITIVE, mask_sensitive
+from app.core.document_text import IMAGE_SUFFIXES, document_image
 from agents.photos import faces
 
 log = logging.getLogger(__name__)
 
 def pages(filename, data, names, *, texts=None, **notes):
+    if PurePath(filename).suffix.lower() in IMAGE_SUFFIXES:
+        image = document_image(data)
+        image.thumbnail((2400, 2400), Image.Resampling.LANCZOS)
+        output = BytesIO()
+        image.save(output, "JPEG", quality=95, subsampling=0)
+        image.close()
+        if texts is not None:
+            texts.append("")
+        if not config.settings.event_page_images:
+            notes.setdefault("skipped", []).append(1)
+            return []
+        return [output.getvalue()]
     images = masked_pages(data, names, **notes) if filename.lower().endswith(".pdf") else []
-    if images and texts is not None:
+    if filename.lower().endswith(".pdf") and texts is not None:
         from app.core.document_text import pdf_pages
-        texts.extend(pdf_pages(data))
+        try:
+            texts.extend(pdf_pages(data))
+        except Exception:
+            pass  # 깨진 PDF는 글 추출 경로의 기존 오류 안내로 끝내요.
     return images
+
+def finish(reading):
+    """읽기 순서는 그대로 두고, 실제 대체 글이 있는 쪽에만 글 추출 안내를 남겨요."""
+    texts = reading["texts"]
+    if texts:
+        fallback = set(reading["skipped"]) | {m["page"] for m in reading["marks"] if m["kind"] == "text_only"}
+        if reading["text"] is None:
+            fallback.update(range(1, len(texts) + 1))
+        reading["unread"] = sorted(set(reading["unread"]) | {n for n in fallback if n and not texts[n-1].strip()})
+        reading["marks"] = [m for m in reading["marks"] if m["kind"] != "text_only"] + [
+            dict(page=n, kind="text_only", text="글자만 읽었어요") for n in sorted(fallback) if n and texts[n-1].strip()]
+    reading["doubt"] = [dict(d, text=mask_sensitive(d["text"])) for d in reading["doubt"]]
+    return reading
 
 def masked_pages(data, names, *, skipped=None, unread=None, partial=None):
     skipped = [] if skipped is None else skipped
@@ -27,14 +57,15 @@ def masked_pages(data, names, *, skipped=None, unread=None, partial=None):
     try:
         with pdfplumber.open(BytesIO(data)) as pdf:
             total = len(pdf.pages)
-            unread.extend(n for n, page in enumerate(pdf.pages, 1) if len(page.chars) < 20)
             if total > 6 or not config.settings.event_page_images:
                 skipped.extend(range(1, len(pdf.pages) + 1))
                 return []
             result = []
             for number, page in enumerate(pdf.pages, 1):
-                if number in unread:
-                    skipped.append(number)
+                if len(page.chars) < 20:
+                    output = BytesIO()
+                    page.to_image(resolution=200).original.convert("RGB").save(output, "JPEG", quality=95, subsampling=0)
+                    result.append(output.getvalue())
                     continue
                 # 읽는 순서로 이어 좌표를 보존해요. 단어·줄 사이에 떨어진 이름도 같은 이름 가림 함수가 찾아요.
                 chars = [(letter, c) for w in page.extract_words(return_chars=True) for c in [*w["chars"], {"text": " "}] for letter in c["text"]]

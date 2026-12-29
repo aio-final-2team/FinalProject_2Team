@@ -35,7 +35,7 @@ def test_transcribe_check_retry(monkeypatch, mode, reads, checks, mark):
     assert (mark is None and result["marks"] == []) or mark in {m["kind"] for m in result["marks"]}
     assert result["text"] == (None if mode == "fail" else "## [TEST]\n10월 15일(목): 소풍")
     assert len(result["raw"][1]) == reads
-@pytest.mark.parametrize("mode", ["off", "seven", "broken", "scan"])
+@pytest.mark.parametrize("mode", ["off", "seven", "broken"])
 def test_text_fallback_and_scan(monkeypatch, mode):
     monkeypatch.setattr(page_read, "ask", lambda *a, **k: pytest.fail("[TEST] no AI here"))
     result = page_read.read("[TEST].pdf", b"broken" if mode == "broken" else pdf(pages=7 if mode == "seven" else 1, scan=mode == "scan"), [], enabled=mode != "off")

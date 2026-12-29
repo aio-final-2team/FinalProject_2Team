@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./client";
+import { shrink } from "@/lib/photoFile";
 
 /** 자료 (API 28·29, 문서 3.23). 상세에 본문 조각(chunks)이 온다. suspicious는 시키는 말처럼 보이는 문단이 있는 조각. 그 문단만 검색·답변에서 빠진다 */
 export type Chunk = { index: number; location: string | null; content: string; suspicious: boolean };
@@ -43,10 +44,17 @@ export const useDocuments = (refresh = false) => useQuery({
 export const useDocument = (id?: string) => useQuery({ queryKey: ["document", id], queryFn: () => api<{ document: Doc }>(`/api/v1/documents/${id}`).then((r) => r.document), enabled: !!id, refetchInterval: q => { const r = q.state.data?.menu_review; return r?.state === "reading" || q.state.data?.comparison === "waiting" ? 2000 : r?.questions === null ? 5000 : false; } });
 
 export const VISIBILITY_LABEL: Record<string, string> = { all: "모두", parents: "보호자만", staff: "교직원만" };
-/** 서버가 읽을 수 있는 파일 (apps/api/app/core/document_text.py): .md·.markdown·.txt(UTF-8)·.pdf·.docx·.hwpx·.hwp(한글 5.0 뒤), 2MiB 이하. 한글 97 같은 옛 .hwp·암호 파일은 서버가 까닭을 적어 돌려보낸다 */
-export const DOC_FILE_TYPES = ".md,.markdown,.txt,.pdf,.docx,.hwpx,.hwp";
-export const DOC_FILE_RE = /\.(md|markdown|txt|pdf|docx|hwpx|hwp)$/i;
+/** 글·PDF·워드·한글·찍은 서류(jpg/jpeg/png/webp), 서버는 2MiB 이하. 그림은 올리기 전에 2400 JPEG로 준비한다 */
+export const DOC_FILE_TYPES = ".md,.markdown,.txt,.pdf,.docx,.hwpx,.hwp,.jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp";
+export const DOC_FILE_RE = /\.(md|markdown|txt|pdf|docx|hwpx|hwp|jpg|jpeg|png|webp)$/i;
+export const DOC_IMAGE_RE = /\.(jpg|jpeg|png|webp)$/i;
 export const MAX_DOC_BYTES = 2 * 1024 * 1024;
+export const DOC_FILE_HINT = "PDF·한글·워드·글 파일이나 찍은 서류를 올릴 수 있어요";
+export async function fitDocument(file: File): Promise<File> {
+  const fit = await shrink(file, { maxBytes: MAX_DOC_BYTES, maxEdge: 2400, qualities: [.95, .85, .75], shrinkMore: false });
+  if (!fit) throw new Error("서류를 2MB 이하로 줄이지 못했어요. 글씨가 또렷하게 보이게 다시 올려 주세요.");
+  return fit;
+}
 
 /** 자료 올리기 (API 27). 새 자료는 202, 같은 파일이 이미 있으면 200 + 기존 자료. 적재 결과는 응답의 ingest_status(succeeded·failed) */
 export function useUploadDocument() {

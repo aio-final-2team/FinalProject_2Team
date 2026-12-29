@@ -57,7 +57,8 @@ def document_bytes(suffix, content="[TEST] picnic supplies"):
 
 def rejection_cases():
     for suffix in ("pdf", "docx", "hwpx"):
-        yield "empty." + suffix, document_bytes(suffix, ""), "한글에서 hwpx나 PDF로 저장해 올려 주세요"
+        yield "empty." + suffix, document_bytes(suffix, ""), ("서류를 읽지 못했어요. 글씨가 또렷하게 보이게 다시 올려 주세요."
+                                                               if suffix == "pdf" else "한글에서 hwpx나 PDF로 저장해 올려 주세요")
         yield "broken." + suffix, ("[TEST] broken " + suffix).encode(), "자료를 읽지 못했어요."
     yield "broken.hwp", b"[TEST] hwp", "한글 파일이 깨져서 읽지 못했어요. 한글에서 다시 저장해 올려 주세요"
-    yield "other.rtf", b"[TEST] rtf", "지금은 .md·.txt·.pdf·.docx·.hwpx·.hwp 글 파일만 읽을 수 있어요"
+    yield "other.rtf", b"[TEST] rtf", "PDF·한글·워드·글 파일이나 찍은 서류를 올릴 수 있어요"

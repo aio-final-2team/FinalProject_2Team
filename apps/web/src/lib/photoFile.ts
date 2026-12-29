@@ -9,26 +9,26 @@ const MAX_PIXELS = 4096 * 4096;
 export class PhotoFileError extends Error {}
 
 /** 큰 사진을 JPEG로 다시 저장한다. 방향은 브라우저가 세워서 그려 주므로 픽셀에 그대로 담긴다. 못 줄이면 null */
-async function shrink(file: File): Promise<File | null> {
+export async function shrink(file: File, { maxBytes = MAX_PHOTO_BYTES, maxEdge = Infinity, qualities = [0.9], shrinkMore = true } = {}): Promise<File | null> {
   const url = URL.createObjectURL(file);
   const img = new Image();
   const canvas = document.createElement("canvas");
   try {
     img.src = url;
     await img.decode();
-    let scale = Math.min(1, Math.sqrt(MAX_PIXELS / (img.naturalWidth * img.naturalHeight)));
-    for (let i = 0; i < 8; i++) {
-      canvas.width = Math.floor(img.naturalWidth * scale);
-      canvas.height = Math.floor(img.naturalHeight * scale);
+    let scale = Math.min(1, maxEdge / Math.max(img.naturalWidth, img.naturalHeight), Math.sqrt(MAX_PIXELS / (img.naturalWidth * img.naturalHeight)));
+    for (let i = 0; i < (shrinkMore ? 8 : qualities.length); i++) {
+      canvas.width = Math.max(1, Math.floor(img.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.floor(img.naturalHeight * scale));
       const ctx = canvas.getContext("2d")!;
       ctx.fillStyle = "#fff"; /* JPEG는 투명을 못 담아 검게 나온다 */
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.imageSmoothingQuality = "high";
       ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/jpeg", 0.9));
+      const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/jpeg", qualities[Math.min(i, qualities.length - 1)]));
       if (!blob) return null;
-      if (blob.size <= MAX_PHOTO_BYTES) return new File([blob], `${file.name.replace(/\.[^.]*$/, "")}.jpg`, { type: "image/jpeg", lastModified: file.lastModified });
-      scale *= Math.min(0.9, Math.sqrt(MAX_PHOTO_BYTES / blob.size));
+      if (blob.size <= maxBytes) return new File([blob], `${file.name.replace(/\.[^.]*$/, "")}.jpg`, { type: "image/jpeg", lastModified: file.lastModified });
+      if (shrinkMore) scale *= Math.min(0.9, Math.sqrt(maxBytes / blob.size));
     }
     return null;
   } catch {
