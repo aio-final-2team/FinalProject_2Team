@@ -17,7 +17,7 @@ const { page } = await fixture(`import {NoticesV2,CalendarV2} from '@/v2/live/Mo
   '@/v2/live/media': `export const AiLine = () => null; export const ALLERGY_RE=/.^/,dayLong=d=>d,dayShort=d=>d,Face=()=>null,MealImg=()=>null,thisWeek=()=>({today:'2026-12-24',from:'2026-12-21'}),
     useAllergyNames=()=>({}),useClassId=()=>'c',useKids=()=>({}),useMealPhotos=()=>({}),useWeekMenu=()=>({});`,
   '@/v2/live/OnState': 'export const LoadFail=()=>null,LoadFailLine=LoadFail,Fail=LoadFail,OnState=LoadFail;',
-  '@/v2/live/InboxV2': 'export const Empty=()=>null;', '@/v2/live/AudienceCard': 'export default ()=>null;', '@/v2/live/DocUploadSheet': 'export default ()=>null;',
+  '@/v2/live/InboxV2': 'export const Empty=()=>null;', '@/v2/live/AudienceCard': 'export default ()=>null;', '@/v2/live/ThreadActions': 'export const Sheet = () => null;', '@/v2/live/DocUploadSheet': 'export default ()=>null;',
 });
 const doc = { id: 'd1', title: '겨울방학 안내', doc_type: 'notice', status: 'active', effective_from: '2026-12-21', effective_to: null, chunks: [{ index: 0, location: '본문', content: '방학이에요' }] };
 const open = (role, ...at) => { globalThis.docs = { role, doc }; return page(...at); };

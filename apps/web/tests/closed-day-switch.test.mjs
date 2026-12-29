@@ -11,7 +11,7 @@ const { renderPage } = await fixture(`import {CalendarV2} from '@/v2/live/MoreV2
     useAllergyNames=()=>({}),useClassId=()=>'c',useKids=()=>({}),useMealPhotos=()=>({}),useWeekMenu=()=>({});`,
   '@/components/Toast': 'export const useToast=()=>()=>{};',
   '@/v2/live/OnState': 'export const LoadFail=()=>null,LoadFailLine=LoadFail,Fail=LoadFail,OnState=LoadFail;',
-  '@/v2/live/DocUploadSheet': 'export default () => null;',
+  '@/v2/live/ThreadActions': 'export const Sheet = () => null;', '@/v2/live/DocUploadSheet': 'export default () => null;',
   /* 그림 파일(svg?raw·import.meta.glob)은 시험 묶음이 못 읽어서 그림 부품만 비워요 */
   ...shells,
   '@/components/Brand': 'export const Buddy=()=>null,BuddyMotion=()=>null,SymbolMark=()=>null,Wordmark=()=>null,MainLogo=()=>null;',
@@ -21,7 +21,7 @@ const { renderPage } = await fixture(`import {CalendarV2} from '@/v2/live/MoreV2
       useDeleteBusyBlock=()=>({}),useNotificationSettings=()=>({}),useSaveNotificationSettings=()=>({});`,
 });
 const event = { document_id: 'doc', title: '겨울방학', date: '2026-12-24', end_date: '2027-01-03' };
-const nodes = node => !node || typeof node !== 'object' ? [] : [node, ...[node.props?.children].flat(Infinity).flatMap(nodes)];
+const nodes = node => !node || typeof node !== 'object' ? [] : [node, ...[node.props?.children, node.props?.rows?.map(r => r.node)].flat(Infinity).flatMap(nodes)];
 const open = (role, item = {}, pending = false) => {
   globalThis.calendar = { role, pending, item: { ...event, document_title: '안내', location: '', confirmed: true, event_id: 'e1', closed: false, ...item } };
   return nodes(renderPage()).find(n => n.type === 'button' && n.props.children === '쉬는 날로');

@@ -163,10 +163,13 @@ def test_add_event_shows_why_the_server_refused(live, client, director):
     page, open_page, _ = live
     page.route(re.compile(r"/api/v1/calendar/events$"), lambda r: r.fulfill(status=422, json={
         "error": {"code": "VALIDATION_FAILED", "message": "쉬는 날은 원 전체 자료로만 정할 수 있어요."}}))
-    open_page("director", "/director/calendar")  # 일정 더하기는 원장님 화면에만 있어요
-    page.get_by_label("일정이 나온 자료").select_option(index=1)
-    page.get_by_label("일정 이름").fill("[TEST] 재량 휴업")
-    page.get_by_role("button", name="확인하고 더하기").click()
+    open_page("teacher", "/teacher/calendar")
+    page.get_by_role("button", name="일정 더하기").click()
+    page.wait_for_timeout(500)  # 창이 다 올라온 뒤부터 누름을 받는다
+    sheet = page.get_by_role("dialog", name="일정 더하기")
+    sheet.get_by_label("일정이 나온 자료").select_option(index=1)
+    sheet.get_by_label("일정 이름").fill("[TEST] 재량 휴업")
+    sheet.get_by_role("button", name="일정 더하기").click()
     page.get_by_role("alert").filter(has_text="쉬는 날은 원 전체 자료로만 정할 수 있어요.").wait_for()
 
 

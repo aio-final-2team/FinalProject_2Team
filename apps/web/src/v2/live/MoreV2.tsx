@@ -1,5 +1,6 @@
 import { LoadFail, LoadFailLine, Fail, OnState } from "./OnState";
 import { useToast } from "@/components/Toast";
+import { EventRow, MonthCal, ScheduleList, useSchedule } from "../MonthCal";
 import { DaySlide, DayTabs, MealList, MenuDocs, useWeekDays, WeekTabs } from "../WeekPlan";
 import { dayWord, mdText, range } from "./when";
 import { useEffect, useState } from "react";
@@ -14,12 +15,13 @@ import { BEFORE_FIRST, docSpans } from "@/domain/docSpans";
 import { docKind, docTitle } from "@/domain/docTitle";
 import { isDeletable, KIND_LABEL, REASON_LABEL, statusOf, useDeleteMemory, useMemories, useRuleDecision, useSavedAnswerStatus, type Memory } from "@/api/memory";
 import { RELATION_LABEL, useDecideJoinRequest, useJoinRequests } from "@/api/account";
-import { calendarQuery, useConfirmEvent, BUSY_LABEL, kstDate, kstDay, kstHm, useBusyBlocks, useCreateBusyBlock, useDeleteBusyBlock, useNotificationSettings, useSaveNotificationSettings, type BusyKind } from "@/api/staff";
+import { useConfirmEvent, BUSY_LABEL, kstDate, kstDay, kstHm, useBusyBlocks, useCreateBusyBlock, useDeleteBusyBlock, useNotificationSettings, useSaveNotificationSettings, type BusyKind } from "@/api/staff";
 import { usePushOpen } from "@/app/usePushOpen";
 import { useNotifications, useReadNotification, type Notification } from "@/api/notifications";
 import { TYPE_LABEL } from "@/api/requests";
 import { failedPhotoPath } from "@/features/notes/photos/photoDate";
 import DocUploadSheet from "./DocUploadSheet";
+import { Sheet } from "./ThreadActions";
 import { AGENT } from "@/domain/agentNames";
 import { AiLine, dayLong, dayShort, Face, MealImg, thisWeek, useClassId, useKids, useMealPhotos, useWeekMenu } from "./media";
 
@@ -105,7 +107,6 @@ export function MealsV2() {
 /* ── 원 일정: 달력(아이엠스쿨 학사일정처럼 일정 있는 날만 점) + 고른 날 목록. 데이터는 원 일정 API(63) ── */
 type CalSource = { document_id: string; document_title: string; location: string };
 type CalItem = CalSource & { date: string; end_date: string | null; title: string; conflict?: boolean; conflict_dates?: string[]; sources?: CalSource[]; confirmed?: boolean; event_id?: string | null; closed?: boolean };
-const iso = (y: number, m: number, d: number) => new Date(Date.UTC(y, m, d)).toISOString().slice(0, 10);
 const calendarName = (item: CalItem) => item.title.replace(/\s+/g, "");
 const comparisonDates = (item: CalItem) => [...new Set([item.date, ...(item.conflict_dates ?? [])])].sort();
 
@@ -149,25 +150,22 @@ export function CalendarV2() {
   const home = role === "director" ? "/director/overview" : "/teacher/all";
   const [params] = useSearchParams();
   const suppliedDate = params.get("date");
-  const firstDate = suppliedDate && /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(suppliedDate) ? suppliedDate : today;
-  const [ym, setYm] = useState({ y: Number(firstDate.slice(0, 4)), m: Number(firstDate.slice(5, 7)) - 1 });
-  const [sel, setSel] = useState(firstDate);
-  const from = iso(ym.y, ym.m, 1), to = iso(ym.y, ym.m + 1, 0);
-  const q = useQuery(calendarQuery(from, to));
-  const items: CalItem[] = q.data?.items ?? [];
-  const closedDays = new Set(q.data?.closed_days ?? []);
+  const s = useSchedule(today, suppliedDate && /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(suppliedDate) ? suppliedDate : null);
+  const sel = s.sel ?? today;
+  const q = s.monthQ;
+  const items: CalItem[] = s.items;
   const confirm = useConfirmEvent();
-  const on = (d: string) => items.filter((e) => e.date === d || (e.end_date && e.date <= d && d <= e.end_date));
-  const lead = new Date(`${from}T00:00:00Z`).getUTCDay();
-  const days = Number(to.slice(8));
-  const cells = [...Array(lead).fill(null), ...Array.from({ length: days }, (_, i) => iso(ym.y, ym.m, i + 1))];
-  const move = (n: number) => { const d = new Date(Date.UTC(ym.y, ym.m + n, 1)); setYm({ y: d.getUTCFullYear(), m: d.getUTCMonth() }); setSel(d.toISOString().slice(0, 10)); };
-  const picked = on(sel);
+  const toast = useToast();
+  const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<CalItem | null>(null);
+  const docs = useDocuments();
+  /* 원 전체 일정은 원장님이, 우리 반 자료의 일정은 선생님도 날짜를 고친다. 서버는 쉬는 날만 막아서 화면에서 가린다 */
+  const canEdit = (e: CalItem) => !!e.event_id && (canClose || (!e.closed && !!docs.data?.find((d) => d.id === e.document_id)?.classroom_ids?.length));
   const comparisons = new Map(items.filter((event) => event.conflict)
     .map((event) => [JSON.stringify([calendarName(event), comparisonDates(event)]), event]));
   return (
     <>
-      <Head title="원 일정" sub="확인한 일정만 보호자에게 보여요." back={role === "director" ? "현황" : "전체"} to={home} />
+      <Head title="원 일정" sub="올린 자료의 날짜를 모았어요. 확정한 일정만 학부모님께 보여요." back={role === "director" ? "현황" : "전체"} to={home} right={<button type="button" className="btn sm" onClick={() => setAdding(true)}>일정 더하기</button>} />
       <main className="main">
         {comparisons.size > 0 && (
           <Group title="먼저 확인할 일정">
@@ -176,76 +174,38 @@ export function CalendarV2() {
             </div>
           </Group>
         )}
-        <section className="card">
-          <div className="row" style={{ justifyContent: "space-between" }}>
-            <button type="button" className="ib44" aria-label="이전 달" onClick={() => move(-1)} style={{ transform: "scaleX(-1)" }}><Chev /></button>
-            <h2 className="num" style={{ fontFamily: "var(--disp)", fontSize: 18 }}>{ym.y}년 {ym.m + 1}월</h2>
-            <button type="button" className="ib44" aria-label="다음 달" onClick={() => move(1)}><Chev /></button>
-          </div>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", rowGap: 4, textAlign: "center" }}>
-            {["일", "월", "화", "수", "목", "금", "토"].map((w, i) => <span key={w} className="cap" style={{ paddingBottom: 4, color: i === 0 ? "var(--danger)" : undefined }}>{w}</span>)}
-            {cells.map((d, i) => {
-              if (!d) return <span key={`e${i}`} />;
-              const has = on(d).length > 0, warn = items.some((e) => e.conflict && e.date === d), isSel = d === sel, isToday = d === today;
-              return (
-                <button key={d} type="button" onClick={() => setSel(d)} aria-label={`${dayLong(d)}${has ? `, 일정 ${on(d).length}개` : ""}${warn ? ", 날짜 다름" : ""}`} aria-pressed={isSel}
-                  style={{ height: 44, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 3 }}>
-                  <span className="num" style={{ width: 30, height: 30, borderRadius: 15, display: "grid", placeItems: "center", fontSize: 15, fontWeight: isSel || isToday ? 700 : 500,
-                    background: isSel ? "var(--ink)" : "transparent", color: isSel ? "var(--page)" : isToday ? "var(--blue)" : i % 7 === 0 || closedDays.has(d) ? "var(--danger)" : "var(--ink)" }}>{Number(d.slice(8))}</span>
-                  <span style={{ width: 5, height: 5, borderRadius: 3, background: warn ? "var(--lav)" : has ? "var(--blue-fill)" : "transparent" }} />
-                </button>
-              );
-            })}
-          </div>
-        </section>
-        {/* 12/21 성주: 달 전체 목록은 빼고, 고른 날짜의 일정만 보여 준다 */}
-        <Group title={`${dayLong(sel)}${sel === today ? " · 오늘" : ""}`}>
-          {picked.length > 0 ? (
-            <section className="card flush"><div className="list">
-              {picked.map((e) => (
-                <div key={e.date + e.title + e.document_title} className="li" style={{ alignItems: "flex-start" }}>
-                  <div className="f1">
-                    <p className="t" style={{ fontSize: 15, fontWeight: 600 }}>
-                      {e.title}{e.end_date && <span className="cap num"> · {range(e.date, e.end_date)}</span>}
-                    </p>
-                    <p className="m" style={{ fontSize: 13, color: "var(--ink2)" }}>
-                      {[e.location, ...(e.sources ?? [e]).map((source) => source.document_title)].filter(Boolean).join(" · ")}
-                    </p>
-                  </div>
-                  {e.conflict && <span className="chip" style={{ background: "var(--lav-tint)", color: "var(--lav)" }}>날짜 다름</span>}
-                  {/* 12/24 원 일정 하나로: 확인한 일정만 보호자에게 간다. 후보는 '확인'(쉬는 날이면 '쉬는 날'), 확인한 것은 '취소' */}
+        <MonthCal s={s} />
+        <ScheduleList s={s} fail={<LoadFail title="일정을 불러오지 못했어요" onRetry={() => void s.q.refetch()} />}
+          rows={s.rows.map((e) => ({ e, node: (
+                <EventRow key={e.date + e.title + e.document_id} e={e} today={today} note={[...new Set([e.location, ...(e.sources ?? [e]).map((source) => source.document_title)])].filter(Boolean).join(", ")} warn={e.conflict ? "자료마다 날짜가 달라요." : undefined}>
+                  {/* 12/24 원 일정 하나로: 확정한 일정만 보호자에게 간다. 후보는 '확정하기'(쉬는 날이면 '쉬는 날로 확정'), 확정한 것은 '수정하기'(12/29 성주: 학부모 화면에서 내리는 것은 원장님만). 날짜는 AI가 아니라 서버 규칙(extract_facts)이 찾아서 에이전트 이름을 쓰지 않는다 */}
                   {e.confirmed ? (
                     <div className="row" style={{ gap: 6 }}>
-                      <span className="chip">{e.closed ? "쉬는 날" : "확인함"}</span>
+                      <span className="chip">{e.closed ? "쉬는 날" : "확정"}</span>
                       {/* 선생님이 방학·휴원을 보통 일정으로 확인했으면 원장님이 취소하지 않고 바로 바꿔요 */}
                       {!e.closed && canClose && (
                         <button type="button" className="btn gray sm" disabled={confirm.isPending}
                           onClick={() => confirm.mutate({ add: { document_id: e.document_id, title: e.title, date: e.date, end_date: e.end_date, closed: true } })}>쉬는 날로</button>
                       )}
-                      {(!e.closed || canClose) && <button type="button" className="btn gray sm" disabled={confirm.isPending} onClick={() => e.event_id && confirm.mutate({ remove: e.event_id })}>취소</button>}
+                      {canEdit(e) && <button type="button" className="btn gray sm" onClick={() => setEditing(e)}>수정하기</button>}
                     </div>
                   ) : (
                     <div className="row" style={{ gap: 6 }}>
                       {(canClose ? [false, true] : [false]).map((closed) => (
                         <button key={String(closed)} type="button" className="btn gray sm" disabled={confirm.isPending}
                           onClick={() => confirm.mutate({ add: { document_id: e.document_id, title: e.title, date: e.date, end_date: e.end_date, closed } })}>
-                          {closed ? "쉬는 날" : "확인"}
+                          {closed ? "쉬는 날로 확정" : "확정하기"}
                         </button>
                       ))}
                     </div>
                   )}
-                </div>
-              ))}
-            </div></section>
-          ) : (
-            !q.isLoading && !q.isError && <p className="cap">일정이 없어요</p>
-          )}
-          <EventError error={confirm.error} />
-        </Group>
-        {/* 12/29 성주: 일정 더하기는 원장님 화면에만 둔다. 선생님은 자료에서 찾은 일정을 확인만 한다 */}
-        {canClose ? <AddEvent date={sel} /> : <p className="cap">쉬는 날(휴원·방학)은 원장님이 정하고 취소해요. 다른 일정은 AI에게 묻기에서 말로 넣을 수 있어요.</p>}
+                </EventRow>
+          ) }))} />
+        <EventError error={confirm.error} />
+        {!canClose && <p className="cap">원 전체 일정을 고치거나 내리는 일과 쉬는 날(휴원·방학)은 원장님이 정해요.</p>}
+        {editing && <EditEvent event={editing} canRemove={canClose} onClose={() => setEditing(null)} onDone={(m, d) => { setEditing(null); if (d) s.show(d); toast({ kind: "ok", title: m }); }} />}
+        {adding && <AddEvent date={sel} canClose={canClose} onClose={() => setAdding(false)} onAdded={(d) => { setAdding(false); s.show(d); toast({ kind: "ok", title: "일정을 더했어요" }); }} />}
         {!q.isLoading && !q.isError && items.length === 0 && role === "teacher" && <Link to="/teacher/notices" className="cap" style={{ color: "var(--blue)", fontWeight: 700 }}>가정통신문 올리기 ›</Link>}
-        {q.isError && <LoadFail title="일정을 불러오지 못했어요" onRetry={() => void q.refetch()} />}
       </main>
     </>
   );
@@ -256,25 +216,67 @@ const EventError = ({ error }: { error: Error | null }) => error && (
   <Fail>{(error instanceof ApiError && error.message) || "일정을 저장하지 못했어요. 다시 눌러 주세요."}</Fail>
 );
 const FIELD = { height: 46, padding: "0 12px", borderRadius: 12, font: "inherit" } as const;
-function AddEvent({ date }: { date: string }) {
-  const docs = (useDocuments().data ?? []).filter((d) => d.status === "active" && d.ingest_status === "succeeded");
+/** 확정한 일정 고치기(12/29 성주). 서버가 이름·자료는 그대로 두고 날짜만 옮긴다. 내리기는 원장님만, 한 번 더 물어본다 */
+function EditEvent({ event: e, canRemove, onClose, onDone }: { event: CalItem; canRemove: boolean; onClose: () => void; onDone: (message: string, day?: string) => void }) {
+  const confirm = useConfirmEvent();
+  const [day, setDay] = useState(e.date), [until, setUntil] = useState(e.end_date ?? ""), [ask, setAsk] = useState(false);
+  const end = until && until !== day ? until : null;
+  const wrong = !!until && until < day, same = day === e.date && end === (e.end_date ?? null);
+  const before = { event_id: e.event_id!, date: e.date, end_date: e.end_date, closed: !!e.closed };
+  const save = () => confirm.mutate({ add: { document_id: e.document_id, title: e.title, date: day, end_date: end, closed: !!e.closed, replaces: before } }, { onSuccess: () => onDone("일정을 고쳤어요", day) });
+  return (
+    <Sheet label="일정 수정하기" onClose={onClose} dirty={!same}>
+      <div style={{ flex: "none" }}><p className="hl" style={{ fontSize: 19 }}>{e.title}</p><p className="cap" style={{ marginTop: 4 }}>날짜를 고치면 학부모님 화면에도 바로 바뀌어요.</p></div>
+      <EventDays day={day} until={until} setDay={setDay} setUntil={setUntil} />
+      <button type="button" className="b1" style={{ flex: "none" }} disabled={!day || wrong || same || confirm.isPending} onClick={save}>저장</button>
+      {canRemove && (ask ? (
+        <div className="row" style={{ flex: "none", gap: 8 }}>
+          <p className="cap f1">학부모님 화면에서 이 일정이 사라져요. 내릴까요?</p>
+          <button type="button" className="btn gray sm" onClick={() => setAsk(false)}>아니요</button>
+          <button type="button" className="btn sm" style={{ background: "var(--danger-fill)", color: "#fff" }} disabled={confirm.isPending} onClick={() => confirm.mutate({ remove: before.event_id }, { onSuccess: () => onDone("일정을 내렸어요") })}>내리기</button>
+        </div>
+      ) : <button type="button" className="btn gray" style={{ flex: "none" }} onClick={() => setAsk(true)}>학부모 화면에서 내리기</button>)}
+      <EventError error={confirm.error} />
+    </Sheet>
+  );
+}
+const DAY_FIELD = { ...FIELD, width: "100%", minWidth: 0 };
+function EventDays({ day, until, setDay, setUntil }: { day: string; until: string; setDay: (v: string) => void; setUntil: (v: string) => void }) {
+  return (
+    <>
+      <div className="row" style={{ flex: "none", gap: 8 }}>
+        <label className="cap f1" style={{ display: "grid", gap: 4, minWidth: 0 }}>날짜<input type="date" className="field" style={DAY_FIELD} value={day} onChange={(e) => setDay(e.target.value)} /></label>
+        <label className="cap f1" style={{ display: "grid", gap: 4, minWidth: 0 }}>끝나는 날 (여러 날이면)<input type="date" className="field" style={DAY_FIELD} min={day} value={until} onChange={(e) => setUntil(e.target.value)} /></label>
+      </div>
+      {!!until && until < day && <p className="cap" role="alert">끝나는 날이 시작하는 날보다 빨라요.</p>}
+    </>
+  );
+}
+/** 일정 더하기(12/29 성주: 선생님·원장님 둘 다). 서버가 일정마다 근거 자료를 받아서 학부모가 누르면 그 원문이 열린다. 쉬는 날은 원장님만 */
+function AddEvent({ date, canClose, onClose, onAdded }: { date: string; canClose: boolean; onClose: () => void; onAdded: (day: string) => void }) {
+  const list = useDocuments();
+  const docs = (list.data ?? []).filter((d) => d.status === "active" && d.ingest_status === "succeeded" && d.doc_type !== "menu");
   const confirm = useConfirmEvent();
   const [doc, setDoc] = useState(""), [title, setTitle] = useState(""), [closed, setClosed] = useState(false);
-  const ready = !!doc && !!title.trim() && !confirm.isPending;
-  const add = () => ready && confirm.mutate({ add: { document_id: doc, title: title.trim(), date, end_date: null, closed } }, { onSuccess: () => setTitle("") });
+  const [day, setDay] = useState(date), [until, setUntil] = useState("");
+  const wrong = !!until && until < day;
+  const hidden = docs.some((d) => d.id === doc && d.visibility === "staff"); /* 학부모는 볼 수 있는 자료의 일정만 받는다(core/calendar._sees) */
+  const ready = !!doc && !!title.trim() && !!day && !wrong && !confirm.isPending;
+  const add = () => ready && confirm.mutate({ add: { document_id: doc, title: title.trim(), date: day, end_date: until && until !== day ? until : null, closed } }, { onSuccess: () => onAdded(day) });
   return (
-    <Group title={`${dayLong(date)}에 일정 더하기`}>
-      <section className="card" style={{ gap: 8 }}>
-        <select className="field" style={FIELD} aria-label="일정이 나온 자료" value={doc} onChange={(e) => setDoc(e.target.value)}>
-          <option value="">일정이 나온 자료를 골라 주세요</option>
-          {docs.map((d) => <option key={d.id} value={d.id}>{docTitle(d)}</option>)}
-        </select>
-        <input className="field" style={FIELD} aria-label="일정 이름" maxLength={100} placeholder="예: 눈썰매 체험" value={title} onChange={(e) => setTitle(e.target.value)} />
-        <label className="row cap" style={{ gap: 6 }}><input type="checkbox" checked={closed} onChange={(e) => setClosed(e.target.checked)} />원이 쉬는 날(휴원·방학)이에요</label>
-        <button type="button" className={`btn${ready ? "" : " gray"}`} disabled={!ready} onClick={add}>확인하고 더하기</button>
-        <EventError error={confirm.error} />
-      </section>
-    </Group>
+    <Sheet label="일정 더하기" onClose={onClose} dirty={!!title.trim()}>
+      <div style={{ flex: "none" }}><p className="hl" style={{ fontSize: 19 }}>일정 더하기</p><p className="cap" style={{ marginTop: 4 }}>{hidden ? "선생님만 보는 자료라 이 일정은 학부모님께 보이지 않아요." : "더하면 바로 확정돼서 학부모님께도 보여요."}</p></div>
+      <input className="field" style={FIELD} aria-label="일정 이름" maxLength={100} placeholder="일정 이름 (예: 눈썰매 체험)" value={title} onChange={(e) => setTitle(e.target.value)} />
+      <EventDays day={day} until={until} setDay={setDay} setUntil={setUntil} />
+      <select className="field" style={{ ...FIELD, flex: "none", width: "100%" }} aria-label="일정이 나온 자료" value={doc} onChange={(e) => setDoc(e.target.value)}>
+        <option value="">일정이 나온 자료를 골라 주세요</option>
+        {docs.map((d) => <option key={d.id} value={d.id}>{docTitle(d)}</option>)}
+      </select>
+      <p className="cap">{list.isSuccess && !docs.length ? "올린 자료가 없어요. 가정통신문을 먼저 올려 주세요." : hidden ? "학부모님께도 알리려면 학부모님이 볼 수 있는 자료를 골라 주세요." : "학부모님이 일정을 누르면 이 자료가 열려요."}</p>
+      {canClose && <label className="row cap" style={{ gap: 6 }}><input type="checkbox" checked={closed} onChange={(e) => setClosed(e.target.checked)} />원이 쉬는 날(휴원·방학)이에요</label>}
+      <button type="button" className="b1" style={{ flex: "none" }} disabled={!ready} onClick={add}>{confirm.isPending ? "더하는 중" : "일정 더하기"}</button>
+      <EventError error={confirm.error} />
+    </Sheet>
   );
 }
 
