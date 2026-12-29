@@ -15,6 +15,13 @@ from app.core.request_rules import RECLASSIFY_TYPES, RISK_TYPES, child_harm, cla
 TOPICS = {"safety", "meal", "teacher", "belongings", "fee", "pickup_bus", "peer_conflict",
           "health_hygiene", "photo_record", "communication", "other"}
 RISK_CATEGORIES = {"child_safety", "staff_attack", "legal_external", "privacy_leak"}
+RISK_REASON_DEFAULTS = {
+    "child_safety": "아이 안전이 걱정되는 내용이 있어요.",
+    "staff_attack": "선생님을 향한 거친 말이나 위협이 있어요.",
+    "legal_external": "법적 대응이나 외부 신고를 말하고 있어요.",
+    "privacy_leak": "개인정보가 새어 나갔다고 말하고 있어요.",
+}
+CHILD_HARM_REASON = "아이가 다쳤거나 아프다는 내용이 있어요."
 LEVEL = {"normal": 0, "uncertain": 1, "urgent": 2}
 PROMPTS = Path(agents.llm.__file__).resolve().parent / "prompts"
 OUT_OF_SCOPE_KINDS = {"payment", "others_privacy", "other_family", "other_teacher", "harmful_request"}
@@ -84,6 +91,7 @@ def validate_proposal(request_type, body, proposal):
     result = {"topic_key": ai["topic_key"] if ai.get("topic_key") in TOPICS else fallback["topic_key"],
               "urgency": ai["urgency"] if ai.get("urgency") in ("normal", "urgent") else fallback["urgency"]}
     if request_type in RISK_TYPES:
+        requested_urgent = ai.get("risk_level") == "urgent"
         level = ai.get("risk_level")
         if level in LEVEL:
             category = ai.get("risk_category") if ai.get("risk_category") in RISK_CATEGORIES else None
@@ -93,13 +101,24 @@ def validate_proposal(request_type, body, proposal):
                 category = None
         else:
             level, category = fallback["risk_level"], fallback["risk_category"]
-        if level != "urgent" and not reviewed and child_harm(body):
+        harm_found = child_harm(body)
+        reason_category = category
+        if level != "urgent" and not reviewed and harm_found:
             level, category = "urgent", "child_safety"
         result.update(risk_level=level, risk_category=category)
         if level == "urgent":
             result["urgency"] = "urgent"
         reason = ai.get("risk_reason")
-        if level == "uncertain" and isinstance(reason, str) and reason.strip():
+        has_reason = isinstance(reason, str) and bool(reason.strip())
+        if requested_urgent and has_reason:
+            result["risk_reason"] = mask_sensitive(" ".join(reason.split()))[:RISK_REASON_MAX]
+        elif requested_urgent and reason_category in RISK_REASON_DEFAULTS:
+            result["risk_reason"] = RISK_REASON_DEFAULTS[reason_category]
+        elif harm_found and (level == "urgent" or requested_urgent):
+            result["risk_reason"] = CHILD_HARM_REASON
+        elif level == "urgent" or requested_urgent:
+            result["risk_reason"] = "바로 확인이 필요한 내용이 있어요."
+        elif level == "uncertain" and has_reason:
             result["risk_reason"] = mask_sensitive(" ".join(reason.split()))[:RISK_REASON_MAX]
     suggested = ai.get("out_of_scope_kind", "missing")
     result["out_of_scope_kind"] = (suggested if suggested is None or suggested in OUT_OF_SCOPE_KINDS

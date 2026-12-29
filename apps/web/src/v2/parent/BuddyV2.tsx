@@ -184,11 +184,15 @@ export default function BuddyV2() {
         out.push({ them: "글을 다 알아듣지 못했어요. 선생님께 전할 일이면 종류를 골라 보내 주세요." }, { draft: { kind: noteDate ? "reply" : "inquiry", body: q, pick: !noteDate } });
       } else {
         /* 찾을 것이 여럿이면 모두 비었을 때 한 번만 확인 카드를 띄운다. 전할 일이 있으면 그 카드가 이미 있다 */
-        let left = p.look.length;
+        const upcoming = (p.remaining ?? []).filter((l) => l.what === "supplies" && l.need && l.reason === "future");
+        const looks = [...p.look, ...upcoming.filter((l) => !p.look.some((hit) => hit.what === "supplies" && hit.need === l.need))
+          .map((l) => ({ what: l.what, from: l.need!, to: l.need!, need: l.need }))];
+        const remaining = (p.remaining ?? []).filter((l) => !upcoming.includes(l));
+        let left = looks.length;
         const each = send ? undefined : () => { if (--left === 0) empty(q)(); };
-        p.look.forEach((l) => out.push({ them: <Found look={l} child={child} name={name} onAsk={() => offer("inquiry", q)} onEmpty={each} /> }));
-        if (p.remaining?.length) {
-          out.push({ them: <><b>더 찾을 것</b>{p.remaining.map((item, i) => <span key={i}>{remainingLine(item)}</span>)}</> });
+        looks.forEach((l) => out.push({ them: <Found look={l} child={child} name={name} onAsk={() => offer("inquiry", q)} onEmpty={each} /> }));
+        if (remaining.length) {
+          out.push({ them: <><b>더 찾을 것</b>{remaining.map((item, i) => <span key={i}>{remainingLine(item)}</span>)}</> });
         }
         if (send) out.push({ them: OFFER[send.kind] }, { draft: send });
         else if (!p.look.length && !p.remaining?.length) out.push({ them: noteDate ? OFFER.reply : "앱에 있는 기록에서는 찾을 수 없는 내용이에요. 선생님께 여쭤볼까요?" }, { draft: { kind: noteDate ? "reply" : "inquiry", body: q } });

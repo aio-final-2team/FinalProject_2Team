@@ -113,7 +113,8 @@ def test_high_risk_keeps_director_report_and_only_urgent_skips_model(db_client, 
     # 긴급은 자료·검사 AI를 건너뛰어요. 판단 필요는 초안을 써 두고 이유 한 줄을 남겨요(승인은 재분류 전까지 막혀요).
     assert bool(reply["draft"].get("text")) == uncertain
     assert FakeModel.calls == (["DOCUMENT", "CHECKER"] if uncertain else [])
-    assert all(c["draft"].get("risk_reason") == (fake_supervisor.REASON if uncertain else None) for c in cards)
+    expected_reason = fake_supervisor.REASON if uncertain else "아이가 다쳤거나 아프다는 내용이 있어요."
+    assert all(c["draft"].get("risk_reason") == expected_reason for c in cards)
 
 
 def test_old_and_new_complaint_keep_card_kind_and_status(db_client, seeded_db, monkeypatch):

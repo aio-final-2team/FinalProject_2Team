@@ -90,6 +90,13 @@ test('원장 화면에서 담임 담당 민원에는 답장 입력이 없어요'
   assert.doesNotMatch(html, /<textarea/);
 });
 
+test('긴급 카드에 riskReason이 보인다', () => {
+  const urgent = detail({ risk: 'urgent' });
+  urgent.card.draft.risk_reason = '아이 안전을 바로 확인해야 해요';
+  const html = renderCardDetail(urgent, { id: 'director-1', role: 'director' });
+  assert.match(html, /아이 안전을 바로 확인해야 해요/);
+});
+
 test('담임이 원장 담당 글을 열면 원장 문구만 보이고 답장·일반·긴급 단추는 없어요', () => {
   const html = renderThread(detail({ risk: 'uncertain' }));
   assert.equal(html.match(/원장님이 직접 답하는 글이에요/g).length, 1); /* 같은 말을 두 곳에서 하지 않는다 */

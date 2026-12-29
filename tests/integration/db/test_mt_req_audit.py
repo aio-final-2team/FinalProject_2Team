@@ -16,7 +16,7 @@ from app.maintenance import purge_org, purge_withdrawn
 from app.mock import seed
 from app.modules.documents import staff_ask
 from app.modules.orchestration import entry
-from app.modules.requests import agent_stub, commands, graph_agent
+from app.modules.requests import agent_stub, commands, graph_agent, supervisor
 from tests.integration.db.test_a_decisions import decide, prepare
 from tests.integration.db.test_a_reply import EVENT, QUESTION, QUOTE, upload
 from tests.integration.db.test_care_read import answered
@@ -85,7 +85,10 @@ def test_classification_and_reason(seeded_db, monkeypatch, design, source):
         assert sources["risk_level"] == ("ai" if source == "ai" else "fallback")
         req = commands.get_request(conn, seed.ORG, rid)
         reason = fingerprint((PRIVATE + " [전화번호] " + "가" * 120)[:80]) if source == "ai" else None
-        assert req["risk_reason"] == detail.get("risk_reason") == reason
+        audit_reason = fingerprint(supervisor.CHILD_HARM_REASON) if source == "override" else reason
+        stored_reason = reason if source == "ai" else None
+        assert req["risk_reason"] == stored_reason
+        assert detail.get("risk_reason") == audit_reason
         assert PRIVATE not in str((detail, req["risk_reason"])) and "010-1234" not in str(detail)
         if source == "ai":
             commands.reclassify_risk(conn, seed.ORG, rid, "normal", None)
