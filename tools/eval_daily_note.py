@@ -375,10 +375,12 @@ class MeteredOpenAIModel(OpenAIModel):
         return response.choices[0].message.content
 
 
-def menu_for(day: str) -> dict:
-    """백엔드처럼 식단 문서 본문 전체(한 주 표)를 menu.text로 넘긴다. 그날 행 고르기는 그래프가 한다."""
-    text = (DATA / "menu/MN-2026-W47.md").read_text(encoding="utf-8").split("---", 2)[-1].strip()
-    return {"document_id": "MN-2026-W47", "title": "11월 3주 식단표 (11/16~11/20)", "text": text}
+def menu_for(day: str) -> dict | None:
+    """DB 없는 알림장 시험도 장부에서 뽑은 당일 식사만 넘긴다."""
+    meals = json.loads((DATA / "daily_notes/menu_book.json").read_text(encoding="utf-8"))
+    if day in meals:
+        return {"day": day, "document_id": "MN-2026-W47", "title": "11월 3주 식단표", "text": meals[day]}
+    return None
 
 
 def payloads(persona: str = "none") -> list[dict]:

@@ -28,6 +28,7 @@ WRITE_KINDS: Mapping[WorkType, tuple[ReviewKind, ...]] = MappingProxyType({
     "consult_prep": ("director_report",),
     "consult_summary": ("consult_summary",),
     "event_check": ("director_report",),
+    "menu_read": (),
     "inquiry": ("reply_draft",),
     "complaint": ("reply_draft",),
     "correction": ("reply_draft",),

@@ -7,7 +7,7 @@
 | 작업 | T13 API 설계 문서(FastAPI·Function Calling 도구 계약)·모의 API (#170) |
 | 작성 · 검토 | 태웅 · 인혜 |
 | 계약을 쓰는 쪽 | 화면 T12·T32(성주), 알림장 그래프 T32(프롬프트 검토 영민), 요청 처리 에이전트·자료·근거 검색 T29·T20·T33(영민) |
-| 판 | v0.22.51 · 2026-12-29 (판마다 바뀐 내용은 맨 끝 변경 이력 참고. 계약을 바꾸면 예시·모의 응답·시험도 함께 고친다) |
+| 판 | v0.22.55 · 2026-12-29 (판마다 바뀐 내용은 맨 끝 변경 이력 참고. 계약을 바꾸면 예시·모의 응답·시험도 함께 고친다) |
 | 2차 검토 링크 | `develop` 브랜치의 [API 설계 문서](https://github.com/aio-final-2team/FinalProject_2Team/blob/develop/Docs/Step2/API_설계_문서.md). 기존 API 상태(2장)는 develop `24258f2` 코드로 판정했고, 새 API 136은 알림장 사진 0033의 로컬 mock·DB 시험으로, 137은 로그인 유지 로컬 mock·DB 시험으로 확인했다. develop 커밋은 기존 상태 칸의 기준이고, 시연에 쓰는 커밋은 다음 줄에 따로 적는다 |
 | 시연 코드 기준 커밋 | 레포 [README](../../README.md#2차-검토-문서)의 '시연 코드 기준 커밋' 한 줄을 본다(11/24 밤 기준 develop `641591f`, 흐름 고치기 #338까지 팀 서버에 배포). 팀 서버를 다시 배포하면 README 그 한 줄만 고친다 |
 | 함께 보는 문서 | 아래 기준 판 표의 문서들, T04 흐름·권한 명세 |
@@ -336,6 +336,9 @@ FastAPI가 기본으로 내는 422 응답은 예외 처리기에서 위 형식�
 | 153 | POST | `/api/v1/calendar/events` | 담임·원장(그 자료를 볼 수 있는 사람). 쉬는 날은 원장만 | [제안] 자료를 보고 원 일정 확인하기(쉬는 날 표시) | 201 | FR-21 | 3.35 | 제안 | — | 화면 연결됨 |
 | 154 | DELETE | `/api/v1/calendar/events/{event_id}` | 같음(쉬는 날 취소는 원장만) | [제안] 확인한 원 일정 취소 | 204 | FR-21 | 3.35 | 제안 | — | 화면 연결됨 |
 | 155 | PATCH | `/api/v1/documents/{document_id}` | 교직원(담임은 자기 반 자료, 원 전체 자료는 원장) | [제안] 자료 공통 제목 고치기 | 200 | FR-13 | 3.23 | 제안 | — | 화면 연결됨 |
+| 156 | GET | `/api/v1/meals` | 보호자·담임·원장 | 날짜별 식단과 확인 중인 끼니 | 200 | FR-11 | 3.23.1 | DB 연결 | — | 식단표 |
+| 157 | PUT | `/api/v1/documents/{document_id}/menu` | 올린 담임·원장 | 식단 원문 대조와 확인 | 200 | FR-13 | 3.23.1 | DB 연결 | — | 자료 올리기 |
+| 158 | PUT | `/api/v1/documents/{document_id}/menu/allergies` | 올린 담임·원장 | 번호로 알 수 없는 알레르기 물음에 답하기 | 200 | FR-13 | 3.23.1 | DB 연결 | — | 올린 자료 확인 |
 
 알림장 MVP의 ○는 `origin/taewoong-fb020-rehearsal:tools/rehearse_daily_note.py`의 실제 호출이다. `/me`·알림 읽음·다시 만들기는 그 리허설이 부르지 않아 ○를 붙이지 않는다. 팀 확인 남음은 코드 기본값(`LLM_MODEL_SUPERVISOR` 비움, `ANSWER_WRITER=stub`, `DAILY_NOTE_WRITER=app.modules.daily_notes.stub_writer:write`)과 WBS T43(할일), 2.1의 화면 미확인 범위를 뜻한다. 권한 밖 문의의 고정 안내는 DB·모의 두 모드에서 학부모 대화에 바로 남긴다(3.1·5.7). 이 표시가 API 미구현이나 팀 서버의 현재 스위치 값을 뜻하지는 않는다.
 
@@ -1321,6 +1324,8 @@ HTTP/1.1 200 OK
 
 ### 3.18 원장 현황 — `GET /api/v1/overview`
 
+식단 할 일(`menu_tasks`)을 더해요. 확인이 필요한 자료(`documents`, 자료 id와 title)와 금요일부터 다음 주 등원일 중 끼니가 빈 날짜(`missing`), 답을 기다리는 알레르기 물음이 있는 자료(`questions`, id·title과 품목 수 `count`)예요. 해당 없는 자료에는 할 일을 만들지 않아요.
+
 | 칸 | 내용 |
 | --- | --- |
 | ① 호출 목적 | 원장이 기관 전체의 대기·지연·처리 결과와 재배정 이력을 본다(FR-09·19). |
@@ -1377,7 +1382,7 @@ HTTP/1.1 200 OK
 | `activity_items[].confirmed` | 생성 본문 | boolean | 항목마다 필수 | 불가 | 전부 true여야 함 | false가 하나라도 있으면 422 ACTIVITY_UNCONFIRMED |
 | `activity_items[].cover_photo_id` | 생성 본문 | UUID 또는 null | 선택 | 생략·null 가능 | 같은 원·반·날짜의 removed 아닌 class_photos, 서로 다른 대표 사진 최대 3장 | 입력의 모든 아이 알림장에 공통으로 붙음. 같은 사진을 재사용하면 첫 활동 제목이 caption |
 | `activity_items[].photo_ids` | 생성 본문 | UUID[] | 선택 | 빈 목록 가능 | 생략하면 [] | 후보 사진 연결 정보로 저장, 대표 사진·파일 권한은 cover_photo_id로 결정 |
-| `supplies` | 생성 본문 | string | 필수 | 빈 문자열 가능 | 최대 2,000자 | 준비물이 없어도 칸은 보냄 |
+| `supplies` | 생성 본문 | string | 필수 | 빈 문자열 가능 | 최대 2,000자 | 준비물이 없어도 칸은 보냄. 비우면 다음 등원일 가정통신문에서 찾고, "없음"이면 줄을 만들지 않음. 쓴 글은 통신문과 어긋나도 줄에 그대로 남고 `open_checks`에 `date_check`가 붙음 |
 | `child_memos[]` | 생성 본문 | object[] | 선택 | 빈 목록 가능 | 생략하면 [] | 아이별 메모 |
 | `child_memos[].child_id` | 생성 본문 | string(UUID) | 항목마다 필수 | 불가 | 그 반 아이, 중복 불가 | 다른 반·다른 기관 아이거나 없는 아이면 422이고, details.child_id에 그 ID가 온다 |
 | `child_memos[].memo` | 생성 본문 | string | 항목마다 필수 | 빈 문자열 불가 | 1~500자 | 모의 생성은 원문을 그대로 child 줄에 넣고, 공백뿐이면 줄을 만들지 않는다 |
@@ -1709,6 +1714,18 @@ HTTP/1.1 200 OK
 | 404 | `NOT_FOUND` | 없는 자료, 다른 반 자료를 고치려는 담임 |
 | 409 | `INVALID_TRANSITION` | 적재가 끝나지 않은 자료 |
 | 422 | `VALIDATION_FAILED` | 빈 제목·60자 넘음 |
+
+#### 3.23.1 날짜별 식단과 자료 확인
+
+- 올리기(3.22)와 교직원 상세(3.23)에 `document.menu_review`를 더해요. 한 판에 스케줄 담당의 읽기 작업(`menu_read`) 하나를 등록하고 올리기 응답을 먼저 줘요. 상태(`state`)가 `reading`이면 상세를 다시 읽어요. `empty`이면 해당 없음, `ready`이면 끼니와 확인할 칸(`rows`), 편집 권한(`editable`), 같은 범위의 다른 식단(`alternatives`)을 받아요. 보호자에게 이 검토 정보는 주지 않아요.
+- 날짜 조회(`GET /api/v1/meals?from=2026-12-14&to=2026-12-18`)는 양끝 포함 최대 32일이에요. 보호자는 선택한 자녀(`child_id`), 담임은 담당 반(`classroom_id`)을 줘요. 원장은 반을 생략하면 원 전체 자료를 봐요. `items`의 각 등원일에 `date`, `meals`, 확인 중인 끼니 이름(`missing`)이 있어요. 끼니(`meal`)마다 음식(`dishes`)의 이름(`name`), 원문 표시(`marks`), 번호(`numbers`), 풀이(`names`), 불명 여부(`uncertain`)를 줘요. 교직원은 검사 통과 뒤 확인 전(`pending`)과 확인함(`confirmed`)을 구분해요. 번호를 확인할 때는 그 번호의 뜻만 비워요.
+- 원문 확인(`PUT /api/v1/documents/{document_id}/menu`)은 자료의 현재 줄 id 목록(`version`)과 날짜별 줄(`rows`), 번호와 뜻의 짝(`legend`), 선택으로 대체하는 다른 줄 id 목록(`replace`)을 받아요. 각 줄에 날짜(`day`)·끼니(`meal`)와 각각의 원문(`when`, `label`), 음식명과 표시 문자열의 짝 목록(`foods`)을 줘요. 남길 식단이나 풀이가 없으면 `no_menu`를 명시해요. 이미 바뀐 자료는 409, 원문과 맞지 않는 값은 422예요. 응답은 새 `menu_review`예요. 새 주소의 모의 모드는 조회 시 빈 목록, 확인 시 404예요.
+- 식단 읽기 지시문(`menu_book` v4)은 자료 전체를 순서대로 옮겨요. 긴 글은 300줄·12,000자씩 나누고 원문 줄 번호를 유지해요. 답의 꼴이 어긋나거나 원문과 다르게 옮긴 음식이 있으면 그 칸을 알려 한 번 더 물어요. DB를 반납하고 호출하며, 연결이 끊기면 두 번까지 다시 불러요. 실패하면 원 자료에 확인할 일로 남겨요. [선택 근거](../Step4/결정_근거_원_장부.md)
+- 알레르기 물음은 `menu_review.questions`로 와요. 자료를 올린 교직원과 원장에게만 싣고, 다른 교직원에게는 빈 목록이에요. 품목(`item`)마다 앞으로 남은 날짜의 음식(`foods`의 `day`·`meal`·`name`·`answer`)과 추천 음식 이름(`suggested`)이 있어요. 품목 글과 음식만 있고 어느 아이의 것인지는 없어요. `null`이면 추천을 고르는 중이니 상세를 다시 읽어요. 물음은 저장하지 않고 지금 식단과 지금 확인된 메모로 셈해서, 새 메모가 확인되면 더해지고 지난 날짜는 빠져요.
+- 음식마다의 `absent`는 이름으로 보면 들어 있을 만한데 적히지 않은 번호예요(예: `난류 번호(①)`). 번호로는 알 수 없는 품목이나 번호를 안 쓴 끼니면 null이에요.
+- 답하기(`PUT /api/v1/documents/{document_id}/menu/allergies`)는 `answers`에 품목(`item`)과 화면에 보인 음식마다의 답(`foods[].answer`: `yes`·`no`·`unknown`)을 한 번에 받아요. 답은 날짜·끼니·음식 이름에 묶여서, 식단이 바뀌면 바뀐 음식만 다시 물어요. 물음이 사라졌거나 음식이 모두 바뀌었으면 409, 올린 교직원과 원장이 아니면 403이에요. 응답은 새 `menu_review`예요.
+- 그날 대조는 코드가 해요. 음식에 붙은 번호의 이름이 품목과 같으면 담임에게 알려요. 번호가 없으면 안 든 것으로 봐요. 번호로 알 수 없을 때(19가지 밖의 품목, 풀이에 없는 이름, 번호를 하나도 안 쓴 끼니, 뜻을 모르는 번호, 이름으로 보면 들어 있을 만한데 번호가 없는 음식)는 올린 사람의 답을 봐요. `yes`면 알리고 `no`면 지나가고, 답이 없거나 `unknown`이면 담임이 확인해요.
+- AI는 두 가지 일에만 써요. 보호자가 적은 품목을 19가지 이름과 음식 이름에 나오는 말에 잇는 일(`menu_allergy` v5, 품목 하나에 한 번이고 모든 원이 같이 써요)과 물음 화면의 추천(`menu_question` v1, 물음마다 한 번)이에요. 품목을 잇지 못하면 번호로 알 수 없는 것으로 보고 물어요.
 
 ### 3.24 반 아이 목록 — `GET /api/v1/classrooms/{classroom_id}/children`
 
@@ -2897,9 +2914,9 @@ Content-Type: application/json
 | ④ 요청 본문 | `{note_date,photo_ids,teacher_text?}`. 사진은 중복 없는 1~10개 UUID, 날짜는 한국 날짜 오늘 또는 지난날, 선생님 메모는 최대 1,000자예요. 정의하지 않은 칸은 거절해요. |
 | ⑤ 검증·권한 | 오늘 유효한 classroom_staff의 is_homeroom 담임 또는 같은 원 원장만 가능해요. 다른 반 교사·학부모는 403, 다른 원/없는 반은 404예요. 역할·기관·반 검사 뒤 사진 조회·파일 읽기·모델 호출 전에 현재 판의 필수 동의를 확인하며, 미완료면 403 CONSENT_REQUIRED예요(mock·DB 공통). 사진은 그 원·반·note_date(taken_on)의 ready·published만 허용해요. |
 | 사진 속 아이 확인 | 얼굴마다 아이가 정해져 있어야 하고, 아이마다 보호자 한 명 이상이 현재 판의 AI 처리와 자녀 개인정보 처리에 모두 동의해야 해요. 하루 마감과 같은 `photo_send_check`로 현재 반 명부·얼굴 기준·동의·교사 확인을 대조해요. 조건에 맞지 않는 사진만 빼고 나머지로 찾아요. 얼굴이 하나도 없으면 담당 교사가 ‘아이 없음’을 확인해야 보낼 수 있어요. |
-| ⑥ 정상 응답 | 200 `{activities:[{title,text,photo_ids,cover_photo_id,sources,confirmed,check_note}],unused_photo_ids,skipped_photos:[{photo_id,reason}],skipped_photo_count}`예요. 보낼 사진이 있으면 후보는 1~6개예요. 전부 제외되면 AI를 부르지 않고 200과 빈 activities와 요청 사진 전체의 unused_photo_ids, 제외 수·사유를 돌려줘요. mock은 3~6개를 만들어요. 모델에는 3~6개를 요청하지만 1~2개도 받고, 7개 이상이면 앞 6개만 써요. |
+| ⑥ 정상 응답 | 200 `{activities:[{title,text,photo_ids,cover_photo_id,sources,confirmed,check_note}],unused_photo_ids,skipped_photos:[{photo_id,reason}],skipped_photo_count}`예요. 보낼 사진이 있으면 후보는 1~6개예요. 전부 제외되면 AI를 부르지 않고 200과 빈 activities와 요청 사진 전체의 unused_photo_ids, 제외 수·사유를 돌려줘요. 후보 수는 그날 한 활동 수와 같아요. 한 가지만 했으면 하나예요. 같은 활동의 다른 장면은 한 후보로 묶고, 7개 이상이면 앞 6개만 써요. mock은 적은 글로 하나, 글이 없으면 고른 사진 전체로 하나를 만들어요. |
 | ⑦ 오류 응답 | 토큰 오류 401 UNAUTHENTICATED, 역할 밖 403 FORBIDDEN_ROLE, 필수 동의 미완료 403 CONSENT_REQUIRED, 다른 원/없는 반 404 NOT_FOUND, 선택 기능 스위치(`OPTIONAL_FEATURES=false`)가 꺼져 있어도 404 NOT_FOUND, 날짜·중복·장수·사진 범위/상태 오류 422 VALIDATION_FAILED, 제공자 실패 503 AI_UNAVAILABLE("지금은 활동 글을 제안하지 못해요. 직접 적어 주세요.")예요. 사진 조건 실패는 details.photo_id로 어떤 사진인지 알려요. |
-| ⑧ 실행 규칙 | 동기 호출이에요. 기본 mock은 사진 수·메모·그날 관찰 기록으로 결정적인 후보를 만들며 외부 호출이 없어요. openai는 메모리에서 긴 변 1024px 이하로 줄이고 EXIF·위치 등 메타데이터를 뺀 JPEG 사본과 가린 메모·관찰 본문을 보내요. 원본은 읽기만 하고 사본은 저장하지 않아요. 보낼 사진이 있을 때 모델 키 없음·30초 초과·깨진 JSON/응답·모델 후보 0개는 503이며 자동 재시도하지 않아요. 성공 때 note_activities_suggested 이력에 전송 가능한 photo_count·activity_count·provider만 남겨요. 전부 제외되면 수는 0·0, provider는 none이에요. |
+| ⑧ 실행 규칙 | 동기 호출이에요. 기본 mock은 메모로 결정적인 후보를 만들며 외부 호출이 없어요. openai는 메모리에서 긴 변 1024px 이하로 줄이고 EXIF·위치 등 메타데이터를 뺀 JPEG 사본과 가린 메모·관찰 본문을 보내요. 원본은 읽기만 하고 사본은 저장하지 않아요. 보낼 사진이 있을 때 모델 키 없음·30초 초과·깨진 JSON/응답·모델 후보 0개는 503이며 자동 재시도하지 않아요. 성공 때 note_activities_suggested 이력에 전송 가능한 photo_count·activity_count·provider만 남겨요. 전부 제외되면 수는 0·0, provider는 none이에요. |
 
 | 필드 | 위치 | 타입 | 필수 | 빈값 | 제약 | 설명 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -3874,3 +3891,5 @@ MVP 설정값은 서버 설정(`.env`)으로 관리한다. `.env.example`에는 
 | v0.22.49 | 2026-12-28 | [제안] 자료 공통 제목 `display_title`: 3.22 올리기에 선택 칸, 3.23 목록·상세에 칸을 더하고 고치기 API 155(`PATCH /documents/{document_id}`)를 더해요. 0072 전에 올린 자료는 null이에요. 학부모 목록의 `title`에 나가던 파일 이름도 상세와 같은 '가정통신문 · 12/28'로 바꿨어요(#790과 같은 처리). 다른 칸은 그대로예요 | 태웅 |
 | v0.22.50 | 2026-12-29 | 3.22 자료 올리기: 한글 5.0 뒤의 .hwp도 읽어요(전에는 "hwpx나 PDF로 저장해 올려 주세요"로 돌려보냈어요). 표는 HWPX와 같은 마크다운 표예요. 한글 97 같은 옛 형식·암호·깨진 파일은 까닭을 나눠 알려요. API 주소·응답 모양·DB는 그대로예요 | 태웅 |
 | v0.22.51 | 2026-12-29 | [제안] 화면이 글을 되짚던 값을 응답 칸으로 더해요. 3.2 `messages[].scope_notice_kind`·`timeline[].stage`, 3.2·3.9·3.27 `resolution`, 3.7 `evidence[].source_kind`, 3.11 `photo_date`, 3.27 `sort_minute`·인계자 `relation`, 3.33 `quick_options`, 3.37 `task_keys`·`display_answer`·`show_care_link`, 3.45 `failure_message`, 3.67 `hold_codes`·`risk_level`·`can_resolve_in_inbox`·`confirm_resolves`예요. 있던 칸은 그대로예요. 3.54 반 글 요약은 한 줄 이상이면 돼요(DB 0073) | 태웅 |
+| v0.22.52 | 2026-12-29 | [제안] 3.18·3.22·3.23에 식단 확인 상태와 할 일을 더하고 원문 확인·날짜별 식단 조회를 연결해요(156~158, 3.23.1). 번호로 알 수 없는 알레르기 음식은 올린 사람에게 물어요. DB 0074. | 태웅 |
+| v0.22.55 | 2026-12-29 | 3.19 준비물: 쓴 글은 통신문과 어긋나도 지우지 않고 확인을 함께 붙여요. 비우면 통신문 전체에서 다음 등원일 것을 찾아요. 보낸 알림장의 정정 글에 다른 아이 이름과 같은 글자가 있으면 AI가 문장을 보고 정하며, 다른 아이 이야기이거나 확인하지 못했을 때만 422예요. 3.65 활동 후보는 그날 한 활동 수만큼 나와요. 주소·응답 칸은 그대로예요. | 태웅 |

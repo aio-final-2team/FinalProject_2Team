@@ -183,7 +183,7 @@ function SourceStep({ onNext, redo }: { onNext: () => void; redo?: boolean }) {
 
 /* ② 활동 고르기 */
 const MAX_COVERS = 3;
-/* 준비물(선택, ① 자료에서 입력): 비우면 서버가 다음 등원일의 확정 가정통신문에서 찾아 넣는다(develop review.supplies_lines, 12/17). "없음"이면 줄을 빼고, 쓰면 쓴 대로 */
+/* 준비물(선택, ① 자료에서 입력): 비우면 서버가 다음 등원일의 확정 가정통신문을 읽고 찾아 넣는다. "없음"이면 줄을 빼고, 쓰면 쓴 대로 */
 const SUP_KEY = (d: string) => `yuchion.v2.noteSup.${d}`;
 const loadSup = (d: string) => { try { return sessionStorage.getItem(SUP_KEY(d)) ?? ""; } catch { return ""; } };
 const PICK_KEY = (d: string) => `yuchion.v2.notePick.${d}`;

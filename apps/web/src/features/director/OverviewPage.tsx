@@ -38,6 +38,22 @@ export function OverviewPage() {
       <QueryState queries={[q]} skeleton={3} errorTitle="현황을 불러오지 못했어요">
         {o && (
           <>
+            {!!o.menu_tasks?.missing.length && (
+              <button type="button" onClick={() => setUp(true)} className="mt-3 w-full rounded-lg bg-card p-3 text-left shadow-card">
+                <b className="block text-headline">다음 주 식단이 비어 있어요</b>
+                <span className="text-footnote text-ink2">{o.menu_tasks.missing.map(dateLabel).join(" · ")} · 자료 올리기</span>
+              </button>
+            )}
+            {o.menu_tasks?.documents.map(doc => (
+              <Link key={doc.id} className="mt-3 block rounded-lg bg-card p-3 shadow-card" to={`/director/class/${doc.id}`}>
+                <b className="block text-headline">식단을 확인해 주세요</b><span className="text-footnote text-ink2">{doc.title}</span>
+              </Link>
+            ))}
+            {o.menu_tasks?.questions?.map(ask => (
+              <Link key={ask.id} className="mt-3 block rounded-lg bg-card p-3 shadow-card" to={`/director/class/${ask.id}`}>
+                <b className="block text-headline">알레르기 물음 {ask.count}개</b><span className="text-footnote text-ink2">{ask.title}</span>
+              </Link>
+            ))}
             {reports > 0 && (
               <Link to="/director/inbox?filter=review" className="mt-4 flex min-h-14 items-center gap-3 rounded-xl bg-urg-bg p-4 text-urg-fg active:scale-[.99]">
                 <Icon name="urgent" className="size-5 shrink-0" />

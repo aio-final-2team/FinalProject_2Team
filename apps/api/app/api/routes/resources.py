@@ -12,7 +12,8 @@ from app.api.schemas.actions import NoteCloseIn, NoteRevisionIn, NoteRevisionRes
 from app.api.schemas.auth import ChildList
 from app.api.schemas.views import (NotificationList, NotificationResponse, DraftResponse, NoteList, NoteResponse,
                                   SendResponse, DocumentResponse, DocumentDetailResponse, DocumentList,
-                                  MemoryKind, MemoryList, RegenerateResponse, MemoryConfirmation, SavedAnswerResponse)
+                                  MemoryKind, MemoryList, RegenerateResponse, MemoryConfirmation, SavedAnswerResponse,
+                                  MealDays, MenuAnswers, MenuConfirmation, MenuReviewResponse)
 from app.api.schemas.base import NulFreeString
 from app.api.schemas.common import errors
 from app.core.auth import CurrentUser, current_user as note_user, require_roles as note_roles
@@ -162,10 +163,15 @@ def send_notes(body: NoteBatchIn, user: CurrentUser = Depends(note_roles("teache
     return backend.notes.send(user, body)
 
 
+def _document(user, row, **options):
+    """자료 응답 하나. 교직원에게는 식단을 어디까지 확인했는지도 같이 보내요."""
+    return {**backend.documents.view(row, **options), "menu_review": backend.documents.menu_review(user, row)}
+
+
 @router.post("/documents", status_code=202, response_model=DocumentResponse,
              responses={200: {"model": DocumentResponse}, **errors(401, 403, 404, 409, 413, 422)},
              description="적재 실패는 202 응답의 error로 알리고 자료 행은 지워요. 실패한 ID의 상세 조회는 404예요.")
-def upload_document(response: Response, file: UploadFile = File(...),
+def upload_document(response: Response, background_tasks: BackgroundTasks, file: UploadFile = File(...),
                     doc_type: Literal["notice", "schedule", "menu", "policy", "consult_timetable", "law", "public_data"] = Form(...),
                     visibility: Literal["staff", "parents", "all"] = Form(...), effective_from: Date = Form(...),
                     classroom_ids: list[UUID] = Form([], alias="classroom_ids[]"),
@@ -182,7 +188,10 @@ def upload_document(response: Response, file: UploadFile = File(...),
                                     display_title=display_title)
     if not created:
         response.status_code = 200
-    document = backend.documents.view(doc)
+    document = _document(user, doc)
+    if created and (job := backend.documents.menu_job(user.org_id, document["id"])):
+        from app.core.jobs import dispatch
+        dispatch("agent_dispatch", job, background_tasks)
     if document["ingest_status"] == "failed":
         backend.documents.discard_failed(user, document["id"])
     return {"document": document}
@@ -201,8 +210,8 @@ def document_list(page: int = Query(1, ge=1), size: int = Query(20, ge=1, le=100
 @router.get("/documents/{document_id}", response_model=DocumentDetailResponse, responses=errors(401, 403, 404, 422))
 def document_detail(document_id: UUID, user: CurrentUser = Depends(require_roles("teacher", "director", "parent"))):
     # 학부모는 원 일정의 출처 통신문을 열 때 와요. 보호자용 사용 중 자료 중 원 전체·아이 반 것만 봐요(in_scope).
-    document = backend.documents.view(backend.documents.in_scope(user, document_id), include_chunks=True,
-                                      parent=user.role == "parent")
+    row = backend.documents.in_scope(user, document_id)
+    document = _document(user, row, include_chunks=True, parent=user.role == "parent")
     if user.role == "parent":
         # 충돌 목록은 올릴 때 원의 모든 자료와 견준 것이라 교직원 전용 자료의 제목·값·위치가 들어 있을 수 있어요.
         # 적재 오류도 교직원이 다시 올릴 때 보는 칸이에요. 학부모에게는 칸 모양만 두고 비워요.
@@ -214,4 +223,29 @@ def document_detail(document_id: UUID, user: CurrentUser = Depends(require_roles
               description="모든 화면에 보일 공통 제목을 고쳐요. 파일 이름(title)은 그대로예요. 담임은 자기 반 자료만, 원 전체 자료는 원장만 해요.")
 def rename_document(document_id: UUID, body: DocumentPatchIn,
                     user: CurrentUser = Depends(require_roles("teacher", "director"))):
-    return {"document": backend.documents.view(backend.documents.rename(user, document_id, body.display_title))}
+    return {"document": _document(user, backend.documents.rename(user, document_id, body.display_title))}
+
+
+@router.get("/meals", response_model=MealDays, response_model_exclude_unset=True, responses=errors(401, 403, 404, 422), summary="기간별 식단과 확인할 끼니")
+def meals(date_from: Date = Query(alias="from"), date_to: Date = Query(alias="to"),
+          child_id: UUID | None = None, classroom_id: UUID | None = None,
+          user: CurrentUser = Depends(require_roles("teacher", "director", "parent"))):
+    return backend.documents.meals(user, date_from, date_to, child_id, classroom_id)
+
+
+@router.put("/documents/{document_id}/menu", response_model=MenuReviewResponse,
+            responses=errors(401, 403, 404, 409, 422), summary="식단 원문 대조와 확인")
+def confirm_menu(document_id: UUID, body: MenuConfirmation, background_tasks: BackgroundTasks,
+                 user: CurrentUser = Depends(require_roles("teacher", "director"))):
+    review = backend.documents.confirm_menu(user, document_id, body)
+    if review["questions"] is None:  # 고친 음식 이름을 새로 읽어야 하면 다음 점검을 기다리지 않고 바로 준비해요
+        from app.core.jobs import isolated_step
+        background_tasks.add_task(isolated_step, "menu_questions", lambda: backend.documents.prepare_questions(user.org_id))
+    return {"menu_review": review}
+
+
+@router.put("/documents/{document_id}/menu/allergies", response_model=MenuReviewResponse,
+            responses=errors(401, 403, 404, 409, 422), summary="식단 번호로 가릴 수 없는 알레르기 물음에 답하기")
+def answer_menu(document_id: UUID, body: MenuAnswers,
+                user: CurrentUser = Depends(require_roles("teacher", "director"))):
+    return {"menu_review": backend.documents.answer_menu(user, document_id, body)}

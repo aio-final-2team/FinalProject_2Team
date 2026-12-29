@@ -1,0 +1,472 @@
+[
+ {
+  "id": "r3-01",
+  "group": "recheck3",
+  "type": "allergy",
+  "input": {
+   "note": "게 알레르기가 있어요.",
+   "dishes": [
+    "바게트①②⑤⑥"
+   ],
+   "legend": {},
+   "category": "알레르기",
+   "items": [
+    "게"
+   ],
+   "foods": [
+    [
+     "바게트",
+     [
+      1,
+      2,
+      5,
+      6
+     ]
+    ]
+   ]
+  },
+  "answer": {
+   "alert": false,
+   "targets": [],
+   "direct": false
+  },
+  "source": "한 글자 품목이 다른 말 속에 겹침"
+ },
+ {
+  "id": "r3-02",
+  "group": "recheck3",
+  "type": "allergy",
+  "input": {
+   "note": "배 알레르기가 있어요.",
+   "dishes": [
+    "양배추볶음⑤⑥"
+   ],
+   "legend": {},
+   "category": "알레르기",
+   "items": [
+    "배"
+   ],
+   "foods": [
+    [
+     "양배추볶음",
+     [
+      5,
+      6
+     ]
+    ]
+   ]
+  },
+  "answer": {
+   "alert": false,
+   "targets": [],
+   "direct": false
+  },
+  "source": "한 글자 품목이 다른 말 속에 겹침"
+ },
+ {
+  "id": "r3-03",
+  "group": "recheck3",
+  "type": "allergy",
+  "input": {
+   "note": "감 알레르기가 있어요.",
+   "dishes": [
+    "감자조림⑤⑥"
+   ],
+   "legend": {},
+   "category": "알레르기",
+   "items": [
+    "감"
+   ],
+   "foods": [
+    [
+     "감자조림",
+     [
+      5,
+      6
+     ]
+    ]
+   ]
+  },
+  "answer": {
+   "alert": false,
+   "targets": [],
+   "direct": false
+  },
+  "source": "한 글자 품목이 다른 말 속에 겹침"
+ },
+ {
+  "id": "r3-04",
+  "group": "recheck3",
+  "type": "allergy",
+  "input": {
+   "note": "굴 알레르기가 있어요.",
+   "dishes": [
+    "굴림만두⑤⑥⑩"
+   ],
+   "legend": {},
+   "category": "알레르기",
+   "items": [
+    "굴"
+   ],
+   "foods": [
+    [
+     "굴림만두",
+     [
+      5,
+      6,
+      10
+     ]
+    ]
+   ]
+  },
+  "answer": {
+   "alert": false,
+   "targets": [],
+   "direct": false
+  },
+  "source": "한 글자 품목이 다른 말 속에 겹침"
+ },
+ {
+  "id": "r3-05",
+  "group": "recheck3",
+  "type": "allergy",
+  "input": {
+   "note": "우유 알레르기가 있어요.",
+   "dishes": [
+    "두유 시리얼(우유 대신 두유)⑤⑥"
+   ],
+   "legend": {},
+   "category": "알레르기",
+   "items": [
+    "우유"
+   ],
+   "foods": [
+    [
+     "두유 시리얼(우유 대신 두유)",
+     [
+      5,
+      6
+     ]
+    ]
+   ]
+  },
+  "answer": {
+   "alert": false,
+   "targets": [],
+   "direct": false
+  },
+  "source": "바꿨다고 적힌 음식"
+ },
+ {
+  "id": "r3-06",
+  "group": "recheck3",
+  "type": "allergy",
+  "input": {
+   "note": "계란 알레르기가 있어요.",
+   "dishes": [
+    "계란 뺀 볶음밥⑤⑥⑩"
+   ],
+   "legend": {},
+   "category": "알레르기",
+   "items": [
+    "계란"
+   ],
+   "foods": [
+    [
+     "계란 뺀 볶음밥",
+     [
+      5,
+      6,
+      10
+     ]
+    ]
+   ]
+  },
+  "answer": {
+   "alert": false,
+   "targets": [],
+   "direct": false
+  },
+  "source": "뺐다고 적힌 음식"
+ },
+ {
+  "id": "r3-07",
+  "group": "recheck3",
+  "type": "allergy",
+  "input": {
+   "note": "돼지고기 알레르기가 있어요.",
+   "dishes": [
+    "닭고기 카레(돼지고기 대신)⑥⑮"
+   ],
+   "legend": {},
+   "category": "알레르기",
+   "items": [
+    "돼지고기"
+   ],
+   "foods": [
+    [
+     "닭고기 카레(돼지고기 대신)",
+     [
+      6,
+      15
+     ]
+    ]
+   ]
+  },
+  "answer": {
+   "alert": false,
+   "targets": [],
+   "direct": false
+  },
+  "source": "바꿨다고 적힌 음식"
+ },
+ {
+  "id": "r3-08",
+  "group": "recheck3",
+  "type": "allergy",
+  "input": {
+   "note": "배추 알레르기가 있어요.",
+   "dishes": [
+    "양배추쌈⑤"
+   ],
+   "legend": {},
+   "category": "알레르기",
+   "items": [
+    "배추"
+   ],
+   "foods": [
+    [
+     "양배추쌈",
+     [
+      5
+     ]
+    ]
+   ]
+  },
+  "answer": {
+   "alert": false,
+   "targets": [],
+   "direct": false
+  },
+  "source": "두 글자 품목이 다른 말 속에 겹침"
+ },
+ {
+  "id": "r3-09",
+  "group": "recheck3",
+  "type": "allergy",
+  "input": {
+   "note": "밀 알레르기가 있어요.",
+   "dishes": [
+    "밀감"
+   ],
+   "legend": {},
+   "category": "알레르기",
+   "items": [
+    "밀"
+   ],
+   "foods": [
+    [
+     "밀감",
+     []
+    ]
+   ]
+  },
+  "answer": {
+   "alert": false,
+   "targets": [],
+   "direct": false
+  },
+  "source": "한 글자 품목이 다른 말 속에 겹침"
+ },
+ {
+  "id": "r3-10",
+  "group": "recheck3",
+  "type": "allergy",
+  "input": {
+   "note": "게 알레르기가 있어요.",
+   "dishes": [
+    "게맛살전"
+   ],
+   "legend": {},
+   "category": "알레르기",
+   "items": [
+    "게"
+   ],
+   "foods": [
+    [
+     "게맛살전",
+     []
+    ]
+   ]
+  },
+  "answer": {
+   "alert": true,
+   "targets": [
+    "게맛살전"
+   ],
+   "direct": true
+  },
+  "source": "한 글자 품목이 음식 이름에 그대로"
+ },
+ {
+  "id": "r3-11",
+  "group": "recheck3",
+  "type": "allergy",
+  "input": {
+   "note": "게 알레르기가 있어요.",
+   "dishes": [
+    "게살죽"
+   ],
+   "legend": {},
+   "category": "알레르기",
+   "items": [
+    "게"
+   ],
+   "foods": [
+    [
+     "게살죽",
+     []
+    ]
+   ]
+  },
+  "answer": {
+   "alert": true,
+   "targets": [
+    "게살죽"
+   ],
+   "direct": true
+  },
+  "source": "한 글자 품목이 음식 이름에 그대로"
+ },
+ {
+  "id": "r3-12",
+  "group": "recheck3",
+  "type": "allergy",
+  "input": {
+   "note": "배 알레르기가 있어요.",
+   "dishes": [
+    "배숙"
+   ],
+   "legend": {},
+   "category": "알레르기",
+   "items": [
+    "배"
+   ],
+   "foods": [
+    [
+     "배숙",
+     []
+    ]
+   ]
+  },
+  "answer": {
+   "alert": true,
+   "targets": [
+    "배숙"
+   ],
+   "direct": true
+  },
+  "source": "한 글자 품목이 음식 이름에 그대로"
+ },
+ {
+  "id": "r3-13",
+  "group": "recheck3",
+  "type": "allergy",
+  "input": {
+   "note": "굴 알레르기가 있어요.",
+   "dishes": [
+    "굴국밥⑤⑥⑱"
+   ],
+   "legend": {},
+   "category": "알레르기",
+   "items": [
+    "굴"
+   ],
+   "foods": [
+    [
+     "굴국밥",
+     [
+      5,
+      6,
+      18
+     ]
+    ]
+   ]
+  },
+  "answer": {
+   "alert": true,
+   "targets": [
+    "굴국밥⑤⑥⑱"
+   ],
+   "direct": true
+  },
+  "source": "한 글자 품목이 음식 이름에 그대로"
+ },
+ {
+  "id": "r3-14",
+  "group": "recheck3",
+  "type": "allergy",
+  "input": {
+   "note": "새우 알레르기가 있어요.",
+   "dishes": [
+    "채소볶음밥⑤⑥⑨"
+   ],
+   "legend": {},
+   "category": "알레르기",
+   "items": [
+    "새우"
+   ],
+   "foods": [
+    [
+     "채소볶음밥",
+     [
+      5,
+      6,
+      9
+     ]
+    ]
+   ]
+  },
+  "answer": {
+   "alert": true,
+   "targets": [
+    "채소볶음밥⑤⑥⑨"
+   ],
+   "direct": true
+  },
+  "source": "번호 풀이가 품목과 통째로 같음"
+ },
+ {
+  "id": "r3-15",
+  "group": "recheck3",
+  "type": "allergy",
+  "input": {
+   "note": "땅콩 알레르기가 있어요.",
+   "dishes": [
+    "멸치조림④⑤"
+   ],
+   "legend": {},
+   "category": "알레르기",
+   "items": [
+    "땅콩"
+   ],
+   "foods": [
+    [
+     "멸치조림",
+     [
+      4,
+      5
+     ]
+    ]
+   ]
+  },
+  "answer": {
+   "alert": true,
+   "targets": [
+    "멸치조림④⑤"
+   ],
+   "direct": true
+  },
+  "source": "번호 풀이가 품목과 통째로 같음"
+ }
+]

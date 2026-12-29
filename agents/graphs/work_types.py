@@ -5,13 +5,13 @@ from typing import Literal, Mapping
 
 Role = Literal["photo", "note", "schedule", "reply"]
 WorkType = Literal["photo", "daily_note", "medication", "pickup", "consultation", "consult_prep",
-                   "consult_summary", "event_check", "inquiry", "complaint", "correction"]
+                   "consult_summary", "event_check", "menu_read", "inquiry", "complaint", "correction"]
 
 ROUTES: Mapping[WorkType, Role] = MappingProxyType({
     work: role for role, jobs in (
         ("photo", ("photo",)),
         ("note", ("daily_note", "medication", "pickup")),
-        ("schedule", ("consultation", "consult_prep", "consult_summary", "event_check")),
+        ("schedule", ("consultation", "consult_prep", "consult_summary", "event_check", "menu_read")),
         ("reply", ("inquiry", "complaint", "correction")),
     ) for work in jobs
 })
