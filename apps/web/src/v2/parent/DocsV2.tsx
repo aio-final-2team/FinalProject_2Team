@@ -12,18 +12,19 @@ import { mondayOf, WeekTabs } from "./WeekTabs";
 const DOC_ORDER = ["notice", "schedule", "menu", "policy"];
 
 /** 가정통신문 목록(12/28). 식단은 식단표 화면(WeekMeals)에서 본다. GET /documents가 학부모에게는 우리 아이가 볼 수 있는 통신문·식단표만 준다. 누르면 원문(NoticeV2).
-    선생님 가정통신문(NoticesV2)과 같은 정렬: 적용 시작일 최신순, 앞으로·이번 주·지난주·그 전으로 나눔(12/21 성주, 학부모도 12/29에 맞춤) */
+    선생님 가정통신문(NoticesV2)과 같은 정렬: 적용 시작일 최신순, 다음 주·이번 주·지난주로 나눔(12/21 성주, 학부모도 12/29에 맞춤) */
 export default function DocsV2() {
   const docs = useDocuments();
   const [kind, setKind] = useState("all");
   const [more, setMore] = useState(false);
-  const mon = mondayOf(kstDate()), last = addDays(mon, -7), sun = addDays(mon, 6);
+  const mon = mondayOf(kstDate()), last = addDays(mon, -7), next = addDays(mon, 7), later = addDays(mon, 14);
   const items = [...(docs.data ?? [])].sort((a, b) => b.effective_from.localeCompare(a.effective_from));
   const kinds = DOC_ORDER.filter((t) => items.some((d) => d.doc_type === t));
   const shown = items.filter((d) => kind === "all" || d.doc_type === kind);
   const spans: [string, (d: string) => boolean][] = [
-    ["앞으로 적용", (d) => d > sun],
-    [`이번 주 (${md(mon)}~${md(sun)})`, (d) => d >= mon && d <= sun],
+    ["그 뒤", (d) => d >= later],
+    [`다음 주 (${md(next)}~${md(addDays(later, -1))})`, (d) => d >= next && d < later],
+    [`이번 주 (${md(mon)}~${md(addDays(next, -1))})`, (d) => d >= mon && d < next],
     [`지난주 (${md(last)}~${md(addDays(mon, -1))})`, (d) => d >= last && d < mon],
     ["그 전", (d) => d < last],
   ];

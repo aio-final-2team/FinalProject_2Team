@@ -594,8 +594,8 @@ export function NoticesV2() {
   const [more, setMore] = useState<string[]>([]);
   const [kind, setKind] = useState("all");
   const { from: mon } = thisWeek();
-  const SPANS = [["next", "앞으로 적용"], ["this", `이번 주 (${range(mon, addDays(mon, 6))})`], ["last", `지난주 (${range(addDays(mon, -7), addDays(mon, -1))})`], ["older", "그 전"]] as const;
-  const spanOf = (d: string) => (d > addDays(mon, 6) ? "next" : d >= mon ? "this" : d >= addDays(mon, -7) ? "last" : "older");
+  const SPANS = [["later", "그 뒤"], ["next", `다음 주 (${range(addDays(mon, 7), addDays(mon, 13))})`], ["this", `이번 주 (${range(mon, addDays(mon, 6))})`], ["last", `지난주 (${range(addDays(mon, -7), addDays(mon, -1))})`], ["older", "그 전"]] as const;
+  const spanOf = (d: string) => (d > addDays(mon, 13) ? "later" : d > addDays(mon, 6) ? "next" : d >= mon ? "this" : d >= addDays(mon, -7) ? "last" : "older");
   const list = (docs.data ?? []).filter((d) => (DOC_ORDER as readonly string[]).includes(d.doc_type) && d.status === "active")
     .sort((a, b) => b.effective_from.localeCompare(a.effective_from));
   const asking = list.filter((d) => d.open_conflicts);
@@ -612,7 +612,7 @@ export function NoticesV2() {
           </Group>
         )}
         <WeekTabs items={[{ k: "all", label: "전체" }, ...DOC_ORDER.map((t) => ({ k: t, label: DOC_TYPE_LABEL[t] }))]} value={kind} onPick={setKind} />
-        {/* 12/21 성주: 언제 자료인지 바로 보이게 적용 시작일 기준 최신순, 이번 주·지난주·그 전으로 나눔 */}
+        {/* 12/21 성주: 언제 자료인지 바로 보이게 적용 시작일 기준 최신순, 다음 주·이번 주·지난주로 나눔 */}
         {SPANS.map(([key, label]) => {
           const rows = shown.filter((d) => spanOf(d.effective_from) === key);
           const open = more.includes(key) || key !== "older";
