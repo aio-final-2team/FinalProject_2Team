@@ -161,3 +161,19 @@ def test_shared_notice_wins_concurrent_drafts_and_calls_ai_outside_connection(mo
 def test_old_unresolved_correction_is_skipped():
     event = SimpleNamespace(request_type=None, scope=SimpleNamespace(guardian_id=None), source_kind="event_check")
     assert isinstance(reply._correction(event, jobs.WorkItem(1, "correction"), [check(None)]), reply.SkippedReply)
+
+
+def test_outbound_correction_masks_names_in_every_value_and_checker_text():
+    name, before, after = "노을이 공연", "노을이 12월 17일", "노을이 12월 18일"
+    class Outside:
+        def __init__(self):
+            self.calls = []
+        def json(self, system, user):
+            assert "노을" not in user and "010-1234-5678" not in user
+            data = json.loads(user)
+            self.calls.append(data)
+            return dict(text=f"{data['name']}: {data['before']} / {data['after']}") if data['mode'] == 'write' else dict(answer=True)
+    outside = Outside()
+    text_ = reply.correction_text(name, before, after, names=["노을"], writer=outside, checker=outside)
+    assert name in text_ and after in text_ and len(outside.calls) == 2
+    reply.correction_text(name, before + " 010-1234-5678", after, names=["노을"], writer=outside, checker=outside)

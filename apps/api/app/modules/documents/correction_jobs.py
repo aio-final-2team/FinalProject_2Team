@@ -80,13 +80,14 @@ def run(row, claim, *, handoff=False):
     org, item = row["org_id"], WorkItem(row["seq"], "correction")
     with transaction() as conn:
         check = _check(conn, row)
+        names = conn.scalars(text("SELECT DISTINCT display_name FROM children WHERE org_id=:org"), dict(org=org)).all()
     data = values(check) if check else None
     notice = check["conflicts"][0].get("notice") if check else None
     if data and not notice:  # 모델을 기다리는 동안 DB 연결을 놓는다
         if handoff:
             notice = reply_service.correction_fallback(**data)
         else:
-            notice = reply_service.correction_text(**data)
+            notice = reply_service.correction_text(**data, names=names)
     with transaction() as conn:
         current = _check(conn, row, lock=True)
         if current and values(current) == data:

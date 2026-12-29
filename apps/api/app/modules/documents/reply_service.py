@@ -16,6 +16,7 @@ from agents.graphs.gather import pick_candidates
 from agents.graphs.search_audit import selected
 from agents.graphs.role_tools import stopped
 from agents.ask import SITES, About, Door
+from agents.guardrails.sensitive import mask_nested
 from agents.llm import ModelError, OpenAIModel
 from app.core import users
 from app.core.db import transaction
@@ -299,7 +300,7 @@ def correction_fallback(name, before, after):
     return f"'{name}' 안내를 바로잡아요. 앞서 안내한 내용: {before} / 맞는 내용: {after}"
 
 
-def correction_text(name, before, after, *, writer=None, checker=None, stats=None):
+def correction_text(name, before, after, *, names=(), writer=None, checker=None, stats=None):
     """확정한 값만 쓰고 뜻은 답 검사 자리에서 확인한다. DB 밖에서 부른다."""
     prompt = (writing.PROMPTS / "correction.md").read_text(encoding="utf-8")
     data = dict(name=name, before=before, after=after)
@@ -309,7 +310,7 @@ def correction_text(name, before, after, *, writer=None, checker=None, stats=Non
 
     def call(model, mode, **extra):
         try:
-            result = model.json(prompt, json.dumps(dict(data, mode=mode, **extra), ensure_ascii=False))
+            result = model.json(prompt, json.dumps(mask_nested(dict(data, mode=mode, **extra)), ensure_ascii=False))
             if result is None:
                 stats["failures"].append(dict(stage=mode, kind="no_response"))
             return result
@@ -321,7 +322,8 @@ def correction_text(name, before, after, *, writer=None, checker=None, stats=Non
             stats["failures"].append(dict(stage=mode, kind=kind))
             return None
 
-    writer = writer or observed_model(answer_model("답 쓰기", About()), role="writer")
+    about = About(names)
+    writer = observed_model(Door("답 쓰기", about, model=writer) if writer else answer_model("답 쓰기", about), role="writer")
     wrong = {}
     for attempt in range(2):
         result = call(writer, "write", **wrong)
@@ -340,7 +342,7 @@ def correction_text(name, before, after, *, writer=None, checker=None, stats=Non
     if name not in message or after not in message or numbers(message.replace(name, "")) - numbers(before + " " + after):
         stats["fallback"] = "source"
         return fallback
-    checker = checker or observed_model(answer_model("답 검사", About()), role="checker")
+    checker = observed_model(Door("답 검사", about, model=checker) if checker else answer_model("답 검사", about), role="checker")
     checked = call(checker, "check", text=message)
     if not isinstance(checked, dict) or type(checked.get("answer")) is not bool:
         if checked is not None:
