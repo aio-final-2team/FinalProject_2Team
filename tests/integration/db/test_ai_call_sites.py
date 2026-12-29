@@ -12,7 +12,7 @@ import sys
 import warnings
 from collections import Counter
 from dataclasses import dataclass, replace
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from uuid import uuid4
@@ -43,7 +43,7 @@ SITES = {  # 이름: (파일, 함수). 모델에 보낼 글을 만드는 함수�
     "알림장 자료 찾기": ("agents/graphs/note_gather.py", "gather"),
     "알림장 쓰기": ("agents/graphs/daily_note.py", "write"),
     "알림장 검사": ("agents/graphs/daily_note.py", "review"),
-    "준비물 쓰기": ("agents/supplies.py", "polish"),
+    "준비물 쓰기": ("agents/supplies.py", "read.answer"),
     "품목 잇기": (API + "modules/documents/menu_questions.py", "link"),
     "음식 이름 읽기": (API + "modules/documents/menu_questions.py", "doubt"),
     "음식 추천": (API + "modules/documents/menu_questions.py", "suggest"),
@@ -63,6 +63,8 @@ SITES = {  # 이름: (파일, 함수). 모델에 보낼 글을 만드는 함수�
     "안내문 대상 제안": ("agents/audience.py", "suggest"),
     "묻고 전하기 계획": (API + "core/parent_ask.py", "plan"),
 }
+# 의심 문장만 같은 자리에 예/아니요로 다시 묻는 글을 만드는 곳이에요. 알림장 초안과 정정 글이 함께 써요.
+AGAIN = {("agents/note_recheck.py", "judge"): "알림장 검사"}
 # 앱에서는 모델을 넣어 주지 않아 부르지 않는 자리예요(비교 시험에서만 모델을 넣어요).
 UNUSED = {("agents/graphs/role_worker.py", "run_worker")}
 # 받은 글을 그대로 넘기거나 가려서 넘기기만 하는 껍데기예요. 글을 새로 만들지 않아요.
@@ -74,6 +76,7 @@ WRAPPERS = {
     (API + "core/request_rules.py", "review_risk"),
     (API + "core/memory_context.py", "bounded_classifier.classify.ObservedModel.json"),
     (API + "core/staff_ask.py", "MaskedModel.json"),
+    (API + "modules/daily_notes/review.py", "NameQuestion.ask"),
     (API + "modules/daily_notes/runner.py", "_CurrentRunModel.json"),
     (API + "modules/daily_notes/runner.py", "_CurrentRunModel.observed.Checked.json"),
     (API + "modules/documents/reply_service.py", "_Model.json"),
@@ -122,7 +125,7 @@ class Edge:
         self.calls, self.answers = [], {}
 
     def take(self, system, data):
-        frame, places = sys._getframe(1), {place: name for name, place in SITES.items()}
+        frame, places = sys._getframe(1), {**{place: name for name, place in SITES.items()}, **AGAIN}
         while frame:
             path, name = frame.f_code.co_filename, frame.f_code.co_qualname.replace(".<locals>", "")
             # 자리 함수 안의 안쪽 함수(다른 스레드에서 부르는 lambda 등)는 그 바깥 자리 함수로 봐요.
@@ -288,6 +291,10 @@ def 상담_녹음(app):
     entry.run_source("consult_summary", note["id"])
 
 
+def again(data, answer=False):
+    return dict(answers=[dict(no=row["no"], answer=answer) for row in data["sentences"]]) if "sentences" in data else None
+
+
 FOOD_ONLY = Rule(("아이 이름", "물어본 글", "건강 이야기", "반·나이"))
 
 
@@ -308,11 +315,29 @@ def 알림장(app):
     app.answers["품목 잇기"] = dict(names=["땅콩", "호두", "잣"], beyond=True, words=["견과"])
     app.patch.setenv("NOTE_GATHER", "1")
     app.answers.update({"알림장 자료 찾기": dict(calls=[], done=True), "알림장 쓰기": dict(child="블록을 쌓았어요."),
-                        "알림장 검사": dict(memo_has_other=True, checks=[]), "준비물 쓰기": dict(text="실내화를 보내 주세요.")})
+                        "알림장 검사": lambda data: again(data) or dict(memo_has_other=True, checks=[]),
+                        "준비물 쓰기": lambda data: dict(lines=[dict(row, conflict=False, evidence=[]) for row in data["teacher_lines"]])})
     memo = f"하늘이가 노을이, 바다와 블록을 쌓음 {PHONE}"
     assert draft(app.client, auth(seed.TEACHER), activities=f"노을이와 바다가 고른 놀이 {PHONE}",
                  supplies=f"노을이랑 바다가 같이 쓸 실내화 {PHONE}",
                  child_memos=[dict(child_id=str(seed.CHILD), memo=memo)]).status_code == 202
+
+
+@route(알림장_검사=Rule())
+def 알림장_정정(app):
+    from fastapi import BackgroundTasks
+    from app.api.schemas.actions import NoteDraftIn
+    from app.modules.daily_notes import notes
+    from db.seeds.history import seed_notes
+
+    day = datetime.now(KST).date() - timedelta(days=7)
+    app.design("legacy")
+    with transaction() as conn:
+        seed_notes(conn, [day])
+    app.design("a")
+    app.answers["알림장 검사"] = again
+    notes.draft(users.get_user(seed.TEACHER), NoteDraftIn(classroom_id=seed.CLASS_STAR, note_date=day, supplies="",
+                activities=f"하늘이가 노을이, 바다와 블록을 쌓음 {PHONE}"), BackgroundTasks(), closing=True, child_id=seed.CHILD)
 
 
 @route(사진_활동_글=Rule(("건강 이야기", "아이 이름")))
