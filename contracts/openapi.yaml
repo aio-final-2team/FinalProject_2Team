@@ -4354,6 +4354,128 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Unprocessable Entity
+  /api/v1/documents/{document_id}/reading/{line_id}/image:
+    get:
+      tags:
+      - 알림장·자료
+      summary: 옮긴 글의 가린 그림 조각
+      operationId: reading_image_api_v1_documents__document_id__reading__line_id__image_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: document_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Document Id
+      - name: line_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 0
+          title: Line Id
+      responses:
+        '200':
+          description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+  /api/v1/documents/{document_id}/reading/{line_id}:
+    post:
+      tags:
+      - 알림장·자료
+      summary: 옮긴 글 한 줄 확인·고치기
+      operationId: reading_decide_api_v1_documents__document_id__reading__line_id__post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: document_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Document Id
+      - name: line_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 0
+          title: Line Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReadingLineIn'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReadingReviewResponse'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
   /api/v1/documents/{document_id}/audience:
     get:
       tags:
@@ -12027,6 +12149,10 @@ components:
       title: DocumentDetailResponse
     DocumentDetailView:
       properties:
+        reading_review:
+          anyOf:
+          - $ref: '#/components/schemas/ReadingReview'
+          - type: 'null'
         menu_review:
           anyOf:
           - $ref: '#/components/schemas/MenuReview'
@@ -12143,6 +12269,16 @@ components:
       title: DocumentDetailView
     DocumentEventReview:
       properties:
+        unread_pages:
+          items:
+            type: integer
+          type: array
+          title: Unread Pages
+        partial_pages:
+          items:
+            type: integer
+          type: array
+          title: Partial Pages
         state:
           type: string
           enum:
@@ -12333,6 +12469,10 @@ components:
       title: DocumentTask
     DocumentView:
       properties:
+        reading_review:
+          anyOf:
+          - $ref: '#/components/schemas/ReadingReview'
+          - type: 'null'
         menu_review:
           anyOf:
           - $ref: '#/components/schemas/MenuReview'
@@ -16322,6 +16462,67 @@ components:
       - followups
       - reinquiries
       title: Reactions
+    ReadingLine:
+      properties:
+        id:
+          type: string
+          title: Id
+        page:
+          type: integer
+          title: Page
+        text:
+          type: string
+          title: Text
+        has_box:
+          type: boolean
+          title: Has Box
+      type: object
+      required:
+      - id
+      - page
+      - text
+      - has_box
+      title: ReadingLine
+    ReadingLineIn:
+      properties:
+        text:
+          anyOf:
+          - type: string
+            maxLength: 8000
+            minLength: 1
+          - type: 'null'
+          title: Text
+      type: object
+      required:
+      - text
+      title: ReadingLineIn
+    ReadingReview:
+      properties:
+        lines:
+          items:
+            $ref: '#/components/schemas/ReadingLine'
+          type: array
+          title: Lines
+        notes:
+          items:
+            type: string
+          type: array
+          title: Notes
+      type: object
+      required:
+      - lines
+      - notes
+      title: ReadingReview
+    ReadingReviewResponse:
+      properties:
+        reading_review:
+          anyOf:
+          - $ref: '#/components/schemas/ReadingReview'
+          - type: 'null'
+      type: object
+      required:
+      - reading_review
+      title: ReadingReviewResponse
     ReassignIn:
       properties:
         assignee_id:

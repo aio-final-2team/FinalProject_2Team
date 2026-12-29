@@ -16,6 +16,7 @@ services:
         INSTALL_EMBEDDING: ${INSTALL_EMBEDDING:-0}
         INSTALL_PHOTO_AI: ${INSTALL_PHOTO_AI:-1}
     environment: &api-environment
+      EVENT_PAGE_IMAGES: ${EVENT_PAGE_IMAGES:-true}
       MEDIA_DIR: ${MEDIA_DIR:-/media}
       AGENT_DESIGN: ${AGENT_DESIGN:-a}
       LLM_PRICE_VERSION: ${LLM_PRICE_VERSION:-}

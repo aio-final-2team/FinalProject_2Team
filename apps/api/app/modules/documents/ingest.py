@@ -20,7 +20,7 @@ from datetime import datetime
 
 from sqlalchemy import text
 
-from app.core import config, scope
+from app.core import config, page_images, scope
 from app.core.db import transaction
 from app.core.document_text import extract_text
 from app.core.errors import ApiError
@@ -156,8 +156,8 @@ def rename(user, document_id, display_title):
         return _row(connection, user.org_id, document_id)
 
 
-def _parsed_from_upload(row, data: bytes) -> ParsedDocument:
-    content = extract_text(row["title"], data)
+def _parsed_from_upload(row, data: bytes, content=None) -> ParsedDocument:
+    content = extract_text(row["title"], data) if content is None else content
     if content.lstrip().startswith("---"):
         parsed = parse_document(content)
         body, chunks = parsed.body, parsed.chunks
@@ -183,7 +183,14 @@ def run_ingest(document_id, data: bytes, replaces, *, prior_type=None):
         with transaction() as connection:
             row = connection.execute(text(_ROW.replace("WHERE d.id=:id AND d.org_id=:org", "WHERE d.id=:id")),
                                      {"id": document_id}).mappings().one()
-            parsed = _parsed_from_upload(row, data)
+            names = connection.scalars(text("SELECT DISTINCT display_name FROM children WHERE org_id=:org"), {"org": row["org_id"]}).all()
+        from agents import page_read
+        from .answer import graph_enabled
+        reading = page_read.read(row["title"], data, names, enabled=graph_enabled()) if row["doc_type"] in ("notice", "schedule", "menu", "policy") else None
+        parsed = _parsed_from_upload(row, data, reading["text"]) if reading and reading["text"] is not None else _parsed_from_upload(row, data)
+        if reading:
+            page_images.store(document_id, data, names, result=reading)
+        with transaction() as connection:
             lock(connection, row["org_id"])
             suspicious_indexes = [chunk.index for chunk in parsed.chunks if suspicious_chunk(chunk.content)]
             for chunk in parsed.chunks:
@@ -212,6 +219,7 @@ def run_ingest(document_id, data: bytes, replaces, *, prior_type=None):
             for kind in ("menu_read", "event_read", "doc_compare"):
                 enqueue_document(connection, row["org_id"], document_id, kind)
     except Exception as error:  # noqa: BLE001 - 어떤 실패든 화면에 failed로 보이게 한다
+        page_images.remove(document_id)
         message = str(error) if isinstance(error, DocumentFormatError) else "자료를 읽지 못했어요."
         log.warning("자료 적재 실패 %s: %s", document_id, type(error).__name__)
         with transaction() as connection:

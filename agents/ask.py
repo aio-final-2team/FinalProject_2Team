@@ -10,6 +10,7 @@
 사진과 소리는 글이 아니라서 여기로 오지 않아요(core/note_activities.py, photos/jev.py, consultations.transcribe).
 """
 
+import base64
 import json
 import logging
 import os
@@ -103,7 +104,7 @@ class Door:
             self.model = OpenAIModel(self.role, **options, **({} if self.retry else {"retry_delays": ()}))
         return self.model
 
-    def json(self, system, user):
+    def json(self, system, user, *, images=(), image_detail=None):
         if self.about is None:
             raise ValueError(f"{self.site}: 누구 일인지(About) 정하지 않고 AI를 불렀어요")
         _without_connection(self.site)
@@ -115,11 +116,26 @@ class Door:
             data = json.loads(user)
             if (masked := mask_nested(data)) != data:
                 user = json.dumps(masked, ensure_ascii=False)
-        return NameModel(self._outside(), self.about.names, protected=self.about.protected, family=self.about.family).json(system, user)
+        outside = self._outside()
+        return NameModel(_Images(outside, images, image_detail) if images else outside, self.about.names,
+                         protected=self.about.protected, family=self.about.family).json(system, user)
 
 
-def ask(site, system, data, about, *, model=None):
-    return Door(site, about, model=model).json(system, json.dumps(data, ensure_ascii=False))
+class _Images:
+    def __init__(self, model, images, detail=None):
+        self.model, self.images = model, images
+        self.detail = detail
+
+    def json(self, system, user):
+        content = [{"type": "text", "text": user}] + [{"type": "image_url", "image_url": {
+            "url": "data:image/jpeg;base64," + base64.b64encode(image).decode("ascii"),
+            **({"detail": self.detail} if self.detail is not None else {})}} for image in self.images]
+        return self.model.json(system, content)
+
+
+def ask(site, system, data, about, *, model=None, images=(), image_detail=None):
+    return Door(site, about, model=model).json(system, json.dumps(data, ensure_ascii=False), images=images,
+                                           **({"image_detail": image_detail} if image_detail is not None else {}))
 
 
 def _without_connection(site):

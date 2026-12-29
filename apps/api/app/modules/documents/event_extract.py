@@ -5,14 +5,16 @@ from datetime import date, timedelta
 from time import monotonic
 from uuid import uuid4
 
-from agents import event_book, event_match
+from agents import event_book, event_confirm, event_match
 from agents.llm import ModelError
 from app.core.calendar import CLOSED_MAX_DAYS
 from app.modules.documents.menu_check import DATE, WEEK, _matches_day, source
 
 # 달 없이 '19(금)', '30 일 ( 화 )', '(11.금)'처럼 요일을 붙인 날도 날짜 꼴이다
 SHORT_DATE = re.compile(r"(?<![\d.])(\d{2})\.\s?(\d{1,2})\.\s?(\d{1,2})(?!\.?\d)")
-TOKEN = re.compile(SHORT_DATE.pattern + "|(?:" + DATE.pattern + r")(?!\.\d)|(?<![\d./:-])\d{1,2}(?=\s*일?\s*\(\s*[월화수목금토일]\s*\)|\.[월화수목금토일](?![가-힣]))")
+# '4. 10월 23일'의 4는 순서 번호라 4월 10일로 읽지 않는다
+NUMBERED_MONTH = r"(?!\d{1,2}\.(?:\s+\d{1,2}\s*|\d{1,2})월(?!요일))"
+TOKEN = re.compile(SHORT_DATE.pattern + "|" + NUMBERED_MONTH + "(?:" + DATE.pattern + r")(?!\.\d)|(?<![\d./:-])\d{1,2}(?=\s*일?\s*\(\s*[월화수목금토일]\s*\)|\.[월화수목금토일](?![가-힣]))")
 GRID_DAY = re.compile(r"(?<=\| )\d{1,2}(?=<br>)")  # 달력 표에서 글이 적힌 날의 칸
 WEEKDAY = re.compile(r"\s*[.일]?\s*(?:\(([월화수목금토일])(?:요일)?\)|([월화수목금토일])요일)|\.([월화수목금토일])(?![가-힣])")
 MONTH = re.compile(r"(\d{1,2})\s*월(?!요일)")
@@ -37,16 +39,22 @@ def _possible(token, start):
             and (not year or len(year) != 2 or int(year) in {(start.year + n) % 100 for n in (-1, 0, 1)}))
 
 
-def _parts(title, lines, start):
-    """긴 자료는 줄에서 나눈다. 제목과 표 머리는 다음 묶음에도 보낸다."""
+def _parts(title, lines, start, *, at_headings=True):
+    """긴 자료는 줄에서 나눈다. 묶음의 뒤쪽 절반에 새 제목이 있으면 그 앞에서 끊어, 어느 반 안내인지 적힌 머리와 그 아래 줄을 함께 보낸다.
+    그런 제목이 없으면 찬 자리에서 끊고, 제목과 표 머리는 다음 묶음에도 보낸다."""
+    def dated(rows):
+        return sum(_possible(m[0].strip(), start) for _, line in rows for m in TOKEN.finditer(line))
+
     part, head, size, dates = [], [], 0, 0
     for n, line in lines:
         head = [*head, [n, line]] if line.lstrip().startswith("|") else []
-        more = sum(_possible(m[0].strip(), start) for m in TOKEN.finditer(line))
+        more = dated([(n, line)])
         if part and (len(part) + 2 > MAX_LINES or size + len(line) > MAX_CHARS or dates + more > MAX_REFS):
-            yield [title, *part]
-            part = [pair for pair in head[:2] if pair[0] != n]
-            size, dates = sum(len(text) for _, text in part), 0
+            here = line.startswith("## ")
+            cut = 0 if here or not at_headings else max((i for i, (_, text) in enumerate(part) if text.startswith("## ") and 2*i >= len(part)), default=0)
+            yield [title, *(part[:cut] if cut else part)]
+            part = part[cut:] if cut else [pair for pair in head[:2] if pair[0] != n]
+            size, dates = sum(len(text) for _, text in part), dated(part)
         part.append([n, line])
         size, dates = size + len(line), dates + more
     yield [title, *part]
@@ -209,20 +217,37 @@ def _row(event, day, last, status, positions, lines, more):
                               **({"until": event.last_text} if event.last and event.last_text else {}), **more))
 
 
-def _left(ref, lines, positions, start):
+def _left(ref, lines, positions, start, event=None):
     """행사인지 아닌지 답을 받지 못한 날짜. 날은 사람이 고치기 쉽게 가장 그럴듯한 날로 둔다."""
     n, token = ref
     line = lines[n]
-    days = (start + timedelta(days=i) for i in range(-31, 366))
-    day = next((d for d in days if _on(token, d, start, range(1, 13))), start)
-    return dict(title=line.strip(" |-*#")[:TITLE] or token, date=day, end_date=None, closed=False, kind="event",
-                status="unread", key=None, evidence=dict(positions[n], quote=line[:QUOTE], when=token, reason="일정인지 확인해 주세요"))
+    # 달을 안 적은 날은 적힌 요일이 맞고, 그 일이 있는 달(모르면 적용 시작일의 달)부터 가까운 날로 짐작한다
+    near, weekday = event.first if event else start, _weekday(line, token, token)
+    days = [d for d in (start + timedelta(days=i) for i in range(-31, 366)) if _on(token, d, start, range(1, 13))]
+    day = min(days, key=lambda d: (bool(weekday) and weekday != WEEK[d.weekday()], d < near.replace(day=1), abs(d - near)), default=start)
+    return dict(title=(event.name if event else line.strip(" |-*#"))[:TITLE] or token, date=day, end_date=None, closed=False, kind="event",
+                status="unread", key=None, evidence=dict(positions[n], quote=line[:QUOTE], when=token,
+                              reason="이 날에도 하는 일인지 확인해 주세요" if event else "일정인지 확인해 주세요"))
+
+
+def _told(ref, spans, start, months):
+    """이 날짜를 이은 일에 그 날의 줄이 있는지. 줄이 적은 바로 그 글자는 _problem이 따로 맞춰 보므로 여기서는 있는 것으로 본다."""
+    n, token = ref
+    for event, days in spans:
+        first, until = (next((m[0].strip() for m in TOKEN.finditer(text)), "") for text in (event.when, event.last_text))
+        if token == until or token == first and n == event.when_line or any(
+                _on(token, day, start, months) for day in (event.first, event.last) if day):
+            return True
+        if any(_on(token, begin + timedelta(days=i), start, months)
+               for begin, end in days for i in range(min(((end or begin) - begin).days, 366) + 1)):
+            return True
+    return False
 
 
 def _check(events, dates, wrong, refs, lines, positions, start, months, rooms, end):
     """(장부에 넣을 줄들, 다시 물을 칸들, 짝을 확인할 행사들)."""
     rows, wrong, ids = [], list(wrong), {event.id for event in events}
-    days = {}
+    days, told = {}, {}
     for event in events:
         days.setdefault(event.id, set()).add((event.first, event.last, tuple(event.weekdays)))
     far = []
@@ -235,6 +260,7 @@ def _check(events, dates, wrong, refs, lines, positions, start, months, rooms, e
         elif not why and _doubt(event, events, lines, start, end):
             far.append(event)
         spans, weekly = _expand(event) if not why else ([(event.first, event.last)], {})
+        told.setdefault(event.id, []).append((event, spans))
         why = why or weekly.get("reason")
         extra = weekly | (dict(reason=why, calendar_mismatch=calendar_mismatch) if why else {})
         rows += [_row(event, day, last, "unread" if why else "pending", positions, lines, extra) for day, last in spans]
@@ -242,6 +268,11 @@ def _check(events, dates, wrong, refs, lines, positions, start, months, rooms, e
         if number not in dates or dates[number] is not None and dates[number] not in ids:
             wrong.append([f"date_refs {number}", "이 날짜가 무엇인지 답이 없거나 그 id의 행사가 없다", ref[1]])
             rows.append(_left(ref, lines, positions, start))
+        elif dates[number] is not None and not _told(ref, told[dates[number]], start, months):
+            event = told[dates[number]][0][0]
+            wrong.append([f"date_refs {number}", f"이 날짜를 id {dates[number]} '{event.name}'에 이었는데 events에 그 일의 이 날 줄이 없다. "
+                          "이 날도 그 일을 하는 날이면 이 날의 줄을 더 적고, 따로 챙길 날이 아니면 other_dates에, 날짜가 아니면 not_dates에 적는다", ref[1]])
+            rows.append(_left(ref, lines, positions, start, event))
     multiple = {key: [e for e in events if e.id == key] for key, spans in days.items() if len(spans) > 1}
     return rows, wrong, [e for e in far if e.id not in multiple], multiple
 
@@ -401,19 +432,23 @@ def _joined_parts(done, rows, title, until, stats, model):
         if not new or not old or new["date"] != old["date"] or new["closed"] != old["closed"] or o in gone:
             continue
         if new["end_date"] in (None, old["end_date"]):
-            gone.add(n)
+            # 뒤 묶음이 반 이름까지 적었으면(소나무반 숲 놀이 ⊃ 숲 놀이) 더 자세한 줄을 남긴다
+            short, full = ("".join(row["title"].split()) for row in (old, new))
+            gone.add(o if new["end_date"] == old["end_date"] and short != full and short in full else n)
         elif old["end_date"] is None:
             gone.add(o)
     return [row for n, row in enumerate([*done, *rows], 1) if n not in gone]
 
 
-def extract(title, start, chunks, names=(), *, rooms=(), model=None, stats=None, end=None):
+def extract(title, start, chunks, names=(), *, rooms=(), model=None, stats=None, end=None, images=()):
     """자료 한 판의 일정 줄들. status가 unread인 줄은 사람이 확인할 때까지 어디서도 쓰지 않는다."""
     data, positions, left = source(title, start, chunks, names)
     stats = {} if stats is None else stats
     stats.update(seconds=[], reasked=0, paired=0)
     head, *lines = data["lines"]
     parts = list(_parts(head, lines, start)) if lines else []
+    if len(parts) > MAX_PARTS:  # 제목마다 끊어 묶음이 늘었으면 가득 채워 나눈다
+        parts = list(_parts(head, lines, start, at_headings=False))
     if len(parts) > MAX_PARTS:
         raise ValueError("자료가 너무 길어요")
     months = {start.month, (start + timedelta(days=31)).month, *(int(m[1]) for _, line in data["lines"] for m in MONTH.finditer(line)),
@@ -430,7 +465,31 @@ def extract(title, start, chunks, names=(), *, rooms=(), model=None, stats=None,
             if _possible(token, start):
                 n = max(positions) + 1 + len(hidden)
                 hidden[n] = _left((n, token), {n: "읽지 않은 문단"}, {n: dict(chunk=group["chunk"], line=group["line"])}, start)
-    return _merged([*rows, *hidden.values()])
+    rows = _merged([*rows, *hidden.values()])
+    if images:
+        stats["paired"] += _confirm(rows, images, model)
+    return rows
+
+
+def _confirm(rows, images, model):
+    candidates = [(i, row) for i, row in enumerate(rows) if row["status"] == "pending"]
+    def when(day):
+        return f"{day.year}년 {day.month}월 {day.day}일({WEEK[day.weekday()]})"
+    words, questions = event_confirm.QUESTIONS, []
+    for i, row in candidates:
+        repeated = len({r["date"] for r in rows if r["title"] == row["title"]}) > 1
+        question = words["day"].format(name=row["title"], date=when(row["date"]), alternative=words["alternative"] if repeated else "")
+        summary = f"- {row['title']}: {when(row['date'])}" + (f" ~ {when(row['end_date'])}" if row["end_date"] else "")
+        questions.append(dict(id=i, summary=summary, question=question + (words["end"].format(date=when(row["end_date"])) if row["end_date"] else "")))
+        if row["closed"]:
+            questions.append(dict(id=len(rows)+i, closed=True, question=words["closed"].format(name=row["title"], date=when(row["date"]))))
+    answers = event_confirm.confirm(images, questions, model=model)
+    for i, row in candidates:
+        check, closed = answers.get(i, {}), answers.get(len(rows)+i, {})
+        row["evidence"].update(check_score=check.get("score"), closed_score=closed.get("score"), all_score=check.get("all_score"))
+        if not check.get("passed") or row["closed"] and not closed.get("passed"):
+            row.update(status="unread", evidence=dict(row["evidence"], reason="이름과 날짜의 짝을 확인해 주세요"))
+    return len(candidates)
 
 
 def has_written_date(text, day, reference):

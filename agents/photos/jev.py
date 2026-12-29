@@ -30,21 +30,30 @@ def _jpeg(data):
         return output.getvalue()
 
 
-async def _ask(jpeg, key):
-    ref = str(uuid4())
+async def _ask(jpeg, key, *, questions=None):
+    images = [jpeg] if isinstance(jpeg, bytes) else jpeg
+    refs = [str(uuid4()) for _ in images]
+    ref = refs[0]
     question = {"type": "noul", "instructions": "흐리거나 흔들려서 아이 얼굴이나 활동을 알아보기 어려운 사진인가?"}
-    payload = {"state": {"photo": ref}, "model": MODEL, "questions": {"answer": question},
-               "assets": {ref: {"type": "image", "part": ref}}}
-    files = {"request": (None, json.dumps(payload), "application/json"), ref: ("image.jpg", jpeg, "image/jpeg")}
+    payload = {"state": {"photo": ref} if questions is None else {"pages": refs}, "model": MODEL,
+               "questions": {"answer": question} if questions is None else questions,
+               "assets": {r: {"type": "image", "part": r} for r in refs}}
+    files = {"request": (None, json.dumps(payload), "application/json"),
+             **{r: ("image.jpg", data, "image/jpeg") for r, data in zip(refs, images)}}
     headers = {"Authorization": f"Bearer {key}", "TypeSafe-Danger-Zone-Images": "true"}
     async with asyncio.timeout(3), httpx.AsyncClient(timeout=3) as client:
         response = await client.post("https://api.typesafe.ai/v1/systemone", headers=headers, files=files)
         response.raise_for_status()
-        answer = response.json()["answers"]["answer"]
-        value = answer["noul"]
-        if answer["type"] != "noul" or type(value) not in (int, float) or not 0 <= value <= 1:
+        answers = response.json()["answers"]
+        wanted = {"answer"} if questions is None else questions
+        values = {k: a["noul"] for k, a in answers.items() if k in wanted and a["type"] == "noul"}
+        if any(type(v) not in (int, float) or not 0 <= v <= 1 for v in values.values()):
             raise ValueError
-        return value
+        values |= {k: b for k, a in answers.items() if k in wanted and a["type"] == "box"
+                   and isinstance(b := a.get("box"), dict) and set(b) == {"top", "bottom", "left", "right"}
+                   and all(type(v) in (int, float) and 0 <= v <= 1 for v in b.values())
+                   and b["top"] < b["bottom"] and b["left"] < b["right"]}
+        return values["answer"] if questions is None else values
 
 
 def blur_probability(data):
@@ -66,3 +75,15 @@ def photo_status(data, score, *, allow_jev=True):
         return "blurry"
     probability = blur_probability(data) if allow_jev else None
     return "blurry" if probability is not None and probability >= 0.5 else "ready"
+
+
+def probabilities(images, questions):
+    if not (key := os.getenv("TYPESAFE_API_KEY", "").strip()):
+        return {}
+    try:
+        with model_call(MODEL, "DOCUMENT"):
+            return asyncio.run(_ask([_jpeg(image) for image in images], key, questions={str(k): q if isinstance(q, dict) else {"type": "noul", "instructions": q}
+                                                          for k, q in questions.items()}))
+    except Exception as error:
+        logging.getLogger(__name__).warning("Jev document %s", type(error).__name__)
+        return {}

@@ -251,12 +251,13 @@ def model_call(model, role, *, system="", user="", audio=None):
 class OpenAIModel:
     """JSON 한 덩어리를 돌려받는 호출."""
 
-    def __init__(self, role: str, timeout: float = TIMEOUT_SECONDS, sleep=time.sleep, retry_delays=RETRY_DELAYS):
+    def __init__(self, role: str, timeout: float = TIMEOUT_SECONDS, sleep=time.sleep, retry_delays=RETRY_DELAYS, *, reasoning_effort=None):
         self.role = role
         self.name = model_name(role)
         self.timeout = timeout
         self.sleep = sleep
         self.retry_delays = retry_delays  # 잠금을 잡은 채 부르는 짧은 호출은 ()로 다시 하지 않아요
+        self.reasoning_effort = reasoning_effort
 
     def _call(self, system: str, user: str):
         from openai import OpenAI
@@ -266,6 +267,7 @@ class OpenAIModel:
             model=self.name,
             messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
             response_format={"type": "json_object"},
+            **({"reasoning_effort": self.reasoning_effort} if self.reasoning_effort is not None else {}),
         )
 
     def json(self, system: str, user: str) -> dict:

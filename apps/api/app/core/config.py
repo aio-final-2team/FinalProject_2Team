@@ -38,6 +38,7 @@ class Settings:
     # 투약 알림만 이 시간에 바로 가요(등원 08:30 전후 약 봉투 확인). 밖이면 다음 근무일 시작으로 미뤄요.
     medication_hours: tuple[time, time] = (time(8, 30), time(19))
     immediate_risk_categories: tuple[str, ...] = ("child_safety",)
+    event_page_images: bool = True
     media_dir: str = "var/media"
     data_backend: str = "mock"
     video_provider: str = "mock"
@@ -156,6 +157,7 @@ def load_settings() -> Settings:
         holidays=_holidays(),
         mock_stream_delay_ms=max(0, int(os.getenv("MOCK_STREAM_DELAY_MS", "300"))),
         work_hours=work_hours, medication_hours=medication_hours, immediate_risk_categories=categories,
+        event_page_images=os.getenv("EVENT_PAGE_IMAGES", "true") in ("true", "1"),
         media_dir=os.getenv("MEDIA_DIR", "var/media"),
         data_backend=backend,
         agent_design=agent_design,

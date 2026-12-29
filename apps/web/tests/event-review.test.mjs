@@ -77,3 +77,9 @@ test('이관 전 옛 물음의 설명은 다시 읽기 문구에 덮이지 않�
   const html = overview([{ id: 'doc', title: '[TEST] 옛 자료', kind: 'retry', what: '장부로 옮기기 전 원문을 확인해 주세요' }]);
   assert.match(html, /장부로 옮기기 전 원문을 확인해 주세요/);
 });
+
+test('[TEST] 못 읽은 쪽과 일부 그림을 덮은 쪽을 따로 알려요', () => {
+  const html = draw({ state: 'empty', rows: [], unread_pages: [2], partial_pages: [3] });
+  assert.match(html, /2쪽은 못 읽었어요\. 원문을 보고 확인해 주세요\./);
+  assert.match(html, /3쪽은 그림 일부를 못 읽었어요\. 원문을 보고 확인해 주세요\./);
+});
