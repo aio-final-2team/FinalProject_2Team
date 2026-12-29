@@ -15,7 +15,9 @@ const start = (q: MenuQuestion): Pick => ({
 function Item({ q, value, onChange }: { q: MenuQuestion; value: Pick; onChange: (v: Pick) => void }) {
   const names = [...new Set(q.foods.map(f => f.name))];
   const absent = names.length === 1 && q.foods[0].absent;
-  const last = (name: string) => Number(!q.suggested.includes(name));
+  // 답한 뒤에 더해진 음식은 빈칸이 '안 들어감'으로 답한 것과 똑같아 보여요. 맨 위에 두고 표시해요.
+  const waiting = (name: string) => q.foods.some(f => f.answer) && q.foods.some(f => f.name === name && !f.answer);
+  const last = (name: string) => waiting(name) ? -1 : Number(!q.suggested.includes(name));
   const row = (name: string) => {
     const days = q.foods.filter(f => f.name === name);
     return (
@@ -25,6 +27,7 @@ function Item({ q, value, onChange }: { q: MenuQuestion; value: Pick; onChange: 
         <span className="min-w-0 flex-1 break-words">{absent ? "들어가요" : name}
           <span className="block text-footnote text-ink2">{fmtDate(days[0].day)} {days[0].meal}{days.length > 1 && ` 외 ${days.length - 1}번`}{!absent && days[0].absent && ` · ${days[0].absent}가 안 적혀 있어요`}</span>
         </span>
+        {waiting(name) && <span className="shrink-0 rounded-full bg-tint text-footnote font-semibold text-accent-ink" style={{ padding: "2px 8px" }}>답이 필요해요</span>}
         {q.suggested.includes(name) && <span className="shrink-0 rounded-full bg-tint text-footnote font-semibold text-accent-ink" style={{ padding: "2px 8px" }}>추천</span>}
       </label>
     );

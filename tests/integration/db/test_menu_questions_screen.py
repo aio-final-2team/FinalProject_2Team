@@ -73,6 +73,8 @@ def test_answers_stay_and_only_the_added_food_waits(screen, seeded_db):
     menu.get_by_role("button", name="식단 확인", exact=True).click()
     sheet.get_by_role("checkbox", name="잡채").wait_for()
     assert not page.get_by_text("알레르기 물음을 준비하는 중").count()
+    assert "잡채" in sheet.locator("label", has_text="답이 필요해요").inner_text()  # 이미 답한 음식에는 안 붙어요
+    assert "잡채" in sheet.locator("label").first.inner_text()
     assert [sheet.get_by_role("checkbox", name=name).is_checked() for name in ("떡볶이", "미역국", "잡채")] == [True, False, False]
     assert answers() == {"떡볶이": "yes", "미역국": "no", "잡채": None}
     sheet.get_by_role("button", name="나중에").click()
