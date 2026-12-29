@@ -231,6 +231,8 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
   };
 
   const isOpen = active || (!reviewConsult && (c.parentConfirmedAt || c.type === "complaint") && c.status === "sent_or_booked");
+  /* 상담을 잡은 뒤 담임이 반에서 빠져 '미배정'이 된 카드. 원장은 맡을 선생님만 정한다 */
+  const unowned = director && c.kind === "consult_slots" && c.status === "sent_or_booked" && !c.assignee;
   /* 원장 보고 카드는 원장만 처리한다(API 결정 403). 교사는 내용만 본다 */
   const reportOnly = !director && c?.kind === "director_report";
   const holdDates = [1, 2, 7].map((days) => dayKST(Date.now() + days * 86400_000));
@@ -243,7 +245,7 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
         /* 캔버스 V2T13: 제목 = 아이 · 종류, 아래 = 보낸 분 · 지금 상태. 칩 줄은 두지 않는다 */
         <header className="grid gap-1">
           <h1 className="text-large-title font-bold tracking-[-0.01em]">{[c.childName, c.kind === "rule_proposal" ? "규칙 제안" : TYPE_LABEL[c.type]].filter(Boolean).join(" · ")}</h1>
-          <p className="text-sub text-ink2">{[c.requesterName, c.status === "awaiting_review" ? "확인 필요" : isOpen ? "진행 중" : "끝남"].filter(Boolean).join(" · ")}</p>
+          <p className="text-sub text-ink2">{[c.requesterName, c.status === "awaiting_review" ? "확인 필요" : isOpen || unowned ? "진행 중" : "끝남"].filter(Boolean).join(" · ")}</p>
           {c.sourceNote && (
             <p className="text-sub text-ink2">
               {dateLabel(c.sourceNote.note_date)} 알림장에 대한 답장
@@ -461,10 +463,10 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
       )}
 
       {/* 아래 고정 행동 칸 */}
-      {isOpen && !reportOnly && (
+      {(isOpen || unowned) && !reportOnly && (
         <div data-bottom-bar className={`glass fixed inset-x-0 z-20 bottom-[calc(64px+env(safe-area-inset-bottom))] bg-bar px-4 pb-[calc(12px+var(--tab-lift,0px))] pt-3 shadow-[0_-1px_0_var(--sep)] backdrop-blur-xl backdrop-saturate-[1.8] lg:sticky lg:bottom-4 lg:mx-0 lg:rounded-2xl lg:shadow-[0_8px_30px_rgba(11,31,58,.12),0_0_0_.5px_var(--sep)]`}>
           <div className="mx-auto grid max-w-[720px] gap-2">
-            {director && !directorReply ? <DirectorActions c={c} open={open} /> : reviewConsult && !resume
+            {unowned ? <Reassign c={c} /> : director && !directorReply ? <DirectorActions c={c} open={open} /> : reviewConsult && !resume
               ? <ReviewedConsultation loading={loading} failed={reviews.isError || mine.isError}
                   pending={pending ?? []} count={mine.data} refresh={refresh} ready={ready}>
                   <ConsultActions open={open} slot={slot} />

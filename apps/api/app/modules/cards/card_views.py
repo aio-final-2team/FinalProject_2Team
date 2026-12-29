@@ -184,6 +184,9 @@ def _bucket(connection, user, card, req):
     원장에게 올라간 보고(다침 같은 긴급)는 옮기지 않아요. 담임도 바로 알아야 해서 전처럼 맨 앞 목록에 있어요.
     나머지를 알려 드리기로 하고 보낸 문의는 마무리할 때까지 '선생님 차례'에 남아요. 보호자가 이어 쓰면 새 카드가 맡아요."""
     bucket = card["inbox_filter"]
+    if (card["kind"] == "consult_slots" and card["status"] == "done" and card["assignee_id"] is None
+            and req and req["status"] == "sent_or_booked"):
+        return "unassigned"  # 상담을 잡은 뒤 담임이 빠졌어요. 원장이 맡을 선생님을 정해요
     if (bucket == "done" and req and req["type"] == "inquiry" and req["status"] == "sent_or_booked"
             and card["kind"] == "reply_draft" and card["status"] == "done" and wrap_up_left(req["type"], card["draft"])
             and not commands.passed_over(connection, card)):
@@ -411,6 +414,12 @@ def overview(user):
             k: int(row[k]) if row else 0
             for k in ("unassigned", "waiting", "delayed", "done_today", "completed_unconfirmed")
         }
+        # 상담을 잡은 뒤 담임이 빠진 카드도 받은함 '미배정'과 같이 세요(_bucket).
+        result["unassigned"] += connection.scalar(text("""
+            SELECT count(*) FROM cards c JOIN requests r ON (r.id,r.org_id)=(c.request_id,c.org_id)
+            WHERE c.org_id=:org AND c.kind='consult_slots' AND c.status='done' AND c.assignee_id IS NULL
+              AND r.status='sent_or_booked'
+        """), {"org": user.org_id})
         from app.modules.documents import compare_review, event_review, menu_book
         result["menu_tasks"] = menu_book.overview(connection, user.org_id)
         result["document_tasks"] = event_review.tasks(connection, user.org_id) + compare_review.overview(connection, user.org_id)
@@ -418,7 +427,8 @@ def overview(user):
             {"card_id": ev["card_id"], **ev["detail"], "at": ev["created_at"]}
             for ev in connection.execute(
                 text(
-                    "SELECT card_id,detail,created_at FROM events WHERE org_id=:org AND action='reassigned' ORDER BY id"
+                    "SELECT card_id,detail,created_at FROM events WHERE org_id=:org AND action='reassigned' "
+                    "AND card_id IS NOT NULL AND detail->>'to' IS NOT NULL ORDER BY id"
                 ),
                 {"org": user.org_id},
             ).mappings()

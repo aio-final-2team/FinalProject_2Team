@@ -156,7 +156,7 @@ def child_notice(data_backend, recipient, subject_type, subject_id):
 def test_notification_hides_request_and_child_from_teacher_who_lost_them(
     client, parent, teacher, teacher_other, director, consultation_backend, monkeypatch
 ):
-    """담임이 끝나고 카드도 넘긴 선생님은 요청을 열 수 없으니, 남아 있는 옛 알림에도 보호자 글 제목과 아이 이름이 안 보여요."""
+    """담임이 끝나고 카드도 넘긴 선생님은 요청을 열 수 없으니, 그 요청의 옛 알림은 목록에서 빠지고 아이 소식에는 이름이 안 보여요."""
     if consultation_backend == "db":
         from app.modules.notifications import notifications
     else:
@@ -196,7 +196,7 @@ def test_notification_hides_request_and_child_from_teacher_who_lost_them(
             if staff.user_id == seed.TEACHER:
                 staff.valid_to = yesterday
     err(client.get(f"{BASE}/requests/{rid}", headers=teacher), 404, "NOT_FOUND")
-    assert shown(teacher) == {(None, None, None)} and about_child(teacher) == [None] * 2
+    assert shown(teacher) == set() and about_child(teacher) == [None] * 2
     assert shown(teacher_other) == shown(director) == shown(parent) == title
     assert about_child(director) == about_child(parent) == ["하늘"] * 2
 

@@ -36,8 +36,10 @@ def create(ev, recipient_id, kind, body=None, subject_id=None, *, dedupe_key=Non
 
 
 def notify_event(ev, req, card):
+    if ev.detail.get("record_only"):
+        return
     if ev.action == "reassigned":
-        create(ev, card.assignee_id, "reassigned")
+        create(ev, (card or req).assignee_id, "reassigned")
         return
     if req is None:
         if card and ev.action in ("created", "drafted"):
@@ -148,7 +150,9 @@ def visible(user):
         rooms = {"all", *map(str, store.classroom_ids_of(user.id))} if user.role == "teacher" else set()
         items = [n for n in store.state().notifications.values()
                  if n.org_id == user.org_id and n.recipient_id == user.id and n.deliver_after <= store.now()
-                 and (not n.dedupe_key.startswith("calendar:") or rooms.intersection(n.dedupe_key.split(":")[1].split(",")))]
+                 and (not n.dedupe_key.startswith("calendar:") or rooms.intersection(n.dedupe_key.split(":")[1].split(",")))
+                 and (user.role != "teacher" or n.request_id is None
+                      or store.request_visible(user, store.state().requests[n.request_id]))]
         for n in items:
             if n.status == "pending":
                 n.status, n.sent_at = "sent", store.now()
