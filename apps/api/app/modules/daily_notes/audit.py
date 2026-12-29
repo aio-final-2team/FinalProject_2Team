@@ -12,7 +12,7 @@ from uuid import uuid4
 from sqlalchemy import text
 
 from agents.graphs import note_audit
-from agents.graphs.daily_note import care_lines
+from agents.graphs.daily_note import care_lines, source_request_ids
 from app.api.schemas.views import OpenCheck
 from app.core import ai_runs, note_activities, scope
 from app.core.request_id import active_trace_id
@@ -49,7 +49,7 @@ def resolution(check, old, new):
     def values(note):
         rid = check.get("request_id")
         return [i["value"] for i in note["content"]["items"] if i["key"] == check["item_key"]
-                and (not rid or i["source"].get("request_id") == rid)]
+                and (not rid or str(rid) in source_request_ids(i["source"]))]
 
     before, after = values(old), values(new)
     if before == after:
@@ -111,7 +111,8 @@ def care_counts(note, snapshot):
     actual = defaultdict(list)
     for line in note["content"]["items"]:
         if line["key"] in CARE_REQUEST_TYPES:
-            actual[line["source"].get("request_id")].append((line["key"], line["value"]))
+            for rid in source_request_ids(line["source"]):
+                actual[rid].append((line["key"], line["value"]))
     mismatch = Counter()
     for rid in actual.keys() | expected.keys():
         if rid in expected:

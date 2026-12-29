@@ -19,7 +19,7 @@ from docx.text.paragraph import Paragraph
 import pdfplumber
 from PIL import Image, ImageOps
 
-from app.core.constants import DOCUMENT_SIZE_MESSAGE, MAX_DOCUMENT_BYTES
+from app.core.constants import DOCUMENT_SIZE_MESSAGE, MAX_DOCUMENT_BYTES, MAX_DOCUMENT_IMAGE_PAGES
 from app.modules.documents.parsing import DocumentFormatError
 
 SAVE_AS_MESSAGE = "한글에서 hwpx나 PDF로 저장해 올려 주세요"
@@ -231,7 +231,10 @@ def _docx_table(table) -> list[str]:
 
 
 def _pdf(data) -> str:
-    return "\n".join(pdf_pages(data))
+    pages = pdf_pages(data)
+    if len(pages) > MAX_DOCUMENT_IMAGE_PAGES and not any(page.strip() for page in pages):
+        raise DocumentFormatError(f"스캔한 서류는 한 번에 {MAX_DOCUMENT_IMAGE_PAGES}쪽까지 읽어요. 나눠서 올려 주세요.")
+    return "\n".join(pages)
 
 
 def pdf_pages(data) -> list[str]:

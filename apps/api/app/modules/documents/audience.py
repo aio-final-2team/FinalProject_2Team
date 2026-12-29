@@ -16,6 +16,7 @@ from datetime import datetime
 from sqlalchemy import text
 
 from agents import audience as ai
+from app.core.ai_runs import ai_run
 from app.core.db import transaction
 from app.core.errors import ApiError
 from app.core.schedule import KST
@@ -154,7 +155,8 @@ def suggest(user, document_id, model=None) -> dict:
         try:
             # 올릴 때 이미 고른 반이 있으면(문서 전체의 대상) AI에게 같이 알려, 그 안에서 더 좁히는 문장만 적게 한다.
             names = [r["name"] for r in rooms if r["id"] in set(row["classroom_ids"])]
-            found = ai.suggest([dict(c) for c in chunks], rooms, model, {"title": row["title"], "classrooms": names})
+            with ai_run("document_audience", "suggest", org_id=row["org_id"], target_type="document", target_id=document_id):
+                found = ai.suggest([dict(c) for c in chunks], rooms, model, {"title": row["title"], "classrooms": names})
         except Exception as error:  # noqa: BLE001 - 모델·전송 오류는 같은 모양으로 알린다
             raise ApiError(503, "UPSTREAM_UNAVAILABLE") from error
         ids = {c["index"]: c["id"] for c in chunks}

@@ -93,7 +93,7 @@ def _documents(reply, material, sources):
     result = {}
     for row in _rows(reply, "items"):
         quotes, text = _quotes(row, sources), row["text"].strip()
-        doc = next((doc for doc, _ in quotes if doc["source"] == "notice"), None)
+        doc = next((doc for doc, _ in quotes if doc["source"] == "notice"), quotes[0][0] if quotes else None)
         added = numbers(text) - numbers("\n".join(line for _, line in quotes))
         if not text or doc is None or set(added) - {day.year, day.month, day.day}:
             raise ModelError("준비물 근거가 원문과 달라요", format=True)

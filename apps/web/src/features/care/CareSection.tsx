@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ApiError } from "@/api/client";
 import { MISSING_LABEL, useCareDecision, useCareRequests, type CareItem, type CareType } from "@/api/care";
 import { careOrder } from "@/v2/live/careClock";
+import { pickupCheck, pickupCheckShort } from "@/domain/wording";
 import { useRequest } from "@/api/requests";
 import { Button } from "@/components/Button";
 import { Icon } from "@/components/Icon";
@@ -45,7 +46,7 @@ export function CareSection({ classroomId, all, initialType = "pickup", request 
   const closed = list.filter((c) => c.status === "completed" || c.status === "rejected");
   const toConfirm = open.filter((c) => c.next_action === "confirm");
   const toDo = open.filter((c) => c.next_action === "complete").sort((a, b) => careOrder(a) - careOrder(b));
-  const warn = (c: CareItem) => (c.type === "pickup" && c.unregistered_pickup ? "등록 안 된 인계자" : c.type === "medication" && c.missing_fields.length ? `빠진 정보: ${c.missing_fields.map((f) => MISSING_LABEL[f] ?? f).join(", ")}` : null);
+  const warn = (c: CareItem) => (c.type === "pickup" && c.unregistered_pickup ? pickupCheckShort(c) : c.type === "medication" && c.missing_fields.length ? `빠진 정보: ${c.missing_fields.map((f) => MISSING_LABEL[f] ?? f).join(", ")}` : null);
   const count = (t: "pickup" | "medication") => everything.filter((c) => c.type === t && isOpen(c)).length;
   const flagged = (t: "pickup" | "medication") => everything.some((c) => c.type === t && isOpen(c) && !!warn(c));
   const TABS = [
@@ -240,7 +241,7 @@ function ConfirmSheet({ c, busy, onClose, onConfirm, onReject }: { c: CareItem; 
             <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} className="size-5 accent-[var(--accent)]" />
             보호자와 직접 확인했어요
           </label>
-          <p className="-mt-1 text-caption text-ink2">등록 안 된 인계자예요. 확인하면 오늘 알림장에 “미등록 인계자 확인”이 함께 남아요.</p>
+          <p className="-mt-1 text-caption text-ink2">{pickupCheck(c)} 확인하면 오늘 알림장에 “미등록 인계자 확인”이 함께 남아요.</p>
         </>
       )}
       <div className="grid grid-cols-[1fr_2fr] gap-2">

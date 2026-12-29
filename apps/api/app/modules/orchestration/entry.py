@@ -752,7 +752,8 @@ pickup 항목에는 pickup_relation·pickup_time, medication 항목에는 medica
         if event.request_type and os.getenv("LLM_MODEL_SUPERVISOR") and os.getenv("OPENAI_API_KEY"):
             self._prepare_notice(fields)
         result = RoleResult(item)
-        if fields.get("by_hand") == "fee":
+        if fields.get("by_hand") == "fee" and not (
+                event.request_type in CARE_REQUEST_TYPES and item.work_type != event.request_type):
             result = _fee_result(item, event.request_type, repeat=fields.get("repeat", False))
         elif not (stop and stop.skip_worker) and fields.get("intent") != "notice":
             # 인용 경계가 민감값 한가운데에 있어도 전체에서 가린 뒤에 자른다.
@@ -762,17 +763,21 @@ pickup 항목에는 pickup_relation·pickup_time, medication 항목에는 medica
             if item.work_type == "consultation" and part != self.body:
                 self.ports = replace(self.ports, schedule=owner_ports(consult_body=part).schedule)
             split = None
-            if item.work_type in CARE_REQUEST_TYPES and event.request_type not in (None, item.work_type):
-                # 함께 적은 투약·귀가는 오늘 케어에 확인 전으로 바로 올린다. 답장 카드 검토와 따로 남는다.
+            if event.request_type not in (None, item.work_type):
+                # 함께 적은 케어와 케어 글의 질문을 각각 접수한다. 원래 요청의 완료와 따로 남는다.
                 with transaction() as conn:
-                    split = commands.create_care_split(conn, event.org_id, row)
+                    split = commands.create_care_split(conn, event.org_id, dict(row, flags=fields))
                 if split:
                     run_care_soon(split)
-            if split:
+            if split and item.work_type not in CARE_REQUEST_TYPES:
+                result = RoleResult(item, audit=dict(care_split_request_id=str(split)))
+            elif split:
                 label = "귀가" if item.work_type == "pickup" else "투약"
                 result = RoleResult(item, cards=(CardDraft("needs_info", item.work_type, dict(
                     text=f"함께 적힌 {label} 부탁을 오늘 케어에 따로 올렸어요.",
                     reason=f"{label}은 오늘 케어에서 확인해 주세요.", evidence_ids=[str(event.source_id)])),))
+            elif fields.get("by_hand") == "fee":
+                result = _fee_result(item, event.request_type, repeat=fields.get("repeat", False))
             elif reason := BY_HAND.get(fields.get("by_hand")):
                 result = _to_teacher(item, event.request_type, reason)
             else:
@@ -1007,7 +1012,7 @@ def _failed_card(conn, org, key):
 
 
 def run_care_soon(request_id):
-    """나눠 만든 케어 요청의 돌봄 읽기를 바로 돌린다. 실패해도 주기 점검이 다시 집는다."""
+    """나눠 만든 요청을 바로 실행한다. 실패해도 주기 점검이 다시 집는다."""
     from app.core import jobs
 
     try:
