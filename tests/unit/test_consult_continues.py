@@ -75,3 +75,26 @@ def test_two_changed_asks_do_not_guess_the_pairing():
     result, _, wanted = _Run.group_consultations(run, pieces, proposal)
     assert all("consultation_spans" not in fields for _, _, fields in result)
     assert list(wanted.values()) == texts[2:]
+
+
+FAR, ASKED, NEAR = "[TEST] 2월 8일이나 9일 오후에 상담하고 싶어요.", "[TEST] 두 주 안에서 알려 주세요.", "[TEST] 그럼 1월 6일 오후 2시 이후로요."
+
+
+@pytest.mark.parametrize("slot,whole", [("2월 8일이나 9일 오후", True), ("1월 6일 오후 2시 이후", False), (None, True)])
+def test_a_later_date_is_not_lost_when_messages_are_read_as_one_consultation(slot, whole):
+    """두 글을 한 상담으로 합치면 접수가 뽑은 앞 글의 구절만 남아, 다시 답한 날을 못 보고 같은 말을 되물었어요."""
+    body = "\n".join((FAR, ASKED, NEAR))
+    item = WorkItem(1, "consultation", (0, len(body)))
+    proposals = [dict(work_type="consultation", quote=FAR, slot_quote=slot),
+                 dict(work_type="consultation", quote=NEAR, slot_quote="1월 6일 오후 2시 이후", continues=True)]
+    _, _, wanted = consultation_items({item: dict(intent="ask")}, body, date(2026, 12, 30), body.index(NEAR), proposals)
+    assert wanted[item] == (body if whole else slot)
+
+
+def test_one_quote_over_two_messages_does_not_say_the_second_has_no_time():
+    from app.modules.requests.supervisor import Dialogue, message_items
+    body = Dialogue([dict(id=1, body=FAR), dict(id=2, body=NEAR)], reread=True)
+    first, second = message_items(body, [dict(work_type="consultation", quote=f"{FAR}\n{NEAR}", slot_quote="2월 8일이나 9일 오후")])
+    assert first["slot_quote"] == "2월 8일이나 9일 오후" and "slot_quote" not in second and second["continues"] is True
+    first, second = message_items(body, [dict(work_type="consultation", quote=f"{FAR}\n{NEAR}", slot_quote="1월 6일 오후 2시 이후")])
+    assert first["slot_quote"] is None and second["slot_quote"] == "1월 6일 오후 2시 이후"

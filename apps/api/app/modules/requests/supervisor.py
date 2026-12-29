@@ -226,10 +226,14 @@ def message_items(body, parts):
                     chunks.append((at, span, line))
             else:
                 if len(chunks) > 1 and len({span for _, span, _ in chunks}) == len(chunks) and chunks == sorted(chunks):
+                    slot, found = p.get("slot_quote"), False
                     for i, (_, _, fragment) in enumerate(chunks):
-                        slot = p.get("slot_quote")
-                        result.append(dict(p, quote=fragment, slot_quote=slot if isinstance(slot, str) and slot in fragment else None,
-                                           **({"continues": True} if i else {})))
+                        own = isinstance(slot, str) and slot in fragment
+                        row = dict(p, quote=fragment, slot_quote=slot if own else None, **({"continues": True} if i else {}))
+                        if found and not own:  # 앞 글의 구절만 적은 답이다. 뒤 글에 바라는 때가 없다는 뜻이 아니라서 칸을 비워 둔다
+                            del row["slot_quote"]
+                        found = found or own
+                        result.append(row)
                     changed = True
                     continue
         result.append(p)

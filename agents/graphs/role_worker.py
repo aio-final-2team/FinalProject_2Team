@@ -172,6 +172,9 @@ def consultation_items(initial, body, today, latest, proposals, *, messages=(), 
                                                   for job, a, b in kept):
             continue  # 같은 부탁을 같은 원문으로 되풀이한 글은 옛 검토가 그대로 맡는다
         text = _slot_quote(proposals[item.seq - 1] if item.seq <= len(proposals) else None, item, part)
+        new = body[latest:item.evidence_span[1]].strip() if item.evidence_span[0] < latest < item.evidence_span[1] else ""
+        if text and new and text not in new:
+            text = None  # 여러 글을 한 항목으로 읽고 앞 글의 때만 옮겼다. 새 글에서 바꾼 날이 빠지지 않게 글 전체를 읽는다
         if spans := fields.get("consultation_spans"):
             current, text = {}, None
             for a, b in spans:
