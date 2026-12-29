@@ -14,14 +14,14 @@ W-16·W-30 앞 판은 `86c903b7e`의 세 화면 파일을 비교 기준으로 �
 
 서버 번호 시험은 AI가 임의로 준 번호를 쓰지 않고, 같은 제목인 후보 둘에 고유 UUID를 붙이며, 다시 조회하면 새 UUID를 주는지 확인해요. 기억 저장 시험은 mock·DB·커밋 뒤 세 경로 × 사유 네 종류와 공통 제목 표시를 확인해요. 기존 사진·동의·기억·하루 마무리의 관련 시험도 함께 확인해요.
 
-최종 통과 숫자는 `results.json`과 `after.log`에서 확인할 수 있어요. 건너뛴 한 건은 모의 모드에 규칙을 제안하는 기억 AI가 없는 경우예요. 전체 DB·전체 단위 시험은 통합 확인에서 별도로 진행해요.
+최종 통과 숫자는 `results.json`과 `after.log.gz`에서 확인할 수 있어요. 건너뛴 한 건은 모의 모드에 규칙을 제안하는 기억 AI가 없는 경우예요. 전체 DB·전체 단위 시험은 통합 확인에서 별도로 진행해요.
 
 ## 자료
 
 - `cases.json`: 가상 입력과 정답이에요.
-- `before-w16-w30.log`: 앞 화면 8개의 원본 결과예요. 의도한 문제로 8개 모두 실패해요.
-- `before-w28.log`: 앞 화면 2개와 서버 번호 1개의 원본 결과예요. 의도한 문제로 3개 모두 실패해요.
-- `after.log`: 바뀐 판의 관련 시험 원본 결과예요.
+- `before-w16-w30.log.gz`: 앞 화면 8개의 원본 결과예요. 의도한 문제로 8개 모두 실패해요.
+- `before-w28.log.gz`: 앞 화면 2개와 서버 번호 1개의 원본 결과예요. 의도한 문제로 3개 모두 실패해요.
+- `after.log.gz`: 바뀐 판의 관련 시험 원본 결과예요.
 - `results.json`: 판·반복 수·집계예요.
 - 시험 코드는 `tests/integration/api/test_record_meals_screen.py`, `test_memory_flags_screen.py`, `test_note_candidates_screen.py`와 `tests/unit/test_memory_presentation.py`, `test_note_candidate_ids.py`예요. 문항·정답은 같은 파일에 있어요.
 
@@ -42,3 +42,5 @@ DATA_BACKEND=mock python -m pytest \
 ```
 
 서버의 권한·사진 동의 경로는 기존 관련 시험으로 확인해요. 실제 식단의 정확성, 실제 사진 AI의 판단 품질, 전체 서비스의 운영 성공률은 이 수치로 판단하지 않아요.
+
+압축한 로그는 원본 바이트를 그대로 보관해요. `gzip -dc after.log.gz`로 읽을 수 있어요.

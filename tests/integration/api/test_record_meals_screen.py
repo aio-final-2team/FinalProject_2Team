@@ -37,7 +37,8 @@ def test_today_lunch_buttons_and_saved_selection(web, width):
 
     show()
     SHOTS.mkdir(parents=True, exist_ok=True)
-    page.screenshot(path=str(SHOTS / f"W16-{width}.png"), full_page=True)
+    page.wait_for_function("getComputedStyle(document.querySelector('[role=dialog]')).opacity === '1'")
+    page.screenshot(path=str(SHOTS / f"W16-{width}.png"), full_page=True, animations="disabled")
     buttons = page.get_by_role("group", name="오늘", exact=True).get_by_role("button").all_text_contents()
     assert [label for label in buttons if label.endswith(" 잘 먹음")] == [f"{name} 잘 먹음" for name in FOODS]
     for name in FOODS[:2]:
