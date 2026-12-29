@@ -65,6 +65,7 @@ class About:
 
     names: tuple = ()
     protected: tuple = ()
+    family: tuple = ()  # 검증된 형제 이름도 가리되 관계를 자리표로 전해요
 
     def __post_init__(self):
         # 반 이름이 다른 아이 이름과 같으면 가리는 쪽을 따라요.
@@ -104,7 +105,7 @@ class Door:
             data = json.loads(user)
             if (masked := mask_nested(data)) != data:
                 user = json.dumps(masked, ensure_ascii=False)
-        return NameModel(self._outside(), self.about.names, protected=self.about.protected).json(system, user)
+        return NameModel(self._outside(), self.about.names, protected=self.about.protected, family=self.about.family).json(system, user)
 
 
 def ask(site, system, data, about, *, model=None):
