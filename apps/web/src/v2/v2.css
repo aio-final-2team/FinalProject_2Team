@@ -70,12 +70,14 @@
 .v2 .care .on{background:var(--tint);box-shadow:inset 0 0 0 1.5px var(--blue)}
 .v2 .care .on b,.v2 .care .on span{color:var(--blue-ink)}
 .v2 .care .end{background:var(--card);box-shadow:inset 0 0 0 1px var(--sep)}
-.v2 .sent-common summary{list-style:none;cursor:pointer}
-.v2 .sent-common summary::-webkit-details-marker{display:none}
-.v2 .sent-common summary strong{display:block;font-size:15px}
-.v2 .sent-common summary .fn{display:block;margin-top:3px;color:var(--ink2)}
-.v2 .sent-common[open] summary .chev{transform:rotate(90deg)}
-.v2 .sent-common-body{display:flex;flex-direction:column;gap:12px;padding-top:14px;border-top:1px solid var(--line)}
+.v2 .npart-k{font-size:13px;font-weight:700;color:var(--ink2)}
+.v2 .card.nbody{flex:none;gap:0;padding-block:2px}
+.v2 .nbody>div{padding:14px 0}
+.v2 .nbody>div+div{border-top:1px solid var(--sep)}
+.v2 .npic{flex:none;margin:0}
+.v2 .npic .pic{width:100%;max-height:420px;object-fit:cover;border-radius:16px}
+.v2 .npic .cap{margin:6px 4px 0}
+.v2 .npart-v{margin-top:4px;font-size:15px;line-height:1.55;white-space:pre-line}
 .v2 .faces{display:grid;grid-template-columns:repeat(5,1fr);row-gap:10px;padding-top:2px}
 .v2 .f{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:13px;font-weight:600;line-height:16px}
 .v2 .av{width:46px;height:46px;border-radius:50%;background:var(--tint);color:var(--blue-ink);font-family:var(--disp);font-weight:700;font-size:18px;display:grid;place-items:center;position:relative;flex:none}
@@ -489,6 +491,38 @@ html.v2-call [data-bottom-bar]{display:none}
 .v2 .ropt.on i{box-shadow:inset 0 0 0 6px var(--blue)}
 .v2 .rfree{width:100%;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font:inherit;font-size:15px;resize:none;background:var(--card);color:var(--ink)}
 .v2 .rfree:focus{outline:2px solid var(--ring);border-color:var(--blue)}
+/* 보낸 알림장 정정 창: 이름표 위, 칸 아래. 칸은 글 길이만큼 늘어난다 */
+.v2 .nc-f{display:flex;flex-direction:column;gap:6px;flex:none}
+.v2 .nc-f>span{font-size:14px;font-weight:700;color:var(--ink)}
+.v2 .nc-f small{font-size:13px;font-weight:400;color:var(--ink2);margin-left:4px}
+.v2 .nc-f .rfree{line-height:22px;min-height:44px;field-sizing:content}
+.v2 .nc-why{border-top:1px solid var(--line);padding-top:14px}
+/* 보낸 알림장: 아이를 펼친 자리. 글은 아이 이름과 같은 세로줄(얼굴 36 + 간격 12)에서 시작한다 */
+.v2 .kn{padding:0 0 10px 48px;display:flex;flex-direction:column}
+.v2 .kn-f{border-top:.5px solid var(--sep)}
+.v2 .kn-h{display:flex;align-items:center;gap:10px;min-height:44px;list-style:none}
+.v2 summary.kn-h{cursor:pointer}
+.v2 .kn-h::-webkit-details-marker{display:none}
+.v2 .kn-h b{flex:none;min-width:76px;font-size:13px;font-weight:700;color:var(--ink2)}
+.v2 .kn-h span{flex:1;min-width:0;font-size:14px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.v2 .kn-h .chev{flex:none;transition:transform var(--t1) var(--ease)}
+.v2 .kn-f[open]>.kn-h .chev{transform:rotate(90deg)}
+.v2 .kn-f[open]>.kn-h span{visibility:hidden}
+.v2 .kn-v{font-size:15px;line-height:1.55;white-space:pre-line;padding-bottom:12px}
+.v2 .kn-v+.kn-v{border-top:.5px solid var(--sep);padding-top:10px}
+.v2 .kn-all{display:flex;align-items:center;gap:4px;min-height:44px;border-top:.5px solid var(--sep);color:var(--blue);font-size:13px;font-weight:700}
+/* 보호자 답장: 한 글씩 묶은 대화 칸. 보호자는 왼쪽, 우리가 보낸 답은 오른쪽, 시각은 말풍선 옆 */
+.v2 .talks{display:flex;flex-direction:column;gap:10px}
+.v2 .kn-f .talks{padding-bottom:12px}
+.v2 .talk{background:var(--page);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:14px}
+.v2 .turn{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.v2 .turn.r{align-items:flex-end}
+.v2 .turn .who{margin-top:0}
+.v2 .turn-b{display:flex;align-items:flex-end;gap:6px;max-width:92%}
+.v2 .turn.r .turn-b{flex-direction:row-reverse}
+.v2 .turn .bub{max-width:none;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.v2 .turn .meta{flex:none}
+.v2 .talk-next{display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid var(--line);padding-top:10px}
 .v2 .rdays{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .v2 .rdays button{border-radius:12px;box-shadow:inset 0 0 0 1px var(--line);padding:8px 4px;font-size:15px;font-weight:700;color:var(--ink);display:flex;flex-direction:column;align-items:center;line-height:1.3;min-height:52px}
 .v2 .rdays button small{font-weight:500;font-size:12px;color:var(--ink3)}
@@ -688,3 +722,12 @@ html[data-vnav="tab"] .v2:not(.split)>.scr>:is(.hd,.main){animation:cs-fade .22s
 .v2 .atabs button:disabled{color:var(--ink3)}
 .v2 .atabs + .list .arow,.v2 .atabs + .list .acount span{animation:none}
 @media (prefers-reduced-motion:reduce){.v2 .atabs,.v2 .atabs button,.v2 .atabs b{transition:none}.v2 .atabs b span{animation:none}}
+
+/* 알림장 투약·하원 줄(v2/CareLines): 종류 | 글 | 지금 결론. 캔버스 P4·DS3처럼 완료만 색 글자, 줄 사이 선 없음 */
+.v2 .care-lines{list-style:none;margin:4px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
+.v2 .care-lines li{display:grid;grid-template-columns:28px minmax(0,1fr) auto;column-gap:8px;align-items:baseline;font-size:15px;line-height:1.5}
+.v2 .care-k{color:var(--ink2);font-size:13px}
+.v2 .care-v{word-break:keep-all;overflow-wrap:anywhere;white-space:pre-line}
+.v2 .care-st{font-size:13px;color:var(--ink2);white-space:nowrap}
+.v2 .care-st.done{color:var(--ok);font-weight:700}
+.v2 .kn-f .care-lines{margin:0;padding-bottom:12px}

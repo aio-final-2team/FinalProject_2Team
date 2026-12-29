@@ -13,7 +13,7 @@ import { usePhotoUrl } from "@/api/feed";
 import { useSession } from "@/app/session";
 import { Back } from "./Icons";
 import { AiLine, EditField, lenOf, thisWeek, useClassId, useKids } from "./media";
-import { noteDifferences, NotePreview, sharedNote } from "./SentNotesV2";
+import { CommonNote, noteDifferences, NotePreview, sharedNote } from "./SentNotesV2";
 import { Sheet } from "./ThreadActions";
 
 /**
@@ -472,8 +472,7 @@ export function SendPreview({ notes }: { notes: TodayNote[] }) {
   const common = sharedNote(notes);
   return (
     <section className="col" aria-label="보내기 전 미리보기" style={{ gap: 12 }}>
-      <h2 className="hl">모든 가정이 받는 공통 내용</h2>
-      {common && (common.content.items.length > 0 || !!common.photos?.length) ? <NotePreview note={common} /> :
+      {common && (common.content.items.length > 0 || notes.some((n) => n.photos?.length)) ? <CommonNote note={common} notes={notes} /> :
         <p className="cap">가정별 내용은 아래에서 확인할 수 있어요.</p>}
       <details className="card">
         <summary className="sh" style={{ cursor: "pointer" }}><span className="hl">아이별 내용 보기 · {notes.length}명</span></summary>

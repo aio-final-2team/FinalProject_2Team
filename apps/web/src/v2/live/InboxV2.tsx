@@ -144,6 +144,21 @@ export default function InboxV2() {
   /* 12/22: 아이별 묶음 대신 탭 하나를 한 묶음으로(선생님 차례 · 기다리는 중 · 끝남), 서버 순서 유지 */
   const rest = tab === "done" ? items : items.filter((i) => !i.is_urgent);
     const total = q.data?.total ?? 0;
+  /* 12/22 성주: 어느 탭에서나 같은 접는 카드 하나(제목 줄 + 숫자, 누르면 그 자리에서 펼침).
+     12/29 성주: 끝남 탭에서는 맨 위. 맨 아래 '더 보기' 밑에 있으면 있는 줄 모른다 */
+  const aiCard = answered.length > 0 && (
+    <section className="card rlist" aria-label="AI가 바로 안내한 글">
+      <button type="button" className="rrow" aria-expanded={openAns} onClick={() => setOpenAns((v) => !v)}>
+        <SymbolMark className="size-8 flex-none" />
+        <span className="rmain"><b>AI가 바로 안내했어요 {answered.length}</b></span>
+        <span className="chev" style={{ transform: openAns ? "rotate(90deg)" : "none", transition: "transform var(--t2) var(--ease)" }}><Chev /></span>
+      </button>
+      {openAns && answered.map((r) => (
+        <ListRow key={r.id} to={`/teacher/inbox/ai/${r.id}`} name={r.child_name} childId={r.child_id} title={r.title ?? "제목 없음"} state="안내함"
+          meta={`${r.child_name ? `${r.child_name} 보호자` : "보호자"} · ${TYPE_LABEL[r.type] ?? "문의"}`} />
+      ))}
+    </section>
+  );
   return (
     <>
       <header className="hd"><div className="f1"><h1>받은함</h1><p className="sub">보호자 글</p></div></header>
@@ -158,6 +173,7 @@ export default function InboxV2() {
         ))}
       </div>
       <main className="main" style={{ paddingTop: 12 }}>
+        {tab === "done" && aiCard}
         {tab === "needs_review" && side[0].isError && <LoadFailLine text="먼저 정할 글을 불러오지 못했어요" onRetry={() => void side[0].refetch()} />}
         {tab === "in_progress" && side[1].isError && <LoadFailLine text="보류한 글을 불러오지 못했어요" onRetry={() => void side[1].refetch()} />}
         {q.isPending ? (
@@ -248,20 +264,7 @@ export default function InboxV2() {
             )}
           </>
         )}
-        {/* 12/22 성주: 탭마다 모양이 바뀌지 않게 어느 탭에서나 같은 접는 카드 하나(제목 줄 + 숫자, 누르면 그 자리에서 펼침) */}
-        {answered.length > 0 && (
-          <section className="card rlist" aria-label="AI가 바로 안내한 글">
-            <button type="button" className="rrow" aria-expanded={openAns} onClick={() => setOpenAns((v) => !v)}>
-              <SymbolMark className="size-8 flex-none" />
-              <span className="rmain"><b>AI가 바로 안내했어요 {answered.length}</b></span>
-              <span className="chev" style={{ transform: openAns ? "rotate(90deg)" : "none", transition: "transform var(--t2) var(--ease)" }}><Chev /></span>
-            </button>
-            {openAns && answered.map((r) => (
-              <ListRow key={r.id} to={`/teacher/inbox/ai/${r.id}`} name={r.child_name} childId={r.child_id} title={r.title ?? "제목 없음"} state="안내함"
-                meta={`${r.child_name ? `${r.child_name} 보호자` : "보호자"} · ${TYPE_LABEL[r.type] ?? "문의"}`} />
-            ))}
-          </section>
-        )}
+        {tab !== "done" && aiCard}
       </main>
       {urgentFor && (
         <ReasonSheet kind="urgent" onClose={() => setUrgentFor(null)} onSubmit={async (b) => {
