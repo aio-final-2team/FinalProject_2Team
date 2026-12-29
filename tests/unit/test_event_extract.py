@@ -18,12 +18,16 @@ def event(name, line, first, when, *, id=1, kind="event", **more):
 @pytest.fixture
 def read(monkeypatch):
     """replies는 부를 때마다 차례로 돌려줄 답이다. 날짜 답을 안 적으면 모두 첫 행사의 날짜로 채운다."""
-    def run(body, *replies, rooms=(), start=START, yes=(), title="[TEST] 소식", end=None):
+    def run(body, *replies, rooms=(), start=START, yes=(), title="[TEST] 소식", end=None, raw=False):
         asked, replies = [], list(replies)
 
         def ask(site, prompt, data, about, *, model=None):
             asked.append(data)
             if "questions" in data:
+                if isinstance(yes, Exception):
+                    raise yes
+                if yes is None:
+                    return {}
                 return {"answers": [dict(id=q["id"], yes=q["id"] in yes) for q in data["questions"]]}
             reply = replies.pop(0) if len(replies) > 1 else replies[0]
             if isinstance(reply, Exception):
@@ -34,6 +38,8 @@ def read(monkeypatch):
 
         monkeypatch.setattr(event_book, "ask", ask)
         rows = event_extract.extract(title, start, [(0, body)], rooms=rooms, end=end)
+        if raw:
+            return rows, asked
         return [(r["title"], str(r["date"]), r["end_date"] and str(r["end_date"]), "closed" if r["closed"] else r["kind"],
                  r["status"], r["evidence"].get("reason")) for r in rows], asked
     return run
@@ -232,3 +238,72 @@ def test_two_days_in_one_line_with_the_first_event_named_in_the_title(read):
 def test_event_book_prompt_version():
     assert (event_book.PROMPTS / "event_book.md").read_text().splitlines()[0] == (
         "<!-- prompt: event_book · version: v3 · 2026-12-29 -->")
+
+
+@pytest.mark.parametrize("yes", [[0], [], None, ModelError("[TEST] 끊김"), TimeoutError("[TEST] 시간 초과")])
+@pytest.mark.parametrize("days", [[4, 11], [3, 10, 17, 24, 31]])
+def test_separate_occurrences_share_one_question_and_keep_distinct_keys(read, yes, days):
+    body = "\n".join(f"물감 수업 12/{day}" for day in days)
+    events = [event("물감 수업", n, f"2026-12-{day:02}", f"12/{day}") for n, day in enumerate(days, 1)]
+    rows, asked = read(body, events, yes=yes, raw=True)
+    assert len(rows) == len(days) and len(asked) == 2 and len(asked[-1]["questions"]) == 1
+    question = asked[-1]["questions"][0]
+    assert len(question["dates"]) == len(days) and "둘 중 하나만" in question["question"]
+    assert {r["status"] for r in rows} == ({"pending"} if yes == [0] else {"unread"})
+    if yes == [0]:
+        assert len({r["key"] for r in rows}) == len(days)
+
+
+def test_day_and_period_are_kept_separately_but_calendar_and_list_duplicates_merge(read):
+    events = [event("오후 돌봄", 1, "2026-12-07", "12/7", kind="period"),
+              event("오후 돌봄", 2, "2026-12-14", "12/14", kind="period", last="2026-12-18", last_text="12/18")]
+    rows, asked = read("오후 돌봄 12/7\n오후 돌봄 12/14~12/18\n오후 돌봄 12/7",
+                       [*events, dict(events[0], name_line=3, when_line=3)], yes=[0], raw=True)
+    assert [(str(r["date"]), str(r["end_date"])) for r in rows] == [("2026-12-07", "None"), ("2026-12-14", "2026-12-18")]
+    assert len({r["key"] for r in rows}) == 2 and len(asked[-1]["questions"]) == 1
+
+
+def test_pair_and_multiple_date_questions_use_one_call(read):
+    events = [event("흙 놀이", 1, "2026-12-04", "12/4", when_line=3),
+              event("흙 놀이", 4, "2026-12-11", "12/11"),
+              event("별빛 모임", 5, "2026-12-18", "12/18", when_line=7, id=2)]
+    rows, asked = read("흙 놀이\n신청 12/2\n12/4\n흙 놀이 12/11\n별빛 모임\n신청 12/8\n12/18", events, yes=[0, 1])
+    assert all(r[4] == "pending" for r in rows)
+    assert len(asked) == 2 and len(asked[-1]["questions"]) == 2
+
+
+def test_confirmation_cannot_rescue_an_undated_recurrence(read):
+    items = [event("안전 놀이", 1, "2026-12-04", "매월 1회"),
+             event("안전 놀이", 2, "2026-12-18", "12/18")]
+    rows, _ = read("안전 놀이 매월 1회\n안전 놀이 12/18", items, yes=[0])
+    assert [(r[1], r[4]) for r in rows] == [("2026-12-04", "unread"), ("2026-12-18", "pending")]
+
+
+@pytest.mark.parametrize("year,start_year", [(26, 2026), (25, 2026), (27, 2026), (0, 2099)])
+def test_short_year_dates_and_periods_use_the_effective_year(read, year, start_year):
+    full_year = 2100 if year == 0 else 2000 + year
+    body = f"가을 쉼 {year:02}.10.06~{year:02}.10.08"
+    events = [event("가을 쉼", 1, f"{full_year}-10-06", f"{year:02}.10.06", kind="period",
+                    last=f"{full_year}-10-08", last_text=f"{year:02}.10.08")]
+    rows, asked = read(body, events, start=date(start_year, 10, 1))
+    assert rows[0][4] == "pending" and len(asked) == 1
+    assert [token for _, _, token in asked[0]["date_refs"]] == [f"{year:02}.10.06", f"{year:02}.10.08"]
+
+
+def test_short_year_single_day_and_number_shapes(read):
+    body = "새 모임 26.10.03\n간식 (5.6.13) 체온 37.5 시각 10:30"
+    rows, asked = read(body, [event("새 모임", 1, "2026-10-03", "26.10.03")], start=date(2026, 10, 1))
+    assert rows[0][4] == "pending" and asked[0]["date_refs"] == [[0, 1, "26.10.03"]]
+    for token in ("24.10.03", "5.6.13", "37.5", "10:30"):
+        assert not any(event_extract._possible(m[0], date(2026, 10, 1)) for m in event_extract.TOKEN.finditer(token))
+    # 날짜와 같은 꼴의 소수는 AI에게 물을 뿐, 서버가 날짜로 확정하지 않는다.
+    rows, _ = read("평균 3.14", dict(events=[], not_dates=[0]))
+    assert rows == []
+
+
+@pytest.mark.parametrize("weekdays", [list("월화수목금"), list("월화수목금토일")])
+def test_every_weekday_period_stays_one_span(read, weekdays):
+    item = event("겨울 놀이", 1, "2026-12-07", "12/7", kind="period",
+                 last="2026-12-31", last_text="12/31", weekdays=weekdays)
+    rows, _ = read("겨울 놀이 12/7~12/31", [item], raw=True)
+    assert len(rows) == 1 and str(rows[0]["end_date"]) == "2026-12-31" and "series" not in rows[0]["evidence"]
