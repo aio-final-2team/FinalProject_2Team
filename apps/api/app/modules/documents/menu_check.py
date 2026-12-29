@@ -25,6 +25,8 @@ BARE_DAY = re.compile(r"(?<![^\s~(])(\d{1,2})(?=\s*\(\s*[월화수목금토일](
 # 표에서 날짜가 나란히 적힌 줄의 칸. '5.6' 같은 알레르기 번호 칸은 날짜로 보지 않는다.
 DAY_CELL = re.compile(r"\s*(?:\d{4}\s*[-./년]\s*)?(?:(?:\d{1,2}\s*[-./월]\s*)?\d{1,2}일(?!\s*주).*|\d{1,2}/\d{1,2}\s*(?:\([월화수목금토일]\))?\s*)")
 MARKS = re.compile(r"[①-⑳]|\d{1,2}")
+# '돈육(오징어⑰)볶음⑤⑥', '(김치⑨)콩나물국⑤', '김치(9)볶음밥(5.6)'처럼 이름 가운데 적힌 번호
+INNER = re.compile(r"[①-⑳]|(?<=\()\s*\d{1,2}(?:\s*[.,·]\s*\d{1,2})*\s*\.?\s*(?=\))")
 WEEK = "월화수목금토일"
 
 
@@ -196,7 +198,9 @@ def dish(name, marks, line, *, when="", label="", lines=(), person=False):
         raise ValueError("그 날짜·끼니 칸에 이 이름과 표시가 그대로 없다")
     if not person and all(_splits(line, at, at + len(name)) for at in spots):
         raise ValueError("빗금으로 이은 음식 전체에 붙은 번호다. 빗금까지 넣어 이름 하나로 적는다")
-    return dict(name=name, marks=marks, numbers=numbers(marks))
+    # 이름 가운데 번호도 이 음식의 재료다. 빼면 그 재료로 묻거나 아이 알레르기와 맞춰 볼 때 놓친다.
+    inner = [n for m in INNER.findall(name) for n in numbers(m)]
+    return dict(name=name, marks=marks, numbers=list(dict.fromkeys(inner + numbers(marks))))
 
 
 def _misquoted(reading, lines):

@@ -153,6 +153,14 @@ def test_number_shared_by_a_joined_dish_stays_with_the_whole_name():
     assert run("기장밥/갓김치 오이/약고추장 (5)", [["기장밥", ""], ["갓김치", ""], ["오이/약고추장", "(5)"]])[1] == []
 
 
+@pytest.mark.parametrize("name, marks, found", [
+    ("돈육(오징어⑰)볶음", "⑤⑥⑩", [17, 5, 6, 10]), ("(김치⑨)콩나물국", "⑤", [9, 5]), ("김치(9)볶음밥", "(5.6)", [9, 5, 6]),
+    ("새우(2.9.)죽", "", [2, 9]), ("닭(고기)죽", "⑮", [15]), ("우유(200)", "②", [2]), ("오색(5가지)전", "①", [1]), ("어묵⑤국", "⑤⑥", [5, 6])])
+def test_numbers_inside_a_name_belong_to_the_dish(name, marks, found):
+    """'돈육(오징어⑰)볶음'에서 ⑰을 빼면 오징어를 물어도, 아이 알레르기와 맞춰 봐도 놓쳐요."""
+    assert dish(name, marks, f"|{name}{marks}|")["numbers"] == found
+
+
 def test_brackets_and_commas_are_not_part_of_a_name():
     line = "[감자전⑥] 가래떡, 조청⑥ 【특선】잡채⑤ 귤(제주,유기농) (친환경)쌀밥(혼합)"
     for name, marks in (("[감자전", "⑥"), ("가래떡, 조청", "⑥"), ("【특선】", "")):
