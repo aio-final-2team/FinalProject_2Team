@@ -4,14 +4,15 @@ import { EventReview } from "@/components/EventReview";
 import { MenuReview } from "@/components/MenuReview";
 import { Fail, LoadFail } from "./OnState";
 import { useState } from "react";
-import { Link, useLocation, useParams, useSearchParams } from "react-router";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { useSession } from "@/app/session";
 import { ApiError } from "@/api/client";
-import { DOC_TYPE_LABEL, useDocument, useRenameDocument, type Chunk, type Doc } from "@/api/documents";
+import { DOC_TYPE_LABEL, useDocument, useRenameDocument, useWithdrawDocument, type Chunk, type Doc } from "@/api/documents";
 import { Markdown } from "@/components/Markdown";
 import { MAX_DOC_TITLE, docKind, docTitle, titleFromFile } from "@/domain/docTitle";
 import AudienceCard from "./AudienceCard";
 import { Back } from "./Icons";
+import { Sheet } from "./ThreadActions";
 import { Empty } from "./InboxV2";
 
 /**
@@ -41,7 +42,10 @@ export default function DocumentV2() {
           <Link to={back.to} className="back"><Back />{back.label}</Link>
           <h1>{d ? docTitle(d) : (q.isError ? "자료를 열지 못했어요" : " ")}</h1>
           {d && <p className="sub num">{docKind(d) ?? DOC_TYPE_LABEL[d.doc_type]}{d.effective_to ? ` ~ ${md(d.effective_to)}` : ""}</p>}
-          {d && d.ingest_status === "succeeded" && (director || !!d.classroom_ids?.length) && <Rename key={d.id} d={d} />}
+          {d && <div className="row" style={{ gap: 8, marginTop: 8, flexWrap: "wrap" }}>
+            {d.ingest_status === "succeeded" && (director || !!d.classroom_ids?.length) && <Rename key={d.id} d={d} />}
+            {d.withdraw?.allowed && <WithdrawDocument d={d} back={`/${role}/notices`} />}
+          </div>}
         </div>
       </header>
       <main className="main">
@@ -66,10 +70,10 @@ export default function DocumentV2() {
 function Rename({ d }: { d: Doc }) {
   const save = useRenameDocument(d.id);
   const [title, setTitle] = useState<string | null>(null);
-  if (title === null) return <button type="button" className="btn gray sm" style={{ marginTop: 8 }} onClick={() => { save.reset(); setTitle(d.display_title ?? titleFromFile(d.title)); }}>제목 고치기</button>;
+  if (title === null) return <button type="button" className="btn gray sm" onClick={() => { save.reset(); setTitle(d.display_title ?? titleFromFile(d.title)); }}>제목 고치기</button>;
   const ready = !!title.trim() && !save.isPending;
   return (
-    <form style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 8, marginTop: 8 }} onSubmit={(e) => { e.preventDefault(); if (ready) save.mutate(title.trim(), { onSuccess: () => setTitle(null) }); }}>
+    <form style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 8, width: "100%" }} onSubmit={(e) => { e.preventDefault(); if (ready) save.mutate(title.trim(), { onSuccess: () => setTitle(null) }); }}>
       <input autoFocus className="field" style={{ minWidth: 0 }} aria-label="제목" maxLength={MAX_DOC_TITLE} value={title} onChange={(e) => setTitle(e.target.value)} />
       <div className="row" style={{ gap: 8 }}>
         <button type="submit" className="btn sm" disabled={!ready}>{save.isPending ? "저장하는 중이에요" : "저장"}</button>
@@ -106,4 +110,24 @@ function Part({ c }: { c: Chunk }) {
       )}
     </div>
   );
+}
+
+
+function WithdrawDocument({ d, back }: { d: Doc; back: string }) {
+  const [open, setOpen] = useState(false);
+  const remove = useWithdrawDocument(d.id);
+  const nav = useNavigate();
+  const counts = d.withdraw!;
+  const together = [counts.events ? `일정 ${counts.events}개` : "", counts.closed_days ? `쉬는 날 ${counts.closed_days}일` : "", counts.menu_days ? `식단 ${counts.menu_days}일` : ""].filter(Boolean).join("·");
+  return <>
+    <button type="button" className="btn gray sm" onClick={() => setOpen(true)}>자료 내리기</button>
+    {open && <Sheet label="자료 내리기" onClose={() => { if (!remove.isPending) setOpen(false); }}>
+      <p className="hl">자료를 내릴까요?</p>
+      <p>{together ? `이 자료와 ${together}${together.endsWith("일") ? "이" : "가"} 같이 빠져요.` : "이 자료가 목록과 검색에서 빠져요."} 되돌릴 수 없어요.</p>
+      <p className="cap">이미 보낸 답과 알림장은 그대로예요.</p>
+      <button type="button" className="btn danger" disabled={remove.isPending} onClick={() => remove.mutate(undefined, { onSuccess: () => nav(back, { replace: true }) })}>{remove.isPending ? "내리는 중이에요" : "자료 내리기"}</button>
+      <button type="button" className="btn gray" disabled={remove.isPending} onClick={() => setOpen(false)}>취소</button>
+      {remove.error && <Fail>{remove.error instanceof ApiError ? remove.error.message : "내리지 못했어요. 다시 눌러 주세요."}</Fail>}
+    </Sheet>}
+  </>;
 }

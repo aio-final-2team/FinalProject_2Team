@@ -32,7 +32,8 @@ export type EventRow = {
 export type EventReview = { unread_pages?: number[]; partial_pages?: number[]; state: "reading" | "failed" | "empty" | "ready"; rows: EventRow[] };
 export type ReadingLine = { id: string; page: number; text: string; has_box: boolean };
 export type ReadingReview = { lines: ReadingLine[]; notes: string[] };
-export type Doc = { reading_review?: ReadingReview | null; menu_review?: MenuReview | null; event_review?: EventReview | null; visibility?: string; id: string; title: string; display_title?: string | null; doc_type: string; status: string; effective_from: string; effective_to: string | null; ingest_status: string; chunk_count: number; classroom_ids?: string[]; chunks?: Chunk[]; conflicts?: DocConflict[]; comparison?: "waiting" | "failed" | "done" | null; open_conflicts?: number; checking?: { index: number; line: number; value: string; changed?: boolean }[]; error?: { code: string; message: string } | null };
+export type Withdraw = { allowed: boolean; events: number; closed_days: number; menu_days: number };
+export type Doc = { withdraw?: Withdraw | null; reading_review?: ReadingReview | null; menu_review?: MenuReview | null; event_review?: EventReview | null; visibility?: string; id: string; title: string; display_title?: string | null; doc_type: string; status: string; effective_from: string; effective_to: string | null; ingest_status: string; chunk_count: number; classroom_ids?: string[]; chunks?: Chunk[]; conflicts?: DocConflict[]; comparison?: "waiting" | "failed" | "done" | null; open_conflicts?: number; checking?: { index: number; line: number; value: string; changed?: boolean }[]; error?: { code: string; message: string } | null };
 
 export const DOC_TYPE_LABEL: Record<string, string> = { notice: "가정통신문", menu: "식단표", schedule: "일정", policy: "운영 규정", consult_timetable: "상담 시간표", law: "법령", public_data: "공공 자료" };
 
@@ -49,7 +50,7 @@ export const DOC_FILE_TYPES = ".md,.markdown,.txt,.pdf,.docx,.hwpx,.hwp,.jpg,.jp
 export const DOC_FILE_RE = /\.(md|markdown|txt|pdf|docx|hwpx|hwp|jpg|jpeg|png|webp)$/i;
 export const DOC_IMAGE_RE = /\.(jpg|jpeg|png|webp)$/i;
 export const MAX_DOC_BYTES = 2 * 1024 * 1024;
-export const DOC_FILE_HINT = "PDF·한글·워드·글 파일이나 찍은 서류를 올릴 수 있어요";
+export const DOC_FILE_HINT = "PDF·한글·워드·글 파일이나 찍은 서류를 올릴 수 있어요. 스캔 PDF는 한 번에 12쪽까지 읽어요.";
 export async function fitDocument(file: File): Promise<File> {
   const fit = await shrink(file, { maxBytes: MAX_DOC_BYTES, maxEdge: 2400, qualities: [.95, .85, .75], shrinkMore: false });
   if (!fit) throw new Error("서류를 2MB 이하로 줄이지 못했어요. 글씨가 또렷하게 보이게 다시 올려 주세요.");
@@ -117,4 +118,11 @@ export function useAudienceActions(id: string) {
       onSuccess: done,
     }),
   };
+}
+
+
+export function useWithdrawDocument(id: string) {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: () => api<void>(`/api/v1/documents/${id}`, { method: "DELETE" }),
+    onSuccess: () => { for (const key of ["documents", "document", "calendar", "ask-cal", "meals", "overview", "notifications"]) void qc.invalidateQueries({ queryKey: [key] }); } });
 }

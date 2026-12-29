@@ -17,6 +17,7 @@ class PostUpload(BaseModel):
     body: str = Field(min_length=1, max_length=2000)
     files: list[UploadFile] = Field(default=[], max_length=MAX_PHOTOS)
     child_ids: str = "[]"
+    notify: bool = False
 
 
 class PhotoView(BaseModel):

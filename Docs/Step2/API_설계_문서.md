@@ -1525,7 +1525,7 @@ HTTP/1.1 200 OK
 | --- | --- |
 | ① 호출 목적 | 날짜를 정해 아이별 알림장을 본다. 담임은 반 전체의 초안과 확인 상태를, 학부모는 이미 보낸 내 아이 알림장을 받는다(FR-10). |
 | ② 요청 헤더 | `Authorization`(필수), `X-Request-ID`(권장). |
-| ③ 경로·쿼리 | date(필수), classroom_id(담임 필수), page·size·sort. |
+| ③ 경로·쿼리 | date(필수), days(선택, 기본 1·최대 31), classroom_id(담임 필수), page·size·sort. |
 | ④ 요청 본문 | 없음. |
 | ⑤ 검증·권한 | 학부모는 내 아이의 sent 알림장만, 담임은 현재 담당 반만 본다. director는 기관 전체를 읽으며 반을 고를 수도 있다. |
 | ⑥ 정상 응답 | 200 + 쪽 나눈 items[]. 조건에 맞는 알림장이 없으면 빈 목록. |
@@ -1535,6 +1535,8 @@ HTTP/1.1 200 OK
 | 필드 | 위치 | 타입 | 필수 | 빈값 | 제약 | 설명 |
 | --- | --- | --- | --- | --- | --- | --- |
 | `date` | 쿼리 | date | 필수 | 불가 | YYYY-MM-DD, 미래 날짜 조회도 허용 | 알림 날짜 |
+| `days` | 쿼리 | integer | 선택 | 불가 | 1~31, 기본 1 | date를 마지막 날로 포함한 기간. 생략하면 기존 하루 조회 |
+| `previous_note_dates` | 응답 | object(UUID → date) | days > 1일 때 | 빈 객체 가능 | 같은 기관·반·열람 권한과 sent 조건 적용 | 기간 시작 전 마지막 알림장 날짜를 아이별로 반환. 항목이 없는 아이는 더 이전 기록이 없음 |
 | `classroom_id` | 쿼리 | string(UUID) | 담임 필수 | 생략 가능 | 담임은 현재 담당 반 | 학부모·원장은 선택 |
 | `page`·`size` | 쿼리 | integer | 선택 | 불가 | 기본 1·20, page ≥ 1, size 1~100 | 쪽 나누기 |
 | `sort` | 쿼리 | string | 선택 | 불가 | `-created_at`(기본)·`created_at` | 내림차순·오름차순 |
@@ -1548,6 +1550,8 @@ HTTP/1.1 200 OK
 | `items[].version` | 응답 | integer | 항상 | 불가 | 1 이상, 기본 1 | 정정용 판. 3.30 정정 성공마다 1 증가하며, 발송 전 수정·확인·재생성·발송에서는 유지 |
 | `items[].corrected_at` | 응답 | datetime | 항상 | null 가능 | 마지막 정정 시각 | 아직 정정하지 않았으면 null. 학부모 응답에도 포함 |
 | `total`·`page`·`size` | 응답 | integer | 항상 | 불가 | 전체 건수·요청한 쪽·크기 | 목록 공통 칸 |
+
+보호자 홈은 `date=어제&days=14&size=100`으로 최근 2주를 한 번에 읽어요. 이후 선택한 아이의 `previous_note_dates[child_id]`를 마지막 날로 `days=31`을 조회해 한 달씩 이어 붙여요. 방학처럼 빈 기간은 날짜 안내로 바로 건너뛰며, 날짜 안내가 없으면 “더 지난 알림장은 없어요”를 보여요. 각 기간 안의 쪽은 `total`만큼 모두 읽고 가족 전체를 날짜별 알림장 캐시에 넣어요. 주별 묶음은 날짜 내림차순을 유지하고 형제를 바꾸면 그 아이의 기록과 이전 날짜를 사용해요. `days`가 1이거나 생략되면 `previous_note_dates`를 보내지 않아요. 담임·원장의 기존 하루 조회와 응답은 그대로예요.
 
 ```http
 GET /api/v1/daily-notes?classroom_id=00000000-0000-4000-8000-000000000101&date=2026-11-18
@@ -1655,7 +1659,7 @@ HTTP/1.1 200 OK
 | 올린 파일 | 결과 | error.message와 남는 값 | 시험 |
 | --- | --- | --- | --- |
 | .pdf·.docx·.hwpx·.hwp(대소문자 무관) | 202 · succeeded | 문단은 줄로, **표는 칸 그대로 마크다운 표로** 읽는다(칸 안 줄바꿈은 `<br>`, 칸 글의 `\|`는 `\\|`, 합친 칸은 처음 칸에만 글). PDF는 pdfplumber로 선을 그은 표를 찾고 그 밖의 글은 위에서 아래 순서로, DOCX는 python-docx로 문단·표를 순서대로, HWPX는 표준 zipfile·XML로 Contents/sectionN.xml의 문단과 표(행·칸 주소)를 번호 순으로 읽는다. .hwp(한글 5.0 뒤)는 olefile로 BodyText(배포용 문서는 ViewText를 풀어서)의 문단·표를 읽어 HWPX와 같은 모양으로 낸다(v0.22.44). 표 칸에 걸린 머리말·꼬리말은 표 뒤에 둔다. 글 뽑기는 `core/document_text.to_markdown` 한 곳이다(v0.22.42). 추출 뒤 DB 파싱·충돌 검사·임베딩 흐름은 그대로다 | `test_document_upload_formats_store_text_and_dedupe`, `test_document_upload_formats_reuse_conflict_parsing`, `test_document_tables.py` |
-| .jpg·.jpeg·.png·.webp, 스캔 PDF (notice·schedule·menu·policy) | 202 · succeeded 또는 failed | 그림 한 장은 한 쪽이다. 그림 파일은 실제 JPEG·PNG·WebP인지 검사하고 EXIF 방향 → RGB → 긴 변 2400 이하(확대 안 함) → JPEG95로 저장한다. 웹도 전송 전에 2400·JPEG95로 바꾸고 2MiB 초과일 때만 85→75로 낮춘다. 스캔 PDF는 200dpi 그대로 읽는다. 글자가 없는 스캔 PDF가 7쪽 이상이면 “스캔한 서류는 한 번에 6쪽까지 읽어요. 나눠서 올려 주세요.”로 안내한다. 글자가 있는 긴 PDF는 기존 글 추출로 읽는다. 못 읽은 쪽은 unread_pages에 남고 실제 추출 글을 쓴 쪽만 ‘글자만 읽었어요’로 표시한다. 전부 못 읽거나 그림을 읽지 않는 자료 종류는 "서류를 읽지 못했어요. 글씨가 또렷하게 보이게 다시 올려 주세요.". 모의 모드는 그림 AI를 부르지 않아 같은 실패 안내를 준다 | `test_document_scans.py`, `test_document_scans_upload.py`, `document-scans.test.mjs` |
+| .jpg·.jpeg·.png·.webp, 스캔 PDF (notice·schedule·menu·policy) | 202 · succeeded 또는 failed | 그림 한 장은 한 쪽이다. 그림 파일은 실제 JPEG·PNG·WebP인지 검사하고 EXIF 방향 → RGB → 긴 변 2400 이하(확대 안 함) → JPEG95로 저장한다. 웹도 전송 전에 2400·JPEG95로 바꾸고 2MiB 초과일 때만 85→75로 낮춘다. 스캔 PDF는 200dpi 그대로 읽는다. 스캔·글자 PDF 모두 12쪽까지 그림으로 읽고 쪽마다 최대 12개를 동시에 읽는다. 그림 생성부터 45초, 화면 업로드 60초 제한은 유지한다. 글자가 없는 스캔 PDF가 13쪽 이상이면 “스캔한 서류는 한 번에 12쪽까지 읽어요. 나눠서 올려 주세요.”로 안내한다. 안내 숫자는 MAX_DOCUMENT_IMAGE_PAGES를 따른다. 글자가 있는 13쪽 이상 PDF는 기존 글 추출로 읽는다. 못 읽은 쪽은 unread_pages에 남고 실제 추출 글을 쓴 쪽만 ‘글자만 읽었어요’로 표시한다. 전부 못 읽거나 그림을 읽지 않는 자료 종류는 "서류를 읽지 못했어요. 글씨가 또렷하게 보이게 다시 올려 주세요.". 모의 모드는 그림 AI를 부르지 않아 같은 실패 안내를 준다 | `test_document_scans.py`, `test_document_scans_upload.py`, `document-scans.test.mjs` |
 | 추출한 글이 없는 DOCX·HWPX·HWP | 202 · failed · chunk_count 0 | "한글에서 hwpx나 PDF로 저장해 올려 주세요". 모의 모드도 같은 안내 | `test_document_upload_formats_failure_events` |
 | 한글 97이나 그 전 형식의 .hwp | 202 · failed · chunk_count 0 | "한글 97이나 그 전 형식이라 읽지 못했어요. 한글에서 hwpx나 PDF로 저장해 올려 주세요" | `test_document_hwp.py` |
 | 암호·보안(DRM)이 걸린 .hwp | 202 · failed · chunk_count 0 | "암호가 걸린 한글 파일이라 읽지 못했어요. 암호를 풀어 다시 올려 주세요" | `test_document_hwp.py` |
@@ -1975,7 +1979,7 @@ CareOut은 version·pickup_guardian_id·pickup_name·pickup_relation·pickup_tim
 | ① 호출 목적 | 보호자끼리 반 칸에서 글을 나누고, 같은 기관 구성원이 원 칸 글·사진을 본다(FR-22·AC-06) |
 | ② 요청 헤더 | JWT 필수. 생성은 multipart/form-data, 숨김은 application/json이다 |
 | ③ 경로·쿼리 | 기관·반·글·사진 ID와 앨범의 child_id는 UUID다. 목록은 기존 규칙대로 page=1·size=20(최대 100)·sort=-created_at이고, 오름차순은 created_at이다. 동률이면 같은 방향의 id로 정렬한다. 앨범의 child_id로는 보호자가 자기 아이만 고를 수 있다 |
-| ④ 요청 본문 | 글 생성은 body 1~2,000자(공백만으로는 안 됨), files 0~10장이다. child_ids는 파일 순서대로 직접 표시한 아이 UUID 배열을 담은 JSON 문자열이다. 예: [["아이 UUID"],[]]. 기본 [] 또는 사진별 빈 배열이면 자동 태그를 쓴다. 숨김은 {"status":"hidden"}이다 |
+| ④ 요청 본문 | 원 칸 글 생성은 선택 `notify`(boolean, 생략 false)를 받아요. 교직원이 올릴 때만 듣고 보호자가 보내면 무시해요. 켜면 같은 원 재원 아이의 활성 보호자마다 한 번 알리고 글쓴이는 빼요. 반·동네 글에는 적용하지 않아요. 글 생성은 body 1~2,000자(공백만으로는 안 됨), files 0~10장이다. child_ids는 파일 순서대로 직접 표시한 아이 UUID 배열을 담은 JSON 문자열이다. 예: [["아이 UUID"],[]]. 기본 [] 또는 사진별 빈 배열이면 자동 태그를 쓴다. 숨김은 {"status":"hidden"}이다 |
 | ⑤ 검증·권한 | 칸 권한을 먼저 검사한다. 글쓴이는 자기 글 사진을 늘 보고, 동네 공개를 켠 글은 그 글을 볼 수 있는 사람이 사진을 전부 본다. 그 밖에는 교직원은 원 칸에서, 보호자는 붙은 아이 모두가 자녀와 같은 반일 때 사진을 본다. class 칸은 그 반 아이의 보호자만 읽고 쓴다. 교직원이나 다른 반 보호자가 접근하면 목록·상세·앨범·파일 모두 403 FORBIDDEN을 돌려주고 permission_denied 이력을 남긴다. org 칸은 같은 기관의 교직원과, 지금 연결된 아이(`child_guardians`)가 하나라도 있는 보호자가 읽고 쓴다. 연결된 아이가 없는 보호자(퇴소 등)가 접근하면 목록·상세·앨범·파일·글 올리기 모두 403 FORBIDDEN을 돌려주고 permission_denied 이력을 남긴다. 다른 기관이나 없는 자원은 404다. 남의 글을 삭제하거나, 원장이 아닌 사람이 숨기려 해도 403이다 |
 | ⑥ 정상 응답 | 글 생성 201과 상세/숨김 200은 {post: Post}, 목록·앨범은 {items,total,page,size}다. 삭제는 204다. 파일은 메타데이터를 지운 저장본의 형식·바이트 그대로 주며 Cache-Control: private, no-store·X-Content-Type-Options: nosniff·Content-Disposition: inline을 붙인다 |
 | ⑦ 오류 응답 | 공통 형식으로 401 UNAUTHENTICATED, 403 FORBIDDEN, 404 NOT_FOUND, 422 VALIDATION_FAILED를 준다. 태그한 아이가 다른 반/원 아이이거나, 태그가 중복되거나, 배열 수가 맞지 않아도 422다. 업로드 몸통이 51MiB를 넘으면 413 VALIDATION_FAILED다 |
@@ -4141,3 +4145,12 @@ MVP 설정값은 서버 설정(`.env`)으로 관리한다. `.env.example`에는 
 | v0.22.64 | 2026-12-30 | 3.37 교직원 AI에게 묻기: 담임이 물으면 맡은 반 아이들의 챙길 것에서 찾아 아이 이름과 보호자가 적은 글을 answer에 적어요. 주소와 응답 칸은 그대로예요. | 태웅 |
 
 장부에 아직 없는 새 일정도 이름 글자를 원문에서 다시 찾지 않아요. 인용이 고른 자료 조각에 있는지만 차단 조건으로 확인해요. 시작 날짜를 못 찾거나 요일이 다르거나 이름이 원문 그대로가 아니면 확인 카드의 기존 안내 칸(note)에 원문 문장을 함께 보여 주고 사람이 정해요. 날짜·요일은 공백을 지우지 않은 인용에서 일정 추출과 같은 날짜 대조 함수로 의심만 확인해요. 표의 다른 칸이나 윗줄 날짜가 인용에 없더라도 카드를 만들 수 있어요. API 응답 칸은 그대로예요.
+
+
+### 올린 자료 내리기
+
+자료 상세 `GET /documents/{document_id}`는 교직원에게 `withdraw: {allowed, events, closed_days, menu_days}`도 돌려줘요. `events`는 내리면 일부 반·공개 범위에서 사라지는 행사 수로, 같은 행사(occasion)·같은 날을 한 번만 세고 쉬는 날은 빼요. `closed_days`와 `menu_days`는 각각 사라지는 쉬는 날짜 수와 식단 날짜 수예요. 남는 사용 중 자료들의 반을 합쳐 내릴 자료의 모든 반을 덮고, 보호자용 자료라면 보호자에게도 공개된 경우에만 남는다고 세요. 원 전체 자료는 원의 모든 반을 기준으로 하며, 교직원 전용 자료도 같은 계산을 써요. 예상 수는 원 일정 잠금 없이 읽고, 보호자는 계산하지 않고 `withdraw: null`을 받아요. 내리기를 누르면 잠금 안에서 다시 계산해요.
+
+`DELETE /documents/{document_id}`는 204예요. 원 전체 자료는 원장님, 반 자료는 그 반 담임도 내려요. 쉬는 날 일정이 걸린 자료는 원장님만 내려요. 다른 원·반의 범위 거부는 기존 404, 역할 거부는 403이에요. 이미 내렸으면 같은 권한으로 204를 돌려주고 이력은 한 번만 남겨요.
+
+원 일정 잠금 아래 상태를 `superseded`로 바꿔 목록·검색·답변 근거·식단·달력에서 빼요. 새 판으로 바뀌어 `superseded`가 된 옛 자료는 교직원 목록에 그대로 남아요. 잘못 내렸으면 같은 파일을 다시 올려 새 자료로 받을 수 있어요. 같은 행사·날짜가 다른 active 자료에 있으면 남기고, 확인한 사람·시각을 그 자료의 확인 전 줄로 옮겨요. 기존 `checked` 이력의 `operation=document_withdrawn`에 사용자·시각과 제거 수를 남겨 새 상태·표·이력 종류는 만들지 않아요. 이미 보낸 답·알림장과 완성된 미발송 초안은 바꾸지 않아요. 작성 중인 초안은 저장 직전에 식단 장부를 다시 확인하는 기존 규칙을 따라요.

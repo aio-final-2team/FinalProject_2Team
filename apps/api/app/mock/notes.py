@@ -1,7 +1,7 @@
 """반 알림장 초안·확인·일괄 발송."""
 
 from copy import deepcopy
-from datetime import datetime
+from datetime import date, datetime
 from uuid import UUID, uuid4
 
 from agents.graphs.daily_note import source_request_ids
@@ -394,7 +394,7 @@ def visible(user, note_date, classroom_id=None):
         raise ApiError(422, "VALIDATION_FAILED", fields=[{"field": "classroom_id", "problem": "담임은 반을 골라 주세요"}])
     if classroom_id and user.role != "parent":
         store.classroom_in_scope(user, classroom_id)
-    items = [n for n in store.state().notes.values() if n.org_id == user.org_id and n.note_date == note_date]
+    items = [n for n in store.state().notes.values() if n.org_id == user.org_id and (note_date is None or n.note_date == note_date)]
     if user.role == "parent":
         child_ids = {c.id for c in store.children_of(user.id)}
         items = [n for n in items if n.child_id in child_ids and n.status == "sent"]
@@ -414,13 +414,21 @@ def classroom_children(user, classroom_id, *, care=False):
                           for c in sorted(children, key=lambda c: c.display_name)]}
 
 
-def list_notes(user, note_date, classroom_id, page, size, sort):
+def list_notes(user, note_date, classroom_id, page, size, sort, *, days=1):
     with store._lock:
-        items = sorted(visible(user, note_date, classroom_id), key=lambda n: n.created_at,
+        start = date.fromordinal(max(1, note_date.toordinal() - days + 1))
+        allowed = visible(user, None if days > 1 else note_date, classroom_id)
+        previous = {}
+        for n in allowed:
+            if n.note_date < start:
+                previous[n.child_id] = max(previous.get(n.child_id, n.note_date), n.note_date)
+        items = sorted((n for n in allowed if start <= n.note_date <= note_date),
+                       key=lambda n: (n.created_at, n.id) if days > 1 else (n.created_at,),
                        reverse=sort.startswith("-"))
         return {"items": [{**view(n, user=user), "input_id": n.input_id} for n in items[(page-1)*size:page*size]],
                 "total": len(items), "page": page, "size": size,
-                "pending_medication_count": pending_medications(user, note_date, classroom_id)}
+                "pending_medication_count": pending_medications(user, note_date, classroom_id),
+                **({"previous_note_dates": previous} if days > 1 else {})}
 
 
 def send(user, body):

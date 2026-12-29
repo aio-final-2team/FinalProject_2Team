@@ -48,6 +48,7 @@ SITES = {
     "준비물 쓰기": Site("DOCUMENT", "supplies_text"),
     "보호자 준비물 찾기": Site("DOCUMENT", "supplies_text", timeout=20.0, retry=False),
     "상담 요약": Site("DOCUMENT", "consultation"),
+    "상담 변화 찾기": Site("DOCUMENT", "consult_changes", timeout=45.0, retry=False),
     "말투 기억": Site("MEMORY", "tone_memory"),
     "보호자 기억": Site("MEMORY", "memory"),
     "기억 안전 확인": Site("MEMORY", "memory"),

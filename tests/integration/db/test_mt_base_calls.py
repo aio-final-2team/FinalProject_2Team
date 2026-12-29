@@ -149,7 +149,7 @@ def test_photo_thread_transcription_and_summary(seeded_db, sdk, tmp_path, monkey
     assert audio.input_chars == path.stat().st_size
     assert sdk.audio.transcriptions.create.call_args.kwargs["response_format"] == "json"
     assert (summary.role, summary.output_sha, summary.completion_tokens) == ("summary", digest(ANSWER), 7)
-    assert "t56-v1" in summary.prompt_version
+    assert "t56-v2" in summary.prompt_version
     assert all(r.outcome == "ok" and r.org_id == seed.ORG for r in (photo, audio, summary))
 
 

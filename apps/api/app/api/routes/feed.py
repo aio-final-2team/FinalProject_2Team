@@ -58,14 +58,16 @@ async def create_post(request, user, lane, target_id):
 
     limited = Request(request.scope, receive)
     try:
-        async with limited.form(max_files=MAX_PHOTOS, max_fields=2) as form:
+        async with limited.form(max_files=MAX_PHOTOS, max_fields=3) as form:
             audit.files(request, form.getlist("files"))
             body = PostUpload.model_validate({"body": form.get("body"), "files": form.getlist("files"),
-                                              "child_ids": form.get("child_ids", "[]")})
+                                              "child_ids": form.get("child_ids", "[]"), "notify": form.get("notify", False)
+                                              # 원 전체 보호자에게 가는 알림은 교직원이 올린 원 소식에서만 보내요.
+                                              if lane == "org" and user.role != "parent" else False})
             if not body.body.strip():
                 raise ApiError(422, "VALIDATION_FAILED", field="body")
             data = await run_in_threadpool(uploads, body.files, body.child_ids)
-            return {"post": await run_in_threadpool(backend.feed.create, user, lane, target_id, body.body, data)}
+            return {"post": await run_in_threadpool(backend.feed.create, user, lane, target_id, body.body, data, notify=body.notify)}
     except HTTPException:
         raise ApiError(413 if received > MAX_POST_BYTES else 422, "VALIDATION_FAILED", field="files/body") from None
     except ValidationError:

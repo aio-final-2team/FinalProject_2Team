@@ -51,6 +51,11 @@ def model_run(note, role):
                   trace_id=note.get("trace_id") or active_trace_id.get() or note["id"])
 
 
+def changes_run(org_id, child_id, source_id):
+    return ai_run("consultation", "changes", org_id=org_id, child_id=child_id,
+                  target_type="consult_prep", target_id=source_id)
+
+
 def note_changed(conn, user, booking, old, note):
     before = old["status"] if old else None
     after = note["status"]

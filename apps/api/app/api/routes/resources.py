@@ -141,8 +141,10 @@ def saved_answer_status(answer_id: UUID, body: SavedAnswerStatusIn,
 
 @router.get("/daily-notes", response_model=NoteList, responses=errors(401, 403, 404, 422))
 def note_list(date: Date, classroom_id: UUID | None = None, page: int = Query(1, ge=1), size: int = Query(20, ge=1, le=100),
-              sort: Sort = "-created_at", user: CurrentUser = Depends(note_user)):
-    return viewed("daily_note", backend.notes.list_notes(user, date, classroom_id, page, size, sort))
+              sort: Sort = "-created_at", days: int = Query(1, ge=1, le=31,
+                  description="date를 마지막 날로 포함하는 기간(최대 31일). 생략하면 기존 하루 조회"),
+              user: CurrentUser = Depends(note_user)):
+    return viewed("daily_note", backend.notes.list_notes(user, date, classroom_id, page, size, sort, days=days))
 
 
 @router.patch("/daily-notes/{note_id}", response_model=NoteResponse, responses=errors(401, 403, 404, 409, 422))
@@ -228,7 +230,15 @@ def document_detail(document_id: UUID, user: CurrentUser = Depends(require_roles
         # 충돌 목록은 올릴 때 원의 모든 자료와 견준 것이라 교직원 전용 자료의 제목·값·위치가 들어 있을 수 있어요.
         # 적재 오류도 교직원이 다시 올릴 때 보는 칸이에요. 학부모에게는 칸 모양만 두고 비워요.
         document = {**document, "conflicts": [], "error": None}
+    document["withdraw"] = backend.documents.withdraw_info(user, row)
     return {"document": document}
+
+
+@router.delete("/documents/{document_id}", status_code=204, responses=errors(401, 403, 404, 422),
+               summary="올린 자료와 그 자료만의 일정 내리기")
+def withdraw_document(document_id: UUID, user: CurrentUser = Depends(require_roles("teacher", "director"))):
+    backend.documents.withdraw(user, document_id)
+    return Response(status_code=204)
 
 
 @router.patch("/documents/{document_id}", response_model=DocumentResponse, responses=errors(401, 403, 404, 409, 422),

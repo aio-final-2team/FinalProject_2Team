@@ -6,6 +6,7 @@ import math
 import pdfplumber
 from PIL import Image
 from app.core import page_images
+from app.core.constants import MAX_DOCUMENT_IMAGE_PAGES
 from agents.photos import faces
 from unittest.mock import patch
 from types import SimpleNamespace
@@ -40,7 +41,7 @@ def test_white_pixels_and_fallbacks(tmp_path, monkeypatch):
         box = tuple(fn(v * 200/72) for fn, v in zip((math.ceil, math.ceil, math.floor, math.floor), (char["x0"], char["top"], char["x1"], char["bottom"])))
         assert original.crop(box).getextrema()[0][0] < 240 and masked.crop(box).getextrema()[0][0] >= 250
     assert masked.getpixel((109, 927)) == (255, 255, 255)
-    for value in (pdf(pages=7), pdf(picture=350), b"broken pdf"):
+    for value in (pdf(pages=MAX_DOCUMENT_IMAGE_PAGES + 1), pdf(picture=350), b"broken pdf"):
         assert page_images.masked_pages(value, []) == []
     monkeypatch.setattr(page_images.media, "path", lambda name: tmp_path / name)
     page_images.store("doc", data, ["김하늘", "하늘"])
@@ -63,8 +64,8 @@ def test_pagewise_faces_and_background(monkeypatch, tmp_path):
     monkeypatch.setattr(page_images.media, "path", lambda name: tmp_path / name)
     page_images.store("mixed", output.getvalue(), [])
     assert page_images.missing("mixed") == [] and len(page_images.load("mixed")) == 3
-    page_images.store("seven", pdf(pages=7), [])
-    assert page_images.load("seven") == [] and page_images.missing("seven") == [] and page_images.missing("seven", kind="partial") == []
+    page_images.store("over_limit", pdf(pages=MAX_DOCUMENT_IMAGE_PAGES + 1), [])
+    assert page_images.load("over_limit") == [] and page_images.missing("over_limit") == [] and page_images.missing("over_limit", kind="partial") == []
     monkeypatch.setattr(pdfplumber.page.Page, "to_image", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("[TEST] render")))
     page_images.store("failed", pdf(), [])
     assert page_images.load("failed") == [] and page_images.missing("failed") == [] and page_images.missing("failed", kind="partial") == []

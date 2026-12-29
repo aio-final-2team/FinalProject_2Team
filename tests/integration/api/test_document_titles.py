@@ -105,3 +105,61 @@ def test_rename_follows_audience_permission_and_keeps_file_name(
     if title_backend == "db":
         with transaction() as connection:
             assert connection.scalar(text("SELECT title FROM documents WHERE id=:id"), {"id": seed.MENU}) == "가상 식단표"
+
+
+# [TEST] 자료 내리기: 두 저장소에서 같은 권한·목록·멱등성 계약이에요.
+def test_withdraw_class_material_once_with_actor(client, teacher, teacher_other, director, parent, title_backend):
+    doc = upload(client, teacher, '[TEST] 내릴 자료.txt', '[TEST] 내릴 자료 원문')
+    path = f"{BASE}/documents/{doc['id']}"
+    preview = client.get(path, headers=teacher).json()['document']['withdraw']
+    assert preview == dict(allowed=True, events=0, closed_days=0, menu_days=0)
+    assert client.get(path, headers=parent).json()['document']['withdraw'] is None
+    err(client.delete(path, headers=teacher_other), 404, 'NOT_FOUND')
+    err(client.delete(path, headers=parent), 403, 'FORBIDDEN_ROLE')
+    for _ in range(2):
+        assert client.delete(path, headers=teacher).status_code == 204
+    for actor in (teacher, director, parent):
+        assert doc['id'] not in {d['id'] for d in client.get(BASE+'/documents', headers=actor).json()['items']}
+    err(client.get(path, headers=parent), 404, 'NOT_FOUND')
+    assert client.get(path, headers=teacher).json()['document']['status'] == 'superseded'
+    if title_backend == 'mock':
+        rows = [e.__dict__ for e in store.state().events if e.detail.get('operation') == 'document_withdrawn']
+    else:
+        with transaction() as c:
+            rows = list(c.execute(text("SELECT * FROM events WHERE detail->>'operation'='document_withdrawn'")).mappings())
+    assert len(rows) == 1 and rows[0]['actor_id'] == seed.TEACHER and rows[0]['created_at']
+
+
+def test_withdrawn_material_can_be_uploaded_again(client, teacher, title_backend):
+    first = upload(client, teacher, '[TEST] 다시 올릴 자료.txt', '[TEST] 다시 올릴 자료 원문')
+    assert client.delete(f"{BASE}/documents/{first['id']}", headers=teacher).status_code == 204
+    second = upload(client, teacher, '[TEST] 다시 올릴 자료.txt', '[TEST] 다시 올릴 자료 원문')
+    assert second['id'] != first['id'] and second['status'] == 'active'
+    listed = {d['id'] for d in client.get(BASE+'/documents', headers=teacher).json()['items']}
+    assert second['id'] in listed and first['id'] not in listed
+    assert client.delete(f"{BASE}/documents/{second['id']}", headers=teacher).status_code == 204
+
+
+def test_withdraw_org_material_requires_director(client, teacher, director):
+    doc = upload(client, director, '[TEST] 원 전체.txt', '[TEST] 원 전체 자료', room=None)
+    path = f"{BASE}/documents/{doc['id']}"
+    assert not client.get(path, headers=teacher).json()['document']['withdraw']['allowed']
+    err(client.delete(path, headers=teacher), 403, 'FORBIDDEN_ROLE')
+    assert client.delete(path, headers=director).status_code == 204
+
+
+def test_withdraw_foreign_or_missing_material_is_404(client, teacher, title_backend):
+    from uuid import uuid4
+    from app.core.auth import issue_token
+    doc = upload(client, teacher, '[TEST] 원 안.txt', '[TEST] 원 안 자료')
+    uid, org = uuid4(), uuid4()
+    if title_backend == 'mock':
+        store.state().users[uid] = store.User(uid,org,'teacher',str(uid),'unused','[TEST] 다른 원')
+    else:
+        with transaction() as c:
+            c.execute(text("INSERT INTO organizations(id,name) VALUES (:id,'[TEST] 다른 원')"),dict(id=org))
+            c.execute(text("INSERT INTO users(id,org_id,role,login_id,display_name,password_hash) VALUES (:id,:org,'teacher',:login,'[TEST] 다른 원','unused')"),dict(id=uid,org=org,login=str(uid)))
+    foreign = backend.users.get_user(uid)
+    auth = {'Authorization':'Bearer '+issue_token(foreign)}
+    err(client.delete(f"{BASE}/documents/{doc['id']}", headers=auth), 404, 'NOT_FOUND')
+    err(client.delete(f'{BASE}/documents/{uuid4()}', headers=teacher), 404, 'NOT_FOUND')

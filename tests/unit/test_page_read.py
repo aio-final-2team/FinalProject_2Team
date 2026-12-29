@@ -9,6 +9,7 @@ import pdfplumber
 import pytest
 from agents import page_read
 from app.core import db, page_images
+from app.core.constants import MAX_DOCUMENT_IMAGE_PAGES
 from tests.unit.test_page_images import pdf
 
 @pytest.mark.parametrize("mode,reads,checks,mark", [("pass", 1, 1, None), ("fail", 1, 0, "text_only"), ("jev_fail", 1, 1, "unverified"), ("missing_lines", 1, 1, "unverified")])
@@ -35,10 +36,10 @@ def test_transcribe_check_retry(monkeypatch, mode, reads, checks, mark):
     assert (mark is None and result["marks"] == []) or mark in {m["kind"] for m in result["marks"]}
     assert result["text"] == (None if mode == "fail" else "## [TEST]\n10월 15일(목): 소풍")
     assert len(result["raw"][1]) == reads
-@pytest.mark.parametrize("mode", ["off", "seven", "broken"])
+@pytest.mark.parametrize("mode", ["off", "over_limit", "broken"])
 def test_text_fallback_and_scan(monkeypatch, mode):
     monkeypatch.setattr(page_read, "ask", lambda *a, **k: pytest.fail("[TEST] no AI here"))
-    result = page_read.read("[TEST].pdf", b"broken" if mode == "broken" else pdf(pages=7 if mode == "seven" else 1, scan=mode == "scan"), [], enabled=mode != "off")
+    result = page_read.read("[TEST].pdf", b"broken" if mode == "broken" else pdf(pages=MAX_DOCUMENT_IMAGE_PAGES + 1 if mode == "over_limit" else 1, scan=mode == "scan"), [], enabled=mode != "off")
     assert result["text"] is None and result["marks"][-1]["text"] == "글자만 읽었어요"
     assert result["unread"] == ([1] if mode == "scan" else [])
 

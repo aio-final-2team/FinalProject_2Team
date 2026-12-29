@@ -6,6 +6,7 @@ from app.core.errors import ApiError
 from app.mock import agent_reviews, consultation_notes, daily_records, store
 from app.mock.onboarding import _roster_classroom
 from app.modules.consultations import notes, preparation
+from app.modules.daily_notes.ports import story_lines
 from app.modules.requests.supervisor import validate_proposal
 
 
@@ -17,7 +18,7 @@ def _target(user, room, child):
         store.deny(user)
 
 
-def memo(user, key):
+def memo(user, key, find=True):
     with store._lock:
         for row in store.state().agent_reviews.values():
             if (row["org_id"], row["assignee_id"], row["source_id"], row["purpose"]) == (
@@ -25,7 +26,13 @@ def memo(user, key):
                 room, child = row["classroom_id"], row["child_id"]
                 _target(user, room, child)
                 rows = daily_records._rows(user.org_id, room, store.now().date())
-                return dict(summaries=[], observations=[mask_sensitive(r["body"]) for r in reversed(rows)
+                # 모의 서버는 바깥 AI를 부르지 않아 달라진 것(changes)은 비워 둔다.
+                since = preparation.semester_start(store.now().date())
+                sent = sorted((n for n in store.state().notes.values()
+                               if n.child_id == child and n.status == "sent" and n.note_date >= since), key=lambda n: n.note_date)
+                return dict(changes=None, notes=[dict(date=r["date"], text=mask_sensitive(r["content"]))
+                                                 for r in story_lines((n.note_date, n.content) for n in sent)],
+                            summaries=[], observations=[mask_sensitive(r["body"]) for r in reversed(rows)
                                                         if r["child_id"] == child][:3])
         store.deny(user)
 

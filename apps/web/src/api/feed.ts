@@ -30,9 +30,10 @@ export const useAlbum = (l?: Lane, childId?: string) =>
 export function useCreatePost(l?: Lane) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (v: { body: string; files: File[]; tags: string[][] }) => {
+    mutationFn: async (v: { body: string; files: File[]; tags: string[][]; notify?: boolean }) => {
       const f = new FormData();
       f.set("body", v.body);
+      if (l?.kind === "org" && v.notify !== undefined) f.set("notify", String(v.notify));
       (await fitPhotos(v.files)).forEach((x) => f.append("files", x));
       f.set("child_ids", JSON.stringify(v.tags));
       return api<{ post: Post }>(`${base(l!)}/posts`, { method: "POST", body: f, signal: AbortSignal.timeout(UPLOAD_MS) });
