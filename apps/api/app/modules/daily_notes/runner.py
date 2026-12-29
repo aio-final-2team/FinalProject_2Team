@@ -18,7 +18,7 @@ from uuid import UUID, uuid4
 
 from sqlalchemy import text
 
-from agents.graphs.daily_note import closed_day_guard, menu_day
+from agents.graphs.daily_note import closed_day_guard, common_lines
 from app.api.schemas.actions import NoteContent
 from app.api.schemas.views import OpenCheck
 from app.core import scope, users
@@ -30,6 +30,7 @@ from app.core.note_activities import activity_evidence
 from app.core.schedule import KST, next_school_day
 from app.modules.cards import commands as card_commands
 from app.modules.daily_notes import audit, menu_allergy, review
+from app.modules.documents.ports import note_menu
 from app.modules.daily_notes.care_service import close_inputs
 from app.modules.daily_notes.events import edited_child_ids, record, run_state
 from app.modules.daily_notes.note_toolbox import NoteToolbox
@@ -113,23 +114,7 @@ def _legacy_materials(connection, entry, values):
                       WHERE (g.child_id,g.org_id,g.user_id)=(r.child_id,r.org_id,r.requester_id))
         ORDER BY r.created_at, r.id
     """), {**values, "types": list(NOTE_REQUEST_TYPES), "start": start, "end": start + timedelta(days=1)}).mappings().all()
-    # 식단표는 다음 주 것을 미리 올려 두므로, 가장 늦게 적용된 식단보다 그날 줄이 있는 식단을 먼저 고른다.
-    menu = connection.execute(text("""
-        SELECT d.id AS document_id, d.title,
-               string_agg(c.content, E'\n' ORDER BY c.chunk_index) AS text
-        FROM documents d JOIN document_chunks c ON (c.document_id,c.org_id)=(d.id,d.org_id)
-        WHERE d.org_id=:org AND d.doc_type='menu' AND d.status='active' AND d.ingest_status='succeeded'
-          AND d.visibility IN ('parents','all')
-          AND (d.effective_from IS NULL OR d.effective_from<=:date)
-          AND (d.effective_to IS NULL OR d.effective_to>=:date)
-          AND (NOT EXISTS (SELECT 1 FROM document_classrooms dc WHERE dc.document_id=d.id AND dc.org_id=d.org_id)
-               OR EXISTS (SELECT 1 FROM document_classrooms dc
-                          WHERE dc.document_id=d.id AND dc.org_id=d.org_id AND dc.classroom_id=:class))
-        GROUP BY d.id
-        ORDER BY bool_or(c.content ~ :day_row) DESC,
-                 d.effective_from DESC NULLS LAST, d.created_at DESC, d.id LIMIT 1
-    """), {**values, "day_row": r"\|\s*" + menu_day(entry["note_date"])}).mappings().one_or_none()
-    return requests, menu
+    return requests
 
 
 def _payload(connection, entry):
@@ -152,9 +137,9 @@ def _payload(connection, entry):
     if target:
         requests = [dict(r, org_id=target.org_id, request_id=r["id"], text=r["body"])
                     for r in care_requests(connection, target, entry["note_date"])]
-        menu = review.menu(connection, target, entry["note_date"])
     else:
-        requests, menu = _legacy_materials(connection, entry, values)
+        requests = _legacy_materials(connection, entry, values)
+    menu = note_menu(connection, entry["org_id"], entry["classroom_id"], entry["note_date"])
     memos = {m["child_id"]: m["memo"] for m in entry["child_memos"]}
     memos = with_record_memos(connection, entry, memos)
     # 작성 대상 밖의 아이도 메모에 등장한다. 이 명부는 모델 사본의 이름 가림에만 쓰고, 다른 아이 언급 검사는 반 명부 그대로다.
@@ -467,6 +452,9 @@ def run_daily_note_drafts(input_id):
             """), {"id": input_id}))
             protected = confirmed | edited_child_ids(connection, input_id)
             payload["children"] = [c for c in payload["children"] if c["child_id"] not in protected]
+            allergy_input = menu_allergy.snapshot(connection, entry, [c["child_id"] for c in payload["children"]])
+        allergy_answers = menu_allergy.compare(allergy_input)
+
         def toolbox_for(child):
             if not child["memo"].strip():
                 return None
@@ -506,7 +494,9 @@ def run_daily_note_drafts(input_id):
                     prepared = fresh
 
             def apply():
-                _save_rows(connection, entry, payload, latest, rows, counts, metadata, trigger, hold, prepared, polished)
+                current_allergy = menu_allergy.snapshot(connection, entry, [r["child_id"] for r in rows])
+                allergy = menu_allergy.checks(allergy_input, allergy_answers, current_allergy)
+                _save_rows(connection, entry, payload, latest, rows, counts, metadata, trigger, hold, allergy, prepared, polished)
 
             if is_a:
                 reason = review.NoteReview(connection, entry, apply, hold).finish(version, inputs)
@@ -561,7 +551,17 @@ def run_daily_note_drafts(input_id):
                                                               exclude_protected=True))
 
 
-def _save_rows(connection, entry, payload, latest, rows, counts, metadata, trigger, hold, prepared=None, polished=None):
+def _put_meal(items, meal):
+    """식사 줄을 그날 장부의 것 하나로 바꾼다. 다른 줄의 차례는 그대로 둔다."""
+    at = next((i for i, line in enumerate(items) if line["key"] == "meal"),
+              sum(line["key"] in ("day", "supplies") for line in items))
+    items[:] = [line for line in items if line["key"] != "meal"]
+    if meal:
+        items.insert(at, meal)
+
+
+def _save_rows(connection, entry, payload, latest, rows, counts, metadata, trigger, hold, allergy_checks,
+               prepared=None, polished=None):
     input_id = entry["id"]
     if not entry.get("target") and entry["supplies"].strip():
         prepared, hold = review.supplies_lines(connection, review.user_scope(
@@ -569,7 +569,6 @@ def _save_rows(connection, entry, payload, latest, rows, counts, metadata, trigg
     edited = edited_child_ids(connection, input_id)
     current_children = {c["child_id"]: c for c in latest["children"]}
     input_children = {c["child_id"]: c for c in payload["children"]}
-    allergy_checks = menu_allergy.checks(connection, entry, [row["child_id"] for row in rows])
     for row in rows:
         previous = connection.execute(text("""
             SELECT * FROM daily_notes WHERE input_id=:input AND child_id=:child FOR UPDATE
@@ -614,6 +613,14 @@ def _save_rows(connection, entry, payload, latest, rows, counts, metadata, trigg
             if hold:
                 checks.append(dict(id=str(uuid4()), item_key="supplies", kind="date_check",
                                    problem=hold.reason, sentence=entry["supplies"], request_id=None))
+        # 작성 도중 식단을 바꾼 경우에도 저장 직전 장부에서 고른 식사만 내보낸다.
+        meal, items = common_lines(latest).get("meal"), row["content"]["items"]
+        if [line for line in items if line["key"] == "meal"] != ([meal] if meal else []):
+            # 선생님이 고친 게 아니라서 원본도 같이 바꾼다. 그래야 수정량이 0이다.
+            kept = json.loads(original)
+            for lines in (items, kept.setdefault("items", [])):
+                _put_meal(lines, meal)
+            original = json.dumps(kept, default=str)
         checks += [allergy_checks[row["child_id"]]] if row["child_id"] in allergy_checks else []
         closed_day_guard(latest, {"content": row["content"], "open_checks": checks})
         if entry.get("target"):

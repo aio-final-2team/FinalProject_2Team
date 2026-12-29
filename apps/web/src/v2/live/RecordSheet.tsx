@@ -20,7 +20,6 @@ import { Fail } from "./OnState";
 type Rec = { child_id: string };
 
 export default function RecordSheet({ preset = [], onClose, start = "rec", date }: { preset?: string[]; onClose: () => void; start?: "rec" | "photo"; date?: string }) {
-  useSheetBack(true, onClose);
   const [tab, setTab] = useState(start);
   const nav = useNavigate();
   const cls = useClassId();
@@ -97,6 +96,12 @@ export default function RecordSheet({ preset = [], onClose, start = "rec", date 
   const toggle = (id: string) => setPick((a) => (a.includes(id) ? a.filter((x) => x !== id) : [...a, id]));
 
   const sc = useSheetDrag(onClose, !!text.trim() || shots.length > 0);
+  useSheetBack(true, () => { void sc.close(); }, true);
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") void sc.close(); };
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [sc.close]);
   return createPortal(
     <>
       <div className="scrim" onClick={() => void sc.close()} />

@@ -40,7 +40,7 @@ from app.modules.requests.ports import latest_parent_version
 
 log = logging.getLogger(__name__)
 INTERVAL = timedelta(minutes=5)
-SOURCES = ("request", "consult_prep", "consult_summary", "event_check")
+SOURCES = ("request", "consult_prep", "consult_summary", "event_check", "menu_read")
 # LangSmith에서 한 건의 모델 호출을 묶어 보여 줄 이름이다. 상담 준비와 행사 점검은 모델을 부르지 않아 뺀다.
 TRACE_NAMES = dict(request="요청 처리", consult_summary="상담 요약")
 FEE_REPLY_REASON = "원비·환불 글이라 원장님이 직접 답해 주세요."
@@ -1173,23 +1173,33 @@ def _run_dispatch_once(dispatch_id, *, handoff=False, expected_attempt=None, inp
             return
         if row["source_kind"] not in SOURCES:
             return
-        event = _incident(conn, row)
-        org, inputs, body = event.org_id, dict(inputs or {}), ""
-        if event.request_type:
-            req, body = _request(conn, event, lock=True)
-        if not _lock_attempt(conn, row):
-            return
-        claim = store.claim(conn, org, row["id"], datetime.now(KST) + INTERVAL)
-        if not claim:
-            return
-        if event.request_type and not req:
-            if row["seq"] is None:
-                store.register_items(conn, org, claim, ())
-            else:
-                _pass_over(conn, event, claim, _item(row))
-            return
-        if event.source_kind == "event_check" and not handoff:
-            return _run_events(conn, event, claim, row)
+        if row["source_kind"] == "menu_read":
+            if not _lock_attempt(conn, row):
+                return
+            claim = store.claim(conn, row["org_id"], row["id"], datetime.now(KST) + INTERVAL)
+        else:
+            event = _incident(conn, row)
+            org, inputs, body = event.org_id, dict(inputs or {}), ""
+            if event.request_type:
+                req, body = _request(conn, event, lock=True)
+            if not _lock_attempt(conn, row):
+                return
+            claim = store.claim(conn, org, row["id"], datetime.now(KST) + INTERVAL)
+            if not claim:
+                return
+            if event.request_type and not req:
+                if row["seq"] is None:
+                    store.register_items(conn, org, claim, ())
+                else:
+                    _pass_over(conn, event, claim, _item(row))
+                return
+            if event.source_kind == "event_check" and not handoff:
+                return _run_events(conn, event, claim, row)
+    if row["source_kind"] == "menu_read":
+        from app.modules.documents import menu_jobs
+        if claim:
+            menu_jobs.run(row, claim, handoff=handoff)
+        return
     token = active_trace_id.set(event.trace_id)
     run = None
     try:

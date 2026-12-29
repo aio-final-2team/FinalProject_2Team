@@ -1,3 +1,4 @@
+import { MenuReview } from "@/components/MenuReview";
 import { useState } from "react";
 import { ApiError } from "@/api/client";
 import { DOC_FILE_RE, DOC_FILE_TYPES, DOC_TYPE_LABEL, MAX_DOC_BYTES, VISIBILITY_LABEL, useUploadDocument, type Doc } from "@/api/documents";
@@ -19,6 +20,7 @@ function conflictValue(value: string) {
  */
 export function UploadSheet({ open, onClose, classroomId }: { open: boolean; onClose: () => void; classroomId?: string }) {
   const up = useUploadDocument();
+  const [uploaded, setUploaded] = useState<string>();
   const toast = useToast();
   const [file, setFile] = useState<File | null>(null);
   const [title, setTitle] = useState("");
@@ -34,7 +36,7 @@ export function UploadSheet({ open, onClose, classroomId }: { open: boolean; onC
     if (!DOC_FILE_RE.test(f.name)) return setErr("PDF·워드(docx)·한글(hwpx, hwp)·글(md, txt) 파일만 올릴 수 있어요");
     setErr(""); setHeld(null); setFile(f); setTitle(titleFromFile(f.name));
   };
-  const close = () => { setFile(null); setErr(""); setHeld(null); onClose(); };
+  const close = () => { setFile(null); setErr(""); setHeld(null); setUploaded(undefined); onClose(); };
   const submit = () =>
     file &&
     up.mutate(
@@ -48,12 +50,18 @@ export function UploadSheet({ open, onClose, classroomId }: { open: boolean; onC
           }
           if (d.ingest_status === "failed") toast({ kind: "error", title: "자료를 읽지 못했어요", sub: d.error?.message || "파일이 열리는지 확인해 주세요" });
           else toast({ kind: "ok", title: "자료를 올렸어요", sub: `${DOC_TYPE_LABEL[d.doc_type] ?? "자료"}로 올렸어요` });
-          if (d.ingest_status !== "failed") close();
+          if (d.menu_review) setUploaded(d.id);
+          else if (d.ingest_status !== "failed") close();
         },
         onError: (e) => toast({ kind: "error", title: e instanceof ApiError && (e.status === 413 || e.status === 422) ? "자료를 올리지 못했어요" : "올리지 못했어요", sub: e instanceof ApiError && (e.status === 413 || e.status === 422) ? "파일 크기와 날짜를 확인해 주세요" : "연결을 확인하고 다시 눌러 주세요" }),
       },
     );
 
+  if (uploaded) return (
+    <Sheet open={open} onClose={close} title="자료 올리기">
+      <MenuReview id={uploaded} /><button type="button" className="w-full p-3" onClick={close}>완료</button>
+    </Sheet>
+  );
   const dateConflict = held?.conflicts?.some((conflict) => conflict.kind === "date");
 
   return (

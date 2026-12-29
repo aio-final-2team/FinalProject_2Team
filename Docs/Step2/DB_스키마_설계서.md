@@ -4,7 +4,7 @@
 | --- | --- |
 | 작업 | T09 데이터베이스 스키마 설계서 (#166) |
 | 작성 · 검토 | 태웅 · 영민 |
-| 판 | v0.60 · 2026-12-29 (판마다 바뀐 내용은 맨 끝 변경 이력에 있다) |
+| 판 | v0.61 · 2026-12-29 (판마다 바뀐 내용은 맨 끝 변경 이력에 있다) |
 | 2차 검토 링크 | `develop` 브랜치의 [DB 스키마 설계서](https://github.com/aio-final-2team/FinalProject_2Team/blob/develop/Docs/Step2/DB_스키마_설계서.md) |
 | 시연 코드 기준 커밋 | 레포 [README](../../README.md#2차-검토-문서)의 '시연 코드 기준 커밋' 한 줄을 본다(11/24 밤 기준 develop `641591f`, 흐름 고치기 #338까지 팀 서버에 배포). 팀 서버를 다시 배포하면 README 그 한 줄만 고친다 |
 | 대상 DB | PostgreSQL 16 + pgvector 0.8 (`compose.yaml`의 `pgvector/pgvector:pg16`). Supabase를 쓰지 않는 이유는 5.1에 있다 |
@@ -2290,6 +2290,52 @@ events.action CHECK에 `note_activities_suggested`를 더해요. 성공 이력 d
 - 같은 자료·날짜·이름은 한 줄이에요(UNIQUE). 다시 확인하면 끝날·쉬는 날만 고쳐요.
 - 원 삭제·QA 초기화(`DELETE_ORDER`의 `document_classrooms` 앞)에서 함께 지워요.
 
+## 식단 장부 (0074)
+
+교직원이 올린 자료에서 읽은 식단을 날짜·끼니마다 한 줄로 두고, 보호자 식단·선생님 식단표·알림장 식사·알레르기 확인이 이 표만 읽어요. 자료가 바뀌거나 내려가면 볼 수 있는 범위도 `documents`·`document_classrooms`를 따라 같이 바뀌어요. 표 추가와 `agent_dispatch.classroom_id`의 NOT NULL 풀기라 무중단으로 올릴 수 있어요.
+
+| 열 | 타입 | 제약 | 뜻 |
+| --- | --- | --- | --- |
+| `id` | uuid | PK | 한 끼. 확인 화면이 이 값으로 바뀐 판을 알아채요 |
+| `org_id`, `document_id` | uuid | NOT NULL, FK `(documents.id, org_id)` ON DELETE CASCADE | 식단이 나온 자료 |
+| `day`, `meal` | date, text | `day`가 NULL이면 `meal`은 '' | 제공일과 끼니. 날짜 없는 줄은 번호 풀이만 있거나 자료 전체를 못 읽었다는 표시예요 |
+| `dishes` | jsonb | 배열 | 음식마다 이름 `name`, 원문 표시 `marks`, 번호 `numbers` |
+| `legend` | jsonb | 객체 | 이 자료의 번호 풀이. 확인이 필요한 번호는 값이 null |
+| `evidence` | jsonb | NOT NULL | 원문 조각·줄 번호와 인용, 못 읽은 까닭 |
+| `status` | text | 값: pending·confirmed·unread·conflict·empty·replaced | 검사 통과(확인 전)·확인함·못 읽음·엇갈림·식단 없음·다른 자료로 바꿈 |
+| `confirmed_by`, `confirmed_at` | uuid, timestamptz | 둘 다 있거나 둘 다 NULL, FK `(users.id, org_id)` | 확인한 교직원과 시각. confirmed면 있어야 해요 |
+
+- 같은 자료·날짜·끼니는 한 줄이에요(UNIQUE, NULL도 같은 값으로 봄).
+- 자료 읽기 배정(`agent_dispatch`의 `menu_read`)은 자료 한 판에 하나이고 반이 없어요. 다른 배정은 지금처럼 반이 꼭 있어야 해요(`dispatch_room_or_document`).
+- 원 삭제·QA 초기화(`DELETE_ORDER`의 `org_events` 앞)에서 함께 지우고, QA 초기화는 시연 원의 장부를 복사해요.
+- 0074 downgrade는 아래 세 표까지 네 표와 자료 읽기 배정을 지워요.
+
+**알레르기 품목 잇기 `menu_item_links`** — 보호자가 적은 품목이나 자료가 다르게 적은 풀이 이름을 19가지 식품에 이어 둔 것이에요. 이름의 뜻은 어느 원에서나 같아서 이름 하나에 한 번만 AI에 묻고 모든 원이 같이 써요. 어느 원, 어느 아이의 품목인지는 담지 않아요.
+
+| 열 | 타입 | 제약 | 뜻 |
+| --- | --- | --- | --- |
+| `item` | text | PK | 품목이나 풀이에 적힌 이름 글자 |
+| `names` | jsonb | 배열 | 19가지 가운데 이 이름이 가리키는 것 |
+| `beyond` | boolean | NOT NULL | 19가지 밖의 식품도 가리키는지. true면 번호만으로 알 수 없어요 |
+
+**음식 이름 읽기 `menu_name_reads`** — 이름으로 보면 그 품목이 들어 있을 만한데 번호가 안 적힌 음식인지 AI가 읽어 둔 답이에요. 품목·음식 이름·표시가 모두 같으면 다시 읽지 않아요. 어느 원, 어느 아이의 품목인지는 담지 않아요.
+
+| 열 | 타입 | 제약 | 뜻 |
+| --- | --- | --- | --- |
+| `item` | text | PK 1 | 품목 글자 |
+| `dish` | text | PK 2 | 음식 이름 |
+| `marks` | text | PK 3 | 그 음식에 적힌 번호의 풀이 이름. 번호가 바뀌면 새로 읽어요 |
+| `doubt` | boolean | NOT NULL | true면 올린 사람에게 물어요. 줄이 없으면 아직 못 읽은 것이라 그때도 물어요 |
+
+**알레르기 물음의 답 `menu_answers`** — 식단을 올린 사람에게 보인 추천과 그 답이에요. 물음 자체는 저장하지 않고 볼 때마다 셈해요.
+
+| 열 | 타입 | 제약 | 뜻 |
+| --- | --- | --- | --- |
+| `org_id`, `document_id`, `item` | uuid, uuid, text | PK, FK `(documents.id, org_id)` ON DELETE CASCADE | 자료와 품목 |
+| `suggested` | jsonb | 배열 | 추천한 음식 이름. 답으로 쓰지 않아요 |
+| `foods` | jsonb | 객체 | `날짜 끼니 음식`마다 yes·no·unknown |
+| `answered_by`, `answered_at` | uuid, timestamptz | 둘 다 있거나 둘 다 NULL, FK `(users.id, org_id)` | 답한 교직원과 시각 |
+
 ## 휴대폰 알림 기기 (0065)
 
 앱이 꺼져 있어도 앱 안 알림을 안드로이드 폰에 띄우려고, 폰이 받은 FCM 토큰을 `push_devices`에 두고 알림에 `pushed_at` 칸 하나를 더해요. 표·칸 추가만이라 무중단으로 올릴 수 있어요.
@@ -2371,6 +2417,7 @@ events.action CHECK에 `note_activities_suggested`를 더해요. 성공 이력 d
 | v0.58 | 2026-12-28 | [제안] 0071에서 알림 종류 `care_undone`(투약·귀가 완료 되돌림 → 요청한 보호자)을 더해요. 표·열 수는 그대로예요. head가 0071이 돼요 | 태웅 |
 | v0.59 | 2026-12-28 | [제안] 0072에서 자료 공통 제목 `documents.display_title`(1열)을 더해요. 파일 이름 `title`은 글을 뽑을 때 확장자를 읽어서 그대로 두고, 이미 올린 자료는 비워 둬요(표 71·FK 162·컬럼 700). head가 0072가 돼요 | 태웅 |
 | v0.60 | 2026-12-29 | 0073에서 반 글 요약 `class_missed_reads.summary`의 CHECK를 "세 줄"에서 "한 줄 이상"으로 풀어요. 내리면 세 줄이 아닌 요약만 비우고 읽음 시각은 남겨요(표·FK·컬럼 수 그대로). head가 0073이 돼요 | 태웅 |
+| v0.61 | 2026-12-29 | [제안] 0074에서 식단 장부 `menu_book`(11열·FK 2)과 알레르기 품목 잇기 `menu_item_links`(3열), 음식 이름 읽기 `menu_name_reads`(4열), 물음의 답 `menu_answers`(7열·FK 2)를 더해요. 보호자 식단·선생님 식단표·알림장 식사·알레르기 확인이 이 표만 읽어요. 자료 읽기 배정 `menu_read`는 반이 없어 `agent_dispatch.classroom_id`가 NULL을 받아요(표 75·FK 166·컬럼 725). head가 0074이 돼요 | 태웅 |
 
 ## 부록. 가이드 제출 전 체크리스트
 

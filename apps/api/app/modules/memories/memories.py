@@ -152,6 +152,16 @@ def classroom_care_notes(connection, org_id, child_ids):
     return notes
 
 
+def classroom_allergy_items(connection, org_id, classroom_id):
+    """반 아이들의 확인된 알레르기 품목. 누구 것인지는 넘기지 않아요."""
+    return sorted({item for row in connection.execute(text(f"""
+        SELECT m.content,m.structured->'items' AS items FROM memories m
+        JOIN children c ON (c.id,c.org_id)=(m.child_id,m.org_id)
+        WHERE m.org_id=:org AND c.classroom_id=:room AND m.kind='care_note' AND m.confirm_status='confirmed'
+          AND m.structured->>'category'='알레르기' AND {CURRENT_MEMORY}
+    """), dict(org=org_id, room=classroom_id)) for item in allergy_items(row.items, row.content) or ()})
+
+
 def load_allergy_notes(connection, org_id, child_id, reader_id):
     """담임 질문에 코드로 답할 때만 분류된 메모의 글을 읽어요."""
     return [row["content"] for row in _child_note_rows(connection, org_id, child_id, reader_id)

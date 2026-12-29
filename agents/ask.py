@@ -54,6 +54,10 @@ SITES = {
     "놓친 얘기": Site("DOCUMENT", "missed_summary", retry=False),
     "품질 채점": Site("QUALITY", "answer_score", retry=False),
     "오늘 마무리": Site("SUPERVISOR", "day_close"),
+    "품목 잇기": Site("CHECKER", "menu_allergy", timeout=12.0),
+    "음식 이름 읽기": Site("CHECKER", "menu_allergy", timeout=30.0),
+    "음식 추천": Site("CHECKER", "menu_allergy", timeout=12.0),
+    "원 자료 옮기기": Site("DOCUMENT", "menu_book", timeout=45.0),
     "안내문 대상 제안": Site("DOCUMENT", "audience_proposal", contacts=False),
     "묻고 전하기 계획": Site("SUPERVISOR", "parent_ask", timeout=8.0, retry=False),
 }

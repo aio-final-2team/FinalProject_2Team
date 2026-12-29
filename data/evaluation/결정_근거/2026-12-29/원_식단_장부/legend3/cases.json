@@ -1,0 +1,190 @@
+[
+ {
+  "id": "l3-01",
+  "group": "legend3",
+  "type": "allergy",
+  "input": {
+   "note": "키위 알레르기가 있어요.",
+   "dishes": [
+    "과일샐러드⑫"
+   ],
+   "legend": {},
+   "category": "알레르기",
+   "items": [
+    "키위"
+   ],
+   "foods": [
+    [
+     "과일샐러드",
+     [
+      12
+     ]
+    ]
+   ]
+  },
+  "answer": {
+   "alert": true,
+   "targets": [
+    "과일샐러드⑫"
+   ],
+   "direct": false
+  },
+  "source": "풀이에 없는 품목: 번호가 안 붙은 건 뜻이 없음"
+ },
+ {
+  "id": "l3-02",
+  "group": "legend3",
+  "type": "allergy",
+  "input": {
+   "note": "배 알레르기가 있어요.",
+   "dishes": [
+    "불고기⑩"
+   ],
+   "legend": {},
+   "category": "알레르기",
+   "items": [
+    "배"
+   ],
+   "foods": [
+    [
+     "불고기",
+     [
+      10
+     ]
+    ]
+   ]
+  },
+  "answer": {
+   "alert": true,
+   "targets": [
+    "불고기⑩"
+   ],
+   "direct": false
+  },
+  "source": "풀이에 없는 품목: 번호가 안 붙은 건 뜻이 없음"
+ },
+ {
+  "id": "l3-03",
+  "group": "legend3",
+  "type": "allergy",
+  "input": {
+   "note": "참깨 알레르기가 있어요.",
+   "dishes": [
+    "시금치나물⑤"
+   ],
+   "legend": {},
+   "category": "알레르기",
+   "items": [
+    "참깨"
+   ],
+   "foods": [
+    [
+     "시금치나물",
+     [
+      5
+     ]
+    ]
+   ]
+  },
+  "answer": {
+   "alert": true,
+   "targets": [
+    "시금치나물⑤"
+   ],
+   "direct": false
+  },
+  "source": "풀이에 없는 품목: 번호가 안 붙은 건 뜻이 없음"
+ },
+ {
+  "id": "l3-04",
+  "group": "legend3",
+  "type": "allergy",
+  "input": {
+   "note": "아몬드 알레르기가 있어요.",
+   "dishes": [
+    "멸치볶음⑤"
+   ],
+   "legend": {},
+   "category": "알레르기",
+   "items": [
+    "아몬드"
+   ],
+   "foods": [
+    [
+     "멸치볶음",
+     [
+      5
+     ]
+    ]
+   ]
+  },
+  "answer": {
+   "alert": true,
+   "targets": [
+    "멸치볶음⑤"
+   ],
+   "direct": false
+  },
+  "source": "풀이에 없는 품목: 번호가 안 붙은 건 뜻이 없음"
+ },
+ {
+  "id": "l3-05",
+  "group": "legend3",
+  "type": "allergy",
+  "input": {
+   "note": "새우 알레르기가 있어요.",
+   "dishes": [
+    "조림⑬"
+   ],
+   "legend": {},
+   "category": "알레르기",
+   "items": [
+    "새우"
+   ],
+   "foods": [
+    [
+     "조림",
+     [
+      13
+     ]
+    ]
+   ]
+  },
+  "answer": {
+   "alert": false,
+   "targets": [],
+   "direct": false
+  },
+  "source": "풀이에 있는 품목(9 새우)인데 그 번호가 없음"
+ },
+ {
+  "id": "l3-06",
+  "group": "legend3",
+  "type": "allergy",
+  "input": {
+   "note": "돼지고기 알레르기가 있어요.",
+   "dishes": [
+    "특식②"
+   ],
+   "legend": {},
+   "category": "알레르기",
+   "items": [
+    "돼지고기"
+   ],
+   "foods": [
+    [
+     "특식",
+     [
+      2
+     ]
+    ]
+   ]
+  },
+  "answer": {
+   "alert": false,
+   "targets": [],
+   "direct": false
+  },
+  "source": "풀이에 있는 품목(10 돼지고기)인데 그 번호가 없음"
+ }
+]

@@ -113,3 +113,8 @@ def _page(conditions, values, page, size, sort, *, parent=False):
 
 # 자료 올리기·상세(T20, 영민): 라우트가 backend.documents.upload·view·in_scope로 불러요
 from app.modules.documents.ingest import in_scope, rename, upload, view  # noqa: E402,F401
+# 식단 장부: 자료 응답의 확인 상태·읽기 작업, 날짜별 식단, 원문 대조 확인
+from app.modules.documents.menu_book import listing as meals  # noqa: E402,F401
+from app.modules.documents.menu_jobs import pending as menu_job  # noqa: E402,F401
+from app.modules.documents.menu_questions import refresh as prepare_questions, save as answer_menu  # noqa: E402,F401
+from app.modules.documents.menu_review import confirm as confirm_menu, view as menu_review  # noqa: E402,F401

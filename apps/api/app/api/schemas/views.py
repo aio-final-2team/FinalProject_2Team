@@ -329,7 +329,23 @@ class EvalView(BaseModel):
     started_at: datetime
 
 
+class MenuTask(BaseModel):
+    id: UUID
+    title: str
+
+
+class MenuQuestionTask(MenuTask):
+    count: int
+
+
+class MenuTasks(BaseModel):
+    documents: list[MenuTask]
+    missing: list[date]
+    questions: list[MenuQuestionTask] = []
+
+
 class Overview(BaseModel):
+    menu_tasks: MenuTasks | None = None
     unassigned: int
     waiting: int
     delayed: int
@@ -506,7 +522,86 @@ class SendResponse(BaseModel):
     sent_count: int
 
 
+class BookedDish(BaseModel):
+    name: str
+    marks: str
+    numbers: list[int]
+
+
+class MenuAlternative(BaseModel):
+    id: UUID
+    day: date | None
+    meal: str
+    dishes: list[BookedDish]
+    legend: dict[str, str | None]
+    title: str
+
+
+class MenuRow(BaseModel):
+    id: UUID
+    day: date | None
+    meal: str
+    dishes: list[BookedDish]
+    legend: dict[str, str | None]
+    status: Literal["pending", "confirmed", "unread", "conflict", "empty"]
+    evidence: dict
+    confirmed_by: UUID | None
+    confirmed_at: datetime | None
+
+
+class AskedFood(BaseModel):
+    day: str = Field(min_length=1, max_length=10)
+    meal: str = Field(min_length=1, max_length=10)
+    name: str = Field(min_length=1, max_length=100)
+    answer: Literal["yes", "no", "unknown"]
+
+
+class AskedFoodView(AskedFood):
+    absent: str | None  # 이름으로는 들어 있을 만한데 안 적힌 번호
+    answer: Literal["yes", "no", "unknown"] | None
+
+
+class MenuQuestion(BaseModel):
+    item: str
+    suggested: list[str]
+    foods: list[AskedFoodView]
+
+
+class MenuReview(BaseModel):
+    state: Literal["reading", "empty", "ready"]
+    rows: list[MenuRow]
+    editable: bool
+    alternatives: list[MenuAlternative] = []
+    questions: list[MenuQuestion] | None = []
+
+
+class MenuReviewResponse(BaseModel):
+    menu_review: MenuReview | None
+
+
+class MealDish(BookedDish):
+    names: dict[str, str | None]
+    uncertain: bool
+
+
+class MealView(BaseModel):
+    meal: str
+    dishes: list[MealDish]
+    status: Literal["pending", "confirmed"] | None = None
+
+
+class MealDay(BaseModel):
+    date: date
+    meals: list[MealView]
+    missing: list[str]
+
+
+class MealDays(BaseModel):
+    items: list[MealDay]
+
+
 class DocumentView(BaseModel):
+    menu_review: MenuReview | None = None
     id: UUID
     title: str
     display_title: str | None
@@ -572,3 +667,29 @@ class ConsultationCancelResponse(BaseModel):
 class ConsultationDelayResponse(BaseModel):
     booking: DelayedBooking
     affected_bookings: int = Field(ge=0)
+
+
+class MenuCorrection(BaseModel):
+    id: UUID | None = None
+    day: date
+    meal: Literal["아침", "오전 간식", "점심", "오후 간식", "저녁"]
+    when: str = Field(min_length=1, max_length=100)
+    label: str = Field(min_length=1, max_length=100)
+    foods: list[tuple[str, str]] = Field(min_length=1, max_length=40)
+
+
+class MenuAnswer(BaseModel):
+    item: str = Field(min_length=1, max_length=100)
+    foods: list[AskedFood] = Field(min_length=1, max_length=2000)
+
+
+class MenuAnswers(BaseModel):
+    answers: list[MenuAnswer] = Field(min_length=1, max_length=200)
+
+
+class MenuConfirmation(BaseModel):
+    version: list[UUID] = Field(min_length=1, max_length=320)
+    rows: list[MenuCorrection] = Field(max_length=310)
+    legend: list[tuple[int, str]] = Field(max_length=99)
+    no_menu: bool = False
+    replace: list[UUID] = Field(default_factory=list, max_length=400)

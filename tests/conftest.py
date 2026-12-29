@@ -57,7 +57,7 @@ def seeded_db(db_engine, alembic_config):
 
     command.upgrade(alembic_config, "head")
     with db_engine.begin() as connection:
-        connection.execute(text("TRUNCATE organizations, purged_orgs CASCADE"))
+        connection.execute(text("TRUNCATE organizations, purged_orgs, menu_item_links, menu_name_reads CASCADE"))
         seed_demo(connection)
     yield db_engine
     # 요청 그래프가 부르는 PostgresSaver.setup()은 체크포인트 표를 public에 만든다. 마이그레이션 표 개수

@@ -141,7 +141,7 @@ def test_legacy_pending_response_and_history_remain_unchanged(seeded_db, monkeyp
                                dict(id=str(notice["id"]))).all()
         assert history == [("checked", dict(document_id=str(notice["id"]), chunk_count=1,
                                             conflicts=expected["conflicts"], suspicious_chunk_indexes=[]))]
-        assert not conn.scalar(text("SELECT count(*) FROM agent_dispatch WHERE source_id=:id"),
+        assert not conn.scalar(text("SELECT count(*) FROM agent_dispatch WHERE source_id=:id AND work_type<>'menu_read'"),
                                dict(id=str(notice["id"])))
     monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="a"))
     assert upload("- 별빛체험: 2026-12-24")[1] is False
