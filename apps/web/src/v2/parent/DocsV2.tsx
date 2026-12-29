@@ -1,29 +1,18 @@
 import { Link } from "react-router";
 import { useState } from "react";
 import { useDocuments } from "@/api/documents";
-import { addDays, mondayOf } from "@/api/meals";
 import { kstDate } from "@/api/staff";
+import { BEFORE_FIRST, docSpans } from "@/domain/docSpans";
 import { docKind, docTitle } from "@/domain/docTitle";
 import { BackTop, Ic } from "./ParentV2Layout";
 import { BState } from "./BState";
-import { range } from "../live/when";
 
 /** 가정통신문 목록(12/28). 식단표 파일은 식단표 화면(WeekMeals) 아래에 모은다(12/29 성주). GET /documents가 학부모에게는 우리 아이가 볼 수 있는 통신문·식단표만 준다. 누르면 원문(NoticeV2).
-    선생님 가정통신문(NoticesV2)과 같은 정렬: 적용 시작일 최신순, 다음 주·이번 주·지난주로 나눔(12/21 성주, 학부모도 12/29에 맞춤) */
+    선생님 가정통신문(NoticesV2)과 같은 묶음(docSpans): 이번 주 → 다음 주 → 이전(12/29 성주) */
 export default function DocsV2() {
   const docs = useDocuments();
   const [more, setMore] = useState(false);
-  const month = `${kstDate().slice(0, 7)}-01`; /* 이번 달 1일에 시작한 안내가 그 전에 묻히지 않게(#835 태웅님) */
-  const mon = mondayOf(kstDate()), last = addDays(mon, -7), next = addDays(mon, 7), later = addDays(mon, 14);
-  const items = (docs.data ?? []).filter((d) => d.doc_type !== "menu").sort((a, b) => b.effective_from.localeCompare(a.effective_from));
-  const spans: [string, (d: string) => boolean][] = [
-    ["그 뒤", (d) => d >= later],
-    [`다음 주 (${range(next, addDays(later, -1))})`, (d) => d >= next && d < later],
-    [`이번 주 (${range(mon, addDays(next, -1))})`, (d) => d >= mon && d < next],
-    [`지난주 (${range(last, addDays(mon, -1))})`, (d) => d >= last && d < mon],
-    ["이번 달", (d) => d >= month && d < last],
-    ["그 전", (d) => d < last && d < month],
-  ];
+  const items = (docs.data ?? []).filter((d) => d.doc_type !== "menu");
   return (
     <>
       <BackTop to="/parent/all" label="전체" title="가정통신문" />
@@ -34,22 +23,21 @@ export default function DocsV2() {
           <BState face="guide"><h3>아직 올라온 가정통신문이 없어요</h3></BState>
         ) : (
           <>
-            {spans.map(([label, has]) => {
-              const rows = items.filter((d) => has(d.effective_from));
-              const cut = label === "그 전" && !more && rows.length > 3;
-              return rows.length > 0 && (
-                <section key={label} className="pweek">
+            {docSpans(items, kstDate()).map(({ key, label, rows }) => {
+              const cut = key === "before" && !more && rows.length > BEFORE_FIRST;
+              return (
+                <section key={key} className="pweek">
                   <p className="pweek-t">{label}</p>
                   <div className="card flush">
                     <div className="list">
-                      {(cut ? rows.slice(0, 3) : rows).map((d) => (
+                      {(cut ? rows.slice(0, BEFORE_FIRST) : rows).map((d) => (
                         <Link key={d.id} className="li" to={`/parent/notice/${d.id}?from=docs`}>
                           <span className="ibx" aria-hidden="true">{Ic.news}</span>
                           <div className="grow"><p className="t">{docTitle(d)}</p>{docKind(d) && <p className="d">{docKind(d)}</p>}</div>
                           <span className="chv" aria-hidden="true">{Ic.chev}</span>
                         </Link>
                       ))}
-                      {cut && <button type="button" className="li" style={{ justifyContent: "center", color: "var(--now-ink)", fontWeight: 700, fontSize: 14 }} onClick={() => setMore(true)}>{rows.length - 3}개 더 보기</button>}
+                      {cut && <button type="button" className="li" style={{ justifyContent: "center", color: "var(--now-ink)", fontWeight: 700, fontSize: 14 }} onClick={() => setMore(true)}>{rows.length - BEFORE_FIRST}개 더 보기</button>}
                     </div>
                   </div>
                 </section>

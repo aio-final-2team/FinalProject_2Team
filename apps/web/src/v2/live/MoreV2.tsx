@@ -10,6 +10,7 @@ import { Back, Chev, Pill } from "./Icons";
 import { useQuery } from "@tanstack/react-query";
 import { api, ApiError } from "@/api/client";
 import { DOC_TYPE_LABEL, useDocuments } from "@/api/documents";
+import { BEFORE_FIRST, docSpans } from "@/domain/docSpans";
 import { docKind, docTitle } from "@/domain/docTitle";
 import { isDeletable, KIND_LABEL, REASON_LABEL, statusOf, useDeleteMemory, useMemories, useRuleDecision, useSavedAnswerStatus, type Memory } from "@/api/memory";
 import { RELATION_LABEL, useDecideJoinRequest, useJoinRequests } from "@/api/account";
@@ -569,15 +570,14 @@ export function NoticesV2() {
   const docs = useDocuments(true);
   const [up, setUp] = useState(false);
   const toast = useToast();
-  const [more, setMore] = useState<string[]>([]);
+  const [more, setMore] = useState(false);
   const [kind, setKind] = useState("all");
-  const { from: mon } = thisWeek();
-  const monthStart = `${kstDate().slice(0, 7)}-01`; /* 이번 달 1일에 시작한 월간 일정·간식표가 그 전에 묻히지 않게(#835 태웅님) */
-  const SPANS = [["later", "그 뒤"], ["next", `다음 주 (${range(addDays(mon, 7), addDays(mon, 13))})`], ["this", `이번 주 (${range(mon, addDays(mon, 6))})`], ["last", `지난주 (${range(addDays(mon, -7), addDays(mon, -1))})`], ["month", "이번 달"], ["older", "그 전"]] as const;
-  const spanOf = (d: string) => (d > addDays(mon, 13) ? "later" : d > addDays(mon, 6) ? "next" : d >= mon ? "this" : d >= addDays(mon, -7) ? "last" : d >= monthStart ? "month" : "older");
-  const list = (docs.data ?? []).filter((d) => (DOC_ORDER as readonly string[]).includes(d.doc_type) && d.status === "active")
-    .sort((a, b) => b.effective_from.localeCompare(a.effective_from));
-  const asking = list.filter((d) => d.open_conflicts);
+  /* 선생님은 식단표 파일을 식단표 화면의 '식단표 원문'에서 본다(12/29 성주: 두 곳에 나오지 않게). 원장님은 식단표 화면이 없어 여기 그대로 */
+  const kinds = DOC_ORDER.filter((t) => director || t !== "menu");
+  const active = (docs.data ?? []).filter((d) => (DOC_ORDER as readonly string[]).includes(d.doc_type) && d.status === "active");
+  /* 다르게 적힌 자료는 식단표라도 맨 위에서 알리고, 아래 묶음에는 다시 넣지 않는다 */
+  const asking = active.filter((d) => d.open_conflicts);
+  const list = active.filter((d) => !d.open_conflicts && (kinds as readonly string[]).includes(d.doc_type));
   const shown = list.filter((d) => kind === "all" || d.doc_type === kind);
   return (
     <>
@@ -590,25 +590,24 @@ export function NoticesV2() {
             </div></section>
           </Group>
         )}
-        <WeekTabs items={[{ k: "all", label: "전체" }, ...DOC_ORDER.map((t) => ({ k: t, label: DOC_TYPE_LABEL[t] }))]} value={kind} onPick={setKind} />
-        {/* 12/21 성주: 언제 자료인지 바로 보이게 적용 시작일 기준 최신순, 다음 주·이번 주·지난주로 나눔 */}
-        {SPANS.map(([key, label]) => {
-          const rows = shown.filter((d) => spanOf(d.effective_from) === key);
-          const open = more.includes(key) || key !== "older";
-          return rows.length ? (
+        <WeekTabs items={[{ k: "all", label: "전체" }, ...kinds.map((t) => ({ k: t, label: DOC_TYPE_LABEL[t] }))]} value={kind} onPick={setKind} />
+        {/* 12/29 성주: 이번 주 → 다음 주 → 이전. 학부모 화면과 같은 묶음 */}
+        {docSpans(shown, thisWeek().today).map(({ key, label, rows }) => {
+          const open = more || key !== "before" || rows.length <= BEFORE_FIRST;
+          return (
             <Group key={key} title={label}>
               <section className="card flush"><div className="list">
-                {(open ? rows : rows.slice(0, 3)).map((d) => <Row key={d.id} t={docTitle(d)} m={docKind(d)} to={`/${role}/class/${d.id}?from=notices`} />)}
-                {!open && rows.length > 3 && <button type="button" className="li" style={{ justifyContent: "center", color: "var(--blue)", fontWeight: 700, fontSize: 14 }} onClick={() => setMore((v) => [...v, key])}>{rows.length - 3}개 더 보기</button>}
+                {(open ? rows : rows.slice(0, BEFORE_FIRST)).map((d) => <Row key={d.id} t={docTitle(d)} m={docKind(d)} to={`/${role}/class/${d.id}?from=notices`} />)}
+                {!open && <button type="button" className="li" style={{ justifyContent: "center", color: "var(--blue)", fontWeight: 700, fontSize: 14 }} onClick={() => setMore(true)}>{rows.length - BEFORE_FIRST}개 더 보기</button>}
               </div></section>
             </Group>
-          ) : null;
+          );
         })}
-        {docs.isSuccess && list.length > 0 && shown.length === 0 && <p className="cap">{DOC_TYPE_LABEL[kind]} 자료가 없어요</p>}
-        {docs.isSuccess && list.length === 0 && <p className="cap">올린 자료가 없어요</p>}
+        {docs.isSuccess && active.length > 0 && shown.length === 0 && (kind !== "all" || !asking.length) && <p className="cap">{DOC_TYPE_LABEL[kind]} 자료가 없어요</p>}
+        {docs.isSuccess && active.length === 0 && <p className="cap">올린 자료가 없어요</p>}
         {docs.isError && <LoadFail title="자료를 불러오지 못했어요" onRetry={() => void docs.refetch()} />}
       </main>
-      {up && <DocUploadSheet classroomId={user?.classroom_ids[0]} onClose={() => setUp(false)} onDone={(m) => { setUp(false); toast({ kind: "ok", title: m }); }} />}
+      {up && <DocUploadSheet classroomId={user?.classroom_ids[0]} onClose={() => setUp(false)} onDone={(m) => { setUp(false); toast({ kind: "ok", title: !director && m.startsWith(DOC_TYPE_LABEL.menu) ? `${m}. 식단표 화면에서 볼 수 있어요.` : m }); }} />}
     </>
   );
 }

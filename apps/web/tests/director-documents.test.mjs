@@ -10,7 +10,7 @@ const { page } = await fixture(`import {NoticesV2,CalendarV2} from '@/v2/live/Mo
   export const page=(name,entry='/')=>{const Screen=screens[name];return renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={[entry]}><Screen/></MemoryRouter></QueryClientProvider>);}`, {
   '@/app/session': `export const useSession=()=>({role:globalThis.docs.role,user:{classroom_ids:[]}});`,
   '@/components/Toast': 'export const useToast=()=>()=>{};',
-  '@/api/documents': `export const DOC_TYPE_LABEL={notice:'가정통신문'},useDocuments=()=>({isSuccess:true,data:[globalThis.docs.doc]}),useDocument=()=>({data:globalThis.docs.doc}),useRenameDocument=()=>({});`,
+  '@/api/documents': `export const DOC_TYPE_LABEL={notice:'가정통신문',menu:'식단표'},useDocuments=()=>({isSuccess:true,data:globalThis.docs.list??[globalThis.docs.doc]}),useDocument=()=>({data:globalThis.docs.doc}),useRenameDocument=()=>({});`,
   '@/api/staff': `const date='2026-12-24',s=(document_id,document_title)=>({document_id,document_title,location:''});
     export const calendarQuery=()=>({queryKey:['calendar'],queryFn:()=>null,initialData:{items:[{...s('d1','겨울방학 안내'),date,end_date:null,title:'방학',conflict:true,conflict_dates:[date]}]}}),useConfirmEvent=()=>({});
     export const BUSY_LABEL={},kstDate=()=>'',kstDay=()=>'',kstHm=()=>'',useBusyBlocks=()=>({}),useCreateBusyBlock=()=>({}),useDeleteBusyBlock=()=>({}),useNotificationSettings=()=>({}),useSaveNotificationSettings=()=>({});`,
@@ -40,4 +40,12 @@ test('[TEST] 선생님 화면의 이름과 주소는 그대로예요', () => {
   assert.match(open('teacher', 'DocumentV2', '/?from=notices'), /href="\/teacher\/notices".*가정통신문/);
   assert.match(open('teacher', 'DocumentV2'), /href="\/teacher\/calendar".*원 일정/);
   assert.match(open('teacher', 'CalendarV2'), /href="\/teacher\/class\/d1"/);
+});
+
+test('[TEST] 다르게 적힌 자료는 맨 위에 한 번만, 식단표 파일은 선생님 목록에 두 번 나오지 않아요', () => {
+  const list = [{ ...doc, id: 'ask', open_conflicts: 1 }, { ...doc, id: 'menu', doc_type: 'menu' }, doc];
+  const draw = (role) => { globalThis.docs = { role, doc, list }; return page('NoticesV2'); };
+  const count = (html, id) => html.split(`/class/${id}?from=notices`).length - 1;
+  assert.deepEqual(['ask', 'menu', 'd1'].map((id) => count(draw('teacher'), id)), [1, 0, 1]);
+  assert.deepEqual(['ask', 'menu', 'd1'].map((id) => count(draw('director'), id)), [1, 1, 1]);
 });
