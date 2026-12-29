@@ -105,6 +105,14 @@ def teachers_of(org_id: UUID, on: date | None = None, connection=None) -> list[d
         return [dict(row) for row in rows]
 
 
+def classrooms_of(org_id: UUID, connection=None) -> list[dict]:
+    """같은 기관의 모든 반. 맡은 선생님이 아직 없는 반은 선생님 목록만으로는 알 수 없어요."""
+    with _transaction(connection) as connection:
+        return [dict(row) for row in connection.execute(text("""
+            SELECT id, name FROM classrooms WHERE org_id=:org ORDER BY name COLLATE "C", id
+        """), {"org": org_id}).mappings()]
+
+
 def classroom_names(ids, connection=None) -> dict[UUID, str]:
     """반 번호 → 반 이름. 보호자 화면이 아이 옆에 반 이름을 보이게 로그인·내 정보 응답에 실어요."""
     if not ids:

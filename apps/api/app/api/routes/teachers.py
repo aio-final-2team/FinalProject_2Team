@@ -15,4 +15,4 @@ router = APIRouter(tags=["교직원 받은함"])
 
 @router.get("/staff/teachers", response_model=TeachersOut, responses=errors(401, 403))
 def teachers(user: CurrentUser = Depends(require_roles("director"))):
-    return {"items": backend.users.teachers_of(user.org_id)}
+    return {"items": backend.users.teachers_of(user.org_id), "classrooms": backend.users.classrooms_of(user.org_id)}
