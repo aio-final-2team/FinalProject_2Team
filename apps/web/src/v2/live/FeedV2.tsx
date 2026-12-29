@@ -1,3 +1,4 @@
+import { fmtDate } from "@/domain/datetime";
 import { useSheetDrag } from "./useSheetDrag";
 import { useEffect, useState } from "react";
 import { OnState, LoadFail, LoadFailLine, Fail } from "./OnState";
@@ -25,7 +26,7 @@ type Cm = { id: string; body: string; author_label: string; created_at: string; 
 const ago = (iso: string) => {
   const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
   if (m < 1) return "방금"; if (m < 60) return `${m}분 전`; if (m < 24 * 60) return `${Math.round(m / 60)}시간 전`; if (m < 48 * 60) return "어제";
-  const d = new Date(iso); return `${d.getMonth() + 1}월 ${d.getDate()}일`;
+  return fmtDate(iso);
 };
 
 function Slide({ url, onClick }: { url: string; onClick: () => void }) {

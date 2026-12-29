@@ -1,3 +1,4 @@
+import { fmtDate } from "@/domain/datetime";
 import { AGENT, MEMORY_TITLE } from "@/domain/agentNames";
 import { useState } from "react";
 import { ApiError } from "@/api/client";
@@ -28,7 +29,7 @@ const SUB: Record<Role, string> = {
 };
 const SAVED_STATUS: Record<string, string> = { active: "쓰는 중", off: "꺼짐" };
 const RULE_STATUS: Record<string, string> = { active: "켜짐", proposed: "제안", pending: "제안", off: "꺼짐", declined: "꺼짐" };
-const when = (iso: string) => new Date(iso).toLocaleDateString("ko-KR", { month: "long", day: "numeric" });
+const when = (iso: string) => fmtDate(iso);
 
 /** 기억 관리 (API 31). 세 역할이 자기 것만 보고 지운다. 돌봄 메모는 보호자가 확인한 것만 쓰인다 */
 const SHOW = 5;
