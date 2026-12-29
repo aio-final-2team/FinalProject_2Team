@@ -73,8 +73,8 @@ def test_a_send_closes_all_batch_reviews(db_client, teacher, seeded_db, design_a
         """), dict(key=key)).all() == [("done", "done", 40)]
 
 
-def test_a_send_releases_only_current_supplies_hold(db_client, teacher, seeded_db, design_a):
-    conflicting_supplies_notice(seeded_db)
+def test_a_send_releases_only_current_supplies_hold(db_client, teacher, seeded_db, design_a, monkeypatch):
+    conflicting_supplies_notice(seeded_db, monkeypatch)
     key = draft(db_client, teacher, supplies="내일 별빛축제 수건").json()["input_id"]
     regenerate(db_client, teacher, key)
 

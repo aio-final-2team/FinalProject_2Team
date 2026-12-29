@@ -102,23 +102,24 @@ def test_friday_to_monday_moves_only_linked_reminders(seeded_db, design, ingest_
     assert all(r["status"] == "sent" for r in reminders(seeded_db))
 
 
-def test_pending_conflict_and_rollback_keep_the_old_plan(seeded_db, monkeypatch):
+def test_rollback_keeps_the_old_plan_and_disagreeing_notice_stops_it(seeded_db, monkeypatch):
     old, _ = upload(FRIDAY)
     before = reminders(seeded_db)
     assert len(before) == 3
-    assert upload(MONDAY, kind="notice")[0]["status"] == "conflict_pending"
-    assert reminders(seeded_db) == before
     staged = []
 
     def fail(connection, row, version):
         staged.append(connection.scalar(text("SELECT count(*) FROM notifications WHERE body LIKE '%2032-12-20%'")))
         raise RuntimeError("[TEST] 배정 실패")
 
-    monkeypatch.setattr(ingest, "_enqueue_checks", fail)
-    failed, _ = upload(MONDAY, old["id"], extra="수정")
+    with monkeypatch.context() as broken:
+        broken.setattr(ingest, "_enqueue_checks", fail)
+        failed, _ = upload(MONDAY, old["id"], extra="수정")
     assert staged == [3] and failed["ingest_status"] == "failed"
     assert reminders(seeded_db) == before
     assert ingest.in_scope(users.get_user(seed.TEACHER), old["id"])["status"] == "active"
+    # 다른 자료가 같은 행사를 다른 날로 적으면 그 자료도 바로 쓰고, 고르기 전에는 어느 날로도 알리지 않는다
+    assert upload(MONDAY, kind="notice")[0]["status"] == "active" and reminders(seeded_db) == []
 
 
 def test_duplicate_sources_and_removed_event_keep_sent_history(seeded_db):

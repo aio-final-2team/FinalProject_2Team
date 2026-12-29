@@ -241,19 +241,16 @@ def test_parent_sees_c4_trip_but_no_c5_only_documents(docs):
         assert all(c["document_title"] != "만 5세반 12월 주간 활동 계획" for c in plans)
 
 
-def test_upload_conflicting_notice_is_pending_with_conflicts(db_client, teacher, docs):
+def test_upload_disagreeing_notice_is_used_at_once_and_waits_for_comparison(db_client, teacher, docs):
     response = upload(db_client, teacher, "겨울방학_다시알림.md", WINTER_1226)
     assert response.status_code == 202, response.text
     doc = response.json()["document"]
-    assert doc["ingest_status"] == "succeeded" and doc["status"] == "conflict_pending" and doc["chunk_count"] == 1
-    conflict = next(c for c in doc["conflicts"] if c["other_document_title"] == "겨울방학 안내")
-    assert conflict["kind"] == "date" and conflict["location"] == "1쪽 겨울방학 기간"
-    detail = db_client.get(f"/api/v1/documents/{doc['id']}", headers=teacher).json()["document"]
-    assert detail["conflicts"] == doc["conflicts"]
+    assert doc["ingest_status"] == "succeeded" and doc["status"] == "active" and doc["chunk_count"] == 1
+    assert doc["comparison"] == "waiting" and doc["conflicts"] == []
+    # 이 시험은 AI를 켜지 않는다. 맞춰 보지 못한 자료는 할 일로 남는다
+    assert db_client.get(f"/api/v1/documents/{doc['id']}", headers=teacher).json()["document"]["comparison"] == "failed"
     again = upload(db_client, teacher, "겨울방학_다시알림.md", WINTER_1226)
     assert again.status_code == 200 and again.json()["document"]["id"] == doc["id"]  # 같은 내용은 새로 만들지 않음
-    hits = search_documents(staff(), str(seed.ORG), "notice", "겨울방학", on_date=date(2026, 11, 30))["chunks"]
-    assert all(c["document_title"] != "겨울방학 일정 다시 알림" for c in hits)  # 확인 대기 문서는 검색에 안 나옴
 
 
 def test_upload_plain_text_new_version_supersedes_old(db_client, teacher, seeded_db, docs):

@@ -59,6 +59,8 @@ def test_long_child_records_are_not_cut_by_the_screen(day, client, teacher):
 @pytest.mark.parametrize("width", [390, 1280])
 def test_child_without_draft_gets_a_box_to_write(day, client, teacher, width):
     """AUDIT 8번: 초안을 못 만든 아이는 확인 화면에서 직접 쓰고 저장할 수 있고, 그 글은 오늘 기록에도 남는다."""
+    from playwright.sync_api import expect
+
     page, open_page, writes = day
     page.set_viewport_size({"width": width, "height": 844})
     created = client.post(f"{BASE}/daily-notes/drafts", headers=teacher, json={
@@ -76,7 +78,7 @@ def test_child_without_draft_gets_a_box_to_write(day, client, teacher, width):
     page.get_by_role("textbox", name="아이 메모 쓰기").fill("[TEST] 오늘 블록을 높이 쌓았어요.")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     page.get_by_role("button", name="고친 대로 저장").click()
-    page.get_by_text("이 아이 초안을 만들지 못했어요.").wait_for(state="detached")
+    expect(page.get_by_text("이 아이 초안을 만들지 못했어요.")).to_have_count(0)
     patch, = [w for w in writes if w[0] == "PATCH" and w[1] == f"{BASE}/daily-notes/{note.id}"]
     lines = patch[2]["content"]["items"]
     assert [l["key"] for l in lines].count("child") == 1

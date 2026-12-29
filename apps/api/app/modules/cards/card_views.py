@@ -406,6 +406,9 @@ def overview(user):
             k: int(row[k]) if row else 0
             for k in ("unassigned", "waiting", "delayed", "done_today", "completed_unconfirmed")
         }
+        from app.modules.documents import compare_review, menu_book
+        result["menu_tasks"] = menu_book.overview(connection, user.org_id)
+        result["document_tasks"] = compare_review.overview(connection, user.org_id)
         result["reassignments"] = [
             {"card_id": ev["card_id"], **ev["detail"], "at": ev["created_at"]}
             for ev in connection.execute(

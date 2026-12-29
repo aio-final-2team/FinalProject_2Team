@@ -12,7 +12,7 @@ from app.core import jobs, users
 from app.core.schedule import KST
 from app.mock import seed
 from app.modules.consultations import preparation
-from app.modules.daily_notes import review
+from app.modules.daily_notes import supplies
 from app.modules.orchestration import entry, review_actions
 from app.modules.photos import class_photos, ports
 from tests.integration.db.test_a_schedule import booked as booked
@@ -36,8 +36,8 @@ def test_invalid_unassigned_report_does_not_block_sweep(seeded_db):
         conn.execute(text("UPDATE users SET is_active=false WHERE id=:id"), dict(id=seed.PARENT))
     now = datetime.now(KST)
     doc, _ = upload(f"- {EVENT}: {future_day()}")
-    for i, expected in enumerate((1, 0)):
-        assert entry.sweep(now + i * entry.INTERVAL, "api") == expected
+    for i in range(2):  # 처음에 다 처리해서 다음 차례에는 남은 것이 없다
+        assert bool(entry.sweep(now + i * entry.INTERVAL, "api")) is (i == 0)
         with seeded_db.connect() as conn:
             assert conn.scalar(text("""
                 SELECT status FROM agent_dispatch WHERE source_id=:id AND work_type='event_check'
@@ -110,15 +110,15 @@ def test_one_recheck_restores_whole_daily_note_batch(db_client, seeded_db, monke
 
     user = users.get_user(seed.TEACHER)
     headers = auth(user.id)
-    conflicting_supplies_notice(seeded_db)
+    conflicting_supplies_notice(seeded_db, monkeypatch)
     key = draft(db_client, headers, supplies="내일 별빛축제 수건").json()["input_id"]
     original = notes(db_client, headers)
     rows = reviews_for(user, key)
     assert len(rows) == 20 and all("H1" in r["reason"] for r in rows)
     recheck(user, rows[0])
     assert not any(r["allowed_actions"] for r in reviews_for(user, key))
-    check = Mock(wraps=review.supplies_check)
-    monkeypatch.setattr(review, "supplies_check", check)
+    check = Mock(wraps=supplies.decide)
+    monkeypatch.setattr(supplies, "decide", check)
     published = []
     monkeypatch.setattr(jobs, "publish", lambda job, key: published.append((job, key)))
     assert entry.sweep(datetime.now(KST) + 4 * entry.INTERVAL, "worker") == 1

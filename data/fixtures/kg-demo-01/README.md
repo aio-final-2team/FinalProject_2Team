@@ -44,6 +44,7 @@
 | 파일 | 넣는 곳 | 비고 |
 | --- | --- | --- |
 | `notice/` `schedule/` `menu/` `policy/` `consult_timetable/` 아래 `*.md` 66개 | `documents` → 조각 나눠 `document_chunks` | 검색 대상은 이 66개뿐. C3 전용 1개를 제외한 65개가 현재 데모 시드에 적재됨 |
+| `menu/book.json` | `menu_book` | 식단 13개를 미리 읽어 둔 결과(날짜·끼니·음식·번호 풀이와 원문 줄 번호). 시드가 AI 없이 식단 장부를 채울 때 쓰고, 넣을 때 원문과 다시 대조 |
 | `consult_timetable/staff_busy_blocks.json` | `staff_busy_blocks` | 검색 대상 아님. `period = tstzrange(start, end, '[)')` |
 | 이 `README.md` | 넣지 않음 | 사람용 색인·평가 메모. 검색에 넣으면 답이 샘 |
 

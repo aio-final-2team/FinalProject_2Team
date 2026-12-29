@@ -12,7 +12,7 @@ from sqlalchemy import text
 
 from agents import dates
 from agents.graphs import answer
-from agents.graphs.daily_note import menu_day
+from app.modules.documents.menu_book import note_menu
 from agents.guardrails.injection import suspicious_chunk
 from agents.guardrails.sensitive import mask_sensitive
 from app.core import class_photos
@@ -513,21 +513,12 @@ class Ports:
         by_child = {r["child_id"]: r["memo"] for r in memos}
         children = [dict(c, memo=by_child.get(cid, ""), requests=requests[cid])
                     for c in roster for cid in (c["child_id"],) if not s.child_id or str(cid) == str(s.child_id)]
-        menu = self._rows(r"""
-            SELECT d.id AS document_id,d.title,string_agg(c.content,E'\n' ORDER BY c.chunk_index) AS text
-            FROM design_a.documents d JOIN design_a.document_chunks c ON (c.document_id,c.org_id)=(d.id,d.org_id)
-            WHERE d.org_id=:org AND d.doc_type='menu' AND d.status='active' AND d.ingest_status='succeeded'
-              AND d.visibility IN ('parents','all') AND (d.effective_from IS NULL OR d.effective_from<=:today)
-              AND (d.effective_to IS NULL OR d.effective_to>=:today)
-              AND (NOT EXISTS (SELECT 1 FROM design_a.document_classrooms dc WHERE dc.document_id=d.id AND dc.org_id=:org)
-                OR EXISTS (SELECT 1 FROM design_a.document_classrooms dc WHERE dc.document_id=d.id AND dc.org_id=:org
-                           AND dc.classroom_id=:class))
-            GROUP BY d.id ORDER BY bool_or(c.content ~ :day_row) DESC,
-                 d.effective_from DESC NULLS LAST,d.created_at DESC,d.id LIMIT 1
-        """, day_row=r"\|\s*" + menu_day(s.today))
+        with self.engine.begin() as conn:
+            conn.exec_driver_sql("SET LOCAL search_path TO design_a, public")
+            menu = note_menu(conn, s.org_id, s.classroom_id, s.today)
         payload = dict(input_id=self.event.id, note_date=s.today, classroom=classroom, memories=self._tones(),
                        activities=s.activities, supplies=supplies, activity_items=activity_evidence(s.activity_items),
-                       roster_names=[c["display_name"] for c in roster], children=children, menu=menu[0] if menu else None)
+                       roster_names=[c["display_name"] for c in roster], children=children, menu=menu)
         return json.loads(json.dumps(payload, default=str))
 
 

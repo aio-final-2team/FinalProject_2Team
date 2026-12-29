@@ -64,14 +64,13 @@ def test_document_upload_formats_archive_total_limit(db_client, teacher, seeded_
         assert connection.scalar(text("SELECT count(*) FROM documents WHERE title='large.pdf'")) == 0
 
 
-def test_document_upload_formats_reuse_conflict_parsing(db_client, teacher):
+def test_hwpx_upload_is_used_next_to_a_disagreeing_document(db_client, teacher):
     old = upload(db_client, teacher, content="## 일정\n- 겨울방학: 2026년 12월 24일\n".encode()).json()["document"]
     content = document_bytes("hwpx", WINTER_1226)
     response = upload(db_client, teacher, "[TEST] 일정.hwpx", content)
     doc = response.json()["document"]
     assert response.status_code == 202 and doc["ingest_status"] == "succeeded"
-    assert doc["status"] == "conflict_pending" and doc["supersedes_id"] is None
-    assert doc["conflicts"][0]["label"] == "겨울방학" and doc["conflicts"][0]["location"] == "1쪽 겨울방학 기간"
+    assert doc["status"] == "active" and doc["supersedes_id"] is None
     assert db_client.get(f"{BASE}/documents/{old['id']}", headers=teacher).json()["document"]["status"] == "active"
 
 

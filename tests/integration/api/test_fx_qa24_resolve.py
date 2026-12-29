@@ -16,11 +16,11 @@ from tests.integration.api.test_resources import draft, note_list
 @pytest.mark.parametrize("existing", [False, True])
 def test_resolved_supplies_restores_sentence_and_reaches_parent(
         client, teacher, parent, note_backend, edited, existing):  # noqa: F811
-    assert draft(client, teacher, activities="[TEST] 놀이").status_code == 202
+    sentence = "[TEST] 내일 별빛축제 수건"
+    assert draft(client, teacher, activities="[TEST] 놀이", supplies=sentence).status_code == 202
     listed = note_list(client, teacher).json()["items"]
     from app.mock import seed
     note = next(n for n in listed if n["child_id"] == str(seed.CHILD))
-    sentence = "[TEST] 내일 별빛축제 수건"
     content = deepcopy(note["content"])
     content["items"] = [line for line in content["items"] if line["key"] != "supplies"]
     checks = [dict(id="qa24", item_key="supplies", kind="date_check", sentence=sentence,

@@ -115,9 +115,9 @@ def closed_days(events, start, end):
             if not schedule.school_day(start + timedelta(days=n), closed)]
 
 
-def items(user, documents, start, end, events=()):
+def items(user, documents, start, end, events=(), lost=frozenset()):
     """학부모에겐 선생님·원장이 확인한 일정만 줘요. 교직원에겐 그 위에 자료에서 찾은 확인 전 후보(confirmed=false)를 더해요.
-    쉬는 날(closed_days)은 원 전체의 확인된 쉬는 날로 정해요."""
+    쉬는 날(closed_days)은 원 전체의 확인된 쉬는 날로 정해요. lost는 사람이 맞지 않다고 고른 (자료, 원문 줄, 날짜)예요."""
     classes = _classes(user)
     mine = [e for e in events if _sees(user, e, classes)]
     if user.role == "parent":
@@ -131,7 +131,7 @@ def items(user, documents, start, end, events=()):
                 or not _sees(user, doc, classes):
             continue
         for fact, day, until in _dates(parsed_document(doc)):
-            if day <= end and (until or day) >= start:
+            if day <= end and (until or day) >= start and (fact.document_id, fact.text, str(day)) not in lost:
                 found.append({"date": day, "end_date": until, "title": fact.label, "document_id": doc["id"],
                               "document_title": fact.document_title, "location": fact.location})
     found.sort(key=lambda r: (r["date"], r["title"], r["document_title"], r["location"]))
@@ -155,7 +155,7 @@ def _times(day):
     yield "event", "당일 일정", datetime.combine(day, opening, KST)
 
 
-def reminders(documents, teachers, now, *, lookup, connection=None):
+def reminders(documents, teachers, now, *, lookup, connection=None, lost=frozenset()):
     """활성 자료를 달력과 같이 합쳐 교사 확인만 예약한다. 보호자 안내는 사람이 결정한다."""
     from agents.compare.design_a.ports import event_check
 
@@ -164,7 +164,7 @@ def reminders(documents, teachers, now, *, lookup, connection=None):
         if not affects_calendar(doc.meta.doc_type) or doc.meta.source != "uploaded":
             continue
         for fact, day, until in _dates(doc):
-            if day < now.date() or not fact.label:
+            if day < now.date() or not fact.label or (fact.document_id, fact.text, str(day)) in lost:
                 continue
             source = dict(id=fact.document_id, source=doc.meta.doc_type, content=fact.text)
             rows.append(dict(date=day, end_date=until, title=fact.label, document_id=fact.document_id,

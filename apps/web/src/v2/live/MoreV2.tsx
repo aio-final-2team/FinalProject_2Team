@@ -18,7 +18,7 @@ import { useNotifications, useReadNotification, type Notification } from "@/api/
 import { TYPE_LABEL } from "@/api/requests";
 import { failedPhotoPath } from "@/features/notes/photos/photoDate";
 import DocUploadSheet from "./DocUploadSheet";
-import { ALLERGY_RE, dayLong, dayShort, Face, MealImg, thisWeek, useAllergyNames, useClassId, useKids, useMealPhotos, useWeekMenu } from "./media";
+import { dayLong, dayShort, Face, MealImg, thisWeek, useClassId, useKids, useMealPhotos, useWeekMenu } from "./media";
 
 /**
  * 캔버스 v2에 시안이 없던 '전체' 안 화면들(12/18 성주 "없는 내용은 만들어줘").
@@ -63,23 +63,16 @@ const Row = ({ t, m, to, right }: { t: React.ReactNode; m?: React.ReactNode; to?
 };
 
 /* ── 식단표 (기존 ClassPage). 식단표 파일 목록은 가정통신문 화면으로(12/21) ── */
-/**
- * 식단표 · 원 자료. 12/18 성주: 식단은 항상 사진과 함께, 아이엠스쿨 급식 카드처럼 날짜를 골라 보는 모양.
- * 데이터는 팀 API 그대로: 식단 글 = 식단표 자료(API 29) 표, 사진 = 급식 참고 사진(API 76·77), 알레르기 번호 = 식단 안내 자료
- */
 export function MealsV2() {
   const { today, from: mon } = thisWeek();
   const [wk, setWk] = useState("0");
   const from = addDays(mon, Number(wk) * 7), to = addDays(from, 4);
   const menu = useWeekMenu(from, to);
   const photos = useMealPhotos(from, to);
-  const allergy = useAllergyNames();
   const [pick, setPick] = useState<string | null>(null);
   const weeks = [["-1", "지난주"], ["0", "이번 주"], ["1", "다음 주"]].map(([k, label]) => ({ k, label, sub: range(addDays(mon, Number(k) * 7), addDays(mon, Number(k) * 7 + 4)) }));
   const day = menu.data.find((m) => m.date === (pick ?? today)) ?? menu.data.find((m) => m.date > today) ?? menu.data[0];
   const photo = day && photos.data?.find((p) => p.meal_date === day.date);
-  const dishes = day ? day.lunch.split(/,\s*/).map((d) => ({ name: d.replace(ALLERGY_RE, "").trim(), nums: d.match(ALLERGY_RE) ?? [] })) : [];
-  const nums = [...new Set([...dishes.flatMap((d) => d.nums), ...(`${day?.morning ?? ""} ${day?.snack ?? ""}`.match(ALLERGY_RE) ?? [])])].sort();
   return (
     <>
       <Head title="식단표" />
@@ -107,22 +100,19 @@ export function MealsV2() {
                 <MealImg photo={photo} alt={`${dayShort(day.date)} 점심 참고 사진`} className="pic" style={{}} />
                 <span className="chip" style={{ position: "absolute", left: 8, bottom: 8, background: "rgba(255,255,255,.92)" }}>참고 사진</span>
               </div>}
-              <div className="sh"><h2>{day.date === today ? "오늘 점심" : `${dayLong(day.date).replace(/^\d+월 /, "")} 점심`}</h2></div>
-              <ul style={{ display: "flex", flexDirection: "column", gap: 8, margin: 0, padding: 0, listStyle: "none" }}>
-                {dishes.map((d) => (
-                  <li key={d.name} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 15 }}>
-                    <span style={{ fontWeight: 600 }}>{d.name}</span>
-                    {d.nums.map((n) => <span key={n} className="num" style={{ fontSize: 12, color: "var(--ink2)" }}>{n}</span>)}
-                  </li>
-                ))}
-              </ul>
-              {day.morning && <div className="row" style={{ gap: 10 }}><span className="cap" style={{ width: 52 }}>오전 간식</span><span style={{ fontWeight: 600 }}>{day.morning.replace(ALLERGY_RE, "")}</span></div>}
-              <div className="row" style={{ gap: 10, paddingTop: 10, borderTop: ".5px solid var(--sep)", fontSize: 15 }}><span className="cap" style={{ width: 52 }}>오후 간식</span><span style={{ fontWeight: 600 }}>{day.snack.replace(ALLERGY_RE, "")}</span></div>
-              {nums.length > 0 && (
-                <div className="chips" aria-label="알레르기 표시">
-                  {nums.map((n) => <span key={n} className="chip">{n} {allergy[n] ?? ""}</span>)}
-                </div>
-              )}
+              <h2 className="t">{day.date === today ? "오늘 식단" : dayLong(day.date)}</h2>
+              {day.meals.map(m => (
+                <section key={m.meal} style={{ display: "grid", gap: 6 }}>
+                  <p className="cap">{m.meal}{m.status === "pending" && " · 확인 전"}</p>
+                  {m.dishes.map((dish, i) => (
+                    <div key={i} className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+                      <span className="t">{dish.name}</span>
+                      {dish.numbers.map(n => <span className="chip" key={n}>{n} {dish.names[n] ?? "풀이 확인 중"}</span>)}
+                    </div>
+                  ))}
+                </section>
+              ))}
+              {day.missing.length > 0 && <p className="m" role="status">{day.missing.join(" · ")} · 식단을 읽지 못했어요. 원 자료를 확인해 주세요.</p>}
             </div>
           </section>
         ) : (
@@ -593,7 +583,7 @@ export function MeV2() {
 }
 
 /* ── 가정통신문: 원 자료를 올리는 단 한 곳(12/21 성주). 원 일정·식단표는 여기 올린 자료에서 채워지고 보기만 한다.
-   목록 = 자료 목록 API(GET documents), 올리기 = 팀 자료 올리기 시트(POST documents, 날짜가 다르면 게시 보류) ── */
+   목록 = 자료 목록 API(GET documents), 올리기 = 팀 자료 올리기 시트(POST documents, 다른 자료와 다르게 적힌 곳은 올린 뒤 고른다) ── */
 const DOC_ORDER = ["notice", "schedule", "menu", "policy"] as const;
 export function NoticesV2() {
   const { user, role } = useSession();
@@ -606,18 +596,18 @@ export function NoticesV2() {
   const { from: mon } = thisWeek();
   const SPANS = [["next", "앞으로 적용"], ["this", `이번 주 (${range(mon, addDays(mon, 6))})`], ["last", `지난주 (${range(addDays(mon, -7), addDays(mon, -1))})`], ["older", "그 전"]] as const;
   const spanOf = (d: string) => (d > addDays(mon, 6) ? "next" : d >= mon ? "this" : d >= addDays(mon, -7) ? "last" : "older");
-  const list = (docs.data ?? []).filter((d) => (DOC_ORDER as readonly string[]).includes(d.doc_type) && (d.status === "active" || d.status === "conflict_pending"))
+  const list = (docs.data ?? []).filter((d) => (DOC_ORDER as readonly string[]).includes(d.doc_type) && d.status === "active")
     .sort((a, b) => b.effective_from.localeCompare(a.effective_from));
-  const held = list.filter((d) => d.status === "conflict_pending");
-  const shown = list.filter((d) => d.status === "active" && (kind === "all" || d.doc_type === kind));
+  const asking = list.filter((d) => d.open_conflicts);
+  const shown = list.filter((d) => kind === "all" || d.doc_type === kind);
   return (
     <>
       <Head title={director ? "올린 자료" : "가정통신문"} {...(director && { back: "현황", to: "/director/overview" })} right={<button type="button" className="btn sm" onClick={() => setUp(true)}>자료 올리기</button>} />
       <main className="main">
-        {held.length > 0 && (
-          <Group title="게시 보류">
+        {asking.length > 0 && (
+          <Group title="다른 자료와 다르게 적힌 자료">
             <section className="card flush"><div className="list">
-              {held.map((d) => <Row key={d.id} t={docTitle(d)} m={docKind(d)} to={`/${role}/class/${d.id}?from=notices`} />)}
+              {asking.map((d) => <Row key={d.id} t={docTitle(d)} m={docKind(d)} to={`/${role}/class/${d.id}?from=notices`} />)}
             </div></section>
           </Group>
         )}

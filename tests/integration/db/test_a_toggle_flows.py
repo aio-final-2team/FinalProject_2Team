@@ -30,6 +30,7 @@ from app.modules.orchestration import entry, review_actions, store
 from app.modules.photos import class_photos
 from app.modules.requests import runner
 from tests.integration.db.test_a_end_to_end import switch
+from tests.integration.db.test_a_sources import compared
 from tests.integration.db.test_consultations import future_day
 from tools.eval_a_mentor7 import final_actions
 
@@ -251,6 +252,7 @@ def test_a_legacy_a_four_flows(seeded_db, monkeypatch, tmp_path, caplog):
     document, created = ingest.upload(users.get_user(seed.DIRECTOR), "[TEST] 준비물.txt",
         "[TEST] 준비물은 물통이에요.".encode(), "notice", "all", [seed.CLASS_STAR], datetime.now(KST).date(), None)
     assert created and document["ingest_status"] == "succeeded" and document["status"] == "active"
+    compared(document["id"])
     switch(monkeypatch, "a")
     first = start_flows(seeded_db, 0, teacher, parent)
     assert_design(seeded_db, first, "a", finished=False)

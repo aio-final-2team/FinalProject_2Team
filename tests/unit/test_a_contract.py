@@ -23,7 +23,8 @@ from app.modules.orchestration.scope import build_scope
 
 
 def test_routes_match_design_a():
-    assert len(ROUTES) == 11 and ROUTES == Design.routes
+    # 자료를 읽는 일은 감독이 고르지 않고 코드가 바로 맡겨서, 비교용 설계에는 없어요.
+    assert ROUTES == Design.routes | {"menu_read": "schedule", "doc_compare": "schedule"}
     assert set(get_args(WorkType)) == ROUTES.keys() == WRITE_KINDS.keys()
     assert set(get_args(Role)) == set(ROUTES.values()) == ROLE_TOOLS.keys()
 

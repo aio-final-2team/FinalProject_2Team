@@ -10,8 +10,9 @@ from agents.graphs.work_types import WorkType
 from app.core.request_rules import RECLASSIFY_TYPES
 from app.modules.orchestration.interfaces import Scope
 
-from . import public_sources, search, tools
+from . import menu_questions, public_sources, search, tools
 from .documents import store_public
+from .menu_questions import circled, learn as learn_allergies, listed, safe, verdict as allergy_verdict  # noqa: F401
 
 
 def _chunks(conn, org_id, scope, types, **options):
@@ -53,7 +54,8 @@ def calendar(conn: Connection, org_id: UUID, scope: Scope, work_type: WorkType, 
     allowed = tools.allowed_doc_types(work_type)
     types = [kind for kind in ("notice", "schedule") if kind in allowed]
     words = tools.checked_query(query).split()
-    return [dict(id=row["chunk_id"], document_id=row["document_id"], source=row["source"], content=row["content"])
+    return [dict(id=row["chunk_id"], document_id=row["document_id"], source=row["source"], content=row["content"],
+                 **({"open_lines": row["open_lines"]} if row.get("open_lines") else {}))
             for row in _chunks(conn, org_id, scope, types, for_reply=work_type in RECLASSIFY_TYPES)
             if all(w in row["content"] for w in words)]
 
@@ -70,6 +72,30 @@ def closed_spans(conn: Connection, org_id: UUID) -> list[tuple]:
     from app.modules.documents.calendar import closed_spans as spans
 
     return spans(conn, org_id)
+
+
+def day_meals(conn: Connection, org_id: UUID, classroom_id: UUID, day: date) -> tuple[list[dict], list[str]]:
+    """반 한 곳의 그날 식단 장부. 끼니마다 음식과 번호 풀이를 주고, 못 읽었거나 엇갈린 끼니는 이름만 따로 준다."""
+    from app.modules.documents.menu_book import fetch, select_day
+
+    return select_day(fetch(conn, org_id, classroom_id, day, day), day)
+
+
+def allergy_answers(conn: Connection, org_id: UUID, day: date, meals: list[dict]):
+    """그날 음식에 식단을 올린 사람이 단 답을 찾는 함수. (끼니, 음식, 품목)을 주면 yes·no·unknown이고, 답이 없으면 None이다."""
+    saved = menu_questions.answers(conn, org_id, {m["document_id"] for m in meals})
+
+    def told(meal, dish, item):
+        row = saved.get((meal["document_id"], item))
+        return row and row.foods.get(menu_questions.food_key(day, meal["meal"], dish))
+    return told
+
+
+def note_menu(conn: Connection, org_id: UUID, classroom_id: UUID, day: date) -> dict | None:
+    """알림장 식사 줄에 쓸 그날 식단과 출처."""
+    from app.modules.documents.menu_book import note_menu as menu
+
+    return menu(conn, org_id, classroom_id, day)
 
 
 def note_materials(conn: Connection, org_id: UUID, scope: Scope, day: date, *, lock=False) -> list[dict]:
