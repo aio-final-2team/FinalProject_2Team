@@ -714,6 +714,7 @@ pickup 항목에는 pickup_relation·pickup_time, medication 항목에는 medica
                     pieces, slot_preferences, slot_wanted = self.group_consultations(pieces, proposal)
                     if not pieces:  # 옛 검토가 모두 맡았으면 분류만 닫고 새 배정을 되살리지 않는다
                         self.plan = audit.plan(kind, whole, [], proposal, self.body)
+                        self.closed_asks = supervisor.closed_asks(self.body, proposal, whole, [])
                         self.split(whole, [], planner, {}, {})
                         return self.review_pending(self.root)
                 planned_whole, planned_pieces = (whole, pieces) if pieces else supervisor.classify_items(kind, self.body, model)
