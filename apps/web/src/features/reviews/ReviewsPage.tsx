@@ -104,9 +104,12 @@ function ReviewDetail({ role, item, heading, busy, pending, onDecide }: {
   pending?: ReviewAction;
   onDecide: (action: ReviewAction) => void;
 }) {
+  const [reasonOpen, setReasonOpen] = useState(false);
   const link = original(role, item);
   const card = consultCard(role, item);
   const conflicts = eventConflictLines(item);
+  const reason = reasonText(item);
+  const longReason = reason.length > 280 && item.risk_level !== "urgent";
   const actions: ReviewAction[] = item.allowed_actions.includes("create_followup")
     ? ["create_followup", ...item.allowed_actions.filter((action) => action !== "create_followup")]
     : item.allowed_actions;
@@ -120,7 +123,8 @@ function ReviewDetail({ role, item, heading, busy, pending, onDecide }: {
         {conflicts.map((line, i) => <li key={i}>{line}</li>)}
       </ul>}
       {card && <p className="mt-3 break-keep text-body">받은함에서 학부모의 상담 요청과 시간 선택 여부를 확인해 주세요.</p>}
-      <p className="mt-3 whitespace-pre-wrap text-callout leading-relaxed text-ink2 [overflow-wrap:anywhere]">{reasonText(item)}</p>
+      <p id={`review-reason-${item.id}`} className={`mt-3 whitespace-pre-wrap text-callout leading-relaxed text-ink2 [overflow-wrap:anywhere] ${longReason && !reasonOpen ? "line-clamp-4" : ""}`}>{reason}</p>
+      {longReason && <button type="button" className="mt-1 flex min-h-11 w-fit items-center text-footnote font-semibold text-accent-ink" aria-expanded={reasonOpen} aria-controls={`review-reason-${item.id}`} onClick={() => setReasonOpen((open) => !open)}>{reasonOpen ? "검토 사유 접기" : "검토 사유 전체 보기"}</button>}
       {role === "teacher" && item.target.work_type === "consult_prep" && <MissingHint fields={item.missing_fields} consultation />}
       {link && (
         <Link className="mt-2 inline-flex min-h-11 items-center gap-1 text-callout font-semibold text-accent-ink" to={link.to}
@@ -241,7 +245,7 @@ export function ReviewsPage({ role }: { role: StaffRole }) {
           <StateView kind="empty" audience="staff" title="지금 검토할 항목이 없어요" />
         ) : (
           <div className="grid items-start gap-6 lg:grid-cols-[2fr_3fr]">
-            {item ? <ReviewDetail role={role} item={item} heading={title(item, cards)} busy={busy} onDecide={submit}
+            {item ? <ReviewDetail key={item.id} role={role} item={item} heading={title(item, cards)} busy={busy} onDecide={submit}
               pending={decide.isPending && decide.variables.id === item.id ? decide.variables.action : undefined} /> : (
               <div role="status" className="rounded-2xl bg-card p-5 shadow-card lg:col-start-2">
                 <p className="font-semibold">이미 처리돼서 목록에서 빠졌어요</p>

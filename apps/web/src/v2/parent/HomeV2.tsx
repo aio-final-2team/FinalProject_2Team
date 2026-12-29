@@ -104,9 +104,9 @@ export default function HomeV2() {
 function TodayNote({ note }: { note: DailyNote }) {
   const photo = note.photos?.[0];
   return (
-    <Link className="card" to={`/parent/notes/${note.note_date}`} style={{ textDecoration: "none", color: "inherit", padding: 0, overflow: "hidden", gap: 0 }}>
-      {photo && <AuthPhoto photo={photo} alt={photo.caption || "오늘의 대표 사진"} className="photo full flat" fit="contain" />}
-      <div style={{ padding: 16, display: "flex", flexDirection: "column", gap: 8 }}>
+    <Link className="card today-note-card" to={`/parent/notes/${note.note_date}`}>
+      {photo && <AuthPhoto photo={photo} alt={photo.caption || "오늘의 대표 사진"} className="photo today-note-thumb" fit="contain" />}
+      <div className="today-note-copy">
         <div className="between"><h3>오늘 알림장이 왔어요</h3>{note.corrected_at ? <span className="pill ai">고친 내용 있음</span> : <span className="pill now">새 글</span>}</div>
         <p className="muted">{noMd(noteItem(note, "child") || noteItem(note, "day"))}</p>
         <p className="small">선생님 · {hm(note.sent_at)}</p>

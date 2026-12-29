@@ -949,11 +949,11 @@ html.pv2-on [data-theme-toggle]{display:none}
 @media (min-width:1024px){
   .pv2 .w-only{display:flex}
   .pv2.home-wide .body,.pv2.home-wide .hero-in{max-width:1100px}
-  .pv2.home-wide .body.home-grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);grid-auto-flow:row dense;column-gap:24px;row-gap:22px;align-items:start}
+  .pv2.home-wide .body.home-grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);grid-auto-flow:row dense;column-gap:24px;row-gap:22px;align-items:start;align-content:start}
   .pv2.home-wide .home-grid>*{grid-column:1/-1;margin:0}
   .pv2.home-wide .home-grid>.h-note,.pv2.home-wide .home-grid>.h-care{grid-column:1}
   .pv2.home-wide .home-grid>.h-req{grid-column:2}
-  /* 오른쪽에 놓을 문의·상담이 없으면 왼쪽 칸을 넓게 */
+  /* 요청이 없는 날에는 다음 영역을 새 줄에 놓되, 알림장 카드 폭은 읽기 폭으로 제한한다. */
   .pv2.home-wide .home-grid:not(:has(>.h-req))>.h-note,.pv2.home-wide .home-grid:not(:has(>.h-req))>.h-care{grid-column:1/-1}
 }
 @media (min-width:1024px){.pv2.home-wide .home-grid .sec{margin-top:0}.pv2.home-wide .home-grid>.grp{gap:10px}}
@@ -1144,9 +1144,13 @@ html.pv2-on{overscroll-behavior-y:contain}
 /* 뒤로 가기는 학부모 모든 안쪽 화면에서 같은 모양: 파랑, 16px, 아이콘 20 */
 .pv2 .navbar .back{color:var(--now-ink);font-size:16px;font-weight:500;gap:2px}
 .pv2 .navbar .back svg{width:20px;height:20px}
-/* 켤 때 카드가 밀리지 않게: 홈 대표 사진은 4:3 자리를 먼저 잡고 그 안에 통째로 보인다(자르지 않음) */
-.pv2 .h-note img.photo.full{aspect-ratio:4/3;height:auto;object-fit:contain;background:color-mix(in srgb,var(--now) 5%,var(--surface))}
-.pv2 .h-note div.photo.full{height:auto;aspect-ratio:4/3;border:0;border-radius:0}
+/* 홈 알림장은 선생님 목록처럼 사진·요약·상태를 한 줄에서 읽고, 사진 전체는 상세에서 본다. */
+.pv2 .today-note-card{flex-direction:row;align-items:center;gap:12px;padding:14px;min-height:112px;text-decoration:none;color:inherit;overflow:hidden}
+.pv2 .today-note-card .today-note-thumb{width:88px;height:88px;aspect-ratio:1;flex:none;border-radius:12px;object-fit:contain;background:color-mix(in srgb,var(--now) 5%,var(--surface))}
+.pv2 .today-note-copy{min-width:0;flex:1;display:flex;flex-direction:column;gap:4px}
+.pv2 .today-note-copy .between{gap:8px;align-items:flex-start}
+.pv2 .today-note-copy .muted{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+@media (min-width:1024px){.pv2 .today-note-card .today-note-thumb{width:96px;height:96px}.pv2.home-wide .h-note{max-width:680px}}
 /* 줄을 누를 때 배경이 카드 안에 네모로 뜨지 않고 카드 끝까지, 모서리를 따라 찬다. 회색 대신 연한 파랑 */
 .pv2{--press:color-mix(in srgb,var(--now) 15%,var(--surface))}
 .pv2 :is(.card.flush,.card.rlist){overflow:hidden}

@@ -16,7 +16,7 @@ import { Icon } from "@/components/Icon";
 import type { Role } from "@/domain/types";
 
 /** 안쪽으로 가면 오른쪽에서, 돌아가면 왼쪽에서, 탭끼리는 겹쳐 바뀐다. 규칙과 시간은 학부모 화면과 같다(12/24 두 화면 통일) */
-const ROOTS = ["/teacher/home", "/teacher/notes", "/teacher/ask", "/teacher/inbox", "/teacher/all"];
+const ROOTS = ["/teacher/home", "/teacher/notes", "/teacher/ask", "/teacher/inbox", "/teacher/all", "/director/overview", "/director/inbox", "/director/reviews", "/director/feed"];
 function useNavMotion() {
   const { pathname } = useLocation();
   const prev = useRef(pathname);
@@ -35,7 +35,7 @@ function useNavMotion() {
 
 /**
  * 교사·원장 화면 틀. 웹 우선: 1024px 이상은 왼쪽 메뉴, 그보다 좁으면 아래 탭 바.
- * 원장은 MVP에서 받은함 하나라 아래 탭 바를 숨긴다.
+ * 원장도 현황·받은함·검토함·원 소식은 같은 탭 규칙으로 이동한다.
  */
 export function StaffLayout({ role }: { role: Exclude<Role, "parent"> }) {
   const { signOut, user } = useSession();

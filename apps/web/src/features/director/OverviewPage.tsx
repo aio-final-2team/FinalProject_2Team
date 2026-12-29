@@ -93,6 +93,16 @@ export function OverviewPage() {
 
             <h2 className="mb-2 mt-6 px-1 text-headline font-bold">운영 바로가기</h2>
             <div className="grid gap-3 lg:grid-cols-2">
+            <Link to="/director/reviews" className="flex min-h-16 items-center gap-3 rounded-xl bg-card p-4 shadow-card active:scale-[.99]">
+              <span className="grid size-10 shrink-0 place-items-center rounded-md bg-tint text-accent-ink"><Icon name="approve" className="size-5" /></span>
+              <span className="min-w-0 flex-1"><b className="block text-headline">검토함</b><span className="text-footnote text-ink2">확인과 판단이 필요한 업무를 봐요</span></span>
+              <Icon name="chevR" className="size-4 shrink-0 text-ink2" />
+            </Link>
+            <Link to="/director/calendar" className="flex min-h-16 items-center gap-3 rounded-xl bg-card p-4 shadow-card active:scale-[.99]">
+              <span className="grid size-10 shrink-0 place-items-center rounded-md bg-tint text-accent-ink"><Icon name="clock" className="size-5" /></span>
+              <span className="min-w-0 flex-1"><b className="block text-headline">원 일정</b><span className="text-footnote text-ink2">확정할 일정과 쉬는 날을 확인해요</span></span>
+              <Icon name="chevR" className="size-4 shrink-0 text-ink2" />
+            </Link>
             <button type="button" onClick={() => setUp(true)} className="flex min-h-16 w-full items-center gap-3 rounded-xl bg-card p-4 text-left shadow-card active:scale-[.99]">
               <span className="grid size-10 shrink-0 place-items-center rounded-md bg-tint text-accent-ink"><Icon name="document" className="size-5" /></span>
               <span className="min-w-0 flex-1">
@@ -124,6 +134,11 @@ export function OverviewPage() {
                 <b className="block text-headline">보호자 동의 현황</b>
                 <span className="text-footnote text-ink2">반별로 아이마다 필수 동의를 확인해요</span>
               </span>
+              <Icon name="chevR" className="size-4 shrink-0 text-ink2" />
+            </Link>
+            <Link to="/director/join-requests" className="flex min-h-16 items-center gap-3 rounded-xl bg-card p-4 shadow-card active:scale-[.99]">
+              <span className="grid size-10 shrink-0 place-items-center rounded-md bg-tint text-accent-ink"><Icon name="profile" className="size-5" /></span>
+              <span className="min-w-0 flex-1"><b className="block text-headline">보호자 연결 요청</b><span className="text-footnote text-ink2">아이와 보호자 연결을 확인해요</span></span>
               <Icon name="chevR" className="size-4 shrink-0 text-ink2" />
             </Link>
             </div>
