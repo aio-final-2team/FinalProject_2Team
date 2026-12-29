@@ -32,9 +32,9 @@ const when = (iso: string) => new Date(iso).toLocaleDateString("ko-KR", { month:
 
 /** 기억 관리 (API 31). 세 역할이 자기 것만 보고 지운다. 돌봄 메모는 보호자가 확인한 것만 쓰인다 */
 const SHOW = 5;
-/** 규칙 제목이 "상담 · 답변 규칙"처럼 모두 같으면 구분이 안 된다. 그때는 규칙 내용의 첫 부분을 제목으로 쓴다 */
-const ruleHead = (m: { title?: string; content: string }) => {
-  if (m.title && !/답변 규칙$/.test(m.title)) return m.title;
+/** 서버가 대신 붙인 제목만 내용 미리보기로 바꾸고, 표시 없는 옛 제목은 그대로 둔다. */
+const ruleHead = (m: Memory) => {
+  if (m.title_generated !== true) return m.title;
   const first = m.content.split(/[.。!?\n]/)[0].trim();
   return first.length > 24 ? `${first.slice(0, 24)}…` : first || m.title;
 };
@@ -112,7 +112,7 @@ export function MemoryPage({ role = "teacher" }: { role?: Role }) {
                         <span className="min-w-0 flex-1">
                           {head && <b className="block break-keep text-callout font-semibold">{head}</b>}
                           {!head && m.reason_code && (REASON_LABEL[m.reason_code] ?? m.reason_code) !== m.content && <b className="block text-caption font-bold text-accent-ink">{REASON_LABEL[m.reason_code] ?? m.reason_code}</b>}
-                          <span className="block break-keep text-callout text-ink">{m.content}</span>
+                          {m.structured.reason_generated !== true && <span className="block break-keep text-callout text-ink">{m.content}</span>}
                           <span className="mt-0.5 flex items-center gap-2 text-caption text-ink2">
                             <time>{when(m.confirmed_at ?? m.created_at)}</time>
                             {pending && <b className="font-bold text-lav">확인 필요</b>}

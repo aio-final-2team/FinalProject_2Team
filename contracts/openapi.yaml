@@ -9953,6 +9953,11 @@ components:
           anyOf:
           - $ref: '#/components/schemas/RuleView'
           - type: 'null'
+        escalation_note:
+          anyOf:
+          - $ref: '#/components/schemas/InstructionView'
+          - type: 'null'
+          description: 같은 업무에서 교직원이 원장에게 마지막으로 물은 말·작성자·시각. 보호자·AI에는 제공하지 않아요.
         director_instruction:
           anyOf:
           - $ref: '#/components/schemas/InstructionView'
@@ -13660,6 +13665,10 @@ components:
         title:
           type: string
           title: Title
+        title_generated:
+          type: boolean
+          title: Title Generated
+          default: false
         child_id:
           anyOf:
           - type: string
@@ -18101,6 +18110,10 @@ components:
       title: StopOut
     SuggestedActivity:
       properties:
+        candidate_id:
+          type: string
+          format: uuid
+          title: Candidate Id
         title:
           type: string
           maxLength: 50
@@ -18145,6 +18158,7 @@ components:
           title: Check Note
       type: object
       required:
+      - candidate_id
       - title
       - text
       - photo_ids

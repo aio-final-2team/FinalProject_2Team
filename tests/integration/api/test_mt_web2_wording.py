@@ -52,7 +52,7 @@ def test_completed_check_uses_confirmation(web, tmp_path):
         "content": {"items": []}, "open_checks": [],
     }], "total": 1, "page": 1, "size": 100}))
     open_page("teacher", "/teacher/notes/check")
-    page.get_by_text("선생님이 1명 알림장을 모두 확인했어요.", exact=True).wait_for()
+    page.get_by_role("status").filter(has_text="선생님이 1명 알림장을 모두 확인했어요.").wait_for()
     shot(page, tmp_path, "x3-checked")
     assert not writes
 
