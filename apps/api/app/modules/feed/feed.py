@@ -265,7 +265,7 @@ def share_neighborhood(user, post_id, value):
         return view(connection, user, post, photos(connection, user.org_id, [post_id]), children)
 
 
-def create(user, lane, target_id, body, uploads):
+def create(user, lane, target_id, body, uploads, *, notify=False):
     from app.modules.photos import class_photos as engine
     saved = []
     try:
@@ -311,6 +311,8 @@ def create(user, lane, target_id, body, uploads):
                         INSERT INTO feed_photo_children(photo_id,org_id,child_id) VALUES (:photo,:org,:child)
                     """), {"photo": photo_id, "org": user.org_id, "child": child_id})
             event = record(connection, user, "feed_post_created", post_id=str(post["id"]), similar_pairs=grouped.pairs)
+            if lane == "org" and notify:
+                notify_org(connection, user, post, event)
             for group in grouped:
                 for i in group:
                     connection.execute(text("UPDATE feed_photos SET similar_photo_ids=:ids WHERE id=:id"),
@@ -432,6 +434,7 @@ def confirm(user, photo_id, face_id, confirmed):
 def erase(connection, org_id, post_id, deleted_at=None):
     """지운 글은 글 내용·댓글·좋아요·사진 행을 지워요. 사진 행이 지워지면 거기서 찾은 얼굴 자료도 같이 지워져요(FK).
     누가 언제 지웠는지만 남고, 지울 사진 파일 이름을 돌려줘요."""
+    cancel_notice(connection, org_id, post_id)
     key = {"id": post_id, "org": org_id, "gone": rules.ERASED, "at": deleted_at}
     connection.execute(text("""UPDATE feed_posts SET deleted_at=coalesce(deleted_at,CAST(:at AS timestamptz),now()),body=:gone
         WHERE id=:id AND org_id=:org"""), key)
@@ -478,6 +481,25 @@ def hide(user, post_id):
         if post["status"] != "hidden":
             connection.execute(text("UPDATE feed_posts SET status='hidden' WHERE id=:id AND org_id=:org"),
                                {"id": post_id, "org": user.org_id})
+            cancel_notice(connection, user.org_id, post_id)
             post["status"] = "hidden"
             record(connection, user, "feed_post_hidden", post_id=str(post_id))
         return view(connection, user, post, photos(connection, user.org_id, [post_id]), children)
+
+
+def notify_org(connection, user, post, event):
+    recipients = connection.scalars(text("""
+        SELECT DISTINCT u.id FROM users u JOIN child_guardians g ON (g.user_id,g.org_id)=(u.id,u.org_id)
+        JOIN children c ON (c.id,c.org_id)=(g.child_id,g.org_id)
+        WHERE u.org_id=:org AND u.role='parent' AND u.is_active AND u.id<>:author AND c.withdrawn_at IS NULL
+    """), {"org": user.org_id, "author": user.id})
+    for recipient in recipients:
+        enqueue(connection, event, None, recipient, "org_post", post["body"].strip().splitlines()[0],
+                subject_id=post["id"], subject_type="feed_post", dedupe_key=f"org_post:{post['id']}:{recipient}")
+
+
+def cancel_notice(connection, org_id, post_id):
+    connection.execute(text("""
+        DELETE FROM notifications WHERE org_id=:org AND kind='org_post' AND subject_id=:post
+          AND (status='pending' OR (status='sent' AND pushed_at IS NULL))
+    """), {"org": org_id, "post": post_id})

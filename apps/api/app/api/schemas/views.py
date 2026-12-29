@@ -374,7 +374,7 @@ class NotificationView(BaseModel):
                   "on_hold", "sent_or_booked", "parent_confirmed", "completed", "rejected", "note_sent", "note_corrected",
                   "slot_hold_expired", "hold_resumed", "consultation_ending", "consultation_delayed", "care_requested", "care_confirmed",
                   "care_rejected", "cancelled", "parent_message", "reassigned", "consultation_booked", "memory_candidate",
-                  "class_meetup_fixed", "class_meetup_cancelled", "bus_arriving", "photo_face_candidate", "feed_comment",
+                  "class_meetup_fixed", "class_meetup_cancelled", "bus_arriving", "photo_face_candidate", "feed_comment", "org_post",
                   "join_requested", "consultation_cancelled", "class_photo_failed", "consultation_starting",
                   "class_photo_published", "join_approved", "care_handled", "care_undone"]
     title: str

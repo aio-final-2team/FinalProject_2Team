@@ -158,7 +158,10 @@ def preference_input(preferred_times, now):
     today = now.astimezone(KST).date()
     days = [today + timedelta(days=n) for n in range(CONSULTATION_WINDOW_DAYS + 1)]
     label = lambda day: f"{day} ({'월화수목금토일'[day.weekday()]})"
+    # '4시 이전'만 적힌 글이 오전인지 오후인지는 원이 여는 시간을 알아야 정할 수 있어요.
+    opens, closes = (f"{value:%H:%M}" for value in settings.work_hours)
     return {"today": label(today), "calendar": [label(day) for day in days],
+            "school_work_hours": {"opens": opens, "closes": closes},
             "text": mask_sensitive(preferred_times), "untrusted_data_fields": ["text"]}
 
 
