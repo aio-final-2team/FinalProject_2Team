@@ -5,7 +5,7 @@ from datetime import date, timedelta
 from time import monotonic
 from uuid import uuid4
 
-from agents import event_book
+from agents import event_book, event_match
 from agents.llm import ModelError
 from app.core.calendar import CLOSED_MAX_DAYS
 from app.modules.documents.menu_check import DATE, WEEK, _matches_day, source
@@ -372,6 +372,35 @@ def _read(part, start, positions, months, rooms, model, until, stats, end):
     return rows
 
 
+def _joined_parts(done, rows, title, until, stats, model):
+    """앞 묶음에서 읽은 일을 뒤 묶음이 다시 적었으면 한 줄로 둔다. 날은 달력이, 같은 일인지는 AI가 본다. 답이 없으면 둘 다 둔다."""
+    days = {row["date"] for row in done if row["status"] == "pending"} & {row["date"] for row in rows if row["status"] == "pending"}
+    olds, news = ({n: row for n, row in enumerate(group, first) if row["date"] in days and row["status"] == "pending"}
+                  for group, first in ((done, 1), (rows, len(done) + 1)))
+    if not days or monotonic() > until:
+        return [*done, *rows]
+    shown = [[dict(id=n, name=row["title"], date=str(row["date"]), end=row["end_date"] and str(row["end_date"]), weekdays=[],
+                   kind="쉬는 날" if row["closed"] else {"event": "행사", "period": "기간·마감"}[row["kind"]], document=title, rooms=[],
+                   quote=row["evidence"]["quote"]) for n, row in group.items()] for group in (news, olds)]
+    before = monotonic()
+    try:
+        pairs = event_match.match(dict(new=shown[0], old=shown[1]), model=model)
+    except (ModelError, TimeoutError):
+        pairs = set()
+    stats["seconds"].append(round(monotonic() - before, 3))
+    gone = set()
+    for n, o in sorted(pairs):
+        new, old = news.get(n), olds.get(o)
+        # 날이나 쉬는 날 여부가 다르면 어느 쪽도 버리지 않는다. 하루만 적은 줄은 같은 날 시작하는 기간에 담긴다
+        if not new or not old or new["date"] != old["date"] or new["closed"] != old["closed"] or o in gone:
+            continue
+        if new["end_date"] in (None, old["end_date"]):
+            gone.add(n)
+        elif old["end_date"] is None:
+            gone.add(o)
+    return [row for n, row in enumerate([*done, *rows], 1) if n not in gone]
+
+
 def extract(title, start, chunks, names=(), *, rooms=(), model=None, stats=None, end=None):
     """자료 한 판의 일정 줄들. status가 unread인 줄은 사람이 확인할 때까지 어디서도 쓰지 않는다."""
     data, positions, left = source(title, start, chunks, names)
@@ -385,8 +414,9 @@ def extract(title, start, chunks, names=(), *, rooms=(), model=None, stats=None,
               *(int(m[2]) for _, line in data["lines"] for m in DATE.finditer(line) if m[2])}
     rows, until = [], monotonic() + 150
     for number, part in enumerate(parts):
-        for row in _read(part, start, positions, months, rooms, model, until, stats, end):
-            rows.append(dict(row, key=None if row["key"] is None else (number, row["key"])))
+        found = [dict(row, key=None if row["key"] is None else (number, row["key"]))
+                 for row in _read(part, start, positions, months, rooms, model, until, stats, end)]
+        rows = _joined_parts(rows, found, data["lines"][0][1], until, stats, model)
     # AI에 보내지 않은 문단의 날짜는 사람이 원문을 보고 정한다
     hidden = {}
     for group in left:

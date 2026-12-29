@@ -195,6 +195,36 @@ def test_long_table_is_split_with_its_header_and_hidden_paragraph_is_left(monkey
     assert [(r["status"], str(r["date"])) for r in rows] == [("unread", "2026-12-30")]
 
 
+@pytest.mark.parametrize("same,closed,expected", [
+    ([dict(new=2, old=1)], False, [("방학 기간", "2026-12-24", "2027-01-05")]),  # 하루만 적은 줄은 기간에 담긴다
+    ([], False, [("겨울방학", "2026-12-24", None), ("방학 기간", "2026-12-24", "2027-01-05")]),
+    ([dict(new=2, old=1)], True, [("겨울방학", "2026-12-24", None), ("방학 기간", "2026-12-24", "2027-01-05")]),
+    (ModelError("[TEST] 끊김"), False, [("겨울방학", "2026-12-24", None), ("방학 기간", "2026-12-24", "2027-01-05")])])
+def test_an_event_repeated_in_the_next_part_of_a_long_notice_is_one_row(monkeypatch, same, closed, expected):
+    def read(site, prompt, data, about, *, model=None):
+        line, text = next((n, text) for n, text in data["lines"] if "방학" in text)
+        long = "~" in text
+        item = event("방학 기간" if long else "겨울방학", line, "2026-12-24", "12/24", kind="closed" if closed and long else "period",
+                     **(dict(last="2027-01-05", last_text="1/5") if long else {}))
+        return dict(events=[item], event_dates=[dict(ref=n, id=1) for n, at, _ in data["date_refs"] if at == line],
+                    other_dates=[n for n, at, _ in data["date_refs"] if at != line])
+
+    asked = []
+
+    def match(data, *, model=None):
+        asked.append(data)
+        if isinstance(same, Exception):
+            raise same
+        return {(pair["new"], pair["old"]) for pair in same}
+
+    monkeypatch.setattr(event_book, "ask", read)
+    monkeypatch.setattr(event_extract.event_match, "match", match)
+    body = "겨울방학 12/24\n" + "\n".join(f"지난 이야기 12/{n % 3 + 1}" for n in range(40)) + "\n방학 기간 12/24~1/5"
+    rows = event_extract.extract("[TEST] 소식", START, [(0, body)])
+    assert [(r["title"], str(r["date"]), r["end_date"] and str(r["end_date"])) for r in rows] == expected
+    assert len(asked) == 1 and [row["id"] for row in asked[0]["new"] + asked[0]["old"]] == [2, 1]
+
+
 @pytest.mark.parametrize("number", [1, 10, 28])
 @pytest.mark.parametrize("end", [None, date(2028, 2, 29)])
 def test_bare_calendar_day_uses_the_single_document_month(read, number, end):
