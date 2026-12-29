@@ -237,7 +237,7 @@ def test_two_days_in_one_line_with_the_first_event_named_in_the_title(read):
 
 def test_event_book_prompt_version():
     assert (event_book.PROMPTS / "event_book.md").read_text().splitlines()[0] == (
-        "<!-- prompt: event_book · version: v5 · 2026-12-29 -->")
+        "<!-- prompt: event_book · version: v6 · 2026-12-29 -->")
 
 
 @pytest.mark.parametrize("yes", [[0], [], None, ModelError("[TEST] 끊김"), TimeoutError("[TEST] 시간 초과")])
