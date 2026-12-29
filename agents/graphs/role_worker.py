@@ -91,6 +91,12 @@ def _preference(body, today):
     return fields
 
 
+def _unsplit_preference(text, span, body, latest, today):
+    """AI가 구절을 뽑지 않은 상담이 여러 글에 걸쳐 있으면, 새 글에 날이 있을 때 그 날을 따르고 없으면 앞 글에 새 글의 때를 더한다."""
+    new = _preference(body[latest:span[1]], today) if span[0] < latest < span[1] else {}
+    return new if {"date_from", "weekdays", "invalid_date"} & new.keys() else _preference(text, today) | new
+
+
 def _weekday_clash(text, today):
     """'12월 29일 수요일'처럼 붙여 적은 날짜와 요일이 달력과 다른지 본다. 어느 쪽이 맞는지는 보호자만 안다."""
     from agents.compare.design_a.ports import DATE
@@ -160,7 +166,7 @@ def consultation_items(initial, body, today, latest, proposals, *, messages=(), 
             if item.work_type == "consultation":
                 previous = item
             continue
-        current = quotes[item] if quotes else _preference(fragments[item], today)
+        current = quotes[item] if quotes else _unsplit_preference(fragments[item], item.evidence_span, body, latest, today)
         part = fragments[item]
         if fields.get("continues") is True and any(job == "consultation" and body[a:b].strip() == part.strip()
                                                   for job, a, b in kept):

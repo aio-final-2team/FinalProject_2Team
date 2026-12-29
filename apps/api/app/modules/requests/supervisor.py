@@ -606,7 +606,7 @@ def request_model(req):
     from app.core.db import transaction
     from app.modules.requests.care_read import siblings
 
-    parent = req.scope.guardian_id if hasattr(req, "scope") else req.get("requester_id")
+    parent = getattr(req.scope, "guardian_id", None) if hasattr(req, "scope") else req.get("requester_id")
     with transaction() as conn:
         family = siblings(conn, dict(org_id=req.org_id if hasattr(req, "scope") else req["org_id"],
                                      requester_id=parent, child_id=target.get("child_id"))) if target and parent else []
