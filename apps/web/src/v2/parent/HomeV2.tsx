@@ -108,8 +108,8 @@ function TodayNote({ note }: { note: DailyNote }) {
     <Link className="card today-note-card" to={`/parent/notes/${note.note_date}`}>
       {photo && <AuthPhoto photo={photo} alt={photo.caption || "오늘의 대표 사진"} className="photo today-note-thumb" fit="contain" />}
       <div className="today-note-copy">
-        <div className="between"><h3>{preview}</h3>{note.corrected_at ? <span className="pill ai">고친 내용 있음</span> : <span className="pill now">받음</span>}</div>
-        <p className="small">선생님 · {hm(note.sent_at)}</p>
+        <h3>{preview}</h3>
+        <div className="today-note-meta"><p className="small">선생님 · {hm(note.sent_at)}</p>{note.corrected_at && <span className="pill ai">고친 내용 있음</span>}</div>
       </div>
     </Link>
   );
