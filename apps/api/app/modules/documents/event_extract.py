@@ -343,6 +343,7 @@ def _read(part, start, positions, months, rooms, model, until, stats, end):
     def good(rows):
         return {(row["title"], row["date"]) for row in rows if row["status"] == "pending"}
 
+    lost = []
     rows, wrong, far, multiple = ask()
     if wrong:
         stats["reasked"] += 1
@@ -350,6 +351,10 @@ def _read(part, start, positions, months, rooms, model, until, stats, end):
             again = ask(wrong[:20])
             # 고치지 않고 지운 답은 쓰지 않는다. 같은 날을 한 줄로 묶어 고친 것은 지운 것이 아니다.
             if len({day for _, day in good(again[0])}) >= len({day for _, day in good(rows)}):
+                # 처음에 바르게 읽은 날이 다시 받은 답에 없으면 말없이 빠뜨리지 않고 사람에게 묻는다
+                lost = [dict(row, key=None, status="unread", evidence=dict(row["evidence"], reason="일정인지 확인해 주세요"))
+                        for row in rows if row["status"] == "pending" and "series" not in row["evidence"]
+                        and not any(one["date"] <= row["date"] <= (one["end_date"] or one["date"]) for one in again[0])]
                 rows, wrong, far, multiple = again
         except (ModelError, TimeoutError):
             if not rows:
@@ -370,7 +375,7 @@ def _read(part, start, positions, months, rooms, model, until, stats, end):
                 row.update(status="unread", evidence=dict(row["evidence"], reason=why))
             if row["key"] in multiple and row["key"] not in mixed:
                 row["key"] = (row["key"], row["date"], row["end_date"])
-    return rows
+    return [*rows, *lost]
 
 
 def _joined_parts(done, rows, title, until, stats, model):
