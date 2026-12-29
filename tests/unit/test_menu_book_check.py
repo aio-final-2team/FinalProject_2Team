@@ -52,6 +52,18 @@ def test_sideways_header_and_omission():
     assert read(body, line=2, foods=[["새우죽", "⑨"]])[0]["status"] == "unread"
 
 
+def test_header_with_only_a_day_number_and_weekday():
+    """한글 식단표의 '14(월)' 머리칸도 '14일(월)'과 같은 날이다. 옆 칸 음식은 여전히 받지 않는다."""
+    body = "|구분|14(월)|15 (화요일)|\n|점심|우유②|새우죽⑨|"
+    first, missing = read(body, when="14일", line=2, foods=[["우유", "②"]])
+    assert first["status"] == "pending" and first["dishes"][0]["name"] == "우유"
+    assert missing["evidence"]["unused"][0]["token"] == "15일"
+    assert read(body, when="14일", line=2, foods=[["새우죽", "⑨"]])[0]["status"] == "unread"
+    lines = dict(source("[TEST]", MON, [(0, "3/8(월) 12.8(월) 2월 9(화) 김치9(5.6)")], menu=True)[0]["lines"])
+    assert lines[1] == "3/8(월) 12.8(월) 2월 9일(화) 김치9(5.6)"
+    assert "9(화)" in dict(source("[TEST]", MON, [(0, "2월 9(화)")])[0]["lines"])[1]  # 식단표가 아니면 원문 그대로
+
+
 def test_weekday_calendar_and_closed_day():
     rows = read("12/14~12/23\n|구분|월|\n|점심|국수|", when="월", foods=[["국수", ""]],
                 periods=[dict(first="2026-12-14", last="2026-12-23", meals=["점심"])], closed=[(date(2026, 12, 16), None)])
