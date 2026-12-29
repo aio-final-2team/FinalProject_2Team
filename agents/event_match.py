@@ -36,7 +36,10 @@ def match(data, *, model=None):
 
 
 def confirm(data, pairs, *, model=None):
-    """이름이 똑같은데 다른 행사라고 한 짝만 다시 묻는다. 같다고 답한 짝들."""
+    """의심되는 짝을 한 부름으로 다시 묻는다. 같다고 답한 짝들."""
     data = dict(data, questions=[dict(new=new, old=old) for new, old in pairs])
     answer = ask("자료 맞춰 보기", PROMPT.read_text(), data, MASKED, model=model)
-    return {(cell.new, cell.old) for cell in _items(Answer, answer.get("answers")) if cell.same} & set(pairs)
+    cells = list(_items(Answer, answer.get("answers")))
+    if len(cells) != len({(cell.new, cell.old) for cell in cells}):
+        raise ModelError("한 짝에 답이 여러 개예요", format=True)
+    return {(cell.new, cell.old) for cell in cells if cell.same} & set(pairs)

@@ -43,9 +43,10 @@ def _lines(rows, start, names):
     return shown, index
 
 
-def extract(new, old, names=(), *, model=None, stats=None):
+def extract(new, old, names=(), *, model=None, stats=None, choose=None):
     """같은 행사 한 번으로 묶을 (새 줄들, 있던 줄들) 짝."""
     stats = {} if stats is None else stats
+    choose = [] if choose is None else choose
     stats.update(seconds=[], asked_again=0, doubtful=0)
     if not new or not old:
         return []
@@ -55,8 +56,8 @@ def extract(new, old, names=(), *, model=None, stats=None):
     others, olds = _lines(old, len(news) + 1, names)
     data, until = dict(new=lines, old=others), monotonic() + 60
 
-    def ask(run):
-        for again in (False, True):  # 꼴이 틀린 답은 한 번만 다시 묻는다
+    def ask(run, *, retry=True):
+        for again in ((False, True) if retry else (True,)):  # 첫 맞추기의 꼴이 틀리면 한 번만 다시 묻는다
             before = monotonic()
             if before > until:
                 raise TimeoutError("일정 묶기 시간 초과")
@@ -73,13 +74,24 @@ def extract(new, old, names=(), *, model=None, stats=None):
         return not here or not there or bool(set(here) & set(there))
 
     pairs = {(n, o) for n, o in ask(lambda: event_match.match(data, model=model)) if n in news and o in olds and overlap(n, o)}
+    unlike = sorted((n, o) for n, o in pairs if _name(news[n][0]) != _name(olds[o][0]))
     # 이름이 똑같은데 다른 행사라고 한 짝은 한 번 더 본다. 매주 하는 일은 회마다 다른 것이 맞아 뺀다.
     alike = sorted(((n, o) for n in news for o in olds if (n, o) not in pairs and len(news[n]) == len(olds[o]) == 1
                     and overlap(n, o) and _name(news[n][0]) == _name(olds[o][0])),
                    key=lambda pair: abs(news[pair[0]][0]["date"] - olds[pair[1]][0]["date"]))[:ASK_AGAIN]
-    if alike:
-        stats["asked_again"] = len(alike)
-        pairs |= ask(lambda: event_match.confirm(data, alike, model=model))
+    if alike or unlike:
+        stats["asked_again"] = len(alike) + len(unlike)
+        try:
+            same = ask(lambda: event_match.confirm(data, unlike + alike, model=model), retry=not unlike)
+        except (ModelError, TimeoutError):
+            if not unlike:
+                raise
+            same = set()
+        pairs |= same & set(alike)
+        disputed = set(unlike) - same
+        pairs -= disputed
+        choose.extend((news[n], olds[o]) for n, o in sorted(disputed))
+        stats["doubtful"] += len(disputed)
     kept = []
     for n, o in sorted(pairs):
         # 한 줄이 한 자료의 서로 다른 두 행사에 붙으면 어느 쪽인지 알 수 없다
@@ -129,14 +141,17 @@ def _entry(row, start, by_end):
                 key=value_key(value, start), days=[str(day) for day in (row["date"], row["end_date"]) if day])
 
 
-def conflicts(pairs, starts, found):
+def conflicts(pairs, starts, found, *, choose=()):
     """날이 다르게 적힌 짝을 자료 맞춰 보기의 엇갈림(found)에 더한다. 한 줄이라도 이미 물은 엇갈림이면 나머지 줄만 거기에 붙인다."""
     def held(entries, entry, *keys):
         return any(all(e[key] == entry[key] for key in keys) and set(e["days"]) & set(entry["days"]) for e in entries)
 
-    for group, other in pairs:
+    for group, other in [*pairs, *choose]:
+        uncertain = (group, other) in choose
         for one, there in twins(group, other):
-            if not differs(one, there) or "chunk" not in one["evidence"] or "chunk" not in there["evidence"]:
+            if uncertain and any("chunk" not in row["evidence"] for row in (one, there)):
+                raise ValueError("같은 행사인지 사람이 고를 원문 줄이 없어요")
+            if (not uncertain and not differs(one, there)) or "chunk" not in one["evidence"] or "chunk" not in there["evidence"]:
                 continue
             by_end = one["date"] == there["date"]
             sides = {side: _entry(row, starts[row["document_id"]], by_end) for side, row in (("new", one), ("old", there))}
@@ -147,7 +162,7 @@ def conflicts(pairs, starts, found):
                         item[side] += [] if there_already else [entry]
                     break
             else:
-                found.append(dict(what=there["title"], closed=one["closed"] or there["closed"],
+                found.append(dict(what=f"{there['title']} / {one['title']}" if uncertain else there["title"], closed=one["closed"] or there["closed"],
                                   **{side: [entry] for side, entry in sides.items()}))
 
 

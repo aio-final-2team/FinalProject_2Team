@@ -212,14 +212,14 @@ def run(row, claim, *, handoff=False):
     if not failed:
         with transaction() as conn:
             data = materials(conn, org, doc)
-    found, pairs, stats, matched = [], [], {}, {}
+    found, pairs, choices, stats, matched = [], [], [], {}, {}
     try:
         if data:  # DB를 놓고 AI를 기다린다
             data, events = data
             until = monotonic() + 150  # 배정을 쥔 5분 안에 끝낸다. 부르기 하나는 끊겨서 다시 하는 것까지 길어야 138초다.
-            pairs = event_match.extract(*events, data["names"], stats=matched)
+            pairs = event_match.extract(*events, data["names"], stats=matched, choose=choices)
             found, _ = compare_check.extract(**data, stats=stats, until=until)
-            event_match.conflicts(pairs, {d["id"]: d["start"] for d in (data["new"], *data["others"])}, found)
+            event_match.conflicts(pairs, {d["id"]: d["start"] for d in (data["new"], *data["others"])}, found, choose=choices)
     except Exception as error:  # 업로드와 분리한다. 자료·오류 본문은 기록하지 않는다.
         log.warning("자료 맞춰 보기 실패 document_id=%s error_type=%s", doc, type(error).__name__)
         failed = True
