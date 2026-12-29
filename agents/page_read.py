@@ -14,6 +14,7 @@ from app.core import page_images
 
 BUDGET = 45
 PAGE_READ_CONCURRENCY = 12
+UNREAD = "[못 읽음]"  # 옮겨 적는 AI가 읽지 못한 자리에 남기는 표시(page_read.md·page_line.md)
 DIFF_PASS = 0.3  # 숫자 하나 바꾼 글 68/69를 이 값에서 잡았어요.
 WORDS = json.loads((PROMPTS / "page_read_questions.json").read_text())
 
@@ -43,7 +44,8 @@ def _line(image, original, score, box, until, model, reasoning_effort):
         if monotonic() >= until:
             return result
         result["score_after"] = jev.probabilities([output.getvalue()], {"line": WORDS["line"].format(text=value.removeprefix("## "))}).get("line")
-        result["passed"] = result["score_after"] is not None and result["score_after"] >= .5
+        # 다시 봐도 못 읽었으면 그림과 같다는 답이 나와도 사람에게 물어요.
+        result["passed"] = UNREAD not in value and result["score_after"] is not None and result["score_after"] >= .5
     except Exception as error:
         logging.getLogger(__name__).warning("page_line_failed error_type=%s", type(error).__name__)
     return result
@@ -52,7 +54,7 @@ def _repair(number, image, content, lines, scores, low, raw, states, until, mode
     if monotonic() >= until:
         return
     boxes = jev.probabilities([image], {"box"+i: {"type": "box", "instructions": WORDS["box"].format(text=lines[i])} for i in low})
-    results = {i: dict(before=content.splitlines()[int(i)], after=None, score_before=scores[i], score_after=None,
+    results = {i: dict(before=content.splitlines()[int(i)], after=None, score_before=scores.get(i, 0.0), score_after=None,
                        box=boxes.get("box"+i), answer=None, passed=False) for i in low}
     def save():
         written = content.splitlines(keepends=True)
@@ -64,7 +66,7 @@ def _repair(number, image, content, lines, scores, low, raw, states, until, mode
                               raw=[*raw[:-1], dict(raw[-1], lines={i: dict(r) for i, r in results.items()})])
     save()
     pool = ThreadPoolExecutor(max_workers=len(low))
-    jobs = {pool.submit(keep_trace(lambda i=i: _line(image, results[i]["before"], scores[i], results[i]["box"], until, model, reasoning_effort))): i for i in low}
+    jobs = {pool.submit(keep_trace(lambda i=i: _line(image, results[i]["before"], results[i]["score_before"], results[i]["box"], until, model, reasoning_effort))): i for i in low}
     left = set(jobs)
     try:
         while left and monotonic() < until:
@@ -85,10 +87,13 @@ def _page(number, image, states, until, model, reasoning_effort):
             raw = [*raw, dict(answer=answer)]
             if not isinstance(content := answer.get("text"), str) or not content.strip():
                 raise ValueError("page_read_text")
-            states[number] = dict(text=content, doubt=[], marks=["unverified"], raw=raw)
+            lines = {str(i): line.removeprefix("## ") for i, line in enumerate(content.splitlines()) if line.strip()}
+            # 흐려서 비워 둔 줄은 그림과 맞춰 보면 '맞다'가 나오니, 점수와 상관없이 올린 분에게 물어요.
+            unread = [i for i, line in lines.items() if UNREAD in line]
+            states[number] = dict(text=content, doubt=[dict(page=number, text=content.splitlines()[int(i)], score=0.0, box=None) for i in unread],
+                                  marks=["unverified"], raw=raw)
             if monotonic() >= until:
                 return
-            lines = {str(i): line.removeprefix("## ") for i, line in enumerate(content.splitlines()) if line.strip()}
             questions = {"diff": WORDS["diff"] + "\n" + "\n".join(line.removeprefix("## ") for line in content.splitlines())} | {i: WORDS["line"].format(text=line) for i, line in lines.items()}
             if attempt:
                 questions |= {"box"+i: {"type": "box", "instructions": WORDS["box"].format(text=line)} for i, line in lines.items()}
@@ -97,15 +102,16 @@ def _page(number, image, states, until, model, reasoning_effort):
             if "diff" not in scores:
                 states[number] = dict(states[number], raw=raw)
                 return
-            if scores["diff"] < DIFF_PASS:
+            same = scores["diff"] < DIFF_PASS
+            if same and not unread:
                 states[number] = dict(text=content, doubt=[], marks=[], raw=raw)
                 return
-            if any(i not in scores for i in lines):
+            if not same and any(i not in scores for i in lines):
                 states[number] = dict(states[number], raw=raw)
                 return
-            failed = [i for i in lines if scores[i] < .5]
+            failed = unread if same else [i for i in lines if i in unread or scores[i] < .5]
             low = failed or sorted(lines, key=lambda i: scores[i])[:3]
-            doubt = [dict(page=number, text=content.splitlines()[int(i)], score=scores[i], box=scores.get("box"+i)) for i in low]
+            doubt = [dict(page=number, text=content.splitlines()[int(i)], score=scores.get(i, 0.0), box=scores.get("box"+i)) for i in low]
             # 점수가 낮은 줄이 없으면 셋은 다시 읽을 때의 귀띔으로만 쓰고, 사람에게는 쪽만 알려요.
             states[number] = dict(text=content, doubt=doubt if failed else [], marks=["doubt" if failed else "differs"], raw=raw)
             if not attempt and 1 <= len(failed) <= 8:

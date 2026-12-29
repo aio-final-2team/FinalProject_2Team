@@ -114,3 +114,24 @@ def test_optional_reasoning_effort_wire(monkeypatch, effort):
     assert all(s["messages"][1]["content"][1]["image_url"]["detail"] == "high" for s in sent)
     llm.OpenAIModel("CHECKER")._call("[TEST] system", "[TEST] user")
     assert "reasoning_effort" not in sent[-1]
+
+@pytest.mark.parametrize("diff,line,reread,left", [
+    (.1, .9, "3월 11일(목): [못 읽음]", ["3월 11일(목): [못 읽음]"]),  # 쪽도 줄도 '그림과 같다'가 나와도 빈칸은 물어요
+    (.8, .9, None, ["3월 11일(목): [못 읽음]"]),
+    (.1, .9, "3월 11일(목): 소풍", []),  # 크게 잘라 다시 보니 읽혔으면 채우고 묻지 않아요
+    (.1, None, None, ["3월 11일(목): [못 읽음]"]),
+])
+def test_unread_line_is_always_asked(monkeypatch, diff, line, reread, left):
+    image = BytesIO()
+    Image.new("RGB", (200, 200), "white").save(image, "JPEG")
+    monkeypatch.setattr(page_images, "pages", lambda *a, **k: [image.getvalue()])
+    monkeypatch.setattr(page_read, "ask", lambda purpose, system, data, *a, **k: {
+        "text": reread if "line" in data else "## [TEST] 3월\n3월 11일(목): [못 읽음]\n3월 12일(금): 입학식"})
+    box = dict(top=.4, bottom=.5, left=.1, right=.9)
+    monkeypatch.setattr(page_read.jev, "probabilities", lambda images, questions: {
+        key: box if key.startswith("box") else diff if key == "diff" else line
+        for key in questions if line is not None or key == "diff"})
+    result = page_read.read("[TEST].pdf", b"pdf", [])
+    assert [d["text"] for d in result["doubt"]] == left
+    assert ("[못 읽음]" in result["text"]) == bool(left)
+    assert ({m["kind"] for m in result["marks"]} == {"doubt"}) == bool(left)
