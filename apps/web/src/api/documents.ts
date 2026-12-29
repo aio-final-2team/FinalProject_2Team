@@ -49,7 +49,7 @@ export const DOC_FILE_TYPES = ".md,.markdown,.txt,.pdf,.docx,.hwpx,.hwp,.jpg,.jp
 export const DOC_FILE_RE = /\.(md|markdown|txt|pdf|docx|hwpx|hwp|jpg|jpeg|png|webp)$/i;
 export const DOC_IMAGE_RE = /\.(jpg|jpeg|png|webp)$/i;
 export const MAX_DOC_BYTES = 2 * 1024 * 1024;
-export const DOC_FILE_HINT = "PDF·한글·워드·글 파일이나 찍은 서류를 올릴 수 있어요";
+export const DOC_FILE_HINT = "PDF·한글·워드·글 파일이나 찍은 서류를 올릴 수 있어요. 스캔 PDF는 한 번에 12쪽까지 읽어요.";
 export async function fitDocument(file: File): Promise<File> {
   const fit = await shrink(file, { maxBytes: MAX_DOC_BYTES, maxEdge: 2400, qualities: [.95, .85, .75], shrinkMore: false });
   if (!fit) throw new Error("서류를 2MB 이하로 줄이지 못했어요. 글씨가 또렷하게 보이게 다시 올려 주세요.");

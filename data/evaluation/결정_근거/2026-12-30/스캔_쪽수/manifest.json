@@ -1,0 +1,34 @@
+{
+  "tag": "[TEST]",
+  "date": "2026-12-30",
+  "base_commit": "8b950c31ee7589d8627f6de682f2fb732915015e",
+  "image": "yuchion-api:local",
+  "image_id": "sha256:b907625cd281f87c3ebf9804d7816d931b340c0a0625506fd611ef36f9a72405",
+  "cpu_limit": 2,
+  "memory_limit_bytes": 3221225472,
+  "host_available_stop_bytes": 4294967296,
+  "database": "unreachable loopback port 1",
+  "tracing": false,
+  "photo_backend": "insightface",
+  "benchmark_override": "Candidate page cap 12; page concurrency 6 and 12, final production 12",
+  "request_budget_seconds": 45,
+  "frontend_upload_budget_seconds": 60,
+  "scan_pages": [
+    6,
+    8,
+    12
+  ],
+  "repeats": 3,
+  "pair_uploads": 2,
+  "openai_model": "gpt-6-luna",
+  "reasoning_effort": "low",
+  "image_detail": "high",
+  "jev_model": "jev-1.14.0",
+  "price_snapshot": "2026-12-14 repository photo measurement; input max 0.125 USD/M tokens, output 0.50; Jev excluded",
+  "source_sha256": {
+    "agents/page_read.py": "6ed6acedab1724e630f5288ea3cfe4f9ccb3ecda925a118fcc41bbbe59e50c74",
+    "apps/api/app/core/page_images.py": "ca97e4588a9affb91c85a345a22a9c53548bba64f52764fd9b03f95497269e30",
+    "apps/api/app/core/constants.py": "56cda08b573d99872baf89675a17ced7b1c12f824e0742147c4bdb7dd49258fa",
+    "apps/api/app/core/document_text.py": "8d620e3cfd9fb01cae2069a08c8f8f1ce11ee546a6767e47de07e4c2d85b8550"
+  }
+}
