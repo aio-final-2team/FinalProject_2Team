@@ -97,9 +97,14 @@ def _sources(found, chunks):
     result = []
     for key, rows in grouped.items():
         chunk, lines = chunks[key], dict(sorted((number, line) for number, line, _ in rows))
+        content = chunk["content"] if 0 in lines or len(grouped) <= MAX_CANDIDATES else "\n".join(lines.values())
+        # 조각을 통째로 담아도 사람이 틀렸다고 고른 줄은 다른 행사의 근거로 다시 들어오지 않는다.
+        for line in chunk.get("open_lines", ()):
+            if line["state"] == "바뀜":
+                content = content.replace(line["text"], "")
         result.append({name: chunk[name] for name in ("chunk_id", "document_title", "effective_from")}
                       | {"location": chunk["location"] or "본문", "score": 1.0, "day_lines": list(dict.fromkeys(fact for *_, fact in rows)),
-                         "content": chunk["content"] if 0 in lines or len(grouped) <= MAX_CANDIDATES else "\n".join(lines.values())}
+                         "content": content}
                       | ({"audience_lines": chunk["audience_lines"]} if chunk.get("audience_lines") else {})
                       | ({"open_lines": chunk["open_lines"]} if chunk.get("open_lines") else {}))
     return result

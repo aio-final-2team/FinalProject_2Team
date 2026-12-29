@@ -25,7 +25,10 @@ from tests.integration.db.test_pr2fix_int import design_a as design_a
 from tests.integration.db.test_request_lock_timeout import cards_of, queued
 
 
-def test_invalid_unassigned_report_does_not_block_sweep(seeded_db):
+def test_invalid_unassigned_report_does_not_block_sweep(seeded_db, monkeypatch):
+    from agents import doc_compare
+    from app.modules.documents import answer, menu_check
+
     with seeded_db.begin() as conn:
         conn.execute(text("UPDATE users SET is_active=false WHERE id=:id"), dict(id=seed.DIRECTOR))
     rid, tasks = queued("[TEST] 아이가 다쳤어요")
@@ -35,13 +38,18 @@ def test_invalid_unassigned_report_does_not_block_sweep(seeded_db):
         conn.execute(text("UPDATE users SET is_active=true WHERE id=:id"), dict(id=seed.DIRECTOR))
         conn.execute(text("UPDATE users SET is_active=false WHERE id=:id"), dict(id=seed.PARENT))
     now = datetime.now(KST)
+    monkeypatch.setattr(answer, "graph_enabled", lambda: True)
+    monkeypatch.setattr(menu_check, "extract", lambda **data: [menu_check.marker("empty")])
+    monkeypatch.setattr(doc_compare, "compare", lambda *args, **kwargs: ([], []))
+    from tests.integration import event_ledger
+    event_ledger.use(monkeypatch)
     doc, _ = upload(f"- {EVENT}: {future_day()}")
     for i in range(2):  # 처음에 다 처리해서 다음 차례에는 남은 것이 없다
         assert bool(entry.sweep(now + i * entry.INTERVAL, "api")) is (i == 0)
         with seeded_db.connect() as conn:
-            assert conn.scalar(text("""
-                SELECT status FROM agent_dispatch WHERE source_id=:id AND work_type='event_check'
-            """), dict(id=str(doc["id"]))) == "done"
+            assert conn.execute(text("""
+                SELECT work_type,status FROM agent_dispatch WHERE source_id=:id ORDER BY work_type
+            """), dict(id=str(doc["id"]))).all() == [("doc_compare", "done"), ("event_read", "done"), ("menu_read", "done")]
         assert not cards_of(seeded_db, rid)
     with seeded_db.begin() as conn:
         conn.execute(text("UPDATE users SET is_active=true WHERE id=:id"), dict(id=seed.PARENT))

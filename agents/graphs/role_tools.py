@@ -321,15 +321,6 @@ class Toolbox:
             return p.schedule.summarize_consultation(event, item)
         if name == "consult_history" and job == "consult_prep":
             return p.schedule.consult_prep(event, item)
-        if name == "event_check":
-            if not data.get("event_key") or not all(k in data for k in ("facts", "conflicts")):
-                raise ValueError("행사 점검 자료 필요")
-            stop = holds.date_conflict(data)
-            result = stopped(self.result, stop)
-            if stop and not data.get("correction_pending"):
-                return replace(result, reports=(Report(stop.reason, "correction"),))
-            return result if stop else RoleResult(item, cards=(CardDraft("director_report", job, {
-                "event_key": data["event_key"], "evidence_ids": [f["id"] for f in data["facts"]]}),))
         day = date.fromisoformat(args["date"]) if args.get("date") else s.today
         offset = (day - s.today).days
         if name == "photo_activities":
@@ -389,10 +380,6 @@ class Toolbox:
                             preferences=p.load_preferences(conn, org, s.guardian_id) if s.guardian_id else [])
             if name == "open_cards":
                 return p.cards.open_cards(*scope, job)
-            if name == "schedule_read":
-                if job == "correction" and data.get("conflicts"):
-                    return {k: data[k] for k in ("facts", "conflicts")}
-                return p.schedule.schedule_read(conn, org, event, data["event_key"])
             if name in ("child_records", "daily_notes", "care"):
                 if not s.child_id or not -RECORD_DAYS <= offset <= 0:
                     raise ValueError("아이 또는 날짜 범위 밖")

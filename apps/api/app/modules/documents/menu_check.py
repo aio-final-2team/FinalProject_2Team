@@ -188,12 +188,14 @@ def check(data, positions, reading, closed=(), left=()):
     if not left and not reading.rows and not reading.legend and not {"menu", "legend"}.intersection(reading.kinds):
         return [marker("empty")]
     legend, sources, issues = {}, [], ["읽지 않은 문단 확인"] if left else []
+    failures = {"other"} if left else set()
     for number, name, n in reading.legend:
         line = lines.get(n, "")
         if (name not in line or "○○" in name or not legend_matches(number, name, line)
                 or legend.get(str(number), name) != name):
             legend[str(number)] = None
             issues.append(f"{number}번 풀이 확인")
+            failures.add("legend")
             continue
         legend[str(number)] = name
         sources.append(positions[n])
@@ -203,6 +205,7 @@ def check(data, positions, reading, closed=(), left=()):
         first, last = period.first, period.last
         if abs((first - start).days) > 366 or not 0 <= (last - first).days <= 62:
             issues.append("적용일·기간 확인")
+            failures.add("other")
             continue
         periods.append((list(days(first, last, closed)), period.meals))
         covered.update((first, last))
@@ -218,6 +221,7 @@ def check(data, positions, reading, closed=(), left=()):
             dates = [r.day] if _matches_day(r.when, r.day, start) else []
         if abs((r.day - start).days) > 366:
             issues.append("제공일 확인")
+            failures.add("other")
             continue
         dishes = _foods(r, line, lines.values()) if dates and line and r.line != 0 else []
         for day in dates or [r.day]:
@@ -247,16 +251,18 @@ def check(data, positions, reading, closed=(), left=()):
               and t not in marks[n] and not any(_matches_day(t, d, start) for d in covered)]
     unused += [dict(chunk=g["chunk"], line=g["line"], token=t) for g in left for t in dict.fromkeys(g["dates"])]
     rows = list(results.values())
+    failures.update(kind for kind, failed in (("date", bool(unused)), ("meal", "menu" in reading.kinds and not rows),
+                                               ("legend", "legend" in reading.kinds and not legend)) if failed)
     if unused or ("menu" in reading.kinds and not rows) or ("legend" in reading.kinds and not legend):
         issues.append("원문 날짜·끼니·풀이 확인")
     if issues:
         # 원장 할 일은 남은 날짜와 읽은 식단이 모두 지나면 내린다.
         ahead = covered.union(filter(None, (_day_of(u["token"], start) for u in unused)))
-        rows.append(marker("unread", ", ".join(dict.fromkeys(issues)), legend, unused=unused, sources=sources,
+        rows.append(marker("unread", ", ".join(dict.fromkeys(issues)), legend, unused=unused, sources=sources, failures=sorted(failures),
                            standalone=not rows, **({"until": max(ahead).isoformat()} if ahead else {})))
     elif legend:
         rows.append(marker("pending", legend=legend, sources=sources, standalone=not rows))
-    return rows or [marker("unread", "식단 확인")]
+    return rows or [marker("unread", "식단 확인", failures=["other"])]
 
 
 # 한 번에 읽는 양. 길게 보내면 수백 줄 안내에 섞인 한 끼를 건너뛴다.
