@@ -524,7 +524,7 @@ def seed_consultations(connection, on, now, *, future=True, consultations=None):
             back[-spec["day"] - 1] if spec["day"] < 0 else ahead[spec["day"] - 1])
         start = at(day, spec["time"])
         booking = seed_case(connection, spec["key"], start, child["classroom_id"], child["id"], parents[0], teacher,
-                            done=start < now, body=spec["body"],
+                            done=start < now, body=spec["body"], video="transcript" in spec,
                             created=datetime.combine(min(day, on) - timedelta(days=3), time(9, 10), KST))
         if booking and spec.get("note") and start < now:
             # 음성은 확정 때 지우므로 확정된 기록에는 파일이 없어요. 가상 음성을 지어내지 않아요.
@@ -539,7 +539,8 @@ def seed_consultations(connection, on, now, *, future=True, consultations=None):
                     :noted,:noted,:noted,:teacher) ON CONFLICT DO NOTHING
             """), {"id": hid("consult-note", spec["key"]), "org": seed.ORG, "booking": booking, "teacher": teacher,
                    "noted": noted, "content": json.dumps(content, ensure_ascii=False),
-                   "original": json.dumps({"transcript": "(가상 상담 기록이라 받아쓴 글은 없어요.)", "content": content},
+                   "original": json.dumps({"transcript": spec.get("transcript", "(가상 상담 기록이라 받아쓴 글은 없어요.)"),
+                                           "content": content},
                                           ensure_ascii=False)})
 
 

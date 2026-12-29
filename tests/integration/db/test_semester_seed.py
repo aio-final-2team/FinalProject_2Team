@@ -73,12 +73,12 @@ def test_semester_rerun_preserves_people_and_qa(seeded_db, monkeypatch):
         assert c.scalars(text("SELECT to_jsonb(m)::text FROM memories m WHERE content='[TEST] 직접 고친 글' OR deleted_at IS NOT NULL ORDER BY id")).all() == kept
         assert set(before_notices) <= set(after['notifications'])
         assert counts['demo']['daily_notes'] == 2748 and counts['film']['daily_notes'] == 2788
-        assert counts['demo']['requests'] == counts['film']['requests'] == 81  # 보호자 연결 없는 해든 문의 한 건 제외
+        assert counts['demo']['requests'] == counts['film']['requests'] == 82  # 보호자 연결 없는 해든 문의 한 건 제외
         for label, org in [('demo', seed.ORG), ('film', qa_id('film', seed.ORG))]:
             args = {'org': org}
             assert c.scalar(text("SELECT count(*) FROM requests WHERE org_id=:org AND client_request_id LIKE '%semester-%' AND status<>'completed'"), args) == 0
             assert counts[label]['card_evidence'] == 5
-            assert counts[label]['consultation_notes'] == 12 and counts[label]['feed_posts'] == 12
+            assert counts[label]['consultation_notes'] == 13 and counts[label]['feed_posts'] == 12
             assert c.scalar(text("SELECT count(*) FROM notifications WHERE org_id=:org AND dedupe_key LIKE '%semester:%' AND (status<>'sent' OR read_at IS NULL OR sent_at>='2026-12-12')"), args) == 0
             assert c.scalar(text("SELECT count(*) FROM notifications WHERE org_id=:org AND status IN ('pending','sending','retry') AND dedupe_key LIKE '%semester:%'"), args) == 0
             assert c.scalar(text("SELECT count(*) FROM memories WHERE org_id=:org AND kind='care_note' AND structured->>'category'='알레르기' AND deleted_at IS NULL"), args) == 4
