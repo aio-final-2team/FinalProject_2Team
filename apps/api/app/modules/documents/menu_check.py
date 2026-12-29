@@ -22,6 +22,8 @@ _DOW, _GAP = r"([월화수목금토일])(?:요일)?", r"(?:\s|<br>)*"
 DAY_FIRST = re.compile(rf"(?:(\d{{4}})\s*[.년]\s*)?(?:(\d{{1,2}})\s*[./월]\s*)?(\d{{1,2}})\s*[.일]?{_GAP}(?:\(\s*|(?<=>)){_DOW}\s*\)?")
 DOW_FIRST = re.compile(rf"{_DOW}{_GAP}\(?\s*(?:(\d{{1,2}})\s*[./월]\s*)?(\d{{1,2}})\s*[.일]?\s*\)?")
 BARE_DAY = re.compile(r"(?<![^\s~(])(\d{1,2})(?=\s*\(\s*[월화수목금토일](?:요일)?\s*\))")
+# 표에서 날짜가 나란히 적힌 줄의 칸. '5.6' 같은 알레르기 번호 칸은 날짜로 보지 않는다.
+DAY_CELL = re.compile(r"\s*(?:\d{4}\s*[-./년]\s*)?(?:(?:\d{1,2}\s*[-./월]\s*)?\d{1,2}일(?!\s*주).*|\d{1,2}/\d{1,2}\s*(?:\([월화수목금토일]\))?\s*)")
 MARKS = re.compile(r"[①-⑳]|\d{1,2}")
 WEEK = "월화수목금토일"
 
@@ -60,7 +62,7 @@ def _day_cell(cell):
     elif match := DOW_FIRST.fullmatch(text):
         year, (dow, month, day) = None, match.groups()
     else:
-        return cell
+        return BARE_DAY.sub(r"\1일", cell)  # '31(수)_국없는날'처럼 뒤에 말이 붙은 칸
     return f" {year + '년 ' if year and month else ''}{month + '월 ' if month else ''}{day}일({dow}) "
 
 
@@ -79,6 +81,23 @@ def _same_dates(body):
         lines[n] = "|".join(f" {cell.strip()}일 " if len(paired) > 1 and i in paired else _day_cell(cell)
                             for i, cell in enumerate(cells))
     return "\n".join(lines)
+
+
+def _dated(line):
+    """날짜가 나란히 적힌 표의 줄인지. 한 달 식단표는 주마다 이런 줄이 다시 나온다."""
+    return "|" in line and sum(bool(DAY_CELL.fullmatch(cell)) for cell in line.split("|")) > 1
+
+
+def _other_week(row, lines):
+    """바로 위 날짜 줄에 없는 날짜로 옮긴 답인지. 다른 주의 날짜 줄에서 빌려 온 날짜는 받지 않는다."""
+    if not DATE.search(row.when):  # 요일로 적은 답은 기간과 함께 대조한다
+        return False
+    n = row.line
+    while (line := lines.get(n)) and line.strip().startswith("|"):
+        if _dated(line):
+            return not re.search(rf"(?<!\d){re.escape(row.when)}", line)
+        n -= 1
+    return False
 
 
 def source(title, start, chunks, names=(), *, person=False, menu=False):
@@ -183,6 +202,9 @@ def dish(name, marks, line, *, when="", label="", lines=(), person=False):
 def _misquoted(reading, lines):
     """원문에 그 글자 그대로 없는 음식 칸. AI에 돌려주고 다시 옮기게 한다."""
     for i, row in enumerate(reading.rows):
+        if row.foods and _other_week(row, lines):
+            yield [f"rows.{i}.when", f"{row.line}번 줄 · 바로 위 날짜 줄에 이 날짜가 없다", row.when]
+            continue
         for j, (name, marks) in enumerate(row.foods):
             try:
                 dish(name, marks, lines.get(row.line, ""), when=row.when, label=row.label, lines=lines.values())
@@ -260,7 +282,7 @@ def check(data, positions, reading, closed=(), left=()):
             issues.append("제공일 확인")
             failures.add("other")
             continue
-        dishes = _foods(r, line, lines.values()) if dates and line and r.line != 0 else []
+        dishes = _foods(r, line, lines.values()) if dates and line and r.line != 0 and not _other_week(r, lines) else []
         for day in dates or [r.day]:
             covered.add(day)
             key = day, r.meal
@@ -307,7 +329,8 @@ MAX_LINES, MAX_CHARS, MAX_LINE = 300, 12000, 48000
 
 
 def batches(data):
-    """조각 번호와 원문 줄 번호를 유지한다. 긴 표는 머리와 구분선을 다음 묶음에도 보낸다."""
+    """조각 번호와 원문 줄 번호를 유지한다. 긴 표는 머리와 구분선을 다음 묶음에도 보낸다.
+    주마다 날짜 줄이 다시 나오는 표는 가장 가까운 날짜 줄을 보낸다. 첫 주 줄을 보내면 셋째 주 음식이 첫 주 날짜로 읽힌다."""
     lines = data["lines"]
     if not lines:
         raise ValueError("본문 없음")
@@ -322,6 +345,8 @@ def batches(data):
             header, cells = [], 0
         if tabular and cells < 2:
             header.append(pair)
+        elif tabular and _dated(line):
+            header = [p for p in header if not _dated(p[1])] + [pair]
         if len(batch) > len(title) and (len(batch) >= MAX_LINES or length + len(line) > MAX_CHARS
                                         or (tabular and cells >= 12)):
             yield _part(data, batch)
