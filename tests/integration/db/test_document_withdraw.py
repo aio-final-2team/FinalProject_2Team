@@ -186,7 +186,7 @@ def test_withdraw_menu_falls_back_then_becomes_empty(db_client, seeded_db):
         assert menu_book.note_menu(c,seed.ORG,seed.CLASS_STAR,DAY) is None
 
 
-def test_withdraw_resyncs_reminders_and_hides_review_questions(db_client, seeded_db, monkeypatch):
+def test_withdraw_resyncs_reminders_and_hides_review_questions(db_client, seeded_db, monkeypatch, open_days):
     from dataclasses import replace
     from app.core import config
     from app.modules.documents import compare_review, menu_questions

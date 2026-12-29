@@ -62,7 +62,7 @@ def test_teacher_line_is_polished_once_and_sending_it_is_not_an_edit(db_client, 
 
 
 @pytest.mark.parametrize("noticed", [False, True])
-def test_teacher_words_stay_when_ai_fails(db_client, teacher, seeded_db, ai, noticed):
+def test_teacher_words_stay_when_ai_fails(db_client, teacher, seeded_db, ai, open_days, noticed):
     if noticed:
         with seeded_db.begin() as conn:
             upload(conn, "[TEST] 별빛공방 수건", effective=date(2026, 1, 1))

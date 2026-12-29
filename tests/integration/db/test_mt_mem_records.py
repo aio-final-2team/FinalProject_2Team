@@ -173,7 +173,7 @@ def test_writer_and_checker_contexts_preserve_selected_ids(seeded_db):
     assert PRIVATE not in str([dict(r) for r in rows])
 
 
-def test_real_note_graph_records_only_the_tone_it_sent(db_client, seeded_db, monkeypatch):
+def test_real_note_graph_records_only_the_tone_it_sent(db_client, seeded_db, monkeypatch, open_days):
     from agents.graphs import daily_note
     from app.core.auth import issue_token
     from tests.integration.db.test_daily_notes_runner import draft, set_writer
