@@ -71,3 +71,9 @@ test('원장 할 일은 쉬는 날부터 물어요', () => {
   const html = overview([{ ...task, kind: 'closed', what: '개원기념일', date: '2026-12-25', end_date: null }, { ...task, kind: 'events' }, { ...task, kind: 'retry' }]);
   assert.match(html, /12월 25일 금요일을 쉬는 날로 정할까요\?.*개원기념일 · \[TEST\] 규정집.*자료에 적힌 일정을 확인해 주세요.*다른 자료와 못 맞춰 본 곳이 있어요/);
 });
+
+test('[TEST] 못 읽은 쪽과 일부 그림을 덮은 쪽을 따로 알려요', () => {
+  const html = draw({ state: 'empty', rows: [], unread_pages: [2], partial_pages: [3] });
+  assert.match(html, /2쪽은 못 읽었어요\. 원문을 보고 확인해 주세요\./);
+  assert.match(html, /3쪽은 그림 일부를 못 읽었어요\. 원문을 보고 확인해 주세요\./);
+});

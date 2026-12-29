@@ -12,9 +12,10 @@ from agents.photos import faces
 
 log = logging.getLogger(__name__)
 
-def masked_pages(data, names, *, skipped=None, unread=None):
+def masked_pages(data, names, *, skipped=None, unread=None, partial=None):
     skipped = [] if skipped is None else skipped
     unread = [] if unread is None else unread
+    partial = [] if partial is None else partial
     total = 0
     try:
         with pdfplumber.open(BytesIO(data)) as pdf:
@@ -51,6 +52,8 @@ def masked_pages(data, names, *, skipped=None, unread=None):
                     if any((p["x1"]-p["x0"])*(p["bottom"]-p["top"]) >= page.width*page.height/2 for p in page.images):
                         skipped.append(number)
                         continue
+                    if page.images:
+                        partial.append(number)
                     for box in page.images:
                         draw.rectangle(render._reproject_bbox((box["x0"], box["top"], box["x1"], box["bottom"])), fill="white")
                 output = BytesIO()
@@ -58,6 +61,7 @@ def masked_pages(data, names, *, skipped=None, unread=None):
                 result.append(output.getvalue())
             return result
     except Exception as error:
+        partial.clear()
         skipped[:] = range(1, total + 1)
         log.warning("page_images_failed error_type=%s", type(error).__name__)
         return []
@@ -68,14 +72,15 @@ def remove(doc):
 def store(doc, data, names):
     try:
         remove(doc)
-        skipped, unread = [], []
-        images = masked_pages(data, names, skipped=skipped, unread=unread)
+        skipped, unread, partial = [], [], []
+        images = masked_pages(data, names, skipped=skipped, unread=unread, partial=partial)
         output = BytesIO()
         with ZipFile(output, "w") as archive:
             for n, image in zip((i for i in range(1, 7) if i not in skipped), images):
                 archive.writestr(f"{n}.jpg", image)
             archive.writestr("skipped.json", json.dumps(skipped))
             archive.writestr("unread.json", json.dumps(unread))
+            archive.writestr("partial.json", json.dumps(partial))
         media.save(output.getvalue(), {"extension": "zip"}, file_id=f"_document_pages/{doc}")
     except Exception as error:
         log.warning("page_images_store_failed error_type=%s", type(error).__name__)
@@ -91,9 +96,9 @@ def load(doc):
         return []  # 없는 그림이나 덜 써진 묶음은 모두 글로 읽어요
 
 
-def missing(doc):
+def missing(doc, *, kind="unread"):
     try:
         with ZipFile(media.path(f"_document_pages/{doc}.zip")) as archive:
-            return json.loads(archive.read("unread.json"))
+            return json.loads(archive.read(f"{kind}.json"))
     except Exception:
         return []

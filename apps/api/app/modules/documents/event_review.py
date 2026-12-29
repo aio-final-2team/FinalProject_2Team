@@ -51,7 +51,8 @@ def view(user, doc):
             return None
         lines = _lines(rows, compare_review.unsettled(conn, user.org_id),
                        compare_jobs.state(conn, user.org_id, doc["id"]) == "done")
-    return dict(state=STATES.get(job) or ("ready" if lines else "empty"), rows=lines, unread_pages=page_images.missing(doc["id"]))
+    return dict(state=STATES.get(job) or ("ready" if lines else "empty"), rows=lines, unread_pages=page_images.missing(doc["id"]),
+                partial_pages=page_images.missing(doc["id"], kind="partial"))
 
 
 def tasks(conn, org):
