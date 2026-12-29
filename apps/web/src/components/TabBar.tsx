@@ -23,7 +23,7 @@ export function TabBar({ items, center, extra, className = "" }: { items: TabIte
     <Link key={it.to} to={it.to} aria-current={tabOn(pathname, it) ? "page" : undefined} className={`${cell} ${tabOn(pathname, it) ? "text-accent" : "text-ink2"}`}>
       <span className="relative">
         <Icon name={it.icon} className="size-6" />
-        {!!it.count && <span className="absolute -right-2.5 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-accent px-1 text-caption font-bold text-on-accent ring-2 ring-card">{it.count}</span>}
+        {!!it.count && <span className="count-badge absolute -right-2.5 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-accent px-1 text-caption font-bold text-on-accent ring-2 ring-card">{it.count}</span>}
       </span>
       {it.label}
     </Link>
