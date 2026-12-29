@@ -12,7 +12,7 @@ const { page } = await fixture(`import {NoticesV2,CalendarV2} from '@/v2/live/Mo
   '@/components/Toast': 'export const useToast=()=>()=>{};',
   '@/api/documents': `export const DOC_TYPE_LABEL={notice:'가정통신문',menu:'식단표'},useDocuments=()=>({isSuccess:true,data:globalThis.docs.list??[globalThis.docs.doc]}),useDocument=()=>({data:globalThis.docs.doc}),useRenameDocument=()=>({});`,
   '@/api/staff': `const date='2026-12-24',s=(document_id,document_title)=>({document_id,document_title,location:''});
-    export const calendarQuery=()=>({queryKey:['calendar'],queryFn:()=>null,initialData:{items:[{...s('d1','겨울방학 안내'),date,end_date:null,title:'방학',conflict:true,conflict_dates:[date]}]}}),useConfirmEvent=()=>({});
+    export const calendarQuery=()=>({queryKey:['calendar'],queryFn:()=>null,initialData:{items:globalThis.docs.items??[{...s('d1','겨울방학 안내'),date,end_date:null,title:'방학',conflict:true,conflict_dates:[date]}]}}),useConfirmEvent=()=>({});
     export const BUSY_LABEL={},kstDate=()=>'',kstDay=()=>'',kstHm=()=>'',useBusyBlocks=()=>({}),useCreateBusyBlock=()=>({}),useDeleteBusyBlock=()=>({}),useNotificationSettings=()=>({}),useSaveNotificationSettings=()=>({});`,
   '@/v2/live/media': `export const AiLine = () => null; export const ALLERGY_RE=/.^/,dayLong=d=>d,dayShort=d=>d,Face=()=>null,MealImg=()=>null,thisWeek=()=>({today:'2026-12-24',from:'2026-12-21'}),
     useAllergyNames=()=>({}),useClassId=()=>'c',useKids=()=>({}),useMealPhotos=()=>({}),useWeekMenu=()=>({});`,
@@ -48,4 +48,13 @@ test('[TEST] 다르게 적힌 자료는 맨 위에 한 번만, 식단표 파일�
   const count = (html, id) => html.split(`/class/${id}?from=notices`).length - 1;
   assert.deepEqual(['ask', 'menu', 'd1'].map((id) => count(draw('teacher'), id)), [1, 0, 1]);
   assert.deepEqual(['ask', 'menu', 'd1'].map((id) => count(draw('director'), id)), [1, 1, 1]);
+});
+
+
+test('[TEST] 서버가 같은 엇갈림으로 준 행사는 이름이 달라도 두 원문을 같이 보여요', () => {
+  const base = { date: '2026-12-24', end_date: null, conflict: true, conflict_dates: ['2026-12-24', '2026-12-25'], conflict_group_id: 'check1', confirmed: false, location: '' };
+  globalThis.docs = { role: 'director', doc, items: [{ ...base, document_id: 'a', title: '겨울방학', document_title: '12월 안내' }, { ...base, date: '2026-12-25', document_id: 'b', title: '겨울 쉼', document_title: '방학 통신문' }] };
+  const html = page('CalendarV2');
+  assert.equal(html.split('날짜 비교').length, 2);
+  assert.match(html, /href="\/director\/class\/a".*12월 안내.*href="\/director\/class\/b".*방학 통신문/);
 });

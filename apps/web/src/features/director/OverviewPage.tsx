@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { UploadSheet } from "@/features/teacher/UploadSheet";
 import { useCareRequests } from "@/api/care";
 import { useCards } from "@/api/cards";
-import { useOverview } from "@/api/overview";
+import { useOverview, type Overview } from "@/api/overview";
 import { Icon } from "@/components/Icon";
 import { QueryState } from "@/components/QueryState";
 import { ScreenTop } from "@/components/ScreenTop";
@@ -12,6 +12,10 @@ import { fmtDateTime } from "@/domain/datetime";
 import { dateLabel, todayKST } from "@/domain/notes";
 
 const when = fmtDateTime;
+
+type Task = NonNullable<Overview["document_tasks"]>[number];
+const taskLine = (t: Task) => t.kind === "closed" && t.date ? `${dateLabel(t.date)}${t.end_date ? `~${dateLabel(t.end_date)}` : ""}을 쉬는 날로 정할까요?`
+  : t.kind === "choose" ? `${t.what} · 맞는 쪽을 골라 주세요` : t.kind === "events" ? "자료에 적힌 일정을 확인해 주세요" : "다른 자료와 못 맞춰 본 곳이 있어요";
 
 /** 원장 현황 (API 21). 숫자를 누르면 받은함의 해당 목록으로 간다. 반별 알림장 현황은 API가 없어 준비 중 칸으로 둔다 */
 export function OverviewPage() {
@@ -56,7 +60,7 @@ export function OverviewPage() {
             ))}
             {o.document_tasks?.map((task, i) => (
               <Link key={i} className="mt-3 block rounded-lg bg-card p-3 shadow-card" to={`/director/class/${task.id}`}>
-                <b className="block text-headline">{task.kind === "choose" ? `${task.what} · 맞는 쪽을 골라 주세요` : "다른 자료와 못 맞춰 본 곳이 있어요"}</b><span className="text-footnote text-ink2">{task.title}</span>
+                <b className="block text-headline">{taskLine(task)}</b><span className="text-footnote text-ink2">{task.kind === "closed" ? `${task.what} · ${task.title}` : task.title}</span>
               </Link>
             ))}
             {reports > 0 && (

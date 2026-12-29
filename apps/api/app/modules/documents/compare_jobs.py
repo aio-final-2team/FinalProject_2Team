@@ -2,6 +2,7 @@
 
 import logging
 from datetime import datetime
+from time import monotonic
 from uuid import UUID, uuid5
 
 from sqlalchemy import text
@@ -9,13 +10,14 @@ from sqlalchemy import text
 from app.core.db import transaction
 from app.core.schedule import KST
 from app.modules.consultations import ports as checks
-from app.modules.documents import compare_check
+from app.modules.documents import calendar, compare_check, event_match
 from app.modules.orchestration import store
 from app.modules.orchestration.interfaces import RoleResult, WorkItem
 from app.modules.requests.events import record
 
 log = logging.getLogger(__name__)
 JOB = "doc_compare"
+JOBS = ("event_read", JOB)  # 하는 차례. 일정을 읽어야 같은 행사를 묶는다
 USABLE = """d.org_id=:org AND d.status='active' AND d.ingest_status='succeeded'
     AND d.source IN ('uploaded','virtual') AND (d.effective_to IS NULL OR d.effective_to>=:today)"""
 # 받는 반이 겹치는 자료만 본다. 나중 자료는 자기 차례에 이 자료를 보니 빼고, 이미 돌기 시작한 것만 여기서 본다.
@@ -50,9 +52,10 @@ def today():
 
 
 def state(conn, org, doc):
-    """맞춰 보기 배정의 상태. 이 기능 전에 올린 자료는 배정이 없어 None이다."""
-    return conn.scalar(text("SELECT status FROM agent_dispatch WHERE org_id=:org AND source_kind=:kind AND source_id=:doc"),
-                       dict(org=org, kind=JOB, doc=str(doc)))
+    """일정 읽기와 맞춰 보기를 합친 상태. 이 기능 전에 올린 자료는 배정이 없어 None이다."""
+    found = set(conn.scalars(text("SELECT status FROM agent_dispatch WHERE org_id=:org AND source_kind=ANY(:kinds) AND source_id=:doc"),
+                             dict(org=org, kinds=list(JOBS), doc=str(doc))))
+    return next((status for status in ("open", "failed", "done") if status in found), None)
 
 
 def pending(org, doc):
@@ -63,12 +66,17 @@ def pending(org, doc):
 
 
 def retry(conn, org, doc):
-    """실패한 맞춰 보기를 다시 연다. 앞 시도의 큐 작업과 섞이지 않게 시도 번호를 붙여 돌려준다."""
-    row = conn.execute(text("""
-        SELECT id,attempt FROM agent_dispatch WHERE org_id=:org AND source_kind=:kind AND source_id=:doc
-          AND status='failed' FOR UPDATE
-    """), dict(org=org, kind=JOB, doc=str(doc))).one_or_none()
-    return f"{row.id}:{row.attempt+1}" if row and store.reopen_dispatch(conn, org, row.id) else None
+    """실패한 일부터 다시 연다. 일정 읽기가 실패했으면 그 뒤의 맞춰 보기도 다시 한다. 앞 시도의 큐 작업과 섞이지 않게 번호를 붙인다."""
+    rows = conn.execute(text("""
+        SELECT id,attempt,status FROM agent_dispatch WHERE org_id=:org AND source_kind=ANY(:kinds) AND source_id=:doc
+        ORDER BY array_position(CAST(:kinds AS text[]),source_kind) FOR UPDATE
+    """), dict(org=org, kinds=list(JOBS), doc=str(doc))).all()
+    first = next((i for i, row in enumerate(rows) if row.status == "failed"), None)
+    if first is None or any(row.status == "open" for row in rows):
+        return None
+    if not all([store.reopen_dispatch(conn, org, row.id) for row in rows[first:]]):
+        return None
+    return f"{rows[first].id}:{rows[first].attempt+1}"
 
 
 def materials(conn, org, doc):
@@ -84,7 +92,9 @@ def materials(conn, org, doc):
     """), dict(org=org, ids=order)):
         found[chunk.document_id]["chunks"].append((chunk.chunk_index, chunk.content))
     names = conn.scalars(text("SELECT DISTINCT display_name FROM children WHERE org_id=:org"), dict(org=org)).all()
-    return dict(new=found[doc], others=[found[key] for key in order[1:]], names=names)
+    others = [found[key] for key in order[1:]]
+    return dict(new=found[doc], others=others, names=names), event_match.materials(
+        conn, org, doc, {d["id"]: d["rooms"] for d in (found[doc], *others)})
 
 
 def _site(fact):
@@ -202,18 +212,24 @@ def run(row, claim, *, handoff=False):
     if not failed:
         with transaction() as conn:
             data = materials(conn, org, doc)
-    found, stats = [], {}
+    found, pairs, choices, stats, matched = [], [], [], {}, {}
     try:
         if data:  # DB를 놓고 AI를 기다린다
-            found, _ = compare_check.extract(**data, stats=stats)
+            data, events = data
+            until = monotonic() + 150  # 배정을 쥔 5분 안에 끝낸다. 부르기 하나는 끊겨서 다시 하는 것까지 길어야 138초다.
+            pairs = event_match.extract(*events, data["names"], stats=matched, choose=choices)
+            found, _ = compare_check.extract(**data, stats=stats, until=until)
+            event_match.conflicts(pairs, {d["id"]: d["start"] for d in (data["new"], *data["others"])}, found, choose=choices)
     except Exception as error:  # 업로드와 분리한다. 자료·오류 본문은 기록하지 않는다.
         log.warning("자료 맞춰 보기 실패 document_id=%s error_type=%s", doc, type(error).__name__)
         failed = True
-    audit = dict(tool_mode="model", steps_used=len(stats.get("seconds", ())), skipped_documents=stats.get("skipped", 0))
+    audit = dict(tool_mode="model", steps_used=len(stats.get("seconds", ())) + len(matched.get("seconds", ())), skipped_documents=stats.get("skipped", 0))
     with transaction() as conn:
         if not failed:
+            event_match.link(conn, org, doc, pairs)
             created = save(conn, org, row["id"], doc, found)
             _notify(conn, org, doc, row["id"], created)
+            calendar.sync_reminders(conn, org)
         # 같은 트랜잭션에서 선점 번호·기한을 다시 검사한다. 늦은 작업이 남긴 줄도 함께 되돌아간다.
         # 못 맞춰 본 곳이 있으면 찾은 것은 남기고 '다시 맞춰 보기' 할 일도 남긴다.
         finish = store.fail if failed or stats.get("lost") else store.complete

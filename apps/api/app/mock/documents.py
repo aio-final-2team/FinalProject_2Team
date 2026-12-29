@@ -4,7 +4,6 @@ from hashlib import sha256
 from uuid import uuid4
 
 from app.core import config
-from app.core.calendar import affects_calendar
 from app.core.errors import ApiError
 from app.core.document_text import extract_text
 from app.modules.documents.parsing import DocumentFormatError, split_chunks
@@ -118,10 +117,8 @@ def upload(user, filename, data, doc_type, visibility, classroom_ids, effective_
         else:
             add_chunks(doc, content)
         if old and old.status == "superseded":
-            from app.mock.calendar import carry_events
-            carry_events(user.org_id, old.id, doc.id)
-        if not failed and config.settings.agent_design == "a" and affects_calendar(doc_type, old.doc_type if old else None):
-            from app.mock.calendar import sync_reminders
+            from app.mock.calendar import carry_events, sync_reminders
+            carry_events(user.org_id, old.id, doc.id, rooms=classroom_ids)
             sync_reminders(user.org_id)
         return doc, True
 
@@ -203,6 +200,14 @@ def menu_job(org_id, document_id):
 # 모의는 AI로 자료를 맞춰 보지 않아요. 다르게 적힌 곳과 다시 맞춰 볼 자료가 없는 것으로 답해요.
 def comparison(user, doc):
     return {"comparison": None, "checking": []}
+
+
+def event_job(org_id, document_id):
+    return None
+
+
+def event_review(user, doc):
+    return None
 
 
 def compare_job(org_id, document_id):

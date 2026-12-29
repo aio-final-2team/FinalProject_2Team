@@ -13,7 +13,7 @@ ROLE_TOOLS: Mapping[Role, tuple[str, ...]] = MappingProxyType({
     "note": (*_CONTROL, *_READ, "photo_status", "draft_daily_notes"),
     "schedule": (*_CONTROL, *_READ, "forecast", "event_check", "consult_slots", "consult_history",
                  "summarize_consultation"),
-    "reply": (*_CONTROL, *_READ, "photo_activities", "forecast", "law_article", "draft_answer", "group_inquiries", "schedule_read"),
+    "reply": (*_CONTROL, *_READ, "meals", "photo_activities", "forecast", "law_article", "draft_answer", "group_inquiries", "schedule_read"),
 })
 _ALL = frozenset().union(*ROLE_TOOLS.values())
 FORBIDDEN_TOOLS = MappingProxyType({role: _ALL.difference(tools) for role, tools in ROLE_TOOLS.items()})
@@ -29,6 +29,7 @@ WRITE_KINDS: Mapping[WorkType, tuple[ReviewKind, ...]] = MappingProxyType({
     "consult_summary": ("consult_summary",),
     "event_check": ("director_report",),
     "menu_read": (),
+    "event_read": (),
     "doc_compare": (),
     "inquiry": ("reply_draft",),
     "complaint": ("reply_draft",),
@@ -43,7 +44,7 @@ _DEDICATED = {
 _COMPLAINT_DENIED = {"child_records", "daily_notes", "care", "schedule_read", "forecast"}
 _ARGUMENTS = {
     "write_card": ("kind", "payload"), "hold": ("reason",), "report_to_supervisor": ("reason", "needed"),
-    "documents": ("doc_type", "query"), "calendar": ("query",), "event_check": ("query",),
+    "documents": ("doc_type", "query"), "calendar": ("date", "until"), "meals": ("date", "until"), "event_check": ("query",),
     "draft_daily_notes": ("supplies",), "law_article": ("key",),
     **{tool: ("date",) for tool in ("child_records", "daily_notes", "photo_activities", "care", "forecast", "consult_slots")},
 }

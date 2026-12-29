@@ -3,7 +3,6 @@ import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { addDays } from "@/api/meals";
 import { calendarQuery, type CalendarItem } from "@/api/staff";
-import { mergeEvents } from "@/domain/calendar";
 import { DaySlide, WeekTabs } from "./WeekPlan";
 
 /* 원 일정(12/29 성주): 선생님·학부모가 같은 달력과 목록을 쓴다. 아래 목록은 고른 날(또는 그 달)·다가오는·지난 중 하나만 보여서 같은 일정이 두 번 나오지 않는다 */
@@ -24,11 +23,11 @@ export function useSchedule(today: string, first?: string | null) {
   const from = iso(y, m, 1), to = iso(y, m + 1, 0);
   const q = useQuery(calendarQuery(from, to));
   const around = useQuery(calendarQuery(addDays(today, -LIST_DAYS), addDays(today, LIST_DAYS)));
-  const items: CalendarItem[] = q.data?.items ?? [], all = mergeEvents(around.data?.items ?? []);
+  const items: CalendarItem[] = q.data?.items ?? [], all: CalendarItem[] = around.data?.items ?? [];
   const up = (a: CalendarItem, b: CalendarItem) => a.date.localeCompare(b.date);
   const rows = tab === "next" ? all.filter((e) => endOf(e) >= today).sort(up)
     : tab === "past" ? all.filter((e) => endOf(e) < today).sort((a, b) => up(b, a))
-    : sel ? items.filter((e) => covers(e, sel)) : mergeEvents(items).sort(up);
+    : sel ? items.filter((e) => covers(e, sel)) : [...items].sort(up);
   return {
     today, from, to, sel, tab, setTab, items, rows, closed: new Set(q.data?.closed_days ?? []), q: tab === "pick" ? q : around, monthQ: q,
     /* 달을 넘기면 그 달 일정 전체, 날짜를 누르면 그날, 다시 누르면 그 달로 */
@@ -113,6 +112,7 @@ export function ScheduleList({ s, rows, fail }: { s: Schedule; rows: { e: Calend
     <>
       <WeekTabs label="일정 고르기" value={s.tab} onPick={(k) => s.setTab(k as Tab)}
         items={[{ k: "pick", label, sub: s.sel ? "고른 날" : "한 달 일정" }, { k: "next", label: "다가오는 일정", sub: "앞으로 3개월" }, { k: "past", label: "지난 일정", sub: "최근 3개월" }]} />
+      {s.q.data?.checking?.map((e) => <p key={e.id} className="card small" role="status"><b>{e.title}</b>: 원에서 날짜를 확인하고 있어요</p>)}
       {s.q.isError ? fail : s.q.isLoading ? null : !rows.length ? (
         <p className="mc-none">{s.tab === "next" ? "다가오는 일정이 없어요" : s.tab === "past" ? "지난 일정이 없어요" : s.sel ? "이날은 일정이 없어요" : "이달은 일정이 없어요"}</p>
       ) : (

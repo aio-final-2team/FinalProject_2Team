@@ -115,7 +115,7 @@ def compare_calendar(rows, key, today):
 
 
 def _asked_already(conn, org, doc, key, rows, result):
-    """자료 맞춰 보기가 이미 사람에게 물은 날짜 엇갈림은 여기서 또 묻지 않는다. 남은 근거는 이 자료의 날짜만 둔다.
+    """자료 맞춰 보기와 일정 읽기가 이미 사람에게 물은 날짜는 여기서 또 묻지 않는다. 남은 근거는 이 자료의 날짜만 둔다.
     같은 두 날로 엇갈린 다른 행사까지 빼지 않게, 물은 줄이나 이름에 이 행사 이름이 그대로 있는 것만 본다."""
     source = {r["id"]: str(r["document_id"]) for r in rows}
     name, asked = "".join(_event_name(key).split()), []
@@ -128,9 +128,11 @@ def _asked_already(conn, org, doc, key, rows, result):
             both = {day for _, day in pair["new"]} & {day for _, day in pair["old"]}
             asked.append({side: {site for site in sites if site[1] not in both} for side, sites in pair.items()})
 
+    waiting = ports.unread_lines(conn, org)
+
     def known(conflict):
         if conflict["kind"] != "date":
-            return False
+            return conflict["line"] in waiting
         written = {(source[f["id"]], f["date"]) for f in result["facts"] if f["date"] in conflict["dates"]}
         return any(written & pair["new"] and written & pair["old"] for pair in asked)
 
@@ -194,7 +196,7 @@ def event_inputs(conn: Connection, incident: Incident, claim: Claim | None, even
     scope = incident.scope
     params = _target(conn, org, incident, calendar.key if calendar else event_key)
     key = params["key"]
-    rows = calendar.rows if calendar and confirmed_by is None else ports.calendar(conn, org, scope, "event_check", key)
+    rows = calendar.rows if calendar and confirmed_by is None else ports.event_lines(conn, org, scope, "event_check", key)
     # shortcut: 공용 날짜 대조 함수가 분리될 때까지 시험판의 순수 함수만 사용한다.
     result = compare_calendar(rows, key, scope.today)
     if incident.source_kind == "event_check":

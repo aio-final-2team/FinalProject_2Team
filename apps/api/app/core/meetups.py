@@ -12,24 +12,28 @@ def now():
 
 
 def candidates(body, dismissal_times, events):
-    now_at = now()
-    slots, day = [], body.date_from
-    while day <= body.date_to and len(slots) < 3:
+    """날마다 하나씩 돌아가며 셋을 골라요. 날이 모자라면 같은 날에서 더 채워요. events는 그날 모이는 원 행사만이에요."""
+    now_at, days = now(), []
+    for n in range((body.date_to - body.date_from).days + 1):
+        day = body.date_from + timedelta(days=n)
         weekend = day.weekday() >= 5
         # 원 일정은 날짜만 알려 줘요. 행사 시각을 추측하지 않고 그날 전체를 피해요.
         blocked = any(e["date"] <= day <= (e["end_date"] or e["date"]) for e in events)
-        if weekend == (body.preference == "weekend_day") and not blocked and (weekend or dismissal_times):
-            start = datetime.combine(day, time(10 if weekend else 18), KST)
-            limit = datetime.combine(day, time(17 if weekend else 21), KST)
-            while start + timedelta(minutes=body.duration_minutes) <= limit and len(slots) < 3:
-                end = start + timedelta(minutes=body.duration_minutes)
-                if start > now_at and (weekend or all(end <= datetime.combine(day, t, KST) - timedelta(minutes=30)
-                                  or start >= datetime.combine(day, t, KST) + timedelta(minutes=30)
-                                  for t in dismissal_times)):
-                    slots.append({"id": uuid4(), "start_at": start, "end_at": end})
-                start += timedelta(minutes=30)
-        day += timedelta(days=1)
-    return slots
+        if weekend != (body.preference == "weekend_day") or blocked or not (weekend or dismissal_times):
+            continue
+        start = datetime.combine(day, time(10 if weekend else 18), KST)
+        limit = datetime.combine(day, time(17 if weekend else 21), KST)
+        open_times = []
+        while start + timedelta(minutes=body.duration_minutes) <= limit:
+            end = start + timedelta(minutes=body.duration_minutes)
+            if start > now_at and (weekend or all(end <= datetime.combine(day, t, KST) - timedelta(minutes=30)
+                              or start >= datetime.combine(day, t, KST) + timedelta(minutes=30)
+                              for t in dismissal_times)):
+                open_times.append({"id": uuid4(), "start_at": start, "end_at": end})
+            start += timedelta(minutes=30)
+        days.append(open_times)
+    turns = [times[n] for n in range(3) for times in days if n < len(times)]
+    return sorted(turns[:3], key=lambda slot: slot["start_at"])
 
 
 def new(user, classroom_id, body, slots):

@@ -36,6 +36,18 @@ def test_hwpx_calendar_keeps_columns_and_cell_lines():
         "| 5<br>개천절 대체공휴일 |  | 7<br>수수밥<br>청국장(5.6) |", "", "[TEST] 표 뒤 안내"]
 
 
+def test_docx_table_in_a_cell_keeps_its_empty_days():
+    document = Document()
+    outer = document.add_table(rows=1, cols=2)
+    outer.cell(0, 0).text = "[TEST] 12월"
+    days = outer.cell(0, 1).add_table(rows=2, cols=3)
+    for (row, col), name in {(0, 0): "월", (0, 1): "화", (0, 2): "수", (1, 2): "눈썰매|체험"}.items():
+        days.cell(row, col).text = name
+    output = BytesIO()
+    document.save(output)
+    assert "\\| 월 \\| 화 \\| 수 \\|<br>\\| \\| \\| 눈썰매｜체험 \\|" in extract_text("[TEST] 달력.docx", output.getvalue())
+
+
 def test_docx_merged_cell_written_once_and_pipe_escaped():
     doc = Document()
     doc.add_paragraph("[TEST] 원비 안내")

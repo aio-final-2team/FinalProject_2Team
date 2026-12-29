@@ -1214,6 +1214,7 @@ def test_meetup_candidates_avoid_calendar_and_dismissal_and_validate(client, par
     assert response.status_code == 201, response.text
     row = response.json()
     assert row["attendance_count"] == 0 and row["attendees"] == [] and len(row["slots"]) == 3
+    assert len({slot["start_at"][:10] for slot in row["slots"]}) == 3  # 하루에 몰지 않고 날마다 하나씩 골라요
     for slot in row["slots"]:
         start, end = (datetime.fromisoformat(slot[k]) for k in ("start_at", "end_at"))
         assert start.date().isoformat() >= meetup_day(2) and start.weekday() < 5
@@ -1238,6 +1239,8 @@ def test_meetup_empty_candidates_and_weekend_window(client, parent, teacher, mee
     confirm(client, teacher, doc, title="원 행사", day=meetup_day(), end_date=meetup_day(13))
     row = meetup(client, parent).json()
     assert row["slots"] == [] and row["notice"]
+    confirm(client, teacher, doc, title="원 행사", day=meetup_day(), end_date=meetup_day(13), kind="period")
+    assert len(meetup(client, parent).json()["slots"]) == 3  # 신청 기간처럼 걸쳐 있는 일은 하루도 막지 않아요
     err(client.post(meetup_url(row, "fix"), headers=parent, json={"slot_id": str(uuid4())}), 422, "VALIDATION_FAILED")
     weekend = meetup(client, parent, date_from=meetup_day(18), date_to=meetup_day(19),
                      preference="weekend_day", duration_minutes=180).json()
@@ -1632,7 +1635,7 @@ def close_org(mode, start, end):
     doc = store.Document(id=uuid4(), org_id=seed.ORG, title="[TEST] 겨울방학 안내", doc_type="notice", visibility="all",
                          content_sha256=str(uuid4()), effective_from=start, created_at=store.now())
     event = {"id": uuid4(), "org_id": seed.ORG, "document_id": doc.id, "title": "겨울방학", "date": start,
-             "end_date": end, "closed": True, "confirmed_by": seed.TEACHER}
+             "end_date": end, "closed": True, "confirmed_by": seed.TEACHER, "status": "confirmed", "evidence": {}}
     if mode == "mock":
         store.state().documents[doc.id] = doc
         store.state().org_events[event["id"]] = event

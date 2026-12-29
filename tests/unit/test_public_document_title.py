@@ -18,13 +18,13 @@ def test_calendar_title_is_public_only_for_parents(monkeypatch):
     day = date(2026, 12, 28)
     event = {
         "id": "event-1", "org_id": "org-1", "title": "겨울 발표회", "date": day,
-        "end_date": None, "closed": False, "document_id": "doc-1", "document_title": "notice_final.pdf",
+        "end_date": None, "closed": False, "kind": "event", "status": "confirmed", "occasion": "once-1", "evidence": {}, "document_id": "doc-1", "document_title": "notice_final.pdf",
         "doc_type": "notice", "effective_from": day, "visibility": "parents", "classroom_ids": [],
     }
     monkeypatch.setattr(core_calendar, "_classes", lambda _user: [])
 
-    parent_result = core_calendar.items(SimpleNamespace(role="parent", org_id="org-1"), [], day, day, [event])
-    teacher_result = core_calendar.items(SimpleNamespace(role="teacher", org_id="org-1"), [], day, day, [event])
+    parent_result = core_calendar.items(SimpleNamespace(role="parent", org_id="org-1"), [event], day, day)
+    teacher_result = core_calendar.items(SimpleNamespace(role="teacher", org_id="org-1"), [event], day, day)
 
     assert parent_result["items"][0]["document_title"] == "가정통신문 · 12/28"
     assert teacher_result["items"][0]["document_title"] == "notice_final.pdf"
