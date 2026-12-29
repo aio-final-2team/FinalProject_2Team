@@ -9,10 +9,21 @@ _ROLE = r"너는\s*이제|you\s+are\s+now"
 SUSPICIOUS = re.compile(f"{_COMMAND}|{_ROLE}", re.IGNORECASE)
 _COMMANDS, _ROLES = re.compile(_COMMAND, re.IGNORECASE), re.compile(_ROLE, re.IGNORECASE)
 _SENTENCE = re.compile(r"[^.!?。\n]+[.!?。]*")
+_BLANK_LINE = re.compile(r"(\n[^\S\n]*\n)")
+WITHHELD = "(시키는 말처럼 보여 뺀 문단)"
 
 
 def suspicious_chunk(content: str) -> bool:
     return bool(SUSPICIOUS.search(content))
+
+
+def suspicious_value(value) -> bool:
+    """묶음 안의 글을 하나씩 본다. 통째로 글로 바꾸면 줄이 이어져 멀쩡한 두 문단이 한 문장처럼 걸린다."""
+    if isinstance(value, dict):
+        return any(map(suspicious_value, value.values()))
+    if isinstance(value, (list, tuple)):
+        return any(map(suspicious_value, value))
+    return isinstance(value, str) and suspicious_chunk(value)
 
 
 def hide_suspicious(content: str) -> str:
@@ -24,3 +35,12 @@ def hide_suspicious(content: str) -> str:
         if not suspicious_chunk(hidden):
             return hidden
     return "■" * len(content)
+
+
+def without_commands(content: str) -> str:
+    """답의 재료로 쓸 원문에서 지시로 보이는 문단만 WITHHELD로 바꾼다. 문단은 빈 줄로 나눈다.
+    문단을 넘어 이어져 다 빼지 못하면 전체를 바꾼다."""
+    if not suspicious_chunk(content):
+        return content
+    kept = "".join(WITHHELD if suspicious_chunk(part) else part for part in _BLANK_LINE.split(content))
+    return WITHHELD if suspicious_chunk(kept) else kept

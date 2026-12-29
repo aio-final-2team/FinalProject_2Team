@@ -66,25 +66,22 @@ def snapshot(conn, entry, children):
 
 
 def compare(inputs, *, model=None):
-    """연결을 반납한 뒤, 아직 이어 두지 않은 품목과 풀이 이름만 AI에 묻는다. 실패하면 번호로 못 가리는 것으로 본다."""
-    pairs = [p for group, _ in inputs.values() for p in group]
-    labels = {w for p in pairs for w in (*p.listed, *(name for _, name in p.labels))}
+    """연결을 반납한 뒤 AI가 답해 둔 것을 찾고 없는 것만 묻는다. 실패하면 번호로 못 가리는 것으로 본다."""
+    pairs = {(p.item, p.dish, tuple(name for _, name in p.labels), p.listed) for group, _ in inputs.values() for p in group}
     try:
-        return documents.allergy_links({p.item for p in pairs}, labels, model=model,
-                                       ai=bool(model) or settings.daily_note_writer == "graph")
+        return documents.learn_allergies(pairs, model=model, ai=bool(model) or settings.daily_note_writer == "graph")
     except Exception as error:
-        log.warning("알레르기 품목 잇기 실패 error_type=%s", type(error).__name__)
+        log.warning("알레르기 품목·음식 읽기 실패 error_type=%s", type(error).__name__)
         return {}
 
 
-def _problem(pair, linked):
-    kind, label = documents.allergy_verdict(pair.item, pair.dish, [n for _, n in pair.labels], pair.listed, linked)
+def _problem(pair, known):
+    kind, label = documents.allergy_verdict(pair.item, pair.dish, [n for _, n in pair.labels], pair.listed, known)
     if kind == "mark":
         number = next((n for n, name in pair.labels if label and name == label), None)
         if number is None:
             return f"{pair.meal}에 ‘{pair.dish}’ 음식이 있어요. 먹었는지 확인해 주세요."
-        mark = chr(0x245F + number) if number <= 20 else number
-        return f"{pair.meal} ‘{pair.dish}’에 {mark}{label} 표시가 있어요. 먹었는지 확인해 주세요."
+        return f"{pair.meal} ‘{pair.dish}’에 {documents.circled(number)}{label} 표시가 있어요. 먹었는지 확인해 주세요."
     if kind == "clear" or pair.answer == "no":
         return None
     if pair.answer == "yes":

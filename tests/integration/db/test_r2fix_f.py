@@ -12,6 +12,7 @@ from tests.integration.db import test_a_reply as reply
 from tests.integration.db.test_a_decisions import decide
 from tests.integration.db.test_a_sources import ORG
 from tests.integration.db.test_cards import BASE, auth
+from tests.integration.db.test_care_read import Reader
 from tests.integration.db.test_fx_note_record_lock import observation_clock as observation_clock
 from tests.integration.db.test_consultations import future_day
 from tests.integration.db.test_request_lock_timeout import cards_of
@@ -113,8 +114,9 @@ def test_observation_at_save(seeded_db, monkeypatch, deleted, observation_clock)
     from app.modules.daily_records import records
     from tests.integration.db.test_a_sources import PARENT
 
+    question = "[TEST] 오늘 친구랑 잘 지냈나요?"
     with seeded_db.begin() as conn:
-        rid = reply.start(conn, body="[TEST] 오늘 친구랑 잘 지냈나요?")
+        rid = reply.start(conn, body=question)
         conn.execute(text("UPDATE request_messages SET created_at=:at WHERE request_id=:rid"),
                      dict(at=observation_clock, rid=rid))
         ref = conn.scalar(text("""
@@ -136,7 +138,8 @@ def test_observation_at_save(seeded_db, monkeypatch, deleted, observation_clock)
         save(owners, event, claim, result, inputs)
 
     monkeypatch.setattr(dispatch, "_save", before_save)
-    reply.run(seeded_db, rid)
+    plan = {"care_sources": [dict(tool="child_records", quote=question, args=dict(date=str(observation_clock.date())))]}
+    reply.run(seeded_db, rid, Reader(plan))
     card, = cards_of(seeded_db, rid)
     with seeded_db.connect() as conn:
         row = conn.execute(text("""

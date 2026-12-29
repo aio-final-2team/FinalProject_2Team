@@ -11,7 +11,7 @@ import { MAX_DOC_TITLE, titleFromFile } from "@/domain/docTitle";
 const TYPES = ["notice", "menu", "schedule", "policy"] as const;
 
 /**
- * 자료 올리기 (API 27). 통신문·식단표·일정·운영 규정을 PDF·워드·한글(hwpx)·글 파일로 올린다. 올리면 서버가 조각으로 나눠 읽고,
+ * 자료 올리기 (API 27). 통신문·식단표·일정·운영 규정을 PDF·워드·한글(hwpx·hwp)·글 파일로 올린다. 올리면 서버가 조각으로 나눠 읽고,
  * 읽지 못하면 실패로 알려 준다. 담임은 우리 반 자료로, 원장은 원 전체 자료로 올라간다.
  */
 export function UploadSheet({ open, onClose, classroomId }: { open: boolean; onClose: () => void; classroomId?: string }) {
@@ -28,8 +28,7 @@ export function UploadSheet({ open, onClose, classroomId }: { open: boolean; onC
   const pick = (f: File | undefined) => {
     if (!f) return;
     if (f.size > MAX_DOC_BYTES) return setErr("파일은 2MB까지 올릴 수 있어요");
-    if (/\.hwp$/i.test(f.name)) return setErr("한글에서 hwpx나 PDF로 저장해 올려 주세요");
-    if (!DOC_FILE_RE.test(f.name)) return setErr("PDF·워드(docx)·한글(hwpx)·글(md, txt) 파일만 올릴 수 있어요");
+    if (!DOC_FILE_RE.test(f.name)) return setErr("PDF·워드(docx)·한글(hwpx, hwp)·글(md, txt) 파일만 올릴 수 있어요");
     setErr(""); setFile(f); setTitle(titleFromFile(f.name));
   };
   const close = () => { setFile(null); setErr(""); setUploaded(undefined); onClose(); };

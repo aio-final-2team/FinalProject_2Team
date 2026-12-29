@@ -45,6 +45,7 @@ SITES = {  # 이름: (파일, 함수). 모델에 보낼 글을 만드는 함수�
     "알림장 검사": ("agents/graphs/daily_note.py", "review"),
     "준비물 쓰기": ("agents/supplies.py", "polish"),
     "품목 잇기": (API + "modules/documents/menu_questions.py", "link"),
+    "음식 이름 읽기": (API + "modules/documents/menu_questions.py", "doubt"),
     "음식 추천": (API + "modules/documents/menu_questions.py", "suggest"),
     "원 자료 옮기기": ("agents/menu_book.py", "read"),
     "자료 맞춰 보기": ("agents/doc_compare.py", "compare"),
@@ -71,6 +72,7 @@ WRAPPERS = {
     ("agents/ask.py", "ask"), ("agents/ask.py", "Door.json"),
     ("agents/graphs/daily_note.py", "_ChildModel.ask"),
     ("agents/graphs/role_tools.py", "SourceClassifier.json"),
+    (API + "core/request_rules.py", "review_risk"),
     (API + "core/memory_context.py", "bounded_classifier.classify.ObservedModel.json"),
     (API + "core/staff_ask.py", "MaskedModel.json"),
     (API + "modules/daily_notes/runner.py", "_CurrentRunModel.json"),
@@ -83,7 +85,7 @@ WRAPPERS = {
     (API + "modules/requests/supervisor.py", "SupervisorModel.json"),
 }
 
-PHONE, NOTE, ILLNESS = "010-1234-5678", "[TEST] 견과류를 먹으면 안 돼요", "천식 진단"
+PHONE, NOTE, ILLNESS = "010-1234-5678", "[TEST] 견과류와 새우를 먹으면 안 돼요", "천식 진단"
 BODY = f"[TEST] 하늘이가 노을이랑 바다랑 갈 {EVENT} 준비물은? {PHONE}"
 # 보호자 글을 다루는 AI가 앱 길에서 상황 카드를 받았는지만 봐요. AI마다 카드에 무엇이 들어가는지는 여기에 적지 않아요.
 CARD = ("- 오늘: ", "- 글이 온 날: ", "- 이 요청의 아이: 하늘", "- 이 아이의 반: 만 4세 별빛반", "- 이 아이의 나이: 만 4세")
@@ -480,16 +482,18 @@ def 자료끼리_맞춰_보기(app):
 
 
 # 식단을 올린 사람에게 묻기 전에, 품목과 음식 이름만 보내 추천을 골라요.
-@route(품목_잇기=FOOD_ONLY, 음식_추천=FOOD_ONLY)
+@route(품목_잇기=FOOD_ONLY, 음식_이름_읽기=FOOD_ONLY, 음식_추천=FOOD_ONLY)
 def 알레르기_물음(app):
     from app.modules.documents import menu_questions
     from tests.integration.db.test_daily_notes_runner import booked_lunch
 
     with transaction() as conn:
         booked_lunch(conn, seed.MENU, datetime.now(KST).date(), "멸치볶음")
-        conn.execute(text("""UPDATE memories SET structured='{"category":"알레르기","items":["견과류"]}'
+        conn.execute(text("UPDATE menu_book SET dishes=jsonb_set(dishes,'{0,numbers}','[5]') WHERE org_id=:org"), dict(org=ORG))
+        conn.execute(text("""UPDATE memories SET structured='{"category":"알레르기","items":["견과류","새우"]}'
             WHERE org_id=:org AND kind='care_note' AND content=:note"""), dict(org=ORG, note=NOTE))
-    app.answers.update({"품목 잇기": dict(names=["땅콩", "호두", "잣"], beyond=True, words=["견과"]), "음식 추천": dict(picks=[0])})
+    app.answers.update({"품목 잇기": dict(names=["땅콩", "호두", "잣"], beyond=True), "음식 추천": dict(picks=[0]),
+                        "음식 이름 읽기": dict(foods=[dict(food=0, items=["새우"])])})
     menu_questions.refresh(ORG)
 
 

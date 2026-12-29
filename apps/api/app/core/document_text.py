@@ -30,10 +30,8 @@ def extract_text(filename: str, data: bytes) -> str:
             return data.decode("utf-8")
         except UnicodeDecodeError as error:
             raise DocumentFormatError("UTF-8 글 파일이 아니에요") from error
-    if suffix == ".hwp":
-        raise DocumentFormatError(SAVE_AS_MESSAGE)
-    if suffix not in {".pdf", ".docx", ".hwpx"}:
-        raise DocumentFormatError("지금은 .md·.txt·.pdf·.docx·.hwpx 글 파일만 읽을 수 있어요")
+    if suffix not in {".pdf", ".docx", ".hwpx", ".hwp"}:
+        raise DocumentFormatError("지금은 .md·.txt·.pdf·.docx·.hwpx·.hwp 글 파일만 읽을 수 있어요")
     try:
         content = to_markdown(suffix, data)
     except DocumentFormatError:
@@ -49,6 +47,9 @@ def to_markdown(suffix: str, data: bytes) -> str:
     """파일 한 개를 마크다운 글로. 글 뽑는 자리는 여기 하나다(형식을 더할 때도 여기에 더한다)."""
     if suffix == ".pdf":
         return _pdf(data)
+    if suffix == ".hwp":
+        from app.core.hwp_text import hwp_to_markdown  # hwp_text가 이 파일의 칸 함수를 쓰므로 여기서 부른다.
+        return hwp_to_markdown(data)
     with ZipFile(BytesIO(data)) as archive:
         if sum(info.file_size for info in archive.infolist()) > MAX_DOCUMENT_BYTES:
             raise DocumentFormatError(DOCUMENT_SIZE_MESSAGE)

@@ -38,8 +38,6 @@ def test_decorated_legacy_answer_binds_every_model_without_changing_globals(monk
     monkeypatch.setattr(answer, "search_documents", lambda *a, **kw: dict(chunks=[source]))
     monkeypatch.setattr(answer, "references", lambda _: dict(memories=[dict(content="노을에게 알려요")]))
     monkeypatch.setattr(answer, "request_who", lambda _: dict(child="하늘이"))
-    monkeypatch.setattr(answer, "daily_note_chunks", lambda _: [])
-    monkeypatch.setattr(answer, "daily_record_chunks", lambda _: [])
     monkeypatch.setattr(supervisor, "request_names", lambda _: ["노을"])
     monkeypatch.setattr(RequestToolbox, "call", lambda *a: [source])
     original_answer, original_draft = answer.answer_for_request, writing.draft_answer

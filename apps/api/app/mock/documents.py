@@ -1,7 +1,6 @@
 """문서 업로드·조각·근거의 메모리 구현."""
 
 from hashlib import sha256
-from datetime import timedelta
 from uuid import uuid4
 
 from app.core import config
@@ -14,15 +13,15 @@ from app.mock import store
 from app.mock.records import Document, Chunk, Evidence
 
 
-def daily_note_chunks(req):
-    from agents.graphs.answer import child_day_question, note_chunk
+def daily_note_chunks(req, days=()):
+    from agents.graphs.answer import note_chunk
     child = store.state().children.get(req.get("child_id"))
     if (req["type"] != "inquiry" or not child or child.org_id != req["org_id"]
-            or req["requester_id"] not in child.guardian_ids or not child_day_question(req["body"])):
+            or req["requester_id"] not in child.guardian_ids or not (days or req.get("source_note_id"))):
         return []
     today = store.now().date()
     rows = sorted((n for n in store.state().notes.values() if n.org_id == req["org_id"] and n.child_id == child.id
-                   and n.status == "sent" and today-timedelta(days=2) <= n.note_date <= today),
+                   and n.status == "sent" and (n.note_date in days or n.id == req.get("source_note_id")) and n.note_date <= today),
                   key=lambda n: (n.note_date, n.id), reverse=True)[:3]
     return [chunk for row in rows if (chunk := note_chunk(row.id, row.note_date, row.content))]
 
@@ -231,6 +230,10 @@ def answer_menu(user, document_id, change):
     raise ApiError(404, "NOT_FOUND")
 
 
+def prepare_questions(org_id):
+    """대역에는 식단 장부가 없어 준비할 물음도 없다."""
+
+
 def attach_evidence(card):
     req = store.state().requests[card.request_id]
     notes = daily_note_chunks(req.__dict__)
@@ -271,13 +274,13 @@ def evidence(card, parent=False):
 
 def search_chunks(docs, chunks, kind, query, *, top_k=8):
     from app.modules.documents.search import score, terms
-    from agents.guardrails.injection import suspicious_chunk
+    from agents.guardrails.injection import without_commands
 
     found = []
     for c in chunks:
-        doc = docs[c.document_id]
-        value = score(terms(query), doc.title, c.location or "", c.content)
-        if doc.doc_type == kind and value > 0 and not suspicious_chunk(c.content):
+        doc, content = docs[c.document_id], without_commands(c.content)
+        value = score(terms(query), doc.title, c.location or "", content)
+        if doc.doc_type == kind and value > 0:
             found.append({"chunk_id": c.id, "document_title": doc.title, "location": c.location or "본문",
-                          "effective_from": doc.effective_from, "content": c.content, "score": value})
+                          "effective_from": doc.effective_from, "content": content, "score": value})
     return sorted(found, key=lambda c: (-c["score"], c["chunk_id"]))[:top_k]

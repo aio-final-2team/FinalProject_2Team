@@ -267,7 +267,7 @@ def test_upload_unreadable_file_fails_with_message(db_client, teacher, docs):
     response = upload(db_client, teacher, "식단표.hwp", "binary")
     doc = response.json()["document"]
     assert response.status_code == 202 and doc["ingest_status"] == "failed" and doc["chunk_count"] == 0
-    assert doc["error"] == {"code": "UPSTREAM_UNAVAILABLE", "message": "한글에서 hwpx나 PDF로 저장해 올려 주세요"}
+    assert doc["error"] == {"code": "UPSTREAM_UNAVAILABLE", "message": "한글 파일이 깨져서 읽지 못했어요. 한글에서 다시 저장해 올려 주세요"}
     listed = db_client.get("/api/v1/documents", headers=teacher).json()["items"]
     assert all(d["id"] != doc["id"] for d in listed)
     assert db_client.get(f"/api/v1/documents/{doc['id']}", headers=teacher).status_code == 404
@@ -300,7 +300,7 @@ def test_failed_reupload_runs_once_when_two_requests_race(db_client, teacher, se
         failures = connection.scalar(text("""
             SELECT count(*) FROM events WHERE action='tool_failed' AND detail->>'document_id'=:id
         """), {"id": failed["id"]})
-    assert failures == 1  # 처음 .hwp 실패 한 번뿐
+    assert failures == 1  # 처음 깨진 .hwp 실패 한 번뿐
 
 def test_upload_duplicate_class_and_size_limit(db_client, teacher, seeded_db, docs):
     content = "## 중복 반 시험\n- 준비물: 별빛반 물병\n"

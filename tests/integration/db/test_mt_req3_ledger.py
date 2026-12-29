@@ -182,8 +182,6 @@ def test_fixed_search_counts_real_calls_without_body(seeded_db, monkeypatch, gra
     if graph:
         monkeypatch.setattr(graph_agent, "_request_context", lambda *_: req)
         monkeypatch.setattr(service, "graph_enabled", lambda: True)
-        monkeypatch.setattr(service, "daily_note_chunks", lambda *_: [])
-        monkeypatch.setattr(service, "daily_record_chunks", lambda *_: [])
         monkeypatch.setattr(public_sources, "question_forecast", lambda *_: None)
         monkeypatch.setattr(sources, "search_documents", lambda *a, **kw: {"chunks": lookup(*a, **kw)})
         if failed:

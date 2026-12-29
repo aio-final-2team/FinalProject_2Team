@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ApiError } from "@/api/client";
 import { MISSING_LABEL, useCareDecision, useCareRequests, type CareItem, type CareType } from "@/api/care";
+import { careOrder } from "@/v2/live/careClock";
 import { useRequest } from "@/api/requests";
 import { Button } from "@/components/Button";
 import { Icon } from "@/components/Icon";
@@ -43,7 +44,7 @@ export function CareSection({ classroomId, all, initialType = "pickup", request 
   const open = list.filter(isOpen);
   const closed = list.filter((c) => c.status === "completed" || c.status === "rejected");
   const toConfirm = open.filter((c) => c.next_action === "confirm");
-  const toDo = open.filter((c) => c.next_action === "complete").sort((a, b) => (a.medication_time ?? a.pickup_time ?? "99").localeCompare(b.medication_time ?? b.pickup_time ?? "99"));
+  const toDo = open.filter((c) => c.next_action === "complete").sort((a, b) => careOrder(a) - careOrder(b));
   const warn = (c: CareItem) => (c.type === "pickup" && c.unregistered_pickup ? "등록 안 된 인계자" : c.type === "medication" && c.missing_fields.length ? `빠진 정보: ${c.missing_fields.map((f) => MISSING_LABEL[f] ?? f).join(", ")}` : null);
   const count = (t: "pickup" | "medication") => everything.filter((c) => c.type === t && isOpen(c)).length;
   const flagged = (t: "pickup" | "medication") => everything.some((c) => c.type === t && isOpen(c) && !!warn(c));

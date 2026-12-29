@@ -18,3 +18,7 @@ export const dayWord = (iso: string) => {
 };
 /** 12월 21일~27일, 달이 바뀌면 12월 28일~1월 3일. 날짜만 있는 글(YYYY-MM-DD)을 받는다 */
 export const range = (a: string, b: string) => `${Number(a.slice(5, 7))}월 ${Number(a.slice(8))}일~${a.slice(0, 7) === b.slice(0, 7) ? "" : `${Number(b.slice(5, 7))}월 `}${Number(b.slice(8))}일`;
+
+/** 표시하는 말과 별개로 같은 한국 날짜인지 비교해요. */
+export const isTodayKST = (iso: string, now = Date.now()) =>
+  Number.isFinite(Date.parse(iso)) && ymd(iso) === ymd(new Date(now).toISOString());
