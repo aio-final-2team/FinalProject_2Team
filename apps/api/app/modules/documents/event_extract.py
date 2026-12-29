@@ -320,3 +320,10 @@ def extract(title, start, chunks, names=(), *, rooms=(), model=None, stats=None,
                 n = max(positions) + 1 + len(hidden)
                 hidden[n] = _left((n, token), {n: "읽지 않은 문단"}, {n: dict(chunk=group["chunk"], line=group["line"])}, start)
     return _merged([*rows, *hidden.values()])
+
+
+def has_written_date(text, day, reference):
+    """원문에 해당 날짜가 있고, 적힌 요일도 달력과 맞는지 본다. reference는 생략한 연도의 기준일이다."""
+    return any(_on(m[0], day, reference, {day.month})
+               and (not (weekday := _weekday(text, m[0], m[0])) or weekday == WEEK[day.weekday()])
+               for m in TOKEN.finditer(text))

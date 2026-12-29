@@ -210,3 +210,10 @@ def rank_chunks(rows, query, day, limit):
 def query_terms(query):
     """행사 대조에서도 문서 검색과 같은 낱말 분리를 사용한다."""
     return search.terms(query)
+
+
+def has_written_date(text: str, day: date, reference: date) -> bool:
+    """일정 제안이 원문의 날짜·요일 의심을 확인하는 창구. 원문 공백은 그대로 전달한다."""
+    from .event_extract import has_written_date as written
+
+    return written(text, day, reference)

@@ -9,7 +9,7 @@ from agents.guardrails.sensitive import mask_sensitive
 from app.core.action_cards import ORDER, Offers, card, clock, day, day_text, field, span_text, word
 from app.core.calendar import CLOSED_DAY_ROLES
 from app.core.schedule import KST
-from app.modules.documents import event_extract
+from app.modules.documents import ports as documents_port
 
 BUSY = {"class": "수업", "meeting": "회의", "duty": "당번", "off": "쉬는 날", "other": "기타"}  # 화면 BUSY_LABEL과 같아요
 MAX_LISTED = 80
@@ -211,10 +211,8 @@ class ScheduleOffers(Offers):
         event = event or {"title": title, "date": start, "end_date": end, "closed": False, "confirmed": False, "event_id": None,
                           "candidate_id": None, "occasion": None, "series": None,
                           "document_id": source["document_id"], "document_title": source["title"]}
-        show_source = self._squeeze(title) not in quote or not any(
-            event_extract._on(m[0], start, source.get("effective_date") or self.today, {start.month})
-            and (not (w := event_extract._weekday(raw_quote, m[0], m[0])) or w == event_extract.WEEK[start.weekday()])
-            for m in event_extract.TOKEN.finditer(raw_quote))
+        show_source = self._squeeze(title) not in quote or not documents_port.has_written_date(
+            raw_quote, start, source.get("effective_date") or self.today)
         event = dict(event, quote=raw_quote if show_source else "")
         return self._change(event, start, end or event["end_date"], closed)
 
