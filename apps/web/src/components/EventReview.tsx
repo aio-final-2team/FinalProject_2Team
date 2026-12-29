@@ -82,13 +82,14 @@ export function EventReview({ id }: { id: string }) {
   if (!doc || !review) return null;
   if (review.state === "reading") return <p role="status">자료에 적힌 일정을 옮기는 중이에요. 창을 닫아도 자료에서 다시 볼 수 있어요.</p>;
   if (!review.rows.length) return null; /* 못 읽었을 때는 '다시 맞춰 보기'가 같이 다시 읽는다 */
-  const ready = review.rows.filter((r) => r.status === "pending" && !r.conflict && (closes || !(r.closed || r.before?.closed)));
+  /* 쉬는 날은 보호자·버스·상담까지 바꾸니 한꺼번에 확인하지 않고 원장님이 원문을 보고 하나씩 정한다 */
+  const ready = review.rows.filter((r) => r.status === "pending" && !r.conflict && !r.closed && !r.before?.closed);
   return (
     <section className="grid rounded-lg bg-card text-callout text-ink" style={{ padding: 16, gap: 12 }} aria-label="자료에 적힌 일정">
       <b className="text-headline">자료에 적힌 일정 {review.rows.length}개</b>
       <p className="text-footnote text-ink2">확인한 일정만 보호자의 원 일정에 보여요.</p>
       <ul className="grid gap-2">{review.rows.map((r) => <Line key={r.id} doc={doc} r={r} closes={closes} busy={save.isPending} save={save.mutate} />)}</ul>
-      {ready.length > 1 && <button type="button" style={{ minHeight: 44 }} className="rounded-md bg-ink p-3 text-card" disabled={save.isPending} onClick={() => save.mutate({ add: ready.map((r) => asIs(doc, r)) })}>{save.isPending ? "저장 중" : `확인 전 ${ready.length}개 모두 맞아요`}</button>}
+      {ready.length > 1 && <button type="button" style={{ minHeight: 44 }} className="rounded-md bg-ink p-3 text-card" disabled={save.isPending} onClick={() => save.mutate({ add: ready.map((r) => asIs(doc, r)) })}>{save.isPending ? "저장 중" : `${review.rows.some((r) => r.closed && r.status === "pending") ? "쉬는 날 말고 " : "확인 전 "}${ready.length}개 모두 맞아요`}</button>}
       {save.isError && <p role="alert" className="text-footnote text-danger">{(save.error instanceof ApiError && save.error.status !== 409 && save.error.message) || "그 사이 일정이 바뀌었어요. 다시 보고 눌러 주세요."}</p>}
     </section>
   );
