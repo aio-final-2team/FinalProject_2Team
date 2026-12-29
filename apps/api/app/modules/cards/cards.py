@@ -763,10 +763,7 @@ def hand_over_class(connection, user, classroom_id, *, previous=None, arrived=No
     """), keys).mappings()]
     keys["ids"] = [req["id"] for req in requests]
     # AI가 아직 초안을 쓰는 글도 새 담당의 카드로 나오게 배정과 카드 없는 검토를 같이 옮겨요.
-    connection.execute(text("""
-        UPDATE agent_dispatch SET teacher_id=:new,updated_at=clock_timestamp() WHERE org_id=:org
-          AND source_kind='request' AND incident_id=ANY(:ids) AND teacher_id IS NOT DISTINCT FROM CAST(:old AS uuid)
-    """), keys)
+    store.hand_over(connection, user.org_id, keys["ids"], previous, target)
     cards = [dict(row) for row in connection.execute(text("""
         SELECT c.* FROM cards c LEFT JOIN daily_note_inputs n
           ON c.subject_type='daily_note_batch' AND (n.id,n.org_id)=(c.subject_id,c.org_id)

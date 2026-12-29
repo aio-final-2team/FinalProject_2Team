@@ -64,6 +64,14 @@ def enqueue(conn: Connection, org_id: UUID, incident: Incident) -> UUID:
     return dispatch_id
 
 
+def hand_over(conn: Connection, org_id: UUID, incident_ids: list[UUID], old: UUID | None, new: UUID | None) -> None:
+    """반 담당이 바뀐 보호자 글의 배정을 새 담당에게 옮긴다. 원장이 다른 선생님에게 맡긴 배정은 그대로 둔다."""
+    conn.execute(text("""
+        UPDATE agent_dispatch SET teacher_id=:new,updated_at=clock_timestamp() WHERE org_id=:org
+          AND source_kind='request' AND incident_id=ANY(:ids) AND teacher_id IS NOT DISTINCT FROM CAST(:old AS uuid)
+    """), dict(org=org_id, ids=incident_ids, old=old, new=new))
+
+
 def enqueue_document(conn: Connection, org_id: UUID, document_id: UUID, kind: str) -> UUID | None:
     """자료 한 판에 한 번 하는 일. 판은 안 바뀌어서 그 ID가 곧 사건이고, 이미 등록했으면 None이다. 반·아이·담임이 없다."""
     key = uuid5(document_id, kind)
