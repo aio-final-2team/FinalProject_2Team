@@ -4,6 +4,7 @@ import json
 import secrets
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
+from datetime import timedelta
 from uuid import uuid4
 
 import pytest
@@ -247,6 +248,8 @@ def test_qa_reset_clears_fixed_meetup_rsvps_and_missed_reads(client, qa_db, monk
 
     monkeypatch.setattr(backend, "meetups", meetups)
     monkeypatch.setattr(backend, "missed", missed)
+    today = store.now().date()
+    saturday = today + timedelta(days=(5 - today.weekday()) % 7 + 7)  # 다음다음 주말이라 언제 돌려도 앞날이에요
     org = qa_id("sj", seed.ORG)
     initial = snapshot(org)
     for tag in ("sj", "ym"):
@@ -254,7 +257,7 @@ def test_qa_reset_clears_fixed_meetup_rsvps_and_missed_reads(client, qa_db, monk
         classroom = f"{BASE}/classrooms/{qa_id(tag, seed.CLASS_STAR)}"
         response = client.post(classroom + "/meetups", headers=parent, json={
             "title": "[TEST] 초기화할 확정 모임", "place": "[TEST] 가상 공원",
-            "date_from": "2027-01-09", "date_to": "2027-01-10",
+            "date_from": saturday.isoformat(), "date_to": (saturday + timedelta(days=1)).isoformat(),
             "duration_minutes": 60, "preference": "weekend_day"})
         assert response.status_code == 201, response.text
         meetup = response.json()

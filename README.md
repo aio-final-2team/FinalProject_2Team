@@ -81,17 +81,17 @@ docker compose up
 | --- | --- |
 | **무엇을 만들었나요** | [기획서](Docs/Step1/기획서.md) · [일정과 할 일(WBS)](Docs/Step1/WBS.md) |
 | 역할마다 할 수 있는 일 | [유스케이스](Docs/시스템_설명/유스케이스.md) · [흐름과 권한](Docs/Step2/유치온_T04_흐름권한명세.md) |
-| **어떻게 생겼나요** | [시스템 구성도](Docs/시스템_설명/시스템_구성도.md) · [요청의 상태](Docs/시스템_설명/상태_그림.md) |
+| **어떻게 생겼나요** | [화면과 AI가 함께 일하는 법](Docs/Step5/대화형_AI_웹앱_기능_설명서.md) · [시스템 구성도](Docs/시스템_설명/시스템_구성도.md) · [요청의 상태](Docs/시스템_설명/상태_그림.md) |
 | AI끼리 어떻게 나눠 일하나 | [협업 아키텍처](Docs/Step3/T47_멀티에이전트_협업_아키텍처_설계서.md) · [에이전트 명세](Docs/Step2/T14_에이전트_명세.md) |
 | API와 DB | [API 설계](Docs/Step2/API_설계_문서.md) · [DB 설계와 ERD](Docs/Step2/DB_스키마_설계서.md) |
 | 개인정보와 안전 | [아이 정보와 사진이 가는 길](Docs/Step5/아동정보_사진_처리경로.md) · [AI 보안 장치](Docs/Step3/T55_AI_보안_가드레일_설계서.md) |
 | **왜 이렇게 정했나요** | [결정과 그 근거](Docs/결정_근거.md) · [기획서 숫자의 출처](Docs/Step3/T17_숫자_출처_검증표.md) |
-| **어떻게 시험했나요** | [QA 안내와 결과](Docs/QA/README.md) · [AI 스스로 고치기 시험](Docs/Step3/T38_자기성찰_로직_테스트_결과서.md) · [고장 내 보기 시험](Docs/Step4/T58_Auto-Healing_결과서.md) |
+| **어떻게 시험했나요** | [통합 테스트 결과서](Docs/Step5/T65_통합_테스트_결과서.md) · [QA 안내와 결과](Docs/QA/README.md) · [AI 스스로 고치기 시험](Docs/Step3/T38_자기성찰_로직_테스트_결과서.md) · [고장 내 보기 시험](Docs/Step4/T58_Auto-Healing_결과서.md) |
 | **어떻게 운영하나요** | [배포 가이드](infra/DEPLOY.md) · [AWS 구성도](Docs/Step5/T66_배포_아키텍처.md#aws에서는-이렇게-돌아가요) |
 | 단계별 제출물 | [1단계](Docs/Step1/README.md) · [2단계](Docs/Step2/README.md) · [3단계](Docs/Step3/README.md) · [4단계](Docs/Step4/README.md) · [5단계](Docs/Step5/README.md) |
 
 <a id="2차-검토-문서"></a>
-**시연 코드 기준 커밋**: develop `ae46d63fd`. 팀 서버에 지금 배포된 커밋이에요(12/23 12:39 배포, DB 마이그레이션 `0051`). 값은 이 줄에만 두고 API·DB 설계서와 Step1 README는 이 줄을 가리켜요. 다시 배포하면 이 줄만 고쳐요.
+**시연 코드 기준 커밋**: develop `5d71264cd`. 팀 서버에 지금 배포된 앱 코드예요(12/30 06:42 배포, DB 마이그레이션 `0077`). 그 뒤에는 문서와 시험만 바꿔요. 값은 이 줄에만 두고 API·DB 설계서와 Step1 README는 이 줄을 가리켜요. 다시 배포하면 이 줄만 고쳐요.
 
 ## 폴더
 

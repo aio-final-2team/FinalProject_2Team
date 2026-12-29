@@ -368,7 +368,7 @@ def test_graph_entry_exception_marks_whole_job_failed(db_client, teacher, seeded
 
 @pytest.mark.parametrize("blocked_role", ["DOCUMENT", "CHECKER"])
 def test_superseded_graph_stops_before_next_model_call(
-        db_client, teacher, seeded_db, monkeypatch, graph_models, blocked_role):
+        db_client, teacher, seeded_db, monkeypatch, graph_models, open_days, blocked_role):
     started, release = Event(), Event()
     runs, calls = [], []
 

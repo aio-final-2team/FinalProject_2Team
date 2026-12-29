@@ -2,7 +2,7 @@
 
 import json
 from dataclasses import replace
-from datetime import date
+from datetime import datetime
 from io import BytesIO
 from threading import current_thread
 from types import SimpleNamespace
@@ -14,6 +14,7 @@ from sqlalchemy import text
 
 from agents import llm, page_read
 from app.core import ai_runs, config, db, media, users
+from app.core.schedule import KST
 from app.maintenance import classify_care_notes, menu_book
 from app.mock import seed
 from app.modules.documents import answer, audience, ingest, menu_jobs, menu_questions
@@ -21,8 +22,8 @@ from app.modules.memories import memories
 from app.modules.orchestration.entry import run_dispatch
 from app.modules.requests.audit import request_run
 
-DAY = date(2026, 12, 30)
-BODY = "- [TEST] 눈꽃놀이: 2026-12-30"
+DAY = datetime.now(KST).date()  # 지난 날짜의 식단은 묻지 않아서 오늘로 둬요
+BODY = f"- [TEST] 눈꽃놀이: {DAY}"
 
 
 @pytest.fixture

@@ -170,7 +170,7 @@ def test_wrong_class_document_denial_survives_rollback(db_client, teacher, seede
         assert [(row.resource_id, row.result) for row in logs] == [(str(doc), "class_mismatch")]
 
 
-def test_peak_counts_active_children(db_client, teacher, seeded_db, graph_models, monkeypatch):
+def test_peak_counts_active_children(db_client, teacher, seeded_db, graph_models, monkeypatch, open_days):
     from agents.graphs import daily_note
 
     gate = Barrier(2, timeout=10)

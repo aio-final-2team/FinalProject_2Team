@@ -7,6 +7,15 @@ from fastapi.testclient import TestClient
 
 
 @pytest.fixture
+def open_days(monkeypatch):
+    """오늘과 내일이 모두 여는 날인 것처럼 돌려요. 쉬는 날에 더 붙는 확인이 시험 결과를 바꾸지 않게 해요."""
+    from app.core import calendar, schedule
+
+    for module in (schedule, calendar):
+        monkeypatch.setattr(module, "working_day", lambda day: True)
+
+
+@pytest.fixture
 def db_client(seeded_db, monkeypatch):
     from app import backend
     from app.core import users, workflows
