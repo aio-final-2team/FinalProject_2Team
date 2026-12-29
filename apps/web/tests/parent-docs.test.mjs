@@ -60,6 +60,7 @@ test('원문의 뒤로는 목록에서 왔을 때만 목록으로, 그 밖에는
 
 test("'전체 > 원'에 선생님처럼 식단표·가정통신문·원 일정이 따로 있고 그 주소가 열려요", () => {
   assert.match(all(), /href="\/parent\/all\/meals".*식단표.*href="\/parent\/all\/docs".*가정통신문.*href="\/parent\/schedule".*원 일정/);
+  assert.doesNotMatch(all(), /원 소식/); /* 원 소식은 피드 탭에서만 */
   assert.match(readFileSync('src/app/router.tsx', 'utf8'), /path: "all\/docs", element: <DocsP2 \/>/);
 });
 
