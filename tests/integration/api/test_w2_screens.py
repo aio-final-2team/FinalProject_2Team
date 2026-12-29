@@ -16,7 +16,7 @@ def row(number, kind, content, reason_code=None):
 def test_teacher_sees_what_is_remembered(web):
     page, open_page, *_ = web
     memories = [row(1, "tone", "[TEST] 문장 끝을 해요체로 써요"), row(2, "preference", "[TEST] 답은 짧게 써요"),
-                row(3, "rejection_reason", "거절 이유: wrong_fact", "wrong_fact")]
+                {**row(3, "rejection_reason", "거절 이유: wrong_fact", "wrong_fact"), "structured": {"reason_generated": True}}]
     rules = [dict(id=str(uuid4()), reason_code="tone", rule_text="[TEST] 인사말을 먼저 써요", rule_json={},
                   status="active", created_at=AT)]
     page.route("**/api/v1/memories*", lambda r: r.fulfill(json=memory_page(memories, [], rules, None, 1, 100, "-created_at")))

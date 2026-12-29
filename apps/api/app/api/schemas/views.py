@@ -487,6 +487,7 @@ class MemoryView(BaseModel):
     structured: dict
     created_at: datetime
     title: str
+    title_generated: bool = False
     child_id: UUID | None = None
     child_name: str | None = None
     confirm_status: Literal["pending", "confirmed", "discarded"] = "confirmed"

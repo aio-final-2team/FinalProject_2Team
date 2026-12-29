@@ -82,7 +82,7 @@ def test_third_rejection_proposes_one_card_and_retry_does_not_duplicate(client, 
         saved = memories(client, teacher)
         assert len(saved) == index + 1
         assert all(m["content"] == "[TEST] 짧게 안내해 주세요" and m["reason_code"] == "tone" for m in saved)
-        assert all(m["structured"] == {"decision": "reject", "card_version": 1} for m in saved)
+        assert all(m["structured"] == {"decision": "reject", "card_version": 1, "reason_generated": False} for m in saved)
         assert len(proposals(client, teacher)) == (1 if index == 2 else 0)
         assert response.json()["next_card_id"] is not None
     proposed = proposals(client, teacher)[0]

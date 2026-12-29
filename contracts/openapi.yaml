@@ -13440,6 +13440,10 @@ components:
         title:
           type: string
           title: Title
+        title_generated:
+          type: boolean
+          title: Title Generated
+          default: false
         child_id:
           anyOf:
           - type: string
