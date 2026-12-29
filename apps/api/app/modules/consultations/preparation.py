@@ -17,7 +17,7 @@ from app.core import access_log, config, consultation_notes, users
 from app.core.db import transaction
 from app.core.schedule import KST
 from app.modules.consents import consents
-from app.modules.consultations import audit, commands, notes, ports
+from app.modules.consultations import audit, bookings, commands, notes, ports
 from app.modules.consultations.notes import save_summary as save_summary
 from app.modules.daily_notes import ports as records
 from app.modules.orchestration import store
@@ -69,6 +69,32 @@ def book_slot(conn: Connection, org_id: UUID, request_id: UUID, slot_id: int, co
     if get_request(conn, org_id, request_id)["classroom_id"] in users.classroom_ids_of(confirmed_by, connection=conn):
         enqueue(conn, org_id, booking)
     return booking
+
+
+def hand_over(conn, org_id, request_id, teacher_id):
+    """앞으로 할 확정 상담과 그 준비를 새 담임에게 함께 넘긴다."""
+    booking = bookings.hand_over(conn, org_id, request_id, teacher_id)
+    # 반 밖 선생님에게는 예약만 넘긴다(book_slot과 같은 까닭). 그 반에 들어오면 joined가 준비를 준다.
+    if booking and get_request(conn, org_id, request_id)["classroom_id"] in users.classroom_ids_of(teacher_id, connection=conn):
+        _give(conn, org_id, request_id, booking, teacher_id)
+
+
+def joined(conn, org_id, classroom_id, teacher_id):
+    """반 밖에서 상담만 맡고 있던 선생님이 그 반에 들어오면 그 상담의 준비도 준다."""
+    for booking, request_id in bookings.upcoming(conn, org_id, classroom_id, teacher_id):
+        _give(conn, org_id, request_id, booking, teacher_id)
+
+
+def _give(conn, org_id, request_id, booking, teacher_id):
+    from app.modules.cards import reviews
+
+    if store.started_design(conn, "request", request_id) != "a":
+        return
+    enqueue(conn, org_id, booking)
+    store.hand_over_prep(conn, org_id, booking, teacher_id)
+    reviews.hand_over_prep(conn, org_id, booking, teacher_id,
+                           {"summary": _summary(_memo(conn, org_id, _scope(conn, org_id, booking), booking),
+                                                datetime.now(KST).date())})
 
 
 def _check(incident, item, kind):
@@ -195,11 +221,14 @@ def consult_prep(incident: Incident, item: WorkItem) -> RoleResult:
         return preparation_review(conn, incident, item)
 
 
+def _summary(memo, day):
+    today = sum(e["source"] == "daily_record" and e["record_date"] == str(day) for e in memo["evidence"])
+    return f"상담 준비 · 이전 확정 기록 {len(memo['summaries'])}건 · 오늘 관찰 {today}건"
+
+
 def preparation_review(conn, incident, item):
     scope = incident.scope
-    memo = _memo(conn, incident.org_id, scope, incident.source_id)
-    today = sum(e["source"] == "daily_record" and e["record_date"] == str(scope.today) for e in memo["evidence"])
-    summary = f"상담 준비 · 이전 확정 기록 {len(memo['summaries'])}건 · 오늘 관찰 {today}건"
+    summary = _summary(_memo(conn, incident.org_id, scope, incident.source_id), scope.today)
     return RoleResult(item, (CardDraft("director_report", "consult_prep", {"summary": summary}, scope.child_id),))
 
 

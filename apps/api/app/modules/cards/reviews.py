@@ -186,6 +186,14 @@ def link(conn, org_id, row, card):
     """), dict(org=org_id, id=row["id"], card=card["id"], owner=card["assignee_id"], status=card["status"]))
 
 
+def hand_over_prep(conn, org_id, booking_id, teacher_id, payload):
+    """상담 준비를 새 담임 것으로 바꾼다. 옛 담임 기준으로 쓴 요약과 달라진 것은 새 담임 것으로 덮는다."""
+    conn.execute(text("""
+        UPDATE agent_reviews SET assignee_id=:teacher,payload=CAST(:payload AS jsonb),version=version+1,updated_at=clock_timestamp()
+        WHERE org_id=:org AND incident_id=:id AND purpose='consult_prep' AND assignee_id IS DISTINCT FROM :teacher
+    """), dict(org=org_id, id=booking_id, teacher=teacher_id, payload=json.dumps(payload, ensure_ascii=False)))
+
+
 def save_changes(conn, org_id, review_id, changes):
     """상담 준비 검토안에 그동안 달라진 것을 덧붙인다. 상태와 판 번호는 그대로 둔다."""
     conn.execute(text("""

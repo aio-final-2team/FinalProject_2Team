@@ -1,5 +1,7 @@
 """[TEST] 선생님을 반에서 빼면 그 반 글이 새 담임이나 '배정 전'으로 가는지 mock·임시 PG에서 함께 확인해요."""
 
+from datetime import timedelta
+
 import pytest
 from sqlalchemy import text
 
@@ -112,6 +114,28 @@ def test_open_letter_without_homeroom_waits_for_the_director(client, parent, tea
     assert reassign(client, director, cid, seed.TEACHER_AIDE).status_code == 200
     version = detail(client, aide, cid)["card"]["version"]
     assert decision(client, aide, cid, version=version).status_code == 200
+
+
+@pytest.mark.parametrize("order", ["add_first", "remove_first"])
+def test_letter_on_hold_keeps_its_date_and_follows_the_homeroom(client, parent, teacher, director, aide, order):
+    rid, cid = create(client, parent, teacher, type="inquiry")
+    until = (store.now().date() + timedelta(days=2)).isoformat()
+    assert decision(client, teacher, cid, "hold", reason_text="[TEST] 확인 중", hold_until=until).status_code == 200
+    if order == "remove_first":
+        remove(client, director, seed.TEACHER)
+        waiting = ids(client, director, filter="unassigned")
+        assert cid in waiting and owner(client, director, cid) is None
+        assert client.get(BASE + "/overview", headers=director).json()["unassigned"] == len(waiting)
+        put(client, director, seed.TEACHER_AIDE)
+    else:
+        swap(client, director)
+    blocked(client, teacher, rid, cid)
+    current = detail(client, aide, cid)["card"]
+    assert current["assignee"]["id"] == str(seed.TEACHER_AIDE) and current["status"] == "on_hold"
+    assert cid in ids(client, aide, filter="on_hold")
+    assert client.get(f"{BASE}/requests/{rid}", headers=aide).json()["request"]["hold_until"] == until
+    assert decision(client, aide, cid, "resume", version=current["version"]).status_code == 200
+    assert decision(client, aide, cid, version=current["version"] + 1).status_code == 200
 
 
 def test_letter_given_to_a_teacher_outside_the_class_stays(client, parent, teacher, teacher_other, director):

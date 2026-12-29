@@ -80,6 +80,14 @@ def waiting(conn: Connection, kind: str, source_id: UUID) -> UUID | None:
     """), dict(kind=kind, id=str(source_id)))
 
 
+def hand_over_prep(conn: Connection, org_id: UUID, booking_id: UUID, teacher_id: UUID) -> None:
+    """넘긴 예약의 상담 준비 배정을 새 담임에게 옮긴다. 아직 안 만든 준비도 새 담임 것으로 만들어진다."""
+    conn.execute(text("""
+        UPDATE agent_dispatch SET teacher_id=:teacher,updated_at=clock_timestamp()
+        WHERE org_id=:org AND source_kind='consult_prep' AND source_id=:key AND teacher_id IS DISTINCT FROM :teacher
+    """), dict(org=org_id, key=str(booking_id), teacher=teacher_id))
+
+
 def enqueue_document(conn: Connection, org_id: UUID, document_id: UUID, kind: str) -> UUID | None:
     """자료 한 판에 한 번 하는 일. 판은 안 바뀌어서 그 ID가 곧 사건이고, 이미 등록했으면 None이다. 반·아이·담임이 없다."""
     key = uuid5(document_id, kind)

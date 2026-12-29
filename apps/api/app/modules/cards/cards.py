@@ -752,6 +752,8 @@ def hand_over_class(connection, user, classroom_id, *, previous=None, arrived=No
     if target and not connection.scalar(text("SELECT is_homeroom FROM classroom_staff WHERE classroom_id=:room AND user_id=:id"),
                                         {"room": classroom_id, "id": target}):
         target = None  # 보조 선생님만 남았어요. '배정 전'에 둬야 새 담임이 오면 그 담임에게 가요
+    if arrived:
+        preparation.joined(connection, user.org_id, classroom_id, arrived)
     if target == previous or arrived not in (None, target):
         return
     keys = {"org": user.org_id, "room": classroom_id, "old": previous, "new": target}
@@ -797,7 +799,7 @@ def hand_over_class(connection, user, classroom_id, *, previous=None, arrived=No
             if _move(connection, card, req, target):
                 again.append(card)
         if target and req and req["type"] == "consultation":
-            bookings.hand_over(connection, user.org_id, req["id"], target)
+            preparation.hand_over(connection, user.org_id, req["id"], target)
         if owned and req["status"] not in ("completed", "rejected"):
             # 요청마다 이력 하나만 남겨요. 이어 쓴 글이 이 이력의 to를 따라가고, 비어 있으면 그때 담임에게 가요.
             card = next((c for c in mine if c["status"] not in ("done", "rejected")), mine[-1] if mine else None)
@@ -839,7 +841,7 @@ def reassign(user, card_id, body):
         # 미해제 agent_holds는 locked에서 이미 차단했다.
         reset = _move(connection, card, req, target["id"])
         if left:
-            bookings.hand_over(connection, user.org_id, req["id"], target["id"])
+            preparation.hand_over(connection, user.org_id, req["id"], target["id"])
         record(
             connection,
             req,
