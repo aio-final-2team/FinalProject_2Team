@@ -19,7 +19,6 @@ import { nameI } from "@/domain/notes";
 import { Av, BackTop, Ic } from "./ParentV2Layout";
 import { findNote, hm, md, useChild, useTodayBooking, useTodayRequests } from "./data";
 import { BState } from "./BState";
-import { SchedRow, mergeEvents } from "./Todo";
 
 type Row = { to: string; t: string; d?: string; ic: keyof typeof Ic; tone?: "blue" };
 
