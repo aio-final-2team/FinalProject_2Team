@@ -42,9 +42,11 @@ export function AllV2() {
         { to: "/parent/child", ic: "photo", t: `${name} 사진`, d: "선생님이 보낸 사진과 성장 영상" },
       ] },
       { name: "원", rows: [
+        /* 선생님 전체와 같은 이름·순서(12/29 성주) */
+        { to: "/parent/all/meals", ic: "menu", t: "식단표" },
+        { to: "/parent/all/docs", ic: "letter", t: "가정통신문" },
         { to: "/parent/schedule", ic: "tConsult", t: "원 일정", d: next ? `${md(next.date)} ${next.title}` : "선생님이 확인한 원 일정" },
         { to: "/parent/feed?tab=org", ic: "news", t: "원 소식", d: "원에서 올린 소식" },
-        { to: "/parent/all/docs", ic: "news", t: "가정통신문·식단표", d: "원에서 보낸 안내문과 식단" },
       ] },
       { name: "설정", rows: [
         { to: "/parent/memory", ic: "spark", tone: "blue", t: "유치온이 기억한 내용", d: "돌봄 메모, 상담과 연락" },
@@ -223,7 +225,7 @@ function dropTitle(text: string, titles: string[]) {
 export function NoticeV2() {
   const { id } = useParams();
   const q = useDocument(id);
-  const back = useSearchParams()[0].get("from") === "docs" ? { to: "/parent/all/docs", label: "목록" } : { to: "/parent/schedule", label: "원 일정" };
+  const back = useSearchParams()[0].get("from") === "docs" ? { to: "/parent/all/docs", label: "가정통신문" } : { to: "/parent/schedule", label: "원 일정" };
   const d = q.data;
   const chunks = (d?.chunks ?? []).filter((c) => !c.suspicious && c.content.trim());
   return (

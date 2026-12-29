@@ -1,4 +1,3 @@
-import { WeekMeals } from "./WeekMeals";
 import { Link } from "react-router";
 import { useState } from "react";
 import { DOC_TYPE_LABEL, useDocuments } from "@/api/documents";
@@ -12,7 +11,7 @@ import { mondayOf, WeekTabs } from "./WeekTabs";
 
 const DOC_ORDER = ["notice", "schedule", "menu", "policy"];
 
-/** 가정통신문·식단표 목록(12/28). GET /documents가 학부모에게는 우리 아이가 볼 수 있는 통신문·식단표만 준다. 누르면 원문(NoticeV2).
+/** 가정통신문 목록(12/28). 식단은 식단표 화면(WeekMeals)에서 본다. GET /documents가 학부모에게는 우리 아이가 볼 수 있는 통신문·식단표만 준다. 누르면 원문(NoticeV2).
     선생님 가정통신문(NoticesV2)과 같은 정렬: 적용 시작일 최신순, 앞으로·이번 주·지난주·그 전으로 나눔(12/21 성주, 학부모도 12/29에 맞춤) */
 export default function DocsV2() {
   const docs = useDocuments();
@@ -30,13 +29,12 @@ export default function DocsV2() {
   ];
   return (
     <>
-      <BackTop to="/parent/all" label="전체" title="가정통신문·식단표" />
+      <BackTop to="/parent/all" label="전체" title="가정통신문" />
       <main className="body">
-        <WeekMeals />
         {docs.isPending ? <div className="skel" /> : docs.isError ? (
-          <BState face="sorry"><h3>가정통신문·식단표를 불러오지 못했어요</h3><button type="button" className="btn ghost" onClick={() => void docs.refetch()}>다시 불러오기</button></BState>
+          <BState face="sorry"><h3>가정통신문을 불러오지 못했어요</h3><button type="button" className="btn ghost" onClick={() => void docs.refetch()}>다시 불러오기</button></BState>
         ) : items.length === 0 ? (
-          <BState face="guide"><h3>아직 올라온 가정통신문·식단표가 없어요</h3></BState>
+          <BState face="guide"><h3>아직 올라온 자료가 없어요</h3></BState>
         ) : (
           <>
             {kinds.length > 1 && <WeekTabs label="자료 종류" value={kind} onPick={setKind} items={[{ k: "all", label: "전체" }, ...kinds.map((k) => ({ k, label: DOC_TYPE_LABEL[k] ?? "자료" }))]} />}

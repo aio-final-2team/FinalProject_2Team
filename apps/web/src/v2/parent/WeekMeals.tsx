@@ -4,13 +4,14 @@ import { kstDate } from "@/api/staff";
 import { dateLabel } from "@/domain/notes";
 import { useChild, md } from "./data";
 import { MealPhotoOf } from "./NoteV2";
+import { BackTop } from "./ParentV2Layout";
 import { mondayOf, WeekTabs } from "./WeekTabs";
 
 const WEEKS = ["지난주", "이번 주", "다음 주"];
 
-/** 주간 식단. 선생님 식단표(MealsV2)와 같은 순서: 주 → 요일 → 고른 날 한 장(12/21 성주, 학부모도 12/29에 맞춤).
+/** 식단표. 선생님 식단표(MealsV2)와 같은 순서: 주 → 요일 → 고른 날 한 장(12/21 성주, 학부모도 12/29에 맞춤).
     번호 이름은 서버(names)가 준 것만 음식 옆에 쓰고, 없으면 확인 중이라고 쓴다 */
-export function WeekMeals() {
+export default function WeekMeals() {
   const { child } = useChild();
   const today = kstDate();
   const monday = mondayOf(today);
@@ -19,14 +20,14 @@ export function WeekMeals() {
   const start = (i: number) => addDays(monday, (i - 1) * 7);
   const from = start(week);
   const q = useMeals(from, addDays(from, 4), child?.id);
-  if (!child) return null;
   const day = q.data.find((d) => d.date === (pick ?? today)) ?? q.data.find((d) => d.date > today) ?? q.data[0];
   return (
-    <section className="grp" aria-label="우리 아이 식단">
-      <h2 className="sec">{child.display_name} 주간 식단</h2>
+    <>
+      <BackTop to="/parent/all" label="전체" title="식단표" sub={child?.display_name} />
+      <main className="body">
       <WeekTabs label="기간" value={String(week)} onPick={(k) => { setWeek(Number(k)); setPick(null); }}
         items={WEEKS.map((label, i) => ({ k: String(i), label, sub: `${md(start(i))}~${md(addDays(start(i), 4))}` }))} />
-      {q.isLoading ? <div className="skel" /> : q.isError ?
+      {!child || q.isLoading ? <div className="skel" /> : q.isError ?
         <button type="button" className="btn ghost" onClick={() => void q.refetch()}>식단 다시 불러오기</button> :
         !day ? <p className="small" style={{ margin: "0 4px" }}>{WEEKS[week]}는 등원일이 {week < 1 ? "없었어요" : "없어요"}</p> : (
           <>
@@ -57,6 +58,7 @@ export function WeekMeals() {
             </section>
           </>
         )}
-    </section>
+      </main>
+    </>
   );
 }
