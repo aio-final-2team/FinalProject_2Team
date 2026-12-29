@@ -748,6 +748,8 @@ pickup 항목에는 pickup_relation·pickup_time, medication 항목에는 medica
                     reason=f"{label}은 오늘 케어에서 확인해 주세요.", evidence_ids=[str(event.source_id)])),))
             elif reason := BY_HAND.get(fields.get("by_hand")):
                 result = _to_teacher(item, event.request_type, reason)
+            elif item.work_type == "inquiry" and event.request_type == "consultation":
+                result = _to_teacher(item, event.request_type, "함께 적힌 문의는 새 접수로 이어 가 주세요.")
             else:
                 result, = run_worker(self.ports, event, [(item, part, fields)],
                                      dict(self.inputs, claims={item: self.root}), None)
