@@ -1875,14 +1875,14 @@ def test_org_notice_opt_in_and_first_line(client, teacher, feed_backend, value):
                and str(n["subject_id"]) == own["id"] and n["subject_type"] == "feed_post" for n in rows)
 
 
-def test_org_notice_recipients_deduped_and_author_excluded(client, parent, feed_backend):
-    own = post(client, parent, root=ORG, tags=[], notify="true")
+def test_org_notice_recipients_are_deduped(client, teacher, feed_backend):
+    own = post(client, teacher, root=ORG, tags=[], notify="true")
     rows = org_notices(feed_backend)
-    # parent02는 두 반의 아이와 연결돼 있지만 한 줄만 받아요. parent01은 글쓴이라 빠져요.
-    assert seed.PARENT not in {n["recipient_id"] for n in rows}
+    # parent02는 두 반의 아이와 연결돼 있지만 한 줄만 받아요.
+    assert sum(n["recipient_id"] == seed.PARENT for n in rows) == 1
     assert sum(n["recipient_id"] == seed.PARENT_OTHER for n in rows) == 1
     assert len(rows) == len({n["recipient_id"] for n in rows})
-    user = backend.users.get_user(seed.PARENT)
+    user = backend.users.get_user(seed.TEACHER)
     if feed_backend == "mock":
         event = next(e for e in store.state().events if e.action == "feed_post_created" and e.detail["post_id"] == own["id"])
         feed.notify_org(user, store.state().feed_posts[UUID(own["id"])], event)
@@ -1898,6 +1898,8 @@ def test_org_notice_only_org_and_valid_boolean(client, parent, teacher, feed_bac
     assert create(client, teacher, root=ORG, tags=[], notify="maybe").status_code == 422
     own = post(client, parent, tags=[], notify="true")
     assert own["lane"] == "class"
+    # 보호자가 올린 원 소식으로는 다른 보호자에게 알림이 가지 않아요.
+    assert post(client, parent, root=ORG, tags=[], notify="true")["lane"] == "org"
     assert not org_notices(feed_backend)
 
 
