@@ -163,9 +163,9 @@ def test_withdraw_processing_cannot_become_active_later(db_client, seeded_db, mo
     assert detail(db_client,key)['reading_review'] is None
 
 
-def meal(conn,key,name):
+def meal(conn,key,name,day=DAY):
     conn.execute(text("""INSERT INTO menu_book(org_id,document_id,day,meal,dishes,status)
-        VALUES (:org,:doc,:day,'점심',CAST(:dishes AS jsonb),'pending')"""),dict(org=seed.ORG,doc=key,day=DAY,
+        VALUES (:org,:doc,:day,'점심',CAST(:dishes AS jsonb),'pending')"""),dict(org=seed.ORG,doc=key,day=day,
         dishes=json.dumps([dict(name=name,marks='',numbers=[])])))
 
 
@@ -195,7 +195,8 @@ def test_withdraw_resyncs_reminders_and_hides_review_questions(db_client, seeded
     user=users.get_user(seed.DIRECTOR)
     monkeypatch.setattr(config,'settings',replace(config.settings,agent_design='a'))
     with seeded_db.begin() as c:
-        event(c,key,day=datetime.now(KST).date()+timedelta(days=1))
+        tomorrow=datetime.now(KST).date()+timedelta(days=1)
+        event(c,key,day=tomorrow)
         calendar.sync_reminders(c,seed.ORG)
         from app.modules.consultations.ports import open_document_check
         from app.modules.orchestration.store import enqueue_document
@@ -205,7 +206,7 @@ def test_withdraw_resyncs_reminders_and_hides_review_questions(db_client, seeded
             dict(document_id=str(d),side=side,chunk=0,line=1,days=[str(DAY)],value=str(DAY))
             for d,side in ((key,'new'),(other,'old'))],dict(what='[TEST] 날짜',closed=False))
         assert compare_review.unsettled(c,seed.ORG)
-        meal(c,key,'밥')
+        meal(c,key,'밥',tomorrow)
         c.execute(text("INSERT INTO memories(org_id,owner_id,child_id,kind,content,structured,confirm_status) VALUES (:org,:owner,:child,'care_note','[TEST] 키위 알레르기',CAST(:data AS jsonb),'confirmed')"),dict(org=seed.ORG,owner=seed.PARENT,child=seed.CHILD,data=json.dumps(dict(category='알레르기',items=['키위']))))
         c.execute(text("INSERT INTO menu_answers(org_id,document_id,item) VALUES (:org,:doc,'키위')"),dict(org=seed.ORG,doc=key))
         assert menu_questions.questions(c,seed.ORG,key)
