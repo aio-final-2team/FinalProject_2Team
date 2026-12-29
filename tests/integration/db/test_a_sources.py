@@ -224,7 +224,7 @@ def test_org_wide_activation_and_read_only_tools(seeded_db, pending, monkeypatch
     with seeded_db.begin() as conn:
         registered = conn.execute(text("""SELECT source_kind,input_version,classroom_id FROM agent_dispatch
             WHERE org_id=:org AND source_id=:doc ORDER BY source_kind"""), dict(org=ORG, doc=str(doc["id"]))).all()
-        assert registered == [("doc_compare", 1, None), ("menu_read", 1, None)]
+        assert registered == [("doc_compare", 1, None), ("event_read", 1, None), ("menu_read", 1, None)]
         before = conn.scalar(text("SELECT count(*) FROM events"))
         last_id = conn.scalar(text("SELECT coalesce(max(id),0) FROM events"))
         tables = ("requests", "request_messages", "cards", "card_evidence", "approvals",

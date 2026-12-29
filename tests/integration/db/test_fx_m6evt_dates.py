@@ -24,7 +24,7 @@ def test_disagreement_keeps_both_values_and_notifies_once(db_client, seeded_db, 
     entry.run_dispatch(compare_jobs.pending(seed.ORG, new))
     assert alerts(seeded_db) == [seed.TEACHER]
     assert len(show(db_client, new)["conflicts"]) == 1
-    assert upload(db_client, body(day), seed.TEACHER, [seed.CLASS_STAR]) == new
+    assert upload(db_client, body(day), seed.TEACHER, [seed.CLASS_STAR], expected=200) == new
 
 
 def test_other_room_and_matching_date_do_not_notify(db_client, seeded_db, reader):

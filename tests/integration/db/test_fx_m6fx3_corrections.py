@@ -21,10 +21,10 @@ def test_invalid_occurrence_waits_while_valid_one_survives(db_client, seeded_db)
 
 
 def test_wrong_weekday_is_a_question_before_any_correction(db_client, seeded_db):
-    doc = upload(db_client, "- 겨울공연: 2032-12-24(목)", rooms=[seed.CLASS_STAR])
+    doc = upload(db_client, "- 겨울공연: 2032-12-24(목)", rooms=[seed.CLASS_STAR], display_title="[TEST] 공연 안내")
     row, = show(db_client, doc)["event_review"]["rows"]
     assert row["status"] == "unread" and listed(db_client)["items"] == []
-    assert upload(db_client, "- 겨울공연: 2032-12-24(목)", rooms=[seed.CLASS_STAR]) == doc
+    assert upload(db_client, "- 겨울공연: 2032-12-24(목)", rooms=[seed.CLASS_STAR], display_title="[TEST] 공연 안내", expected=200) == doc
     with seeded_db.connect() as conn:
         assert conn.scalar(text("SELECT count(*) FROM notifications WHERE dedupe_key LIKE 'event_read:%'")) == 1
         assert not conn.scalar(text("SELECT count(*) FROM agent_reviews WHERE purpose='correction'"))

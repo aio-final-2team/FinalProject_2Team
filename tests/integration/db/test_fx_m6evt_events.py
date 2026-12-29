@@ -12,7 +12,7 @@ def test_each_event_is_kept_once_per_document_after_replay(db_client, seeded_db)
     doc = upload(db_client, body, rooms=[seed.CLASS_STAR])
     before = lines(db_client, doc)
     assert sorted((name,status) for name,_,status in before) == [("별빛체험","pending"),("하늘체험","unread")]
-    assert upload(db_client, body, rooms=[seed.CLASS_STAR]) == doc
+    assert upload(db_client, body, rooms=[seed.CLASS_STAR], expected=200) == doc
     entry.sweep(entry.datetime.now(entry.KST), "api")
     assert lines(db_client, doc) == before
     with seeded_db.connect() as conn:

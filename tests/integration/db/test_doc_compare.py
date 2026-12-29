@@ -30,12 +30,12 @@ def headers(key):
     return {"Authorization": "Bearer " + issue_token(users.get_user(key))}
 
 
-def upload(client, content, key=seed.DIRECTOR, rooms=(), **options):
+def upload(client, content, key=seed.DIRECTOR, rooms=(), expected=202, **options):
     response = client.post(BASE + "/documents", headers=headers(key),
                            files={"file": ("[TEST] 소식.txt", content.encode(), "text/plain")},
                            data={"visibility": "all", "doc_type": "notice", "effective_from": "2026-12-01",
                                  "display_title": content[:20], "classroom_ids": [str(r) for r in rooms], **options})
-    assert response.status_code == 202, response.text
+    assert response.status_code == expected, response.text
     return response.json()["document"]["id"]
 
 
