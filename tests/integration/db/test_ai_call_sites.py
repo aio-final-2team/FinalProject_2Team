@@ -476,7 +476,7 @@ def 자료끼리_맞춰_보기(app):
     from app.modules.orchestration import entry
 
     upload(f"재롱잔치는 12월 18일이에요. 하늘이와 노을이가 노래해요. {PHONE}")
-    doc, _ = upload(f"재롱잔치는 12월 17일이에요. 바다가 춤을 춰요. {PHONE}")
+    doc, _ = upload(f"재롱잔치는 12월 17일이에요. 바다가 춤을 춰요. {PHONE}", comparing=True)
     app.answers["자료 맞춰 보기"] = dict(conflicts=[])
     entry.run_dispatch(compare_jobs.pending(ORG, doc["id"]))
 

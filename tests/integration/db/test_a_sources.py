@@ -13,6 +13,7 @@ import pytest
 from sqlalchemy import exc, text
 
 from app.core import config, users
+from app.core.db import transaction
 from app.core.request_id import active_trace_id
 from app.core.schedule import KST
 from app.mock import seed
@@ -44,9 +45,19 @@ def pending(monkeypatch):
     return jobs
 
 
-def upload(body, rooms=(ROOM,), *, kind="notice", visibility="all", old=None):
-    return ingest.upload(users.get_user(seed.DIRECTOR), "[TEST] 안내.txt", body.encode(), kind, visibility,
-                         rooms, TODAY, old)
+def upload(body, rooms=(ROOM,), *, kind="notice", visibility="all", old=None, comparing=False):
+    """다른 자료와 맞춰 보기까지 끝난 자료. comparing이면 맞춰 보는 중이라 답에 아직 안 쓴다."""
+    doc, created = ingest.upload(users.get_user(seed.DIRECTOR), "[TEST] 안내.txt", body.encode(), kind, visibility,
+                                 rooms, TODAY, old)
+    if not comparing:
+        compared(doc["id"])
+    return doc, created
+
+
+def compared(doc):
+    with transaction() as conn:
+        conn.execute(text("UPDATE agent_dispatch SET status='done' WHERE source_kind='doc_compare' AND source_id=:doc"),
+                     dict(doc=str(doc)))
 
 
 def test_active_sources_and_parent_visibility(seeded_db, pending):
