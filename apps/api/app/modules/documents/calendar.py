@@ -7,8 +7,8 @@ from uuid import uuid4
 from sqlalchemy import text
 
 from app.core import config, scope
-from app.core.calendar import (check_closed_day, check_event_change, check_replaced, confirmed_item, disputed, event_changed, items,
-                               meeting_days, reminders)
+from app.core.calendar import (check_closed_day, check_confirmed_change, check_event_change, check_replaced, confirmed_item, disputed,
+                               event_changed, items, meeting_days, reminders)
 from app.core.db import transaction
 from app.core.errors import ApiError
 from app.core.schedule import KST
@@ -167,10 +167,11 @@ def confirm(user, body):
         read = one(here + " AND e.end_date IS NOT DISTINCT FROM :end_date AND e.status<>'confirmed'") or one(here + " AND e.status<>'confirmed'")
         if old and old["document_id"] != body["document_id"] and not (read and read["occasion"] == old["occasion"]):
             old = None  # 다른 자료의 다른 행사예요
-        if before:
-            check_event_change(user, (in_scope(user, old["document_id"]) if old else document)["classroom_ids"])
+        if old:
+            check_confirmed_change(user, old, body, in_scope(user, old["document_id"])["classroom_ids"])
         if before and (done := check_replaced(before, old, target, body)):
             return confirmed_item(dict(done))
+        check_confirmed_change(user, target, body, document["classroom_ids"])
         check_closed_day(user, body["closed"], *(e["closed"] for e in (target, old, read) if e and e["status"] != "unread"))
         _, checks = ledger(connection, user.org_id)
         chosen = target or read or old
@@ -217,18 +218,16 @@ def _settle_alike(connection, user, row, event_id, occasion):
 
 
 def remove(user, event_id, before=None):
-    """확인한 일정을 지우거나, AI가 옮긴 확인 전 줄을 일정이 아니라고 뺀다. 매주 하는 일의 확인 전 줄은 한꺼번에 빠진다."""
+    """확인한 일정을 지우거나, AI가 옮긴 확인 전 줄을 일정이 아니라고 뺀다. 확인한 일정을 내리는 것은 원장만 한다. 매주 하는 일의 확인 전 줄은 한꺼번에 빠진다."""
     from app.modules.documents.ingest import in_scope
 
     with transaction() as connection:
-        event = connection.execute(text("SELECT document_id,closed AND status<>'unread' AS closed FROM org_events "
+        event = connection.execute(text("SELECT document_id FROM org_events "
                                         "WHERE id=:id AND org_id=:org AND status<>'replaced'"),
                                    {"id": event_id, "org": user.org_id}).mappings().one_or_none()
     if event is None:
         scope._checked(user, None, False, "org_event", event_id)
     in_scope(user, event["document_id"])
-    check_closed_day(user, event["closed"])
-    check_event_change(user, remove=True)
     with transaction() as connection:
         lock(connection, user.org_id)
         now = connection.execute(text(EVENTS + " AND e.id=:id FOR UPDATE OF e"),
@@ -237,6 +236,9 @@ def remove(user, event_id, before=None):
             if before:
                 scope._checked(user, None, False, "org_event", event_id)
             return
+        check_closed_day(user, now["closed"] and now["status"] != "unread")
+        if now["status"] == "confirmed":
+            check_event_change(user, remove=True)
         if before and any(now[key] != value for key, value in before.items()):
             raise event_changed(now)
         connection.execute(text("""
