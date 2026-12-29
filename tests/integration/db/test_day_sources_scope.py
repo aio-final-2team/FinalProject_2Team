@@ -138,7 +138,7 @@ def test_day_tools_reach_writer_and_saved_card(db_client, seeded_db, menu, monke
     model(monkeypatch, write)
     with transaction() as conn:
         rid = start(conn, body=f"[TEST] {day} 행사와 점심은 뭐예요?")
-    result = run(seeded_db, rid)
+    result, = run(seeded_db, rid)
     assert calls == [dict(tool=t, args=dict(date=day)) for t in ("calendar", "meals")]
     assert result.cards[0].payload["check_result"]["passed"] and seen
     with transaction() as conn:
