@@ -1,3 +1,4 @@
+import { formatKST, isoKST as kst } from "@/domain/datetime";
 import { useState } from "react";
 import { ApiError } from "@/api/client";
 import { useConsultDelay, useRequest } from "@/api/requests";
@@ -5,12 +6,7 @@ import { Button } from "@/components/Button";
 import { Sheet } from "@/components/Sheet";
 import { useToast } from "@/components/Toast";
 
-const hm = (d: Date) => d.toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false });
-/** 서버가 받는 시각 모양: 한국 시각 오프셋을 붙인다 */
-const kst = (d: Date) => {
-  const k = new Date(d.getTime() + 9 * 3600_000).toISOString().slice(0, 19);
-  return `${k}+09:00`;
-};
+const hm = (d: Date) => formatKST(d, { hour: "2-digit", minute: "2-digit", hour12: false });
 const MINUTES = [10, 20, 30];
 
 /** 확정된 상담이 길어질 때 예상 종료를 기록한다(API 37). 상담이 시작된 뒤에만 눌린다. 뒤 상담이 겹치면 서버가 대체 시간을 안내한다 */
@@ -50,7 +46,7 @@ export function ConsultDelay({ requestId }: { requestId: string }) {
     <section className="grid gap-2 rounded-2xl bg-card px-4 py-3.5 shadow-card" aria-label="확정된 상담">
       <b className="text-callout">확정된 상담</b>
       <p className="text-[14.5px]">
-        {start.toLocaleDateString("ko-KR", { month: "long", day: "numeric", weekday: "short" })} {hm(start)}~{hm(end)} · {booking.room}
+        {formatKST(start, { month: "long", day: "numeric", weekday: "short" })} {hm(start)}~{hm(end)} · {booking.room}
         {saved && <span className="ml-1.5 font-semibold text-accent-ink">예상 종료 {hm(new Date(saved))}</span>}
       </p>
       <Button variant="tinted" size="sm" onClick={() => setOpen(true)} disabled={!started} lockedReason={started ? undefined : "상담이 시작된 뒤에 기록할 수 있어요"}>

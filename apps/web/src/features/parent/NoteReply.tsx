@@ -1,3 +1,4 @@
+import { formatKST } from "@/domain/datetime";
 import { useState } from "react";
 import { Link } from "react-router";
 import { ApiError } from "@/api/client";
@@ -8,7 +9,7 @@ import { useToast } from "@/components/Toast";
 import type { DailyNote } from "@/domain/notes";
 import { PARENT_LABEL, type Status } from "@/domain/status";
 
-const hm = (iso: string) => new Date(iso).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false });
+const hm = (iso: string) => formatKST(iso, { hour: "2-digit", minute: "2-digit", hour12: false });
 
 /** 보낸 알림장 아래: 준비물 챙겼어요(API 68), 선생님께 답장하기(API 62)와 보낸 답장 */
 export function NoteReply({ note }: { note: DailyNote }) {
