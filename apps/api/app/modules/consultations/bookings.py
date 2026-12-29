@@ -70,18 +70,29 @@ def book_slot(connection, slot, *, request_id, confirmed_by, card=None, mode="in
 
 
 def hand_over(connection, org_id, request_id, teacher):
-    """아직 시작하지 않은 확정 상담을 새 담임에게 넘겨요. 그 시간에 새 담임의 다른 확정 상담이 있으면 그대로 둬요."""
+    """아직 시작하지 않은 확정 상담을 새 담임에게 넘겨요. 그 시간에 새 담임의 다른 확정 상담이 있으면 그대로 둬요. 넘긴 예약 ID를 돌려줘요."""
     row = connection.execute(text("""
         SELECT * FROM consultation_bookings WHERE org_id=:org AND request_id=:request AND status='confirmed'
           AND teacher_id<>:teacher AND lower(period)>clock_timestamp()
     """), {"org": org_id, "request": request_id, "teacher": teacher}).mappings().one_or_none()
     if row is None:
-        return
+        return None
     lock_resources(connection, [row, {**row, "teacher_id": teacher}])
-    if not _taken(connection, row, row["period"].lower, row["period"].upper, mode="video", teacher=teacher):
-        values = {"id": row["id"], "slot": row["slot_id"], "teacher": teacher}
-        connection.execute(text("UPDATE consultation_bookings SET teacher_id=:teacher WHERE id=:id"), values)
-        connection.execute(text("UPDATE consultation_slots SET teacher_id=:teacher WHERE id=:slot"), values)
+    if _taken(connection, row, row["period"].lower, row["period"].upper, mode="video", teacher=teacher):
+        return None
+    values = {"id": row["id"], "slot": row["slot_id"], "teacher": teacher}
+    connection.execute(text("UPDATE consultation_bookings SET teacher_id=:teacher WHERE id=:id"), values)
+    connection.execute(text("UPDATE consultation_slots SET teacher_id=:teacher WHERE id=:slot"), values)
+    return row["id"]
+
+
+def upcoming(connection, org_id, classroom_id, teacher):
+    """그 반 아이의 아직 시작하지 않은 확정 상담 가운데 이 선생님이 맡은 것이에요."""
+    return connection.execute(text("""
+        SELECT b.id,b.request_id FROM consultation_bookings b JOIN requests r ON (r.org_id,r.id)=(b.org_id,b.request_id)
+        WHERE b.org_id=:org AND r.classroom_id=:room AND b.teacher_id=:teacher AND b.status='confirmed'
+          AND lower(b.period)>clock_timestamp() ORDER BY b.id
+    """), {"org": org_id, "room": classroom_id, "teacher": teacher}).all()
 
 
 def require_room(connection, booking, start, end):
