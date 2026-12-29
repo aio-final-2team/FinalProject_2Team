@@ -13,6 +13,7 @@ import pytest
 from sqlalchemy import exc, text
 
 from app.core import config, users
+from app.core.db import transaction
 from app.core.request_id import active_trace_id
 from app.core.schedule import KST
 from app.mock import seed
@@ -44,9 +45,19 @@ def pending(monkeypatch):
     return jobs
 
 
-def upload(body, rooms=(ROOM,), *, kind="notice", visibility="all", old=None):
-    return ingest.upload(users.get_user(seed.DIRECTOR), "[TEST] 안내.txt", body.encode(), kind, visibility,
-                         rooms, TODAY, old)
+def upload(body, rooms=(ROOM,), *, kind="notice", visibility="all", old=None, comparing=False):
+    """다른 자료와 맞춰 보기까지 끝난 자료. comparing이면 맞춰 보는 중이라 답에 아직 안 쓴다."""
+    doc, created = ingest.upload(users.get_user(seed.DIRECTOR), "[TEST] 안내.txt", body.encode(), kind, visibility,
+                                 rooms, TODAY, old)
+    if not comparing:
+        compared(doc["id"])
+    return doc, created
+
+
+def compared(doc):
+    with transaction() as conn:
+        conn.execute(text("UPDATE agent_dispatch SET status='done' WHERE source_kind='doc_compare' AND source_id=:doc"),
+                     dict(doc=str(doc)))
 
 
 def test_active_sources_and_parent_visibility(seeded_db, pending):
@@ -70,8 +81,8 @@ def test_class_and_complaint_scope(seeded_db, pending):
     with seeded_db.begin() as conn:
         assert len(ports.documents(conn, ORG, STAFF, "daily_note", "notice", EVENT)) == 1
         rows = ports.event_lines(conn, ORG, PARENT, "complaint", EVENT)
-        assert [r["content"] for r in rows] == [f"{EVENT} 통신문"]
-        for kind in ("schedule", "menu", "child_records", "daily_notes", "care"):
+        assert {r["content"] for r in rows} == {f"{EVENT} 통신문", f"{EVENT} 일정"}
+        for kind in ("child_records", "daily_notes", "care", "consult_timetable"):
             with pytest.raises(ValueError):
                 ports.documents(conn, ORG, PARENT, "complaint", kind, EVENT)
         with pytest.raises(PermissionError):
@@ -92,11 +103,13 @@ def test_validate_entire_replacement_before_card_write(seeded_db, monkeypatch, p
         notice, schedule = sorted(ports.event_lines(conn, ORG, PARENT, "inquiry", EVENT), key=lambda r: r["source"])
         good = dict(chunk_id=notice["id"], quote="수건", score=1.0)
         args = conn, ORG, PARENT, "complaint", card
-        for bad in (dict(good, quote="없는 구절"), dict(good, chunk_id=schedule["id"], quote=EVENT),
+        for bad in (dict(good, quote="없는 구절"), dict(good, chunk_id=schedule["id"], quote="수건"),
                     dict(good, chunk_id=None, source="daily_record")):
             with pytest.raises(ValueError):
                 ports.replace_evidence(*args, [good, bad])
         assert not writes
+        schedule_ref = dict(good, chunk_id=schedule["id"], quote=EVENT)
+        assert ports.verified_evidence(conn, ORG, PARENT, "complaint", [schedule_ref]) == [schedule_ref]
         ports.replace_evidence(*args, [good, good])
         assert writes == [(conn, ORG, card, [good], PARENT)]
         req = dict(id=uuid4(), org_id=ORG, classroom_id=ROOM, requester_id=seed.PARENT, child_id=seed.CHILD,

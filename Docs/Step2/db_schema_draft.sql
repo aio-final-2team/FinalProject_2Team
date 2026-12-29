@@ -1138,7 +1138,7 @@ CREATE TABLE class_meetup_rsvps (
     FOREIGN KEY (guardian_id,org_id) REFERENCES users(id,org_id)
 );
 
--- 보호자가 놓친 글을 열면 마지막 읽음과 세 줄 요약을 보관해요.
+-- 보호자가 놓친 글을 열면 마지막 읽음과 짧은 요약을 보관해요.
 
 CREATE TABLE class_missed_reads (
     org_id uuid NOT NULL,
@@ -1146,7 +1146,7 @@ CREATE TABLE class_missed_reads (
     guardian_id uuid NOT NULL,
     read_at timestamptz,
     cache_key text NOT NULL DEFAULT '',
-    summary jsonb CHECK (jsonb_typeof(summary) = 'array' AND jsonb_array_length(summary) = 3),
+    summary jsonb CHECK (jsonb_typeof(summary) = 'array' AND jsonb_array_length(summary) > 0),
     PRIMARY KEY (classroom_id,guardian_id),
     FOREIGN KEY (classroom_id,org_id) REFERENCES classrooms(id,org_id),
     FOREIGN KEY (guardian_id,org_id) REFERENCES users(id,org_id)
@@ -1581,8 +1581,16 @@ CREATE INDEX menu_book_day ON menu_book(org_id,day);
 CREATE TABLE menu_item_links (
     item text PRIMARY KEY,
     names jsonb NOT NULL CHECK (jsonb_typeof(names)='array'),
-    beyond boolean NOT NULL,
-    words jsonb NOT NULL CHECK (jsonb_typeof(words)='array')
+    beyond boolean NOT NULL
+);
+
+-- 음식 이름으로는 그 품목이 들었을 만한데 표시가 없는지 읽어 둔 답(0074). 같은 글은 다시 읽지 않아요.
+CREATE TABLE menu_name_reads (
+    item text NOT NULL,
+    dish text NOT NULL,
+    marks text NOT NULL,
+    doubt boolean NOT NULL,
+    PRIMARY KEY (item,dish,marks)
 );
 
 -- 번호로 알 수 없는 음식을 식단 올린 사람에게 물은 추천과 답(0074).

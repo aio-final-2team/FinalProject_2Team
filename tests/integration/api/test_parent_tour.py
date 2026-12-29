@@ -229,12 +229,14 @@ def test_unsent_post_survives_the_app_being_closed(tour):
     page.goto("http://localhost/parent/feed")
     write = page.get_by_role("button", name=re.compile("에 글쓰기$"))
     write.click()
+    page.get_by_role("button", name="사진 없이 글만 쓰기").click()
     page.get_by_label("내용").fill("[TEST] 쓰다 만 글")
     page.reload()
     write.click()
     assert page.get_by_label("내용").input_value() == "[TEST] 쓰다 만 글"
-    page.get_by_role("button", name="닫기", exact=True).last.click()
+    page.get_by_role("button", name="닫기", exact=True).click(position={"x": 5, "y": 5})  # 창 바깥을 누른다
     page.get_by_role("button", name="지우고 닫기").click()
     page.get_by_label("내용").wait_for(state="detached")
     write.click()
+    page.get_by_role("button", name="사진 없이 글만 쓰기").click()
     assert page.get_by_label("내용").input_value() == ""

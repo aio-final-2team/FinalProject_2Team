@@ -1,3 +1,4 @@
+import { distinctNotifications } from "@/api/notifications";
 import { setTheme, useTheme } from "@/app/theme";
 /* 학부모 v2 · 전체(P10)와 알림(P9). 캔버스 형태 그대로.
    전체에는 내 정보 시트에 있던 것(내 AI 기억·동의·계정·로그아웃)이 들어온다(12/22 성주). */
@@ -101,7 +102,7 @@ export function AlertsV2() {
   const nav = useNavigate();
   const qc = useQueryClient();
   const { pick, kids } = useChild();
-  const items = list.data?.items ?? [];
+  const items = distinctNotifications(list.data?.items ?? []);
   const day = (n: Notification) => kstDay(n.deliver_after);
   const groups: { d: string; items: Notification[] }[] = [];
   for (const n of items) { const d = day(n); let g = groups.find((x) => x.d === d); if (!g) { g = { d, items: [] }; groups.push(g); } g.items.push(n); }

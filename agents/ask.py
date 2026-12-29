@@ -55,6 +55,7 @@ SITES = {
     "품질 채점": Site("QUALITY", "answer_score", retry=False),
     "오늘 마무리": Site("SUPERVISOR", "day_close"),
     "품목 잇기": Site("CHECKER", "menu_allergy", timeout=12.0),
+    "음식 이름 읽기": Site("CHECKER", "menu_allergy", timeout=30.0),
     "음식 추천": Site("CHECKER", "menu_allergy", timeout=12.0),
     "원 자료 옮기기": Site("DOCUMENT", "menu_book", timeout=45.0),
     "자료 맞춰 보기": Site("DOCUMENT", "doc_compare", timeout=45.0),

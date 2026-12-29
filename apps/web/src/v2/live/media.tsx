@@ -59,10 +59,10 @@ export function useKids(enabled = true, of?: string) {
   const own = useClassId(), cls = of ?? own;
   return useQuery({ enabled: enabled && !!cls, queryKey: ["v2-kids", cls], queryFn: () => api<{ items: Kid[] }>(`/api/v1/classrooms/${cls}/children`).then((r) => r.items), staleTime: 5 * 60_000 });
 }
-/** 이름 → 사진(캔버스 글에 이름만 있을 때) */
+/** 아이 id → 사진. 이름이 같은 아이가 있어 이름으로는 찾지 않는다. id가 없거나 우리 반 목록에 없으면 기본 얼굴 */
 export function useKidPhotos() {
   const q = useKids();
-  return (name: string) => q.data?.find((k) => k.display_name === name)?.profile_photo;
+  return (id?: string | null) => id ? q.data?.find((k) => k.id === id)?.profile_photo : undefined;
 }
 
 /** 오늘(한국 시간)과 이번 주 월~금 */
@@ -88,7 +88,7 @@ export function AiLine({ who, children }: { who?: string; children: React.ReactN
 }
 
 /** 근거 두 모양을 함께 받는다: 카드 상세 EvidenceView(document_title·effective_from·quote), /staff/ask StaffEvidence(title·effective_date, 인용 없음) */
-export type Evidence = { document_id?: string; document_title?: string; title?: string; location?: string | null; effective_from?: string | null; effective_date?: string | null; quote?: string | null };
+export type Evidence = { source_kind?: "document" | "director_instruction"; document_id?: string; document_title?: string; title?: string; location?: string | null; effective_from?: string | null; effective_date?: string | null; quote?: string | null };
 const evTitle = (e: Evidence) => e.document_title ?? e.title ?? "원 자료";
 const evDate = (e: Evidence) => e.effective_from ?? e.effective_date ?? null;
 /** 근거 칩: 누르면 원 자료의 그 부분이 아래 시트로 열린다(노션 AI·Perplexity 출처 미리보기) */

@@ -1,5 +1,6 @@
 """[TEST] 최초 호출, 자료 재조회와 재작성에서 다른 아이 이름이 되살아나지 않아요."""
 
+import json
 from copy import deepcopy
 from dataclasses import replace
 from uuid import uuid4
@@ -7,6 +8,21 @@ from uuid import uuid4
 from agents.graphs.daily_note import draft_daily_notes
 from app.modules.daily_notes import runner
 from tests.unit.test_note_gather import Model, Toolbox
+
+
+class Checker(Model):
+    """일반 검사 답은 차례로, 다시 묻는 문장은 모두 다른 아이 이야기라고 답해요."""
+
+    def __init__(self, *answers):
+        super().__init__(*answers)
+        self.asked = []
+
+    def json(self, system, user):
+        data = json.loads(user)
+        if "sentences" not in data:
+            return super().json(system, user)
+        self.asked.append(data)
+        return {"answers": [{"no": row["no"], "answer": True} for row in data["sentences"]]}
 
 
 def test_other_names_stay_local_through_gather_review_and_rewrite(monkeypatch):
@@ -19,12 +35,14 @@ def test_other_names_stay_local_through_gather_review_and_rewrite(monkeypatch):
     toolbox = Toolbox([{"title": "나래와 블록", "content": "나래가 탑을 쌓음"}])
     gather = Model({"calls": [{"tool": "child_photos"}]}, {"calls": []})
     writer = Model({"child": "가온이와 나래가 탑을 쌓았어요."})
-    checker = Model({"checks": [{"item_key": "child", "kind": "not_in_memo", "problem": "나래가 있었나요?"}]},
-                    {"checks": []})
+    checker = Checker({"checks": [{"item_key": "child", "kind": "not_in_memo", "problem": "나래가 있었나요?"}]},
+                      {"checks": []})
 
     [note] = draft_daily_notes(payload, writer, checker, workers=1, toolbox_for=lambda _: toolbox, gather_model=gather)
     assert gather.calls == writer.calls == checker.calls == 2
-    assert "나래" not in str(gather.users + writer.users + checker.users)
+    assert "나래" not in str(gather.users + writer.users + checker.users + checker.asked)
+    assert [row["text"] for data in checker.asked for row in data["sentences"]] == [
+        "가온이와 [가림1]가 탑을 쌓았어요.", "[TEST] 가온이와 [가림1]가 내일 블록 놀이, [이메일]"]
     token = gather.users[0]["teacher_memo"].split("와 ", 1)[1].split("가 내일", 1)[0]
     assert token.startswith("⟪") and token.endswith("⟫")
     assert gather.users[0]["teacher_memo"] == f"[TEST] 가온이와 {token}가 내일 블록 놀이, [이메일]"
@@ -43,7 +61,7 @@ def test_parallel_notes_keep_only_each_own_name():
     payload = dict(note_date="2026-12-17", activities="블록 놀이", children=children,
                    roster_names=["가온", "나래", "하늘"])
     writer = Model({"child": memo})
-    checker = Model({"checks": [{"kind": "sensitive", "problem": memo}]})
+    checker = Checker({"checks": [{"kind": "sensitive", "problem": memo}]})
 
     notes = draft_daily_notes(payload, writer, checker, workers=2)
     for data in writer.users + checker.users:
@@ -59,7 +77,10 @@ def test_parallel_notes_keep_only_each_own_name():
                  if own == "가온" else data["child_memo"].removeprefix("[TEST] ").split("이와 나래", 1)[0])
         assert token.startswith("⟪") and token.endswith("⟫")
         assert data["child_memo"] == memo.replace(other, token)
-    assert len(writer.users) == len(checker.users) == 2
+    assert len(writer.users) == len(checker.users) == len(checker.asked) == 2
+    for data in checker.asked:
+        own, other = ("가온", "나래") if data["facts"]["child"] == "가온" else ("나래", "가온")
+        assert own in str(data["sentences"]) and other not in str(data["sentences"])
     assert {data["child_name"] for data in writer.users} == {"가온", "나래"}
     assert all(any(name in data["child_memo"] for data in checker.users) for name in ("가온", "나래"))
     assert {data["child_memo"] for data in writer.users} == {data["child_memo"] for data in checker.users}

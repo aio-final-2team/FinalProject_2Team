@@ -1,0 +1,18 @@
+[
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_typed_chip_label_keeps_the_open_pickup_form_and_uses_the_plan[390]",
+    "outcome": "failed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_typed_chip_label_keeps_the_open_pickup_form_and_uses_the_plan[1280]",
+    "outcome": "failed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_clicked_reply_chip_keeps_typed_text_and_opens_the_reply_form[390]",
+    "outcome": "failed"
+  },
+  {
+    "test": "tests/integration/api/test_buddy_ask.py::test_clicked_reply_chip_keeps_typed_text_and_opens_the_reply_form[1280]",
+    "outcome": "failed"
+  }
+]

@@ -1,0 +1,51 @@
+[
+  {
+    "id": "typed_reply_label_in_pickup_form",
+    "input": "선생님께 답장 쓸게요",
+    "action": "type_and_submit",
+    "setup": "type=pickup&form=1; 오는 분=[TEST] 보호자; 시간=16:30",
+    "expected": "parent/ask 1회; 응답 대기 중 기존 하원 양식·오는 분·시간 유지; 답장 입력으로 바뀌지 않음"
+  },
+  {
+    "id": "clicked_reply_chip",
+    "input": "선생님께 답장 쓸게요",
+    "action": "click_chip",
+    "setup": "note=2026-12-21",
+    "expected": "답장 입력 열림; parent/ask 0회"
+  },
+  {
+    "id": "typed_medication_label",
+    "input": "약을 보내려고 해요",
+    "action": "type_and_submit",
+    "setup": "일반 대화",
+    "expected": "parent/ask 1회; 서버 계획으로 표시"
+  },
+  {
+    "id": "clicked_medication_chip",
+    "input": "약을 보내려고 해요",
+    "action": "click_chip",
+    "setup": "일반 대화",
+    "expected": "투약 입력 열림; 다음 글은 투약 확인 카드로 감"
+  },
+  {
+    "id": "keep_typed_text_when_clicking",
+    "input": "오늘 뭐 먹었어?",
+    "action": "click_different_chip",
+    "setup": "입력창에 추천 문구와 같은 글을 직접 적음",
+    "expected": "직접 쓰던 글 유지"
+  },
+  {
+    "id": "hide_only_used_id",
+    "input": "같은 표시 문구",
+    "action": "click_one_id",
+    "setup": "표시 문구는 같고 id가 다른 두 단추",
+    "expected": "누른 id만 사용 이력에 남고 다른 id는 유지"
+  },
+  {
+    "id": "reply_after_click",
+    "input": "[TEST] 알려주셔서 감사합니다",
+    "action": "type_after_reply_chip",
+    "setup": "답장 칩 실제 클릭",
+    "expected": "다음 글은 서버 계획 없이 알림장 답장 확인 카드로 감"
+  }
+]

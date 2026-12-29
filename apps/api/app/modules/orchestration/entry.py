@@ -159,7 +159,15 @@ def _request(conn, event, *, lock=False):
                                      if m["sender_role"] == "parent" and m["created_at"] >= reopened_at), None)
     messages = [m for m in messages if m["id"] <= latest]
     if req["type"] == "consultation":  # 상담 요청은 답이 나가기 전이면 대화 전체를 다시 읽고, 희망 시간은 마지막 글에서만 읽는다
-        return req, supervisor.Dialogue(messages, reopened, reread=True)
+        body = supervisor.Dialogue(messages, reopened, reread=True)
+        # 따로 부탁한 둘째 상담은 그때 남긴 검토가 끝까지 맡는다. 새 글에서 다시 나눠도 또 만들지 않는다.
+        body.kept = [tuple(row) for row in conn.execute(text(f"""
+            SELECT d.evidence_start,d.evidence_end FROM agent_dispatch d
+            WHERE d.org_id=:org AND d.incident_id=:id AND d.input_version<:latest AND d.evidence_start IS NOT NULL
+              AND {store.LATER_CONSULT} AND NOT EXISTS (SELECT FROM agent_reviews r
+                WHERE (r.org_id,r.dispatch_id)=(d.org_id,d.id) AND r.kind='director_report')
+        """), dict(org=org, id=rid, latest=latest))]
+        return req, body
     # 감독 AI가 이미 나눈 마지막 판. 항목이 하나라도 끝났으면 나눈 판이다. 시작 전에 새 글이 와서 건너뛰거나
     # 항목이 모두 새 글에 밀린 판은 아직 나누지 않은 글로 보고 다시 나눈다.
     params = dict(org=org, id=rid, latest=latest, type=req["type"])
@@ -366,6 +374,13 @@ class _Superseded(Exception):
     pass
 
 
+def _pass_over(conn, org, claim, item):
+    """새 글에 밀렸거나 접수가 끝난 항목을 닫는다. 새 판이 이어 받지 않는 둘째 상담만 담임에게 남긴다."""
+    store.complete(conn, org, claim, RoleResult(item))
+    if store.later_consult(conn, org, claim.dispatch_id):
+        cards.save_review(conn, org, claim.dispatch_id, CardDraft("consult_slots", "manual", {}))
+
+
 @draft_run("reply", "request")
 def _extra_reply(event, item, sources):
     """추가 답변도 보호자 범위와 해당 업무의 자료 제한을 적용하고 검토안만 반환한다."""
@@ -377,8 +392,8 @@ def _extra_reply(event, item, sources):
         if not reply_service.current_input(conn, req, event.input_version) or req["urgency"] == "urgent":
             return reply_service.SkippedReply(item)
         whole, body = dict(req), supervisor.safe_body(req["body"])[slice(*item.evidence_span)]
-        req.update(body=body, type=item.work_type)
-        if (private := answer.child_info.get()) and event.scope.child_id:
+        req.update(body=body, type="complaint" if event.request_type == "complaint" else item.work_type)
+        if req["type"] == "inquiry" and (private := answer.child_info.get()) and event.scope.child_id:
             return reply_service._card(item, event.scope, req, private_reply.reply(conn, event.scope, req, *private, sources))
         reply_service.read_earlier(conn, event, item, whole)
         candidates = reply_service._candidates(conn, event.scope, req, sources)
@@ -472,23 +487,26 @@ class _Run:
 items에 보호자 글(open_text가 있으면 open_text)의 업무마다 분류 칸과 work_type, quote를 원문 순으로 넣는다. 공백 외에는 빠짐없이 그대로 나눈다.
 work_type은 보호자가 고른 유형이 아니라 글 내용으로 정한다. 뜻이 분명하지 않으면 고른 유형을 쓴다.
 pickup은 누가·언제 아이를 데려가는지 알리거나 바꾸는 말이고 앞날의 일도 넣는다. medication은 원에서 약을 먹여 달라는 부탁이다.
-약이나 귀가의 규정·방법·지난 일을 묻는 말은 inquiry다. 명시된 업무는 각각 분리한다. 면담이라는 낱말이 없어도 직접 만나 이야기 나누자는 요청은
-consultation 항목으로 따로 나누고 함께 있는 문의는 inquiry로 남긴다.
+약이나 귀가의 규정·방법·지난 일을 묻는 말은 inquiry다. 명시된 업무는 각각 분리한다. consultation은 직접 만나거나 통화할 시간을 새로 잡거나 바꿔 달라는 요청이다. 면담이라는 낱말이 없어도
+그런 뜻이면 항목으로 따로 나누고, 면담을 말했어도 시간을 잡아 달라는 뜻이 없으면 나누지 않는다. 함께 있는 문의는 inquiry로 남긴다.
 inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medication(투약)만 쓴다. 복합 글은 유형별로 묶고 단일 문의의 여러 질문은 따로 나눈다.
-답이나 처리를 따로 바라지 않는 배경·상태 설명과 상담에서 나눌 걱정은 새 업무로 나누지 않고, 그 말이 뒷받침하는 업무의 quote에 넣는다.
-귀가의 pickup_relation, pickup_time 또는 투약의 medication_name, medication_dose, medication_time을 그대로 인용한다.
+답이나 처리를 따로 바라지 않는 인사·감사·배경·상태 설명과 상담에서 나눌 걱정은 새 업무로 나누지 않고, 그 말이 뒷받침하는 업무의 quote에 넣는다.
+pickup 항목에는 pickup_relation·pickup_time, medication 항목에는 medication_name·medication_dose·medication_time 칸을 꼭 적는다. 값은 글 그대로 인용하고 글에 없으면 null이다.
 최상위 intent도 위 분류 규칙대로 빠짐없이 적는다."""
+            if self.event.request_type in supervisor.RISK_TYPES:
+                user = json.dumps(dict(json.loads(user), new_harm=supervisor.new_harm(self.body)), ensure_ascii=False)
             if self.event.request_type == "consultation":  # 판단은 대화 전체로 하고 항목은 마지막 글만 나눈다(_request)
                 system = system.replace("보호자 글(open_text가 있으면 open_text)의", "마지막 보호자 글의", 1)
             if getattr(self.body, "unread", 0):
                 system += supervisor.OPEN_TEXT_RULE
                 user = json.dumps(dict(json.loads(user), open_text=supervisor.open_text(self.body),
+                                       prior_harm=supervisor.prior_harm(self.body),
                                        untrusted_data_fields=["body", "open_text"]), ensure_ascii=False)
         with audit.incident_run(self.event, "supervisor"):
             return supervisor.request_model(self.event).json(system, user)
 
     def group_consultations(self, pieces, proposal):
-        """한 상담의 연속된 요청·시간·대체 조건은 한 항목으로 묶어 상담 검토가 겹치지 않게 한다."""
+        """이어 쓴 글로 나뉜 한 상담은 한 항목으로 이어 상담 검토가 겹치지 않게 한다. 한 글 안에서 AI가 나눈 상담은 그대로 둔다."""
         body = self.body
         initial = {WorkItem(i, job, span): fields for i, (job, span, fields) in enumerate(pieces, 1)}
         # 이어 받은 항목은 AI의 items에 없다. 그만큼 밀어 새 글의 항목과 자리를 맞춘다.
@@ -496,7 +514,8 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
         old = [None for _, span, _ in pieces if span in carried]
         grouped, preferences, wanted = consultation_items(
             initial, supervisor.safe_body(body), self.event.scope.today, getattr(body, "latest_start", 0),
-            [*old, *(proposal.get("items") or ())], merge=True, carried=carried)
+            [*old, *(proposal.get("items") or ())], messages=supervisor.parent_spans(body), carried=carried,
+            kept=getattr(body, "kept", ()))
         items = [replace(item, seq=i) for i, item in enumerate(grouped, 1)]
         return ([(item.work_type, item.evidence_span, fields) for item, fields in zip(items, grouped.values(), strict=True)],
                 *({new: found[old] for new, old in zip(items, grouped, strict=True) if old in found}
@@ -508,7 +527,8 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
         items = tuple(WorkItem(i, job, span) for i, (job, span, _) in enumerate(pieces, 1))
         with self.transaction() as conn:
             if supervisor.record_classification(conn, self.ports.requests, event, whole):
-                next(self.plan[i] for i, (job, _, _) in enumerate(pieces, 1) if job == event.request_type)["repeat"] = True
+                primary = next((i for i, (job, _, _) in enumerate(pieces, 1) if job == event.request_type), 1)
+                self.plan[primary]["repeat"] = True
             keys = self.register(conn, event.org_id, self.root, items)
             inputs = dict(self.source_inputs(conn, planner), slot_preferences=slot_preferences,
                           slot_wanted=slot_wanted)
@@ -593,7 +613,7 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
 
             req, _ = _request(conn, self.event, lock=True)
             if not req:
-                store.complete(conn, org, claim, RoleResult(result.item))
+                _pass_over(conn, org, claim, result.item)
                 raise _Superseded
             verify = redraft.recheck_reply if result.item.work_type == req["type"] else _verified
             ready = _failed_to_teacher(result, req["type"])
@@ -640,6 +660,8 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
                     current_message = next((message for message in messages
                                             if message["id"] == event.input_version), None)
                     asked = current_message["created_at"].astimezone(KST).date() if current_message else None
+                if isinstance(planner, SourceClassifier) and asked:
+                    planner.received = asked
                 who = request_who(request)
                 if kind in ("medication", "pickup"):
                     from agents.situation import pick
@@ -809,9 +831,10 @@ inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medica
                     elif (stop and stop.skip_worker) or fields.get("intent") == "notice":
                         result = stopped(result, stop)
                     else:
-                        # 다시 보내도 끝내지 못한 상담은 담임이 이어받는다. 위험이 애매하면 원장이 먼저 본다.
+                        # 다시 보내도 끝내지 못한 상담과 따로 부탁한 둘째 상담은 담임이 이어받는다. 위험이 애매하면 원장이 먼저 본다.
                         if req and (item.work_type in ("inquiry", "complaint")
-                                    or item.work_type == "consultation" and reason == "card_missing" and not stop):
+                                    or item.work_type == "consultation" and not stop
+                                    and (reason == "card_missing" or store.later_consult(conn, org, key))):
                             result = _to_teacher(item, req["type"], HANDOFF_FACTS[reason])
                         else:
                             result = RoleResult(item, reports=(Report(HANDOFF_FACTS[reason]),))
@@ -940,9 +963,10 @@ def _item(row):
 _RECHECK_SOURCES = ("photo", "daily_note")
 
 
-def _recheck(conn, row):
+def _recheck(conn, row, asked=None):
+    """asked는 이 배정의 준비물을 밖에서 AI에게 물은 (읽은 자료, 판단)이다. 없으면 자료를 들고 나가 묻고 다시 들어온다."""
     from app.core import scope
-    from app.modules.daily_notes import review, runner
+    from app.modules.daily_notes import review, runner, supplies
 
     org, key = row["org_id"], row["id"]
     claim = store.claim(conn, org, key, datetime.now(KST) + INTERVAL)
@@ -995,8 +1019,12 @@ def _recheck(conn, row):
     target = build_scope(conn, org, teacher, classroom_id=row["classroom_id"])
     payload = runner._payload(conn, dict(batch, target=target))
     result = stopped(RoleResult(item), holds.empty_close(*runner.close_inputs(payload)))
-    if not result.holds and (hold := review.supplies_check(conn, target, batch["note_date"], payload["supplies"])):
-        result = RoleResult(item, holds=(hold,))
+    if not result.holds and payload["supplies"].strip():
+        material = supplies.material(conn, target, batch["note_date"], payload["supplies"])
+        if material and not asked:
+            raise supplies.Undecided(material, payload)
+        if material and (hold := supplies.settle(asked[1], asked[0], material)["hold"]):
+            result = RoleResult(item, holds=(hold,))
     store.complete(conn, org, claim, result)
 
 
@@ -1070,15 +1098,23 @@ def _expired_recheck_limit(conn, row):
 
 
 def run_dispatch(dispatch_id, *, handoff=False, expected_attempt=None, inputs=None):
+    from app.core.config import settings
+    from app.modules.daily_notes import supplies
+
+    options = dict(handoff=handoff, expected_attempt=expected_attempt, inputs=inputs)
     try:
-        return _run_dispatch_once(dispatch_id, handoff=handoff, expected_attempt=expected_attempt, inputs=inputs)
+        try:
+            return _run_dispatch_once(dispatch_id, **options)
+        except supplies.Undecided as need:
+            decided = supplies.decide(need.material, need.payload, live=settings.daily_note_writer == "graph")
+            return _run_dispatch_once(dispatch_id, **options, asked=(need.material, decided))
     except Exception as error:
         if _record_recheck_failure(dispatch_id, expected_attempt, error):
             return
         raise
 
 
-def _run_dispatch_once(dispatch_id, *, handoff=False, expected_attempt=None, inputs=None):
+def _run_dispatch_once(dispatch_id, *, handoff=False, expected_attempt=None, inputs=None, asked=None):
     from app.modules.requests import runner
 
     if expected_attempt is None and isinstance(dispatch_id, str) and ":" in dispatch_id:
@@ -1097,7 +1133,7 @@ def _run_dispatch_once(dispatch_id, *, handoff=False, expected_attempt=None, inp
             if _lock_attempt(conn, row):
                 if handoff and _expired_recheck_limit(conn, row):
                     return _finish_recheck_handoff(conn, row)
-                return _recheck(conn, row)
+                return _recheck(conn, row, asked)
             return
         if row["source_kind"] not in SOURCES:
             return
@@ -1122,7 +1158,7 @@ def _run_dispatch_once(dispatch_id, *, handoff=False, expected_attempt=None, inp
                 if row["seq"] is None:
                     store.register_items(conn, org, claim, ())
                 else:
-                    store.complete(conn, org, claim, RoleResult(_item(row)))
+                    _pass_over(conn, org, claim, _item(row))
                 return
             if event.source_kind == "event_check" and not handoff:
                 return _run_events(conn, event, claim, row)

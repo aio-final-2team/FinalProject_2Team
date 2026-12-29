@@ -15,9 +15,11 @@ from app.core.auth import issue_token
 from app.core.schedule import KST
 from app.maintenance.doc_compare import backfill
 from app.mock import seed
-from app.modules.documents import compare_check, compare_jobs, event_jobs
+from app.modules.documents import compare_check, compare_jobs, event_jobs, ports, search
 from app.modules.orchestration import entry
+from app.modules.orchestration.interfaces import Scope
 from tests.integration import event_ledger
+from tests.integration.db import test_a_reply as asking
 from tests.integration.db.test_pr2fix_int import design_a as design_a
 
 BASE = "/api/v1"
@@ -123,6 +125,118 @@ def test_parent_sees_only_which_line_is_being_checked(db_client, reader):
     opened = db_client.get(f"{BASE}/documents/{old}", headers=headers(seed.PARENT))
     assert opened.json()["document"]["checking"] == [{"index": 0, "line": 1, "value": "12월 18일", "changed": True}]
     assert "17일" not in opened.text  # 바뀌었다고만 하고 다른 자료의 값은 보내지 않는다
+
+
+def material(room=seed.CLASS_STAR, kind="inquiry"):
+    """보호자 질문에 답하는 길이 받는 자료. 제목 → 걸린 줄이다. 검색·일정 조회·저장 전 재확인이 모두 같아야 한다."""
+    parent, day = users.get_user(seed.PARENT), datetime(2026, 12, 7).date()
+    found = search.search_documents(parent, str(seed.ORG), "notice", "재롱잔치", classroom_id=room, on_date=day)["chunks"]
+    marks = {c["chunk_id"]: c.get("open_lines") for c in found if "재롱잔치는" in c["content"]}
+    with db.transaction() as conn:
+        scope = Scope(seed.ORG, room, seed.PARENT, day, child_id=seed.CHILD, guardian_id=seed.PARENT)
+        listed = {c["id"]: c.get("open_lines") for c in ports.event_lines(conn, seed.ORG, scope, kind, "재롱잔치는")}
+        again = {c["chunk_id"]: c.get("open_lines") for c in ports._chunks(
+            conn, seed.ORG, scope, ["notice"], ids=list(marks), for_reply=True)}
+    assert marks == listed == again
+    return {c["content"]: c.get("open_lines") for c in found if c["chunk_id"] in marks}
+
+
+def test_answer_material_says_which_line_waits_and_which_one_changed(db_client, reader):
+    first = upload(db_client, OLD)
+    doc = upload(db_client, NEW)
+    assert material() == {text_: [dict(text=text_, value=value, state="원에 확인 중")]
+                          for text_, value in ((OLD, "12월 18일"), (NEW, "12월 17일"))}
+    check = show(db_client, doc)["conflicts"][0]["id"]
+    choose(db_client, doc, check, "new")
+    with db.transaction() as conn:
+        kept = conn.scalar(text("SELECT id FROM document_chunks WHERE document_id=:doc"), dict(doc=doc))
+    assert material() == {OLD: [dict(text=OLD, value="12월 18일", state="바뀜", now=NEW, now_chunk_id=kept)], NEW: None}
+    with db.transaction() as conn:  # 달력·행사 점검이 읽는 재료에는 붙지 않는다
+        rows = search.active_chunks(conn, seed.ORG, ["notice"], seed.CLASS_STAR, datetime(2026, 12, 7).date())
+    assert {OLD, NEW} <= {r["content"] for r in rows} and not any("open_lines" in r for r in rows)
+    upload(db_client, OLD + "\n꽃다발은 받지 않아요.", replaces_document_id=first)  # 새 판의 줄에는 옛 표시가 안 남는다
+    assert material()[NEW] == [dict(text=NEW, value="12월 17일", state="원에 확인 중")]
+
+
+def test_both_right_puts_no_mark_on_the_answer_material(db_client, reader):
+    upload(db_client, OLD)
+    doc = upload(db_client, NEW)
+    choose(db_client, doc, show(db_client, doc)["conflicts"][0]["id"], "both")
+    assert material() == {OLD: None, NEW: None}
+
+
+def test_answer_material_never_carries_a_document_the_parent_cannot_open(db_client, reader):
+    doc = upload(db_client, OLD)
+    staff = upload(db_client, NEW, visibility="staff")
+    assert material() == {OLD: [dict(text=OLD, value="12월 18일", state="원에 확인 중")]}
+    choose(db_client, staff, show(db_client, staff)["conflicts"][0]["id"], "new")
+    assert material() == {OLD: [dict(text=OLD, value="12월 18일", state="바뀜")]} and show(db_client, doc)["status"] == "active"
+
+
+def test_a_parent_question_ends_as_a_draft_that_says_only_the_open_line_is_being_checked(db_client, seeded_db, reader, monkeypatch):
+    upload(db_client, OLD)
+    upload(db_client, NEW + "\n재롱잔치 준비물은 흰 양말이에요.")
+    text_, asked = "준비물은 흰 양말이에요. 날짜는 원에서 확인하고 있어요. 정해지면 알려 드릴게요.", []
+
+    def write(data):
+        asked.append([line for chunk in data["chunks"] for line in chunk.get("open_lines", ())])
+        chunk = next(c for c in data["chunks"] if "흰 양말" in c["content"])
+        return dict(text=text_, evidence=[dict(chunk_id=chunk["chunk_id"], quote=chunk["content"])], no_evidence=False,
+                    conflict=False, partial=False, answerable=True, facts=[], unanswered=[])
+
+    asking.model(monkeypatch, write)
+    with seeded_db.begin() as conn:
+        rid = asking.start(conn, body="[TEST] 재롱잔치 날짜랑 준비물 알려 주세요.")
+    result, = asking.run(seeded_db, rid)
+    assert {line["value"] for line in asked[0]} == {"12월 17일", "12월 18일"} and len(asked) == 1
+    card, = result.cards
+    assert card.payload["text"] == text_ and not result.holds
+
+
+def test_an_answer_from_the_chosen_line_is_saved_with_the_document_that_has_it(db_client, seeded_db, reader, monkeypatch):
+    """[TEST] AI가 맞지 않는 자료에 붙어 온 '맞다고 정한 줄'을 인용해도 카드에는 그 줄이 적힌 새 자료가 남는다."""
+    upload(db_client, OLD)
+    doc = upload(db_client, NEW)
+
+    def write(data):
+        lost = next(c for c in data["chunks"] if c["content"] == OLD)
+        return dict(text="재롱잔치는 12월 17일이에요.", evidence=[dict(chunk_id=lost["chunk_id"], quote=NEW)], no_evidence=False,
+                    conflict=False, partial=False, answerable=True, facts=[], unanswered=[])
+
+    asking.model(monkeypatch, write)
+
+    def cards():
+        with seeded_db.begin() as conn:
+            rid = asking.start(conn, body="[TEST] 재롱잔치 며칠이에요?")
+        card, = asking.run(seeded_db, rid)[0].cards
+        with seeded_db.connect() as conn:
+            return card.payload["text"], [str(conn.scalar(text("SELECT document_id FROM document_chunks WHERE id=:id"),
+                                                          dict(id=e["chunk_id"]))) for e in card.payload["evidence"]]
+
+    assert cards() == ("", [])  # 고르기 전에는 다른 자료의 줄을 인용할 수 없다
+    choose(db_client, doc, show(db_client, doc)["conflicts"][0]["id"], "new")
+    assert cards() == ("재롱잔치는 12월 17일이에요.", [doc])
+
+
+def test_a_line_with_a_phone_number_is_marked_too(db_client, reader):
+    line = OLD + " 문의 010-1234-5678"  # AI에는 번호를 가려 보내지만 표시는 원문 줄에 붙는다
+    upload(db_client, line)
+    doc = upload(db_client, NEW)
+    assert material()[line] == [dict(text=line, value="12월 18일", state="원에 확인 중")]
+    assert show(db_client, doc)["conflicts"][0]["lines"][1]["quote"] == line
+
+
+def test_a_document_still_being_compared_waits_unless_it_replaces_one(db_client, seeded_db, reader, monkeypatch):
+    first = upload(db_client, OLD)
+    with monkeypatch.context() as patch:
+        patch.setattr(jobs, "dispatch", lambda *args: None)
+        doc = upload(db_client, NEW)
+        assert material() == {OLD: None}  # 맞춰 보기가 끝날 때까지는 올리기 전과 같은 답이 나간다
+        upload(db_client, OLD + "\n꽃다발은 받지 않아요.", replaces_document_id=first)
+        assert list(material()) == [OLD + "\n꽃다발은 받지 않아요."]
+    with seeded_db.begin() as conn:  # 못 맞춰 봤으면 그대로 쓴다. 원장 할 일에 남는다
+        conn.execute(text("UPDATE agent_dispatch SET status='failed' WHERE source_kind='doc_compare' AND source_id=:id"), dict(id=doc))
+    assert NEW in material()
 
 
 def test_parent_never_hears_about_a_staff_document(db_client, reader):
@@ -233,6 +347,21 @@ def test_failed_comparison_is_a_task_that_can_be_tried_again(db_client, reader, 
     assert db_client.post(url, headers=headers(seed.DIRECTOR)).status_code == 202
     assert [(t["kind"], t["id"]) for t in tasks(db_client)] == [("choose", doc)]
     assert db_client.post(url, headers=headers(seed.DIRECTOR)).status_code == 409
+
+
+def test_an_unplaced_difference_keeps_the_found_one_and_leaves_a_task(db_client, reader, monkeypatch):
+    upload(db_client, OLD)
+    works = doc_compare.compare
+    lost = doc_compare.Difference(what="소풍", new=[dict(line=999, value="3월 2일")], old=[dict(line=998, value="3월 3일")])
+    monkeypatch.setattr(doc_compare, "compare", lambda data, **_: ([*works(data)[0], lost], []))
+    doc = upload(db_client, NEW)
+    found = show(db_client, doc)
+    assert found["comparison"] == "failed" and [c["label"] for c in found["conflicts"]] == ["재롱잔치"]
+    assert {(t["kind"], t["id"]) for t in tasks(db_client)} == {("choose", doc), ("retry", doc)}
+    assert choose(db_client, doc, found["conflicts"][0]["id"], "new").status_code == 200
+    monkeypatch.setattr(doc_compare, "compare", works)  # 다시 맞춰 보면 고른 것은 그대로고 할 일이 없어진다
+    assert db_client.post(f"{BASE}/documents/{doc}/comparison", headers=headers(seed.DIRECTOR)).status_code == 202
+    assert show(db_client, doc)["comparison"] == "done" and not tasks(db_client)
 
 
 def test_replacing_applies_at_once_and_closes_the_old_question(db_client, reader, monkeypatch):

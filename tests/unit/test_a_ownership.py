@@ -18,7 +18,7 @@ OWNERS = {
     "daily_notes": "daily_note_inputs daily_notes",
     "consultations": "rooms staff_busy_blocks consultation_slots consultation_bookings consultation_notes event_checks",
     "meetups": "class_meetups class_meetup_slots class_meetup_rsvps",
-    "documents": "documents document_chunks document_classrooms menu_book menu_item_links menu_answers org_events",
+    "documents": "documents document_chunks document_classrooms menu_book menu_item_links menu_name_reads menu_answers org_events",
 }
 TABLE = {t: owner for owner, tables in OWNERS.items() for t in tables.split()}
 EXCLUDED = {
@@ -46,7 +46,8 @@ PURE_IMPORTS = {
     ("daily_notes/ports.py", "agents.graphs.answer.note_chunk"): "전달받은 알림장 본문을 인용 조각으로 변환",
     ("daily_notes/ports.py", "agents.graphs.answer.record_chunk"): "전달받은 관찰 원문을 가리고 인용 조각으로 변환",
     ("daily_notes/ports.py", "agents.graphs.answer.activity_chunk"): "전달받은 사진 활동 글을 가리고 인용 조각으로 변환",
-    ("daily_notes/ports.py", "app.modules.documents.tools.DAYS_BEFORE"): "개인 근거 조회 기간 상수",
+    ("daily_notes/ports.py", "app.modules.documents.tools.DAYS_BEFORE"): "상담 준비가 훑는 기간 상수",
+    ("daily_notes/ports.py", "app.modules.documents.tools.RECORD_DAYS"): "개인 근거 조회 기간 상수",
     ("daily_notes/ports.py", "app.modules.documents.answer.CARE_TITLES"): "돌봄 종류별 제목 상수",
     ("daily_notes/review.py", "app.modules.documents.tools.MAX_QUERY"): "검색어 길이 상수",
     ("daily_notes/notes.py", "app.modules.documents.public_title.public_title"): "학부모 알림장 자료 출처의 공개 제목 정리",

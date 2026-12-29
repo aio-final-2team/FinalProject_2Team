@@ -94,6 +94,12 @@ export type Classroom = { id: string; name: string; age_group: number | null; sc
 export const createClassroom = (b: { name: string; age_group: number | null; school_year: number }) => post<{ classroom: Classroom }>("/classrooms", b).then((r) => r.classroom);
 export const assignStaff = (classroomId: string, userId: string, isHomeroom: boolean) =>
   api<{ staff: { classroom_id: string; user_id: string; is_homeroom: boolean } }>(`/api/v1/classrooms/${classroomId}/staff/${userId}`, { method: "PUT", body: JSON.stringify({ is_homeroom: isHomeroom }) });
+/** 담임을 반에서 빼요(원장). 계정과 다른 반 배정은 그대로예요 */
+export const removeStaff = (classroomId: string, userId: string) =>
+  api<void>(`/api/v1/classrooms/${classroomId}/staff/${userId}`, { method: "DELETE" });
+/** 아이 이름·생년월일·반을 고쳐요(원장, 담임은 자기 반 안에서). 바꿀 칸만 보내요 */
+export const patchChild = (childId: string, b: { display_name?: string; birth_date?: string; classroom_id?: string }) =>
+  api<{ child: { id: string; classroom_id: string; display_name: string; birth_date: string | null } }>(`/api/v1/children/${childId}`, { method: "PATCH", body: JSON.stringify(b) }).then((r) => r.child);
 export const addChild = (b: { classroom_id: string; display_name: string; birth_date: string }) => post<{ child: { id: string; classroom_id: string; display_name: string; birth_date: string | null } }>("/children", b).then((r) => r.child);
 
 /** 카카오 */

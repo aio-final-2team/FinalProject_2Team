@@ -2,7 +2,7 @@ import type { Notification } from "@/api/notifications";
 
 export type AlertLine = { n: Notification; unread: boolean; times?: string[] };
 
-/** 버스 도착은 한 줄로 묶고, 알림장 정정은 각 판을 따로 남긴다. */
+/** 버스 도착만 한 줄로 묶는다. 나머지는 글이 같아도 알림 한 건이 한 줄이다(각각 읽고, 각각 자기 아이에게 간다). */
 export function groupParentAlerts(items: Notification[]): AlertLine[] {
   const out: AlertLine[] = [];
   let busLine: AlertLine | undefined;
@@ -11,11 +11,6 @@ export function groupParentAlerts(items: Notification[]): AlertLine[] {
       if (!busLine) { busLine = { n, unread: !n.read_at, times: [] }; out.push(busLine); }
       busLine.times!.push(new Date(n.deliver_after).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false }));
       if (!n.read_at) busLine.unread = true;
-      continue;
-    }
-    const last = out[out.length - 1];
-    if (n.kind !== "note_corrected" && last && !last.times && !n.request_id && last.n.kind === n.kind && last.n.title === n.title && (last.n.body ?? "") === (n.body ?? "") && last.n.child_name === n.child_name) {
-      if (!n.read_at) last.unread = true;
       continue;
     }
     out.push({ n, unread: !n.read_at });

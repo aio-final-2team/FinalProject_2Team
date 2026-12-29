@@ -44,7 +44,11 @@ def test_daily_records_crud_child_time_order_and_soft_delete(client, teacher, di
     query = {"date": first["note_date"]}
     assert first["note_date"] == store.now().date().isoformat()
     assert set(first) == {"id", "classroom_id", "child_id", "body", "note_date", "author_id", "created_at"}
-    assert client.get(URL, headers=teacher, params=query).json()["items"] == [first, last, other]
+    saved = client.get(URL, headers=teacher, params=query).json()
+    assert saved["items"] == [first, last, other]
+    choices = saved["quick_options"]
+    assert len({x["key"] for x in choices}) == 6
+    assert all(x["source"] == "common" and "[TEST]" not in x["label"] for x in choices)
     assert client.get(URL, headers=director, params=query).json()["items"] == [first, last, other]
     assert client.delete(BASE+f"/records/{first['id']}", headers=teacher).status_code == 204
     err(client.delete(BASE+f"/records/{first['id']}", headers=teacher), 404, "NOT_FOUND")

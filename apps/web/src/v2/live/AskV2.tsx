@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { useFollowups } from "@/api/reviews";
-import { useStaffAsk, type ActionCard } from "@/api/staff";
+import { useStaffAsk, type ActionCard, type StaffAnswer, type StaffTask as Task } from "@/api/staff";
 import { useSession } from "@/app/session";
 import { ActionCards, type ActionResult } from "./ActionCards";
 import { Chev, Send } from "./Icons";
@@ -19,8 +19,7 @@ import "./AskV2.css";
  * 연결된 업무는 선생님의 확인을 거쳐 채팅에서 실행한다. 결과는 담당 화면의 같은 상태에 반영한다.
  * 직접 쓴 글은 모두 POST /staff/ask로 보내고, 업무 카드를 볼지 원 자료로 답할지는 서버의 AI가 고른다.
  */
-type Task = "today" | "left" | "notes" | "consult";
-type Turn = { id: number; q: string; log?: string; tasks?: Task[]; a?: string; evidence?: Evidence[]; conflict?: boolean; pending?: boolean; error?: boolean; actions?: ActionCard[]; results?: Record<number, ActionResult> };
+type Turn = { id: number; q: string; log?: string; tasks?: Task[]; showCare?: boolean; a?: string; evidence?: Evidence[]; conflict?: boolean; pending?: boolean; error?: boolean; actions?: ActionCard[]; results?: Record<number, ActionResult> };
 type CardItem = { id: string; kind: string; request_type?: string | null; child_name?: string | null; title: string; is_urgent?: boolean };
 type NoteLine = { key: string; label: string; value: string; source?: unknown };
 type Note = { id: string; child_id: string; status: string; version?: number; content?: { items: NoteLine[] }; open_checks: { id: string; problem: string; action?: string | null; sentence?: string | null }[] };
@@ -58,27 +57,17 @@ const settled = (turn: Turn): Turn => turn.results
   ? { ...turn, results: Object.fromEntries(Object.entries(turn.results).map(([i, r]): [string, ActionResult] => [i, r.state === "running" ? UNKNOWN : r])) }
   : turn;
 
-const TASKS: { key: Task; label: string }[] = [
-  { key: "today", label: "오늘 일정" },
-  { key: "left", label: "남은 업무" }, /* 화면에는 없다. 서버 답 문장을 알아보는 데만 쓴다 */
-  { key: "notes", label: "알림장 준비" },
-  { key: "consult", label: "상담 준비" },
-];
-const EXAMPLE_QUESTIONS: { text: string; task?: Task }[] = [
-  { text: "알림장 초안 확인해 줘", task: "notes" },
-  { text: "상담 요청 확인해 줘", task: "consult" },
+const EXAMPLE_QUESTIONS: { text: string; teacherOnly?: boolean }[] = [
+  { text: "알림장 초안 확인해 줘", teacherOnly: true },
+  { text: "상담 요청 확인해 줘", teacherOnly: true },
   { text: "오늘 우리 반 투약·하원 요청은?" },
   { text: "이번 주 행사 준비물은?" },
 ];
-/** 서버가 카드로 보라고 한 답(core/staff_ask.py task_answer)이면 그 카드들. 문장이 다르면 글로 그대로 보여 준다.
- *  투약·귀가 건수가 앞줄에 붙어 오면 마지막 줄이 카드 문장이다(noteBefore). */
-const lastLine = (answer: string) => answer.slice(answer.lastIndexOf("\n") + 1);
-export const noteBefore = (answer: string) => answer.slice(0, Math.max(0, answer.lastIndexOf("\n")));
-export const cardsIn = (answer: string): Task[] => {
-  const last = lastLine(answer);
-  const found = TASKS.filter((x) => last.includes(`'${x.label}'`));
-  return last === `위의 ${found.map((x) => `'${x.label}'`).join(", ")} 버튼에서 바로 볼 수 있어요.` ? found.map((x) => x.key) : [];
-};
+export function answerTurn(r: StaffAnswer) {
+  const tasks = r.task_keys?.length ? r.task_keys : undefined;
+  return { tasks, showCare: r.show_care_link === true, a: tasks ? r.display_answer ?? r.answer : r.answer,
+    actions: r.actions, evidence: r.evidence, conflict: r.conflict, error: false };
+}
 const who = (c: CardItem) => c.child_name || "반 전체";
 const isConsult = (c: CardItem) => c.kind === "consult_slots" || c.kind === "consult_summary" || c.request_type === "consultation" || c.request_type === "consult";
 const BACK = { back: { to: "/teacher/ask", label: "AI에게 묻기" } }; /* 글에서 뒤로 가면 이 대화로 돌아온다 */
@@ -149,8 +138,7 @@ export default function AskV2() {
   const { user, role } = useSession();
   const call = role === "director" ? "원장님" : "선생님";
   /* 원장님은 반 화면(알림장·상담)이 없어서 원 일정과 묻는 말 예시만 둔다. 서버도 원장님께는 나머지 카드를 고르지 않는다 */
-  const known = role === "director" ? TASKS.filter((x) => x.key === "today") : TASKS;
-  const examples = role === "director" ? EXAMPLE_QUESTIONS.filter((x) => !x.task) : EXAMPLE_QUESTIONS;
+  const examples = role === "director" ? EXAMPLE_QUESTIONS.filter((x) => !x.teacherOnly) : EXAMPLE_QUESTIONS;
   const storeKey = historyKey(user?.id);
   const [turns, setTurns] = useState<Turn[]>(() => readHistory(storeKey));
   const [text, setText] = useState("");
@@ -254,8 +242,6 @@ export default function AskV2() {
     setText("");
     setAgain(false);
     const id = nextId();
-    const task = known.find((x) => x.label === t)?.key ?? examples.find((x) => x.text === t)?.task;
-    if (task) return addTurn({ id, q: t, tasks: [task] });
     addTurn({ id, q: t, pending: true });
     const put = (x: Partial<Turn>) => setTurns((v) => v.map((o) => (o.id === id ? { ...o, ...x, pending: false } : o)));
     await fetchAnswer(t, put);
@@ -265,8 +251,7 @@ export default function AskV2() {
   const fetchAnswer = async (q: string, put: (result: Partial<Turn>) => void) => {
     try {
       const [r] = await Promise.all([staffAsk.mutateAsync(q), wait(700)]);
-      const tasks = cardsIn(r.answer);
-      put(tasks.length ? { tasks, a: noteBefore(r.answer) || undefined, actions: r.actions, error: false } : { actions: r.actions, a: r.answer, evidence: r.evidence, conflict: r.conflict, error: false });
+      put(answerTurn(r));
     } catch {
       put({ a: "답을 가져오지 못했어요.", error: true });
     }
@@ -300,7 +285,7 @@ export default function AskV2() {
               {t.log ? <OnGroup><div className="bub ans in">{t.log}</div></OnGroup> : <>
                 <div className="bub me in">{t.q}</div>
                 {t.tasks && <TaskReply tasks={t.tasks} />}
-                {(!t.tasks || t.a) && <Answer turn={t} onRetry={retry} onResult={(i, r) => setTurns((v) => v.map((o) => o.id === t.id ? { ...o, results: { ...o.results, [i]: r } } : o))} onOther={() => { setText(t.q); setAgain(true); requestAnimationFrame(() => questionInput.current?.focus()); }} />}
+                {(!t.tasks || t.a || t.showCare || t.actions?.length || t.evidence?.length) && <Answer turn={t} onRetry={retry} onResult={(i, r) => setTurns((v) => v.map((o) => o.id === t.id ? { ...o, results: { ...o.results, [i]: r } } : o))} onOther={() => { setText(t.q); setAgain(true); requestAnimationFrame(() => questionInput.current?.focus()); }} />}
               </>}
             </div>
           ))}
@@ -326,15 +311,15 @@ export default function AskV2() {
 /** 묻는 말의 답: 입력 중 → 한 글자씩 → 근거 */
 function Answer({ turn, onRetry, onResult, onOther }: { turn: Turn; onRetry: (id: number) => void; onResult: (index: number, r: ActionResult) => void; onOther: () => void }) {
   const base = useSession().role === "director" ? "/director" : "/teacher";
-  const [typed, setTyped] = useState(false);
+  const [typed, setTyped] = useState(turn.a === "");
   if (turn.pending || turn.a === undefined) return <OnGroup><Dots /></OnGroup>;
   return (
     <OnGroup>
       {turn.conflict && <span className="chip ai in">자료끼리 날짜가 달라요</span>}
-      <div className="bub ans in" style={{ whiteSpace: "pre-line" }}><Typed text={turn.a} onDone={() => setTyped(true)} /></div>
+      {turn.a && <div className="bub ans in" style={{ whiteSpace: "pre-line" }}><Typed text={turn.a} onDone={() => setTyped(true)} /></div>}
       {typed && turn.evidence && turn.evidence.length > 0 && <div className="in"><EvidenceChips items={turn.evidence} /></div>}
       {typed && turn.actions && turn.actions.length > 0 && <ActionCards cards={turn.actions} results={turn.results} onResult={onResult} onOther={onOther} />}
-      {typed && turn.a.includes("‘오늘 케어’ 화면") && <Link to={`${base}/care`} className="pill chipb in">오늘 케어 열기</Link>}
+      {typed && turn.showCare && <Link to={`${base}/care`} className="pill chipb in">오늘 케어 열기</Link>}
       {turn.error && <button type="button" className="pill chipb in" onClick={() => onRetry(turn.id)}>다시 시도</button>}
     </OnGroup>
   );

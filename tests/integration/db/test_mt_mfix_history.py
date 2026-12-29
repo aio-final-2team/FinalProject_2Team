@@ -15,7 +15,7 @@ PRIVATE = "[TEST] 이력에 복사하지 않을 아이의 하루"
 @pytest.mark.parametrize(("design", "level"), [("legacy", "basic"), ("a", "debug")])
 def test_resolution_is_recorded_without_changing_note_response(db_client, teacher, seeded_db, monkeypatch, design, level):
     monkeypatch.setattr(config, "settings", replace(config.settings, agent_design=design, log_detail=level))
-    conflicting_supplies_notice(seeded_db)
+    conflicting_supplies_notice(seeded_db, monkeypatch)
     assert draft(db_client, teacher, activities=PRIVATE, supplies="내일 별빛축제 수건").status_code == 202
     note = next(row for row in notes(db_client, teacher) if row["open_checks"])
     response = db_client.patch(f"{BASE}/daily-notes/{note['id']}", headers=teacher,
@@ -30,7 +30,7 @@ def test_resolution_is_recorded_without_changing_note_response(db_client, teache
     saved = next(row for row in notes(db_client, teacher) if row["id"] == note["id"])
     assert saved.keys() == note.keys()
     assert saved["open_checks"] == [] and saved["status"] == "draft"
-    # 초안에서 빼 둔 준비물은 확인하면 원문 그대로 돌아오고, 나머지 글은 그대로예요.
-    assert saved["content"]["items"][:-1] == note["content"]["items"]
-    assert (saved["content"]["items"][-1]["key"], saved["content"]["items"][-1]["value"]) == ("supplies", "내일 별빛축제 수건")
+    # 선생님이 적은 준비물은 확인 전부터 남아 있고, 확인해도 글은 그대로예요.
+    assert saved["content"] == note["content"]
+    assert "내일 별빛축제 수건" in [line["value"] for line in saved["content"]["items"] if line["key"] == "supplies"]
     assert "daily_note_check_resolved" not in str(saved)

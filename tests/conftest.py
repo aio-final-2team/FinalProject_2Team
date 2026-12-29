@@ -57,7 +57,7 @@ def seeded_db(db_engine, alembic_config):
 
     command.upgrade(alembic_config, "head")
     with db_engine.begin() as connection:
-        connection.execute(text("TRUNCATE organizations, purged_orgs, menu_item_links CASCADE"))
+        connection.execute(text("TRUNCATE organizations, purged_orgs, menu_item_links, menu_name_reads CASCADE"))
         seed_demo(connection)
     yield db_engine
     # 요청 그래프가 부르는 PostgresSaver.setup()은 체크포인트 표를 public에 만든다. 마이그레이션 표 개수
@@ -65,3 +65,20 @@ def seeded_db(db_engine, alembic_config):
     with db_engine.begin() as connection:
         connection.execute(text("DROP TABLE IF EXISTS checkpoint_writes, checkpoint_blobs, checkpoints, "
                                 "checkpoint_migrations"))
+
+
+@pytest.fixture
+def ai_draft(monkeypatch):
+    """[TEST] AI가 초안을 써 둔 카드에서 시작해요. 답변 작성기를 끈 시험은 초안이 비고, 빈 초안은 그대로 승인할 수 없어요."""
+    from app.modules.requests import agent_stub
+
+    original = agent_stub.new_card
+
+    def new_card(connection, req, kind, assignee, draft=None, *, check=None, evidence=None):
+        # 작성기가 없어 넘어온 빈 카드(attempt 0)만 채워요. 시험이 작성기를 켰으면 그 결과를 그대로 둬요.
+        if kind == "reply_draft" and (check or {}).get("attempt") == 0 and not agent_stub.graph_enabled():
+            draft = {**(draft or {}), "text": "[TEST] AI가 써 둔 초안이에요."}
+            check = {"passed": True, "issues": [], "attempt": 1}
+        return original(connection, req, kind, assignee, draft, check=check, evidence=evidence)
+
+    monkeypatch.setattr(agent_stub, "new_card", new_card)

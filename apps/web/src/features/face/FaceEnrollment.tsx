@@ -7,7 +7,7 @@ import { useConsents } from "@/api/consents";
 import { nameI } from "@/domain/notes";
 import { useHideTabBar } from "@/app/keyboard";
 import { Capture, centerMessage, directionName, ringPoint, slotKey, type Frame } from "./capture";
-import { failureLine, readCamera, saveCamera, type FailureReason, type Missing } from "./failure";
+import { cameraFailure, failureLine, readCamera, saveCamera, type FailureReason, type Missing } from "./failure";
 import "./face.css";
 
 type State = { status: "none" | "processing" | "ready" | "failed"; used: number; total: number; updated_at: string | null; reason?: FailureReason; missing?: Missing[] };
@@ -29,7 +29,7 @@ export function FaceEnrollment() {
   const me = useQuery({ queryKey: ["me"], queryFn: () => api<{ children: { id: string; display_name: string }[] }>("/api/v1/me") });
   const consents = useConsents(), child = me.data?.children.find(c => c.id === childId);
   const allowed = !!child && !!consents.data?.items.some(i => i.item === "child_face" && i.agreed_at);
-  const [stage, setStage] = useState<"idle" | "permission" | "capture" | "confirm">("idle"), [error, setError] = useState("");
+  const [stage, setStage] = useState<"idle" | "permission" | "capture" | "confirm">("idle"), [error, setError] = useState<{ message: string; denied?: boolean }>();
   const [pending, setPending] = useState(false), [deleting, setDeleting] = useState(false), [confirmDelete, setConfirmDelete] = useState(false);
   const [frame, setFrame] = useState(empty(false)), [count, setCount] = useState(0), [seconds, setSeconds] = useState(0);
   const [rear, setRear] = useState(false), [cameras, setCameras] = useState(1);
@@ -47,7 +47,7 @@ export function FaceEnrollment() {
   }, [childId]);
   useEffect(() => { if (!allowed) { stop(); clear(); setStage("idle"); } }, [allowed]);
   async function begin(useRear = rear) {
-    stop(); clear(); setError(""); setRear(useRear); setFrame(empty(useRear)); setStage("permission");
+    stop(); clear(); setError(undefined); setRear(useRear); setFrame(empty(useRear)); setStage("permission");
     const token = run.current;
     try {
       const media = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: useRear ? "environment" : "user", width: { ideal: 1280 }, height: { ideal: 1280 } } });
@@ -81,26 +81,26 @@ export function FaceEnrollment() {
           setFrame(f); setCount(capture.current.count);
           if (shots.current.length === 30) { setSeconds(Math.round((now - started) / 1000)); stop(); setStage("confirm"); return; }
           raf.current = requestAnimationFrame(step);
-        } catch { if (run.current === token) { stop(); clear(); setRear(false); setStage("idle"); setError("카메라를 확인하고 다시 시작해 주세요"); } }
+        } catch { if (run.current === token) { stop(); clear(); setRear(false); setStage("idle"); setError(cameraFailure(null)); } }
       };
       raf.current = requestAnimationFrame(step);
-    } catch (e) { if (run.current === token) { stop(); setRear(false); setStage("idle"); setError(e instanceof DOMException && e.name === "NotAllowedError" ? "카메라를 허용해야 등록할 수 있어요" : "카메라를 확인하고 다시 시작해 주세요"); } }
+    } catch (e) { if (run.current === token) { stop(); setRear(false); setStage("idle"); setError(cameraFailure(e)); } }
   }
   async function upload() {
     if (pending) return;
-    setPending(true); setError("");
+    setPending(true); setError(undefined);
     try {
       const data = new FormData();
       data.append("slots", JSON.stringify(shots.current.map(({ slot, yaw, pitch }) => ({ slot, yaw, pitch }))));
       shots.current.forEach((s, i) => data.append("files", s.blob, `capture-${i}.jpg`));
       await api(path(childId), { method: "POST", body: data }); clear(); setStage("idle"); await q.refetch();
-    } catch { setError("올리지 못했어요. 등록 상태를 확인하고 다시 시도해 주세요"); const current = await q.refetch(); if (current.data?.status === "processing" || current.data?.status === "ready") { clear(); setStage("idle"); } }
+    } catch { setError({ message: "올리지 못했어요. 등록 상태를 확인하고 다시 시도해 주세요" }); const current = await q.refetch(); if (current.data?.status === "processing" || current.data?.status === "ready") { clear(); setStage("idle"); } }
     finally { setPending(false); }
   }
   async function remove() {
-    setDeleting(true); setError("");
+    setDeleting(true); setError(undefined);
     try { await api(path(childId), { method: "DELETE" }); setConfirmDelete(false); await q.refetch(); }
-    catch { setError("지우지 못했어요. 다시 시도해 주세요"); } finally { setDeleting(false); }
+    catch { setError({ message: "지우지 못했어요. 다시 시도해 주세요" }); } finally { setDeleting(false); }
   }
   if (me.isPending || consents.isPending) return <p className="p-5">등록 내역을 읽고 있어요</p>;
   if (me.isError || consents.isError) return <p className="p-5">등록 내역을 불러오지 못했어요 <button onClick={() => { void me.refetch(); void consents.refetch(); }}>다시 시도</button></p>;
@@ -108,7 +108,7 @@ export function FaceEnrollment() {
   return <main className="face-page">
     <Link to="/parent/child" className="face-back">← 아이 앨범</Link><h1>아이 얼굴 등록</h1><p className="face-sub">{child.display_name} · {rear ? "별 쪽으로 폰을 옮겨요" : "별을 따라 고개를 돌려요"}</p>
     {!allowed ? <Link to="/consents/agree">자녀 얼굴로 찾기 동의하기</Link> : <>
-      {error && <div role="alert"><p>{error}</p>{error.includes("허용") && <p>브라우저 주소 옆 카메라 권한 또는 휴대폰 설정에서 이 앱의 카메라를 허용한 뒤 다시 시작해 주세요.</p>}</div>}
+      {error && <div role="alert"><p>{error.message}</p>{error.denied && <p>브라우저 주소 옆 카메라 권한 또는 휴대폰 설정에서 이 앱의 카메라를 허용한 뒤 다시 시작해 주세요.</p>}</div>}
       {stage === "idle" && <>
         {q.isPending ? <p>등록 내역을 읽고 있어요</p> : q.isError ? <button onClick={() => void q.refetch()}>등록 내역 다시 읽기</button> : q.data.status === "processing" ? <p role="status">얼굴을 정리하고 있어요</p> : <>
           {q.data.status === "ready" ? <><h2>{q.data.used}장으로 등록했어요</h2><p>등록한 날 {q.data.updated_at && new Date(q.data.updated_at).toLocaleDateString("ko-KR")}</p></> : q.data.status === "failed" ? <p role="status">{failureLine(q.data.reason, q.data.used, q.data.total, q.data.missing, readCamera(childId))}</p> : <section className="face-intro"><h2>이렇게 해요</h2><p>{nameI(child.display_name)} 얼굴을 등록하면 반 사진에서 {nameI(child.display_name)}를 찾아 드려요</p><ol><li>폰을 아이 얼굴 앞에 들어요.</li><li>처음엔 화면을 똑바로 봐요.</li><li>흰 점을 별에 대고 잠깐 멈춰요.</li><li>안쪽 링은 조금, 바깥 링은 크게 돌려요.</li></ol><p>보호자가 화면을 보며 찍어 주려면 시작한 뒤 카메라 바꾸기를 눌러요. 아이는 앞만 보고, 보호자가 별 쪽으로 폰을 옮겨요.</p><p>아이 얼굴만 찍어 주세요</p><p>사진은 얼굴 특징만 남기고 저장하지 않아요</p></section>}

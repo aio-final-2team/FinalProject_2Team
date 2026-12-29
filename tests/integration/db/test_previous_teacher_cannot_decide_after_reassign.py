@@ -76,7 +76,7 @@ def test_reassigned_consultation(db_client, seeded_db, design, choice):
 @pytest.mark.parametrize("design", ["legacy", "a"])
 @pytest.mark.parametrize("action", ["approve", "edit_approve", "reject", "dismiss", "hold", "resume",
                                   "escalate", "complete", "reclassify"])
-def test_reassigned_reply(db_client, seeded_db, design, action):
+def test_reassigned_reply(db_client, seeded_db, design, action, ai_draft):
     if design == "a":
         rid, (cid,), _ = prepare(seeded_db, "complaint")
     else:
@@ -113,7 +113,7 @@ def test_reassigned_reply(db_client, seeded_db, design, action):
 
 
 @pytest.mark.parametrize("design", ["legacy", "a"])
-def test_reassignment_between_scope_check_and_lock(db_client, seeded_db, monkeypatch, design):
+def test_reassignment_between_scope_check_and_lock(db_client, seeded_db, monkeypatch, design, ai_draft):
     if design == "a":
         rid, (cid,), _ = prepare(seeded_db)
     else:
@@ -162,7 +162,7 @@ def test_reassigned_after_h6_confirmation(db_client, seeded_db, monkeypatch, cho
     check_consultation(db_client, seeded_db, rid, card["id"], slot, choice)
 
 
-def test_unassigned_card_keeps_existing_reclassification_and_assignment(db_client, seeded_db, monkeypatch):
+def test_unassigned_card_keeps_existing_reclassification_and_assignment(db_client, seeded_db, monkeypatch, ai_draft):
     # 실제 legacy 생성 함수가 담임을 못 찾으면 NULL 담당·unassigned 카드를 만든다.
     with monkeypatch.context() as patch:
         patch.setattr(agent_stub, "homeroom_teacher", lambda *_: None)

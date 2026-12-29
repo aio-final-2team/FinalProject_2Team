@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./client";
 
-/** 자료 (API 28·29, 문서 3.23). 상세에 본문 조각(chunks)이 온다. suspicious는 보안 검사에서 걸려 검색·답변에서 빠지는 조각 */
+/** 자료 (API 28·29, 문서 3.23). 상세에 본문 조각(chunks)이 온다. suspicious는 시키는 말처럼 보이는 문단이 있는 조각. 그 문단만 검색·답변에서 빠진다 */
 export type Chunk = { index: number; location: string | null; content: string; suspicious: boolean };
 /** 다른 자료와 다르게 적힌 곳. new는 나중에 올린 자료, old는 먼저 올린 자료 */
 export type DocConflict = {
@@ -18,7 +18,7 @@ export type MenuRow = {
   evidence: { reason?: string; lines?: { when: string; label: string; quote: string }[]; unused?: {token: string}[] };
 };
 export type MenuQuestion = { item: string; suggested: string[];
-  foods: { day: string; meal: string; name: string; answer: "yes" | "no" | "unknown" | null }[] };
+  foods: { day: string; meal: string; name: string; absent: string | null; answer: "yes" | "no" | "unknown" | null }[] };
 /** questions가 null이면 서버가 알레르기 물음을 준비하는 중이에요 */
 export type MenuReview = { state: "reading" | "empty" | "ready"; rows: MenuRow[]; editable: boolean;
   alternatives?: (Pick<MenuRow, "id" | "day" | "meal" | "dishes" | "legend"> & { title: string })[]; questions?: MenuQuestion[] | null };
@@ -41,9 +41,9 @@ export const useDocuments = (refresh = false) => useQuery({
 export const useDocument = (id?: string) => useQuery({ queryKey: ["document", id], queryFn: () => api<{ document: Doc }>(`/api/v1/documents/${id}`).then((r) => r.document), enabled: !!id, refetchInterval: q => { const r = q.state.data?.menu_review; return r?.state === "reading" || q.state.data?.comparison === "waiting" ? 2000 : r?.questions === null ? 5000 : false; } });
 
 export const VISIBILITY_LABEL: Record<string, string> = { all: "모두", parents: "보호자만", staff: "교직원만" };
-/** 서버가 읽을 수 있는 파일 (apps/api/app/core/document_text.py): .md·.markdown·.txt(UTF-8)·.pdf·.docx·.hwpx, 2MiB 이하. .hwp는 서버가 hwpx·PDF로 저장해 달라고 돌려보낸다 */
-export const DOC_FILE_TYPES = ".md,.markdown,.txt,.pdf,.docx,.hwpx";
-export const DOC_FILE_RE = /\.(md|markdown|txt|pdf|docx|hwpx)$/i;
+/** 서버가 읽을 수 있는 파일 (apps/api/app/core/document_text.py): .md·.markdown·.txt(UTF-8)·.pdf·.docx·.hwpx·.hwp(한글 5.0 뒤), 2MiB 이하. 한글 97 같은 옛 .hwp·암호 파일은 서버가 까닭을 적어 돌려보낸다 */
+export const DOC_FILE_TYPES = ".md,.markdown,.txt,.pdf,.docx,.hwpx,.hwp";
+export const DOC_FILE_RE = /\.(md|markdown|txt|pdf|docx|hwpx|hwp)$/i;
 export const MAX_DOC_BYTES = 2 * 1024 * 1024;
 
 /** 자료 올리기 (API 27). 새 자료는 202, 같은 파일이 이미 있으면 200 + 기존 자료. 적재 결과는 응답의 ingest_status(succeeded·failed) */

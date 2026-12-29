@@ -2,7 +2,7 @@ import { DocConflicts } from "@/components/DocConflicts";
 import { EventReview } from "@/components/EventReview";
 import { MenuReview } from "@/components/MenuReview";
 import { useSheetDrag } from "./useSheetDrag";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ApiError } from "@/api/client";
 import { DOC_FILE_RE, DOC_FILE_TYPES, DOC_TYPE_LABEL, MAX_DOC_BYTES, VISIBILITY_LABEL, useUploadDocument, type Doc } from "@/api/documents";
@@ -13,7 +13,7 @@ import { Fail } from "./OnState";
 
 /**
  * 자료 올리기(v2 생김새). 동작·문구는 팀 UploadSheet(features/teacher, API 27)와 같다:
- * 자료 파일(글·PDF·워드·한글 hwpx, 2MB)을 올리고, 다른 자료와 다르게 적힌 곳이 있으면 올린 뒤 그 자리에서 고른다(창을 닫아도 자료와 현황에 남는다).
+ * 자료 파일(글·PDF·워드·한글 hwpx·hwp, 2MB)을 올리고, 다른 자료와 다르게 적힌 곳이 있으면 올린 뒤 그 자리에서 고른다(창을 닫아도 자료와 현황에 남는다).
  */
 const TYPES = ["notice", "schedule", "menu", "policy"] as const;
 
@@ -33,7 +33,6 @@ function Choice<T extends string>({ label, items, value, onPick }: { label: stri
 
 export default function DocUploadSheet({ classroomId, onClose, onDone }: { classroomId?: string; onClose: () => void; onDone: (msg: string) => void }) {
   const up = useUploadDocument();
-  useSheetBack(true, onClose);
   const input = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [title, setTitle] = useState("");
@@ -45,11 +44,16 @@ export default function DocUploadSheet({ classroomId, onClose, onDone }: { class
   const [uploaded, setUploaded] = useState<Doc | null>(null);
 
   const sc = useSheetDrag(onClose, !!file && !uploaded);
+  useSheetBack(true, () => { void sc.close(); }, true);
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") void sc.close(); };
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [sc.close]);
   const pick = (f: File | undefined) => {
     if (!f) return;
     if (f.size > MAX_DOC_BYTES) return setErr("파일은 2MB까지 올릴 수 있어요");
-    if (/\.hwp$/i.test(f.name)) return setErr("한글에서 hwpx나 PDF로 저장해 올려 주세요");
-    if (!DOC_FILE_RE.test(f.name)) return setErr("PDF·워드(docx)·한글(hwpx)·글(md, txt) 파일만 올릴 수 있어요");
+    if (!DOC_FILE_RE.test(f.name)) return setErr("PDF·워드(docx)·한글(hwpx, hwp)·글(md, txt) 파일만 올릴 수 있어요");
     setErr(""); setFile(f); setTitle(titleFromFile(f.name));
   };
   const submit = () => file && up.mutate(
@@ -86,7 +90,7 @@ export default function DocUploadSheet({ classroomId, onClose, onDone }: { class
         <p className="cap">{classroomId ? "우리 반 자료로 올라가요" : "원 전체 자료로 올라가요"}</p>
         <input ref={input} type="file" accept={DOC_FILE_TYPES} className="sr-only" aria-label="자료 파일 고르기" onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} />
         <button type="button" onClick={() => input.current?.click()} style={{ flex: "none", height: 56, borderRadius: 14, border: "2px dashed var(--btn2)", background: "var(--card)", color: "var(--blue-ink)", fontWeight: 700, fontSize: 15 }}>
-          {file ? file.name : "+ 자료 파일 고르기 (PDF, 워드, 한글 hwpx, 글)"}
+          {file ? file.name : "+ 자료 파일 고르기 (PDF, 워드, 한글, 글)"}
         </button>
         {file && (
           <label style={{ display: "grid", gap: 8 }}>

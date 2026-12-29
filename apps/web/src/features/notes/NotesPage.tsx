@@ -261,13 +261,13 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
             </span>
           </div>
           <ul>
-            {/* 12/18: 준비물은 공통 내용 확인에서 한 번만 적는다(선택). 적으면 서버가 통신문 날짜와 대조하고, 맞지 않으면 확인 단계에서 보류로 알려 준다 */}
+            {/* 12/18: 준비물은 공통 내용 확인에서 한 번만 적는다(선택). 적은 글은 그대로 두고, 통신문과 어긋나면 확인 단계에서 이유를 함께 보인다 */}
             <li className="grid gap-1.5 border-b border-sep py-3">
               <label htmlFor="note-supplies" className="flex items-baseline justify-between text-footnote">
                 <b>가정에 부탁할 준비물</b><span className="font-semibold text-ink2">선택</span>
               </label>
               <input id="note-supplies" value={supplies} maxLength={2000} onChange={(e) => setSupplies(e.target.value)} placeholder="예: 금요일 숲 체험에 운동화를 보내 주세요" className={`${field} h-12`} />
-              <p className="text-footnote text-ink2">준비물이 없으면 비워 두세요.</p>
+              <p className="text-footnote text-ink2">비워 두면 다음 등원일 가정통신문에서 찾아요. 준비물이 없으면 ‘없음’이라고 적어 주세요.</p>
             </li>
             <li className="flex gap-2 pt-3 text-callout">
               <span className="w-16 shrink-0 text-footnote text-ink2">식단</span>

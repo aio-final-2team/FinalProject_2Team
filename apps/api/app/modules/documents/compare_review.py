@@ -89,6 +89,40 @@ def _lost(row):
     return [f for f in row["facts"] if f["side"] != row["choice"] and f["key"] not in kept]
 
 
+def reply_lines(row, readable):
+    """답 재료에 붙일 (줄의 자리, 사실). 안 골랐으면 양쪽 줄, 골랐으면 맞지 않는 줄이다. readable은 묻는 사람이 볼 수 있는 자료 번호다."""
+    if row["choice"] is None:
+        return [(f, dict(text=f["quote"], value=f["value"], state="원에 확인 중")) for f in row["facts"]]
+    now = next((dict(now=f["quote"], now_chunk_id=f["chunk_id"]) for f in row["facts"] if f["side"] == row["choice"]
+                and f["document_id"] in readable and f.get("chunk_id")), {})  # 파일 이름은 인용할 조각이 없어 뺀다
+    return [(f, dict(text=f["quote"], value=f["value"], state="바뀜", **now)) for f in _lost(row)]
+
+
+def annotate(conn, org, rows, *, parent, rooms):
+    """답 재료의 조각에 원이 확인 중인 줄과 바뀐 줄을 사실로 붙인다. 묻는 사람이 못 보는 자료의 이름과 값은 넘기지 않는다."""
+    if not rows:
+        return rows
+    lines, rooms = {}, set(map(str, rooms))
+    checks = _live(conn, org, conn.execute(
+        text(ROWS + " AND c.choice IS DISTINCT FROM 'both'"), dict(org=org)).mappings().all())
+    chosen = [f for check in checks for f in check["facts"] if f["side"] == check["choice"]]
+    chunks = {(str(c.document_id), c.chunk_index): c.id for c in conn.execute(text("""
+        SELECT id,document_id,chunk_index FROM document_chunks WHERE org_id=:org AND document_id=ANY(CAST(:ids AS uuid[]))
+    """), dict(org=org, ids=list({f["document_id"] for f in chosen})))} if chosen else {}
+    for fact in chosen:
+        fact["chunk_id"] = chunks.get((fact["document_id"], fact["chunk"]))
+    for check in checks:
+        readable = {str(d["id"]) for d in check["documents"] if not (parent and d["visibility"] == "staff")
+                    and (not d["room_ids"] or rooms & set(map(str, d["room_ids"])))}
+        for fact, line in reply_lines(check, readable):
+            lines.setdefault(fact["document_id"], []).append((fact["chunk"], line))
+    result = []
+    for row in rows:  # 자료가 고쳐져 원문에 없는 줄은 붙이지 않는다. -1은 파일 이름이라 그 자료의 모든 조각에 붙는다
+        found = [line for chunk, line in lines.get(str(row["document_id"]), ()) if chunk < 0 or line["text"] in row["content"]]
+        result.append(dict(row, open_lines=found) if found else row)
+    return result
+
+
 def view(user, doc):
     """자료 응답에 더하는 칸. 학부모에게는 이 자료의 걸린 줄과 바뀐 줄만 보내고 다른 자료 이야기는 하지 않는다."""
     if doc["ingest_status"] != "succeeded" or doc["status"] != "active":

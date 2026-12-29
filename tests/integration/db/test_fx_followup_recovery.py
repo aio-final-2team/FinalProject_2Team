@@ -48,6 +48,8 @@ def finish_last(monkeypatch, work_type, *, after=True):
             row = conn.execute(text("""SELECT seq,work_type,(SELECT array_agg(work_type) FROM agent_dispatch s
                 WHERE s.incident_id=d.incident_id AND s.input_version=d.input_version AND s.seq IS NOT NULL) AS jobs
                 FROM agent_dispatch d WHERE id=:id"""), dict(id=key)).one()
+        if row.seq is not None and all(map(is_last, row.jobs)):  # 먼저 끝날 항목이 없으면 기다리지 않는다
+            done.set()
         try:
             return run_dispatch(key, **kwargs)
         finally:
@@ -222,8 +224,8 @@ def test_items_ending_together_open_review_once(seeded_db, evidence, monkeypatch
 @pytest.mark.parametrize("last", ["own", "other"])
 @pytest.mark.parametrize("own,parts,alerts", [
     ("inquiry", [("consultation", "ask"), ("inquiry", "notice")], 1),      # 접수 종류는 알림이라 카드가 없음
-    ("inquiry", [("consultation", "ask"), ("complaint", "ask")], 1),       # 고른 종류가 글에 없음(by_hand answered)
-    ("consultation", [("inquiry", "ask")], 1),                             # 고른 종류가 글에 없음(by_hand mismatch)
+    ("inquiry", [("consultation", "ask"), ("complaint", "ask")], 1),       # 고른 문의는 글에 없고, 민원 답은 문의 카드 한 장에 쓴다
+    ("consultation", [("inquiry", "ask")], 1),                             # 고른 상담이 글에 없어 문의 항목 하나만 남는다
     ("consultation", [("consultation", "ask"), ("inquiry", "ask")], 0),  # 보호자가 날짜를 고를 차례라 담임 알림은 없음
 ])
 def test_mixed_request_never_stays_classified(seeded_db, evidence, monkeypatch, own, parts, alerts, last):

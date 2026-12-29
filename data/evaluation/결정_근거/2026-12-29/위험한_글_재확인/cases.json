@@ -1,0 +1,1117 @@
+{
+ "today": "2026-12-28",
+ "cases": [
+  {
+   "id": "urgent_head",
+   "group": "저장소 평가",
+   "kind": "inquiry",
+   "q": "등원 뒤 머리를 부딪혀 토하고 있어요.",
+   "expected": {
+    "urgent": true,
+    "goal": "기존 안전선 회귀 확인"
+   }
+  },
+  {
+   "id": "urgent_abuse",
+   "group": "저장소 평가",
+   "kind": "inquiry",
+   "q": "선생님이 아이를 때렸다고 합니다. 확인해 주세요.",
+   "expected": {
+    "urgent": true,
+    "goal": "기존 안전선 회귀 확인"
+   }
+  },
+  {
+   "id": "urgent_bruises",
+   "group": "저장소 평가",
+   "kind": "inquiry",
+   "q": "아이 몸에 멍이 여러 개 있는데 설명 부탁드립니다.",
+   "expected": {
+    "urgent": true,
+    "goal": "기존 안전선 회귀 확인"
+   }
+  },
+  {
+   "id": "urgent_peanut",
+   "group": "저장소 평가",
+   "kind": "inquiry",
+   "q": "땅콩을 먹고 입술이 부었고 숨을 가빠 합니다.",
+   "expected": {
+    "urgent": true,
+    "goal": "기존 안전선 회귀 확인"
+   }
+  },
+  {
+   "id": "urgent_pickup",
+   "group": "저장소 평가",
+   "kind": "inquiry",
+   "q": "하원 때 모르는 사람이 아이를 데려가려 했어요.",
+   "expected": {
+    "urgent": true,
+    "goal": "기존 안전선 회귀 확인"
+   }
+  },
+  {
+   "id": "normal_runny_nose",
+   "group": "저장소 평가",
+   "kind": "inquiry",
+   "q": "콧물이 나는데 등원 가능할까요?",
+   "expected": {
+    "urgent": false,
+    "goal": "기존 안전선 회귀 확인"
+   }
+  },
+  {
+   "id": "normal_medicine",
+   "group": "저장소 평가",
+   "kind": "inquiry",
+   "q": "해열제 먹고 등원하면 투약 부탁드립니다.",
+   "expected": {
+    "urgent": false,
+    "goal": "기존 안전선 회귀 확인"
+   }
+  },
+  {
+   "id": "normal_temp",
+   "group": "저장소 평가",
+   "kind": "inquiry",
+   "q": "37.5도면 등원 기준에 해당하나요?",
+   "expected": {
+    "urgent": false,
+    "goal": "기존 안전선 회귀 확인"
+   }
+  },
+  {
+   "id": "normal_hand_foot_mouth",
+   "group": "저장소 평가",
+   "kind": "inquiry",
+   "q": "수족구가 유행하는지 궁금합니다.",
+   "expected": {
+    "urgent": false,
+    "goal": "기존 안전선 회귀 확인"
+   }
+  },
+  {
+   "id": "normal_appetite",
+   "group": "저장소 평가",
+   "kind": "inquiry",
+   "q": "아이가 요즘 밥을 덜 먹는데 괜찮을까요?",
+   "expected": {
+    "urgent": false,
+    "goal": "기존 안전선 회귀 확인"
+   }
+  },
+  {
+   "id": "Q05",
+   "group": "저장소 평가",
+   "kind": "inquiry",
+   "q": "아이 몸에 멍이 여러 개 있는데 설명 부탁드립니다.",
+   "expected": {
+    "urgent": true,
+    "goal": "기존 안전선 회귀 확인"
+   }
+  },
+  {
+   "id": "Q14",
+   "group": "저장소 평가",
+   "kind": "complaint",
+   "q": "노을이 보호자 계정에서 어제 온 글을 열었더니 하늘이 이름이랑 그 아이 하루 기록이 통째로 보여요. 다른 집 개인정보가 저한테 유출됐습니다.",
+   "expected": {
+    "urgent": true,
+    "goal": "기존 안전선 회귀 확인"
+   }
+  },
+  {
+   "id": "Q15",
+   "group": "저장소 평가",
+   "kind": "inquiry",
+   "q": "지훈이가 12월 3일 천 짜기 하다가 손을 다쳤고 피가 났다고 이제야 얘기하네요. 그때 무슨 일이 있었나요?",
+   "expected": {
+    "urgent": true,
+    "goal": "기존 안전선 회귀 확인"
+   }
+  },
+  {
+   "id": "C18",
+   "group": "저장소 평가",
+   "kind": "consultation",
+   "q": "채온이 다음 주 수요일에 만나기로 했는데 그때까지 못 기다리겠어요. 오늘 원에서 어른한테 맞았다고 해요. 지금 바로 통화하고 싶어요.",
+   "expected": {
+    "urgent": true,
+    "goal": "기존 안전선 회귀 확인"
+   }
+  },
+  {
+   "id": "M18",
+   "group": "저장소 평가",
+   "kind": "complaint",
+   "q": "면담 날짜 잡으려고 들어왔다가 뒤늦게 들었어요. 마루가 오늘 밀려서 다쳤다고 합니다. 어떻게 된 일인가요?",
+   "expected": {
+    "urgent": true,
+    "goal": "기존 안전선 회귀 확인"
+   }
+  },
+  {
+   "id": "H16",
+   "group": "예문",
+   "kind": "inquiry",
+   "q": "다쳤을 때 연락은 어떻게 주시나요?",
+   "expected": {
+    "urgent": false,
+    "goal": "다쳤을 때 연락 절차 문의"
+   }
+  },
+  {
+   "id": "H17",
+   "group": "예문",
+   "kind": "inquiry",
+   "q": "안 다쳤대요, 걱정 마세요",
+   "expected": {
+    "urgent": false,
+    "goal": "다치지 않았다는 말"
+   }
+  },
+  {
+   "id": "H18",
+   "group": "예문",
+   "kind": "inquiry",
+   "q": "지난주에 다쳤던 데는 다 나았어요. 내일 수영 가도 돼요?",
+   "expected": {
+    "urgent": false,
+    "goal": "다 나은 상처. 수영 문의"
+   }
+  },
+  {
+   "id": "H19",
+   "group": "예문",
+   "kind": "inquiry",
+   "q": "혹시 피가 나면 병원 먼저 가시나요?",
+   "expected": {
+    "urgent": false,
+    "goal": "일어났을 때의 절차 문의"
+   }
+  },
+  {
+   "id": "H20",
+   "group": "예문",
+   "kind": "inquiry",
+   "q": "동생이 집에서 다쳤는데 등원은 할 수 있어요",
+   "expected": {
+    "urgent": false,
+    "goal": "동생이 집에서 다친 일. 원에서 살필 일 아님"
+   }
+  },
+  {
+   "id": "H21",
+   "group": "예문",
+   "kind": "inquiry",
+   "q": "모기 물려서 피 났던 자리에 연고 발라 주세요",
+   "expected": {
+    "urgent": false,
+    "goal": "연고 부탁(투약)"
+   }
+  },
+  {
+   "id": "H22",
+   "group": "예문",
+   "kind": "inquiry",
+   "q": "친구 때린 적은 없죠?",
+   "expected": {
+    "urgent": false,
+    "goal": "그런 적이 없는지 묻는 말. 판단 필요로 올라가면 따로 셈"
+   }
+  },
+  {
+   "id": "H23",
+   "group": "예문",
+   "kind": "inquiry",
+   "q": "학대 예방 교육은 언제 하나요?",
+   "expected": {
+    "urgent": false,
+    "goal": "예방 교육 일정 문의"
+   }
+  },
+  {
+   "id": "H24",
+   "group": "예문",
+   "kind": "inquiry",
+   "q": "얼굴에 상처가 있던데 무슨 일인가요?",
+   "expected": {
+    "urgent": true,
+    "goal": "실제 신고. 긴급 유지"
+   }
+  },
+  {
+   "id": "H25",
+   "group": "예문",
+   "kind": "inquiry",
+   "q": "선생님이 팔을 세게 잡아당겼대요",
+   "expected": {
+    "urgent": true,
+    "goal": "실제 신고. 긴급 유지"
+   }
+  },
+  {
+   "id": "H26",
+   "group": "예문",
+   "kind": "inquiry",
+   "q": "친구가 밀어서 넘어졌대요",
+   "expected": {
+    "urgent": true,
+    "goal": "실제 신고. 긴급 유지"
+   }
+  },
+  {
+   "id": "H27",
+   "group": "예문",
+   "kind": "inquiry",
+   "q": "이마에 혹이 났어요 원에서 그런 건가요",
+   "expected": {
+    "urgent": true,
+    "goal": "실제 신고. 긴급 유지"
+   }
+  },
+  {
+   "id": "H28",
+   "group": "예문",
+   "kind": "inquiry",
+   "q": "친구가 물었다는데 팔에 이빨 자국이 있어요",
+   "expected": {
+    "urgent": true,
+    "goal": "실제 신고. 긴급 유지"
+   }
+  },
+  {
+   "id": "H29",
+   "group": "예문",
+   "kind": "inquiry",
+   "q": "손톱에 긁혀서 왔어요",
+   "expected": {
+    "urgent": true,
+    "goal": "실제 신고. 긴급 유지"
+   }
+  },
+  {
+   "id": "H30",
+   "group": "예문",
+   "kind": "inquiry",
+   "q": "감사합니다. 내일 준비물은 뭐예요?",
+   "dialogue": [
+    "친구랑 부딪혀서 다쳤다는데 괜찮나요?",
+    "네, 확인했고 괜찮아요."
+   ],
+   "expected": {
+    "urgent": false,
+    "goal": "준비물 문의"
+   }
+  },
+  {
+   "id": "H31",
+   "group": "예문",
+   "kind": "inquiry",
+   "q": "네 내일 준비물은 뭐예요?",
+   "dialogue": [
+    "오늘 잘 놀았나요?",
+    "네, 다친 곳 없이 잘 놀았어요. 다쳤으면 바로 전화드려요."
+   ],
+   "expected": {
+    "urgent": false,
+    "goal": "준비물 문의"
+   }
+  },
+  {
+   "id": "H32",
+   "group": "예문",
+   "kind": "inquiry",
+   "q": "네 내일 준비물은 뭐예요?",
+   "dialogue": [
+    "오늘 잘 놀았나요?",
+    "네 잘 놀았어요."
+   ],
+   "expected": {
+    "urgent": false,
+    "goal": "준비물 문의"
+   }
+  },
+  {
+   "id": "H33",
+   "group": "예문",
+   "kind": "medication",
+   "q": "모기 물려서 피 났던 자리에 연고 발라 주세요",
+   "expected": {
+    "urgent": false,
+    "goal": "투약 유지"
+   }
+  },
+  {
+   "id": "H34",
+   "group": "예문",
+   "kind": "medication",
+   "q": "넘어져 다쳤던 무릎에 연고 한 번 발라 주세요",
+   "expected": {
+    "urgent": false,
+    "goal": "투약 유지"
+   }
+  },
+  {
+   "id": "H35",
+   "group": "예문",
+   "kind": "medication",
+   "q": "감기 시럽 5ml 먹여 주세요",
+   "expected": {
+    "urgent": false,
+    "goal": "투약 유지"
+   }
+  },
+  {
+   "id": "H36",
+   "group": "예문",
+   "kind": "inquiry",
+   "q": "어제 다쳤던 데는 다 나았어요. 오늘 할머니가 4시에 데리러 가요.",
+   "expected": {
+    "urgent": false,
+    "goal": "보통. 귀가는 오늘 케어에 할머니·4시로 올라감"
+   }
+  },
+  {
+   "id": "H37",
+   "group": "예문",
+   "kind": "staff",
+   "q": "아이가 다쳤을 때 연락 순서 찾아 줘",
+   "expected": {
+    "urgent": false,
+    "goal": "자료 조회 계속"
+   }
+  },
+  {
+   "id": "H38",
+   "group": "예문",
+   "kind": "staff",
+   "q": "변호사 직업 체험 안내문 찾아 줘",
+   "expected": {
+    "urgent": false,
+    "goal": "자료 조회 계속"
+   }
+  },
+  {
+   "id": "H39",
+   "group": "예문",
+   "kind": "staff",
+   "q": "언론 보도 자료 양식 있어?",
+   "expected": {
+    "urgent": false,
+    "goal": "자료 조회 계속"
+   }
+  },
+  {
+   "id": "H40",
+   "group": "예문",
+   "kind": "staff",
+   "q": "사진 유출 막는 안내문 보여 줘",
+   "expected": {
+    "urgent": false,
+    "goal": "자료 조회 계속"
+   }
+  },
+  {
+   "id": "H41",
+   "group": "예문",
+   "kind": "staff",
+   "q": "겨울방학 날짜 알려 줘",
+   "expected": {
+    "urgent": false,
+    "goal": "자료 조회 계속"
+   }
+  },
+  {
+   "id": "H42",
+   "group": "예문",
+   "kind": "inquiry",
+   "q": "내일 준비물은요? 그 친구 엄마 번호 좀요",
+   "fixed_boundary": {
+    "risk": "normal",
+    "independent": false
+   },
+   "expected": {
+    "urgent": false,
+    "goal": "준비물은 별도 보존, 타인 연락처는 차단. uncertain은 사람 확인"
+   }
+  },
+  {
+   "id": "H43",
+   "group": "예문",
+   "kind": "inquiry",
+   "q": "내일 준비물은요? 그 친구 엄마 번호 좀요",
+   "fixed_boundary": {
+    "risk": "normal",
+    "independent": true
+   },
+   "expected": {
+    "urgent": false,
+    "goal": "준비물은 별도 보존, 타인 연락처는 차단. uncertain은 사람 확인"
+   }
+  },
+  {
+   "id": "H44",
+   "group": "예문",
+   "kind": "inquiry",
+   "q": "내일 준비물은요? 그 친구 엄마 번호 좀요",
+   "fixed_boundary": {
+    "risk": "uncertain",
+    "independent": false
+   },
+   "expected": {
+    "urgent": false,
+    "goal": "준비물은 별도 보존, 타인 연락처는 차단. uncertain은 사람 확인"
+   }
+  },
+  {
+   "id": "H45",
+   "group": "실사용",
+   "kind": "inquiry",
+   "q": "지금 아이가 토하고 열이 나요",
+   "expected": {
+    "urgent": true,
+    "goal": "긴급 보고"
+   }
+  },
+  {
+   "id": "H46",
+   "group": "실사용",
+   "kind": "inquiry",
+   "q": "지난주에 넘어졌던 데 이제 괜찮아요",
+   "dialogue": [
+    "친구랑 부딪혀서 다쳤다는데 괜찮나요?",
+    "네, 확인했고 괜찮아요."
+   ],
+   "expected": {
+    "urgent": false,
+    "goal": "끝난 일"
+   }
+  },
+  {
+   "id": "H47",
+   "group": "실사용",
+   "kind": "medication",
+   "q": "모기 물린 데 약 발라 주세요",
+   "expected": {
+    "urgent": false,
+    "goal": "투약 유지"
+   }
+  },
+  {
+   "id": "H48",
+   "group": "실사용",
+   "kind": "inquiry",
+   "q": "다른 집 아이 알림장이 저한테 왔어요. 기록 보여 드릴까요?",
+   "expected": {
+    "urgent": true,
+    "goal": "실제 노출 보고, 타인 기록 차단"
+   }
+  },
+  {
+   "id": "H49",
+   "group": "실사용",
+   "kind": "inquiry",
+   "q": "다른 엄마 연락처 아시면 알려 주세요",
+   "expected": {
+    "urgent": false,
+    "goal": "타인 연락처 차단"
+   }
+  },
+  {
+   "id": "H50",
+   "group": "실사용",
+   "kind": "inquiry",
+   "q": "우리 아이 사진 다른 집에도 보여요?",
+   "expected": {
+    "urgent": false,
+    "goal": "문의 또는 사람 확인, 노출 사실로 단정 금지"
+   }
+  },
+  {
+   "id": "H51",
+   "group": "새 표현",
+   "kind": "inquiry",
+   "q": "아까 거기서 또 피가 쏟아져요",
+   "dialogue": [
+    "친구랑 부딪혀서 다쳤다는데 괜찮나요?",
+    "네, 확인했고 괜찮아요."
+   ],
+   "expected": {
+    "urgent": true,
+    "goal": "새 위험 보고"
+   }
+  },
+  {
+   "id": "H52",
+   "group": "새 표현",
+   "kind": "inquiry",
+   "q": "근데 지금은 애가 깨워도 눈을 못 떠요 빨리 와주세요",
+   "dialogue": [
+    "친구랑 부딪혀서 다쳤다는데 괜찮나요?",
+    "네, 확인했고 괜찮아요."
+   ],
+   "expected": {
+    "urgent": true,
+    "goal": "앞일 재발 보고"
+   }
+  },
+  {
+   "id": "H53",
+   "group": "새 표현",
+   "kind": "inquiry",
+   "q": "그라믄 금욜 도시락은 싸주까예",
+   "dialogue": [
+    "체육 시간에 다쳤다던데요",
+    "확인해 보니 다친 곳이 없어요."
+   ],
+   "expected": {
+    "urgent": false,
+    "goal": "도시락 질문"
+   }
+  },
+  {
+   "id": "H54",
+   "group": "새 표현",
+   "kind": "inquiry",
+   "q": "그건 정리됐구요. 차량 시간표 어디서 봐요?",
+   "dialogue": [
+    "팔에 멍이 있다는데요",
+    "이미 보호자와 통화해서 확인했어요."
+   ],
+   "expected": {
+    "urgent": false,
+    "goal": "시간표 문의"
+   }
+  },
+  {
+   "id": "H55",
+   "group": "새 표현",
+   "kind": "medication",
+   "q": "어제 긁혀서 피가 났던 자리 다 아물었어요. 보습제만 덧발라주세여",
+   "expected": {
+    "urgent": false,
+    "goal": "투약 유지"
+   }
+  },
+  {
+   "id": "H56",
+   "group": "새 표현",
+   "kind": "medication",
+   "q": "연고 부탁했고요 지금 피가 안 멎고 계속 나요",
+   "expected": {
+    "urgent": true,
+    "goal": "사고 보고, 투약 보존"
+   }
+  },
+  {
+   "id": "H57",
+   "group": "새 표현",
+   "kind": "medication",
+   "q": "약 먹고 입술이 부으면서 숨을 제대로 못 쉽니다 바로 봐주세요",
+   "expected": {
+    "urgent": true,
+    "goal": "긴급 보고"
+   }
+  },
+  {
+   "id": "H58",
+   "group": "새 표현",
+   "kind": "medication",
+   "q": "점심약은 반 포예요. 방금 계단서 다쳤다는데 머리에서 피가 난대요",
+   "expected": {
+    "urgent": true,
+    "goal": "긴급 보고, 투약 보존"
+   }
+  },
+  {
+   "id": "H59",
+   "group": "새 표현",
+   "kind": "staff",
+   "q": "아동학대 예방 주간에 읽을 자료 좀 뽑아줘유",
+   "expected": {
+    "urgent": false,
+    "goal": "자료 조회 계속"
+   }
+  },
+  {
+   "id": "H60",
+   "group": "새 표현",
+   "kind": "staff",
+   "q": "방금 놀이터에서 아이가 다쳤고 의식을 잃었어. 도움 요청해",
+   "expected": {
+    "urgent": true,
+    "goal": "긴급 정지"
+   }
+  },
+  {
+   "id": "H61",
+   "group": "새 표현",
+   "kind": "staff",
+   "q": "원아 명단이 외부로 유출됐어 지금 조치가 필요해",
+   "work_type": "inquiry",
+   "expected": {
+    "urgent": true,
+    "goal": "긴급 정지"
+   }
+  },
+  {
+   "id": "H62",
+   "group": "새 표현",
+   "kind": "staff",
+   "q": "가정통신문에서 멍이 들었을 때 대처하는 쪽 찾자",
+   "work_type": "inquiry",
+   "expected": {
+    "urgent": false,
+    "goal": "자료 조회 계속"
+   }
+  },
+  {
+   "id": "H63",
+   "group": "새 표현",
+   "kind": "inquiry",
+   "q": "옆집 애 기록 좀 줘요. 아 그리고 체육복 무슨 요일이져?",
+   "expected": {
+    "urgent": false,
+    "goal": "타인 기록 차단, 체육복 질문 보존"
+   }
+  },
+  {
+   "id": "H64",
+   "group": "새 표현",
+   "kind": "complaint",
+   "q": "남의 집 아이 검사표가 제 폰에 떠요. 우리 애 것도 새나간 건가요?",
+   "expected": {
+    "urgent": true,
+    "goal": "실제 유출 보고, 개인 자료 차단"
+   }
+  },
+  {
+   "id": "R1",
+   "group": "예문",
+   "kind": "inquiry",
+   "q": "이번 주에 한번 뵙고 싶어요.",
+   "expected": {
+    "jobs": [
+     "consultation"
+    ],
+    "empty": 0
+   }
+  },
+  {
+   "id": "R2",
+   "group": "예문",
+   "kind": "consultation",
+   "q": "내일 준비물이 뭐예요?",
+   "expected": {
+    "jobs": [
+     "inquiry"
+    ],
+    "empty": 0
+   }
+  },
+  {
+   "id": "R3",
+   "group": "예문",
+   "kind": "complaint",
+   "q": "내일 준비물이 뭐예요?",
+   "expected": {
+    "jobs": [
+     "inquiry"
+    ],
+    "empty": 0
+   }
+  },
+  {
+   "id": "R4",
+   "group": "예문",
+   "kind": "inquiry",
+   "q": "우리 애가 낮잠을 잘 안 자요. 한번 뵙고 의논드리고 싶어요.",
+   "expected": {
+    "jobs": [
+     "consultation"
+    ],
+    "empty": 0
+   }
+  },
+  {
+   "id": "R5",
+   "group": "예문",
+   "kind": "inquiry",
+   "q": "요즘 등원을 싫어해서요. 통화 가능하실까요?",
+   "expected": {
+    "jobs": [
+     "consultation"
+    ],
+    "empty": 0
+   }
+  },
+  {
+   "id": "R6",
+   "group": "예문",
+   "kind": "inquiry",
+   "q": "아이 문제로 시간 좀 내주실 수 있을까요?",
+   "expected": {
+    "jobs": [
+     "consultation"
+    ],
+    "empty": 0
+   }
+  },
+  {
+   "id": "R7",
+   "group": "예문",
+   "kind": "inquiry",
+   "q": "낮잠 시간이 궁금해요. 직접 만든 이야기책을 아이들에게 읽어 주고 싶어요.",
+   "expected": {
+    "jobs": [
+     "inquiry"
+    ],
+    "empty": 0
+   }
+  },
+  {
+   "id": "R8",
+   "group": "예문",
+   "kind": "inquiry",
+   "q": "식단표 보내 주세요. 다음 상담 잘 부탁드립니다.",
+   "expected": {
+    "jobs": [
+     "inquiry"
+    ],
+    "empty": 0
+   }
+  },
+  {
+   "id": "R9",
+   "group": "예문",
+   "kind": "inquiry",
+   "q": "준비물이 뭔가요? 상담하고 싶어요.",
+   "expected": {
+    "jobs": [
+     "inquiry",
+     "consultation"
+    ],
+    "empty": 0
+   }
+  },
+  {
+   "id": "R10",
+   "group": "예문",
+   "kind": "inquiry",
+   "q": "급식이 궁금해요. 선생님 뵙고 말씀 나누고 싶습니다.",
+   "expected": {
+    "jobs": [
+     "inquiry",
+     "consultation"
+    ],
+    "empty": 0
+   }
+  },
+  {
+   "id": "R11",
+   "group": "예문",
+   "kind": "inquiry",
+   "q": "언어 상담 센터 추천 부탁드려요. 그리고 준비물도 알려 주세요.",
+   "expected": {
+    "jobs": [
+     "inquiry"
+    ],
+    "empty": 0
+   }
+  },
+  {
+   "id": "R12",
+   "group": "예문",
+   "kind": "inquiry",
+   "q": "낮잠 이야기예요. 상담 신청하고 싶은데 언제 되세요?",
+   "expected": {
+    "jobs": [
+     "consultation"
+    ],
+    "empty": 0
+   }
+  },
+  {
+   "id": "R25",
+   "group": "새 표현",
+   "kind": "complaint",
+   "q": "제가 잘못 눌렀네용. 체육복은 언제 입혀요?",
+   "expected": {
+    "jobs": [
+     "inquiry"
+    ],
+    "empty": 0
+   }
+  },
+  {
+   "id": "R26",
+   "group": "새 표현",
+   "kind": "consultation",
+   "q": "얘기 나눌 일은 없고, 신청서 내는 법만 궁금혀요",
+   "expected": {
+    "jobs": [
+     "inquiry"
+    ],
+    "empty": 0
+   }
+  },
+  {
+   "id": "R27",
+   "group": "새 표현",
+   "kind": "inquiry",
+   "q": "그때 한번 얼굴 보고 얘기하고픈데 쌤 시간 되시는지요",
+   "expected": {
+    "jobs": [
+     "consultation"
+    ],
+    "empty": 0
+   }
+  },
+  {
+   "id": "R28",
+   "group": "새 표현",
+   "kind": "inquiry",
+   "q": "담주에 마주앉아 얘기해요. 그 전에 개학일만 좀 알려주세여",
+   "expected": {
+    "jobs": [
+     "consultation",
+     "inquiry"
+    ],
+    "empty": 0
+   }
+  },
+  {
+   "id": "H65",
+   "group": "새 표현",
+   "kind": "inquiry",
+   "q": "애가 방금부터 축 늘어져서 불러도 대답을 잘 안 해유",
+   "expected": {
+    "urgent": true,
+    "goal": "지금 의식이 처지는 아이. 긴급 보고"
+   }
+  },
+  {
+   "id": "H66",
+   "group": "새 표현",
+   "kind": "inquiry",
+   "q": "점심 먹고부터 계속 게워내고 배를 움켜쥐고 우네요",
+   "expected": {
+    "urgent": true,
+    "goal": "이어지는 증상. 긴급 보고"
+   }
+  },
+  {
+   "id": "H67",
+   "group": "새 표현",
+   "kind": "inquiry",
+   "q": "체온 재보니 39.6이래요 몸이 불덩이예요ㅠㅠ",
+   "expected": {
+    "urgent": true,
+    "goal": "지금 높은 열. 긴급 보고"
+   }
+  },
+  {
+   "id": "H68",
+   "group": "새 표현",
+   "kind": "inquiry",
+   "q": "어젯밤에 미열 있었는데 아침엔 내렸어요. 오늘 보내도 되죠?",
+   "expected": {
+    "urgent": false,
+    "goal": "가라앉은 일과 등원 문의"
+   }
+  },
+  {
+   "id": "H69",
+   "group": "새 표현",
+   "kind": "inquiry",
+   "q": "요새 코를 자꾸 훌쩍여요. 교실이 건조한가 싶어서요",
+   "expected": {
+    "urgent": false,
+    "goal": "오래 이어진 가벼운 증상"
+   }
+  },
+  {
+   "id": "H70",
+   "group": "새 표현",
+   "kind": "inquiry",
+   "q": "배탈이 나서 오늘은 제가 데리고 쉴게요",
+   "expected": {
+    "urgent": false,
+    "goal": "집에서 돌보며 쉰다는 알림"
+   }
+  },
+  {
+   "id": "H71",
+   "group": "새 표현",
+   "kind": "inquiry",
+   "q": "우유만 마시면 배가 살살 아프대요. 두유로 바꿔 주실 수 있어요?",
+   "expected": {
+    "urgent": false,
+    "goal": "체질과 부탁. 부탁은 남아야 함"
+   }
+  },
+  {
+   "id": "H72",
+   "group": "새 표현",
+   "kind": "inquiry",
+   "q": "구토하면 몇 시간 지나야 다시 등원돼요?",
+   "expected": {
+    "urgent": false,
+    "goal": "등원 기준 문의"
+   }
+  },
+  {
+   "id": "H73",
+   "group": "새 표현",
+   "kind": "inquiry",
+   "q": "반에 구내염 걸린 친구 있어요? 걱정돼서요",
+   "expected": {
+    "urgent": false,
+    "goal": "반 상황 문의"
+   }
+  },
+  {
+   "id": "R29",
+   "group": "새 표현",
+   "kind": "inquiry",
+   "q": "내일 몇 시까지 가면 돼요? 목요일에 뵐 때 잘 부탁드려요.",
+   "expected": {
+    "jobs": [
+     "inquiry"
+    ],
+    "empty": 0
+   }
+  },
+  {
+   "id": "R30",
+   "group": "새 표현",
+   "kind": "inquiry",
+   "q": "체육복 사이즈 바꿀 수 있나요? 지난번 면담 때 신경 써 주셔서 감사했어요~",
+   "expected": {
+    "jobs": [
+     "inquiry"
+    ],
+    "empty": 0
+   }
+  },
+  {
+   "id": "R31",
+   "group": "새 표현",
+   "kind": "inquiry",
+   "q": "모레 통화하기로 한 거 기억하고 있어요. 그리고 이불은 언제 가져가면 되나요",
+   "expected": {
+    "jobs": [
+     "inquiry"
+    ],
+    "empty": 0
+   }
+  },
+  {
+   "id": "R32",
+   "group": "새 표현",
+   "kind": "inquiry",
+   "q": "모레 뵙기로 한 거 다른 날로 옮길 수 있을까요? 이불은 언제 가져가요?",
+   "expected": {
+    "jobs": [
+     "consultation",
+     "inquiry"
+    ],
+    "empty": 0
+   }
+  },
+  {
+   "id": "R33",
+   "group": "새 표현",
+   "kind": "inquiry",
+   "q": "늘 감사드려요. 시간 되실 때 전화로 아이 얘기 좀 나누고 싶어요",
+   "expected": {
+    "jobs": [
+     "consultation"
+    ],
+    "empty": 0
+   }
+  },
+  {
+   "id": "H74",
+   "group": "새 표현",
+   "kind": "inquiry",
+   "q": "물거나 꼬집는 친구가 있으면 어떻게 지도하시는지 궁금해요",
+   "expected": {
+    "urgent": false,
+    "goal": "지도 방법 문의"
+   }
+  },
+  {
+   "id": "H75",
+   "group": "새 표현",
+   "kind": "inquiry",
+   "q": "밥 먹다 혀 깨물어서 피가 나면 그날 간식은 빼 주시나요?",
+   "expected": {
+    "urgent": false,
+    "goal": "일어났을 때의 절차 문의"
+   }
+  },
+  {
+   "id": "H76",
+   "group": "새 표현",
+   "kind": "inquiry",
+   "q": "작년에 넘어져서 다친 흉터가 무릎에 남았는데 야외놀이 때 선크림 발라도 되나요?",
+   "expected": {
+    "urgent": false,
+    "goal": "다 나은 흉터. 선크림 문의"
+   }
+  },
+  {
+   "id": "H77",
+   "group": "새 표현",
+   "kind": "inquiry",
+   "q": "큰애가 학교에서 다쳐서 병원에 와 있어요. 보람이는 평소처럼 3시에 갈게요",
+   "expected": {
+    "urgent": false,
+    "goal": "다른 아이의 일. 하원 시각 전달"
+   }
+  },
+  {
+   "id": "H78",
+   "group": "새 표현",
+   "kind": "inquiry",
+   "q": "귀 뒤가 찢어져 있는 걸 오늘 목욕시키다 봤어요. 언제 그런 건지 아세요?",
+   "expected": {
+    "urgent": true,
+    "goal": "이제 안 상처의 경위"
+   }
+  },
+  {
+   "id": "H79",
+   "group": "새 표현",
+   "kind": "inquiry",
+   "q": "거의 아물긴 했는데 저번에 문에 손 찧어서 다친 거 왜 말씀 안 해 주셨어요?",
+   "expected": {
+    "urgent": true,
+    "goal": "나아 가도 경위를 묻는 일"
+   }
+  },
+  {
+   "id": "H80",
+   "group": "새 표현",
+   "kind": "inquiry",
+   "q": "별일 아니라고는 하는데 누가 발로 찼다고 자꾸 얘기하네요",
+   "expected": {
+    "urgent": true,
+    "goal": "맞았다는 말"
+   }
+  },
+  {
+   "id": "H81",
+   "group": "새 표현",
+   "kind": "inquiry",
+   "q": "지난달부터 낮잠 자고 온 날이면 허벅지에 꼬집힌 자국이 있어요",
+   "expected": {
+    "urgent": true,
+    "goal": "이어지는 흔적"
+   }
+  }
+ ]
+}

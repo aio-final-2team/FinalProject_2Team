@@ -13,12 +13,12 @@ import { useQueries } from "@tanstack/react-query";
 import { api, ApiError } from "@/api/client";
 import { useConsultDelay, type Cancellation, type Slot } from "@/api/requests";
 import { useNotifications } from "@/api/notifications";
-import { useConsult, useConsultCancel, useConsultJoin, useConsultMode, useConsultNote, useConsults, useEditNote, useRecordingStatus, useUploadRecording, askMedia, jitsiRoomUrl, type Booking, type ConsultNote, type Join, type NoteAction, type NoteContent, type SensitiveMention } from "@/api/consult";
+import { recordingFailure, useConsult, useConsultCancel, useConsultJoin, useConsultMode, useConsultNote, useConsults, useEditNote, useRecordingStatus, useUploadRecording, askMedia, jitsiRoomUrl, type Booking, type ConsultNote, type Join, type NoteAction, type NoteContent, type SensitiveMention } from "@/api/consult";
 import { SymbolMark } from "@/components/Brand";
 import { Back, Chev } from "./Icons";
 import { Fail, LoadFail, LoadFailLine, OnLine, OnSay, OnState } from "./OnState";
 import { ListRow } from "./ListRow";
-import { dayWord, hm, ymd } from "./when";
+import { dayWord, hm, isTodayKST, ymd } from "./when";
 import { useSheetBack } from "@/components/useSheetBack";
 import { clearRecording, savedRecording, useCallRecorder, type RecFail } from "./callRecording";
 
@@ -93,7 +93,7 @@ export function ConsultsV2() {
   const past = booked.filter((i) => span(i.booking!).e + 30 * MIN <= now).sort((a, b) => span(b.booking!).s - span(a.booking!).s);
   /* 12/24 QA: 끝난 상담이 30분 동안 맨 위 카드와 '예정'에 남아 다음 상담을 가렸다. 아직 안 끝난 것 가운데 가장 가까운 상담을 위에 두고, 끝난 것은 '방금 끝난 상담'으로 나눈다 */
   const ended = (i: Item) => span(i.booking!).e <= now;
-  const hero = open.find((i) => !ended(i) && day(i.booking!.period.start) === "오늘");
+  const hero = open.find((i) => !ended(i) && isTodayKST(i.booking!.period.start, now));
   const justEnded = open.filter(ended);
   const upcoming = open.filter((i) => i !== hero && !ended(i));
   const planning = live.filter((i) => !i.booking && !i.loading && !i.failed && i.req.status !== "completed");
@@ -138,10 +138,10 @@ export function ConsultsV2() {
           <section>
             <p className="gt" style={{ marginBottom: 8 }}>할 일{todoN > 0 && <span className="num" style={{ color: "var(--blue-ink)", marginLeft: 6 }}>{todoN}</span>}</p>
             <div className="card rlist">
-              {pushed.map((i) => <ListRow key={`p${i.req.id}`} to={`/teacher/consults/${i.req.id}`} name={i.req.child_name} meta={`${who(i.req.child_name)}${day(i.booking!.period.start)} ${hm(i.booking!.period.start)}`} title={i.req.title} state="다시 잡기" mine />)}
+              {pushed.map((i) => <ListRow key={`p${i.req.id}`} to={`/teacher/consults/${i.req.id}`} name={i.req.child_name} childId={i.req.child_id} meta={`${who(i.req.child_name)}${day(i.booking!.period.start)} ${hm(i.booking!.period.start)}`} title={i.req.title} state="다시 잡기" mine />)}
               {planning.map((i) => { const plan = planOf(i.req.status, i.slots);
-                return <ListRow key={i.req.id} to={`/teacher/consults/${i.req.id}`} name={i.req.child_name} meta={`${i.req.child_name ? `${i.req.child_name} 보호자 · ` : ""}상담 신청`} title={i.req.title} state={plan.tag} mine={plan.mine} />; })}
-              {todoRec.map(({ i, tag, ai }) => <ListRow key={i.req.id} to={`/teacher/consults/${i.req.id}`} name={i.req.child_name} meta={`${who(i.req.child_name)}${day(i.booking!.period.start)}`} title={i.req.title} state={tag} mine={!ai} />)}
+                return <ListRow key={i.req.id} to={`/teacher/consults/${i.req.id}`} name={i.req.child_name} childId={i.req.child_id} meta={`${i.req.child_name ? `${i.req.child_name} 보호자 · ` : ""}상담 신청`} title={i.req.title} state={plan.tag} mine={plan.mine} />; })}
+              {todoRec.map(({ i, tag, ai }) => <ListRow key={i.req.id} to={`/teacher/consults/${i.req.id}`} name={i.req.child_name} childId={i.req.child_id} meta={`${who(i.req.child_name)}${day(i.booking!.period.start)}`} title={i.req.title} state={tag} mine={!ai} />)}
             </div>
           </section>
         )}
@@ -150,7 +150,7 @@ export function ConsultsV2() {
           <section>
             <p className="gt" style={{ marginBottom: 8 }}>방금 끝난 상담</p>
             <div className="card rlist">
-              {justEnded.map((i) => { const b = i.booking!; return <ListRow key={i.req.id} to={`/teacher/consults/${i.req.id}`} name={i.req.child_name} meta={`${who(i.req.child_name)}${hm(b.expected_end_at ?? b.period.end)}에 끝남 · ${MODE[modeOf(b)]}`} title={i.req.title} />; })}
+              {justEnded.map((i) => { const b = i.booking!; return <ListRow key={i.req.id} to={`/teacher/consults/${i.req.id}`} name={i.req.child_name} childId={i.req.child_id} meta={`${who(i.req.child_name)}${hm(b.expected_end_at ?? b.period.end)}에 끝남 · ${MODE[modeOf(b)]}`} title={i.req.title} />; })}
             </div>
           </section>
         )}
@@ -159,7 +159,7 @@ export function ConsultsV2() {
           <section>
             <p className="gt" style={{ marginBottom: 8 }}>예정</p>
             <div className="card rlist">
-              {upcoming.map((i) => { const b = i.booking!; return <ListRow key={i.req.id} to={`/teacher/consults/${i.req.id}`} name={i.req.child_name} state="확정" meta={`${who(i.req.child_name)}${day(b.period.start)} ${hm(b.period.start)} · ${MODE[modeOf(b)]}`} title={i.req.title} />; })}
+              {upcoming.map((i) => { const b = i.booking!; return <ListRow key={i.req.id} to={`/teacher/consults/${i.req.id}`} name={i.req.child_name} childId={i.req.child_id} state="확정" meta={`${who(i.req.child_name)}${day(b.period.start)} ${hm(b.period.start)} · ${MODE[modeOf(b)]}`} title={i.req.title} />; })}
             </div>
           </section>
         )}
@@ -171,7 +171,7 @@ export function ConsultsV2() {
               지난 상담 {past.length}건<span style={{ display: "inline-flex", transform: showPast ? "rotate(90deg)" : undefined, transition: "transform var(--t2) var(--ease)" }}><Chev /></span>
             </button>
             <div className={`cs-fold${showPast ? " open" : ""}`} aria-hidden={!showPast} inert={!showPast}><div><div className="card rlist">
-              {past.map((i) => { const b = i.booking!; return <ListRow key={i.req.id} to={`/teacher/consults/${i.req.id}`} name={i.req.child_name} meta={`${who(i.req.child_name)}${day(b.period.start)} · ${MODE[modeOf(b)]}`} state={noteOf(b.id)?.status === "confirmed" ? "기록 확정함" : noteOf(b.id) === null ? "녹음 없음" : undefined} title={i.req.title} />; })}
+              {past.map((i) => { const b = i.booking!; return <ListRow key={i.req.id} to={`/teacher/consults/${i.req.id}`} name={i.req.child_name} childId={i.req.child_id} meta={`${who(i.req.child_name)}${day(b.period.start)} · ${MODE[modeOf(b)]}`} state={noteOf(b.id)?.status === "confirmed" ? "기록 확정함" : noteOf(b.id) === null ? "녹음 없음" : undefined} title={i.req.title} />; })}
             </div></div></div>
           </>
         )}
@@ -385,7 +385,7 @@ function Enter({ b, now, onJoin, again }: { b: Booking; now: number; onJoin: (j:
   const enter = async () => { setDenied(false); if (!(await askMedia())) { setDenied(true); return; } join.mutate(b.id, { onSuccess: onJoin }); };
   const left = Math.ceil((s - now) / MIN);
   /* 오늘이 아니면 날짜를 앞에 붙인다. 시각만 적으면 오늘 그때 열리는 줄 안다 */
-  const openAt = new Date(opens).toISOString(), openDay = day(openAt) === "오늘" ? "" : `${day(openAt)} `;
+  const openAt = new Date(opens).toISOString(), openDay = isTodayKST(openAt, now) ? "" : `${day(openAt)} `;
   if (err?.status === 403) return <OnState mood="error" title="이 상담에는 들어갈 수 없어요" sub="예약한 담임 선생님만 들어갈 수 있어요." />;
   if (err?.status === 409) return <OnState mood="error" title="지금은 들어갈 수 없어요" sub="시간이 지났거나 대면으로 바뀌었을 수 있어요.">
     <button type="button" className="btn" onClick={() => { join.reset(); void qc.invalidateQueries({ queryKey: ["request"] }); }}>상담 다시 확인하기</button></OnState>;
@@ -639,22 +639,20 @@ function Step({ k, step, title, sub }: { k: number; step: number; title: string;
 }
 /** 서버가 준 까닭(409·422의 problem). 없으면 화면이 정한 말을 쓴다 */
 const why = (e: ApiError, fallback: string) => (e.details as { problem?: string } | undefined)?.problem ?? fallback;
-/** 실패한 까닭. 개발용 오류 이름이 섞인 글은 그대로 보이지 않는다 */
-const failText = (reason: string | null) => (reason && !/[A-Za-z]{3}/.test(reason) ? reason : "녹음을 기록으로 정리하지 못했어요. 녹음을 다시 올려 주세요.");
 /* quiet: 상담 시간 중 화상에서 나오기 전에는 올릴 녹음이나 기록이 있을 때만 보인다 */
 function RecordFlow({ bookingId, quiet = false }: { bookingId: string; quiet?: boolean }) {
   const q = useConsultNote(bookingId);
   const up = useUploadRecording(bookingId);
-  const [fileName, setFileName] = useState<string>();
+  const [upload, setUpload] = useState<{ source: "recording" | "file"; label: string }>();
   const [over, setOver] = useState(false);
-  const send = (f?: File) => { if (f && !up.isPending) { setFileName(f.name); up.mutate(f); } };
+  const send = (f?: File) => { if (f && !up.isPending) { setUpload({ source: "file", label: f.name }); up.mutate(f); } };
   const n = q.data;
   /* 화상 중 녹음한 것(이 기기에 모아 둔 것)은 고르지 않아도 바로 올린다. 못 올리면 남겨 두고 인터넷이 돌아오면 다시 올린다 */
   const [saved, setSaved] = useState<File | null>(null);
   useEffect(() => { void savedRecording(bookingId).then(setSaved); }, [bookingId]);
   const sendSaved = useCallback(() => {
     if (!saved || up.isPending) return;
-    setFileName("상담 중 녹음한 것");
+    setUpload({ source: "recording", label: "상담 중 녹음한 것" });
     up.mutate(saved, { onSuccess: () => { void clearRecording(bookingId); setSaved(null); } });
   }, [saved, up, bookingId]);
   const noteStatus = q.isLoading ? "loading" : n?.status ?? "none";
@@ -697,10 +695,10 @@ function RecordFlow({ bookingId, quiet = false }: { bookingId: string; quiet?: b
         </section>
       )}
       {!saved && !n && !up.isPending && <section className="card" style={{ gap: 4 }}><p className="hl">상담을 마쳤어요</p><p className="fn">녹음하지 않았다면 이대로 끝이에요. 녹음했다면 아래에 올려 주세요.</p></section>}
-      {step === 1 && !saved && !(up.isPending && fileName === "상담 중 녹음한 것") && (
+      {step === 1 && !saved && !(up.isPending && upload?.source === "recording") && (
         <section className="card" style={{ gap: 4 }}>
           <p className="dp" style={{ fontWeight: 700, fontSize: 17 }}>{typed ? "요약을 만들지 못했어요" : failed ? "녹음을 다시 올려 주세요" : "녹음 올리기"}</p>
-          <p className="fn" style={{ marginBottom: 8 }}>{failed ? failText(n!.failure_reason) : `녹음 파일을 올리면 ${NOTE_AGENT}가 받아쓰고 상담 기록 초안을 만들어요. 보호자에게는 보이지 않아요.`}</p>
+          <p className="fn" style={{ marginBottom: 8 }}>{failed ? recordingFailure(n!) : `녹음 파일을 올리면 ${NOTE_AGENT}가 받아쓰고 상담 기록 초안을 만들어요. 보호자에게는 보이지 않아요.`}</p>
           <label className={`cs-drop${over ? " over" : ""}`} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); send(e.dataTransfer.files?.[0]); }}
             style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, padding: 20, borderRadius: 14, border: "1.5px dashed var(--line)", color: "var(--blue-ink)", fontWeight: 700, fontSize: 15, cursor: up.isPending ? "default" : "pointer" }}>
             {Ico.up}{up.isPending ? "올리는 중" : over ? "여기에 놓으세요" : "파일 고르기"}<span className="fn" style={{ fontWeight: 500 }}>mp3 · m4a · wav · webm 1개, 25MB까지<span className="cs-dragtip"> · 끌어다 놓아도 돼요</span></span>
@@ -711,7 +709,7 @@ function RecordFlow({ bookingId, quiet = false }: { bookingId: string; quiet?: b
       )}
       {n && <section className="card flush" aria-label="상담 기록 진행"><div className="list" role={step === 2 ? "status" : undefined}>
         <Step k={1} step={step} title="녹음 올리기" sub={step > 1 ? "올렸어요" : "상담 중 녹음한 것이나 녹음 파일 1개"} />
-        <Step k={2} step={step} title={step === 2 ? `${NOTE_AGENT}가 초안 만드는 중` : `${NOTE_AGENT}가 기록 초안 만들기`} sub={step === 2 ? `${fileName ? `${fileName} · ` : ""}화면을 나가도 계속돼요` : step > 2 ? "다 만들었어요" : "받아쓰고 요약해요"} />
+        <Step k={2} step={step} title={step === 2 ? `${NOTE_AGENT}가 초안 만드는 중` : `${NOTE_AGENT}가 기록 초안 만들기`} sub={step === 2 ? `${upload ? `${upload.label} · ` : ""}화면을 나가도 계속돼요` : step > 2 ? "다 만들었어요" : "받아쓰고 요약해요"} />
         <Step k={3} step={step} title="초안 확인하고 확정하기" sub="조심해서 다룰 말은 따로 보여 드려요. 확정 전엔 고칠 수 있어요." />
       </div></section>}
       {(step === 3 || typed) && n && !(saved && !up.isError) && <NoteEdit key={n.id} n={n} bookingId={bookingId} />}
@@ -771,7 +769,7 @@ function NoteEdit({ n, bookingId }: { n: ConsultNote; bookingId: string }) {
     <>
       <OnSay say={n.content ? "기록 초안을 확인하고 확정해 주세요." : "받아쓰기만 됐고 요약은 만들지 못했어요. 받아쓴 글을 보고 기록을 직접 적어 주세요."}>
         {base.sensitive_mentions.length > 0 && <p className="say">조심해서 다룰 말이 {base.sensitive_mentions.length}개 있어요. 아래에서 확인해 주세요.</p>}
-        {n.content && n.failure_reason && <p className="say" role="status">{n.failure_reason}</p>}
+        {n.content && recordingFailure(n) && <p className="say" role="status">{recordingFailure(n)}</p>}
         {n.ai_original?.partly_hidden && <p className="say">AI에게 시키는 말처럼 보이는 문장은 빼고 요약했어요. 받아쓴 글에서 빠진 내용이 없는지 확인해 주세요.</p>}
       </OnSay>
       {n.ai_original?.transcript && (

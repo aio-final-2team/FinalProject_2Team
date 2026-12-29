@@ -1,4 +1,4 @@
-"""[TEST] 시스템이 빼거나 채운 준비물은 교사 수정으로 세지 않고, 교사가 고친 준비물만 센다."""
+"""[TEST] 시스템이 확인을 붙이거나 채운 준비물은 교사 수정으로 세지 않고, 교사가 고친 준비물만 센다."""
 
 from dataclasses import replace
 from datetime import datetime
@@ -12,7 +12,7 @@ from app.mock import seed
 from app.modules.daily_notes.review import next_attendance
 from tests.integration.db.test_daily_notes_runner import BASE, batch, draft, notes, teacher as teacher
 from tests.integration.db.test_fx_note_supplies import upload
-from tests.integration.db.test_fx_qa24_fixtures import conflicting_supplies_notice
+from tests.integration.db.test_fx_qa24_fixtures import conflicting_supplies_notice, supplies_ai
 from tests.integration.db.test_photos import auth
 
 SUPPLIES = "내일 별빛축제 수건"
@@ -46,8 +46,8 @@ def design(request, monkeypatch):
     return request.param
 
 
-def test_restored_supplies_are_not_an_edit(db_client, teacher, seeded_db, design):
-    conflicting_supplies_notice(seeded_db)
+def test_checked_supplies_are_not_an_edit(db_client, teacher, seeded_db, design, monkeypatch):
+    conflicting_supplies_notice(seeded_db, monkeypatch)
     assert draft(db_client, teacher, supplies=SUPPLIES).status_code == 202
     send_all(db_client, teacher)
     rows = edits(seeded_db)
@@ -57,8 +57,8 @@ def test_restored_supplies_are_not_an_edit(db_client, teacher, seeded_db, design
     assert (item["count"], item["unchanged_rate"], item["avg_edit_ratio"]) == (20, 1, 0)
 
 
-def test_changed_supplies_are_still_an_edit(db_client, teacher, seeded_db, design):
-    conflicting_supplies_notice(seeded_db)
+def test_changed_supplies_are_still_an_edit(db_client, teacher, seeded_db, design, monkeypatch):
+    conflicting_supplies_notice(seeded_db, monkeypatch)
     assert draft(db_client, teacher, supplies=SUPPLIES).status_code == 202
     changed = send_all(db_client, teacher, edited="내일 별빛축제 물통")
     rows = edits(seeded_db)
@@ -71,6 +71,8 @@ def test_supplies_filled_from_notice_are_not_an_edit(db_client, teacher, seeded_
     today = datetime.now(KST).date()
     with seeded_db.begin() as conn:
         upload(conn, f"{next_attendance(today):%Y-%m-%d} 별빛축제 수건", effective=today)
+    supplies_ai(monkeypatch, lambda material: [dict(value="수건을 보내 주세요.", conflict=False, quotes=[],
+        document_id=doc["document_id"], document_title=doc["title"]) for doc in material["documents"] if "별빛축제" in doc["content"]])
     assert draft(db_client, teacher, supplies="").status_code == 202
     line, = [i for i in notes(db_client, teacher)[0]["content"]["items"] if i["key"] == "supplies"]
     assert line["source"]["type"] == "document"

@@ -115,14 +115,14 @@ def test_school_policy_and_law_pass_the_owner_boundary(seeded_db, monkeypatch, u
             assert refs["law"]["quote"] == LAW_TEXT
 
 
-@pytest.mark.parametrize("mode", ["timeout", "missing", "complaint", "wrong_day", "bad_key", "other_family"])
+@pytest.mark.parametrize("mode", ["timeout", "missing", "complaint", "past_day", "bad_key", "other_family"])
 def test_public_limits_and_failures(seeded_db, monkeypatch, upstream, mode):
     question = "[TEST] 내일 비 예보가 궁금해요."
     with seeded_db.begin() as conn:
         rid = start(conn, "complaint" if mode == "complaint" else "inquiry", question)
     weather = Mock(return_value=None, side_effect=TimeoutError if mode == "timeout" else None)
     monkeypatch.setattr(public_sources, "fetch_forecast", weather)
-    call = lookup(question, "forecast", date=str(TODAY if mode == "wrong_day" else TOMORROW))
+    call = lookup(question, "forecast", date=str(TODAY - timedelta(days=1) if mode == "past_day" else TOMORROW))
     if mode == "bad_key":
         call = lookup(question, "law_article", key="invalid")
     proposal = dict(care_sources=[call, call])

@@ -9,7 +9,7 @@ import { ApiError, api } from "@/api/client";
 import { Chev } from "./Icons";
 import { ListRow } from "./ListRow";
 import { useFollowups, useReviewList } from "@/api/reviews";
-import { inboxReply, mixedNames, replyCard } from "./cardState";
+import { allNames, inboxReply, mixedNames, replyCard } from "./cardState";
 import { ReasonSheet, dayText, submitAction } from "./ThreadActions";
 
 /**
@@ -18,7 +18,7 @@ import { ReasonSheet, dayText, submitAction } from "./ThreadActions";
  * → 맨 아래 'AI가 바로 안내했어요'(끝남 탭 묶음). 알림장 확인은 알림장에만 둔다(12/28). 기한·보낸 분은 쓰지 않는다(12/18).
  * 데이터: GET /cards?filter=needs_review|in_progress|done (CardItem). 20건씩, 'N건 더 보기'.
  */
-type CardItem = { id: string; kind?: string; version: number; status: string; status_label: string; child_name?: string | null; requester_name?: string | null; request_type: string | null; title: string; is_urgent: boolean; hold_until?: string | null; received_at?: string | null; finished_at?: string | null; assignee?: { id: string; display_name: string; role?: "teacher" | "director" } | null };
+type CardItem = { id: string; kind?: string; version: number; status: string; status_label: string; child_id?: string | null; child_name?: string | null; requester_name?: string | null; request_type: string | null; title: string; is_urgent: boolean; hold_until?: string | null; received_at?: string | null; finished_at?: string | null; assignee?: { id: string; display_name: string; role?: "teacher" | "director" } | null };
 /* 12/22 성주: 줄 글은 대화 목록처럼 "누가 · 무슨 일" (보낸 분 굵게, 아래에 글 제목, 오른쪽에 지금 할 일 칩) */
 /* 선생님 차례 탭의 칩은 상태 이름 대신 할 일(12/22), 나머지 탭은 서버 status_label 그대로 */
 const todo = (i: CardItem, tab: string) => (tab !== "needs_review" ? i.status_label : i.kind === "rule_proposal" ? "켤지 정하기" : i.kind === "director_report" ? "원장님 확인 중" : i.request_type === "consultation" ? "시간 확정" : i.status === "done" ? "마무리하기" : "답장 확인");
@@ -30,7 +30,7 @@ const own = (i: CardItem) => ownWork[i.kind ?? ""];
 const href = (i: CardItem) => own(i)?.to(i.id) ?? `/teacher/inbox/${i.id}`;
 const who = (i: CardItem) => (i.child_name ? `${i.child_name} 보호자` : "보호자"); /* 12/22: 서버 보낸 분 이름은 쓰지 않는다 */
 /* 목록 줄은 누구, 종류, 제목만(12/28 성주: 받은 시각까지 있어 글이 많다). 받은 시각은 글을 열면 제목 아래에 있다 */
-type CardList = { items: CardItem[]; total: number; counts?: Record<string, number> };
+type CardList = { items: CardItem[]; total: number };
 const cardPages = async (client: QueryClient, filter: string, pages: number, size: number): Promise<CardList> => {
   const path = `/api/v1/cards?filter=${filter}&size=${size}`;
   const load = (page: number) => client.fetchQuery({ queryKey: ["v2-inbox", filter, "page", size, page], queryFn: () => api<CardList>(`${path}&page=${page}`), staleTime: 30_000 });
@@ -83,7 +83,6 @@ export default function InboxV2() {
   ] });
   /* 원장님께 올린 글(director_report)은 원장님이 정한다 — 글 화면(ThreadV2 judge)과 같은 기준. 서버도 선생님의 재분류를 막는다(403).
      같은 글이 대기 중 탭에 "원장 확인 중"으로 이미 있으므로 선생님 차례(먼저 정할 글·숫자)에서는 뺀다 */
-  const asked = (side[0].data?.items ?? []).filter((i) => i.kind === "director_report").length;
   const judges = tab === "needs_review" ? (side[0].data?.items ?? []).filter((i) => i.kind !== "director_report") : [];
   const allHolds = tab === "in_progress" ? side[1].data?.items ?? [] : [];
   const moreJudges = tab === "needs_review" && (side[0].data?.items.length ?? 0) < (side[0].data?.total ?? 0);
@@ -96,7 +95,7 @@ export default function InboxV2() {
   const reviews = useReviewList(ai ? false : undefined);
   /* 다른 부탁이 섞인 글은 종류를 함께 적는다. 답장이 끝났거나 기다리는 중이어도 이어 갈 일이 남았으면 선생님 차례에 둔다 */
   const mixed = useFollowups(!ai);
-  const kinds = (i: CardItem) => [KIND[i.request_type ?? ""] ?? "문의", ...mixedNames(mixed.byCard.get(i.id))].join(" · ");
+  const kinds = (i: CardItem) => allNames(KIND[i.request_type ?? ""] ?? "문의", mixed.byCard.get(i.id)).join(" · ");
   const goOn = tab === "needs_review" ? mixed.left : [];
   const elsewhere = new Set(tab === "needs_review" ? [] : mixed.left.map((c) => c.id));
   const waits = new Set((reviews.data ?? []).filter((r) => r.allowed_actions.length && inboxReply(r)).map((r) => r.target.card_id));
@@ -104,7 +103,14 @@ export default function InboxV2() {
   const replies = useQuery({ queryKey: ["v2-inbox", "replies"], queryFn: () => cardPages(qc, "needs_review&kind=reply_draft", 100, 100), enabled: !ai && tab === "needs_review" && waits.size > 0 });
   const answers = tab === "needs_review" ? (replies.data?.items ?? []).filter((i) => waits.has(i.id) && !i.is_urgent) : [];
   /* 반 알림장 확인은 알림장에서만 한다(12/28 성주). 목록과 숫자에서 같이 뺀다 */
-  const batches = useQueries({ queries: (["needs_review", "in_progress"] as const).map((k) => ({ queryKey: ["v2-inbox", "note-batches", k], queryFn: () => api<{ total: number }>(`/api/v1/cards?filter=${k}&kind=daily_note&size=1`), enabled: !ai })) });
+  const lists = useQueries({ queries: (["needs_review", "in_progress"] as const).map((k) => ({ queryKey: ["v2-inbox", "all", k], queryFn: () => cardPages(qc, k, 100, 100), enabled: !ai })) });
+  /* 탭 숫자. 따로 읽은 수끼리 빼면 한쪽만 먼저 바뀌었을 때 음수가 된다. 목록마다 뺄 글을 걸러 내고 센다 */
+  const tabCount = (k: "needs_review" | "in_progress") => {
+    const wait = k === "in_progress", left = new Set(mixed.left.map((c) => c.id));
+    const list = lists[wait ? 1 : 0].data?.items ?? [], more = side[wait ? 1 : 0].data;
+    return list.filter((c) => c.kind !== "daily_note" && !(wait && left.has(c.id))).length
+      + (more?.total ?? 0) - (more?.items ?? []).filter((c) => (wait ? left.has(c.id) : c.kind === "director_report")).length + (wait ? 0 : left.size);
+  };
   const holds = allHolds.filter((i) => !elsewhere.has(i.id));
   const [leaving, setLeaving] = useState<string[]>([]);
   const [urgentFor, setUrgentFor] = useState<CardItem | null>(null);
@@ -138,7 +144,6 @@ export default function InboxV2() {
   /* 12/22: 아이별 묶음 대신 탭 하나를 한 묶음으로(선생님 차례 · 기다리는 중 · 끝남), 서버 순서 유지 */
   const rest = tab === "done" ? items : items.filter((i) => !i.is_urgent);
     const total = q.data?.total ?? 0;
-  const counts = q.data?.counts;
   return (
     <>
       <header className="hd"><div className="f1"><h1>받은함</h1><p className="sub">보호자 글</p></div></header>
@@ -146,9 +151,7 @@ export default function InboxV2() {
         {TABS.map((t) => (
           <button key={t.k} type="button" role="tab" aria-selected={tab === t.k} className={tab === t.k ? "on" : ""} onClick={() => { if (tab !== t.k) { setTab(t.k); setPages(1); } }}>
             {t.label}{(() => {
-              const sc = (side[t.k === "needs_review" ? 0 : 1].data?.total ?? 0) - (t.k === "needs_review" ? asked : 0);
-              const n = t.k === "done" ? 0 : (counts?.[t.k] ?? 0) + sc - (batches[t.k === "needs_review" ? 0 : 1].data?.total ?? 0)
-                + (t.k === "needs_review" ? mixed.left.length : -mixed.left.filter((c) => c.filter !== "done").length);
+              const n = t.k === "done" ? 0 : tabCount(t.k);
               return n ? <b className="num">{n}</b> : null;
             })()}
           </button>
@@ -180,7 +183,7 @@ export default function InboxV2() {
             {goOn.length > 0 && (
               <section className="card rlist" aria-label="이어 갈 부탁이 남은 글">
                 {goOn.map((i) => (
-                  <ListRow key={i.id} to={`/teacher/inbox/${i.id}`} current={cardId === i.id} onWarm={warm(i.id)} name={i.child_name} title={i.title} state={`${mixedNames(mixed.byCard.get(i.id))[0]} 이어 가기`} mine meta={`${who(i)} · ${kinds(i)}`} />
+                  <ListRow key={i.id} to={`/teacher/inbox/${i.id}`} current={cardId === i.id} onWarm={warm(i.id)} name={i.child_name} childId={i.child_id} title={i.title} state={`${mixedNames(mixed.byCard.get(i.id))[0]} 이어 가기`} mine meta={`${who(i)} · ${kinds(i)}`} />
                 ))}
               </section>
             )}
@@ -210,7 +213,7 @@ export default function InboxV2() {
                 <p className="ihead">판단할 답장 {answers.length}</p>
                 <section className="card rlist">
                   {answers.map((i) => (
-                    <ListRow key={i.id} to={`/teacher/inbox/${i.id}`} current={cardId === i.id} onWarm={warm(i.id)} name={i.child_name} title={i.title} state="판단 필요" mine
+                    <ListRow key={i.id} to={`/teacher/inbox/${i.id}`} current={cardId === i.id} onWarm={warm(i.id)} name={i.child_name} childId={i.child_id} title={i.title} state="판단 필요" mine
                       meta={`${who(i)} · ${kinds(i)}`} />
                   ))}
                 </section>
@@ -222,7 +225,7 @@ export default function InboxV2() {
                 <p className="ihead">보류한 글 {holds.length}</p>
                 <section className="card rlist">
                   {holds.map((i) => (
-                    <ListRow key={i.id} to={`/teacher/inbox/${i.id}`} current={cardId === i.id} onWarm={warm(i.id)} name={i.child_name} title={i.title} state="보류"
+                    <ListRow key={i.id} to={`/teacher/inbox/${i.id}`} current={cardId === i.id} onWarm={warm(i.id)} name={i.child_name} childId={i.child_id} title={i.title} state="보류"
                       meta={`${who(i)} · ${kinds(i)}${i.hold_until ? ` · ${dayText(i.hold_until)}까지` : ""}`} />
                   ))}
                 </section>
@@ -233,7 +236,7 @@ export default function InboxV2() {
             {rest.length > 0 && (
               <section className="card rlist">
                 {rest.map((i) => (
-                  <ListRow key={i.id} to={href(i)} current={cardId === i.id} onWarm={warm(i.id)} name={i.child_name} title={i.title} state={moved(i) || (tab === "needs_review" && stuck.has(i.id) ? "다시 점검" : todo(i, tab))} mine={tab === "needs_review" && i.kind !== "director_report"}
+                  <ListRow key={i.id} to={href(i)} current={cardId === i.id} onWarm={warm(i.id)} name={i.child_name} childId={i.child_id} title={i.title} state={moved(i) || (tab === "needs_review" && stuck.has(i.id) ? "다시 점검" : todo(i, tab))} mine={tab === "needs_review" && i.kind !== "director_report"}
                     meta={[own(i)?.who ?? `${who(i)} · ${kinds(i)}`, tab === "done" && i.is_urgent ? "긴급이었던 글" : ""].filter(Boolean).join(" · ")} />
                 ))}
               </section>
@@ -254,7 +257,7 @@ export default function InboxV2() {
               <span className="chev" style={{ transform: openAns ? "rotate(90deg)" : "none", transition: "transform var(--t2) var(--ease)" }}><Chev /></span>
             </button>
             {openAns && answered.map((r) => (
-              <ListRow key={r.id} to={`/teacher/inbox/ai/${r.id}`} name={r.child_name} title={r.title ?? "제목 없음"} state="안내함"
+              <ListRow key={r.id} to={`/teacher/inbox/ai/${r.id}`} name={r.child_name} childId={r.child_id} title={r.title ?? "제목 없음"} state="안내함"
                 meta={`${r.child_name ? `${r.child_name} 보호자` : "보호자"} · ${TYPE_LABEL[r.type] ?? "문의"}`} />
             ))}
           </section>
@@ -272,5 +275,5 @@ export default function InboxV2() {
 
 /** 빈 화면 공통(12/18 설계 7번): 온 캐릭터, 굵은 한 줄, 다음에 생길 일 한 줄 */
 export function Empty({ title, sub, mood }: { title: string; sub?: string; mood?: OnMood }) {
-  return <OnState mood={mood ?? (title.endsWith("못했어요") ? "error" : "empty")} title={title} sub={sub} />;
+  return <OnState mood={mood ?? "empty"} title={title} sub={sub} />;
 }

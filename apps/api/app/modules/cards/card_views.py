@@ -324,6 +324,7 @@ def detail(user, card_id):
         if instruction and card["kind"] == "reply_draft":
             # 지시에 아이 건강·가정 이야기가 들어갈 수 있어 AI에는 보내지 않고, 답을 고칠 선생님에게만 보여요.
             evidence.append(dict(document_title="원장님 지시", location="원장님 지시", quote=instruction["text"], is_current=True,
+                                 source_kind="director_instruction",
                                  effective_from=instruction["at"].astimezone(KST).date()))
         rule = (
             connection.execute(

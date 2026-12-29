@@ -91,7 +91,8 @@ def _sources(found, chunks):
         result.append({name: chunk[name] for name in ("chunk_id", "document_title", "effective_from")}
                       | {"location": chunk["location"] or "본문", "score": 1.0, "day_lines": list(dict.fromkeys(fact for *_, fact in rows)),
                          "content": chunk["content"] if 0 in lines else "\n".join(lines.values())}
-                      | ({"audience_lines": chunk["audience_lines"]} if chunk.get("audience_lines") else {}))
+                      | ({"audience_lines": chunk["audience_lines"]} if chunk.get("audience_lines") else {})
+                      | ({"open_lines": chunk["open_lines"]} if chunk.get("open_lines") else {}))
     return result
 
 
