@@ -11372,6 +11372,12 @@ components:
         file_url:
           type: string
           title: File Url
+        same_file_key:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Same File Key
+          description: 같은 원에서 파일이 같으면 값이 같아요. 반 사진과 소식에 같은 파일이 있으면 앨범에서 한 번만 보여요
       type: object
       required:
       - id
@@ -16170,6 +16176,12 @@ components:
           type: array
           title: Similar Photo Ids
           default: []
+        same_file_key:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Same File Key
+          description: 같은 원에서 파일이 같으면 값이 같아요. 반 사진과 소식에 같은 파일이 있으면 앨범에서 한 번만 보여요
       type: object
       required:
       - id
@@ -18932,6 +18944,12 @@ components:
         file_url:
           type: string
           title: File Url
+        same_file_key:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Same File Key
+          description: 같은 원에서 파일이 같으면 값이 같아요. 반 사진과 소식에 같은 파일이 있으면 앨범에서 한 번만 보여요
         faces:
           items:
             $ref: '#/components/schemas/FaceView'

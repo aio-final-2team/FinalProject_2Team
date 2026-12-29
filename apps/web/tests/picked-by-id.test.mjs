@@ -36,7 +36,7 @@ test('[TEST] W-2 이름이 같은 인계자는 관계로 가르고, 못 가르�
 
 test('[TEST] W-14 원이 쉰 날과 못 읽은 날은 빠진 알림장이라고 하지 않아요', async () => {
   const { missingDays } = await fixture(`export {missingDays} from '@/v2/parent/BuddyFound';`, {
-    '@/api/feed': `export const useAlbum=()=>({});`, '@/api/classPhotos': `export const useFamilyClassPhotos=()=>({});`,
+    '@/api/feed': `export const useAlbum=()=>({});`, '@/api/classPhotos': `export const useFamilyClassPhotos=()=>({}); export const onePerFile=(x)=>x;`,
     '@/api/requests': `export const useMyRequests=()=>({});`, '@/api/staff': `export const calendarQuery=()=>({}); export const kstDate=()=>''; export const kstDay=()=>''; export const kstHm=()=>''; export const useCalendar=()=>({});`,
     '@/components/AuthPhoto': `export const AuthPhoto=()=>null;`, '@/v2/parent/data': `export const md=(d)=>d; export const notesOn=()=>({}); export const useBus=()=>({});`,
     '@/v2/parent/Todo': `export const ReqLine=()=>null;`,
