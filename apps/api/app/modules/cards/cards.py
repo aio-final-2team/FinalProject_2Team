@@ -56,10 +56,10 @@ def _lock_items(conn, card, req, decision):
         SELECT id,code FROM agent_holds WHERE org_id=:org AND dispatch_id=ANY(:ids) AND released_at IS NULL
     """), dict(org=org, ids=ids)).all()
     releasable = {"reclassify": HoldCode.RISK, "instruct": HoldCode.OUT_OF_SCOPE}
-    # 근거가 모자라 멈춘 글(H3)도 선생님이 미뤄 두고(hold) 다시 꺼내고(resume) 위험을 정할(reclassify) 수 있어요. 근거는 고친 답을 보낼 때 풀려요.
+    # 근거가 모자라 멈춘 글(H3)도 선생님이 까닭을 적어 거절하고(dismiss) 미뤄 두고(hold) 다시 꺼내고(resume) 위험을 정할(reclassify) 수 있어요. 근거는 고친 답을 보낼 때 풀려요.
     if any(h.code != releasable.get(decision)
            and not (h.code == HoldCode.ANSWER_GAP
-                    and decision in ("edit_approve", "escalate", "instruct", "reject", "hold", "resume", "reclassify")) for h in holds):
+                    and decision in ("edit_approve", "escalate", "instruct", "reject", "dismiss", "hold", "resume", "reclassify")) for h in holds):
         raise ApiError(409, "INVALID_TRANSITION")
     # 원장 보고·지시·재초안 요청은 근거를 보완하지 않으므로 H3을 유지해요.
     return [dict(row) for row in links], [h.id for h in holds
