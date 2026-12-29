@@ -69,5 +69,11 @@ test('매주 하는 일은 한 줄이고, 옮긴 일정이 없으면 칸을 만�
 test('원장 할 일은 쉬는 날부터 물어요', () => {
   const task = { id: 'doc', title: '[TEST] 규정집', what: null };
   const html = overview([{ ...task, kind: 'closed', what: '개원기념일', date: '2026-12-25', end_date: null }, { ...task, kind: 'events' }, { ...task, kind: 'retry' }]);
-  assert.match(html, /12월 25일 금요일을 쉬는 날로 정할까요\?.*개원기념일 · \[TEST\] 규정집.*자료에 적힌 일정을 확인해 주세요.*다른 자료와 못 맞춰 본 곳이 있어요/);
+  assert.match(html, /12월 25일 금요일을 쉬는 날로 정할까요\?.*개원기념일 · \[TEST\] 규정집.*자료에 적힌 일정을 확인해 주세요.*자료를 다시 읽어야 해요/);
+});
+
+
+test('이관 전 옛 물음의 설명은 다시 읽기 문구에 덮이지 않아요', () => {
+  const html = overview([{ id: 'doc', title: '[TEST] 옛 자료', kind: 'retry', what: '장부로 옮기기 전 원문을 확인해 주세요' }]);
+  assert.match(html, /장부로 옮기기 전 원문을 확인해 주세요/);
 });

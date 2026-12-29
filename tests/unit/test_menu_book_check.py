@@ -206,3 +206,10 @@ def test_demo_menus_match_their_source_files():
         rows = booked(parse_document(files[key].read_text(encoding="utf-8")), reading)
         waiting += [(str(row["day"]), row["meal"]) for row in rows if row["status"] != "pending"]
     assert waiting == [("2026-11-26", "점심")]  # 반마다 점심이 달라 사람이 골라요
+
+
+def test_marker_failures_are_structural_and_keep_meal_and_legend_failures():
+    body = "|구분|12/14|12/15|\n|점심|우유②|새우죽⑨|"
+    assert read(body, line=2, foods=[["우유", "②"]])[1]["evidence"]["failures"] == ["date"]
+    assert "meal" in read(body, rows=[])[0]["evidence"]["failures"]
+    assert "legend" in read(kinds=("menu", "legend"))[1]["evidence"]["failures"]

@@ -80,6 +80,20 @@ def test_sources_keep_only_written_lines_and_whole_chunk_when_line_is_unknown(mo
     assert set(day_sources._open(places, lambda keys: hidden)[1]) == {"산타", "모름"}
 
 
+def test_changed_day_stays_out_of_whole_chunks_and_manual_event_sources():
+    lost, waiting, normal = "재롱잔치 12/17(목)", "운동회 12/20(일)", "산타 행사 12/23(수)"
+    chunk = dict(chunk_id=7, document_title="소식", effective_from=None, location="본문",
+                 content="\n".join((lost, waiting, normal)), open_lines=[
+                     dict(text=lost, value="12/17", state="바뀜"),
+                     dict(text=waiting, value="12/20", state="원에 확인 중")])
+    for number, line in ((3, normal), (0, None)):
+        source, = day_sources._sources([((7, number, line), "산타 행사: 12/23")], {7: chunk})
+        assert lost not in source["content"]
+        assert waiting in source["content"] and normal in source["content"]
+        assert source["open_lines"][1]["state"] == "원에 확인 중"
+    assert lost in chunk["content"]  # 원 자료 자체는 바꾸지 않아요.
+
+
 def test_unasked_closed_events_are_confirmed_only(monkeypatch):
     rows = [row(name, TODAY, closed=closed, status=status) for name, closed, status in
             (("확인 전 휴원", True, "pending"), ("확인한 휴원", True, "confirmed"), ("행사", False, "pending"))]

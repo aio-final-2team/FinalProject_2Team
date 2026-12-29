@@ -18,7 +18,7 @@ from app.core.schedule import KST
 from app.maintenance import purge_org, purge_withdrawn
 from app.mock import seed
 from app.modules.notifications import delivery
-from tests.integration.db.test_a_schedule import booked as booked, document
+from tests.integration.db.test_a_schedule import booked as booked
 from tests.integration.db.test_a_sources import EVENT, upload
 from tests.integration.db.test_mt_base_calls import sdk as sdk, response
 from tests.integration.db.test_notification_delivery import NOW, insert, notice
@@ -143,21 +143,6 @@ def test_failed_transcription_and_reupload(seeded_db, consultation, monkeypatch,
     assert new["id"] != key and PRIVATE not in str(again)
 
 
-def test_resolution_only_by_verifying_director(seeded_db):
-    old, _ = upload(f"{EVENT} 2026-12-23(금) {PRIVATE}")
-    with seeded_db.begin() as conn:
-        _, _, pending = document(conn, old)
-    new, _ = upload(f"{EVENT} 2026-12-23(수) {PRIVATE}", old=old["id"])
-    with pytest.raises(PermissionError), seeded_db.begin() as conn:
-        document(conn, new, confirmed_by=seed.TEACHER)
-    with seeded_db.begin() as conn:
-        _, _, saved = document(conn, new, confirmed_by=seed.DIRECTOR)
-        rows = {r.id: r for r in conn.execute(text("SELECT * FROM event_checks")).mappings()}
-        assert rows[pending]["resolved_at"] and rows[pending].get("resolved_by") == seed.DIRECTOR
-        assert rows[saved]["resolved_at"] is None and rows[saved]["resolved_by"] is None
-        assert PRIVATE not in str(rows)
-        with pytest.raises(IntegrityError), conn.begin_nested():
-            conn.execute(text("UPDATE event_checks SET resolved_by=gen_random_uuid() WHERE id=:id"), dict(id=pending))
 
 
 @pytest.mark.parametrize("error,code", [

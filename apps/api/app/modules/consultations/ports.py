@@ -115,3 +115,12 @@ def choose_document_check(conn, check_id, choice, user_id):
         UPDATE event_checks SET choice=:choice,resolved_at=clock_timestamp(),resolved_by=:user
         WHERE id=:id AND classroom_id IS NULL AND choice IS NULL RETURNING resolved_by,resolved_at
     """), dict(id=check_id, choice=choice, user=user_id)).one()
+
+
+def document_notice(conn, org, check, notice):
+    """호출자는 그 줄의 잠금을 쥔다. 먼저 저장한 정정 글을 다음 반도 그대로 쓴다."""
+    about = dict(check["conflicts"][0])
+    about.setdefault("notice", notice)
+    conn.execute(text("UPDATE event_checks SET conflicts=jsonb_set(conflicts,'{0}',CAST(:about AS jsonb)) WHERE org_id=:org AND id=:id"),
+                 dict(org=org, id=check["id"], about=json.dumps(about, ensure_ascii=False)))
+    return about["notice"]

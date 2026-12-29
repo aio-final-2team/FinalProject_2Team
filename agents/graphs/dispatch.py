@@ -113,9 +113,6 @@ def _save(ports, event, claim, result, inputs):
         review_holds = [h for h in result.holds if h.code != "H6"]
         for hold in review_holds:
             ports.store.add_hold(*args, hold)
-        if item.work_type == "event_check" and (result.cards or any(h.code == "H1" for h in result.holds)):
-            ports.schedule.event_check(*args, inputs["event_key"], inputs["facts"], inputs["conflicts"],
-                                       event.input_version)
         drafts = result.cards
         if result.needs_info and not any(d.kind == "needs_info" for d in drafts):
             drafts += (CardDraft("needs_info", item.work_type, {"text": "\n".join(result.needs_info)}),)

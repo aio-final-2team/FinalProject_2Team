@@ -91,6 +91,17 @@ def test_source_without_model_calls_leaves_no_empty_trace(traces, dispatch):
     assert calls == [1] and not traces.recorded
 
 
+def test_ordinary_request_reads_no_correction_metadata(dispatch, monkeypatch):
+    calls = []
+    run = dispatch("request", lambda self, row: calls.append(1))
+    with entry.transaction() as conn:
+        execute = MagicMock(wraps=conn.execute)
+        monkeypatch.setattr(conn, "execute", execute)
+    run()
+    assert calls == [1] and execute.call_count == 1
+    assert "SELECT * FROM agent_dispatch" in str(execute.call_args.args[0])
+
+
 def test_requests_running_together_stay_in_separate_traces(traces, dispatch):
     together = Barrier(3)
 
