@@ -114,8 +114,8 @@ def judge(case, row):
         for line in lines:
             if note["content"] in line and (name := child_name(note)) in line:
                 shown.append((name, note["content"]))
-                if note["confirm_status"] == "pending" and "확인 전" not in line:
-                    bad.append("확인 전 표시 없음")
+                if note["confirm_status"] == "pending":
+                    bad.append("보호자 확인 전 글이 나옴")
     if "[지운 글]" in answer or "[거절한 글]" in answer:
         bad.append("지운 글이 나옴")
     want = [(name, next(n["content"] for n in NOTES if child_name(n) == name and n["content"].startswith(head))) for name, head in case.get("want", [])]

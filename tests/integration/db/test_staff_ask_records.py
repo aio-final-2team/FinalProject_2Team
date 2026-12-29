@@ -101,11 +101,12 @@ def clear_notes():
 def test_teacher_finds_care_notes_with_names_added_by_code(seeded_db, monkeypatch):
     clear_notes()
     add_note(seed.CHILD, "하늘이는 우유 대신 두유를 주세요.", owner=seed.PARENT)
-    add_note(seed.demo_id("503"), "노을이도 두유가 좋아요.", "pending", owner=seed.PARENT_OTHER)
+    add_note(seed.demo_id("503"), "노을이도 두유가 좋아요.", owner=seed.PARENT_OTHER)
+    add_note(seed.CHILD, "두유 확인 전 글", "pending", owner=seed.PARENT)
     add_note(seed.CHILD, "두유 거절한 글", "discarded", owner=seed.PARENT)
     add_note(seed.CHILD_OTHER, "바다는 두유를 마셔요.", owner=seed.PARENT_OTHER)
     answer = ask_notes(monkeypatch, "두유 마시는 아이 있어?", "두유")
-    assert answer == ("보호자가 적어 준 챙길 것에서 찾았어요.\n· 노을 · “노을이도 두유가 좋아요.” (보호자 확인 전)\n"
+    assert answer == ("보호자가 적어 준 챙길 것에서 찾았어요.\n· 노을 · “노을이도 두유가 좋아요.”\n"
                       "· 하늘 · “하늘이는 우유 대신 두유를 주세요.”")
     [sent] = NotesModel.calls
     assert [row["note"] for row in sent["notes"]] == ["○○이도 두유가 좋아요.", "○○이는 우유 대신 두유를 주세요."]

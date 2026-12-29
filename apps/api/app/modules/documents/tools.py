@@ -61,6 +61,13 @@ STAFF_TASKS = {
 }
 # 자료가 아니라 기록이라, 고르기만 하면 답은 코드가 써요.
 RECORD_TASKS = ("care", "allergy", "child_notes", "attendance")
+# 자료로 답을 쓰고 검사하는 AI에게, 그 답 아래에 무엇이 따로 붙는지 알려 주는 말이에요.
+RECORD_PARTS = {
+    "care": "약 먹일 아이와 누가 언제 데리러 오는지는 보호자가 앱으로 보낸 요청에서",
+    "allergy": "알레르기가 있는 아이가 누구인지는 보호자가 적어 준 글에서",
+    "child_notes": "어떤 아이가 그런지, 그 아이를 어떻게 챙길지는 보호자가 적어 준 글에서",
+    "attendance": "오늘 누가 왔는지는 출석 기록에서",
+}
 
 
 def allowed_doc_types(work_type):
@@ -197,6 +204,11 @@ class StaffToolbox:
     def records(self):
         """개인 기록은 자료와 같이 찾았어도 코드가 답하도록 골라 둬요."""
         return [task for task in STAFF_TASKS if task in self.opened and task in RECORD_TASKS]
+
+    @property
+    def handled(self):
+        """답 쓰는 AI와 검사 AI에게 알려 줄, 코드가 따로 답하는 부분이에요."""
+        return " ".join(f"{RECORD_PARTS[task]} 서버가 따로 찾아 이 답 바로 아래에 붙인다." for task in self.records)
 
     def specs(self):
         cards = "; ".join(f"{task}={STAFF_TASKS[task]}" for task in self.cards)

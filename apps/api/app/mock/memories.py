@@ -215,10 +215,10 @@ def care_notes_to_ask(org_id, child_ids):
     """DB 모듈의 같은 이름 함수와 같아요. 모의 보호자는 모두 동의한 상태예요."""
     children = store.state().children
     rows = [m for m in store.state().memories.values()
-            if m.org_id == org_id and m.child_id in child_ids and m.kind == "care_note" and m.confirm_status != "discarded" and _current(m)]
+            if m.org_id == org_id and m.child_id in child_ids and m.kind == "care_note" and m.confirm_status == "confirmed" and _current(m)]
     rows.sort(key=lambda m: (m.created_at, m.id), reverse=True)
     return [{"child_name": children[m.child_id].display_name, "content": m.content, "category": m.structured.get("category"),
-             "pending": m.confirm_status == "pending", "agreed": True}
+             "agreed": True}
             for m in sorted(rows, key=lambda m: children[m.child_id].display_name)]
 
 

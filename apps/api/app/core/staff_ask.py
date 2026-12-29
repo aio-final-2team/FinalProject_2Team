@@ -134,8 +134,7 @@ def notes_answer(question, rows, names=(), named=None):
     except ModelError:
         return NOTES_FAILED
     lines = ["보호자가 적어 준 챙길 것에서 찾았어요."] if picked else [NO_NOTE]
-    lines.extend(f"· {asked[at]['child_name']} · “{asked[at]['content']}”" + (" (보호자 확인 전)" if asked[at]["pending"] else "")
-                 for at in picked)
+    lines.extend(f"· {asked[at]['child_name']} · “{asked[at]['content']}”" for at in picked)
     if len(asked) < len(rows):
         lines.append(f"보호자 동의를 다시 받아야 하는 글 {len(rows) - len(asked)}건은 찾아보지 못했어요. 아이 화면에서 확인해 주세요.")
     if other:
@@ -257,9 +256,7 @@ def _response(draft, toolbox, records, requests, allergies, named, sources, writ
         # 일부만 찾았으면 나머지는 못 찾았다고 꼭 알려요. AI가 빠뜨리지 않게 이 글은 코드가 붙여요.
         gaps = ", ".join(f"‘{item}’" for item in draft["unanswered"])
         gaps = gaps and f"({gaps})"
-        # 기록에서 찾은 답이 바로 아래 붙을 때는, 못 찾았다는 말과 어긋나 보이지 않게 말해요.
-        answer += (f"\n나머지는 자료에 없어서{gaps} 기록에서 찾은 것을 아래에 적었어요. 빠진 것이 있으면 원에 한 번 더 확인해 주세요."
-                   if record_text else f"\n나머지는 자료에서 찾지 못했어요{gaps}. 원에 한 번 더 확인해 주세요.")
+        answer += f"\n{'아래에 적은 것 말고 ' if record_text else ''}나머지는 자료에서 찾지 못했어요{gaps}. 원에 한 번 더 확인해 주세요."
     if missing or not draft["check_result"]["passed"]:
         if writer.failed or checker.failed:
             if record_text:

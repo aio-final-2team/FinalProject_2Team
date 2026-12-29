@@ -1,5 +1,6 @@
 """선생님 기록 답변은 코드가 쓰고, AI는 기록 원문을 받지 않아요."""
 
+import json
 from datetime import timedelta
 from types import SimpleNamespace
 import re
@@ -55,8 +56,8 @@ def test_allergy_answer_for_other_class_child_does_not_imply_no_allergy():
 
 
 def test_care_notes_follow_the_document_answer_and_skip_allergy_already_listed(monkeypatch):
-    rows = [{"child_name": "하늘", "content": "땅콩 알레르기", "category": "알레르기", "pending": False, "agreed": True},
-            {"child_name": "새봄", "content": "땅콩을 무서워해요", "category": None, "pending": False, "agreed": True}]
+    rows = [{"child_name": "하늘", "content": "땅콩 알레르기", "category": "알레르기", "agreed": True},
+            {"child_name": "새봄", "content": "땅콩을 무서워해요", "category": None, "agreed": True}]
     seen = []
     monkeypatch.setattr(staff_ask.care_notes, "pick", lambda question, notes, **_: seen.append(notes) or list(range(len(notes))))
 
@@ -73,7 +74,37 @@ def test_care_notes_follow_the_document_answer_and_skip_allergy_already_listed(m
     assert result["answer"].startswith("앞치마 준비예요.") and result["answer"].count("땅콩 알레르기") == 1
     assert result["answer"].endswith("보호자가 적어 준 챙길 것에서 찾았어요.\n· 새봄 · “땅콩을 무서워해요”")
     assert seen == [["땅콩을 무서워해요"]]
-    assert "기록에서 찾은 것을 아래에 적었어요" in result["answer"] and "찾지 못했어요" not in result["answer"]
+    assert "아래에 적은 것 말고 나머지는 자료에서 찾지 못했어요" in result["answer"]
+
+
+def test_writer_and_checker_know_what_code_answers_below(monkeypatch):
+    sent = []
+
+    class Model:
+        def json(self, system, user):
+            payload = json.loads(user)
+            if "tools" in payload:
+                return {"calls": [{"tool": "documents", "args": {"doc_type": "notice", "query": "준비물"}}, *opened], "done": True}
+            sent.append((system, payload))
+            if "draft" in payload:
+                return {"passed": True, "issues": [], "rest": False}
+            return {"text": "앞치마예요.", "evidence": [{"chunk_id": 1, "quote": "앞치마"}], "no_evidence": False, "conflict": False}
+
+    monkeypatch.setattr("agents.ask.OpenAIModel", lambda *_args, **_kwargs: Model())
+    monkeypatch.setattr(staff_ask.care_notes, "pick", lambda question, notes, **_: [0])
+    chunk = {"chunk_id": 1, "content": "준비물은 앞치마", "score": 1.0, "title": "안내"}
+    rows = [{"child_name": "새봄", "content": "추위를 타요", "category": None, "agreed": True}]
+
+    def ask():
+        sent.clear()
+        return staff_ask.respond("준비물이랑 추위 타는 아이", lambda *_: [chunk], {1: {"title": "안내"}}, Model(), Model(), notes=lambda: rows)["answer"]
+
+    opened = [{"tool": "open_task", "args": {"task": "child_notes"}}]
+    assert ask() == "앞치마예요.\n\n보호자가 적어 준 챙길 것에서 찾았어요.\n· 새봄 · “추위를 타요”"
+    assert len(sent) == 2 and all("보호자가 적어 준 글에서" in payload["handled_by_server"] for _, payload in sent)
+    assert "추위를 타요" not in json.dumps([payload for _, payload in sent], ensure_ascii=False)
+    opened = []
+    assert ask() == "앞치마예요." and not any("handled_by_server" in system + json.dumps(payload) for system, payload in sent)
 
 
 def test_records_are_appended_after_documents_and_after_missing_or_conflict(monkeypatch):
