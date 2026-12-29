@@ -22,13 +22,14 @@ def teachers_backend(request, monkeypatch, _reset_store):
     if request.param == "db":
         request.getfixturevalue("seeded_db")
         from app.core import users
+        from app.modules.accounts import onboarding
         from app.modules.cards import cards, card_views
         from app.modules.notifications import notifications
         from app.modules.requests import requests
     else:
-        from app.mock import cards, card_views, notifications, request_actions as requests
+        from app.mock import cards, card_views, notifications, onboarding, request_actions as requests
         users = store
-    for name, module in dict(users=users, cards=cards, card_views=card_views,
+    for name, module in dict(users=users, cards=cards, card_views=card_views, onboarding=onboarding,
                              notifications=notifications, request_actions=requests).items():
         monkeypatch.setattr(backend, name, module)
     return request.param
