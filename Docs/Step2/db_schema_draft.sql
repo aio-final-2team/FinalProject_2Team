@@ -1249,7 +1249,7 @@ CREATE TABLE agent_dispatch (
     source_kind text NOT NULL CHECK (btrim(source_kind) <> ''),
     source_id text NOT NULL CHECK (btrim(source_id) <> ''),
     followup_request_id uuid,
-    classroom_id uuid,             -- 원 전체 자료 읽기(menu_read)만 비워요(0074)
+    classroom_id uuid,             -- 자료 한 판을 읽는 일(menu_read 0074, doc_compare 0075)만 비워요
     child_id uuid,
     teacher_id uuid,
     evidence_start integer,
@@ -1275,11 +1275,11 @@ CREATE TABLE agent_dispatch (
     CONSTRAINT agent_dispatch_route CHECK (
         (role='photo' AND work_type='photo') OR
         (role='note' AND work_type IN ('daily_note','medication','pickup')) OR
-        (role='schedule' AND work_type IN ('consultation','consult_prep','consult_summary','event_check','menu_read')) OR
+        (role='schedule' AND work_type IN ('consultation','consult_prep','consult_summary','event_check','menu_read','doc_compare')) OR
         (role='reply' AND work_type IN ('inquiry','complaint','correction'))
     ),
     CONSTRAINT dispatch_room_or_document CHECK (classroom_id IS NOT NULL OR
-        (source_kind='menu_read' AND work_type IS NOT DISTINCT FROM 'menu_read'))
+        (source_kind IN ('menu_read','doc_compare') AND work_type IS NOT DISTINCT FROM source_kind))
 );
 CREATE INDEX agent_dispatch_source_idx ON agent_dispatch (source_kind, source_id);
 CREATE INDEX agent_dispatch_open_idx ON agent_dispatch (org_id, lease_until) WHERE status='open';
@@ -1343,7 +1343,7 @@ CREATE TABLE event_checks (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     org_id uuid NOT NULL,
     dispatch_id uuid NOT NULL,
-    classroom_id uuid NOT NULL,
+    classroom_id uuid,                  -- 0075: 비면 자료끼리 다르게 적힌 곳
     event_key text NOT NULL CHECK (btrim(event_key) <> ''),
     facts jsonb NOT NULL CHECK (jsonb_typeof(facts)='array'),
     conflicts jsonb NOT NULL CHECK (jsonb_typeof(conflicts)='array'),
@@ -1352,12 +1352,18 @@ CREATE TABLE event_checks (
     created_at timestamptz NOT NULL DEFAULT now(),
     resolved_at timestamptz,
     resolved_by uuid,                   -- 0046: 해결한 사람
+    choice text CHECK (choice IN ('new','old','both')),  -- 0075: 맞다고 고른 쪽
     FOREIGN KEY (resolved_by,org_id) REFERENCES users(id,org_id) ON DELETE SET NULL (resolved_by),
     CHECK (resolved_by IS NULL OR resolved_at IS NOT NULL),
-    FOREIGN KEY (dispatch_id, org_id, classroom_id) REFERENCES agent_dispatch(id, org_id, classroom_id)
+    FOREIGN KEY (dispatch_id, org_id, classroom_id) REFERENCES agent_dispatch(id, org_id, classroom_id),
+    CONSTRAINT event_checks_job FOREIGN KEY (dispatch_id, org_id) REFERENCES agent_dispatch(id, org_id),
+    CONSTRAINT event_checks_choice CHECK (
+        CASE WHEN classroom_id IS NULL THEN (choice IS NULL)=(resolved_at IS NULL) ELSE choice IS NULL END)
 );
 CREATE UNIQUE INDEX event_checks_open_idx ON event_checks (org_id, classroom_id, event_key)
     WHERE has_conflict AND resolved_at IS NULL;
+CREATE UNIQUE INDEX event_checks_documents ON event_checks (org_id, event_key)
+    WHERE classroom_id IS NULL AND resolved_at IS NULL;
 
 -- 0038_consultation_transcripts: 원래 배정을 지우면 비공개 대본 초안도 지운다.
 ALTER TABLE consultation_notes ADD FOREIGN KEY (dispatch_id,org_id)

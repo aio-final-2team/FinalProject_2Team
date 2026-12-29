@@ -215,7 +215,8 @@ def test_parent_source_hides_conflicts_with_staff_only_documents(client, parent,
               "other_document_id": staff_only, "other_document_title": "[TEST] 교직원 연수 안내",
               "other_location": "연수 1쪽", "other_value": "2026-12-26"}]
     record_conflicts(calendar_backend, notice, found)
-    assert client.get(f"{BASE}/documents/{notice}", headers=teacher).json()["document"]["conflicts"] == found
+    # 쓰고 있는 자료의 엇갈림은 맞춰 보기 장부에서만 읽어요. 옛 이력에 남은 것은 선생님에게도 다시 보이지 않아요.
+    assert client.get(f"{BASE}/documents/{notice}", headers=teacher).json()["document"]["conflicts"] == []
     opened = client.get(f"{BASE}/documents/{notice}", headers=parent)
     assert opened.status_code == 200, opened.text
     document = opened.json()["document"]

@@ -13,7 +13,7 @@ from agents.compare.supervisor import Design, Event, supervise
 from agents.compare.worker import MAX_STEPS, Role, Trace
 from agents.graphs import answer
 from agents.llm import ModelError
-from app.modules.documents import embedding
+from app.modules.documents import compare_review, embedding
 from tools.eval_compare import env
 
 SCOPE = Scope("org", "room", "teacher", env.START, env, "child", "parent")
@@ -186,6 +186,7 @@ def test_multiword_calendar_and_event_dates_require_all_words_on_the_same_date_l
 
 def test_multiword_documents_filter_before_ranking(monkeypatch):
     monkeypatch.setattr(embedding, "enabled", lambda: False)
+    monkeypatch.setattr(compare_review, "annotate", lambda conn, org, rows, **_: rows)  # 엇갈린 줄은 DB 시험에서 본다
     engine = MagicMock()
     box = Toolbox(replace(SCOPE, guardian_id=None), engine, EVENT, Trace("one", None), ("documents",))
     chunks = [dict(id=i, content="과학관 안내") for i in range(10)]
