@@ -4,3 +4,16 @@ export const term = <T extends string | null | undefined>(s: T): T =>
 
 /** 같은 글이 이미 보일 때만 한 번 접어요. 제목 뒤에 붙은 취소나 정정은 남겨요. */
 export const showText = (value?: string, ...shown: (string | undefined)[]) => !!value && !shown.includes(value);
+
+/** 받침이 있으면 '으로', 없거나 ㄹ이면 '로'. 끝의 괄호는 빼고 본다 */
+export const ro = (w: string) => { const s = w.replace(/\s*\([^)]*\)$/, ""); const c = s.charCodeAt(s.length - 1) - 0xac00; return c >= 0 && c % 28 !== 0 && c % 28 !== 8 ? "으로" : "로"; };
+
+type PickupWho = { pickup_name?: string | null; pickup_relation?: string | null };
+/** 등록된 보호자가 아닌 하원 요청에서 선생님께 보이는 말. 이름을 안 적은 것과 모르는 분이 오는 것을 나눠 말한다 */
+export const pickupCheck = ({ pickup_name, pickup_relation }: PickupWho) =>
+  pickup_name?.trim() ? "등록되지 않은 분이 데리러 와요. 보호자께 먼저 확인해 주세요."
+    : pickup_relation?.trim() ? "데리러 오는 분의 이름이 적혀 있지 않아요. 보호자께 확인해 주세요."
+      : "데리러 오는 분이 적혀 있지 않아요. 보호자께 확인해 주세요.";
+/** 목록 한 줄에 붙는 짧은 말 */
+export const pickupCheckShort = ({ pickup_name, pickup_relation }: PickupWho) =>
+  pickup_name?.trim() ? "등록 안 된 분" : pickup_relation?.trim() ? "오는 분 이름 없음" : "오는 분 안 적힘";

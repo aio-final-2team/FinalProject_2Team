@@ -1,3 +1,4 @@
+import { busPollInterval } from "@/api/bus";
 /* 학부모 v2 화면이 같이 쓰는 데이터. 새 API 없이 지금 팀 API만 묶는다(12/22). */
 import { useQueries, useQuery, type QueryClient } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
@@ -59,15 +60,14 @@ export function useBus(childId?: string) {
     queryKey: ["parent-bus", childId],
     queryFn: () => childBus(childId!),
     enabled: SHOW_OPTIONAL_FEATURES && !!childId,
-    refetchInterval: 30_000,
+    refetchInterval: busPollInterval,
     retry: false,
   });
 }
 
 export const hm = (iso?: string | null) => (iso ? new Date(iso).toLocaleTimeString("ko-KR", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", hour12: false }) : "");
 export const md = (date: string) => { const [, m, d] = date.split("-").map(Number); return `${m}월 ${d}일`; };
-/** 받침이 있으면 '으로', 없거나 ㄹ이면 '로'. 끝의 괄호는 빼고 본다 */
-export const ro = (w: string) => { const s = w.replace(/\s*\([^)]*\)$/, ""); const c = s.charCodeAt(s.length - 1) - 0xac00; return c >= 0 && c % 28 !== 0 && c % 28 !== 8 ? "으로" : "로"; };
+export { ro } from "@/domain/wording";
 export const isOpen = (r: RequestSummary) => r.status !== "completed" && r.status !== "rejected";
 /** 오늘이면 시각만, 아니면 날짜와 시각 */
 export const when = (iso: string) => (kstDay(iso) === kstDate(0) ? `오늘 ${hm(iso)}` : kstDay(iso) === kstDate(-1) ? `어제 ${hm(iso)}` : `${md(kstDay(iso))} ${hm(iso)}`);

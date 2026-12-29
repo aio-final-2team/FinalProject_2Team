@@ -134,8 +134,8 @@ export default function NoteCheckV2() {
   const fixesOf = (n: Note) => n.open_checks.flatMap((c) => {
     if (!c.sentence || c.kind !== "care") return [];
     const targets = n.content.items.flatMap((line, at) => {
-      const source = line.source as { type?: string; request_id?: string } | undefined;
-      if (c.request_id) return source?.type === "request" && source.request_id === c.request_id ? [at] : [];
+      const source = line.source as { type?: string; request_id?: string; request_ids?: string[] } | undefined;
+      if (c.request_id) return source?.type === "request" && (source.request_id === c.request_id || source.request_ids?.includes(c.request_id)) ? [at] : [];
       return line.key === c.item_key || source?.type === "request" ? [at] : [];
     });
     return targets.length === 1 ? [{ at: targets[0], c }] : [];

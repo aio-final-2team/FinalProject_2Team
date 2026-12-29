@@ -1,3 +1,4 @@
+import { busPollInterval } from "@/api/bus";
 import { formatKST } from "@/domain/datetime";
 import { useState } from "react";
 import { FaceEnrollmentCard } from "@/features/face/FaceEnrollment";
@@ -169,7 +170,7 @@ function HomeLink({ to, icon, title, sub }: { to: string; icon: string; title: s
 
 /** 운행 중인 하원 버스만 홈에 보인다. 막대는 서버의 정류장 번호 기준이며 도착 전에는 끝까지 채우지 않는다. */
 function BusCard({ childId }: { childId: string }) {
-  const bus = useQuery({ queryKey: ["parent-bus", childId], queryFn: () => api<BusState>(`/api/v1/children/${childId}/bus`), refetchInterval: 30_000, retry: false });
+  const bus = useQuery({ queryKey: ["parent-bus", childId], queryFn: () => api<BusState>(`/api/v1/children/${childId}/bus`), refetchInterval: busPollInterval, retry: false });
   if (bus.isError || !bus.data?.running) return null;
   const b = bus.data;
   const hm = (v: string | null) => (v ? formatKST(v, { hour: "2-digit", minute: "2-digit", hour12: false }) : null);

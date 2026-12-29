@@ -682,3 +682,138 @@ def test_a_processing_photo_status_only_and_no_automatic_close(db_client, teache
     assert all(n["photos"] == [] for n in notes(db_client, teacher))
     with seeded_db.connect() as conn:
         assert not conn.scalar(text("SELECT count(*) FROM agent_dispatch WHERE work_type='photo'"))
+
+
+# LEFT_A: 같은 글이라도 요청 ID는 모두 보존하고, 바뀐 하나만 묶음에서 떼어요.
+def duplicate_medication(client, parent, **fields):
+    response = client.post(BASE + "/requests", headers=parent, json={
+        "client_request_id": str(uuid4()), "child_id": str(seed.CHILD), "type": "medication",
+        "body": "[TEST] 같은 투약 부탁", "medication_name": "[TEST] 시럽", "medication_dose": "2mL",
+        "medication_time": "점심 뒤", **fields})
+    assert response.status_code == 202, response.text
+    return response.json()["request"]["id"]
+
+
+def medication_note(client, teacher):
+    return next(n for n in notes(client, teacher) if n["child_id"] == str(seed.CHILD))
+
+
+def medication_lines(note):
+    return [line for line in note["content"]["items"] if line["key"] == "medication"]
+
+
+@pytest.mark.parametrize("change", ["complete", "update", "cancel", "undo"])
+def test_duplicate_care_changes_only_one_request(db_client, teacher, seeded_db, change):
+    from agents.graphs.daily_note import source_request_ids
+    parent = {"Authorization": "Bearer " + issue_token(users.get_user(seed.PARENT))}
+    ids = [duplicate_medication(db_client, parent) for _ in range(3)]
+    assert draft(db_client, teacher).status_code == 202
+    before = medication_note(db_client, teacher)
+    line, = medication_lines(before)
+    assert set(source_request_ids(line["source"])) == set(ids)
+    assert line["request_statuses"] == dict.fromkeys(ids, "received")
+    rid = ids[1]  # 대표 ID가 아닌 것도 똑같이 바뀌어야 해요.
+    if change in ("complete", "undo"):
+        for decision in ("confirm", "complete"):
+            response = db_client.post(f"{BASE}/requests/{rid}/care-decisions", headers=teacher,
+                                      json={"version": 1, "decision": decision})
+            assert response.status_code == 200, response.text
+    elif change == "update":
+        response = db_client.patch(f"{BASE}/requests/{rid}/care", headers=parent,
+                                   json={"version": 1, "medication_dose": "3mL"})
+    else:
+        response = db_client.post(f"{BASE}/requests/{rid}/cancel", headers=parent)
+    assert response.status_code == 200, response.text
+    if change == "undo":
+        response = db_client.post(f"{BASE}/requests/{rid}/care-decisions", headers=teacher,
+                                  json={"version": 1, "decision": "undo", "reason_text": "[TEST] 잘못 누름"})
+        assert response.status_code == 200, response.text
+    after = medication_note(db_client, teacher)
+    lines = medication_lines(after)
+    assert len(lines) == (2 if change in ("complete", "update") else 1)
+    covered = {i for line in lines for i in source_request_ids(line["source"])}
+    assert covered == set(ids) - ({rid} if change == "cancel" else set())
+    assert after["status"] == "needs_check" and after["confirmed_at"] is None
+    assert any(c["request_id"] == rid for c in after["open_checks"]) == (change != "cancel")
+    states = {rid: state for line in lines for rid, state in (line.get("request_statuses") or
+              {line["source"]["request_id"]: line["request_status"]}).items()}
+    expected = dict.fromkeys(ids, "received")
+    if change == "cancel":
+        expected.pop(rid)
+    else:
+        expected[rid] = {"complete": "completed", "update": "received", "undo": "assigned"}[change]
+    assert states == expected
+    # 요청 상태와 DB에 저장한 출처도 세 개 각각 그대로예요.
+    with seeded_db.connect() as conn:
+        saved = conn.scalar(text("SELECT content FROM daily_notes WHERE id=:id"), {"id": after["id"]})
+        original = conn.scalar(text("SELECT ai_original FROM daily_notes WHERE id=:id"), {"id": after["id"]})
+    assert {i for line in medication_lines({"content": saved}) for i in source_request_ids(line["source"])} == covered
+    assert set(source_request_ids(medication_lines({"content": original})[0]["source"])) == set(ids)
+
+
+def test_duplicate_care_late_request_regenerate_send_correct(db_client, teacher, seeded_db):
+    from agents.graphs.daily_note import source_request_ids
+    parent = {"Authorization": "Bearer " + issue_token(users.get_user(seed.PARENT))}
+    ids = [duplicate_medication(db_client, parent) for _ in range(2)]
+    response = draft(db_client, teacher)
+    assert response.status_code == 202
+    ids.append(duplicate_medication(db_client, parent))  # 초안 뒤에 온 요청도 같은 줄에 붙어요.
+    current = medication_note(db_client, teacher)
+    line, = medication_lines(current)
+    assert set(source_request_ids(line["source"])) == set(ids)
+    assert any(c["request_id"] == ids[-1] for c in current["open_checks"])
+    again = db_client.post(f"{BASE}/daily-notes/drafts/{response.json()['input_id']}/regenerate", headers=teacher)
+    assert again.status_code == 202, again.text
+    current = medication_note(db_client, teacher)
+    assert set(source_request_ids(medication_lines(current)[0]["source"])) == set(ids)
+    assert not any(c["kind"] == "request_missed" for c in current["open_checks"])
+    for note in notes(db_client, teacher):
+        patched = db_client.patch(f"{BASE}/daily-notes/{note['id']}", headers=teacher, json={
+            "content": note["content"], "confirm": True, "resolved_checks": [c["id"] for c in note["open_checks"]]})
+        assert patched.status_code == 200, patched.text
+    sent = db_client.post(BASE + "/daily-notes/send", headers=teacher, json=batch())
+    assert sent.status_code == 200 and sent.json()["sent_count"] == 20, sent.text
+    current = medication_note(db_client, teacher)
+    corrected = db_client.post(f"{BASE}/daily-notes/{current['id']}/correct", headers=teacher,
+        json={"version": current["version"], "content": current["content"], "reason_text": "[TEST] 정정 출처 보존"})
+    assert corrected.status_code == 200, corrected.text
+    for decision in ("confirm", "complete"):
+        result = db_client.post(f"{BASE}/requests/{ids[-1]}/care-decisions", headers=teacher,
+                                json={"version": 1, "decision": decision})
+        assert result.status_code == 200, result.text
+    final = medication_note(db_client, teacher)
+    assert final["content"]["items"][0] == current["content"]["items"][0]
+    line, = medication_lines(final)
+    assert line["request_statuses"] == {ids[0]: "received", ids[1]: "received", ids[2]: "completed"}
+    # 발송 감사도 대표 하나만 세지 않아요.
+    with seeded_db.connect() as conn:
+        detail = conn.scalar(text("SELECT detail FROM events WHERE daily_note_id=:id AND action='daily_note_sent'"),
+                             {"id": final["id"]})
+    assert detail["care_checked"] == 3 and detail["medication_mismatch"] == 0
+
+
+def test_duplicate_care_keeps_empty_fields_different_text_and_other_child_apart(db_client, teacher, seeded_db):
+    from agents.graphs.daily_note import source_request_ids
+    parent = {"Authorization": "Bearer " + issue_token(users.get_user(seed.PARENT))}
+    ids = [duplicate_medication(db_client, parent) for _ in range(2)]
+    empty = [duplicate_medication(db_client, parent, medication_name=None) for _ in range(2)]
+    different = duplicate_medication(db_client, parent, medication_dose="2ml")  # 뜻을 판단하지 않아요.
+    with seeded_db.begin() as conn:
+        other_child = conn.scalar(text("SELECT id FROM children WHERE classroom_id=:room AND id<>:child ORDER BY id LIMIT 1"),
+                                  {"room": seed.CLASS_STAR, "child": seed.CHILD})
+        conn.execute(text("INSERT INTO child_guardians(org_id,child_id,user_id,relation) VALUES (:org,:child,:parent,'other')"),
+                     {"org": seed.ORG, "child": other_child, "parent": seed.PARENT})
+    other = duplicate_medication(db_client, parent, child_id=str(other_child))
+    draft(db_client, teacher)
+    current = medication_note(db_client, teacher)
+    lines = medication_lines(current)
+    assert len(lines) == 4
+    assert set(source_request_ids(lines[0]["source"])) == set(ids)
+    assert all(len(source_request_ids(line["source"])) == 1 for line in lines[1:])
+    assert {rid for line in lines[1:] for rid in source_request_ids(line["source"])} == {*empty, different}
+    other_note = next(n for n in notes(db_client, teacher) if n["child_id"] == str(other_child))
+    assert source_request_ids(medication_lines(other_note)[0]["source"]) == [other]
+    # 추가 출처에 다른 아이를 끼워도 PATCH의 범위 검사가 거절해요.
+    current["content"]["items"].extend([dict(lines[0], source=dict(lines[0]["source"], request_ids=[*ids, other]))])
+    rejected = db_client.patch(f"{BASE}/daily-notes/{current['id']}", headers=teacher, json={"content": current["content"]})
+    assert rejected.status_code == 422, rejected.text

@@ -18,7 +18,7 @@ from uuid import UUID, uuid4
 
 from sqlalchemy import text
 
-from agents.graphs.daily_note import CLOSED_DAY_ID, closed_day_unread, common_lines
+from agents.graphs.daily_note import CLOSED_DAY_ID, closed_day_unread, common_lines, source_request_ids
 from app.api.schemas.actions import NoteContent
 from app.api.schemas.views import OpenCheck
 from app.core import scope, users
@@ -201,7 +201,7 @@ def _validated(result, payload):
                 raise ValueError("확인 ID 중복")
             request_ids = {str(r["request_id"]) for r in child["requests"]}
             for line in content.items:
-                if line.source.type == "request" and str(line.source.request_id) not in request_ids:
+                if line.source.type == "request" and not set(source_request_ids(line.source.model_dump(mode="json"))) <= request_ids:
                     raise ValueError("다른 아이의 요청 출처")
                 if line.source.type == "document" and (payload["menu"] is None or
                         str(line.source.document_id) != str(payload["menu"]["document_id"])):

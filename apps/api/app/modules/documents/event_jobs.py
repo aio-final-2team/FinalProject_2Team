@@ -6,6 +6,7 @@ from uuid import UUID
 from sqlalchemy import text
 
 from app.core import page_images
+from app.core.ai_runs import ai_run
 from app.core.db import transaction
 from app.modules.documents import calendar, compare_jobs, compare_review, event_extract, menu_jobs
 from app.modules.orchestration import store
@@ -79,8 +80,9 @@ def run(row, claim, *, handoff=False):
             data = materials(conn, org, doc)
     try:
         if data:  # DB를 놓고 AI를 기다린다
-            data["images"] = page_images.load(doc)
-            rows = event_extract.extract(data.pop("title"), data.pop("start"), data.pop("chunks"), **data, stats=stats)
+            with ai_run("document_events", "reader", org_id=org, target_type="document", target_id=doc):
+                data["images"] = page_images.load(doc)
+                rows = event_extract.extract(data.pop("title"), data.pop("start"), data.pop("chunks"), **data, stats=stats)
     except Exception as error:  # 업로드와 분리한다. 자료·오류 본문은 기록하지 않는다.
         log.warning("일정 읽기 실패 document_id=%s error_type=%s", doc, type(error).__name__)
         failed = True
