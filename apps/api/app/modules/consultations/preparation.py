@@ -169,11 +169,10 @@ def open_memo(user, key, find=True):
     except Exception as error:  # 못 찾아도 지난 알림장은 보여 준다. 다음에 열 때 다시 찾는다.
         logging.getLogger(__name__).warning("consult_changes failed: %s", type(error).__name__)
         return dict(memo, notes=lines, changes=None)
+    from app.modules.cards import reviews
+
     with transaction() as conn:
-        conn.execute(text("""
-            UPDATE agent_reviews SET payload=payload||jsonb_build_object('changes',CAST(:changes AS jsonb))
-            WHERE org_id=:org AND id=:id
-        """), dict(org=org, id=review.id, changes=json.dumps(dict(seen=seen, items=found), ensure_ascii=False)))
+        reviews.save_changes(conn, org, review.id, dict(seen=seen, items=found))
     return dict(memo, notes=lines, changes=found)
 
 

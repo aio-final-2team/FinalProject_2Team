@@ -186,6 +186,14 @@ def link(conn, org_id, row, card):
     """), dict(org=org_id, id=row["id"], card=card["id"], owner=card["assignee_id"], status=card["status"]))
 
 
+def save_changes(conn, org_id, review_id, changes):
+    """상담 준비 검토안에 그동안 달라진 것을 덧붙인다. 상태와 판 번호는 그대로 둔다."""
+    conn.execute(text("""
+        UPDATE agent_reviews SET payload=payload||jsonb_build_object('changes',CAST(:changes AS jsonb))
+        WHERE org_id=:org AND id=:id
+    """), dict(org=org_id, id=review_id, changes=json.dumps(changes, ensure_ascii=False)))
+
+
 def save_review(conn: Connection, org_id: UUID, dispatch_id: UUID, draft: CardDraft,
                 *, card_id: UUID | None = None) -> UUID:
     with conn.begin_nested():
