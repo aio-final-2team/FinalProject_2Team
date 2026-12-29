@@ -163,7 +163,7 @@ export default function BusyV2() {
                 <RuleSwitch m={hours} label="상담 받는 시간 규칙 쓰기" />
               </div>
             </div></section>
-            <p className="cap" style={{ margin: "8px 2px 0" }}>{inUse(hours) ? "지금은 끄면 다시 켤 수 없어요" : "꺼진 규칙은 아직 다시 켤 수 없어요"}</p>
+            {!inUse(hours) && <p className="cap" style={{ margin: "8px 2px 0" }}>꺼진 규칙은 아직 다시 켤 수 없어요</p>}
           </Group>
         )}
       </main>

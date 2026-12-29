@@ -4,7 +4,7 @@ import type { Memory, MemoryKind } from "../api/memory";
     말투 load_tones(문의 답장·알림장 초안), 승인한 답 find_saved_answer(문의 답장), 규칙 active_rules(답장·상담 시간 후보).
     거절한 이유는 같은 이유가 세 번 쌓여 규칙으로 제안될 때만 읽고, 선호는 보호자 것만 읽는다 */
 export const MEMORY_USE: { kind: MemoryKind; line: string }[] = [
-  { kind: "rule", line: "답장을 쓰거나 상담 시간을 고를 때 반영해요. 지금은 끄면 다시 켤 수 없어요" },
+  { kind: "rule", line: "답장을 쓰거나 상담 시간을 고를 때 반영해요" },
   { kind: "tone", line: "문의 답장과 알림장 초안을 쓸 때 최근 것부터 참고해요" },
   { kind: "saved_answer", line: "비슷한 문의가 오면 표현을 참고해요. 사실은 원 자료에서 다시 찾아요" },
 ];
