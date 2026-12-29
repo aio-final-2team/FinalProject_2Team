@@ -77,6 +77,17 @@ def meals(conn: Connection, org_id: UUID, scope: Scope, work_type: WorkType, fir
                              staff=scope.guardian_id is None)
 
 
+def nearby(conn: Connection, org_id: UUID, scope: Scope, work_type: WorkType, today: date) -> list[dict]:
+    """찾을 기간을 정하지 못했을 때 붙이는 가까운 일정과 식단."""
+    return day_sources.nearby(conn, org_id, scope.classroom_id, today, _reader(conn, org_id, scope, work_type),
+                              staff=scope.guardian_id is None)
+
+
+def closed_events(conn: Connection, org_id: UUID, scope: Scope, work_type: WorkType, first: date, last: date) -> list[dict]:
+    """기간 안에서 원이 확인한 쉬는 날과 그 원문만 준다."""
+    return day_sources.events(conn, org_id, first, last, scope.today, _reader(conn, org_id, scope, work_type), closed=True)
+
+
 def meeting_events(user, start: date, end: date) -> list[dict]:
     """모임 후보가 피할 원 행사. 사용자 달력과 같은 범위에서 그날 모이는 일만 읽는다."""
     from app.modules.documents.calendar import meeting_events as events

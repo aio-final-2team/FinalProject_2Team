@@ -12,7 +12,8 @@ from agents.guardrails.sensitive import mask_nested, mask_sensitive
 from app.modules.orchestration import flow_audit
 from app.core.constants import MEDICATION_FIELDS
 from app.core.request_rules import RECLASSIFY_TYPES
-from app.modules.documents.tools import CHILD_TOOLS, INQUIRY_TOOLS, DOC_TYPES, MAX_DAYS, MAX_QUERY, RECORD_DAYS, _doc_args, open_days
+from app.modules.documents.tools import (CHILD_TOOLS, INQUIRY_TOOLS, DOC_TYPES, MAX_DAYS, RECORD_DAYS, SPAN_TOOLS, _doc_args,
+                                         open_days, spans)
 from app.modules.orchestration.interfaces import CardDraft, Hold, HoldCode, Report, RoleResult
 
 
@@ -22,7 +23,7 @@ class CareReview(RoleResult):
     updated_at: datetime
 
 
-# prompt: supervisor-items · version: v0.8 · 2026-12-29 · 이어진 날은 기간 하나로, 민감한 항목에도 날짜
+# prompt: supervisor-items · version: v0.9 · 2026-12-29 · 원 일정과 식단은 낱말 대신 기간으로
 class SourceClassifier:
     """기존 분류 한 번에서 투약 누락 구절과 회신 항목별 근거 조회를 제안받는다."""
 
@@ -41,7 +42,7 @@ class SourceClassifier:
         else:
             from agents.graphs.answer import day_label
             from app.modules.documents.public_sources import FORECAST_DAYS
-            from app.modules.documents.tools import allowed_doc_types, documents_spec, law_spec
+            from app.modules.documents.tools import allowed_doc_types, documents_spec, law_spec, span_specs
 
             instruction = f"""
 처리일은 {day_label(self.today)}, 글이 온 날은 {day_label(self.received)}이다. 상대 날짜는 글이 온 날 기준으로 읽는다. items의 문의·민원만 항목별로 필요한 조회를 최상위 care_sources 배열에 넣는다.
@@ -49,6 +50,7 @@ class SourceClassifier:
 child_info가 null이 아닌 항목도 빠뜨리지 않는다. 서버는 어느 날의 기록을 물었는지 모르므로 도구와 날짜를 여기서 정해 준다.
 원 자료와 법적 근거는 구별하고 둘 다 물으면 함께 찾는다. 문서 검색어는 앞 대화에서 이어진 대상과 해당 항목이 묻는 용건으로 만든다. 인사와 배경 설명은 제외한다. 허용 도구는 다음과 같다.
 {documents_spec(allowed_doc_types(self.kind))}
+{span_specs(self.received)}
 {law_spec()}"""
             if self.kind != "complaint":
                 instruction += f"""
@@ -69,8 +71,8 @@ inquiry는 상담 주제나 가능 시각과 별개로 지금 답을 요구한 �
 날짜별 도구는 {INQUIRY_TOOLS}이다. args는 하루면 {{"date":"YYYY-MM-DD"}}, 이어진 여러 날이면 {{"date":"첫날","until":"끝날"}}이다. 글이 온 날까지 지난 {RECORD_DAYS}일을 열 수 있다.
 앞 대화를 이어서 묻는다면 지금 글에 날짜 말이 없어도 앞에서 가리킨 날짜를 이어 쓴다. quote에는 현재 항목의 구절만 적는다.
 기간을 물으면 첫날부터 끝날까지 모두 넣고, 제외하라는 날이 있으면 그날을 뺀 앞뒤를 따로 적는다. 날짜 단서가 전혀 없으면 글이 온 날로 한다.
-기간을 묻는 말의 마지막 날을 하루짜리 질문으로 바꾸지 않는다. 식단표·일정표 검색어에도 해당 날짜나 기간을 포함한다.
-행사 날짜를 알아야 찾는 예보는 그 행사의 일정을 찾는 documents만 적는다. 날짜를 확인한 뒤 예보를 이어서 찾는다.
+기간을 묻는 말의 마지막 날을 하루짜리 질문으로 바꾸지 않는다.
+행사 날짜를 알아야 찾는 예보는 그 행사의 일정을 찾는 calendar만 적는다. 날짜를 확인한 뒤 예보를 이어서 찾는다.
 날짜를 모르면 짐작하지 않는다. 열 수 있는 기간 밖이어도 물은 날을 그대로 적고 다른 날로 바꾸지 않는다. care는 기존 신청의 접수일을 쓴다.
 items의 각 객체와 최상위에 child_info를 적는다."""
         proposal = self.model.json(system + instruction, user)
@@ -207,6 +209,8 @@ class Toolbox:
                 elif name == "law_article":
                     if args.get("key") not in law_topics():
                         continue
+                elif name in SPAN_TOOLS:
+                    reads = [dict(date=str(first), until=str(last)) for first, last in spans(name, args, received)]
                 elif dated and args.get("date"):
                     days, early = open_days(dict(args, until=until), *_window(name, s.today, received))
                     reads = [{"date": str(day)} for day in days]
@@ -259,7 +263,7 @@ class Toolbox:
             self.empty_reads.append(dict(tool=name, date=args.get("date") or str(self.incident.scope.today)))
         if isinstance(value, list):
             value = [row for row in value if not suspicious_value(row)]
-        value = None if suspicious_value(value) else mask_nested(value, phones=name in ("documents", "forecast", "law_article"))
+        value = None if suspicious_value(value) else mask_nested(value, phones=name in ("documents", *SPAN_TOOLS, "forecast", "law_article"))
         if name in CHILD_TOOLS and job == "inquiry" and value == []:
             # 조회를 마쳤으나 비어 있으면 기본 검색으로 오늘의 다른 기록을 끌어오지 않는다.
             self.sources.append(dict(tool=name, date=args.get("date"), count=0))
@@ -375,11 +379,11 @@ class Toolbox:
                 return self.candidates
             if name == "documents":
                 return p.reply.documents(*scope, job, *_doc_args(args, DOC_TYPES))
-            if name == "calendar":
-                query = args.get("query", "").strip()
-                if not 0 < len(query) <= MAX_QUERY:
-                    raise ValueError("검색어 범위 밖")
-                return p.reply.event_lines(*scope, job, query)
+            if name in SPAN_TOOLS:
+                (first, last), *rest = spans(name, args, s.today)
+                if rest:
+                    raise ValueError("한 번에 읽을 기간을 넘어요")
+                return getattr(p.reply, name)(*scope, job, first, last)
             if name == "memories":
                 return dict(tones=p.load_tones(conn, org, s.teacher_id) if s.teacher_id else [],
                             preferences=p.load_preferences(conn, org, s.guardian_id) if s.guardian_id else [])

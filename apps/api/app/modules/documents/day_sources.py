@@ -9,12 +9,13 @@ from datetime import timedelta
 from sqlalchemy import text
 
 from agents.graphs.answer import day_label
+from agents.graphs.gather import MAX_CANDIDATES
 from agents.graphs.missed_reads import missed
 from app.core.calendar import disputed
-from app.core.schedule import school_day
+from app.core.schedule import next_school_day, school_day
 from app.modules.documents import calendar, menu_book
 
-EVENT_DAYS, EVENT_LINES, MEAL_DAYS = 366, 60, 31
+EVENT_LINES = 60
 
 
 def _month_day(day):
@@ -89,7 +90,7 @@ def _place(body, at, name=""):
 
 
 def _sources(found, chunks):
-    """((조각 번호, 줄 번호, 원문 줄), 사실) 목록을 조각마다 묶는다. 줄을 모르면 조각을 통째로 준다."""
+    """((조각 번호, 줄 번호, 원문 줄), 사실) 목록을 조각마다 묶는다. 조각이 적거나 줄을 모르면 통째로 준다."""
     grouped = defaultdict(list)
     for (key, number, line), fact in found:
         grouped[key].append((number, line, fact))
@@ -98,7 +99,7 @@ def _sources(found, chunks):
         chunk, lines = chunks[key], dict(sorted((number, line) for number, line, _ in rows))
         result.append({name: chunk[name] for name in ("chunk_id", "document_title", "effective_from")}
                       | {"location": chunk["location"] or "본문", "score": 1.0, "day_lines": list(dict.fromkeys(fact for *_, fact in rows)),
-                         "content": chunk["content"] if 0 in lines else "\n".join(lines.values())}
+                         "content": chunk["content"] if 0 in lines or len(grouped) <= MAX_CANDIDATES else "\n".join(lines.values())}
                       | ({"audience_lines": chunk["audience_lines"]} if chunk.get("audience_lines") else {})
                       | ({"open_lines": chunk["open_lines"]} if chunk.get("open_lines") else {}))
     return result
@@ -111,10 +112,12 @@ def _open(places, read):
                     if place[0] in chunks and (place[2] is None or place[2] in chunks[place[0]]["content"])}
 
 
-def events(conn, org, first, last, today, read):
-    """기간에 걸친 원 일정. read(조각 번호들)는 지금 이 사람에게 열어도 되는 조각만 {번호: 조각}으로 준다."""
+def events(conn, org, first, last, today, read, *, closed=False, confirmed_closed=False):
+    """기간에 걸친 원 일정. closed면 원이 확인한 쉬는 날만이다. read(조각 번호들)는 지금 이 사람에게 열어도 되는 조각만 {번호: 조각}으로 준다."""
     rows, checks = calendar.ledger(conn, org)
-    rows = [row for row in rows if row["date"] <= last and (row["end_date"] or row["date"]) >= first]
+    rows = [row for row in rows if row["date"] <= last and (row["end_date"] or row["date"]) >= first
+            and (not closed or row["closed"])
+            and (not (closed or confirmed_closed) or not row["closed"] or row["status"] == "confirmed")]
     bodies = _bodies(conn, org, rows)
     chunks, places = _open({row["id"]: _place(bodies[row["document_id"]], row["evidence"], row["title"])
                             for row in rows if row["document_id"] in bodies}, read)
@@ -145,3 +148,11 @@ def meals(conn, org, room, first, last, read, *, staff=False):
             here = {row["id"] for row in rows if (row["day"], row["meal"]) == (day, meal) and doc in (None, row["document_id"])}
             found += [(place, f"{day_label(day)} {meal}: {food}") for (key, _), place in places.items() if key in here]
     return _sources(found, chunks)
+
+
+def nearby(conn, org, room, today, read, *, staff=False):
+    """도구를 못 골랐을 때 접수일부터 31일 일정과 오늘·다음 등원일 식단을 읽는다."""
+    following = next_school_day(today, calendar.closed_spans(conn, org))
+    days = dict.fromkeys((today, following))
+    return [*events(conn, org, today, today + timedelta(days=30), today, read, confirmed_closed=True),
+            *(row for day in days for row in meals(conn, org, room, day, day, read, staff=staff))]

@@ -31,7 +31,7 @@ def test_only_lines_this_parent_may_open(db_client):
     upload(db_client, "- 햇살 소풍: 2032-12-14", rooms=[seed.CLASS_SUN])
     upload(db_client, "- 교사 연수: 2032-12-15", visibility="staff")
     rows = found("calendar")
-    assert {fact.split(":")[0] for fact in rows} <= {"재롱잔치", "산타 행사"}  # 시키는 말이 섞인 자료는 읽을 수 있는 줄만
+    assert {fact.split(":")[0] for fact in rows} == {"재롱잔치", "산타 행사"}  # 시키는 말이 섞인 자료는 읽을 수 있는 줄만
     assert "햇살 소풍" not in str(rows) and "교사 연수" not in str(rows) and "비밀" not in str(rows)
     assert "교사 연수" in str(found("calendar", STAFF)) and "햇살 소풍" not in str(found("calendar", STAFF))
     assert found("calendar", last=TODAY) == {}
@@ -82,7 +82,9 @@ def menu(db_client):
 def test_meals_come_by_day_not_by_words(menu):
     menu(("2032-12-07", "소고기뭇국"), ("2032-12-08", "카레우동"))
     menu(("2033-01-11", "카레라이스"), ("2033-01-12", "미역국"), effective_from="2033-01-10")
-    assert found("meals", last=TODAY) == {"2032-12-07(화) 점심: 소고기뭇국(밀)": "| 2032-12-07 | 소고기뭇국⑥ |"}
+    rows = found("meals", last=TODAY)
+    assert set(rows) == {"2032-12-07(화) 점심: 소고기뭇국(밀)"}
+    assert "| 2032-12-07 | 소고기뭇국⑥ |" in next(iter(rows.values()))
     january = found("meals", first=date(2033, 1, 1))
     assert set(january) == {"2033-01-11(화) 점심: 카레라이스(밀)", "2033-01-12(수) 점심: 미역국(밀)"}
 

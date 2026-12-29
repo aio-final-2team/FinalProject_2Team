@@ -3,7 +3,7 @@
 from app.modules.memories.records import draft_run, dialogue_input, observed_model
 from app.modules.memories.prompt_policy import dialogue as compact_dialogue
 import logging
-from datetime import date
+from datetime import date, timedelta
 from functools import wraps
 
 from sqlalchemy import text
@@ -256,25 +256,37 @@ def _photo_teacher_note(conn, scope, req, result, sources):
         result["teacher_note"] = " ".join(filter(None, (prefix, note)))
 
 
+def _reread(row, sources):
+    """현재 원문에 찾을 때의 점수와 날짜 사실을 잇는다. 기간으로만 찾은 조각은 받은 줄만 쓴다."""
+    facts = list(dict.fromkeys(fact for source in sources for fact in source.get("day_lines", ())))
+    only_days = all(source.get("day_lines") for source in sources)
+    return dict(row, score=sources[-1].get("score", 1.0), **({"day_lines": facts} if facts else {}),
+                **({"content": max((source["content"] for source in sources), key=len)} if only_days else {}))
+
+
 def _searched(conn, scope, req, sources):
     job, org = req["type"], scope.org_id
     allowed, groups = tools.allowed_doc_types(job), []
+    received = answer.asked_on(req) or scope.today
+    # 2주 안의 쉬는 날은 묻지 않아도 답 쓰는 AI가 알고 있어야 그날 오라고 하지 않는다.
+    closed = ports.closed_events(conn, org, scope, job, received, received + timedelta(days=14))
     if _unsearched(sources):
         groups = [documents(conn, org, scope, job, kind, query) for query in _queries(req["body"]) for kind in allowed]
+        groups.append(ports.nearby(conn, org, scope, job, received))
 
     # 검색·달력 조각의 실제 종류와 본문은 등록된 자료에서만 가져온다.
-    scores = {}
+    found = {}
     public = ("law",) if job == "complaint" else ("law", "public_data")
     for source in sources:
         ref = source.get("chunk_id", source.get("id"))
         if source.get("doc_type") in public:
             ref = save_public_source(conn, org, source)
         if type(ref) is int:
-            scores[ref] = source.get("score", 1.0)
-    rows = ports._chunks(conn, org, scope, (*allowed, *public), ids=list(scores), for_reply=True) if scores else []
-    chunks = [dict(row, score=scores[row["chunk_id"]]) for row in rows]
+            found.setdefault(ref, []).append(source)
+    rows = ports._chunks(conn, org, scope, (*allowed, *public), ids=list(found), for_reply=True) if found else []
+    chunks = [_reread(row, found[row["chunk_id"]]) for row in rows]
     days = _by_day(_personal(conn, scope, sources)) if job == "inquiry" else ()
-    result = pick_candidates([chunks, *days, *groups])
+    result = pick_candidates([chunks, *days, *groups, closed])
     return selected(conn, req, groups, result) if groups else result
 
 
