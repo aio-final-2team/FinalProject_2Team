@@ -9,7 +9,7 @@ import os
 from pathlib import Path
 from threading import Thread
 from typing import Literal
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from PIL import Image, ImageOps
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator
@@ -101,6 +101,7 @@ class ActivitySuggestIn(InputModel):
 
 
 class SuggestedActivity(BaseModel):
+    candidate_id: UUID
     title: str = Field(min_length=1, max_length=50, pattern=r"\S")
     text: str = Field(min_length=1, max_length=500, pattern=r"\S")
     photo_ids: list[UUID]
@@ -230,7 +231,7 @@ def normalize_suggestions(answer, payload):
                 raise ValueError("사진 ID 목록이 아니에요.")
             raw = {**raw, "photo_ids": [p for p in raw["photo_ids"] if str(p) in allowed],
                    "cover_photo_id": raw["cover_photo_id"] if str(raw["cover_photo_id"]) in allowed else None}
-            item = SuggestedActivity.model_validate(raw)
+            item = SuggestedActivity.model_validate({**raw, "candidate_id": uuid4()})
         except (ValueError, KeyError, TypeError):
             continue
         item.photo_ids = list(dict.fromkeys(item.photo_ids))

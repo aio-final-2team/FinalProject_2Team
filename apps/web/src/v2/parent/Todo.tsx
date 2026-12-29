@@ -4,7 +4,7 @@
    - 홈 할 일은 같은 종류·같은 할 일을 한 줄로 묶어 'N건', 주인 화면(상담·요청)으로 보낸다.
    - 웹(1240px 이상)은 본문을 넓히고 오른쪽 칸에 확인할 일·원 일정.
    상태 글은 서버 status_label·next_action 그대로 쓴다. */
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { isCancelled } from "@/domain/status";
 import { Link } from "react-router";
 import { TYPE_LABEL, useRequest, type RequestSummary, reqTitle } from "@/api/requests";
@@ -119,8 +119,9 @@ export function splitByStatus(rs: RequestSummary[]) {
   };
 }
 
-/** 오늘 확인할 일: 오늘 하원·투약 칸 + 보호자 차례인 요청(같은 일은 한 줄로 묶음). 홈과 웹 오른쪽 칸이 같이 쓴다 */
-export function TodayTodo({ className = "", rail = false }: { className?: string; rail?: boolean }) {
+/** 오늘 확인할 일: 오늘 하원·투약 칸 + 보호자 차례인 요청(같은 일은 한 줄로 묶음). 홈과 웹 오른쪽 칸이 같이 쓴다.
+    note는 홈의 알림장 칸. 확인할 요청이 '없어요'·'아직'만 있는 칸보다 아래로 내려가지 않게 같이 놓는다(12/29 #740) */
+export function TodayTodo({ className = "", rail = false, note, noted = true }: { className?: string; rail?: boolean; note?: ReactNode; noted?: boolean }) {
   const { actNow: all, items: everyone, reqs } = useTodayRequests();
   /* 아이가 둘 이상이면 고른 아이의 투약·하원만(서버가 12/24부터 child_id를 준다). 값이 없는 옛 요청은 그대로 둔다 */
   const { child, kids } = useChild();
@@ -141,27 +142,29 @@ export function TodayTodo({ className = "", rail = false }: { className?: string
   for (const r of acts) { const k = `${r.type}|${r.next_action}|${many ? r.child_id ?? r.child_name ?? "" : ""}`; groups.set(k, [...(groups.get(k) ?? []), r]); }
   const id = rail ? "todo-rail" : "todo-home";
   /* #681 태웅님 2번: 요청을 못 불러오면 칸을 말없이 지우지 않고 다시 불러오기를 보여 준다 */
-  if (reqs.isError || (reqs.isPending && reqs.failureCount > 0)) return (
+  if (reqs.isError || (reqs.isPending && reqs.failureCount > 0)) return <>{note}
     <section className={`grp ${className}`} aria-labelledby={id}>
       <h2 className="sec" id={id}>오늘 하원·투약</h2>
       <BState face="sorry"><h3>확인할 일을 불러오지 못했어요</h3><button type="button" className="btn ghost" onClick={() => reqs.refetch()}>다시 불러오기</button></BState>
     </section>
+  </>;
+  /* 12/23 성주 A안: 하원·투약 두 칸은 요청이 없어도 늘 보인다. 없으면 그 칸에서 바로 부탁한다 */
+  const cares = (["pickup", "medication"] as const).map((type) => ({ type, reqs: careOf(type) }));
+  const care = (
+    <section className={`grp h-care ${className}`} aria-labelledby={id}>
+      <h2 className="sec" id={id}>{careTitle}</h2>
+      <div className={`tiles care${rail ? " stack" : ""}`}>{cares.map((c) => <CareTile key={c.type} {...c} />)}</div>
+    </section>
   );
-  /* 12/23 성주 A안: 하원·투약 두 칸은 요청이 없어도 늘 같은 자리에. 없으면 그 칸에서 바로 부탁한다 */
-  return (
-    <>
-      <section className={`grp h-care ${className}`} aria-labelledby={id}>
-        <h2 className="sec" id={id}>{careTitle}</h2>
-        <div className={`tiles care${rail ? " stack" : ""}`}>{(["pickup", "medication"] as const).map((t) => <CareTile key={t} type={t} reqs={careOf(t)} />)}</div>
-      </section>
-      {groups.size > 0 && (
-        <section className={`grp h-req ${className}`} aria-labelledby={`${id}-req`}>
-          <h2 className="sec" id={`${id}-req`}>확인할 요청</h2>
-          <div className="card rlist">{[...groups.values()].map((rs) => <TodoRow key={rs[0].id} rs={rs} />)}</div>
-        </section>
-      )}
-    </>
+  const asks = groups.size > 0 && (
+    <section className={`grp h-req ${className}`} aria-labelledby={`${id}-req`}>
+      <h2 className="sec" id={`${id}-req`}>확인할 요청</h2>
+      <div className="card rlist">{[...groups.values()].map((rs) => <TodoRow key={rs[0].id} rs={rs} />)}</div>
+    </section>
   );
+  const rows: [string, ReactNode][] = [["note", note], ["care", care]];
+  rows.splice(!noted ? 0 : cares.every((c) => !c.reqs.length) ? 1 : 2, 0, ["asks", asks]);
+  return <>{rows.map(([k, row]) => <Fragment key={k}>{row}</Fragment>)}</>;
 }
 
 /** 할 일 한 줄. 여러 건이면 'N건'으로 묶고 주인 화면으로 보낸다 */

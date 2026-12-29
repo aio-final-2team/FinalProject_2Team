@@ -82,6 +82,8 @@ export function useBackTo(base: { to: string; label: string }) {
   return cameFrom.get(useLocation().pathname) ?? base;
 }
 
+const parentScrollPositions = new Map<string, number>();
+
 export function ParentV2Layout() {
   const { pathname, search } = useLocation();
   remember(pathname, pathname + search); /* 아래 화면이 그려지기 전에 적어 둔다 */
@@ -110,9 +112,35 @@ export function ParentV2Layout() {
     m.addEventListener("change", sync);
     return () => { m.removeEventListener("change", sync); if (!chosen()) delete html.dataset.theme; };
   }, []);
-  useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
-  /* 화면 옮김: 더 안쪽으로 가면 오른쪽에서 밀려 들어오고, 돌아가면 왼쪽에서, 탭끼리는 겹쳐 바뀐다 */
   const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const prior = window.history.scrollRestoration;
+    window.history.scrollRestoration = "manual";
+    return () => { window.history.scrollRestoration = prior; };
+  }, []);
+  useLayoutEffect(() => {
+    const target = parentScrollPositions.get(pathname) ?? 0;
+    let observer: MutationObserver | undefined;
+    const restore = () => {
+      window.scrollTo(0, target);
+      if (Math.abs(window.scrollY - target) < 2) observer?.disconnect();
+    };
+    if (target > 0 && root.current) {
+      observer = new MutationObserver(restore);
+      observer.observe(root.current, { childList: true, subtree: true });
+    }
+    const frameId = requestAnimationFrame(restore);
+    const timer = window.setTimeout(() => observer?.disconnect(), 1200);
+    const save = () => parentScrollPositions.set(pathname, window.scrollY);
+    window.addEventListener("scroll", save, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", save);
+      cancelAnimationFrame(frameId);
+      window.clearTimeout(timer);
+      observer?.disconnect();
+    };
+  }, [pathname]);
+  /* 화면 옮김: 더 안쪽으로 가면 오른쪽에서 밀려 들어오고, 돌아가면 왼쪽에서, 탭끼리는 겹쳐 바뀐다 */
   const prev = useRef(pathname);
   useLayoutEffect(() => {
     const el = root.current;

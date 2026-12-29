@@ -17,8 +17,9 @@ test('쉬는 날을 정하고 취소할 수 있는 건 원장님뿐이에요', (
 test('선생님 원 일정에는 쉬는 날 단추·체크와 쉬는 날 취소가 없어요', () => {
   assert.match(more, /\(canClose \? \[false, true\] : \[false\]\)\.map/);
   assert.match(more, /\{\(!e\.closed \|\| canClose\) && <button/);
-  assert.match(more, /\{canClose && <label[^\n]*원이 쉬는 날/);
-  assert.match(more, /closed: canClose && closed/);
+  /* 12/29 성주: 쉬는 날 체크가 든 '일정 더하기' 칸 전체를 원장님에게만 보여요 */
+  assert.match(more, /\{canClose \? <AddEvent date=\{sel\} \/> :/);
+  assert.equal(more.match(/<AddEvent /g).length, 1);
 });
 
 test('원장님은 내 정보의 원 일정에서 쉬는 날을 정해요', () => {

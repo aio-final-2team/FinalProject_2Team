@@ -164,8 +164,8 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
   const saved = useMemo(() => loadCompose(cid, date), [cid, date]);
   const [manual, setManual] = useState(saved.activities);
   const [selection, setSelection] = useState<ActivityItem[]>(saved.activityItems ?? []);
-  /* 확인 안내는 후보에서만 읽는다. 이전 임시 저장본도 다시 저장하거나 초안을 만들기 전에 분리한다. */
-  const items = useMemo(() => selection.map(({ check_note: _checkNote, ...item }) => item), [selection]);
+  /* 후보 번호는 선택·기기 복원에만 쓰고, 확인 안내와 함께 초안 본문에서 뺀다. */
+  const items = useMemo(() => selection.map(({ check_note: _checkNote, candidate_id: _candidateId, ...item }) => item), [selection]);
   const [supplies, setSupplies] = useState(saved.supplies);
   const [photoIds, setPhotoIds] = useState<string[]>([]);
   /* 대표 사진은 맨 처음 오늘 모인 사진에서 1장 고른다(12/04 성주). 서버는 같은 반·같은 날 사진이면 받는다(validate_covers) */
@@ -179,7 +179,7 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
   const [back, setBack] = useState(false);
   const setStage = (next: "gather" | "pick" | "confirm") => { setBack(ORDER[next] < ORDER[stage]); setStageRaw(next); window.scrollTo({ top: 0 }); };
   /* 적는 대로 이 기기에 임시 저장해서, 다른 화면에 다녀와도 내용이 남는다 */
-  useEffect(() => { saveCompose(cid, date, { activities: manual, supplies, activityItems: items, coverPhotoId: cover }); }, [cid, date, manual, supplies, items, cover]);
+  useEffect(() => { saveCompose(cid, date, { activities: manual, supplies, activityItems: selection.map(({ check_note: _checkNote, ...item }) => item), coverPhotoId: cover }); }, [cid, date, manual, supplies, selection, cover]);
   const [err, setErr] = useState("");
   const navigate = useNavigate();
   const dayCount = (day.data?.items ?? []).filter((p) => p.status !== "removed").length;
@@ -234,7 +234,7 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
     return (
       <Frame title="알림장 만들기" step={1} stage="pick" back={back} head={{ back: () => setStage("gather"), label: AGENT.photo, text: <>오늘 활동 <Hl>{cands.length}개</Hl>를 찾았어요</>, sub, on: "blink" }}>
         {skipNotice && <p role="status" className="text-footnote text-ink2">{skipNotice}</p>}
-        <PickCard cid={cid} date={date} cands={cands} cover={cover} initial={items} onBack={() => setStage("gather")} onConfirm={(v) => { setSelection(v); setStage("confirm"); }} />
+        <PickCard cid={cid} date={date} cands={cands} cover={cover} initial={selection} onBack={() => setStage("gather")} onConfirm={(v) => { setSelection(v); setStage("confirm"); }} />
       </Frame>
     );
   }

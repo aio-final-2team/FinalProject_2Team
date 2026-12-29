@@ -194,7 +194,8 @@ def remember_rejection(user, card, decision, reason_code, reason_text):
             return
         memory = Memory(store.state().next_int(), user.org_id, user.id, "rejection_reason",
                         content, reason_code=reason_code,
-                        structured={"decision": decision, "card_version": card.version},
+                        structured={"decision": decision, "card_version": card.version,
+                                    **({"reason_generated": True} if not reason_text else {})},
                         source_card_id=card.id, created_at=store.now())
         store.state().memories[memory.id] = memory
 

@@ -332,7 +332,9 @@ def test_memories_are_private_filtered_paginated_and_soft_deleted(client, teache
     response = client.get(BASE + "/memories", headers=teacher).json()
     assert response["total"] == 3 + (note_backend == "mock")
     assert [m["id"] for m in response["items"] if m["source"] == "memory"] == memory_ids[:3]
-    assert set(next(m for m in response["items"] if m["source"] == "memory")) == {"id", "kind", "reason_code", "content", "structured", "created_at", "title", "child_id", "child_name", "confirm_status", "confirmed_at", "source"}
+    memory = next(m for m in response["items"] if m["source"] == "memory")
+    assert set(memory) == {"id", "kind", "reason_code", "content", "structured", "created_at", "title", "title_generated", "child_id", "child_name", "confirm_status", "confirmed_at", "source"}
+    assert memory["title_generated"] is False
     filtered = client.get(BASE + "/memories", headers=teacher, params={"kind": "tone"}).json()
     assert filtered["total"] == 1 and filtered["items"][0]["id"] == memory_ids[0]
     pages = [client.get(BASE + "/memories", headers=teacher, params={"size": 1, "page": p,

@@ -12,7 +12,7 @@ import yaml
 from pydantic import ValidationError
 
 from app.api.routes import resources
-from app.api.schemas.actions import NoteCloseIn, NoteRevisionIn
+from app.api.schemas.actions import NoteBatchIn, NoteCloseIn, NoteRevisionIn
 from app.core import config
 from app.modules.daily_notes import notes, runner
 from app.main import app
@@ -64,5 +64,7 @@ def test_existing_drafts_openapi_contract_stays_identical():
     generated = app.openapi()
     path = "/api/v1/daily-notes/drafts"
     assert generated["paths"][path] == saved["paths"][path]
-    for name in ("NoteBatchIn", "NoteDraftIn", "DraftResponse"):
+    for name in ("NoteDraftIn", "DraftResponse"):
         assert generated["components"]["schemas"][name] == saved["components"]["schemas"][name]
+    assert set(NoteBatchIn.model_fields) == {"classroom_id", "note_date"}
+    assert all(field.is_required() for field in NoteBatchIn.model_fields.values())

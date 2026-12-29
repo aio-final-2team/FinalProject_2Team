@@ -67,18 +67,18 @@ export default function HomeV2() {
             ) : null}
 
 
-            <section className="grp h-note">
-              <h2 className="sec">오늘 알림장</h2>
-              {note ? <TodayNote note={note} /> : (
-                <div className="card h-wait">
-                  <Buddy face="waiting" className="size-11 shrink-0" />
-                  <div style={{ minWidth: 0 }}><h3>아직 오늘 알림장이 오지 않았어요</h3><p className="muted">선생님이 보내면 여기에 바로 보여요.</p></div>
-                </div>
-              )}
-            </section>
-
             {/* 12/23 성주: 웹 홈은 오른쪽 칸 없이 홈 내용을 가로로 펼친다(분할은 요청 탭만) */}
-            <TodayTodo className="home-todo" />
+            <TodayTodo className="home-todo" noted={!!note} note={
+              <section className="grp h-note">
+                <h2 className="sec">오늘 알림장</h2>
+                {note ? <TodayNote note={note} /> : (
+                  <div className="card h-wait">
+                    <Buddy face="waiting" className="size-11 shrink-0" />
+                    <div style={{ minWidth: 0 }}><h3>아직 오늘 알림장이 오지 않았어요</h3><p className="muted">선생님이 보내면 여기에 바로 보여요.</p></div>
+                  </div>
+                )}
+              </section>
+            } />
 
             {photosToday.length > 0 && (
               <>
