@@ -15,10 +15,11 @@ const line = (ns: number[], name: (n: number) => string) =>
   ns.length ? `알레르기 유발 식품 번호: ${ns.sort((a, b) => a - b).map((n) => `${n > 0 && n <= 20 ? String.fromCharCode(0x245f + n) : `(${n})`}${name(n)}`).join(" ")}` : null;
 
 /** 주간 식단·알림장: 서버가 준 이름만 쓴다. 서버가 이름을 못 정했거나 자료마다 다르면 확인 중이라고 쓴다.
-    meal은 알림장 식단 줄. 주면 그 줄에 적힌 번호만 남긴다 */
+    meal은 알림장 식단 줄. 주면 그 줄에 적힌 번호를 모두 쓰고, 서버가 모르는 번호도 확인 중으로 남긴다 */
 export function mealLegend(days: MealDay[], meal?: string) {
   const names = new Map<number, Set<string | null>>();
   for (const d of days.flatMap((x) => x.meals).flatMap((m) => m.dishes)) for (const [n, name] of Object.entries(d.names)) names.set(+n, (names.get(+n) ?? new Set()).add(name));
   const only = meal === undefined ? null : marks(meal);
-  return line([...names.keys()].filter((n) => !only || only.includes(n)), (n) => { const [name, other] = names.get(n)!; return name && other === undefined ? name : "(원에 확인 중)"; });
+  if (!names.size) return null;
+  return line(only ?? [...names.keys()], (n) => { const [name, other] = names.get(n) ?? []; return name && other === undefined ? name : "(원에 확인 중)"; });
 }
