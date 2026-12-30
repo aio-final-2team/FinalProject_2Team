@@ -162,17 +162,24 @@ function drawRejected(query, detail) {
 }
 const cancelled = { request: { status: 'rejected', resolution: 'cancelled', is_closed: true }, messages: [] };
 const teacherRejected = { request: { status: 'rejected', resolution: 'rejected', is_closed: true }, messages: [] };
+const notYet = { request: { status: 'awaiting_review', resolution: null, is_closed: false }, messages: [] };
 for (const [name, query, detail] of [
   ['상세 pending', { isPending: true, isFetching: true, isSuccess: false }, undefined],
   ['상세 실패', { isError: true, isPending: false, isFetching: false, isSuccess: false }, undefined],
-  ['stale 거절 상세를 refetch 중', { isFetching: true }, teacherRejected],
-  ['stale 거절 상세가 있지만 refetch 실패', { isError: true, isSuccess: false, isFetching: false }, teacherRejected],
+  ['거절되기 전 상세를 다시 읽는 중', { isFetching: true }, notYet],
+  ['거절되기 전 상세를 다시 읽다 실패', { isError: true, isSuccess: false, isFetching: false }, notYet],
 ]) {
   test(`[TEST] SentOne: ${name}에는 취소·거절을 단정하지 않고 원문을 유지해요`, () => {
     const html = drawRejected(query, detail);
     assert.match(html, /\[TEST\] 보호자 원문/);
     assert.doesNotMatch(html, /거절한 글이에요|취소된 글이에요/);
     if (query.isError) assert.match(html, /보낸 답장을 불러오지 못했어요/);
+  });
+}
+for (const [name, query] of [['다시 읽는 중', { isFetching: true }], ['다시 읽다 실패', { isError: true, isSuccess: false }]]) {
+  test(`[TEST] SentOne: 끝난 글로 읽은 뒤에는 ${name}에도 취소·거절 문구가 사라지지 않아요`, () => {
+    assert.match(drawRejected(query, cancelled), /취소된 글이에요/);
+    assert.match(drawRejected(query, teacherRejected), /거절한 글이에요/);
   });
 }
 test('[TEST] SentOne: 상세 실패 → 재시도 pending → 취소 상세 성공 → 선생님 거절 상세 성공', () => {
