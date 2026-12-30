@@ -10975,6 +10975,16 @@ components:
           - type: 'null'
           title: Consult Start
           description: 확정했거나 끝난 상담의 시작 시각. 상담이 아니거나 아직 안 잡혔거나 취소했으면 null
+        consult_mode:
+          anyOf:
+          - type: string
+            enum:
+            - in_person
+            - video
+          - type: 'null'
+          title: Consult Mode
+          description: 확정했거나 끝난 상담의 방식(대면/화상), 또는 예약 전에 보호자가 고른 방식. 상담이 아니거나 정해지지
+            않았으면 생략해요
         child_id:
           type: string
           format: uuid
@@ -17757,6 +17767,16 @@ components:
           - type: 'null'
           title: Consult Start
           description: 확정했거나 끝난 상담의 시작 시각. 상담이 아니거나 아직 안 잡혔거나 취소했으면 null
+        consult_mode:
+          anyOf:
+          - type: string
+            enum:
+            - in_person
+            - video
+          - type: 'null'
+          title: Consult Mode
+          description: 확정했거나 끝난 상담의 방식(대면/화상), 또는 예약 전에 보호자가 고른 방식. 상담이 아니거나 정해지지
+            않았으면 생략해요
         child_id:
           anyOf:
           - type: string
@@ -19161,6 +19181,16 @@ components:
           - type: 'null'
           title: Consult Start
           description: 확정했거나 끝난 상담의 시작 시각. 상담이 아니거나 아직 안 잡혔거나 취소했으면 null
+        consult_mode:
+          anyOf:
+          - type: string
+            enum:
+            - in_person
+            - video
+          - type: 'null'
+          title: Consult Mode
+          description: 확정했거나 끝난 상담의 방식(대면/화상), 또는 예약 전에 보호자가 고른 방식. 상담이 아니거나 정해지지
+            않았으면 생략해요
         child_id:
           anyOf:
           - type: string
@@ -19337,6 +19367,12 @@ components:
           - type: 'null'
           title: Request Preview
           description: 접수 글의 맡은 구간 첫 줄을 가린 뒤 40자로 자른 요지. 정정 초안은 가린 전문
+        request_text:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Request Text
+          description: 접수 글의 맡은 구간을 가린 내용(40자 제한 없음). 알림 확인(notice)은 여러 줄까지 포함해요
         reason_note:
           anyOf:
           - type: string

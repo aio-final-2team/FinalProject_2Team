@@ -64,11 +64,16 @@ export function useKidPrefix() {
   return (name?: string | null) => (kids.length > 1 && name ? `${shortName(name)} · ` : "");
 }
 
-/** 상담 한 줄: 확정된 상담 옆의 날짜는 처리한 때가 아니라 상담 시각이다(12/25). 시각을 모르면 날짜를 쓰지 않는다 */
+const CONSULT_MODE: Record<string, string> = { in_person: "대면", video: "화상" };
+
+/** 상담 한 줄: 확정·완료된 상담은 처리한 때가 아니라 상담 시각과 방식(대면/화상)을 보여 준다 */
 export function ConsultLine({ start, over, showWhen, ...p }: Parameters<typeof ReqLine>[0] & { start: string | null; over: boolean }) {
   const at = start ?? consultStart(p.r);
   const fixed = p.r.status === "sent_or_booked" || p.r.status === "completed";
-  return <ReqLine {...p} showWhen={!fixed && showWhen} note={fixed && at ? when(at) : undefined} label={over ? "지난 상담" : undefined} />;
+  const mode = p.r.consult_mode ? CONSULT_MODE[p.r.consult_mode] : null;
+  const time = fixed ? (at ? when(at) : null) : (showWhen ? when(p.r.updated_at) : null);
+  const note = [time, mode].filter(Boolean).join(" · ") || undefined;
+  return <ReqLine {...p} showWhen={false} note={note} label={over ? "지난 상담" : undefined} />;
 }
 
 /** '내 요청' 화면의 줄(12/28 성주: 이 화면만 12/25 전 모양 유지): 상태와 시각이 윗줄, 제목이 아랫줄. ReqLine에 tab을 주면 이 모양이다 */
@@ -82,7 +87,7 @@ function TabLine({ r, to, showWhen, note, label, sel, onPick }: { r: RequestSumm
           <>
             <span className="rmeta"><KidName r={r} /><StatusChip r={r} /></span>
             <b>{noMd(reqTitle(r.title) ?? `${TYPE_LABEL[r.type] ?? ""} 요청`)}</b>
-            {showWhen && <span className="rwhen">{when(r.updated_at)}</span>}
+            {(showWhen || note) && <span className="rwhen">{[showWhen ? when(r.updated_at) : null, note].filter(Boolean).join(" · ")}</span>}
           </>
         ) : (
           <>

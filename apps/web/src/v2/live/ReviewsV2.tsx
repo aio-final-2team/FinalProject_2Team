@@ -152,7 +152,7 @@ function ReviewDetail({ ids, also, reviewId, onPick, onClose }: { ids: string[];
     <section className="card" aria-label={heading(item)} style={{ gap: 14 }}>
       <div>
         <h2 className="hl">{heading(item)}</h2>
-        {item.request_preview && <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", marginTop: 8 }}>{item.request_preview}</p>}
+        {(item.request_text ?? item.request_preview) && <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", marginTop: 8 }}>{item.request_text ?? item.request_preview}</p>}
       </div>
       {item.target.work_type === "consult_prep" && <Preparation sourceId={item.target.source_id} />}
       <p className="fn" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{reasonText(item)}</p>

@@ -14,6 +14,7 @@ from pathlib import Path
 
 from sqlalchemy import text
 
+from app.core.constants import MAX_DISPLAY_TITLE
 from app.mock import seed
 from agents.menu_book import Reading
 from app.modules.documents import menu_check, menu_jobs
@@ -49,16 +50,22 @@ def seed_documents(connection) -> dict[str, list[str]]:
         if meta.classroom_keys and not classrooms:
             skipped.append(meta.id)
             continue
+        display_title = meta.title.strip()[:MAX_DISPLAY_TITLE].strip() or None
         document_id = connection.scalar(text("""
-            INSERT INTO documents (org_id, title, doc_type, visibility, source, effective_from, status,
+            INSERT INTO documents (org_id, title, display_title, doc_type, visibility, source, effective_from, status,
                                    ingest_status, content_sha256, is_virtual)
-            VALUES (:org, :title, :doc_type, :visibility, 'virtual', :effective_from, 'active',
+            VALUES (:org, :title, :display_title, :doc_type, :visibility, 'virtual', :effective_from, 'active',
                     'succeeded', :sha, true)
             ON CONFLICT (org_id, content_sha256) DO NOTHING
             RETURNING id
-        """), {"org": seed.ORG, "title": meta.title, "doc_type": meta.doc_type, "visibility": meta.visibility,
-               "effective_from": meta.effective_from, "sha": parsed.content_sha256})
+        """), {"org": seed.ORG, "title": meta.title, "display_title": display_title, "doc_type": meta.doc_type,
+               "visibility": meta.visibility, "effective_from": meta.effective_from, "sha": parsed.content_sha256})
         if document_id is None:
+            if display_title:
+                connection.execute(text("""
+                    UPDATE documents SET display_title=:display_title
+                    WHERE org_id=:org AND content_sha256=:sha AND is_virtual=true AND display_title IS NULL
+                """), {"org": seed.ORG, "sha": parsed.content_sha256, "display_title": display_title})
             skipped.append(meta.id)
             continue
         for classroom_id in classrooms:

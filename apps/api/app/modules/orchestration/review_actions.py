@@ -189,7 +189,8 @@ def view(user, row):
                 reason=mask_sensitive(reason, phones=reply),
                 child_name=mask_sensitive(row["child_name"]) if row.get("child_name") else None,
                 request_preview=(mask_sensitive(payload.get("text") or "") if row["work_type"] == "correction"
-                                 else row.get("request_preview")), event_check=event,
+                                 else row.get("request_preview")),
+                request_text=(None if row["work_type"] == "correction" else row.get("request_text")), event_check=event,
                 target={k: row.get(k) for k in ReviewTarget.model_fields}, allowed_actions=actions(user, row),
                 hold_codes=sorted(row["holds"]), risk_level=row.get("risk_level"),
                 can_resolve_in_inbox=can_resolve_in_inbox(user, row), confirm_resolves=confirm_resolves(user, row),
@@ -272,6 +273,13 @@ def request_preview(body, start=None, end=None):
     return mask_sensitive(assigned.split("\n")[0])[:40]
 
 
+def request_text(body, start=None, end=None, *, full=False):
+    assigned = body[start:end] if start is not None and end is not None else body
+    # 알림 확인(notice)처럼 받은함 원문 링크가 없는 검토는 여러 줄까지 모두 가려 보여 준다.
+    text = assigned.strip() if full else assigned.split("\n")[0]
+    return mask_sensitive(text) or None
+
+
 def _prepare(row, decisions, req, conn=None):
     if req and row.get("ask"):  # 아직 접수 전인 부탁이다. 담임이 바뀌면 지금 담임이 이어 간다
         row["assignee_id"] = commands.homeroom_teacher(conn, req)
@@ -280,6 +288,8 @@ def _prepare(row, decisions, req, conn=None):
     row["request_status"] = req["status"] if req else None
     row["risk_level"] = req.get("risk_level") if req else None
     row["request_preview"] = request_preview(req["body"], row.get("evidence_start"), row.get("evidence_end")) if req else None
+    row["request_text"] = (request_text(req["body"], row.get("evidence_start"), row.get("evidence_end"),
+                                        full=row.get("purpose") == "notice") if req else None)
     if row["source_kind"] == "request" and not req:
         row["stale"] = True
     if req and (req["classroom_id"] != row["classroom_id"] or req["child_id"] != row["child_id"]

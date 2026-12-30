@@ -228,6 +228,9 @@ def listing(user, status, page, size, sort, answered_by=None, classroom_id=None,
             if r.type == "complaint" and r.status == "sent_or_booked" and r.parent_confirmed_at is None:
                 action = "답변을 확인해 주세요"
             by_parent = r.type in CARE_REQUEST_TYPES and r.status == "rejected" and care.view(r)["cancelled_by_parent"]
+            booking = (store.confirmed_booking_of(r.id)
+                       or next((b for b in store.state().bookings.values()
+                                if b.request_id == r.id and b.status == "done"), None))
             return {"id": r.id, "type": r.type, "title": r.title, "status": r.status,
                     "resolution": resolution(r.status, by_parent, r.id in cancelled),
                     "status_label": parent_label(r.status, r.type, r.assignee_id, r.parent_confirmed_at,
@@ -235,7 +238,8 @@ def listing(user, status, page, size, sort, answered_by=None, classroom_id=None,
                                                  consult_cancelled=r.id in cancelled, intent=r.intent,
                                                  assignee_role=owner.role if (owner := store.get_user(r.assignee_id)) else None),
                     "updated_at": r.updated_at, "created_at": r.created_at,
-                    "consult_start": (b := store.confirmed_booking_of(r.id)) and b.period["start"],
+                    "consult_start": booking.period["start"] if booking else None,
+                    "consult_mode": (booking.mode if booking else r.consult_mode) if r.type == "consultation" else None,
                     "next_action": action, "hold_until": store.hold_until_of(r.id),
                     "child_id": r.child_id, "child_name": _child_name(r), "care_date": (r.care_date or r.created_at.astimezone(KST).date()) if r.type in CARE_REQUEST_TYPES else None,
                     "urgent": "urgent" in (r.urgency, r.risk_level)}

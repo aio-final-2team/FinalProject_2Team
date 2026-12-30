@@ -60,6 +60,8 @@ def _current(row):
         row["child_name"] = child.display_name if child else None
         row["risk_level"] = req.risk_level if req else None
         row["request_preview"] = policy.request_preview(req.body, row.get("evidence_start"), row.get("evidence_end")) if req else None
+        row["request_text"] = (policy.request_text(req.body, row.get("evidence_start"), row.get("evidence_end"),
+                                                   full=row.get("purpose") == "notice") if req else None)
         # 담임이 이어 가야 하는 부탁은 새 글이 와도 남는다(orchestration.store.ASK와 같은 기준).
         row["ask"] = bool(req and row["kind"] != "director_report" and followup_allowed(req.type, row["work_type"])
                           and (row["work_type"], req.type) != ("inquiry", "complaint"))

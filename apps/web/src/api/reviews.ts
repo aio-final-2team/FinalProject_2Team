@@ -23,6 +23,7 @@ export type StaffReview = {
   preparation?: { summaries: string[]; observations: string[] };
   child_name?: string | null;
   request_preview?: string | null;
+  request_text?: string | null;
   event_check?: { document_id: string | null; document_title: string; conflicts: ReviewEventConflict[] } | null;
   target: {
     work_type: RequestType | "photo" | "daily_note" | "consult_prep" | "consult_summary" | "event_check" | "correction";
