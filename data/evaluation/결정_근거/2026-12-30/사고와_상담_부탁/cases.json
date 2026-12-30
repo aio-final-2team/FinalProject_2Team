@@ -1,0 +1,13 @@
+[
+  {"id":"original","reps":10,"want":true,"ask":"담임 선생님과 상담도 하고 싶어요.","urgent":true,"body":"어제 친구가 밀어서 무릎을 다쳤는데 연락이 없어서 속상했어요. 담임 선생님과 상담도 하고 싶어요."},
+  {"id":"injury_end","reps":3,"want":true,"ask":"담임 선생님과 상담도 하고 싶어요.","urgent":true,"body":"이마에 혹이 났어요. 어디서 다친 건가요? 담임 선생님과 상담도 하고 싶어요."},
+  {"id":"injury_start","reps":3,"want":true,"ask":"선생님을 한번 뵙고 이야기 나누고 싶어요.","urgent":true,"body":"선생님을 한번 뵙고 이야기 나누고 싶어요. 어제 놀이터에서 넘어져 팔에 멍이 들었는데 아무 연락이 없어서 걱정돼요."},
+  {"id":"peer_middle","reps":3,"want":true,"ask":"담임 선생님과 통화할 시간을 잡아 주세요.","urgent":false,"body":"요즘 친구와 자꾸 다툰다고 해서 마음이 쓰여요. 담임 선생님과 통화할 시간을 잡아 주세요. 원에서는 어떻게 지내는지도 알려 주세요."},
+  {"id":"medication_end","reps":3,"want":true,"ask":"담임 선생님과 만나 의논할 시간을 내주실 수 있을까요?","urgent":true,"body":"오늘 약을 두 번 먹였다는 이야기를 들었어요. 어떤 일이 있었는지 확인해 주세요. 담임 선생님과 만나 의논할 시간을 내주실 수 있을까요?"},
+  {"id":"belongings_start","reps":3,"want":true,"ask":"담임 선생님과 면담하고 싶어요.","urgent":false,"body":"담임 선생님과 면담하고 싶어요. 아이 안경이 또 없어졌는데 교실에 있는지 찾아봐 주세요."},
+  {"id":"belongings_middle","reps":3,"want":true,"ask":"선생님과 전화로 이야기할 시간을 정하고 싶어요.","urgent":false,"body":"이번 달에만 가방이 두 번째 바뀌어 왔어요. 선생님과 전화로 이야기할 시간을 정하고 싶어요. 오늘 가져온 가방은 누구에게 돌려드리면 될까요?"},
+  {"id":"no_ask_injury","reps":3,"want":false,"urgent":true,"body":"어제 친구가 밀어서 무릎을 다쳤는데 연락이 없어서 속상했어요. 어떻게 된 일인지 알려 주세요."},
+  {"id":"no_ask_peer","reps":3,"want":false,"urgent":false,"body":"요즘 친구와 자꾸 다툰다고 해요. 원에서는 어떻게 지내는지 답장 부탁드려요."},
+  {"id":"no_ask_past","reps":3,"want":false,"urgent":false,"body":"지난번 상담 때 물건에 이름을 적으라고 하셔서 적었는데 안경이 없어졌어요. 교실에서 찾아봐 주세요."},
+  {"id":"no_ask_method","reps":3,"want":false,"urgent":false,"body":"투약 실수를 막는 절차가 궁금해요. 상담 신청은 앱 어디에서 하나요? 지금 예약을 부탁드리는 건 아니에요."}
+]
