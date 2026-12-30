@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {createElement} from 'react';
+import {renderToStaticMarkup} from 'react-dom/server';
+import {MemoryRouter} from 'react-router';
+import {requestScreen} from './talk-fixture.mjs';
+const {RequestThread} = await requestScreen();
+const showRequest = (overrides={}) => {
+  globalThis.talk={detail:{request:{id:'r',type:'inquiry',status:'on_hold',status_label:'확인이 늦어지고 있어요',created_at:'2026-12-30T00:00:00Z',hold_until:'2027-01-04',...overrides},messages:[{id:1,sender_type:'user',sender_role:'parent',body:'확인 부탁해요',created_at:'2026-12-30T00:00:00Z'}],timeline:[]}};
+  return renderToStaticMarkup(createElement(MemoryRouter,null,createElement(RequestThread,{requestId:'r'})));
+};
+test('[TEST] U42 보호자에게 보류 해제 날짜를 보여요',()=>{
+  assert.match(showRequest(),/1월 4일.*다시 확인/);
+  assert.doesNotMatch(showRequest({status:'awaiting_review'}),/다시 확인/);
+});

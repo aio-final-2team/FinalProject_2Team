@@ -196,7 +196,7 @@ export function RequestThread({ requestId, embedded, inline, onNew, back, top }:
   };
 
   /* "○○으로 선생님께 전했어요" 아래 한 줄: 지금 상태와 다음 일. 보호자 차례·끝은 뒤에 따로 말하므로 비운다 */
-  const now = !r ? "" : closed || canConfirm || r.status === "needs_info" ? ""
+  const now = !r ? "" : r.status === "on_hold" && r.hold_until ? `${careDay(r.hold_until.slice(0, 10))}에 다시 확인할 예정이에요.` : closed || canConfirm || r.status === "needs_info" ? ""
     : r.status === "escalated" ? "원장님도 함께 보고 있어요. 답이 오면 알려 드릴게요."
     : step >= 2 ? "" /* 12/24: 바로 아래 선생님 말풍선과 겹쳐 뺌 */
     : isCare ? (r.status === "assigned" ? `선생님이 확인했어요. ${r.type === "medication" ? "투약" : "인계"}하면 알려 드릴게요.` : `선생님이 확인하면 알림으로 알려 드릴게요.${care?.unregistered_pickup ? " 등록되지 않은 분이라 선생님이 한 번 더 확인해요." : ""}`)
