@@ -229,7 +229,7 @@ html.pv2-on [data-theme-toggle]{display:none}
 .pv2 .tab.ctr img{box-shadow:0 2px 8px rgba(15,23,42,.12)}
 .pv2 .tab .nb{box-shadow:0 0 0 2px var(--surface)}
 .pv2 .iconbtn .dot{box-shadow:0 0 0 2px var(--surface)}
-.pv2 .unread{flex:none;width:8px;height:8px;border-radius:50%;background:var(--now)}
+.pv2 span.unread{flex:none;width:8px;height:8px;border-radius:50%;background:var(--now)}
 
 /* 12/22 팀 디자인 시스템 생김새로 맞춤(tokens.css 값). 배치는 캔버스 P줄 그대로, 색·면·그림자·선택·상태 글자는 팀 화면과 같게 */
 .pv2{--bg:#eef2fd;--surface:#ffffff;--ink:#0b1f3a;--ink2:#4e5b74;--ink3:#5e6a80;--line:rgba(11,31,58,.12);
