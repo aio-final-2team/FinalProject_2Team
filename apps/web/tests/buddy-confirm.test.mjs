@@ -7,7 +7,7 @@ const { default: Buddy } = await fixture(`export { default } from '@/v2/parent/B
   'react-router': 'export const useSearchParams = () => [new URLSearchParams(globalThis.params)];',
   '@/api/client': 'export class ApiError extends Error {}; export const api = () => Promise.resolve(globalThis.plan);',
   '@/api/notes': 'export const useNoteReply = () => ({});',
-  '@/api/requests': `export const TYPE_LABEL = {}, useMyRequests = () => ({}), usePickupGuardians = () => ({}), useCreateRequest = () => ({mutate: (v, callbacks) => {globalThis.created.push(v); globalThis.sendCallbacks = callbacks;}}); export const addToSent = () => {};`,
+  '@/api/requests': `export const TYPE_LABEL = {}, useMyRequests = () => ({}), usePickupGuardians = () => ({data:globalThis.guardians ?? []}), useCreateRequest = () => ({mutate: (v, callbacks) => {globalThis.created.push(v); globalThis.sendCallbacks = callbacks;}}); export const addToSent = () => {};`,
   '@/api/staff': 'export const kstDate = () => "2026-12-30";',
   '@/features/parent/RequestDetailPage': 'export const RequestThread = () => null;',
   '@/v2/parent/data': 'export const useChild = () => ({child:{id:"c",display_name:"나래"},kids:[]}), useNotesOn = () => ({}), md = x => x, ro = x => x, isOpen = () => true, BUDDY = "";',
@@ -130,8 +130,8 @@ test('[TEST] 여러 약을 손으로 고친 뒤 글을 다시 읽어도 약 목�
   const render=draft({kind:'medication',body:'시럽 가루약 부탁해요',date:null,meds:[{medication_name:'시럽'},{medication_name:'가루약'}]});
   find(render(),n=>Array.isArray(n.props?.meds)).props.onChange([{medication_name:'시럽',medication_dose:'10ml'},{medication_name:'가루약',medication_dose:'1봉'}]);
   find(render(),n=>n.type==='textarea').props.onChange({target:{value:'시럽 가루약 부탁해요. 글을 고쳤어요'}});
-  await button(render(),'보내기').props.onClick();await tick();assert.deepEqual(globalThis.created,[]);
   await button(render(),'보내기').props.onClick();await tick();
+  assert.equal(globalThis.created.length,1,'다시 읽어도 손으로 확인한 약 목록이 그대로면 한 번에 보내요');
   assert.deepEqual(globalThis.created[0].medications,[{medication_name:'시럽',medication_dose:'10ml'},{medication_name:'가루약',medication_dose:'1봉'}]);
 });
 test('[TEST] 읽기 연결은 8초 한도이고 오류면 값을 만들지 않아요', async () => {
@@ -152,4 +152,80 @@ test('[TEST] 읽기 연결은 8초 한도이고 오류면 값을 만들지 않�
   globalThis.plan={source:'ai',risk_level:'urgent',send:{date:null,care:{medication_name:'해열제'}}};
   assert.deepEqual((await readDays('c','medication','해열제')).care,{medication_name:'해열제'});
   assert.equal((await readDays('c','medication','해열제')).urgent,true);
+});
+
+
+const pickupCard = () => {
+  globalThis.created=[]; globalThis.reads=[];
+  globalThis.guardians=[{id:'dad',display_name:'라온 보호자',relation:'father'},{id:'mom',display_name:'김엄마',relation:'mother'}];
+  globalThis.readResult={when:{date:null},care:{pickup_relation:'엄마'}};
+  const render=draft({kind:'pickup',body:'',date:undefined,parsed:false});
+  find(render(),n=>n.type==='textarea').props.onChange({target:{value:'엄마 픽업 부탁드려용'}});
+  return render;
+};
+test('[TEST] 원문 엄마와 등록 아빠가 다르면 답하기 전에는 반복 전송도 막아요', async t=>{
+  t.after(()=>{globalThis.guardians=[];});
+  const render=pickupCard(); button(render(),'라온 보호자 · 아빠').props.onClick();
+  await button(render(),'보내기').props.onClick(); await tick();
+  assert.ok(find(render(),n=>n.props?.['aria-label']==='누가 오시나요'));
+  assert.deepEqual(globalThis.created,[]);
+  await button(render(),'보내기').props.onClick(); await tick();
+  assert.deepEqual(globalThis.created,[]); assert.equal(globalThis.reads.length,1);
+});
+test('[TEST] 원문과 다르다고 물은 뒤 아빠 또는 엄마 답변의 등록 번호로 접수해요', async t=>{
+  t.after(()=>{globalThis.guardians=[];});
+  for(const [label,id,relation] of [['라온 보호자 · 아빠','dad','아빠'],['김엄마 · 엄마','mom','엄마']]){
+    const render=pickupCard(); button(render(),'라온 보호자 · 아빠').props.onClick();
+    await button(render(),'보내기').props.onClick(); await tick();
+    const question=find(render(),n=>n.props?.['aria-label']==='누가 오시나요'); assert.ok(question);
+    button(question,label).props.onClick();
+    assert.equal(find(render(),n=>n.props?.['aria-label']==='누가 오시나요'),undefined);
+    await button(render(),'보내기').props.onClick(); await tick();
+    assert.equal(globalThis.created.length,1);
+    assert.equal(globalThis.created[0].pickup_guardian_id,id); assert.equal(globalThis.created[0].pickup_relation,relation);
+    assert.equal(globalThis.created[0].body,'엄마 픽업 부탁드려용');
+  }
+});
+test('[TEST] 원문의 엄마와 고른 엄마가 같으면 질문 없이 읽은 같은 카드로 보내요', async t=>{
+  t.after(()=>{globalThis.guardians=[];});
+  const render=pickupCard(); button(render(),'김엄마 · 엄마').props.onClick();
+  await button(render(),'보내기').props.onClick(); await tick();
+  assert.equal(find(render(),n=>n.props?.['aria-label']==='누가 오시나요'),undefined);
+  assert.equal(globalThis.created.length,1); assert.equal(globalThis.created[0].pickup_guardian_id,'mom');
+});
+
+
+test('[TEST] 다시 읽은 날짜·인계자·지난 시각 질문을 첫 누름에 함께 모아요', async t=>{
+  const clock=Date.now;t.after(()=>{Date.now=clock;globalThis.guardians=[];});
+  Date.now=()=>Date.parse('2026-12-30T18:00:00+09:00');
+  globalThis.created=[];globalThis.reads=[];
+  globalThis.guardians=[{id:'dad',display_name:'라온 보호자',relation:'father'}];
+  globalThis.readResult={when:{date:'2026-12-30'},care:{pickup_relation:'엄마'}};
+  const render=draft({kind:'pickup',body:'내일 부탁해요',date:'2026-12-31',fill:{}});
+  button(render(),'라온 보호자 · 아빠').props.onClick();
+  find(render(),n=>n.type==='textarea').props.onChange({target:{value:'오늘 엄마가 16:00에 와요'}});
+  await button(render(),'보내기').props.onClick();await tick();
+  const message=find(render(),n=>n.props?.role==='alert').props.children;
+  assert.match(message,/날짜 확인/);assert.match(message,/누가 오시는지 골라 주세요/);assert.match(message,/벌써 지난 시각/);
+  assert.deepEqual(globalThis.created,[]);
+});
+test('[TEST] 재조회 뒤 같은 날짜·칸·쉬는 날 안내면 추가 누름 없이 보내요',async()=>{
+  globalThis.created=[];globalThis.reads=[];
+  globalThis.readResult={when:{date:'2026-12-31',closed:['2026-12-30']},care:{medication_name:'해열제',medication_dose:'5ml'}};
+  const render=draft({kind:'medication',body:'해열제 5ml 부탁해요',date:'2026-12-31',closed:['2026-12-30'],fill:{medication_name:'해열제',medication_dose:'5ml'}});
+  find(render(),n=>n.type==='textarea').props.onChange({target:{value:'해열제 5ml 부탁해요. 잘 부탁드려요'}});
+  await button(render(),'보내기').props.onClick();await tick();
+  assert.equal(globalThis.reads.length,1);assert.equal(globalThis.created.length,1);
+  assert.equal(globalThis.created[0].care_date,'2026-12-31');assert.equal(globalThis.created[0].medication_dose,'5ml');
+});
+test('[TEST] 다시 읽어 비어 있던 양이 15ml로 바뀌면 먼저 보여 주고 다음 누름에 그 값을 보내요',async()=>{
+  globalThis.created=[];globalThis.reads=[];
+  globalThis.readResult={when:{date:null},care:{medication_name:'해열제',medication_dose:'15ml'}};
+  const render=draft({kind:'medication',body:'해열제 5ml 부탁해요',date:null,fill:{medication_name:'해열제',medication_dose:'5ml'}});
+  find(render(),n=>n.type==='textarea').props.onChange({target:{value:'해열제 15ml 부탁해요'}});
+  assert.equal(find(render(),n=>n.props?.['aria-label']==='양').props.value,'');
+  await button(render(),'보내기').props.onClick();await tick();
+  assert.deepEqual(globalThis.created,[]);assert.equal(find(render(),n=>n.props?.['aria-label']==='양').props.value,'15ml');
+  await button(render(),'보내기').props.onClick();await tick();
+  assert.equal(globalThis.created.length,1);assert.equal(globalThis.created[0].medication_dose,'15ml');assert.equal(globalThis.reads.length,1);
 });
