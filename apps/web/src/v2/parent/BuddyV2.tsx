@@ -413,6 +413,7 @@ function Draft({ kind: first, body: firstBody, date, dates: firstDates, closed: 
   const [meds, setMeds] = useState<Med[]>((firstMeds?.length ?? 0) > 1 ? firstMeds! : []);
   const [medsMine, setMedsMine] = useState(false); /* 보호자가 약을 고치거나 뺐다. 같은 글에서 다시 읽은 것으로 덮지 않는다 */
   const [reading, setReading] = useState(false);
+  const [readUrgent, setReadUrgent] = useState(false);
   const alive = useRef(true);
   const shown = useRef(""); /* 지금 카드에 적힌 것. 날을 읽는 몇 초 사이 고쳤는지 볼 때만 쓴다 */
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
@@ -497,7 +498,7 @@ function Draft({ kind: first, body: firstBody, date, dates: firstDates, closed: 
   const dropWho = (v: CareInput) => { setSure(null); whoDone(); setTyped(({ pickup_relation: r, ...t }) => ({ ...t, ...(r !== undefined && r !== picked?.rel ? { pickup_relation: r } : {}), pickup_guardian_id: undefined, ...v })); };
   const [err, setErr] = useState("");
   const busy = create.isPending || reply.isPending || reading;
-  const fail = (e: unknown) => setErr(e instanceof ApiError && e.status === 403 ? "먼저 필수 동의가 필요해요. 전체 › 보호자 동의 내역에서 확인해 주세요." : e instanceof ApiError && e.status === 422 ? (body.trim().length > 2000 ? "글이 너무 길어요. 2000자 안으로 줄여 주세요." : "적은 내용 중 맞지 않는 칸이 있어요. 약·시간 칸을 확인해 주세요.") : "보내지 못했어요. 내용은 그대로 두었어요. 다시 눌러 주세요.");
+  const fail = (e: unknown) => setErr(e instanceof ApiError && e.status === 403 ? "먼저 필수 동의가 필요해요. 전체 › 보호자 동의 내역에서 확인해 주세요." : e instanceof ApiError && e.status === 422 ? (e.message.trim() || (body.trim().length > 2000 ? "글이 너무 길어요. 2000자 안으로 줄여 주세요." : "적은 내용 중 맞지 않는 칸이 있어요. 약·시간 칸을 확인해 주세요.")) : "보내지 못했어요. 내용은 그대로 두었어요. 다시 눌러 주세요.");
 
   const send = async () => {
     setErr("");
@@ -515,7 +516,7 @@ function Draft({ kind: first, body: firstBody, date, dates: firstDates, closed: 
     });
     const before = visibleCard(care, many ? meds : [], days, when);
     const asks: string[] = [];
-    let now = days, list = many ? meds : [], currentCare = care, currentWhen = when, told = late ?? fill;
+    let now = days, list = many ? meds : [], currentCare = care, currentWhen = when, told = late ?? fill, urgent = readUrgent;
 
     // 1. 글을 읽는다. 날짜를 직접 골랐어도 글에서 읽는 인계자·약 칸은 확인한다.
     if ((kind === "medication" || kind === "pickup") && !read) {
@@ -528,8 +529,14 @@ function Draft({ kind: first, body: firstBody, date, dates: firstDates, closed: 
       setReadOf(saying);
       const next = got?.when ?? { unclear: true };
       if (!byHand) { currentWhen = next; now = daysOf(next); setWhen(next); }
-      told = got?.care ?? {};
-      currentCare = careFrom(told); setLate(told);
+      if (got) {
+        told = got.care ?? {};
+        currentCare = careFrom(told); setLate(told);
+        urgent = readUrgent || !!got.urgent; setReadUrgent(urgent);
+      } else {
+        // 못 읽은 것은 새 빈 칸이 아니다. 지금 보이는 값은 보존하고 실패를 분명히 알린다.
+        asks.push("글을 읽지 못했어요. 날짜와 칸이 맞는지 확인하고 보내 주세요.");
+      }
       if (kind === "medication" && got && !medsMine) {
         list = (got.meds ?? []).map((m) => ({ ...m, medication_time: m.medication_time ?? typed.medication_time }));
         setMeds(list);
@@ -546,6 +553,7 @@ function Draft({ kind: first, body: firstBody, date, dates: firstDates, closed: 
     const currentPerson = personFrom(currentCare, told);
 
     // 3. 읽은 뒤의 날짜·칸·약으로 되물을 것을 한 번에 모은다.
+    if (urgent && !readUrgent) asks.push("급한 일이면 답을 기다리지 말고 바로 전화해 주세요.");
     if (list.length > 1 && (list.length > 5 || list.length * now.length > 60)) asks.push("한 번에 약 5개, 모두 60번까지 전할 수 있어요. 나눠서 보내 주세요.");
     if (list.length > 1) list.forEach((m, i) => { if (!m.medication_name?.trim()) asks.push(`${i + 1}번째 약 이름을 적어 주세요.`); });
     if (CARE[kind] && !now.length && !asks.some((line) => line.includes(NO_DAY))) asks.push(NO_DAY);
@@ -568,6 +576,7 @@ function Draft({ kind: first, body: firstBody, date, dates: firstDates, closed: 
   return (
     <section className="card appear" style={{ gap: 10, marginLeft: 50 }} aria-label="보내기 전에 확인">
       <h3>보내기 전에 확인해 주세요</h3>
+      {readUrgent && <OrgCallCard />}
       <dl className="kv">
         <dt>아이</dt><dd>{childName ?? "—"}
           {/* 서버가 글을 읽어 같은 부탁인 형제에게도 따로 만든다. 카드에 한 아이만 보여 다른 아이가 빠진 줄 알지 않게 알린다 */}

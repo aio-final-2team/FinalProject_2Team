@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { fixture } from './render.mjs';
-const { default: Buddy } = await fixture(`export { default } from '@/v2/parent/BuddyV2';`, {
+const { default: Buddy, ApiError } = await fixture(`export { default } from '@/v2/parent/BuddyV2'; export {ApiError} from '@/api/client';`, {
   react: `export * from 'react'; export const useState = v => globalThis.hooks.state(v), useRef = v => globalThis.hooks.ref(v), useEffect = () => {}, useLayoutEffect = () => {}, useMemo = f => f();`,
   '@tanstack/react-query': 'export const useQuery = () => ({}), useMutation = () => ({}), useQueryClient = () => ({ getQueryData: () => undefined });',
   'react-router': 'export const useSearchParams = () => [new URLSearchParams(globalThis.params)];',
-  '@/api/client': 'export class ApiError extends Error {}; export const api = () => Promise.resolve(globalThis.plan);',
+  '@/api/client': 'export class ApiError extends Error {constructor(status,message){super(message);this.status=status;}}; export const api = () => Promise.resolve(globalThis.plan);',
   '@/api/notes': 'export const useNoteReply = () => ({});',
   '@/api/requests': `export const TYPE_LABEL = {}, useMyRequests = () => ({}), usePickupGuardians = () => ({data:globalThis.guardians ?? []}), useCreateRequest = () => ({mutate: (v, callbacks) => {globalThis.created.push(v); globalThis.sendCallbacks = callbacks;}}); export const addToSent = () => {};`,
   '@/api/staff': 'export const kstDate = () => "2026-12-30";',
@@ -243,4 +243,61 @@ test('[TEST] 1-A 종류를 먼저 고른 뒤 AI가 실패하면 오늘로 보내
   await button(card(),'보내기').props.onClick(); await tick();
   assert.deepEqual(globalThis.created,[]);
   assert.ok(find(card(),n=>String(n.props?.children).includes('언제 할 일인지 날짜를 골라 주세요.')));
+});
+
+
+test('[TEST] 날짜를 먼저 손으로 골라도 엄마 글과 아빠 선택을 읽고 물어요',async t=>{
+  t.after(()=>{globalThis.guardians=[];});
+  const render=pickupCard();
+  find(render(),n=>n.type?.name==='DayPick').props.onPick('2027-01-08');
+  button(render(),'라온 보호자 · 아빠').props.onClick();
+  await button(render(),'보내기').props.onClick();await tick();
+  assert.equal(globalThis.reads.length,1);assert.deepEqual(globalThis.created,[]);
+  const question=find(render(),n=>n.props?.['aria-label']==='누가 오시나요');assert.ok(question);
+  button(question,'김엄마 · 엄마').props.onClick();
+  await button(render(),'보내기').props.onClick();await tick();
+  assert.equal(globalThis.created[0].pickup_guardian_id,'mom');assert.equal(globalThis.created[0].care_date,'2027-01-08');
+});
+test('[TEST] 아빠라고 답한 뒤 관계를 다시 고치면 옛 답으로 통과시키지 않아요',async t=>{
+  t.after(()=>{globalThis.guardians=[];});
+  const render=pickupCard();button(render(),'라온 보호자 · 아빠').props.onClick();
+  await button(render(),'보내기').props.onClick();await tick();
+  button(find(render(),n=>n.props?.['aria-label']==='누가 오시나요'),'라온 보호자 · 아빠').props.onClick();
+  find(render(),n=>n.props?.['aria-label']==='관계').props.onChange({target:{value:'할머니'}});
+  await button(render(),'보내기').props.onClick();await tick();
+  assert.ok(find(render(),n=>n.props?.['aria-label']==='누가 오시나요'));assert.deepEqual(globalThis.created,[]);
+});
+test('[TEST] AI 카드 본문을 고친 뒤에도 원문의 엄마와 등록 아빠 불일치를 물어요',async t=>{
+  t.after(()=>{globalThis.guardians=[];});
+  globalThis.created=[];globalThis.reads=[];globalThis.guardians=[{id:'dad',display_name:'라온 보호자',relation:'father'}];
+  globalThis.readResult={when:{date:null},care:{pickup_relation:'엄마'}};
+  const render=draft({kind:'pickup',body:'엄마가 데리러 가요',date:null,fill:{pickup_relation:'엄마'}});
+  button(render(),'라온 보호자 · 아빠').props.onClick();
+  find(render(),n=>n.type==='textarea').props.onChange({target:{value:'엄마가 픽업 부탁드려용'}});
+  await button(render(),'보내기').props.onClick();await tick();
+  assert.ok(find(render(),n=>n.props?.['aria-label']==='누가 오시나요'));assert.deepEqual(globalThis.created,[]);
+});
+test('[TEST] 재읽기 실패는 실패라고 말하고 이미 보이던 관계와 빈 날짜를 보존해요',async()=>{
+  globalThis.created=[];globalThis.reads=[];globalThis.readResult=null;
+  const render=draft({kind:'pickup',body:'할머니가 가요',date:undefined,unclear:true,parsed:true});
+  assert.equal(find(render(),n=>n.props?.['aria-label']==='관계').props.value,'할머니');
+  find(render(),n=>n.type==='textarea').props.onChange({target:{value:'할머니가 데리러 가요'}});
+  await button(render(),'보내기').props.onClick();await tick();
+  const message=find(render(),n=>n.props?.role==='alert').props.children;
+  assert.match(message,/글을 읽지 못했어요/);assert.match(message,/언제 할 일인지 날짜를 골라 주세요/);assert.doesNotMatch(message,/글을 다시 읽었어요/);
+  assert.equal(find(render(),n=>n.props?.['aria-label']==='관계').props.value,'할머니');assert.deepEqual(globalThis.created,[]);
+});
+test('[TEST] 카드에서 새로 읽은 급한 글은 접수 전에 전화할 길을 보여요',async()=>{
+  globalThis.created=[];globalThis.readResult={when:{date:null},care:{},urgent:true};
+  const render=draft({kind:'medication',body:'약 부탁해요',date:null,parsed:true});
+  find(render(),n=>n.type==='textarea').props.onChange({target:{value:'약 부탁해요. 지금 급해요'}});
+  await button(render(),'보내기').props.onClick();await tick();
+  assert.ok(find(render(),n=>n.type?.name==='OrgCallCard'));assert.deepEqual(globalThis.created,[]);
+});
+test('[TEST] 서버가 알려 준 422의 먹일 양 오류를 다른 문장으로 덮지 않아요',async()=>{
+  globalThis.created=[];
+  const render=draft({kind:'medication',body:'약 부탁해요',date:null,parsed:true});
+  await button(render(),'보내기').props.onClick();await tick();
+  globalThis.sendCallbacks.onError(new ApiError(422,'먹일 양이 0 이하예요. 약 봉투의 양을 다시 확인해 주세요.'));
+  assert.equal(find(render(),n=>n.props?.role==='alert').props.children,'먹일 양이 0 이하예요. 약 봉투의 양을 다시 확인해 주세요.');
 });
