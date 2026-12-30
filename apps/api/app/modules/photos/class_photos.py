@@ -378,6 +378,73 @@ def _photo_status(photo, data, detected, transaction):
         return photo_status(data, detected[0], allow_jev=allowed(photo_id, result[1])), before
 
 
+def sent_note_cover_ids(connection, org_id, classroom_id, taken_on):
+    """이미 보낸 알림장의 대표 사진(cover_photo_id)으로 쓰인 반 사진 ID 집합이에요."""
+    return set(connection.scalars(text("""
+        SELECT DISTINCT item->>'cover_photo_id'
+        FROM daily_notes n
+        JOIN daily_note_inputs i ON (i.id,i.org_id,i.note_date)=(n.input_id,n.org_id,n.note_date),
+             jsonb_array_elements(i.activity_items) AS item
+        WHERE n.org_id=:org AND n.status='sent'
+          AND i.classroom_id=:class AND i.note_date=:day
+          AND item ? 'cover_photo_id' AND item->>'cover_photo_id' IS NOT NULL
+    """), {"org": org_id, "class": classroom_id, "day": taken_on}).all())
+
+
+def initial_sent_audience(connection, org_id, photo_id):
+    """처음 보낼 때 기록한 받는 아이 목록을 events에서 읽어요. 기록이 없는 옛 사진이면 None."""
+    row = connection.execute(text("""
+        SELECT detail->'sent_audiences'->:pid AS audience
+        FROM events
+        WHERE org_id=:org AND action='class_photo_published'
+          AND detail ? 'sent_audiences' AND (detail->'sent_audiences') ? :pid
+        ORDER BY id ASC LIMIT 1
+    """), {"org": org_id, "pid": str(photo_id)}).mappings().one_or_none()
+    if row is None or not isinstance(row["audience"], list):
+        return None
+    return [UUID(str(cid)) for cid in row["audience"]]
+
+
+def remaining_copies(connection, photo, user_id):
+    """같은 파일(sha256)이 이미 올라간 소식 글과 그 사진이 들어간 성장 영상을 찾아요.
+    교사에게 권한이 없는 반 소식 글 번호나 성장 영상 번호는 내보내지 않고 개수만 알려 줘요."""
+    rows = connection.execute(text("""
+        SELECT p.id AS post_id, p.lane, p.created_at, p.author_id, p.status, p.deleted_at, f.id AS feed_photo_id
+        FROM feed_photos f
+        JOIN feed_posts p ON (p.id,p.org_id)=(f.post_id,f.org_id)
+        WHERE f.org_id=:org AND f.sha256=:sha
+        ORDER BY p.created_at DESC, p.id DESC
+    """), {"org": photo["org_id"], "sha": photo["sha256"]}).mappings().all()
+    org_posts, seen_org, class_posts, feed_photo_ids = [], set(), set(), []
+    for row in rows:
+        feed_photo_ids.append(row["feed_photo_id"])
+        if row["deleted_at"] is not None or row["status"] != "published":
+            continue
+        if row["lane"] == "org":
+            if row["post_id"] not in seen_org:
+                seen_org.add(row["post_id"])
+                org_posts.append({
+                    "post_id": row["post_id"],
+                    "lane": "org",
+                    "created_at": row["created_at"],
+                    "can_delete": row["author_id"] == user_id,
+                })
+        elif row["lane"] == "class":
+            class_posts.add(row["post_id"])
+    gv_count = 0
+    if feed_photo_ids:
+        gv_count = connection.scalar(text("""
+            SELECT count(*) FROM growth_videos
+            WHERE org_id=:org AND status IN ('queued','running','done')
+              AND photo_ids && CAST(:ids AS uuid[])
+        """), {"org": photo["org_id"], "ids": feed_photo_ids}) or 0
+    return {
+        "org_posts": org_posts,
+        "class_post_count": len(class_posts),
+        "growth_video_count": int(gv_count),
+    }
+
+
 def day(user, classroom_id, taken_on):
     check_access(user, classroom_id)
     with transaction() as connection:
@@ -385,7 +452,12 @@ def day(user, classroom_id, taken_on):
             WHERE org_id=:org AND classroom_id=:class AND taken_on=:day AND status<>'removed' ORDER BY created_at,id"""),
             {"org": user.org_id, "class": classroom_id, "day": taken_on}).mappings()]
         ids = [p["id"] for p in rows]
-        return rules.day_view(rows, faces_of(connection, user.org_id, ids), empty_by(connection, user.org_id, ids))
+        return rules.day_view(
+            rows,
+            faces_of(connection, user.org_id, ids),
+            empty_by(connection, user.org_id, ids),
+            sent_note_ids=sent_note_cover_ids(connection, user.org_id, classroom_id, taken_on),
+        )
 
 
 def reread(user, photo_id, face_id, child_id):
@@ -432,7 +504,17 @@ def assign(user, photo_id, face_id, child_id):
         if child_id is not None and any(f["id"] != face_id and f["child_id"] == child_id for f in rows):
             raise ApiError(409, "INVALID_TRANSITION", problem="이 사진에 이미 붙은 아이예요.")
         if active and face["decided_by"] is not None and face["child_id"] == child_id:
-            return {"photo_id": photo_id, "face_id": face_id, "child_id": child_id}
+            current_faces = ports.face_metadata(connection, user.org_id, [photo_id])[photo_id]
+            sent_count = len(photo["sent_audience"]) if photo["status"] == "published" and photo.get("sent_audience") is not None else None
+            return {
+                "photo_id": photo_id,
+                "face_id": face_id,
+                "child_id": child_id,
+                "sent_audience_count": sent_count,
+                "has_unsettled_faces": rules.has_unsettled_faces(current_faces),
+                "sent_in_note": str(photo_id) in sent_note_cover_ids(connection, user.org_id, photo["classroom_id"], photo["taken_on"]),
+                "remaining_copies": remaining_copies(connection, photo, user.id),
+            }
         connection.execute(text("DELETE FROM face_gallery WHERE org_id=:org AND source_face_id=:id"),
                            {"org": user.org_id, "id": face_id})
         connection.execute(text("""UPDATE class_photo_faces SET child_id=:child,decision=:decision,candidates='[]',
@@ -443,17 +525,36 @@ def assign(user, photo_id, face_id, child_id):
             connection.execute(text("""INSERT INTO face_gallery(org_id,child_id,embedding,source,source_face_id)
                 VALUES (:org,:child,:embedding,'confirmed',:face)"""),
                 {"org": user.org_id, "child": child_id, "embedding": embedding, "face": face_id})
+        updated_faces = ports.face_metadata(connection, user.org_id, [photo_id])[photo_id]
+        unsettled = rules.has_unsettled_faces(updated_faces)
+        sent_count = None
         if photo["status"] == "published":  # 보낸 뒤 선생님이 얼굴을 고치면 그 사진만 받는 아이를 다시 정해요.
+            initial_audience = initial_sent_audience(connection, user.org_id, photo_id) if unsettled else None
+            new_audience = rules.update_sent_audience(
+                photo, updated_faces, children,
+                before_child_id=face["child_id"], added_child_id=child_id,
+                initial_sent_audience=initial_audience,
+            )
             connection.execute(text("UPDATE class_photos SET sent_audience=CAST(:audience AS uuid[]) WHERE id=:id AND org_id=:org"),
-                {"audience": rules.decide_audience(photo, ports.face_metadata(connection, user.org_id, [photo_id])[photo_id],
-                                                   children), "id": photo_id, "org": user.org_id})
+                {"audience": new_audience, "id": photo_id, "org": user.org_id})
+            sent_count = len(new_audience) if new_audience is not None else None
         event = record(connection, user, "class_photo_face_decided", photo_id=str(photo_id), face_id=str(face_id),
                        **audit.decision(connection, photo, face, child_id),
                        before=str(face["child_id"]) if face["child_id"] else None, child_id=str(child_id) if child_id else None)
         if active:
             review.finish(connection, photo, user.id, event["id"] + 1)
+        in_note = str(photo_id) in sent_note_cover_ids(connection, user.org_id, photo["classroom_id"], photo["taken_on"])
+        copies = remaining_copies(connection, photo, user.id)
     forget(user.org_id)
-    return {"photo_id": photo_id, "face_id": face_id, "child_id": child_id}
+    return {
+        "photo_id": photo_id,
+        "face_id": face_id,
+        "child_id": child_id,
+        "sent_audience_count": sent_count,
+        "has_unsettled_faces": unsettled,
+        "sent_in_note": in_note,
+        "remaining_copies": copies,
+    }
 
 
 def confirm_no_children(user, photo_id, confirmed):
@@ -537,7 +638,15 @@ def publish(user, classroom_id, taken_on, photo_ids):
             connection.execute(text("""UPDATE class_photos SET status='published',published_by=:user,published_at=now(),
                 sent_audience=CAST(:audience AS uuid[]) WHERE org_id=:org AND id=:id AND status<>'published'"""),
                 {"user": user.id, "org": user.org_id, "id": photo["id"], "audience": photo["sent_audience"]})
-        event = record(connection, user, "class_photo_published", photo_ids=[str(p) for p in photo_ids])
+        sent_audiences = {
+            str(photo["id"]): ([str(c) for c in photo["sent_audience"]] if photo["sent_audience"] is not None else None)
+            for photo in sent
+        }
+        event = record(
+            connection, user, "class_photo_published",
+            photo_ids=[str(p) for p in photo_ids],
+            **({"sent_audiences": sent_audiences} if sent_audiences else {}),
+        )
         # 새로 공개한 사진만, 받을 수 있는 집에 아이마다 알려요. 숨긴 아이 집에는 가지 않아요.
         # 10분 안에 연달아 보낸 사진은 한 줄로 묶고, 그 뒤에 보낸 사진은 같은 날이어도 새로 알려요.
         for photo in sent:
@@ -576,8 +685,12 @@ def parent_list(user):
             {"org": user.org_id}).mappings()]
         faces = ports.face_metadata(connection, user.org_id, [p["id"] for p in rows])
         children, hidden = ports.family(connection, user.org_id)
-        return {"items": [rules.photo_view(p, parent=True) for p in rows
-                          if rules.can_receive(user, p, faces[p["id"]], children, hidden(p, faces[p["id"]]))]}
+        items = []
+        for p in rows:
+            mine = rules.received_children(user, p, faces[p["id"]], children, hidden(p, faces[p["id"]]))
+            if mine:
+                items.append(rules.photo_view(p, parent=True, child_ids=mine))
+        return {"items": items}
 
 
 def file(user, photo_id):

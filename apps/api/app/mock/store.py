@@ -67,6 +67,7 @@ class Child:
     display_name: str
     guardian_ids: list[UUID]
     birth_date: date | None = None
+    created_at: datetime = field(default_factory=lambda: now())
 
     @property
     def profile_photo(self):
