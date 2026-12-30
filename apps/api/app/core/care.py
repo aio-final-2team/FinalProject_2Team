@@ -151,8 +151,8 @@ def care_view(events, req_type, care_detail):
         if detail.get("care_message") or event["action"] == "care_updated":
             result["version"] += 1
             result["confirmed_at"] = None
+            result.update(fields)  # 확인이 풀리면 확인할 때 찍어 둔 인계자도 놓고 지금 저장된 사람을 보여요
             if event["action"] == "care_updated":
-                result.update(fields)
                 result["changed_fields"] = sorted({*result["changed_fields"], *(detail.get("fields") or ())})
         elif detail.get("care_decision") == "confirm":
             result.update(detail.get("pickup_snapshot", {}))

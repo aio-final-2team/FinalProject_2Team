@@ -310,6 +310,49 @@ def test_a_pickup_change_uses_new_guardian_for_human_confirmation(db_client, age
     assert result.status_code == 200 and result.json()["care"]["pickup_guardian_id"] == str(seed.PARENT)
 
 
+@pytest.mark.parametrize("before,said", [({}, "빈칸"), ({"pickup_relation": "할머니"}, "할머니")])
+@pytest.mark.parametrize("confirmed", [True, False])
+def test_the_person_the_parent_names_later_is_the_one_shown_and_confirmed(db_client, seeded_db, agent, before, said, confirmed):
+    """담임이 확인한 뒤 "이모 김영희가 가요"라고 이어 쓰면 저장만 바뀌고 화면은 확인할 때의 사람이던 것. 이모의 이름에 할머니 관계가 붙지도 않아요."""
+    teacher, parent = auth(seed.TEACHER), auth(seed.PARENT)
+    rid = submit(db_client, "pickup", "[TEST] 오늘 4시에 데리러 가요", **before)
+    agent.answer = {}
+    run_note(rid)
+
+    def decide(version, decision="confirm"):
+        return db_client.post(f"{BASE}/requests/{rid}/care-decisions", headers=teacher, json={"decision": decision, "version": version})
+    if confirmed:
+        assert decide(1).status_code == 200
+    assert db_client.post(f"{BASE}/requests/{rid}/messages", headers=parent, json={"body": "[TEST] 이모 김영희가 가요"}).status_code == 201
+    agent.answer = {"pickup_name": "김영희", "pickup_relation": "이모"}
+    run_note(rid)
+    shown = db_client.get(f"{BASE}/requests/{rid}", headers=teacher).json()
+    row = listed(db_client, rid)
+    for care in (shown["care"], row):
+        assert (care["pickup_name"], care["pickup_relation"]) == ("김영희", "이모"), said
+    assert shown["request"]["status"] == "received" and shown["care"]["confirmed_at"] is None  # 새 사람은 담임이 다시 확인해요
+    assert decide(1).status_code == 409
+    again = decide(2)
+    assert again.status_code == 200 and again.json()["care"]["pickup_name"] == "김영희"
+    with seeded_db.connect() as conn:
+        snapshot = conn.scalar(text("SELECT detail->'pickup_snapshot' FROM events WHERE request_id=:id AND detail->>'care_decision'='confirm' ORDER BY id DESC LIMIT 1"), dict(id=rid))
+    assert (snapshot["pickup_name"], snapshot["pickup_relation"]) == ("김영희", "이모")
+
+
+def test_a_registered_guardian_stays_until_the_parent_or_teacher_changes_it(db_client, agent):
+    """등록된 보호자를 골라 확인한 요청은 글만으로 다른 사람으로 바꾸지 않아요. 확인은 풀려서 담임이 글을 보고 다시 확인해요."""
+    rid = submit(db_client, "pickup", "[TEST] 4시에 데리러 가요", pickup_guardian_id=str(seed.PARENT))
+    url, teacher = f"{BASE}/requests/{rid}", auth(seed.TEACHER)
+    confirm = {"decision": "confirm", "version": 1, "pickup_guardian_id": str(seed.PARENT)}
+    before = db_client.post(url + "/care-decisions", headers=teacher, json=confirm).json()["care"]
+    assert db_client.post(url + "/messages", headers=auth(seed.PARENT), json={"body": "[TEST] 이모 김영희가 가요"}).status_code == 201
+    agent.answer = {"pickup_name": "김영희", "pickup_relation": "이모"}
+    run_note(rid)
+    care = db_client.get(url, headers=teacher).json()["care"]
+    assert care["pickup_guardian_id"] == str(seed.PARENT) and care["pickup_name"] == before["pickup_name"]
+    assert care["confirmed_at"] is None and care["version"] == 2
+
+
 def test_a_empty_close_holds_and_saves_needs_info(seeded_db):
     care = dict(cancelled_by_parent=True, rejection=None)
     payload = dict(activities=" ", children=[dict(memo=" ", requests=[dict(type="pickup", care=care)])],

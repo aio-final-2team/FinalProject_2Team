@@ -75,6 +75,9 @@ def _proposal(kind, snapshot, target):
     fields = care_read.empty_fields(kind, {k: v for k, v in detail.items() if k != care_read.READ_MARK})
     if edited:
         fields = [key for key in fields if key == care_read.DATE_FIELD]
+    elif not first and "pickup_name" in fields and "pickup_relation" not in fields:
+        # "할머니가 가요" 뒤에 "이모 김영희가 가요"면 이름만 채워 "김영희·할머니"가 되지 않게 이름과 관계를 한 사람으로 같이 읽는다.
+        fields.append("pickup_relation")
     if status != "received" or not body or edited and not fields or not os.getenv("LLM_MODEL_SUPERVISOR"):
         return {}
     with transaction() as conn:
