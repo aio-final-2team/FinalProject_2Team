@@ -41,13 +41,14 @@ function Slide({ url, onClick }: { url: string; onClick: () => void }) {
   );
 }
 
-function PostCard({ p, me, myName, focused, onView, onComments }: { p: PV; me: string; myName: string; focused?: boolean; onView: (i: number) => void; onComments: () => void }) {
+function PostCard({ p, me, myName, focused, onDeleted, onView, onComments }: { p: PV; me: string; myName: string; focused?: boolean; onDeleted?: () => void; onView: (i: number) => void; onComments: () => void }) {
   const qc = useQueryClient();
   const del = useDeletePost();
   const [at, setAt] = useState(0);
   const [more, setMore] = useState(false);
   const mine = p.author_id === me;
   const [menu, setMenu] = useState(Boolean(focused && mine));
+  const autoOpened = useRef(Boolean(focused && mine));
   const [ask, setAsk] = useState(false);
   const cardRef = useRef<HTMLElement>(null);
   const like = useMutation({
@@ -57,11 +58,17 @@ function PostCard({ p, me, myName, focused, onView, onComments }: { p: PV; me: s
   useEffect(() => {
     if (focused) cardRef.current?.scrollIntoView({ block: "center" });
   }, [focused]);
+  useEffect(() => {
+    if (focused && mine && !autoOpened.current) {
+      autoOpened.current = true;
+      setMenu(true);
+    }
+  }, [focused, mine]);
   const who = mine ? `${myName} 선생님` : "원 소식";
   const long = p.body.length > 60;
   return (
     <section ref={cardRef} id={`post-${p.id}`} className="card flush" style={{ gap: 0, overflow: "hidden", boxShadow: focused ? "inset 0 0 0 2px var(--blue)" : undefined }}>
-      {focused && <p className="cap" style={{ padding: "10px 16px 0", color: "var(--blue-ink)", fontWeight: 700 }}>사진 속 아이를 바꾼 뒤 확인하러 온 글이에요.{mine ? " 필요하면 아래에서 바로 지울 수 있어요." : ""}</p>}
+      {focused && <p className="cap" style={{ padding: "10px 16px 0", color: "var(--blue-ink)", fontWeight: 700 }}>바꾼 사진이 들어 있는 글이에요. {mine ? "필요하면 아래에서 지워 주세요." : "다른 분이 올려서 직접 지울 수는 없어요."}</p>}
       <div className="row" style={{ gap: 10, padding: "14px 16px" }}>
         <span className="av" style={{ width: 36, height: 36, borderRadius: "50%", background: "var(--tint)", display: "grid", placeItems: "center", fontWeight: 700 }}>{who.slice(0, 1)}</span>
         <div className="f1"><p style={{ fontWeight: 700 }}>{who}</p><p className="cap">{ago(p.created_at)} · {inTown(p) ? "원 전체와 동네" : "원 전체"}</p></div>
@@ -73,7 +80,7 @@ function PostCard({ p, me, myName, focused, onView, onComments }: { p: PV; me: s
             <div className="row" style={{ gap: 8 }}>
               <p className="cap f1">이 글을 지울까요? 보호자 화면에서도 사라져요.</p>
               <button type="button" className="btn gray sm" onClick={() => { setAsk(false); setMenu(false); }}>취소</button>
-              <button type="button" className="btn sm" style={{ background: "var(--danger-fill)", color: "#fff" }} onClick={() => del.mutate(p.id)}>삭제</button>
+              <button type="button" className="btn sm" style={{ background: "var(--danger-fill)", color: "#fff" }} onClick={() => del.mutate(p.id, { onSuccess: () => onDeleted?.() })}>삭제</button>
             </div>
           ) : <button type="button" className="btn gray sm" onClick={() => setAsk(true)}>글 삭제</button>}
           {del.isError && <Fail>글을 지우지 못했어요. 다시 눌러 주세요.</Fail>}
@@ -126,8 +133,9 @@ function Comments({ postId, post, onClose }: { postId: string; post?: PV; onClos
 export default function FeedV2() {
   const { user } = useSession();
   const cls = useClassId();
+  const qc = useQueryClient();
   const toast = useToast();
-  const [sp] = useSearchParams();
+  const [sp, setSp] = useSearchParams();
   const [write, setWrite] = useState(false);
   const posts = usePosts(user ? { kind: "org", id: user.org_id } : undefined);
   const [view, setView] = useState<{ post: PV; i: number } | null>(null);
@@ -141,7 +149,14 @@ export default function FeedV2() {
     retry: (count, error) => !(error instanceof ApiError && [403, 404].includes(error.status)) && count < 2,
     queryFn: () => api<{ post: PV }>(`/api/v1/posts/${encodeURIComponent(focusId!)}`).then((r) => r.post),
   });
-  const list = focusedPost.data && !baseList.some((p) => p.id === focusedPost.data.id) ? [focusedPost.data, ...baseList] : baseList;
+  const focusedData = !focusedPost.isError ? focusedPost.data : undefined;
+  const list = focusedData && !baseList.some((p) => p.id === focusedData.id) ? [focusedData, ...baseList] : baseList;
+  const onPostDeleted = (postId: string) => {
+    qc.removeQueries({ queryKey: ["feed", "post", postId] });
+    if (focusId === postId) {
+      setSp((prev) => { const next = new URLSearchParams(prev); next.delete("focus"); return next; }, { replace: true });
+    }
+  };
   const myName = user?.display_name?.replace(/\s*선생님$/, "") ?? "";
   return (
     <>
@@ -150,7 +165,7 @@ export default function FeedV2() {
         <button type="button" className="btn sm" disabled={!user} onClick={() => setWrite(true)}>글쓰기</button>
       </header>
       <main className="main">
-        {list.map((p) => <PostCard key={p.id} p={p} me={user?.id ?? ""} myName={myName} focused={p.id === focusId} onView={(i) => setView({ post: p, i })} onComments={() => setCm(p.id)} />)}
+        {list.map((p) => <PostCard key={p.id} p={p} me={user?.id ?? ""} myName={myName} focused={p.id === focusId} onDeleted={() => onPostDeleted(p.id)} onView={(i) => setView({ post: p, i })} onComments={() => setCm(p.id)} />)}
         {posts.isError ? (
           <LoadFail title="원 소식을 불러오지 못했어요" onRetry={() => void posts.refetch()} />
         ) : !posts.isLoading && list.length === 0 && (

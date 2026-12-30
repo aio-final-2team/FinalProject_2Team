@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { OnState, LoadFail, Fail } from "./OnState";
 import RecordSheet from "./RecordSheet";
 import { AddButton } from "./HomeParts";
-import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "@/api/client";
 import { clearInputId, fetchNotes, loadInputId, notesQueryOptions, replaceNote, saveInputId, type NotePage } from "@/api/notes";
@@ -89,13 +89,13 @@ export default function NotesFlowV2() {
   };
   if (!activeJob && redo !== null && want === "source") return <SourceStep redoInput={redo} onNext={() => navigate("/teacher/notes/check")} onStarted={started} />;
   if (!activeJob && redo !== null && (want !== "activity" || !redo)) return <Navigate to="/teacher/notes/check" replace />;
-  if (!activeJob && redo === null && step === "source") return <SourceStep onNext={() => setStep("activity")} notice={draftGone ? "이전 초안이 없어져서 처음부터 다시 만들어요." : undefined} />;
+  if (!activeJob && redo === null && step === "source") return <SourceStep onNext={() => { setStep("activity"); setParams({ step: "activity" }, { replace: true }); }} notice={draftGone ? "이전 초안이 없어져서 처음부터 다시 만들어요." : undefined} />;
   return (
     <ActivityStep
       redoInput={redo ?? undefined}
       inputId={activeJob}
-      onDraftGone={() => { setJob(null); setStep("source"); setDraftGone(true); }}
-      onBack={() => redo ? setParams({ step: "source" }) : setStep("source")}
+      onDraftGone={() => { setJob(null); setStep("source"); setParams({}, { replace: true }); setDraftGone(true); }}
+      onBack={() => { if (redo) setParams({ step: "source" }); else { setStep("source"); setParams({}, { replace: true }); } }}
       onStarted={started}
     />
   );
@@ -272,6 +272,7 @@ function ActivityStep({ onBack, onStarted, onDraftGone, redoInput, inputId }: {
 }) {
   const cls = useClassId();
   const { today } = thisWeek();
+  const loc = useLocation();
   const photos = useDayPhotos();
   const records = useDayRecords();
   const usable = useMemo(() => (photos.data?.items ?? [])
@@ -432,7 +433,7 @@ function ActivityStep({ onBack, onStarted, onDraftGone, redoInput, inputId }: {
                       </span>
                       <span aria-hidden="true" className="act-c">{on && <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5" /></svg>}</span>
                     </label>
-                    {waitFace && <Link to="/teacher/photos/faces?return=notes" onClick={leaveForPhotos} className="m" style={{ color: "var(--blue)", fontWeight: 700 }}>얼굴 확인 뒤 대표로 써요 ›</Link>}
+                    {waitFace && <Link to="/teacher/photos/faces?return=notes" state={{ from: `${loc.pathname}${loc.search}` }} onClick={leaveForPhotos} className="m" style={{ color: "var(--blue)", fontWeight: 700 }}>얼굴 확인 뒤 대표로 써요 ›</Link>}
                     {on && !working && editing !== i && <button type="button" className="btn gray sm" onClick={() => setEditing(i)} style={{ alignSelf: "flex-start" }}>{I_PEN} 문장 고치기</button>}
                     {on && (editing === i ? (
                       <>

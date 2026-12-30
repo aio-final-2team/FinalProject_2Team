@@ -1,6 +1,6 @@
 """DB 판과 같은 정리 규칙을 쓰고, 확인한 얼굴도 원별 메모리에 남겨요."""
 
-from uuid import uuid4
+from uuid import UUID, uuid4
 import logging
 
 from agents.photos.org_model import forget
@@ -99,7 +99,18 @@ def sent_note_cover_ids(org_id, classroom_id, taken_on):
     return covers
 
 
-def remaining_copies(photo):
+def initial_sent_audience(org_id, photo_id):
+    pid = str(photo_id)
+    for ev in store.state().events:
+        if ev.org_id == org_id and ev.action == "class_photo_published":
+            audiences = ev.detail.get("sent_audiences")
+            if isinstance(audiences, dict) and pid in audiences:
+                raw = audiences[pid]
+                return [UUID(str(cid)) for cid in raw] if isinstance(raw, list) else None
+    return None
+
+
+def remaining_copies(photo, user_id):
     state = store.state()
     matches = []
     for fp in state.feed_photos.values():
@@ -116,7 +127,12 @@ def remaining_copies(photo):
         if post["lane"] == "org":
             if post["id"] not in seen_org:
                 seen_org.add(post["id"])
-                org_posts.append({"post_id": post["id"], "lane": "org", "created_at": post["created_at"]})
+                org_posts.append({
+                    "post_id": post["id"],
+                    "lane": "org",
+                    "created_at": post["created_at"],
+                    "can_delete": post["author_id"] == user_id,
+                })
         elif post["lane"] == "class":
             class_posts.add(post["id"])
     gv_count = sum(
@@ -177,10 +193,14 @@ def assign(user, photo_id, face_id, child_id):
             key = uuid4()
             state.face_gallery[key] = {"id": key, "org_id": user.org_id, "child_id": child_id,
                                        "embedding": face["embedding"], "source": "confirmed", "source_face_id": face_id}
+        unsettled = rules.has_unsettled_faces(rows)
         sent_count = None
         if photo["status"] == "published":  # 보낸 뒤 고치면 그 사진만 다시 정해요.
+            initial_audience = initial_sent_audience(user.org_id, photo_id) if unsettled else None
             photo["sent_audience"] = rules.update_sent_audience(
-                photo, rows, children, before_child_id=before, added_child_id=child_id,
+                photo, rows, children,
+                before_child_id=before, added_child_id=child_id,
+                initial_sent_audience=initial_audience,
             )
             sent_count = len(photo["sent_audience"]) if photo["sent_audience"] is not None else None
         record(user, "class_photo_face_decided", photo_id=str(photo_id), face_id=str(face_id),
@@ -191,9 +211,9 @@ def assign(user, photo_id, face_id, child_id):
             "face_id": face_id,
             "child_id": child_id,
             "sent_audience_count": sent_count,
-            "has_unsettled_faces": rules.has_unsettled_faces(rows),
+            "has_unsettled_faces": unsettled,
             "sent_in_note": str(photo_id) in sent_note_cover_ids(user.org_id, photo["classroom_id"], photo["taken_on"]),
-            "remaining_copies": remaining_copies(photo),
+            "remaining_copies": remaining_copies(photo, user.id),
         }
 
 
@@ -259,11 +279,21 @@ def publish(user, classroom_id, taken_on, photo_ids):
         if any(rules.nobody_left(rows, rules.hidden_children(rows, children, face_consented))
                for rows in (faces_of(p["id"]) for p in photos)):
             raise ApiError(409, "INVALID_TRANSITION")
+        sent = []
         for photo in photos:  # 받는 아이는 보낼 때 정해 두고, 이미 보낸 사진은 다시 정하지 않아요.
             if photo["status"] != "published":
                 photo.update(status="published", published_by=user.id, published_at=store.now(),
                              sent_audience=rules.decide_audience(photo, faces_of(photo["id"]), children))
-        record(user, "class_photo_published", photo_ids=[str(p) for p in photo_ids])
+                sent.append(photo)
+        sent_audiences = {
+            str(photo["id"]): ([str(c) for c in photo["sent_audience"]] if photo["sent_audience"] is not None else None)
+            for photo in sent
+        }
+        record(
+            user, "class_photo_published",
+            photo_ids=[str(p) for p in photo_ids],
+            **({"sent_audiences": sent_audiences} if sent_audiences else {}),
+        )
         return {"photo_ids": photo_ids}
 
 

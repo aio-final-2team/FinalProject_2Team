@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import { usePhotoUrl } from "@/api/feed";
 import { useSheetBack } from "@/components/useSheetBack";
 
@@ -32,6 +32,8 @@ const isErasedFace = (f: Pick<ViewFace, "child_id" | "decided_by" | "decided_at"
 
 function FaceTaggedPhoto({ p, url, zoom, name, date, returnTo, canEdit }: { p: ViewPhoto; url?: string; zoom: boolean; name: (id: string) => string; date?: string; returnTo?: string; canEdit: boolean }) {
   const [size, setSize] = useState<[number, number] | null>(null);
+  const loc = useLocation();
+  const fromHere = `${loc.pathname}${loc.search}`;
   if (!url) return <span style={{ width: 120, height: 120 }} aria-busy />;
   return (
     <div style={{ position: "relative", display: "inline-block", lineHeight: 0, maxWidth: zoom ? "none" : "100%" }}>
@@ -46,7 +48,7 @@ function FaceTaggedPhoto({ p, url, zoom, name, date, returnTo, canEdit }: { p: V
         const tag = <span style={{ position: "absolute", left: "50%", top: "calc(100% + 4px)", transform: "translateX(-50%)", whiteSpace: "nowrap", lineHeight: "18px", fontSize: 12, fontWeight: 700, padding: "1px 7px", borderRadius: 7, background: q ? "var(--blue-fill)" : "#fff", color: q ? "#fff" : "var(--ink)" }}>{label}{editable && !q && <span aria-hidden style={{ marginLeft: 3, opacity: 0.55 }}>›</span>}</span>;
         const st: React.CSSProperties = { position: "absolute", zIndex: 2, left: `${(x1 / w) * 100}%`, top: `${(y1 / h) * 100}%`, width: `${((x2 - x1) / w) * 100}%`, height: `${((y2 - y1) / h) * 100}%`, borderRadius: 10, border: q ? "2px dashed #fff" : "2px solid rgba(255,255,255,.95)", boxShadow: "0 0 0 1px rgba(0,0,0,.25)" };
         return editable
-          ? <Link key={f.id} to={faceEditPath(p, f, date, returnTo)} replace draggable={false} onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()} aria-label={q ? "누구인지 고르기" : `${label} 이름 바꾸기`} style={st}>{tag}</Link>
+          ? <Link key={f.id} to={faceEditPath(p, f, date, returnTo)} replace state={{ from: fromHere }} draggable={false} onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()} aria-label={q ? "누구인지 고르기" : `${label} 이름 바꾸기`} style={st}>{tag}</Link>
           : <span key={f.id} style={st}>{tag}</span>;
       })}
     </div>

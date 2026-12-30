@@ -77,6 +77,7 @@ class RemainingPost(BaseModel):
     post_id: UUID
     lane: Literal["org"]
     created_at: datetime
+    can_delete: bool = False
 
 
 class RemainingCopies(BaseModel):

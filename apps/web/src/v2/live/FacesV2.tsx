@@ -1,6 +1,6 @@
 import { AGENT } from "@/domain/agentNames";
-import { useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "@/api/client";
 import type { AssignmentResult, RemainingCopies, RemainingPost } from "@/api/classPhotos";
@@ -51,6 +51,24 @@ export function queueProgress(leftCount: number, doneCount: number) {
   return { total, doneCount, completed: leftCount === 0 && doneCount > 0 };
 }
 
+/** 앞 화면에서 넘어왔고(history idx > 0) 돌아갈 곳이 방금 있던 화면과 같으면 replace 대신 뒤로 한 칸 팝해 중복 누적을 막는다 */
+export function canPopToBack(state: unknown, backTo: string, historyIdx?: number): boolean {
+  const from =
+    typeof state === "object" && state !== null && "from" in state && typeof (state as { from?: unknown }).from === "string"
+      ? (state as { from: string }).from
+      : "";
+  if (!from) return false;
+  if (historyIdx !== undefined && historyIdx <= 0) return false;
+  if (from === backTo) return true;
+  const fromUrl = new URL(from, "http://local");
+  const backUrl = new URL(backTo, "http://local");
+  if (fromUrl.pathname !== backUrl.pathname) return false;
+  if (fromUrl.pathname === "/teacher/photos") {
+    return (fromUrl.searchParams.get("return") ?? "") === (backUrl.searchParams.get("return") ?? "");
+  }
+  return false;
+}
+
 /** 얼굴 변경을 마친 뒤 사실대로 안내할 문구와 소식·성장 영상 잔류 목록을 정리한다 */
 export function completionSummary({
   photoPublished,
@@ -65,42 +83,50 @@ export function completionSummary({
 }) {
   const rem = copies ?? result?.remaining_copies;
   const orgPosts: RemainingPost[] = rem?.org_posts ?? [];
+  const deletableOrgPosts = orgPosts.filter((p) => p.can_delete);
+  const otherOrgPosts = orgPosts.filter((p) => !p.can_delete);
   const classPostCount = rem?.class_post_count ?? 0;
   const growthVideoCount = rem?.growth_video_count ?? 0;
   const hasRemainingCopies = orgPosts.length > 0 || classPostCount > 0 || growthVideoCount > 0;
+  const isPublished = photoPublished || result?.sent_audience_count != null;
   const sentInNote = Boolean(result?.sent_in_note || photoSentInNote);
   const unsettled = Boolean(result?.has_unsettled_faces);
   const count = result?.sent_audience_count;
 
   let sub = "";
-  if (photoPublished || sentInNote) {
+  if (isPublished || sentInNote) {
     if (unsettled) {
-      sub = "아직 정하지 않은 '모르는 얼굴'이 남아 있어 반 모든 가정에 계속 보여요. 그 얼굴까지 정해야 나온 아이 가정에만 보여요.";
-    } else if (photoPublished) {
+      sub = "정하지 않은 '모르는 얼굴'이 남아 있어 반 모든 가정에 계속 보여요. 그 얼굴까지 정해 주세요.";
+    } else if (isPublished) {
       if (count === 0) {
         sub = sentInNote
-          ? "반 사진 앨범과 보낸 알림장 대표 사진에서 보낸 가정에서 보이지 않게 내려갔어요."
+          ? "반 사진 앨범과 보낸 알림장 대표 사진 모두 보낸 가정에서 보이지 않게 내려갔어요."
           : "반 사진 앨범에서는 보낸 가정에서 보이지 않게 내려갔어요.";
       } else {
         sub = sentInNote
-          ? "반 사진 앨범과 보낸 알림장 대표 사진에 바뀐 아이 가정에 맞게 바로 반영했어요."
-          : "반 사진 앨범에는 바뀐 아이 가정에 맞게 바로 반영했어요.";
+          ? "반 사진 앨범과 보낸 알림장 대표 사진에 바뀐 아이 가정에 맞게 반영했어요."
+          : "반 사진 앨범에 바뀐 아이 가정에 맞게 반영했어요.";
       }
       if (!hasRemainingCopies) {
-        sub += " 소식에 따로 올린 글이나 휴대폰에 저장된 사진은 자동으로 바뀌지 않아요.";
+        sub += " 따로 저장하거나 올린 사진은 자동으로 바뀌지 않아요.";
       }
     } else {
       sub = result?.child_id === null
-        ? "보낸 알림장 대표 사진에도 바로 반영했어요. 다른 아이가 없으면 보낸 가정에서 보이지 않아요."
-        : "보낸 알림장 대표 사진에도 바뀐 아이 가정에 맞게 바로 반영했어요.";
+        ? "보낸 알림장 대표 사진에 반영했어요. 다른 아이가 없으면 보낸 가정에서 보이지 않아요."
+        : "보낸 알림장 대표 사진에 바뀐 아이 가정에 맞게 반영했어요.";
+      if (!hasRemainingCopies) {
+        sub += " 따로 저장하거나 올린 사진은 자동으로 바뀌지 않아요.";
+      }
     }
   }
-  return { sub, orgPosts, classPostCount, growthVideoCount, hasRemainingCopies };
+  return { sub, orgPosts, deletableOrgPosts, otherOrgPosts, classPostCount, growthVideoCount, hasRemainingCopies };
 }
 
 export default function FacesV2() {
   const cls = useClassId();
   const { today } = thisWeek();
+  const loc = useLocation();
+  const nav = useNavigate();
   const [params] = useSearchParams();
   const date = photoDate(params.get("date"), today);
   const returnParam = params.get("return") ?? "";
@@ -116,6 +142,12 @@ export default function FacesV2() {
   const [lastResult, setLastResult] = useState<AssignmentResult | null>(null);
   const [copiesByPhoto, setCopiesByPhoto] = useState<Record<string, RemainingCopies>>({});
   const [wasQueue, setWasQueue] = useState(false);
+  const [publishedDone, setPublishedDone] = useState(false);
+  const [sentInNoteDone, setSentInNoteDone] = useState(false);
+  const dirtyRef = useRef(false);
+  useEffect(() => () => {
+    if (dirtyRef.current) qc.removeQueries?.({ queryKey: ["v2-photo-day", cls, date], exact: true });
+  }, [qc, cls, date]);
   const [other, setOther] = useState(false);
   const [selected, setSelected] = useState<string | "not-class" | null>(null);
   const [saving, setSaving] = useState(false);
@@ -192,14 +224,30 @@ export default function FacesV2() {
     }
     return { org_posts, class_post_count, growth_video_count };
   }, [copiesByPhoto]);
-  const summary = completionSummary({ photoPublished, photoSentInNote, result: lastResult, copies: Object.keys(copiesByPhoto).length ? mergedCopies : lastResult?.remaining_copies });
+  const summary = completionSummary({
+    photoPublished: photoPublished || publishedDone,
+    photoSentInNote: photoSentInNote || sentInNoteDone,
+    result: lastResult,
+    copies: Object.keys(copiesByPhoto).length ? mergedCopies : lastResult?.remaining_copies,
+  });
+  const onReturnClick = (target: string) => (e: MouseEvent<HTMLAnchorElement>) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    const historyIdx = typeof window !== "undefined" ? (window.history.state as { idx?: number } | null)?.idx : undefined;
+    if (!canPopToBack(loc.state, target, historyIdx)) return;
+    e.preventDefault();
+    nav(-1);
+  };
+  const nextTo = `/teacher/photos?step=destination${fromPhotosNotes ? "&return=notes" : ""}${dateQuery}`;
   const assign = async (childId: string | null) => {
     if (!cur || saving) return;
     setSaving(true);
     setSaveError("");
     try {
       const res = await api<AssignmentResult>(`/api/v1/class-photos/${cur.photo_id}/faces/${cur.id}`, { method: "PATCH", body: JSON.stringify({ child_id: childId }) });
+      dirtyRef.current = true;
       if (!editOne) setWasQueue(true);
+      if (photo?.status === "published" || res?.sent_audience_count != null) setPublishedDone(true);
+      if (photo?.sent_in_note || res?.sent_in_note) setSentInNoteDone(true);
       settleBlocked(cls, date, cur.id);
       setLastResult(res);
       if (res?.remaining_copies) {
@@ -219,20 +267,35 @@ export default function FacesV2() {
       setSaving(false);
     }
   };
+  const sentTarget = photoPublished && photoSentInNote
+    ? "반 사진 앨범과 보낸 알림장 대표 사진"
+    : photoPublished
+      ? "반 사진 앨범"
+      : "보낸 알림장 대표 사진";
+  const editHeaderSub = photoPublished && photoSentInNote
+    ? "이미 가정과 알림장에 보낸 사진이에요"
+    : photoPublished
+      ? "이미 가정에 보낸 사진이에요"
+      : photoSentInNote
+        ? "보낸 알림장 대표 사진으로 쓰였어요"
+        : "다른 아이로 바꾸거나 반 아이가 아님으로 정할 수 있어요";
   const preSaveLine = editOne
-    ? (photoPublished
+    ? (photoPublished || photoSentInNote
         ? (hasUnsettledOther
-            ? "이미 가정에 보낸 사진이에요. 아직 정하지 않은 '모르는 얼굴'이 남아 있어, 이름을 바꿔도 반 모든 가정에 계속 보여요. 모르는 얼굴까지 정해야 나온 아이 가정에만 보여요."
-            : "이미 가정에 보낸 사진이에요. 반 사진 앨범에는 바뀐 아이 가정에 맞게 반영되지만, 소식에 이미 올린 글과 그로 만든 성장 영상은 자동으로 바뀌지 않아요.")
-        : photoSentInNote
-          ? (hasUnsettledOther
-              ? "보낸 알림장 대표 사진으로 쓰인 사진이에요. 아직 정하지 않은 '모르는 얼굴'이 남아 있어, 이름을 바꿔도 반 모든 가정에 계속 보여요."
-              : "보낸 알림장 대표 사진으로 쓰인 사진이에요. 이름을 바꾸면 보낸 알림장 대표 사진 대상도 바뀐 아이 가정에 맞게 바로 바뀌어요.")
-          : "표시한 얼굴이 다른 아이라면 아래에서 바꾸거나 '반 아이가 아니에요'를 골라 주세요. 확정하기를 눌러야 이름이 저장돼요.")
-    : "표시한 얼굴이 누구인지 골라 주세요. %는 반 아이 중 누구일지 나눈 짐작이라 낮으면 확실하지 않아요. 고른 뒤 확정하기를 눌러야 이름이 저장돼요.";
+            ? "정하지 않은 '모르는 얼굴'이 남아 있어 이름을 바꿔도 반 모든 가정에 계속 보여요. 그 얼굴까지 정해야 나온 아이 가정에만 보여요."
+            : `${sentTarget}에만 바로 반영돼요. 소식 글과 휴대폰에 저장된 사진은 자동으로 바뀌지 않아요.`)
+        : "다른 아이라면 바꾸거나 '반 아이가 아니에요'를 골라 확정해 주세요.")
+    : "표시한 얼굴의 아이를 골라 확정해 주세요. %는 짐작이라 낮으면 직접 확인해 주세요.";
+  const otherCopiesLine = summary.classPostCount > 0 && summary.growthVideoCount > 0
+    ? `보호자가 올린 우리 반 소식 글 ${summary.classPostCount}개와 성장 영상 ${summary.growthVideoCount}개에도 남아 있어요.`
+    : summary.classPostCount > 0
+      ? `보호자가 올린 우리 반 소식 글 ${summary.classPostCount}개에도 남아 있어요.`
+      : summary.growthVideoCount > 0
+        ? `성장 영상 ${summary.growthVideoCount}개에도 남아 있어요.`
+        : "";
   return (
     <>
-      <header className="hd"><div className="f1"><Link to={back.to} replace className="back"><Back />{back.label}</Link><h1>{editOne ? "사진 속 아이 바꾸기" : "사진 속 아이 확인"}</h1><p className="sub num">{editOne ? (photoPublished ? "이미 가정에 보낸 사진이에요" : photoSentInNote ? "보낸 알림장 대표 사진으로 쓰였어요" : "다른 아이로 바꾸거나 반 아이가 아님으로 정할 수 있어요") : progress.total ? `${progress.total}개 중 ${progress.doneCount}개 확인` : processing ? "사진을 정리하고 있어요" : "사진 속 아이를 확인해요"}</p></div></header>
+      <header className="hd"><div className="f1"><Link to={back.to} replace onClick={onReturnClick(back.to)} className="back"><Back />{back.label}</Link><h1>{editOne ? "사진 속 아이 바꾸기" : "사진 속 아이 확인"}</h1><p className="sub num">{editOne ? editHeaderSub : progress.total ? `${progress.total}개 중 ${progress.doneCount}개 확인` : processing ? "사진을 정리하고 있어요" : "사진 속 아이를 확인해요"}</p></div></header>
       <main className="main">
         {!editOne && progress.total > 0 && <div style={{ height: 6, borderRadius: 3, background: "var(--tint)", overflow: "hidden" }}><div style={{ width: `${(progress.doneCount / progress.total) * 100}%`, height: "100%", background: "var(--blue-fill)", transition: "width var(--dur-fast) var(--ease-out)" }} /></div>}
         {cur ? (
@@ -287,7 +350,7 @@ export default function FacesV2() {
               <OnState mood="working" status title="사진을 정리하고 있어요" sub="얼굴 확인이 준비되면 여기에 보여드릴게요." />
             ) : editOne && focusedErased ? (
               <OnState mood="empty" title="지워진 얼굴이라 바꿀 수 없어요" sub="퇴소나 동의 철회로 얼굴 자료가 지워졌어요. 필요하면 사진을 다시 올려 주세요.">
-                <Link to={back.to} replace className="b1" style={{ alignSelf: "stretch" }}>{back.backText}</Link>
+                <Link to={back.to} replace onClick={onReturnClick(back.to)} className="b1" style={{ alignSelf: "stretch" }}>{back.backText}</Link>
               </OnState>
             ) : q.data?.items.length ? (
               <>
@@ -296,33 +359,38 @@ export default function FacesV2() {
                   title={editOne ? (progress.completed ? "사진 속 아이를 바꿨어요" : "바꿀 얼굴을 찾지 못했어요") : progress.completed ? "얼굴 확인을 마쳤어요" : "확인할 얼굴이 없어요"}
                   sub={progress.completed && summary.sub ? summary.sub : undefined}
                 >
-                  {editOne || fromNotes || fromChild ? <Link to={back.to} replace className="b1" style={{ alignSelf: "stretch" }}>{back.backText}</Link> : <Link to={`/teacher/photos?step=destination${fromPhotosNotes ? "&return=notes" : ""}${dateQuery}`} replace className="b1" style={{ alignSelf: "stretch" }}>다음 · 가정에 보낼 사진 고르기</Link>}
+                  {editOne || fromNotes || fromChild ? <Link to={back.to} replace onClick={onReturnClick(back.to)} className="b1" style={{ alignSelf: "stretch" }}>{back.backText}</Link> : <Link to={nextTo} replace onClick={onReturnClick(nextTo)} className="b1" style={{ alignSelf: "stretch" }}>다음 · 가정에 보낼 사진 고르기</Link>}
                 </OnState>
                 {progress.completed && summary.hasRemainingCopies && (
                   <section className="card" aria-label="아직 남아 있는 곳" style={{ gap: 10 }}>
-                    <AiLine who={AGENT.photo} tone="warn">이 사진은 다른 곳에도 남아 있어 자동으로 바뀌지 않아요.</AiLine>
-                    {summary.orgPosts.length > 0 && (
+                    <AiLine who={AGENT.photo} tone="warn">소식 글과 성장 영상의 사진은 자동으로 바뀌지 않아요.</AiLine>
+                    {summary.deletableOrgPosts.length > 0 && (
                       <div style={{ display: "grid", gap: 8 }}>
-                        <p className="fn">원 소식 글 {summary.orgPosts.length}개에 같은 사진이 그대로 남아 있어요. 필요하면 해당 글로 가서 직접 지워 주세요.</p>
-                        {summary.orgPosts.map((p) => (
+                        <p className="fn">내가 올린 원 소식 글 {summary.deletableOrgPosts.length}개에 남아 있어요. 글로 가서 지워 주세요.</p>
+                        {summary.deletableOrgPosts.map((p) => (
                           <Link key={p.post_id} to={`/teacher/feed?focus=${encodeURIComponent(p.post_id)}`} className="btn gray" style={{ width: "100%" }}>
                             {summary.orgPosts.length > 1 ? `${mdText(p.created_at)} 원 소식 글 보러 가기` : "원 소식 글 보러 가기"}
                           </Link>
                         ))}
                       </div>
                     )}
-                    {summary.classPostCount > 0 && (
-                      <p className="fn">보호자가 우리 반 소식에 올린 글 {summary.classPostCount}개에도 같은 사진이 남아 있어요. 소식 글은 자동으로 바뀌지 않아요.</p>
+                    {summary.otherOrgPosts.length > 0 && (
+                      <div style={{ display: "grid", gap: 8 }}>
+                        <p className="fn">다른 분이 올린 원 소식 글 {summary.otherOrgPosts.length}개에 남아 있어요. 올린 분이나 원장님께 정리를 부탁해 주세요.</p>
+                        {summary.otherOrgPosts.map((p) => (
+                          <Link key={p.post_id} to={`/teacher/feed?focus=${encodeURIComponent(p.post_id)}`} className="btn gray" style={{ width: "100%" }}>
+                            {summary.orgPosts.length > 1 ? `${mdText(p.created_at)} 원 소식 글 보러 가기` : "원 소식 글 보러 가기"}
+                          </Link>
+                        ))}
+                      </div>
                     )}
-                    {summary.growthVideoCount > 0 && (
-                      <p className="fn">이 사진이 들어간 성장 영상 {summary.growthVideoCount}개에도 그대로 남아 있어요.</p>
-                    )}
+                    {otherCopiesLine && <p className="fn">{otherCopiesLine}</p>}
                   </section>
                 )}
               </>
             ) : (
               <OnState title="사진이 아직 없어요">
-                <Link to={back.to} replace className="btn" style={{ alignSelf: "stretch" }}>{back.backText}</Link>
+                <Link to={back.to} replace onClick={onReturnClick(back.to)} className="btn" style={{ alignSelf: "stretch" }}>{back.backText}</Link>
               </OnState>
             )
           )

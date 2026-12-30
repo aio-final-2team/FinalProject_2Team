@@ -6,7 +6,7 @@ import type { ActivityItem, ActivitySource } from "@/domain/notes";
 export type PhotoFace = { id: string; box: number[]; det?: number; decided_by?: string | null; decided_at?: string | null; decision: "auto" | "ambiguous" | "unknown"; child_id: string | null; candidates: { child_id: string; percent: number }[] };
 export type ClassPhoto = { id: string; status: "processing" | "blurry" | "ready" | "published" | "removed" | "failed"; file_url: string; faces: PhotoFace[]; sent_in_note?: boolean };
 export type FamilyClassPhoto = { id: string; classroom_id?: string; taken_on: string; file_url: string; media_type: string; size_bytes: number; status: "published"; same_file_key?: string | null; child_ids?: string[] | null };
-export type RemainingPost = { post_id: string; lane: "org"; created_at: string };
+export type RemainingPost = { post_id: string; lane: "org"; created_at: string; can_delete?: boolean };
 export type RemainingCopies = { org_posts: RemainingPost[]; class_post_count: number; growth_video_count: number };
 export type AssignmentResult = {
   photo_id: string;

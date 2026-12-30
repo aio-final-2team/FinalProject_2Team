@@ -26,8 +26,8 @@ export default function HomeV2() {
   const booking = useTodayBooking(consult?.id, true);
   const bus = useBus(child?.id);
   const unread = (useNotifications().data?.items ?? []).some((n) => !n.read_at);
-  /* 선생님이 공개한 반 사진만(12/25 #757 리뷰). 반 피드 앨범은 보호자들이 올린 사진이라 여기 쓰지 않는다 */
-  const photosToday = teacherPhotosOn(useFamilyClassPhotos().data, child?.classroom_id, kstDate(0));
+  /* 선생님이 공개한 반 사진만(12/25 #757 리뷰). 같은 반 형제 사진이 섞이지 않게 고른 아이 기준으로 거른다 */
+  const photosToday = teacherPhotosOn(useFamilyClassPhotos().data, child?.classroom_id, kstDate(0), child?.id);
   const room = child?.classroom_name ?? undefined;
 
   const busOn = bus.data?.running ? bus.data : null;

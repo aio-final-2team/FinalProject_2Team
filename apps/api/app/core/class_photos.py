@@ -277,24 +277,35 @@ def decide_audience(photo, face_rows, children):
     return sorted(key for key in shown if key in children)
 
 
-def update_sent_audience(photo, face_rows, children, *, before_child_id=None, added_child_id=None):
+def update_sent_audience(
+    photo,
+    face_rows,
+    children,
+    *,
+    before_child_id=None,
+    added_child_id=None,
+    initial_sent_audience=None,
+):
     """이미 보낸 사진의 얼굴 하나를 바꾼 뒤 받는 아이(`sent_audience`)를 갱신해요.
-    아직 정하지 않은 '모르는 얼굴'이 남아 있으면 지금 반 전체로 다시 넓히지 않고(보낸 뒤 새로 들어온 아이에게
-    입학 전 사진이 보이면 안 돼요), 기존 `sent_audience`를 유지하면서 방금 지정한 아이만 더해요.
+    아직 정하지 않은 '모르는 얼굴'이 남아 있을 때:
+    - 처음 보낼 때 기록(`initial_sent_audience`)이 있으면 처음 받은 집은 그대로 두고 지금 사진에 붙은 아이만 더해요.
+      (나중에 전입·신입 아이를 잘못 붙였다가 떼면 처음 받은 집 기록에 없으므로 바로 빠져요.)
+    - 기록이 없는 옛 사진은 더 넓게 보이지 않는 쪽으로, 지금 붙은 아이와 기존 `sent_audience`에서 방금 뗀 아이를 빼고 유지해요
+      (기존 `sent_audience`조차 없으면 지금 붙은 아이만 남겨 반 전체로 넓히지 않아요).
     모든 얼굴이 정해졌으면 실제로 사진에 붙은 아이만 남겨 빠져야 할 집이 빠지게 해요."""
     if not face_rows:
         return None
-    if has_unsettled_faces(face_rows) and photo.get("sent_audience") is not None:
-        shown = set(photo["sent_audience"])
+    if has_unsettled_faces(face_rows):
         tagged = {f["child_id"] for f in face_rows if f["child_id"]}
-        if added_child_id is not None:
-            shown.add(added_child_id)
+        if initial_sent_audience is not None:
+            shown = set(initial_sent_audience) | tagged
+            return sorted(key for key in shown if key in children and not children[key].get("withdrawn_at"))
+        if photo.get("sent_audience") is None:
+            return sorted(key for key in tagged if key in children and not children[key].get("withdrawn_at"))
+        shown = set(photo["sent_audience"]) | tagged
         if before_child_id is not None and before_child_id != added_child_id and before_child_id not in tagged:
-            before_child = children.get(before_child_id)
-            pub_at = photo.get("published_at")
-            if before_child and pub_at is not None and before_child.get("created_at") is not None and before_child["created_at"] > pub_at:
-                shown.discard(before_child_id)
-        return sorted(key for key in shown if key in children)
+            shown.discard(before_child_id)
+        return sorted(key for key in shown if key in children and not children[key].get("withdrawn_at"))
     return decide_audience(photo, face_rows, children)
 
 
