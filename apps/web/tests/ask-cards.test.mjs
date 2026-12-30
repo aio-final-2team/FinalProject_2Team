@@ -32,7 +32,7 @@ test('[TEST] W-22 입력한 업무 질문은 예시와 같아도 서버로 보�
     globalThis.question = q;
     Form().props.children.find(x => x.type === 'form').props.onSubmit({preventDefault() {}});
   }
-  assert.deepEqual(globalThis.sent, ['상담 요청 확인해 줘', '남은 업무']);
+  assert.deepEqual(globalThis.sent, ['상담 요청 확인해 줘', '남은 업무'].map(question => ({ question, recent: [], pending_actions: [] })));
   delete globalThis.sent;
   delete globalThis.question;
 });

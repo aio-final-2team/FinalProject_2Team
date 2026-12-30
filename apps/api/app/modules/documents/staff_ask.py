@@ -19,7 +19,7 @@ from app.modules.documents.search import search_documents
 from app.modules.requests.ports import open_care
 
 
-def ask(user, question, writer=None, checker=None):
+def ask(user, question, writer=None, checker=None, *, conversation=None):
     docs = {d["id"]: d for d in list_documents(user, 1, 2147483647, "-created_at")["items"]}
     with transaction() as connection:
         rows = connection.execute(text("""
@@ -130,13 +130,14 @@ def ask(user, question, writer=None, checker=None):
         return out
 
     offers = staff_offers(user, question, datetime.now(KST).date(), lambda start, end: calendar.listing(user, start, end)["items"],
-                          sources, [d["id"] for d in docs.values() if d["classroom_ids"]], kids, bool(named and named["other"]))
+                          sources, [d["id"] for d in docs.values() if d["classroom_ids"]], kids, bool(named and named["other"]),
+                          conversation=conversation, roster=active_roster)
     result = None
     try:
         with ai_run("request", "gather", org_id=user.org_id, target_type="staff_ask"):
             result = respond(question, search, sources, writer, checker, names, care=lambda: open_care(user),
                              allergies=allergies, notes=notes, named=named, offers=offers, role=user.role,
-                             roster=active_roster, recent=recent)
+                             roster=active_roster, recent=recent, conversation=conversation)
         return result
     finally:
         staff_question(user, question, result)
