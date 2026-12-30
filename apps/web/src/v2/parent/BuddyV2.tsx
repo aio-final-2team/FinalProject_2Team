@@ -481,7 +481,9 @@ function Draft({ kind: first, body: firstBody, date, dates: firstDates, closed: 
       if (!byHand && (now.join() !== days.join() || next.closed?.length || next.more)) asks.push(!got ? "글에서 날짜를 읽지 못했어요. 언제 할 일인지 날짜를 골라 주세요." : changedLine(next) ?? NO_DAY);
     }
     if (list.length > 1 && (list.length > 5 || list.length * now.length > 60)) asks.push("한 번에 약 5개, 모두 60번까지 전할 수 있어요. 나눠서 보내 주세요.");
-    if (list.length > 1 && !list.every(medOf)) asks.push("칸이 모두 빈 약이 있어요. 적거나 빼 주세요.");
+    if (list.length > 1) list.forEach((m, i) => {
+      if (!m.medication_name?.trim()) asks.push(`${i + 1}번째 약 이름을 적어 주세요.`);
+    });
     if (CARE[kind] && !now.length && !asks.length) asks.push(NO_DAY);
     if (who) asks.push(NO_WHO);
     /* #681 태웅님 7번: 서버는 귀가 시간을 16:30 꼴로만 받는다. 흔한 말은 바꿔 주고, 못 바꾸면 보내기 전에 알린다 */
