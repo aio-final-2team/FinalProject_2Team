@@ -629,7 +629,7 @@ def detail(user, request_id):
         consultation = None
         if req["type"] == "consultation":
             slots = connection.execute(text("""
-                SELECT s.id,s.teacher_id,s.room_id,c.id AS card_id,lower(s.period) AS start,upper(s.period) AS end,r.name AS room,s.status
+                SELECT s.id,s.teacher_id,s.room_id,c.id AS card_id,s.round,s.rank,lower(s.period) AS start,upper(s.period) AS end,r.name AS room,s.status
                 FROM consultation_slots s JOIN cards c ON (c.id,c.org_id)=(s.card_id,s.org_id)
                 JOIN rooms r ON (r.id,r.org_id)=(s.room_id,s.org_id)
                 WHERE c.request_id=:id AND c.org_id=:org AND s.status<>'discarded' ORDER BY s.round,s.rank,s.id
@@ -639,9 +639,38 @@ def detail(user, request_id):
             slots = [r for r in slots if r["status"] != "proposed" or r["start"] <= datetime.now(KST) or timetable.still_available(
                 connection, dict(id=r["card_id"], org_id=user.org_id, assignee_id=r["teacher_id"]), r,
                 rules[r["teacher_id"]], mode=req["consult_mode"])]
+            booking = bookings.confirmed(connection, user.org_id, request_id)
+            chosen_rows = connection.execute(text("""
+                SELECT s.id,s.card_id,s.round,s.rank,s.chosen_at,lower(s.period) AS start,upper(s.period) AS end,r.name AS room,s.status
+                FROM consultation_slots s JOIN cards c ON (c.id,c.org_id)=(s.card_id,s.org_id)
+                JOIN rooms r ON (r.id,r.org_id)=(s.room_id,s.org_id)
+                WHERE c.request_id=:id AND c.org_id=:org AND s.chosen_at IS NOT NULL
+                ORDER BY s.chosen_at DESC,s.card_id,s.round DESC,s.rank,s.id
+            """), values).mappings().all()
+            current_chosen = [row for row in slots if row["status"] == "chosen_by_parent"]
+            if booking:
+                confirmed_slot = next((row for row in slots if row["status"] == "confirmed"), None)
+                group = ((confirmed_slot["card_id"], confirmed_slot["round"]) if confirmed_slot
+                         else ((chosen_rows[0]["card_id"], chosen_rows[0]["round"]) if chosen_rows else None))
+                chosen_slots = sorted(
+                    (row for row in chosen_rows if (row["card_id"], row["round"]) == group),
+                    key=lambda row: (row["round"], row["rank"], row["id"]),
+                ) if group else []
+            elif current_chosen:
+                chosen_slots = current_chosen
+            elif req["status"] in ("completed", "rejected") and chosen_rows:
+                group = (chosen_rows[0]["card_id"], chosen_rows[0]["round"])
+                chosen_slots = sorted(
+                    (row for row in chosen_rows if (row["card_id"], row["round"]) == group),
+                    key=lambda row: (row["round"], row["rank"], row["id"]),
+                )
+            else:
+                chosen_slots = []
             consultation = {"slots": [{"id": row["id"], "period": {"start": row["start"], "end": row["end"]},
                                        "room": row["room"], "status": row["status"]} for row in slots],
-                            "booking": bookings.confirmed(connection, user.org_id, request_id),
+                            "chosen_slots": [{"id": row["id"], "period": {"start": row["start"], "end": row["end"]},
+                                              "room": row["room"], "status": row["status"]} for row in chosen_slots],
+                            "booking": booking,
                             "requested_mode": req["consult_mode"],
                             "off_wish": slot_audit.off_wish(connection, user.org_id, request_id, [
                                 row for row in slots if row["status"] == "proposed"], datetime.now(KST),

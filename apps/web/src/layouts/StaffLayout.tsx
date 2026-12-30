@@ -5,6 +5,7 @@ import { MeSheet } from "@/components/MeSheet";
 import { TabBar, tabOn } from "@/components/TabBar";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
+import { careToCheck, useCareRequests } from "@/api/care";
 import { useCards } from "@/api/cards";
 import { useNotes } from "@/api/notes";
 import { useFollowups, useReviewList } from "@/api/reviews";
@@ -45,7 +46,10 @@ export function StaffLayout({ role }: { role: Exclude<Role, "parent"> }) {
   }, []);
   const nav = useNavigate();
   const { data } = useCards("review");
-  const notes = useNotes(role === "teacher" ? user?.classroom_ids[0] : undefined, todayKST());
+  const today = todayKST();
+  const classroomId = role === "teacher" ? user?.classroom_ids[0] : undefined;
+  const notes = useNotes(classroomId, today);
+  const care = useCareRequests(classroomId);
   /* 선생님 받은함의 '선생님 차례' 숫자와 같게, 먼저 정할 글(긴급인지 정할 글)도 센다. 원장님께 올린 글은 원장님이 정한다. 캐시는 받은함·홈과 같이 쓴다 */
   const judge = useQuery({
     enabled: role === "teacher", queryKey: ["v2-inbox", "uncertain"], refetchInterval: 30_000,
@@ -59,8 +63,12 @@ export function StaffLayout({ role }: { role: Exclude<Role, "parent"> }) {
   const mixed = useFollowups(role === "teacher");
   /* 알림장 몫은 전체 수와 같은 응답에서 뺀다. 따로 읽은 batches로 빼면 그쪽만 먼저 늘어 '-1'이 된다 */
   const review = (data?.counts.review ?? 0) - (data?.items.filter((c) => c.kind === "daily_note").length ?? 0) + mixed.left.length + (judge.data?.items.filter((c) => c.kind !== "director_report").length ?? 0);
-  /* 12/22 받은함 숫자 = 보호자 글 확인 필요, 홈 숫자 = AI가 확인을 기다리는 일(검토함) */
-  const aiCheck = useReviewList(role === "teacher" ? undefined : false).data?.filter((r) => r.allowed_actions.length && r.target.source_kind !== "daily_note_revision" && !r.target.card_id && !mixed.cardOf(r)).length ?? 0; /* 숨긴 알림장 정정 후보와, 받은함·알림장 숫자가 이미 세는 것은 뺀다 */
+  /* 12/22 받은함 숫자 = 보호자 글 확인 필요, 홈 숫자 = AI가 확인을 기다리는 일(검토함).
+     오늘 케어 요청은 홈의 '오늘 케어' 카드가 이미 세므로 홈 탭 배지에서 빼고(AgentSummary와 같은 기준), 다른 날 케어·상담 준비처럼 홈 '정해 주세요'에 뜨는 항목만 센다 */
+  const reviewList = useReviewList(role === "teacher" ? undefined : false);
+  const aiCheck = role !== "teacher" || care.isLoading || mixed.loading
+    ? 0
+    : reviewList.data?.filter((r) => r.allowed_actions.length && r.target.source_kind !== "daily_note_revision" && !r.target.card_id && !mixed.cardOf(r) && !care.data?.some((c) => careToCheck(c, today) && c.id === r.target.source_id && c.type === r.target.work_type)).length ?? 0;
   const unsent = notes.data?.filter((n) => n.status !== "sent") ?? [];
   const toCheck = unsent.filter((n) => n.status !== "ready").length;
   const noteLeft = (toCheck || (unsent.length ? 1 : 0)) + Math.max(0, batches - (unsent.length ? 1 : 0)); /* 모두 확인했으면 보내기 한 건 */

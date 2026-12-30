@@ -128,7 +128,7 @@ def test_past_pickup_is_kept_apart_from_today(day, client, parent, teacher, dire
     link = page.locator('a[href="/director/care"]')
     expect(link).to_be_visible()
     if PHASE == "after":
-        expect(link).to_contain_text(f"오늘 귀가·투약 대기 {now}건")
+        expect(link).to_contain_text(f"오늘 하원·투약 대기 {now}건")
         expect(link).to_contain_text(f"지난 날 못 마친 요청이 {late}건 있어요")
     link.evaluate("e => e.scrollIntoView({block: 'center'})")
     shot(page, "대기_수", width)
