@@ -651,6 +651,9 @@ def ask_changes(model, system, user, count):
     if not isinstance(proposal, dict) or not (errors := ask_change_errors(proposal, count)):
         return proposal
     kept = {key: value for key, value in proposal.items() if key not in ("withdrawn", "changed")}
+    # 닫힘 판단을 아예 안 낸 답은 앞 질문을 그대로 열어 둔다. 같은 새 글을 다시 읽혀 분류 비용을 늘리지 않는다.
+    if not any(key in proposal for key in ("withdrawn", "changed")):
+        return kept
     system += "\n답 형식이 틀린 칸: " + ", ".join(errors) + ". 최상위 정수 no 목록으로 고쳐 JSON 객체 하나로 다시 답한다."
     try:
         repaired = model.json(system, user)
