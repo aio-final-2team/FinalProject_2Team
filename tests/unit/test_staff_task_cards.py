@@ -128,3 +128,14 @@ def test_a_line_the_director_chose_is_shown_with_its_own_document_even_with_a_ph
     result = staff_ask.respond("[TEST] 상담 언제예요?", lambda kind, query: [chunk] if kind == "notice" else [], SOURCES | {11: kept})
     assert result == {"answer": "12월 14일부터예요.", "evidence": [kept], "conflict": False}
     assert not any("010-1234" in text for text in sent)
+
+
+def test_care_count_with_cards_uses_today_like_the_open_list(monkeypatch):
+    monkeypatch.setattr('agents.ask.OpenAIModel', lambda role, **_: SimpleNamespace(
+        json=lambda *_: {'calls': [card('care'), card('left')], 'done': False}))
+    now = datetime.now(KST)
+    row = dict(type='medication', child_name='[TEST]하늘', title='[TEST] 약', status='received', created_at=now)
+    rows = [{**row, 'care_date': (now + timedelta(days=d)).date()} for d in (-1, 0, 1)]
+    result = staff_ask.respond('[TEST] 오늘 할 일', lambda *_: [], {}, care=lambda: rows)
+    assert '투약 1건' in result['answer']
+    assert '투약 3건' not in result['answer']
