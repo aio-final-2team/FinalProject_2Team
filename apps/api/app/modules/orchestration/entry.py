@@ -692,6 +692,7 @@ pickup 항목에는 pickup_relation·pickup_time, medication 항목에는 medica
                 with transaction() as conn:
                     request = commands.get_request(conn, event.org_id, event.source_id)
                     messages = commands.messages(conn, event.org_id, event.source_id)
+                    copied = commands.copied_input(conn, request, event.input_version)
                     current_message = next((message for message in messages
                                             if message["id"] == event.input_version), None)
                     asked = current_message["created_at"].astimezone(KST).date() if current_message else None
@@ -701,8 +702,13 @@ pickup 항목에는 pickup_relation·pickup_time, medication 항목에는 medica
                 if kind in ("medication", "pickup"):
                     from agents.situation import pick
                     who = pick("classify_care", who)
-                proposal = supervisor.classify_request(kind, dialogue_window(supervisor.safe_body(self.body))[1],
-                                                       planner, asked, who)
+                if copied == "day":  # 섞인 질문과 급한 말은 첫날 요청이 맡아요. 이 요청은 그날 할 일만 남겨요
+                    proposal = dict(risk_level="normal", urgency="normal", intent="ask")
+                else:
+                    proposal = supervisor.classify_request(kind, dialogue_window(supervisor.safe_body(self.body))[1],
+                                                           planner, asked, who)
+                if copied:
+                    proposal = dict(proposal, items=[])
                 parts = supervisor.message_items(self.body, proposal.get("items"))
                 if parts is not proposal.get("items"):
                     proposal = dict(proposal, items=parts)

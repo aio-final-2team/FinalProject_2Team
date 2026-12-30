@@ -129,6 +129,8 @@ def notify_event(connection, event, req, card):
                 event["detail"].get("preferred_times"))
         return
     if req.get("type") in CARE_REQUEST_TYPES:
+        if event["detail"].get("copied"):  # 여러 날로 나눈 요청은 첫날 알림 하나면 돼요
+            return
         if action == "cancelled":
             recipient = req["assignee_id"] or connection.scalar(text(
                 "SELECT id FROM users WHERE org_id=:org AND role='director' AND is_active ORDER BY id LIMIT 1"),

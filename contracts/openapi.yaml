@@ -1762,7 +1762,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/MessageIn'
+              $ref: '#/components/schemas/RequestMessageIn'
       responses:
         '201':
           description: Successful Response
@@ -13587,6 +13587,42 @@ components:
       required:
       - join_request
       title: JoinRequestResponse
+    JustSent:
+      properties:
+        type:
+          type: string
+          enum:
+          - inquiry
+          - consultation
+          - complaint
+          - medication
+          - pickup
+          title: Type
+        text:
+          type: string
+          maxLength: 2000
+          minLength: 1
+          title: Text
+        dates:
+          items:
+            type: string
+            format: date
+          type: array
+          maxItems: 32
+          title: Dates
+          description: 투약·귀가로 접수한 날 모두. 날을 늘려 달라는 글이면 이 날은 빼고 늘어난 날만 줘요
+        teacher_asked:
+          type: boolean
+          title: Teacher Asked
+          description: 선생님이 더 알려 달라고 한 상태예요. 짧은 대답도 보태는 말이에요
+          default: false
+      additionalProperties: false
+      type: object
+      required:
+      - type
+      - text
+      title: JustSent
+      description: 이 대화에서 방금 선생님께 전한 요청
     KakaoAuthorizeOut:
       properties:
         state:
@@ -13654,6 +13690,63 @@ components:
       - kakao_link_token
       - nickname
       title: KakaoUnlinkedOut
+    LinkedRequestOut:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        type:
+          type: string
+          enum:
+          - inquiry
+          - consultation
+          - complaint
+          - medication
+          - pickup
+          title: Type
+        care_date:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Care Date
+          description: 투약·귀가를 할 날(KST)
+        status:
+          type: string
+          enum:
+          - received
+          - classified
+          - needs_info
+          - assigned
+          - awaiting_review
+          - approved
+          - sent_or_booked
+          - completed
+          - on_hold
+          - escalated
+          - rejected
+          title: Status
+        why:
+          type: string
+          enum:
+          - split
+          - day
+          title: Why
+          description: split=이 글에 함께 적힌 부탁·질문을 따로 접수했어요, day=같은 부탁의 다른 날이에요
+        message_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Message Id
+          description: split이면 그 부탁이 있던 보호자 글
+      type: object
+      required:
+      - id
+      - type
+      - status
+      - why
+      title: LinkedRequestOut
     LoginIn:
       properties:
         login_id:
@@ -14587,17 +14680,6 @@ components:
       - documents
       - missing
       title: MenuTasks
-    MessageIn:
-      properties:
-        body:
-          type: string
-          maxLength: 2000
-          minLength: 1
-          title: Body
-      type: object
-      required:
-      - body
-      title: MessageIn
     MessageOut:
       properties:
         scope_notice_kind:
@@ -15912,6 +15994,11 @@ components:
           maxItems: 4
           title: Previous Look
           description: 바로 앞 답에서 보여 준 기간. 이어 묻는 말이면 이 기간을 이어 써요
+        just_sent:
+          anyOf:
+          - $ref: '#/components/schemas/JustSent'
+          - type: 'null'
+          description: 전한 뒤에 이어 쓴 글이면 방금 전한 요청. 첫 글이면 생략해요
       additionalProperties: false
       type: object
       required:
@@ -15946,6 +16033,12 @@ components:
           - normal
           - urgent
           title: Risk Level
+        adds_to_sent:
+          type: boolean
+          title: Adds To Sent
+          description: just_sent에 보태는 말이에요. 화면이 그 요청의 대화에 붙여요. 새 부탁이 섞였으면 false이고
+            send를 줘요
+          default: false
       type: object
       required:
       - source
@@ -17021,6 +17114,15 @@ components:
           - type: 'null'
           title: Care Date
           description: 투약·하원을 할 날. 화면에서 고른 날이에요. 생략하면 서버가 글에서 읽고, 없으면 보낸 날이에요
+        care_dates:
+          items:
+            type: string
+            format: date
+          type: array
+          maxItems: 32
+          title: Care Dates
+          description: 여러 날 부탁한 투약·하원의 할 날 모두. 날마다 요청이 하나씩 생기고, 응답은 첫날 요청이에요. care_date와
+            같이 보내지 않아요
         consult_mode:
           anyOf:
           - type: string
@@ -17073,6 +17175,12 @@ components:
             $ref: '#/components/schemas/MemoryCandidateOut'
           type: array
           title: Memory Candidates
+        linked:
+          items:
+            $ref: '#/components/schemas/LinkedRequestOut'
+          type: array
+          title: Linked
+          description: 이 요청에서 나왔거나 함께 접수한 보호자의 다른 요청. 보호자에게만 줘요
       type: object
       required:
       - request
@@ -17209,6 +17317,22 @@ components:
       - size
       - items
       title: RequestList
+    RequestMessageIn:
+      properties:
+        body:
+          type: string
+          maxLength: 2000
+          minLength: 1
+          title: Body
+        all_days:
+          type: boolean
+          title: All Days
+          description: 여러 날로 접수한 투약·귀가면 아직 끝나지 않은 모든 날에 같은 글을 붙여요
+          default: false
+      type: object
+      required:
+      - body
+      title: RequestMessageIn
     RequestState:
       properties:
         id:
@@ -17883,6 +18007,31 @@ components:
           - $ref: '#/components/schemas/SendCare'
           - type: 'null'
           description: 투약·귀가일 때만. 글에 없던 칸은 비워요
+        dates:
+          items:
+            type: string
+            format: date
+          type: array
+          title: Dates
+          description: 투약·귀가를 여러 날 부탁했으면 원이 여는 날 모두. 이때 date는 null이고, 접수할 때 care_dates로
+            보내요
+        closed:
+          items:
+            type: string
+            format: date
+          type: array
+          title: Closed
+          description: 글에 적힌 날 가운데 원이 쉬어서 뺀 날
+        extends_sent:
+          type: boolean
+          title: Extends Sent
+          description: 방금 전한 투약·귀가의 날을 늘리는 부탁이에요. 늘어난 날만 담겨요
+          default: false
+        more:
+          type: boolean
+          title: More
+          description: 31일 뒤의 날도 적혀 있어 그 뒤는 뺐어요
+          default: false
         question:
           type: boolean
           title: Question

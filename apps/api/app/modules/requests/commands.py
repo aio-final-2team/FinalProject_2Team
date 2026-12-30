@@ -103,9 +103,12 @@ def valid_care_date(value, sent):
 
 
 def intake(conn, user, *, client_request_id, type, body, child_id, trace_id, design, previous_request_id=None,
-           pickup_guardian_id=None, source_note_id=None, consult_mode=None, care_date=None, same_day=None, sent_at=None, **care_fields):
+           pickup_guardian_id=None, source_note_id=None, consult_mode=None, care_date=None, same_day=None, sent_at=None,
+           care_dates=(), days_from=None, **care_fields):
+    """care_dates는 여러 날 부탁이에요. 첫날 요청을 돌려주고, 나머지 날은 days_from에 첫 요청을 적어 하나씩 더 만들어요."""
     from app.modules.daily_notes.notes import request_received
 
+    care_date, *more_days = sorted(set(care_dates)) or [care_date]
     values = {"org": user.org_id, "user": user.id, "key": client_request_id}
     existing = text("SELECT * FROM requests WHERE requester_id=:user AND client_request_id=:key")
     old = conn.execute(existing, values).mappings().one_or_none()
@@ -137,6 +140,8 @@ def intake(conn, user, *, client_request_id, type, body, child_id, trace_id, des
             raise ApiError(422, "VALIDATION_FAILED", field="care_date")
         detail["care_date_source"] = "screen" if day is not None else None
         day = day or today
+        if days_from is not None:
+            detail["days_from"] = str(days_from)
     row = conn.execute(text("""
         INSERT INTO requests (org_id,classroom_id,child_id,requester_id,client_request_id,type,body,title,
                               previous_request_id,missing_fields,care_detail,source_note_id,intent,consult_mode,care_date,created_at)
@@ -157,11 +162,36 @@ def intake(conn, user, *, client_request_id, type, body, child_id, trace_id, des
         req["assignee_id"] = homeroom_teacher(conn, req)
         assign(conn, user.org_id, req["id"], req["assignee_id"])
     event = record(conn, req, "created", actor_type="user", actor_id=user.id, to_status="received", trace_id=trace_id,
-                   **({"fields": [k for k in detail if k != "care_date_source"]} if type in CARE_REQUEST_TYPES else {}))
+                   **({"fields": [k for k in detail if k not in ("care_date_source", "days_from")]} if type in CARE_REQUEST_TYPES else {}),
+                   **({"copied": True} if days_from is not None else {}))
     if design == "a":
         _enqueue(conn, req, msg["id"], trace_id, req["assignee_id"])
     request_received(conn, req, event)
+    for other in more_days:
+        key = "day:" + sha256(f"{req['id']}:{other}".encode()).hexdigest()
+        intake(conn, user, client_request_id=key, type=type, body=body, child_id=child_id, trace_id=trace_id, design=design,
+               pickup_guardian_id=pickup_guardian_id, care_date=other, days_from=req["id"], **care_fields)
     return req, True
+
+
+def day_group(conn, req):
+    """여러 날로 함께 접수한 요청들이에요(이 요청 포함, 할 날 순서)."""
+    return [dict(row) for row in conn.execute(text("""
+        SELECT * FROM requests WHERE org_id=:org AND requester_id=:user AND (id::text=:first OR care_detail->>'days_from'=:first)
+        ORDER BY care_date,id
+    """), dict(org=req["org_id"], user=req["requester_id"], first=req["care_detail"].get("days_from") or str(req["id"]))).mappings()]
+
+
+def copied_input(conn, req, message_id):
+    """다른 요청의 글을 그대로 옮긴 입력인지 봐요. "day"는 여러 날 복사, "sibling"은 형제 복사예요.
+    글에 섞인 질문은 원래 요청이 한 번만 접수하고, 급한 말도 여러 날 복사에서는 되풀이해 보고하지 않아요."""
+    if req["type"] not in CARE_REQUEST_TYPES:
+        return None
+    first = conn.scalar(text("SELECT min(id) FROM request_messages WHERE org_id=:org_id AND request_id=:id"), req) == message_id
+    if first:
+        return "day" if req["care_detail"].get("days_from") else "sibling" if req["care_detail"].get("copied_from") else None
+    return "day" if conn.scalar(text("""SELECT EXISTS (SELECT FROM events WHERE org_id=:org AND request_id=:id AND action='message_added'
+        AND detail->>'copied'='true' AND detail->>'message_id'=:mid)"""), dict(org=req["org_id"], id=req["id"], mid=str(message_id))) else None
 
 
 def create_request(conn: Connection, org_id: UUID, requester_id: UUID, data: dict) -> UUID:

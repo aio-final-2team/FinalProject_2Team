@@ -36,6 +36,7 @@ class RequestCreateIn(BaseModel):
     medication_dose: str | None = Field(default=None, max_length=100)
     medication_time: str | None = Field(default=None, max_length=100)
     care_date: date | None = Field(default=None, description="투약·하원을 할 날. 화면에서 고른 날이에요. 생략하면 서버가 글에서 읽고, 없으면 보낸 날이에요")
+    care_dates: list[date] = Field(default_factory=list, max_length=32, description="여러 날 부탁한 투약·하원의 할 날 모두. 날마다 요청이 하나씩 생기고, 응답은 첫날 요청이에요. care_date와 같이 보내지 않아요")
     consult_mode: ConsultMode | None = Field(default=None, description="상담 요청에서 보호자가 고른 방식. 고르지 않으면 생략해요")
 
     @model_validator(mode="after")
@@ -48,8 +49,10 @@ class RequestCreateIn(BaseModel):
             raise ValueError("투약 정보는 투약 요청에만 보내요")
         if self.type != "consultation" and self.consult_mode is not None:
             raise ValueError("상담 방식은 상담 요청에만 보내요")
-        if self.type not in ("medication", "pickup") and self.care_date is not None:
+        if self.type not in ("medication", "pickup") and (self.care_date is not None or self.care_dates):
             raise ValueError("날짜는 투약·귀가 요청에만 보내요")
+        if self.care_date is not None and self.care_dates:
+            raise ValueError("care_date와 care_dates 가운데 하나만 보내요")
         return self
 
 
@@ -256,6 +259,15 @@ class MemoryCandidateOut(BaseModel):
     content: str
 
 
+class LinkedRequestOut(BaseModel):
+    id: UUID
+    type: RequestReadType
+    care_date: date | None = Field(default=None, description="투약·귀가를 할 날(KST)")
+    status: RequestStatus
+    why: Literal["split", "day"] = Field(description="split=이 글에 함께 적힌 부탁·질문을 따로 접수했어요, day=같은 부탁의 다른 날이에요")
+    message_id: int | None = Field(default=None, description="split이면 그 부탁이 있던 보호자 글")
+
+
 class RequestDetailOut(BaseModel):
     """학부모용. 위험 등급·보류 이유·도구 호출·처리한 교직원은 넣지 않는다(계약표 2.1)."""
 
@@ -267,3 +279,4 @@ class RequestDetailOut(BaseModel):
     sources: list[SourceOut] = Field(default_factory=list)
     care: CareOut | None = None
     memory_candidates: list[MemoryCandidateOut] = Field(default_factory=list)
+    linked: list[LinkedRequestOut] = Field(default_factory=list, description="이 요청에서 나왔거나 함께 접수한 보호자의 다른 요청. 보호자에게만 줘요")

@@ -199,7 +199,10 @@ def create(user, *, background_tasks, client_request_id, type, body, child_id, p
     else:
         from app.modules.requests import care_read
         if care_read.empty_fields(req["type"], req["care_detail"]):  # 글로만 적은 요청은 AI가 읽어 빈 칸을 채워요(응답은 기다리지 않아요)
-            background_tasks.add_task(care_read.read_care, req["id"])
+            with transaction() as connection:
+                days = commands.day_group(connection, req)
+            for row in days:
+                background_tasks.add_task(care_read.read_care, row["id"])
     return req, True
 
 
@@ -522,6 +525,20 @@ def _child_names(connection, org_id, requests):
                                    {"org": org_id, "ids": [r["child_id"] for r in requests if r["child_id"]]}).all())
 
 
+def linked(connection, req):
+    """보호자에게 알릴 이어진 요청: 이 글에서 따로 접수한 부탁·질문과, 여러 날 부탁의 다른 날이에요."""
+    rows = connection.execute(text("""
+        SELECT r.id,r.type,r.status,r.care_date,'split' AS why,max(d.input_version) AS message_id
+        FROM events e JOIN requests r ON r.org_id=e.org_id AND r.id::text=e.detail->>'care_split_request_id'
+        LEFT JOIN agent_dispatch d ON d.org_id=e.org_id AND d.id::text=e.detail->>'dispatch_id'
+        WHERE e.org_id=:org_id AND e.request_id=:id AND e.detail ? 'care_split_request_id'
+        GROUP BY r.id ORDER BY r.created_at,r.id
+    """), req).mappings().all()
+    days = [dict(row, why="day") for row in commands.day_group(connection, req)
+            if row["id"] != req["id"]] if req["type"] in CARE_REQUEST_TYPES else []
+    return [*map(dict, rows), *days]
+
+
 def detail(user, request_id):
     with transaction() as connection:
         req = dict(scope.request_in_scope(user, request_id, connection=connection))
@@ -608,6 +625,7 @@ def detail(user, request_id):
                     "hold_until": _hold_until(connection, req), "source_note": source_note(connection, req)},
                 "messages": messages, "sources": [dict(row) for row in sources],
                 "timeline": timeline, "consultation": consultation,
+                "linked": linked(connection, req) if parent else [],
                 "care": care_state, "rejection": dict(rejection) if rejection else None}
 
 
@@ -714,7 +732,7 @@ def staff_listing(user, status, page, size, sort, answered_by, classroom_id, typ
         return {"items": items, "total": len(requests), "page": page, "size": size}
 
 
-def parent_message(connection, user, request_id, body):
+def parent_message(connection, user, request_id, body, *, copied=False):
     from app.modules.orchestration import store
 
     scope.request_in_scope(user, request_id, connection=connection)
@@ -737,7 +755,7 @@ def parent_message(connection, user, request_id, body):
     if req["type"] in CARE_REQUEST_TYPES:
         version = care.view(connection, req)["version"] + 1
         set_status(connection, req, "received", action="message_added", actor_type="user", actor_id=user.id,
-                   care_message=True, message_id=msg["id"], version=version)
+                   care_message=True, message_id=msg["id"], version=version, **({"copied": True} if copied else {}))
         from app.modules.daily_notes.notes import care_changed
         care_changed(connection, req, "care_message")
     elif is_a and (req["status"] == "escalated" or any(row["status"] == "on_hold" for row in superseded)):
@@ -777,9 +795,16 @@ def parent_message(connection, user, request_id, body):
     return msg, reopened
 
 
-def message(user, request_id, body, *, background_tasks):
+def message(user, request_id, body, *, background_tasks, all_days=False):
     with transaction() as connection:
-        msg, reopened = parent_message(connection, user, request_id, body)
+        ids = [request_id]
+        if all_days:  # 양을 덧붙인 말이 첫날에만 붙으면 다음 날 선생님이 못 봐요
+            req = scope.request_in_scope(user, request_id, connection=connection)
+            days = [r["id"] for r in commands.day_group(connection, req) if r["status"] not in ("completed", "rejected")]
+            ids = sorted(days, key=lambda i: (i != request_id, i)) or ids
+        msg, reopened = parent_message(connection, user, ids[0], body)
+        for other in ids[1:]:
+            parent_message(connection, user, other, body, copied=True)
     if reopened:  # 커밋한 뒤 처음 초안과 같은 일꾼이 새 글까지 넣은 대화로 다시 써요. 실패하면 빈 초안 그대로예요
         dispatch("redraft", request_id, background_tasks)
     return {"message": msg}
