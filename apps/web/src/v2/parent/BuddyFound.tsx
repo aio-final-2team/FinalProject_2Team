@@ -24,11 +24,19 @@ export type Plan = { remaining?: Remaining[]; source: "ai" | "rule"; look: Look[
 const NOTE_KEYS: Partial<Record<What, string[]>> = { supplies: ["supplies"], child_day: ["child", "day"], meal: ["meal"], medication: ["medication"], pickup: ["pickup"] };
 const WHAT_LABEL: Record<What, string> = { photos: "사진", supplies: "준비물", child_day: "아이 이야기", meal: "식단", medication: "투약", pickup: "하원", calendar: "원 일정", notices: "안내문", my_requests: "보낸 요청", consultation: "상담", bus: "버스" };
 export function remainingLine(item: Remaining) {
+  const farSupplies =
+    item.what === "supplies" &&
+    item.reason === "future" &&
+    !!item.from &&
+    item.from === item.to &&
+    item.from > addDay(kstDate(0), 31);
   const why = {
     count: "한 번에 네 가지까지 볼 수 있어요. 따로 물어봐 주세요.",
     period: "한 번에 31일까지 볼 수 있어요. 기간을 나눠 물어봐 주세요.",
     expired: "지난 366일까지만 찾아볼 수 있어요.",
-    future: item.what === "supplies" ? "준비물을 들고 갈 날짜를 알려 주세요." : "아직 기록이 없는 날이에요.",
+    future: farSupplies
+      ? "오늘부터 31일 뒤까지만 찾아볼 수 있어요. 가까워지면 다시 물어봐 주세요."
+      : item.what === "supplies" ? "준비물을 들고 갈 날짜를 알려 주세요." : "아직 기록이 없는 날이에요.",
     invalid: "날짜를 다시 알려 주세요.",
   };
   return `${WHAT_LABEL[item.what]}${item.from && item.to ? ` ${span(item.from, item.to)}` : ""} · ${why[item.reason]}`;

@@ -209,3 +209,133 @@ def test_mock_backend_reads_seed_calendar_winter_vacation(monkeypatch):
             assert body2["checking"] is True
     finally:
         app.dependency_overrides.pop(current_user, None)
+
+
+def test_disputed_matches_chunkless_confirmed_vacation_and_unifies_closed_days():
+    """[TEST] #9: chunk/line 없는 확정 방학도 엇갈림에 걸리고, 원 달력 closed_days와 closure_state가 같은 기준을 써요."""
+    from app.core import calendar as cal
+
+    doc_a, doc_b = uuid4(), uuid4()
+    occ_vac, occ_party, occ_decided = uuid4(), uuid4(), uuid4()
+    ev_vac = dict(
+        id=uuid4(), org_id=uuid4(), document_id=doc_a, document_title="[TEST] 12월 안내",
+        title="겨울방학", date=date(2026, 12, 24), end_date=date(2027, 1, 3),
+        closed=True, kind="period", status="confirmed", occasion=occ_vac,
+        evidence={}, visibility="parents", classroom_ids=[], source="virtual",
+    )
+    # 같은 날 같은 문서의 비휴원 행사는 쉬는 날 엇갈림에 잘못 묶이면 안 돼요.
+    ev_party = dict(
+        id=uuid4(), org_id=ev_vac["org_id"], document_id=doc_a, document_title="[TEST] 12월 안내",
+        title="산타잔치", date=date(2026, 12, 24), end_date=date(2026, 12, 24),
+        closed=False, kind="event", status="confirmed", occasion=occ_party,
+        evidence={}, visibility="parents", classroom_ids=[], source="virtual",
+    )
+    ev_other_vac = dict(
+        id=uuid4(), org_id=ev_vac["org_id"], document_id=doc_b, document_title="[TEST] 1월 일정",
+        title="겨울방학", date=date(2026, 12, 26), end_date=date(2027, 1, 3),
+        closed=True, kind="period", status="pending", occasion=occ_vac,
+        evidence={"chunk": 0, "line": 1}, visibility="parents", classroom_ids=[], source="uploaded",
+    )
+    # 원장이 이미 확정한 행사(decided)의 옛 pending 줄과 교직원 전용 pending 줄은 확인 중에 들어가면 안 돼요.
+    ev_decided_ok = dict(
+        id=uuid4(), org_id=ev_vac["org_id"], document_id=doc_b, document_title="[TEST] 1월 일정",
+        title="봄방학", date=date(2027, 2, 10), end_date=date(2027, 2, 12),
+        closed=True, kind="period", status="confirmed", occasion=occ_decided,
+        evidence={"chunk": 0, "line": 3}, visibility="parents", classroom_ids=[], source="uploaded",
+    )
+    ev_decided_stale = dict(
+        id=uuid4(), org_id=ev_vac["org_id"], document_id=doc_b, document_title="[TEST] 1월 일정",
+        title="봄방학", date=date(2027, 2, 10), end_date=date(2027, 2, 15),
+        closed=True, kind="period", status="pending", occasion=occ_decided,
+        evidence={"chunk": 0, "line": 4}, visibility="parents", classroom_ids=[], source="uploaded",
+    )
+    ev_staff_pending = dict(
+        id=uuid4(), org_id=ev_vac["org_id"], document_id=doc_b, document_title="[TEST] 교사 회의",
+        title="교사 연수 휴원", date=date(2027, 1, 12), end_date=date(2027, 1, 12),
+        closed=True, kind="period", status="pending", occasion=uuid4(),
+        evidence={"chunk": 0, "line": 5}, visibility="staff", classroom_ids=[], source="uploaded",
+    )
+    checks = [dict(
+        id=uuid4(),
+        closed=True,
+        facts=[
+            dict(document_id=str(doc_a), chunk=0, line=2, days=["2026-12-24", "2027-01-03"], side="old"),
+            dict(document_id=str(doc_b), chunk=0, line=1, days=["2026-12-26", "2027-01-03"], side="new"),
+        ],
+    )]
+    rows = [ev_vac, ev_party, ev_other_vac, ev_decided_ok, ev_decided_stale, ev_staff_pending]
+
+    open_checks = cal.disputed(rows, checks)
+    assert ev_vac["id"] in open_checks
+    assert ev_other_vac["id"] in open_checks
+    assert ev_party["id"] not in open_checks
+
+    # 원 달력 closed_days도 엇갈린 겨울방학(12/31)을 확정 쉬는 날에서 빼야 해요.
+    closed = cal.closed_days(rows, date(2026, 12, 30), date(2027, 1, 2), checks)
+    assert date(2026, 12, 31) not in closed
+
+    state = cal.closure_state(rows, checks)
+    assert (date(2026, 12, 24), date(2027, 1, 3)) not in state["confirmed_spans"]
+    assert (date(2026, 12, 24), date(2027, 1, 3)) in state["checking_spans"]
+    assert (date(2027, 2, 10), date(2027, 2, 12)) in state["confirmed_spans"]
+    assert (date(2027, 2, 10), date(2027, 2, 15)) not in state["checking_spans"]
+    assert (date(2027, 1, 12), date(2027, 1, 12)) not in state["checking_spans"]
+
+
+def test_holiday_names_cover_lunar_substitute_and_election_days():
+    """[TEST] #10: public_holidays.json 표에서 설날·추석·대체공휴일·노동절·선거일·부처님 오신 날 이름을 읽어요."""
+    cases = [
+        (date(2026, 2, 17), "설날 연휴"),
+        (date(2026, 3, 2), "삼일절 대체공휴일"),
+        (date(2026, 5, 1), "노동절"),
+        (date(2026, 5, 24), "부처님 오신 날"),
+        (date(2026, 6, 3), "제9회 전국동시지방선거일"),
+        (date(2026, 7, 17), "제헌절"),
+        (date(2026, 9, 25), "추석 연휴"),
+        (date(2027, 1, 1), "신정"),
+    ]
+    for day, expected in cases:
+        assert service._closed_name(day, []) == expected, day
+
+
+def test_long_vacation_keeps_break_effective_window_for_reopening_materials(route, monkeypatch):
+    """[TEST] #10: 긴 방학(12/24~2/1) 중 12/31을 물으면 개학일(2/2) 조회 시 방학 시작일(12/24)을 scope.today로 넘겨 이전 달 통신문을 살려요."""
+    from app.core import db
+    from app.modules.documents import ports
+
+    client, user, child, url = route
+    monkeypatch.setattr(service, "settings", replace(service.settings, data_backend="db"))
+    captured = []
+
+    @contextmanager
+    def transaction():
+        yield object()
+
+    long_vac = (date(2026, 12, 24), date(2027, 2, 1))
+    monkeypatch.setattr(db, "transaction", transaction)
+    monkeypatch.setattr(ports, "closed_spans", lambda *args: [long_vac])
+    monkeypatch.setattr(ports, "other_child_names", lambda *args: [])
+    monkeypatch.setattr(
+        ports,
+        "closure_info",
+        lambda conn, org_id: dict(
+            confirmed_events=[dict(date=long_vac[0], end_date=long_vac[1], title="겨울방학")],
+            confirmed_spans=[long_vac],
+            checking_spans=[],
+        ),
+        raising=False,
+    )
+
+    def materials(conn, org, scope, day):
+        captured.append((scope.today, day))
+        return []
+
+    monkeypatch.setattr(ports, "note_materials", materials)
+    monkeypatch.setattr(service, "lines_for", lambda m, a: [])
+
+    resp = client.get(url, params={"date": "2026-12-31"})
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["closed"] is True
+    assert body["next_school_day"] == "2027-02-02"
+    assert captured == [(date(2026, 12, 24), date(2027, 2, 2))]

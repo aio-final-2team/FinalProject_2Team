@@ -19,7 +19,7 @@ const mocks = {
   '@/v2/parent/Todo': 'export const ConsultLine=()=>null; export const ReqLine = () => null;',
   'react-router': 'export const Link = ({children}) => <a>{children}</a>;',
 };
-const { SuppliesFound } = await fixture(`export { SuppliesFound } from '@/v2/parent/BuddyFound';`, mocks);
+const { SuppliesFound, remainingLine } = await fixture(`export { SuppliesFound, remainingLine } from '@/v2/parent/BuddyFound';`, mocks);
 const props = { look: { what: 'supplies', from: '2026-12-30', to: '2026-12-30', need: '2026-12-31' }, child: { id: 'own-child' }, name: '[TEST]', onAsk() {} };
 const render = (extra = {}) => renderToStaticMarkup(createElement(SuppliesFound, { ...props, ...extra }));
 
@@ -73,4 +73,11 @@ test('[TEST] 요청일은 쉬는 날이지만 다음 등원일이 확인 중이�
   const html = render();
   assert.match(html, /12월 31일\(목\)은 원이 쉬는 날이에요\(겨울방학\)\. 다음 등원일은 원에서 일정을 확인 중이에요\./);
   assert.match(html, /선생님께 묻기/);
+});
+
+test('[TEST] #10: 31일 넘게 먼 개학일 준비물 질문은 날짜를 다시 묻지 않고 31일 한도를 안내해요', () => {
+  const line = remainingLine({ what: 'supplies', from: '2027-02-02', to: '2027-02-02', reason: 'future' });
+  assert.match(line, /준비물 2월 2일/);
+  assert.match(line, /31일 뒤까지만/);
+  assert.doesNotMatch(line, /날짜를 알려 주세요/);
 });

@@ -26,21 +26,66 @@ def _classes(user):
             [c.classroom_id for c in backend.users.children_of(user.id)] if user.role == "parent" else [])
 
 
-def _line(event, fact):
-    """엇갈림의 원문 줄이 이 일정을 옮긴 줄인지 봐요. 시작일이나 끝날이 그 줄의 날이어야 해요."""
+def _line(event, fact, *, closed=None):
+    """엇갈림의 원문 줄이 이 일정을 옮긴 줄인지 봐요. 시작일이나 끝날이 그 줄의 날이어야 해요.
+    시드·바꾸기·수동 등록처럼 chunk/line이 없는 확정 일정도 같은 문서·날짜(+쉬는 날 여부)로 대조해요."""
     at = event["evidence"]
-    return (str(event["document_id"]) == fact["document_id"] and (at.get("chunk"), at.get("line")) == (fact["chunk"], fact["line"])
-            and {str(event["date"]), str(event["end_date"])} & set(fact["days"]))
+    if str(event["document_id"]) != fact["document_id"]:
+        return False
+    if not ({str(event["date"]), str(event["end_date"])} & set(fact["days"])):
+        return False
+    if at.get("chunk") is not None or at.get("line") is not None:
+        return (at.get("chunk"), at.get("line")) == (fact["chunk"], fact["line"])
+    return closed is None or bool(event["closed"]) == bool(closed)
 
 
 def disputed(events, checks):
     """아직 고르지 않은 엇갈림에 걸린 일정이에요. {일정 번호: (엇갈림 번호, 그 줄들의 시작일)}로 줘요."""
     found = {}
     for check in checks:
-        rows = [e for e in events if any(_line(e, fact) for fact in check["facts"])]
+        closed = check.get("closed")
+        if closed is None and isinstance(check.get("conflicts"), list) and check["conflicts"]:
+            closed = check["conflicts"][0].get("closed")
+        rows = [e for e in events if any(_line(e, fact, closed=closed) for fact in check["facts"])]
         days = sorted({e["date"] for e in rows})
         found |= {e["id"]: (check["id"], days) for e in rows}
     return found
+
+
+def closure_state(events, checks=()):
+    """확정된 쉬는 날 일정과 아직 확인 중(미확정·엇갈림)인 쉬는 날 구간을 한 기준으로 정해요.
+    - 엇갈림에 걸린 확정 휴원은 확정에서 빼고 확인 중으로 돌려요.
+    - 원장이 이미 날짜를 확정한 행사(decided)의 다른 날 pending 줄은 확인 중에 넣지 않아요.
+    - 교직원 전용 자료(visibility='staff')의 pending 줄은 학부모 안내에 섞지 않아요."""
+    open_checks = disputed(events, checks)
+    decided = {e["occasion"]: (e["date"], e["end_date"]) for e in events
+               if e["status"] == "confirmed" and "chunk" in e.get("evidence", {})}
+    confirmed = [e for e in events if e["closed"] and e["status"] == "confirmed" and e["id"] not in open_checks]
+    checking = []
+    for e in events:
+        if not e["closed"]:
+            continue
+        if e["id"] in open_checks:
+            if e.get("visibility") != "staff" or e["status"] == "confirmed":
+                checking.append((e["date"], e["end_date"]))
+            continue
+        if e["status"] == "pending":
+            if e.get("visibility") == "staff":
+                continue
+            span = (e["date"], e["end_date"])
+            if decided.get(e["occasion"], span) != span:
+                continue
+            checking.append(span)
+    return {
+        "confirmed_events": confirmed,
+        "confirmed_spans": [(e["date"], e["end_date"]) for e in confirmed],
+        "checking_spans": checking,
+        "disputed_confirmed_spans": [
+            (e["date"], e["end_date"])
+            for e in events
+            if e["closed"] and e["status"] == "confirmed" and e["id"] in open_checks
+        ],
+    }
 
 
 def confirmed_item(event):
@@ -109,12 +154,13 @@ def event_changed(event):
         key: event[key] for key in ("title", "date", "end_date", "closed")})
 
 
-def closed_days(events, start, end):
+def closed_days(events, start, end, checks=()):
     """조회 구간 안의 원 쉬는 날이에요. 판단은 schedule.school_day 하나만 써요.
+    날짜가 엇갈려 확인 중인 휴원(checks)은 확정 쉬는 날에서 빼요.
     화면은 한두 달씩 물어요. 내부에서 전체 기간(date.min~max)으로 부를 때를 생각해 앞 1년(CLOSED_DAYS_SPAN)만 세요."""
     if (end - start).days >= CLOSED_DAYS_SPAN:
         end = start + timedelta(days=CLOSED_DAYS_SPAN - 1)
-    closed = [(e["date"], e["end_date"]) for e in events if e["closed"] and e["status"] == "confirmed"]
+    closed = closure_state(events, checks)["confirmed_spans"]
     return [start + timedelta(days=n) for n in range((end - start).days + 1)
             if not schedule.school_day(start + timedelta(days=n), closed)]
 
@@ -146,7 +192,7 @@ def items(user, events, start, end, checks=()):
             groups.setdefault((e["occasion"], span), []).append(e)
     rows = sorted((_item(group, open_checks) for group in groups.values()),
                   key=lambda r: (r["date"], not r["confirmed"], r["title"], r["document_title"], r["location"]))
-    return {"items": rows, "closed_days": closed_days(events, start, end), "checking": checking}
+    return {"items": rows, "closed_days": closed_days(events, start, end, checks), "checking": checking}
 
 
 NAMED_DAYS = 31  # 행사 이름으로 말한 날을 찾을 앞뒤 범위예요. 요청의 할 날도 보낸 날~31일 뒤예요

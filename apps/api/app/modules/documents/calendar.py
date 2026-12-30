@@ -7,7 +7,7 @@ from uuid import uuid4
 from sqlalchemy import text
 
 from app.core import config, scope
-from app.core.calendar import (check_closed_day, check_confirmed_change, check_event_change, check_replaced, confirmed_item, disputed,
+from app.core.calendar import (check_closed_day, check_confirmed_change, check_event_change, check_replaced, closure_state, confirmed_item, disputed,
                                event_changed, items, meeting_days, reminders)
 from app.core.db import transaction
 from app.core.errors import ApiError
@@ -43,8 +43,11 @@ def ledger(connection, org):
 
 
 def closed_spans(connection, org, *, unconfirmed=False):
-    """원 쉬는 날 판단(schedule.school_day)에 넘길 휴원·방학 기간이에요. 기본은 확인한 것만이에요."""
-    return [(e["date"], e["end_date"]) for e in events(connection, org, READ if unconfirmed else ("confirmed",)) if e["closed"]]
+    """원 쉬는 날 판단(schedule.school_day)에 넘길 휴원·방학 기간이에요. 기본은 확인한 것만(엇갈린 휴원 제외)이에요."""
+    if unconfirmed:
+        return [(e["date"], e["end_date"]) for e in events(connection, org, READ) if e["closed"]]
+    rows, checks = ledger(connection, org)
+    return closure_state(rows, checks)["confirmed_spans"]
 
 
 def sync_reminders(connection, org):
