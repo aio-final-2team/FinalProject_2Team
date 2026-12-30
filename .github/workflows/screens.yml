@@ -23,7 +23,7 @@ jobs:
         part: [0, 1, 2, 3, 4, 5]
         include:
           - side: all
-            ref: df3f6215c22aed601cc8de43d25e9faba3e747e4
+            ref: e5b993fac417fd9650b1c7da74071509aae4d80c
     services:
       postgres:
         image: pgvector/pgvector:pg16
