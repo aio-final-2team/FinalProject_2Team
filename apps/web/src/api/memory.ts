@@ -24,6 +24,40 @@ export const careCategory = (m: Memory) => (typeof m.structured?.category === "s
 /** 알레르기 품목 목록 */
 export const allergyItemsOf = (m: Memory): string[] =>
   Array.isArray(m.structured?.items) ? m.structured.items.filter((v): v is string => typeof v === "string" && !!v.trim()) : [];
+/** 서버와 같은 표준 알레르기 문장. 본문이 이 모양과 다르면 옛 메모로 따로 보관한다 */
+export function formatAllergyContent(items: string[]): string | null {
+  if (!items.length) return null;
+  const joined = items.join(", ");
+  const full = `${joined} 알레르기가 있어요.`;
+  if (full.length <= 80) return full;
+  const short = `${joined} 알레르기`;
+  return short.length <= 80 ? short : null;
+}
+/** 확인된 알레르기 행을 관리 품목 행과 그대로 둘 옛 메모로 나눈다 */
+export function splitAllergyRows(rows: Memory[]) {
+  const managed: Memory[] = [];
+  const legacy: Memory[] = [];
+  const items: string[] = [];
+  for (const r of rows) {
+    const parsed = allergyItemsOf(r);
+    if (parsed.length > 0 && formatAllergyContent(parsed) === r.content) {
+      managed.push(r);
+      for (const food of parsed) if (!items.includes(food)) items.push(food);
+    } else {
+      legacy.push(r);
+    }
+  }
+  const baseIds = rows.map((r) => r.id).filter((id): id is number => typeof id === "number");
+  return { managed, legacy, items, baseIds };
+}
+/** 빠지는 품목이 있는 확인 카드의 단추 문구 */
+export function allergyConfirmLabel(clear: boolean, removed: string[]): string {
+  if (clear) return "모두 지우기";
+  if (removed.length === 1) return `${removed[0]} 빼고 기억하기`;
+  if (removed.length === 2) return `${removed[0]}, ${removed[1]} 빼고 기억하기`;
+  if (removed.length > 2) return `${removed[0]} 외 ${removed.length - 1}개 빼고 기억하기`;
+  return "기억하기";
+}
 /** 승인한 답·규칙의 상태(structured.status) */
 export const statusOf = (m: Memory) => (typeof m.structured?.status === "string" ? (m.structured.status as string) : undefined);
 /** 반려 이유 코드 → 담임이 읽는 말 (문서 4.1) */
@@ -60,14 +94,19 @@ export function useConfirmMemory() {
   });
 }
 
-/** 보호자 직접 알레르기 저장(PUT /children/{id}/allergies). 빈 배열이면 등록된 알레르기를 모두 지운다 */
+/** 보호자 직접 알레르기 저장(PUT /children/{id}/allergies). 빈 배열은 clear_all=true와 함께 보낸다 */
 export function useSaveAllergies() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (v: { childId: string; items: string[] }) =>
+    mutationFn: (v: { childId: string; items: string[]; clear_all?: boolean; base_ids?: number[]; remove_note_ids?: number[] }) =>
       api<{ child_id: string; items: string[]; memory_id: number | null; content: string | null }>(`/api/v1/children/${v.childId}/allergies`, {
         method: "PUT",
-        body: JSON.stringify({ items: v.items }),
+        body: JSON.stringify({
+          items: v.items,
+          ...(v.clear_all ? { clear_all: true } : {}),
+          ...(v.base_ids !== undefined ? { base_ids: v.base_ids } : {}),
+          ...(v.remove_note_ids?.length ? { remove_note_ids: v.remove_note_ids } : {}),
+        }),
       }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["memories"] });

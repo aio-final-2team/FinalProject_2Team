@@ -9,9 +9,11 @@ from app.core.constants import (CONSENT_VERSION, REJECTION_RULE_THRESHOLD, REJEC
                                 CARE_CANDIDATE_KEEP_DAYS, TONE_LIMIT, TONE_READ_LIMIT,
                                 SAVED_ANSWER_MIN_SIMILARITY)
 from app.core.errors import ApiError
-from app.core.memory_rules import (allergy_check_message, clean_allergy_items, existing_allergy_snapshot,
-                                    format_allergy_content, mask_child_names, validate_rule_json, parent_candidates,
-                                    memory_page, fallback_parent_candidates, rejection_content)
+from app.core.memory_rules import (allergy_check_message, allergy_check_view, allergy_delta, allergy_snapshot,
+                                    candidate_view, clean_allergy_items, format_allergy_content, mask_child_names,
+                                    plan_allergy_store, project_pending_allergy_rows, resolve_allergy_confirm,
+                                    validate_rule_json, parent_candidates, memory_page,
+                                    fallback_parent_candidates, rejection_content)
 from app.mock import store
 from app.mock.records import Memory, Rule
 from agents.guardrails.sensitive import mask_sensitive
@@ -98,7 +100,7 @@ def _same(m, other):
 
 
 def _supersede(old, new):
-    if old and _same(old, new):
+    if old and _same(old, new) and (old.kind != "care_note" or old.structured.get("category") != "알레르기"):
         old.structured.update(superseded_by=new.id, superseded_at=store.now().isoformat())
 
 
@@ -107,16 +109,6 @@ def load_preferences(org_id, owner_id):
     return [{"kind": m.kind, "content": m.content, "structured": deepcopy(m.structured)} for m in rows
             if m.org_id == org_id and m.owner_id == owner_id and m.kind == "preference"
             and m.child_id is None and m.confirm_status == "confirmed" and _current(m)][:5]
-
-
-def _allergy_targets(data):
-    targets = []
-    if type(data.get("replaces")) is int:
-        targets.append(data["replaces"])
-    for mid in data.get("replaces_ids") or ():
-        if type(mid) is int and mid not in targets:
-            targets.append(mid)
-    return targets
 
 
 def _active_child_allergies(org_id, child_id):
@@ -128,19 +120,19 @@ def _active_child_allergies(org_id, child_id):
     )
 
 
+def _as_dict(m):
+    return {"id": m.id, "owner_id": m.owner_id, "content": m.content, "structured": m.structured}
+
+
 def _record_allergy_check(req, alert):
     from app.mock.records import Notification
-    reason = alert["reason"]
-    dropped = list(alert.get("dropped_items") or [])
-    ambiguous = list(alert.get("ambiguous_items") or [])
-    message = allergy_check_message(reason, dropped, ambiguous)
+    reason, ambiguous = alert["reason"], list(alert.get("ambiguous_items") or [])
+    message = allergy_check_message(reason, ambiguous)
     req_obj = store.state().requests.get(req["id"])
     ev = store.add_event(req_obj, "checked", actor_type="agent", agent_name="memory",
                          **({} if req_obj else {"org_id": req["org_id"]}),
-                         kind="allergy_check", child_id=str(req["child_id"]), reason=reason,
-                         message=message, existing_items=list(alert.get("existing_items") or []),
-                         dropped_items=dropped, ambiguous_items=ambiguous,
-                         proposed_items=list(alert.get("proposed_items") or []))
+                         kind="allergy_check", child_id=str(req["child_id"]), reason=reason, message=message,
+                         existing_items=list(alert.get("existing_items") or []), dropped_items=[], ambiguous_items=ambiguous)
     if req_obj is None:
         ev.request_id = req["id"]
     key = f"memory_allergy_check:{req['id']}"
@@ -150,7 +142,12 @@ def _record_allergy_check(req, alert):
         store.state().notifications[notice.id] = notice
 
 
-def save_parent_candidates(req, candidates, names, existing=(), *, existing_allergies=None):
+def _record_allergy_edited(org_id, user_id, child_id):
+    store.add_event(None, "checked", actor_type="user", actor_id=user_id,
+                    agent_name="memory", org_id=org_id, kind="allergy_edited", child_id=str(child_id))
+
+
+def save_parent_candidates(req, candidates, names, existing=()):
     from app.mock.records import Notification
     child = store.state().children.get(req["child_id"])
     if not child or child.org_id != req["org_id"] or req["requester_id"] not in child.guardian_ids:
@@ -159,50 +156,35 @@ def save_parent_candidates(req, candidates, names, existing=(), *, existing_alle
         kinds = memory_kinds({item for (org, uid, item, version) in store.state().consents
                               if (org, uid, version) == (req["org_id"], req["requester_id"], CONSENT_VERSION)})
         current_allergies = _active_child_allergies(req["org_id"], child.id) if "care_note" in kinds else []
-        confirmed_allergies = [m for m in current_allergies if m.confirm_status == "confirmed"]
-        pending_allergies = [m for m in current_allergies if m.confirm_status == "pending"]
-        allergy_ctx = existing_allergies if existing_allergies is not None else [
-            dict(id=m.id, kind="care_note", content=m.content, structured=m.structured) for m in confirmed_allergies
-        ]
+        confirmed = [_as_dict(m) for m in current_allergies if m.confirm_status == "confirmed"]
+        own_pending = [m.structured for m in current_allergies if m.confirm_status == "pending" and m.owner_id == req["requester_id"]]
+        managed_items, managed_ids, legacy_rows, all_items = allergy_snapshot(confirmed)
         alerts = []
-        validated = list(parent_candidates(candidates, req["body"], names, existing,
-                                           existing_allergies=allergy_ctx or None, alerts=alerts))
+        validated = list(parent_candidates(candidates, req["body"], names, existing, alerts=alerts))
         if mask_child_names(req["body"], [n for n in names if n != child.display_name]) != req["body"]:
             allergy_touched = any(
-                isinstance(c, dict) and c.get("kind") == "care_note"
-                and (c.get("structured") or {}).get("category") == "알레르기"
+                isinstance(c, dict) and c.get("kind") == "care_note" and (c.get("structured") or {}).get("category") == "알레르기"
                 for c in (*validated, *candidates)
             ) or bool(alerts)
             if allergy_touched and "care_note" in kinds:
-                cur_items, _, _ = existing_allergy_snapshot(allergy_ctx)
-                _record_allergy_check(req, {"reason": "other_child", "existing_items": cur_items})
+                _record_allergy_check(req, {"reason": "other_child", "existing_items": all_items or managed_items})
             return
         if alerts and "care_note" in kinds:
-            _record_allergy_check(req, alerts[0])
-        confirmed_items, confirmed_ids, _ = existing_allergy_snapshot(
-            [dict(id=m.id, kind="care_note", content=m.content, structured=m.structured) for m in confirmed_allergies])
+            _record_allergy_check(req, {**alerts[0], "existing_items": all_items or managed_items})
         for item in validated:
             if item["kind"] not in kinds:
                 continue
             child_id = child.id if item["kind"] == "care_note" else None
-            data = {**item["structured"], "request_id": str(req["id"])}
-            is_allergy = bool(child_id and data.get("category") == "알레르기")
-            if is_allergy:
-                new_items = data.get("items")
-                clear = data.get("clear_allergy") is True
-                if isinstance(new_items, list):
-                    if not clear and set(new_items) == set(confirmed_items) and len(confirmed_ids) == 1:
-                        continue
-                    if any(
-                        (p.structured.get("clear_allergy") is True) == clear
-                        and isinstance(p.structured.get("items"), list)
-                        and set(p.structured["items"]) == set(new_items)
-                        for p in pending_allergies
-                    ):
-                        continue
-            row = Memory(0, req["org_id"], req["requester_id"], item["kind"], item["content"],
-                         structured=data, child_id=child_id,
-                         confirm_status="pending" if child_id else "confirmed")
+            data, content = {**item["structured"], "request_id": str(req["id"])}, item["content"]
+            delta = allergy_delta(data) if child_id else None
+            if delta is not None:
+                keep, alert, content = plan_allergy_store(content, data, managed_items, managed_ids, legacy_rows, all_items, own_pending)
+                if alert:
+                    _record_allergy_check(req, alert)
+                if not keep:
+                    continue
+            row = Memory(0, req["org_id"], req["requester_id"], item["kind"], content,
+                         structured=data, child_id=child_id, confirm_status="pending" if child_id else "confirmed")
             if any(_same(m, row) and "".join(c for c in m.content if c.isalnum()) == "".join(c for c in row.content if c.isalnum())
                    for m in store.state().memories.values()):
                 continue
@@ -211,18 +193,11 @@ def save_parent_candidates(req, candidates, names, existing=(), *, existing_alle
             old = store.state().memories.get(item.get("replaces"))
             if not child_id:
                 _supersede(old, row)
-            elif is_allergy:
-                targets = [mid for mid in _allergy_targets({"replaces": item.get("replaces"), **data})
-                           if any(m.id == mid and m.confirm_status == "confirmed" for m in current_allergies)]
-                row.structured.pop("replaces_ids", None)
-                if targets:
-                    row.structured["replaces"] = targets[0]
-                    if len(targets) > 1:
-                        row.structured["replaces_ids"] = targets
-                pending_allergies.append(row)
-            elif old and _same(old, row):
+            elif delta is None and data.get("category") != "알레르기" and old and _same(old, row) and old.structured.get("category") != "알레르기":
                 row.structured["replaces"] = old.id
             if child_id:
+                if delta is not None:
+                    own_pending.append(data)
                 notice = Notification(store.state().next_int(), req["org_id"], req["requester_id"], "memory_candidate",
                                       "이 내용을 기억해 둘까요?", "요청 상세에서 돌봄 메모를 확인해 주세요.",
                                       f"memory_candidate:{row.id}", store.now(), store.now(), request_id=req["id"])
@@ -321,6 +296,8 @@ def list_memories(user, kind, page, size, sort):
     with store._lock:
         items = [{**deepcopy(m.__dict__), "child_name": store.state().children[m.child_id].display_name if m.child_id else None}
                  for m in store.state().memories.values() if _visible(user, m)]
+        if user.role == "parent":
+            project_pending_allergy_rows(items)
         saved = [{**deepcopy(row), "approved_at": row["created_at"]} for row in store.state().saved_answers.values()
                  if user.role == "teacher" and row["org_id"] == user.org_id and row["approved_by"] == user.id]
         rules = [deepcopy(r.__dict__) for r in store.state().rules.values()
@@ -333,8 +310,11 @@ def delete(user, memory_id):
         memory = store.state().memories.get(memory_id)
         if memory is None or not _visible(user, memory):
             store.deny(user)
+        was_allergy = memory.kind == "care_note" and memory.structured.get("category") == "알레르기" and memory.child_id
         memory.deleted_at = store.now()
         memory.content, memory.structured = "", {}
+        if was_allergy:
+            _record_allergy_edited(user.org_id, user.id, memory.child_id)
 
 
 def confirm(user, memory_id, decision):
@@ -344,37 +324,29 @@ def confirm(user, memory_id, decision):
             store.deny(user)
         if memory.confirm_status != "pending" or not _current(memory):
             raise ApiError(409, "INVALID_TRANSITION")
-        is_allergy = memory.structured.get("category") == "알레르기"
-        clear_allergy = is_allergy and memory.structured.get("clear_allergy") is True
+        clearing = False
         if decision == "remember":
-            targets = _allergy_targets(memory.structured)
-            if is_allergy:
-                active = [m for m in _active_child_allergies(user.org_id, memory.child_id) if m.confirm_status == "confirmed"]
-                active_ids = {m.id for m in active}
-                if any(t not in active_ids for t in targets):
-                    raise ApiError(409, "INVALID_TRANSITION")
-                cur_items, _, _ = existing_allergy_snapshot(
-                    [dict(id=m.id, kind="care_note", content=m.content, structured=m.structured) for m in active])
-                known_before = set(memory.structured.get("existing_items") or [])
-                if cur_items and any(item not in known_before for item in cur_items):
-                    raise ApiError(409, "INVALID_TRANSITION")
+            if allergy_delta(memory.structured) is not None:
+                confirmed = [_as_dict(m) for m in _active_child_allergies(user.org_id, memory.child_id) if m.confirm_status == "confirmed"]
+                managed_items, managed_ids, _, _ = allergy_snapshot(confirmed)
+                memory.content, memory.structured, clearing = resolve_allergy_confirm(memory.structured, managed_items)
                 now_iso = store.now().isoformat()
-                for tid in targets:
+                for tid in managed_ids:
                     old = store.state().memories.get(tid)
-                    if old and _current(old) and old.org_id == user.org_id and old.child_id == memory.child_id:
+                    if old and _current(old) and old.confirm_status == "confirmed":
                         old.structured.update(superseded_by=memory.id, superseded_at=now_iso)
-            else:
+            elif memory.structured.get("category") != "알레르기":
                 _supersede(store.state().memories.get(memory.structured.get("replaces")), memory)
         memory.confirm_status = "confirmed" if decision == "remember" else "discarded"
         memory.confirmed_at = store.now() if decision == "remember" else None
-        if decision == "remember" and clear_allergy:
+        if decision == "remember" and clearing:
             memory.deleted_at = memory.confirmed_at
         if decision == "discard":
             memory.content, memory.structured = "", {}
         return {key: getattr(memory, key) for key in ("id", "confirm_status", "confirmed_at")}
 
 
-def save_allergies(user, child_id, items):
+def save_allergies(user, child_id, items, *, clear_all=False, base_ids=None, remove_note_ids=()):
     with store._lock:
         child = store.state().children.get(child_id)
         if not child or child.org_id != user.org_id or user.role != "parent" or user.id not in child.guardian_ids:
@@ -385,19 +357,31 @@ def save_allergies(user, child_id, items):
             raise ApiError(403, "CONSENT_REQUIRED")
         names = [c.display_name for c in store.state().children.values() if c.org_id == user.org_id]
         cleaned = clean_allergy_items(items, names=names)
-        active = _active_child_allergies(user.org_id, child_id)
+        if not cleaned and not clear_all:
+            raise ApiError(422, "VALIDATION_FAILED", fields=[{"field": "clear_all", "problem": "모두 지우려면 clear_all이 필요해요"}])
+        confirmed = [m for m in _active_child_allergies(user.org_id, child_id) if m.confirm_status == "confirmed"]
+        managed_items, managed_ids, legacy_rows, _ = allergy_snapshot([_as_dict(m) for m in confirmed])
+        if base_ids is not None and set(base_ids) != {m.id for m in confirmed}:
+            raise ApiError(409, "INVALID_TRANSITION", current_ids=sorted(m.id for m in confirmed), current_items=managed_items)
+        to_delete_legacy = [mid for mid in dict.fromkeys(remove_note_ids) if mid in {r["id"] for r in legacy_rows}]
         now = store.now()
         if not cleaned:
-            for m in active:
+            for mid in managed_ids + to_delete_legacy:
+                m = store.state().memories[mid]
                 m.deleted_at, m.content, m.structured = now, "", {}
+            _record_allergy_edited(user.org_id, user.id, child_id)
             return {"child_id": child_id, "items": [], "memory_id": None, "content": None}
         content = format_allergy_content(cleaned)
         row = Memory(store.state().next_int(), user.org_id, user.id, "care_note", content,
                      structured={"category": "알레르기", "items": cleaned, "source": "parent_edit"},
                      child_id=child_id, confirm_status="confirmed", confirmed_at=now, created_at=now)
         store.state().memories[row.id] = row
-        for m in active:
-            m.structured.update(superseded_by=row.id, superseded_at=now.isoformat())
+        for mid in managed_ids:
+            store.state().memories[mid].structured.update(superseded_by=row.id, superseded_at=now.isoformat())
+        for mid in to_delete_legacy:
+            m = store.state().memories[mid]
+            m.deleted_at, m.content, m.structured = now, "", {}
+        _record_allergy_edited(user.org_id, user.id, child_id)
         return {"child_id": child_id, "items": cleaned, "memory_id": row.id, "content": content}
 
 
@@ -423,18 +407,19 @@ def expire_care_candidates():
 
 
 def candidates_for_request(user, request_id):
-    return [{
-        "id": m.id, "child_id": m.child_id,
-        "child_name": store.state().children[m.child_id].display_name,
-        "content": m.content,
-        "category": m.structured.get("category"),
-        "items": m.structured.get("items") if isinstance(m.structured.get("items"), list) else None,
-        "existing_items": m.structured.get("existing_items") if isinstance(m.structured.get("existing_items"), list) else None,
-        "removed_items": m.structured.get("removed") if isinstance(m.structured.get("removed"), list) else None,
-        "clear_allergy": m.structured.get("clear_allergy") is True,
-    } for m in store.state().memories.values() if user.role == "parent" and _visible(user, m)
-        and m.kind == "care_note" and m.confirm_status == "pending" and _current(m)
-        and m.structured.get("request_id") == str(request_id)]
+    if user.role != "parent":
+        return []
+    managed_cache, result = {}, []
+    for m in store.state().memories.values():
+        if not (_visible(user, m) and m.kind == "care_note" and m.confirm_status == "pending"
+                and _current(m) and m.structured.get("request_id") == str(request_id)):
+            continue
+        cid = m.child_id
+        if cid not in managed_cache and allergy_delta(m.structured) is not None:
+            confirmed = [_as_dict(r) for r in _active_child_allergies(user.org_id, cid) if r.confirm_status == "confirmed"]
+            managed_cache[cid] = allergy_snapshot(confirmed)[0]
+        result.append(candidate_view(m.id, cid, store.state().children[cid].display_name, m.content, m.structured, managed_cache.get(cid, [])))
+    return result
 
 
 def allergy_check_for_request(user, request_id):
@@ -450,23 +435,17 @@ def allergy_check_for_request(user, request_id):
         if not matches:
             return None
         ev = matches[-1]
-        if any(m.org_id == user.org_id and m.child_id == req.child_id and m.kind == "care_note" and (
-            (m.structured.get("category") == "알레르기" and m.confirmed_at and m.confirmed_at > ev.created_at)
-            or (m.deleted_at and m.deleted_at > ev.created_at)
-        ) for m in store.state().memories.values()):
+        if any(m.org_id == user.org_id and m.child_id == req.child_id and m.kind == "care_note"
+               and m.structured.get("category") == "알레르기" and m.confirmed_at and m.confirmed_at > ev.created_at
+               and (m.owner_id == user.id or m.structured.get("source") == "parent_edit")
+               for m in store.state().memories.values()) or any(
+            e.org_id == user.org_id and e.agent_name == "memory" and e.action == "checked"
+            and e.detail.get("kind") == "allergy_edited" and e.detail.get("child_id") == str(req.child_id)
+            and e.created_at > ev.created_at
+            for e in store.state().events
+        ):
             return None
         child = store.state().children.get(req.child_id)
-        active = [m for m in _active_child_allergies(user.org_id, req.child_id) if m.confirm_status == "confirmed"]
-        cur_items, _, _ = existing_allergy_snapshot(
-            [dict(id=m.id, kind="care_note", content=m.content, structured=m.structured) for m in active])
-        detail = ev.detail
-        return {
-            "child_id": req.child_id,
-            "child_name": child.display_name if child else "아이",
-            "reason": detail.get("reason", "silent_drop"),
-            "message": detail.get("message") or allergy_check_message(
-                detail.get("reason", "silent_drop"), detail.get("dropped_items") or [], detail.get("ambiguous_items") or []),
-            "existing_items": cur_items or list(detail.get("existing_items") or []),
-            "dropped_items": list(detail.get("dropped_items") or []),
-            "ambiguous_items": list(detail.get("ambiguous_items") or []),
-        }
+        confirmed = [_as_dict(m) for m in _active_child_allergies(user.org_id, req.child_id) if m.confirm_status == "confirmed"]
+        managed_items, _, _, all_items = allergy_snapshot(confirmed)
+        return allergy_check_view(req.child_id, child.display_name if child else "아이", ev.detail, all_items or managed_items)

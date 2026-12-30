@@ -3,7 +3,7 @@ import { AGENT, MEMORY_TITLE } from "@/domain/agentNames";
 import { useState, type FormEvent } from "react";
 import { ApiError } from "@/api/client";
 import {
-  KIND_LABEL, REASON_LABEL, allergyItemsOf, careCategory, isDeletable, isSuperseded, statusOf,
+  KIND_LABEL, REASON_LABEL, allergyConfirmLabel, careCategory, isDeletable, isSuperseded, splitAllergyRows, statusOf,
   useConfirmMemory, useDeleteMemory, useMemories, useRuleDecision, useSaveAllergies, useSavedAnswerStatus,
   type Memory, type MemoryKind,
 } from "@/api/memory";
@@ -56,12 +56,16 @@ function splitFoods(raw: string): string[] {
 }
 
 /** 보호자 전용 아이 알레르기 확인·직접 편집 칸. 기존 Sheet·Button·카드 모양만 쓴다 */
-function ParentAllergies({ memories }: { memories: Memory[] }) {
+function ParentAllergies({ memories, onRefresh }: { memories: Memory[]; onRefresh: () => Promise<{ data?: Memory[] }> }) {
   const me = useMe();
   const save = useSaveAllergies();
   const toast = useToast();
-  const [editing, setEditing] = useState<{ id: string; name: string; initial: string[]; notes: string[] } | null>(null);
+  const [editing, setEditing] = useState<{
+    id: string; name: string; initial: string[]; baseIds: number[]; legacy: { id: number; content: string }[];
+  } | null>(null);
   const [draft, setDraft] = useState<string[]>([]);
+  const [removeNoteIds, setRemoveNoteIds] = useState<number[]>([]);
+  const [confirmClear, setConfirmClear] = useState(false);
   const [input, setInput] = useState("");
   const [err, setErr] = useState("");
 
@@ -79,19 +83,22 @@ function ParentAllergies({ memories }: { memories: Memory[] }) {
 
   if (!children.length) return null;
 
-  const allergyOf = (childId: string) => {
-    const rows = memories.filter(
+  const allergyOf = (list: Memory[], childId: string) => {
+    const rows = list.filter(
       (m) => m.kind === "care_note" && m.child_id === childId && m.confirm_status === "confirmed" && careCategory(m) === "알레르기",
     );
-    const items = [...new Set(rows.flatMap(allergyItemsOf))];
-    const unknownNotes = rows.filter((r) => allergyItemsOf(r).length === 0).map((r) => r.content).filter(Boolean);
-    return { items, unknownNotes };
+    return splitAllergyRows(rows);
   };
 
   const openEditor = (child: { id: string; name: string }) => {
-    const { items, unknownNotes } = allergyOf(child.id);
-    setEditing({ id: child.id, name: child.name, initial: items, notes: unknownNotes });
+    const { items, legacy, baseIds } = allergyOf(memories, child.id);
+    setEditing({
+      id: child.id, name: child.name, initial: items, baseIds,
+      legacy: legacy.filter((r) => typeof r.id === "number").map((r) => ({ id: r.id as number, content: r.content })),
+    });
     setDraft(items);
+    setRemoveNoteIds([]);
+    setConfirmClear(false);
     setInput("");
     setErr("");
   };
@@ -114,23 +121,44 @@ function ParentAllergies({ memories }: { memories: Memory[] }) {
     if (error) return setErr(error);
     setDraft(next);
     setInput("");
+    setConfirmClear(false);
     setErr("");
   };
 
-  const submit = () => {
-    if (!editing) return;
-    const { next, error } = mergeInput(draft, input);
-    if (error) return setErr(error);
-    setDraft(next);
-    setInput("");
+  const toggleLegacy = (id: number) => {
+    setRemoveNoteIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+    setConfirmClear(false);
     setErr("");
-    save.mutate({ childId: editing.id, items: next }, {
+  };
+
+  const commit = (next: string[], clearAll: boolean) => {
+    if (!editing) return;
+    save.mutate({
+      childId: editing.id,
+      items: next,
+      clear_all: clearAll,
+      base_ids: editing.baseIds,
+      remove_note_ids: removeNoteIds,
+    }, {
       onSuccess: () => {
         setEditing(null);
+        setConfirmClear(false);
         toast({ kind: "ok", title: next.length ? "알레르기를 저장했어요" : "등록된 알레르기를 지웠어요" });
       },
-      onError: (e) => {
-        if (e instanceof ApiError && e.status === 403) {
+      onError: async (e) => {
+        if (e instanceof ApiError && e.status === 409) {
+          const refreshed = await onRefresh();
+          const active = (refreshed.data ?? []).filter((m) => m.confirm_status !== "discarded" && !isSuperseded(m));
+          const fresh = allergyOf(active, editing.id);
+          setEditing({
+            id: editing.id, name: editing.name, initial: fresh.items, baseIds: fresh.baseIds,
+            legacy: fresh.legacy.filter((r) => typeof r.id === "number").map((r) => ({ id: r.id as number, content: r.content })),
+          });
+          setDraft(fresh.items);
+          setRemoveNoteIds([]);
+          setConfirmClear(false);
+          setErr("그사이 알레르기 목록이 바뀌어 최신 내용을 다시 불러왔어요. 확인한 뒤 다시 저장해 주세요.");
+        } else if (e instanceof ApiError && e.status === 403) {
           setErr("자녀 건강 정보 동의가 필요해요. 전체 › 보호자 동의 내역에서 확인해 주세요.");
         } else if (e instanceof ApiError && e.status === 422) {
           setErr("음식 이름과 길이를 다시 확인해 주세요.");
@@ -141,23 +169,49 @@ function ParentAllergies({ memories }: { memories: Memory[] }) {
     });
   };
 
+  const submit = () => {
+    if (!editing) return;
+    const { next, error } = mergeInput(draft, input);
+    if (error) return setErr(error);
+    setDraft(next);
+    setInput("");
+    setErr("");
+    if (next.length === 0) {
+      if (editing.initial.length === 0 && removeNoteIds.length === 0) {
+        setErr("못 먹는 음식을 먼저 적어 주세요.");
+        return;
+      }
+      if (!confirmClear) {
+        setConfirmClear(true);
+        return;
+      }
+      commit([], true);
+      return;
+    }
+    commit(next, false);
+  };
+
   return (
     <>
       <section id="allergy" className="mt-5" aria-label="알레르기">
         <h2 className="mb-2 px-1 text-footnote font-semibold text-ink2">알레르기</h2>
         <ul className="overflow-hidden rounded-lg bg-card shadow-card [&>li+li]:border-t [&>li+li]:border-sep">
           {children.map((c) => {
-            const { items, unknownNotes } = allergyOf(c.id);
-            const hasAny = items.length > 0 || unknownNotes.length > 0;
+            const { items, legacy } = allergyOf(memories, c.id);
+            const hasAny = items.length > 0 || legacy.length > 0;
             return (
               <li key={c.id} className="flex items-start gap-3 px-3 py-3">
                 <span className="min-w-0 flex-1">
                   <b className="block break-keep text-callout font-semibold">{c.name} 알레르기</b>
-                  {items.length > 0 ? (
+                  {items.length > 0 && (
                     <span className="mt-0.5 block break-keep text-callout text-ink">{items.join(" · ")}</span>
-                  ) : unknownNotes.length > 0 ? (
-                    <span className="mt-0.5 block break-keep text-callout text-ink">{unknownNotes.join(" / ")}</span>
-                  ) : (
+                  )}
+                  {legacy.length > 0 && (
+                    <span className="mt-0.5 block break-keep text-footnote text-ink2">
+                      {legacy.map((r) => r.content).filter(Boolean).join(" / ")}
+                    </span>
+                  )}
+                  {!hasAny && (
                     <span className="mt-0.5 block text-footnote text-ink2">등록된 알레르기가 없어요</span>
                   )}
                 </span>
@@ -175,10 +229,27 @@ function ParentAllergies({ memories }: { memories: Memory[] }) {
         </ul>
       </section>
 
-      <Sheet open={!!editing} onClose={() => setEditing(null)} title={editing ? `${editing.name} 알레르기 고치기` : "알레르기 고치기"}>
+      <Sheet open={!!editing} onClose={() => { setEditing(null); setConfirmClear(false); }} title={editing ? `${editing.name} 알레르기 고치기` : "알레르기 고치기"}>
         <p className="text-footnote text-ink2">못 먹는 음식을 적어 주세요. 담임 선생님과 급식 안내에 바로 반영돼요.</p>
-        {editing && editing.notes.length > 0 && (
-          <p className="rounded-md bg-g p-2.5 text-caption text-ink2">기존 메모: {editing.notes.join(" / ")}</p>
+        {editing && editing.legacy.length > 0 && (
+          <div className="rounded-md bg-g p-2.5 text-caption text-ink2">
+            <p className="font-semibold text-ink">기존 메모 (따로 고르지 않으면 그대로 남아 있어요)</p>
+            <ul className="mt-1.5 grid gap-2">
+              {editing.legacy.map((note) => (
+                <li key={note.id} className="grid gap-1">
+                  <span className="break-keep text-ink">{note.content}</span>
+                  <label className="inline-flex items-center gap-2 text-caption text-ink2">
+                    <input
+                      type="checkbox"
+                      checked={removeNoteIds.includes(note.id)}
+                      onChange={() => toggleLegacy(note.id)}
+                    />
+                    이 메모도 함께 지우기
+                  </label>
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
         {draft.length > 0 ? (
           <ul className="flex flex-wrap gap-2" aria-label="등록할 알레르기 목록">
@@ -187,7 +258,7 @@ function ParentAllergies({ memories }: { memories: Memory[] }) {
                 <span>{food}</span>
                 <button
                   type="button"
-                  onClick={() => { setDraft((prev) => prev.filter((x) => x !== food)); setErr(""); }}
+                  onClick={() => { setDraft((prev) => prev.filter((x) => x !== food)); setConfirmClear(false); setErr(""); }}
                   aria-label={`${food} 빼기`}
                   className="inline-flex size-6 items-center justify-center rounded-full text-accent-ink active:scale-95"
                 >
@@ -198,7 +269,7 @@ function ParentAllergies({ memories }: { memories: Memory[] }) {
           </ul>
         ) : (
           <p className="rounded-md bg-g p-3 text-footnote text-ink2">
-            {editing && (editing.initial.length > 0 || editing.notes.length > 0)
+            {editing && (editing.initial.length > 0 || removeNoteIds.length > 0)
               ? "저장하면 등록된 알레르기가 모두 지워져요."
               : "아직 적은 음식이 없어요. 아래에 입력하고 더해 주세요."}
           </p>
@@ -207,7 +278,7 @@ function ParentAllergies({ memories }: { memories: Memory[] }) {
           <input
             type="text"
             value={input}
-            onChange={(e) => { setInput(e.target.value); if (err) setErr(""); }}
+            onChange={(e) => { setInput(e.target.value); setConfirmClear(false); if (err) setErr(""); }}
             placeholder="음식 이름 (예: 달걀)"
             aria-label="알레르기 음식 이름"
             maxLength={40}
@@ -216,8 +287,22 @@ function ParentAllergies({ memories }: { memories: Memory[] }) {
           <Button type="submit" variant="tinted" disabled={!input.trim() || save.isPending}>더하기</Button>
         </form>
         {err && <p role="alert" className="text-footnote font-semibold text-danger">{err}</p>}
-        <Button loading={save.isPending} onClick={submit}>저장하기</Button>
-        <Button variant="plain" size="sm" onClick={() => setEditing(null)}>취소</Button>
+        {confirmClear ? (
+          <div className="grid gap-2 rounded-md bg-g p-3" role="alert">
+            <p className="text-footnote font-semibold text-ink">
+              {editing && editing.legacy.length > removeNoteIds.length
+                ? "등록된 알레르기 품목을 모두 지울까요? 선택하지 않은 기존 메모는 그대로 남아요."
+                : "등록된 알레르기를 모두 지울까요? 지우면 담임 선생님과 급식 안내에서 빠져요."}
+            </p>
+            <Button variant="danger" loading={save.isPending} onClick={() => commit([], true)}>모두 지우기</Button>
+            <Button variant="plain" size="sm" onClick={() => setConfirmClear(false)}>돌아가기</Button>
+          </div>
+        ) : (
+          <>
+            <Button loading={save.isPending} onClick={submit}>저장하기</Button>
+            <Button variant="plain" size="sm" onClick={() => setEditing(null)}>취소</Button>
+          </>
+        )}
       </Sheet>
     </>
   );
@@ -283,7 +368,7 @@ export function MemoryPage({ role = "teacher" }: { role?: Role }) {
         <div className="mt-6"><StateView kind="empty" audience={role === "parent" ? "parent" : "staff"} title="준비 중이에요" sub={"열리면 알려 드릴게요"} /></div>
       ) : (
         <QueryState queries={[q]} skeleton={3} errorTitle="기억을 불러오지 못했어요">
-          {role === "parent" && <ParentAllergies memories={items} />}
+          {role === "parent" && <ParentAllergies memories={items} onRefresh={() => q.refetch()} />}
           {groups.length === 0 ? (
             <div className="mt-6">
               <StateView
@@ -327,7 +412,7 @@ export function MemoryPage({ role = "teacher" }: { role?: Role }) {
                           {pending && (
                             <span className="mt-2 flex gap-2">
                               <button type="button" disabled={confirm.isPending} onClick={() => decide(m, "remember")} className="h-9 rounded-md bg-tint px-3 text-footnote font-semibold text-accent-ink active:scale-[.97] disabled:opacity-50">
-                                {clear ? "모두 지우기" : "기억하기"}
+                                {allergyConfirmLabel(clear, category === "알레르기" ? removed : [])}
                               </button>
                               <button type="button" disabled={confirm.isPending} onClick={() => decide(m, "discard")} className="h-9 rounded-md bg-fill px-3 text-footnote font-semibold text-ink active:scale-[.97] disabled:opacity-50">
                                 {clear ? "그대로 두기" : "기억하지 않기"}

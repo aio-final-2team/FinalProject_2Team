@@ -1,6 +1,6 @@
 import { Link } from "react-router";
 import { ApiError } from "@/api/client";
-import { useConfirmMemory } from "@/api/memory";
+import { allergyConfirmLabel, useConfirmMemory } from "@/api/memory";
 import type { RequestDetail } from "@/api/requests";
 
 type Props = {
@@ -65,7 +65,7 @@ export function MemoryCandidates({ items, allergyCheck, onSay }: Props) {
                   )}
                   <span className="mt-2 flex flex-wrap items-center gap-2">
                     <button type="button" disabled={confirm.isPending} onClick={() => decide(c, "remember")} className="h-10 rounded-md bg-brand-fill px-4 text-footnote font-semibold text-on-brand active:scale-[.97] disabled:opacity-50">
-                      {c.clear_allergy ? "모두 지우기" : "기억하기"}
+                      {allergyConfirmLabel(!!c.clear_allergy, c.removed_items ?? [])}
                     </button>
                     <button type="button" disabled={confirm.isPending} onClick={() => decide(c, "discard")} className="h-10 rounded-md bg-fill px-4 text-footnote font-semibold text-ink active:scale-[.97] disabled:opacity-50">
                       {c.clear_allergy ? "그대로 두기" : "기억하지 않기"}

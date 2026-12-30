@@ -54,7 +54,7 @@ export type RequestDetail = {
   /** 알레르기 누락·애매한 표현 등으로 자동 저장을 멈췄을 때 보호자 확인 안내 */
   allergy_check?: {
     child_id: string; child_name: string;
-    reason: "silent_drop" | "ambiguous" | "other_child" | "invalid_items";
+    reason: "silent_drop" | "ambiguous" | "other_child" | "invalid_items" | "unmatched_remove";
     message: string; existing_items: string[]; dropped_items: string[]; ambiguous_items: string[];
   } | null;
   consultation?: { slots: Slot[]; booking: { id: string; room: string; period: { start: string; end: string }; mode?: "in_person" | "video"; expected_end_at?: string | null } | null; cancellations?: Cancellation[]; /** 바란 때에 빈 시간이 없어 다른 때만 왔다 */ off_wish?: boolean;

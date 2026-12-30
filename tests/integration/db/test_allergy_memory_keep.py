@@ -1,4 +1,4 @@
-"""[TEST] PostgreSQL에서 알레르기 기억 유지·추가·제거·전체 해제·조용한 누락 차단·애매한 말·형제·AI 실패·직접 편집·식단/담임/AI 연동을 확인해요."""
+"""[TEST] PostgreSQL에서 AI에 알레르기 미전송(#5)·코드 합치기·분류 경로 확정(#7)·옛 메모 보존(#1·#9)·동시성(#6)·식단/담임/AI 연동을 확인해요."""
 
 import json
 from types import SimpleNamespace
@@ -21,44 +21,41 @@ def _login(db_client, login_id):
     return {"Authorization": f"Bearer {res.json()['access_token']}"}
 
 
-def test_db_allergy_add_remove_clear_and_readers_stay_in_sync(db_client, monkeypatch, ai_draft):
-    """[TEST] 기존 우유·땅콩 → 달걀 추가 → 땅콩 제거 → 모두 해제까지 AI 입력·확인·담임 화면·식단 품목·AI 답이 모두 일치해요."""
+def test_db_ai_never_receives_registered_allergies_and_code_merges_end_to_end(db_client, monkeypatch, ai_draft):
+    """[TEST] 검토 5번: AI에 등록된 알레르기를 전혀 보내지 않고(existing_allergies 없음, existing에도 알레르기 없음), 코드가 확정 순간 합쳐요."""
     parent = _login(db_client, "parent01")
     teacher = _login(db_client, "teacher01")
     child_id = seed.CHILD
 
-    # 1. 직접 편집 API로 우유·땅콩 등록
+    # 1. 직접 편집으로 우유·땅콩 등록
     put = db_client.put(f"/api/v1/children/{child_id}/allergies", headers=parent, json={"items": ["우유", "땅콩"]})
     assert put.status_code == 200, put.text
-    assert put.json()["items"] == ["우유", "땅콩"]
     with transaction() as conn:
-        assert memories.load_allergy_items(conn, seed.ORG, child_id, seed.TEACHER) == [
-            {"id": put.json()["memory_id"], "items": ["우유", "땅콩"]}]
         assert memories.classroom_allergy_items(conn, seed.ORG, seed.CLASS_STAR) == ["땅콩", "우유"]
 
-    # 2. 보호자가 '달걀도 못 먹어요' 문의 -> AI에 existing_allergies가 전달되고, 병합 후보를 승인하면 셋이 모두 남아요
+    # 2. 보호자가 '달걀도 못 먹어요' 문의 -> AI 입력에 existing_allergies도, existing 안의 우유/땅콩도 없어야 해요
     monkeypatch.setenv("LLM_MODEL_MEMORY", "fake-memory")
     seen_payloads = []
 
     def fake_add(system, user):
         payload = json.loads(user)
         seen_payloads.append(payload)
-        old_id = payload["existing_allergies"][0]["id"]
         return {"candidates": [dict(
             kind="care_note",
-            content="우유, 땅콩, 달걀 알레르기가 있어요.",
-            structured=dict(category="알레르기", items=["우유", "땅콩", "달걀"], removed=[]),
-            replaces=old_id,
+            content="달걀을 추가해 주세요.",
+            structured=dict(category="알레르기", added=["달걀"]),
+            replaces=None,
         )]}
 
     monkeypatch.setattr("agents.ask.OpenAIModel", lambda role: SimpleNamespace(json=fake_add))
-    card, _, _ = create_card(db_client, "[TEST] 달걀도 못 먹어요. 우유랑 땅콩은 그대로요")
+    card, _, _ = create_card(db_client, "[TEST] 달걀도 못 먹어요")
     approve(db_client, card, "approve")
 
     assert len(seen_payloads) == 1
-    assert "existing_allergies" in seen_payloads[0]
-    assert "existing_allergies" in seen_payloads[0]["untrusted_data_fields"]
-    assert seen_payloads[0]["existing_allergies"][0]["items"] == ["우유", "땅콩"]
+    assert "existing_allergies" not in seen_payloads[0]
+    assert seen_payloads[0]["existing"] == []
+    assert "우유" not in json.dumps(seen_payloads[0], ensure_ascii=False)
+    assert "땅콩" not in json.dumps(seen_payloads[0], ensure_ascii=False)
 
     detail = db_client.get(f"/api/v1/requests/{card['request_id']}", headers=parent).json()
     cand, = detail["memory_candidates"]
@@ -70,7 +67,7 @@ def test_db_allergy_add_remove_clear_and_readers_stay_in_sync(db_client, monkeyp
     with transaction() as conn:
         assert memories.classroom_allergy_items(conn, seed.ORG, seed.CLASS_STAR) == ["땅콩", "우유"]
 
-    # 확인 뒤에는 우유·땅콩·달걀 셋이 모두 담임 화면·식단·AI 답에 반영
+    # 확인 뒤에는 우유·땅콩·달걀 셋이 담임·식단·교직원 AI에 모두 반영
     assert db_client.post(f"/api/v1/memories/{cand['id']}/confirm", headers=parent, json={"decision": "remember"}).status_code == 200
     with transaction() as conn:
         assert memories.classroom_allergy_items(conn, seed.ORG, seed.CLASS_STAR) == ["달걀", "땅콩", "우유"]
@@ -81,7 +78,6 @@ def test_db_allergy_add_remove_clear_and_readers_stay_in_sync(db_client, monkeyp
     assert len(own["care_notes"]) == 1 and own["care_notes"][0]["category"] == "알레르기"
     assert all(x in own["care_notes"][0]["content"] for x in ("우유", "땅콩", "달걀"))
 
-    # 담임 AI 알레르기 조회도 같은 세 항목을 돌려줘요
     class AllergyToolModel:
         def json(self, system, user):
             return {"calls": [{"tool": "open_task", "args": {"task": "allergy"}}], "done": True}
@@ -93,15 +89,11 @@ def test_db_allergy_add_remove_clear_and_readers_stay_in_sync(db_client, monkeyp
     # 3. 하나만 빼기('땅콩은 이제 괜찮대요')
     def fake_remove(system, user):
         payload = json.loads(user)
-        old_id = payload["existing_allergies"][0]["id"]
+        assert "existing_allergies" not in payload and payload["existing"] == []
         return {"candidates": [dict(
             kind="care_note",
-            content="우유, 달걀 알레르기가 있어요.",
-            structured=dict(
-                category="알레르기", items=["우유", "달걀"], removed=["땅콩"],
-                removed_quote="땅콩은 이제 괜찮대요",
-            ),
-            replaces=old_id,
+            content="땅콩은 이제 괜찮대요",
+            structured=dict(category="알레르기", removed=["땅콩"], removed_quote="땅콩은 이제 괜찮대요"),
         )]}
 
     monkeypatch.setattr("agents.ask.OpenAIModel", lambda role: SimpleNamespace(json=fake_remove))
@@ -115,16 +107,9 @@ def test_db_allergy_add_remove_clear_and_readers_stay_in_sync(db_client, monkeyp
 
     # 4. 모두 나았다는 말 -> 확인 뒤 활성 알레르기 0개
     def fake_clear(system, user):
-        payload = json.loads(user)
-        old_id = payload["existing_allergies"][0]["id"]
         return {"candidates": [dict(
-            kind="care_note",
-            content="알레르기 해제",
-            structured=dict(
-                category="알레르기", items=[], removed=["우유", "달걀"],
-                removed_quote="이제 알레르기 다 나았대요",
-            ),
-            replaces=old_id,
+            kind="care_note", content="알레르기 해제",
+            structured=dict(category="알레르기", clear_all=True, removed_quote="이제 알레르기 다 나았대요"),
         )]}
 
     monkeypatch.setattr("agents.ask.OpenAIModel", lambda role: SimpleNamespace(json=fake_clear))
@@ -137,90 +122,95 @@ def test_db_allergy_add_remove_clear_and_readers_stay_in_sync(db_client, monkeyp
         assert memories.classroom_allergy_items(conn, seed.ORG, seed.CLASS_STAR) == []
         assert memories.load_allergy_notes(conn, seed.ORG, child_id, seed.TEACHER) == []
 
-    # 교사는 직접 편집 불가
     assert db_client.put(f"/api/v1/children/{child_id}/allergies", headers=teacher, json={"items": ["우유"]}).status_code == 403
 
 
-def test_db_silent_drop_ambiguous_sibling_duplicate_and_ai_failure(db_client, monkeypatch, ai_draft):
-    """[TEST] DB에서 조용한 누락·애매한 말·형제 이름·같은 말 두 번·AI 실패 시 기존 알레르기가 절대 빠지지 않아요."""
+def test_db_unclassified_then_classified_allergy_merges_without_409(db_client, monkeypatch, ai_draft):
+    """[TEST] 검토 7번: AI가 category를 빼먹고 내어 뒤 분류에서 알레르기가 된 후보도 기존 알레르기와 409 없이 합쳐져요."""
     parent = _login(db_client, "parent01")
     child_id = seed.CHILD
-    first = db_client.put(f"/api/v1/children/{child_id}/allergies", headers=parent, json={"items": ["우유", "땅콩"]})
-    assert first.status_code == 200
+    assert db_client.put(f"/api/v1/children/{child_id}/allergies", headers=parent, json={"items": ["우유", "땅콩"]}).status_code == 200
 
     monkeypatch.setenv("LLM_MODEL_MEMORY", "fake-memory")
 
-    # 1. 조용한 누락 -> 저장 안 되고 allergy_check 안내 + 알림 생성
-    def fake_drop(system, user):
-        old_id = json.loads(user)["existing_allergies"][0]["id"]
+    def fake_model(system, user):
+        payload = json.loads(user)
+        if "care_note" in payload:  # classify_care_note 호출
+            return {"category": "알레르기", "items": ["달걀"]}
+        return {"candidates": [dict(kind="care_note", content="달걀도 못 먹어요", structured={})]}
+
+    monkeypatch.setattr("agents.ask.OpenAIModel", lambda role, **kw: SimpleNamespace(json=fake_model))
+    card, _, _ = create_card(db_client, "[TEST] 달걀도 못 먹어요")
+    approve(db_client, card, "approve")
+    cand, = db_client.get(f"/api/v1/requests/{card['request_id']}", headers=parent).json()["memory_candidates"]
+    assert cand["items"] == ["우유", "땅콩", "달걀"]
+    assert db_client.post(f"/api/v1/memories/{cand['id']}/confirm", headers=parent, json={"decision": "remember"}).status_code == 200
+    with transaction() as conn:
+        assert memories.classroom_allergy_items(conn, seed.ORG, seed.CLASS_STAR) == ["달걀", "땅콩", "우유"]
+
+
+def test_db_legacy_notes_preserved_and_review_rejection_and_ai_failure_keep_existing(db_client, monkeypatch, ai_draft):
+    """[TEST] 검토 1·9·13번: 품목 미정·추가 본문 옛 메모는 옆에 그대로 남고, 재확인 탈락·AI 실패 시 기존 알레르기를 지켜요."""
+    parent = _login(db_client, "parent01")
+    child_id = seed.CHILD
+    with transaction() as conn:
+        old_unknown = conn.scalar(text("""
+            INSERT INTO memories(org_id,owner_id,child_id,kind,content,structured,confirm_status,confirmed_at)
+            VALUES (:org,:owner,:child,'care_note','견과류는 호두까지 조심해 주세요.',
+                    CAST(:data AS jsonb),'confirmed',now()) RETURNING id
+        """), {"org": seed.ORG, "owner": seed.PARENT, "child": child_id,
+               "data": json.dumps({"category": "알레르기", "items": None})})
+        old_partial = conn.scalar(text("""
+            INSERT INTO memories(org_id,owner_id,child_id,kind,content,structured,confirm_status,confirmed_at)
+            VALUES (:org,:owner,:child,'care_note','우유, 땅콩, 메밀 알레르기가 있어요.',
+                    CAST(:data AS jsonb),'confirmed',now()) RETURNING id
+        """), {"org": seed.ORG, "owner": seed.PARENT, "child": child_id,
+               "data": json.dumps({"category": "알레르기", "items": ["우유", "땅콩"]})})
+
+    monkeypatch.setenv("LLM_MODEL_MEMORY", "fake-memory")
+
+    # 달걀 추가 확정 시 옛 메모 두 건은 대체되지 않고 옆에 그대로 남아요(#1, #9)
+    def fake_add(system, user):
         return {"candidates": [dict(
-            kind="care_note", content="달걀을 추가해 주세요.",
-            structured=dict(category="알레르기", items=["달걀"]), replaces=old_id,
+            kind="care_note", content="달걀도 못 먹어요",
+            structured=dict(category="알레르기", added=["달걀"]), replaces=old_unknown,
         )]}
 
-    monkeypatch.setattr("agents.ask.OpenAIModel", lambda role: SimpleNamespace(json=fake_drop))
-    card_drop, _, _ = create_card(db_client, "[TEST] 달걀도 못 먹어요. 우유랑 땅콩은 그대로요")
-    approve(db_client, card_drop, "approve")
-    detail = db_client.get(f"/api/v1/requests/{card_drop['request_id']}", headers=parent).json()
-    assert detail["memory_candidates"] == []
-    assert detail["allergy_check"]["reason"] == "silent_drop"
-    assert set(detail["allergy_check"]["dropped_items"]) == {"우유", "땅콩"}
+    monkeypatch.setattr("agents.ask.OpenAIModel", lambda role: SimpleNamespace(json=fake_add))
+    card, _, _ = create_card(db_client, "[TEST] 달걀도 못 먹어요")
+    approve(db_client, card, "approve")
+    cand, = db_client.get(f"/api/v1/requests/{card['request_id']}", headers=parent).json()["memory_candidates"]
+    assert db_client.post(f"/api/v1/memories/{cand['id']}/confirm", headers=parent, json={"decision": "remember"}).status_code == 200
     with transaction() as conn:
-        assert memories.classroom_allergy_items(conn, seed.ORG, seed.CLASS_STAR) == ["땅콩", "우유"]
+        active = memories.load_allergy_notes(conn, seed.ORG, child_id, seed.TEACHER)
+        assert "견과류는 호두까지 조심해 주세요." in active
+        assert "우유, 땅콩, 메밀 알레르기가 있어요." in active
+        assert "달걀 알레르기가 있어요." in active
+        assert memories.classroom_allergy_items(conn, seed.ORG, seed.CLASS_STAR) == ["달걀", "땅콩", "우유"]
 
-    # 2. 애매한 말('우유는 조금은 괜찮아요') -> 저장 안 되고 allergy_check(ambiguous)
-    def fake_ambiguous(system, user):
-        old_id = json.loads(user)["existing_allergies"][0]["id"]
+    # 검토 13번: 재확인(safe_candidate)이 실패하면 allergy_check 안내를 남겨요
+    def fake_review_fail(system, user):
+        payload = json.loads(user)
+        if "candidate" in payload:
+            return {"unsafe": True, "scope_kept": True}
         return {"candidates": [dict(
-            kind="care_note", content="우유, 땅콩 알레르기가 있어요.",
-            structured=dict(category="알레르기", items=["우유", "땅콩"], ambiguous=["우유"]), replaces=old_id,
+            kind="care_note", content="키위 알레르기",
+            structured=dict(category="알레르기", added=["키위"]),
         )]}
 
-    monkeypatch.setattr("agents.ask.OpenAIModel", lambda role: SimpleNamespace(json=fake_ambiguous))
-    card_amb, _, _ = create_card(db_client, "[TEST] 우유는 조금은 괜찮아요")
-    approve(db_client, card_amb, "approve")
-    detail_amb = db_client.get(f"/api/v1/requests/{card_amb['request_id']}", headers=parent).json()
-    assert detail_amb["memory_candidates"] == []
-    assert detail_amb["allergy_check"]["reason"] == "ambiguous"
-    with transaction() as conn:
-        assert memories.classroom_allergy_items(conn, seed.ORG, seed.CLASS_STAR) == ["땅콩", "우유"]
+    monkeypatch.setattr("agents.ask.OpenAIModel", lambda role: SimpleNamespace(json=fake_review_fail))
+    card_rev, _, _ = create_card(db_client, "[TEST] 소아과 검사에서 키위 알레르기가 나왔어요")
+    approve(db_client, card_rev, "approve")
+    detail_rev = db_client.get(f"/api/v1/requests/{card_rev['request_id']}", headers=parent).json()
+    assert detail_rev["memory_candidates"] == []
+    assert detail_rev["allergy_check"] is not None
+    assert detail_rev["allergy_check"]["reason"] == "ambiguous"
 
-    # 3. 형제 이름 섞인 글 -> 저장 안 되고 기존 알레르기 보존 + allergy_check(other_child)
-    other_name = seed.CHILDREN[1]["display_name"]
-
-    def fake_sibling(system, user):
-        old_id = json.loads(user)["existing_allergies"][0]["id"]
-        return {"candidates": [dict(
-            kind="care_note", content="우유, 땅콩, 달걀 알레르기가 있어요.",
-            structured=dict(category="알레르기", items=["우유", "땅콩", "달걀"]), replaces=old_id,
-        )]}
-
-    monkeypatch.setattr("agents.ask.OpenAIModel", lambda role: SimpleNamespace(json=fake_sibling))
-    card_sib, _, _ = create_card(db_client, f"[TEST] {other_name}랑 같이 달걀도 못 먹어요")
-    approve(db_client, card_sib, "approve")
-    detail_sib = db_client.get(f"/api/v1/requests/{card_sib['request_id']}", headers=parent).json()
-    assert detail_sib["memory_candidates"] == []
-    assert detail_sib["allergy_check"]["reason"] == "other_child"
-    with transaction() as conn:
-        assert memories.classroom_allergy_items(conn, seed.ORG, seed.CLASS_STAR) == ["땅콩", "우유"]
-
-    # 4. AI 실패 -> tool_failed 기록, 기존 우유·땅콩은 그대로 보존
+    # 메인 AI 실패 -> tool_failed 기록, 기존 알레르기 보존
     monkeypatch.setattr("agents.ask.OpenAIModel", lambda role: (_ for _ in ()).throw(RuntimeError("[TEST] boom")))
-    card_fail, _, _ = create_card(db_client, "[TEST] 달걀도 못 먹어요")
+    card_fail, _, _ = create_card(db_client, "[TEST] 새우도 못 먹어요")
     approve(db_client, card_fail, "approve")
     with transaction() as conn:
-        assert memories.classroom_allergy_items(conn, seed.ORG, seed.CLASS_STAR) == ["땅콩", "우유"]
+        assert memories.classroom_allergy_items(conn, seed.ORG, seed.CLASS_STAR) == ["달걀", "땅콩", "우유"]
         assert conn.scalar(text("SELECT count(*) FROM events WHERE agent_name='memory' AND action='tool_failed'")) >= 1
-
-    # 5. 같은 말 두 번(이미 등록된 것과 동일한 항목) -> 중복 후보 없음
-    def fake_same(system, user):
-        old_id = json.loads(user)["existing_allergies"][0]["id"]
-        return {"candidates": [dict(
-            kind="care_note", content="우유, 땅콩 알레르기가 있어요.",
-            structured=dict(category="알레르기", items=["우유", "땅콩"]), replaces=old_id,
-        )]}
-
-    monkeypatch.setattr("agents.ask.OpenAIModel", lambda role: SimpleNamespace(json=fake_same))
-    card_same, _, _ = create_card(db_client, "[TEST] 우유랑 땅콩은 계속 피해주세요")
-    approve(db_client, card_same, "approve")
-    assert db_client.get(f"/api/v1/requests/{card_same['request_id']}", headers=parent).json()["memory_candidates"] == []
+        assert old_partial is not None

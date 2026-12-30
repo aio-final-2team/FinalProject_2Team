@@ -3537,6 +3537,65 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Unprocessable Entity
+  /api/v1/children/{child_id}/allergies:
+    put:
+      tags:
+      - 알림장·자료
+      summary: 보호자가 아이의 등록된 알레르기를 직접 확인·수정해요
+      operationId: save_child_allergies_api_v1_children__child_id__allergies_put
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: child_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Child Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChildAllergiesIn'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChildAllergiesResponse'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
   /api/v1/saved-answers/{answer_id}:
     patch:
       tags:
@@ -9416,6 +9475,49 @@ components:
       - size
       - items
       title: Album
+    AllergyCheckOut:
+      properties:
+        child_id:
+          type: string
+          format: uuid
+          title: Child Id
+        child_name:
+          type: string
+          title: Child Name
+        reason:
+          type: string
+          enum:
+          - silent_drop
+          - ambiguous
+          - other_child
+          - invalid_items
+          - unmatched_remove
+          title: Reason
+        message:
+          type: string
+          title: Message
+        existing_items:
+          items:
+            type: string
+          type: array
+          title: Existing Items
+        dropped_items:
+          items:
+            type: string
+          type: array
+          title: Dropped Items
+        ambiguous_items:
+          items:
+            type: string
+          type: array
+          title: Ambiguous Items
+      type: object
+      required:
+      - child_id
+      - child_name
+      - reason
+      - message
+      title: AllergyCheckOut
     AskedFood:
       properties:
         day:
@@ -11290,6 +11392,62 @@ components:
       - line
       - value
       title: CheckingLine
+    ChildAllergiesIn:
+      properties:
+        items:
+          items:
+            type: string
+          type: array
+          maxItems: 12
+          title: Items
+        clear_all:
+          type: boolean
+          title: Clear All
+          default: false
+        base_ids:
+          anyOf:
+          - items:
+              type: integer
+            type: array
+          - type: 'null'
+          title: Base Ids
+          description: 편집 화면을 열 때 본 확인된 알레르기 기억 id 목록. 보내면 현재 목록과 다를 때 409예요
+        remove_note_ids:
+          items:
+            type: integer
+          type: array
+          title: Remove Note Ids
+          description: 보호자가 따로 지우겠다고 고른 기존 알레르기 메모 id 목록
+      type: object
+      required:
+      - items
+      title: ChildAllergiesIn
+    ChildAllergiesResponse:
+      properties:
+        child_id:
+          type: string
+          format: uuid
+          title: Child Id
+        items:
+          items:
+            type: string
+          type: array
+          title: Items
+        memory_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Memory Id
+        content:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Content
+      type: object
+      required:
+      - child_id
+      - items
+      title: ChildAllergiesResponse
     ChildCareNote:
       properties:
         id:
@@ -14555,6 +14713,42 @@ components:
         content:
           type: string
           title: Content
+        child_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Child Id
+        category:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Category
+        items:
+          anyOf:
+          - items:
+              type: string
+            type: array
+          - type: 'null'
+          title: Items
+        existing_items:
+          anyOf:
+          - items:
+              type: string
+            type: array
+          - type: 'null'
+          title: Existing Items
+        removed_items:
+          anyOf:
+          - items:
+              type: string
+            type: array
+          - type: 'null'
+          title: Removed Items
+        clear_allergy:
+          type: boolean
+          title: Clear Allergy
+          default: false
       type: object
       required:
       - id
@@ -17668,6 +17862,10 @@ components:
             $ref: '#/components/schemas/MemoryCandidateOut'
           type: array
           title: Memory Candidates
+        allergy_check:
+          anyOf:
+          - $ref: '#/components/schemas/AllergyCheckOut'
+          - type: 'null'
         linked:
           items:
             $ref: '#/components/schemas/LinkedRequestOut'

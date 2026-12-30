@@ -138,11 +138,14 @@ def confirm_memory(body: MemoryConfirmIn, background_tasks: BackgroundTasks, mem
 
 
 @router.put("/children/{child_id}/allergies", response_model=ChildAllergiesResponse,
-            responses=errors(401, 403, 404, 422),
+            responses=errors(401, 403, 404, 409, 422),
             summary="보호자가 아이의 등록된 알레르기를 직접 확인·수정해요")
 def save_child_allergies(child_id: UUID, body: ChildAllergiesIn, background_tasks: BackgroundTasks,
                          user: CurrentUser = Depends(note_roles("parent"))):
-    result = backend.memories.save_allergies(user, child_id, body.items)
+    result = backend.memories.save_allergies(
+        user, child_id, body.items,
+        clear_all=body.clear_all, base_ids=body.base_ids, remove_note_ids=body.remove_note_ids,
+    )
     if hasattr(backend.documents, "prepare_questions"):
         from app.core.jobs import isolated_step
         background_tasks.add_task(isolated_step, "menu_questions", lambda: backend.documents.prepare_questions(user.org_id))
