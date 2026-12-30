@@ -12,7 +12,7 @@ const { default: Buddy, isPastRequest } = await fixture(
     '@/api/notes': 'export const useNoteReply = () => ({});',
     '@/api/requests': `export const TYPE_LABEL = { inquiry: "문의", consultation: "상담", complaint: "민원", medication: "투약", pickup: "하원" }, useMyRequests = () => ({ data: { items: globalThis.myRequests ?? [] } }), usePickupGuardians = () => ({}), useCreateRequest = () => ({ mutate: () => {} }); export const addToSent = () => {};`,
     '@/api/staff': 'export const kstDate = () => "2026-12-30";',
-    '@/features/parent/RequestDetailPage': `export const RequestThread = (props) => { globalThis.openedThread = props; return null; };`,
+    '@/v2/parent/RequestThread': `export const RequestThread = (props) => { globalThis.openedThread = props; return null; };`,
     '@/v2/parent/data': `export const useChild = () => ({ child: globalThis.child ?? { id: "c1", display_name: "하늘" }, kids: globalThis.kids ?? [{ id: "c1", display_name: "하늘" }], pick: () => {} }), useNotesOn = () => ({}), useBookedConsults = () => ({ coming: [], start: () => null, isOver: (id) => !!(globalThis.overIds?.has(id)), loading: false }), md = x => x.replace(/^\\d{4}-(\\d{2})-(\\d{2})$/, (_, m, d) => Number(m) + "월 " + Number(d) + "일"), ro = x => x, isOpen = () => true, BUDDY = "";`,
     '@/v2/parent/BuddyFound': 'export const dayFull = x => x, dayName = x => x, spans = x => x.join(), Found = () => null, remainingLine = () => "";',
     '@/v2/parent/careDays': 'export const readDays = async () => null, daysOf = () => ["2026-12-30"], whenOf = () => ({}), changedLine = () => "", DayPick = () => null, ClosedNote = () => null;',
@@ -460,4 +460,3 @@ test('[TEST] R1·R2·R4 경계: 확인 끝난 급한 민원·확정된 급한 �
   const c3 = currentCard(runner(Buddy)());
   assert.equal(hasCall(runner(c3.type, c3.props)()), 1, '급한 received 문의에 전화 카드가 중복되지 않아야 해요');
 });
-

@@ -37,7 +37,7 @@ def test_missing_only_in_teacher_panels(web, tmp_path):
     result = {"items": notes, "total": 2, "page": 1, "size": 100, "missing_fields": {"two": ["photo"]}}
     page.route("**/daily-notes?*", lambda r: r.fulfill(json=result))
     page.route("**/classrooms/*/children", lambda r: r.fulfill(json={"items": children}))
-    open_page("teacher", "/teacher/old/notes?view=today")
+    open_page("director", "/director/reviews")
     button = page.get_by_role("button", name="빠진 칸 보기", exact=False)
     button.wait_for()
     assert button.count() == 1, "교사에게 마감 자료 확인 버튼이 없음"
@@ -47,14 +47,8 @@ def test_missing_only_in_teacher_panels(web, tmp_path):
     assert "노을" in panel.inner_text() and "하늘" not in panel.inner_text()
     assert BODY not in panel.inner_text()
     assert panel.get_by_role("link", name="노을").get_attribute("href") == "/teacher/notes/note-two"
-    open_page("teacher", "/teacher/old/notes/note-two")
-    page.get_by_text("보호자에게 이렇게 보여요").wait_for()
-    assert page.get_by_text(PHOTO, exact=True).is_visible()
-    assert PHOTO not in page.locator("section").filter(has_text=BODY).inner_text()
-    assert_fits(page, tmp_path)
-
     # 일반 마감 카드는 검토 대상이 0건이어도 보인다.
-    open_page("teacher")
+    open_page("director", "/director/reviews")
     page.get_by_text("지금 검토할 항목이 없어요").wait_for()
     button.click()
     panel.get_by_text(PHOTO, exact=True).wait_for()
@@ -80,7 +74,7 @@ def test_consultation_and_absent_fields(web):
                   allowed_actions=["confirm"], target={"work_type": "consult_prep", "source_kind": "consult_prep"},
                   missing_fields=["previous_record", "observation"])
     page.route("**/staff/reviews?*", lambda r: r.fulfill(json={"items": [review], "page": 1, "size": 100, "total": 1}))
-    open_page("teacher")
+    open_page("director", "/director/reviews")
     panel = page.get_by_role("article")
     panel.get_by_text(SHOWN_REASON, exact=True).wait_for()
     assert panel.get_by_text("이 아이는 이전 확정 기록·오늘 관찰이 비어 있어요.", exact=True).is_visible()
@@ -94,14 +88,14 @@ def test_consultation_and_absent_fields(web):
 
 def test_parent_home_never_renders_staff_fields(web):
     page, open_page, writes, _ = web
-    child = {"id": "one", "display_name": "하늘"}
+    child = {"id": "one", "display_name": "하늘", "classroom_id": "room"}
     page.route("**/api/v1/me", lambda r: r.fulfill(json={"children": [child]}))
     note = dict(id="sent", child_id="one", note_date=batch()["note_date"], status="sent",
                 sent_at=batch()["note_date"] + "T16:00:00+09:00",
                 content={"items": [dict(key="day", label="반 활동", value=BODY)]}, open_checks=[])
     page.route("**/daily-notes?*", lambda r: r.fulfill(json={
         "items": [note], "total": 1, "page": 1, "size": 100, "missing_fields": {"one": ["photo"]}}))
-    open_page("parent", "/parent/old/home")
+    open_page("parent", f"/parent/notes/{note['note_date']}")
     page.get_by_text(BODY, exact=True).wait_for()
     assert "비어 있어요" not in page.locator("body").inner_text()
     assert not page.get_by_role("region", name="알림장 빈 칸").count()

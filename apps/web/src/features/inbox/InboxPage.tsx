@@ -204,7 +204,7 @@ export function InboxPage({ role, base: baseProp }: { role: Exclude<Role, "paren
     .sort((a, b) => queue ? 0 : (filter === "review" ? reviewRank(a) - reviewRank(b) : 0) || +new Date(a.createdAt) - +new Date(b.createdAt));
   const q = `?filter=${filter}${queue ? `&queue=${queue}` : ""}${type === "all" ? "" : `&type=${type}`}`;
   const TYPES: { key: TypeFilter; label: string }[] = [{ key: "all", label: "전체" }, { key: "complaint", label: "민원" }, { key: "consultation", label: "상담" }, { key: "inquiry", label: "문의" }, ...(data?.typeCounts.rule || type === "rule" ? [{ key: "rule" as const, label: "규칙 제안" }] : [])];
-  /* 12/22: 선생님은 새 받은함(v2)을 쓰고, 판단 필요·보류·거절은 /teacher/old/inbox의 이 화면에서 한다 */
+  /* 선생님은 새 받은함(v2), 원장은 이 받은함을 사용한다 */
   const base = baseProp ?? `/${role}/inbox`;
   /* 상세에서 목록으로 돌아오면(휴대폰) 보던 위치로 되돌린다. 받은함을 완전히 떠나면 위치를 지운다 */
   useEffect(() => {

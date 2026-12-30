@@ -14,7 +14,7 @@ export const render = () => renderToStaticMarkup(<MemoryRouter><RequestsV2 /></M
  '@/v2/parent/BState': `export const BState=({children})=><div>{children}</div>;`,
  '@/v2/parent/motion': `export const useWide=()=>false;`,
  '@/v2/parent/OrgCall': `export const OrgCallCard=()=> <a href="tel:0200009202">원에 전화하기</a>;`,
- '@/features/parent/RequestDetailPage': `export const RequestThread=()=>null;`,
+ '@/v2/parent/RequestThread': `export const RequestThread=()=>null;`,
 });
 for (const status of ['received','classified']) test(`[TEST] ${status} 중에는 안심 안내 대신 전화 안내를 보여요`,()=>{
  globalThis.rows=[{id:'1',type:'inquiry',status,urgent:false}];

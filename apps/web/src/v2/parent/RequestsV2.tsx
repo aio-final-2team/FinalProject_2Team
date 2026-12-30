@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { TYPE_LABEL, useRequest, type RequestSummary, reqTitle } from "@/api/requests";
-import { RequestThread } from "@/features/parent/RequestDetailPage";
+import { RequestThread } from "@/v2/parent/RequestThread";
 import { Ic, Top, useBackTo } from "./ParentV2Layout";
 import { useBookedConsults, useTodayRequests, when } from "./data";
 import { isAnsweredInquiry, isFreshAnswer, isPastRequest, isUrgentWaiting, useReadAnswer, useUnreadRequestIds } from "./requestState";

@@ -1,7 +1,7 @@
 import {test, beforeEach} from 'node:test';
 import assert from 'node:assert/strict';
 import {fixture} from './render.mjs';
-const {fitPhotos, uploadError, MAX_PHOTO_BYTES: MAX} = await fixture(`export * from '@/lib/photoFile'; export {uploadError} from '@/features/notes/photos/uploadError';`);
+const {fitPhotos, PhotoFileError, MAX_PHOTO_BYTES: MAX} = await fixture(`export * from '@/lib/photoFile';`);
 /* 브라우저 그리기만 가짜로 바꿔요. 실제 방향·화질은 브라우저에서 따로 확인해요. */
 let drawn, working, photo;
 beforeEach(() => {
@@ -32,6 +32,7 @@ test('못 줄이면 몇 번째 어느 사진인지 화면 문구로 알려요', 
   for (const bad of [{broken: true}, {blank: true}, {bytes: () => MAX + 1}]) {
     photo = {w: 4032, h: 3024, bytes: () => MAX, ...bad}; working = 0;
     const error = await fitPhotos([file('ok.jpg', 1), file('IMG_7.jpg', MAX + 1)]).catch(e => e);
-    assert.ok(uploadError(error).startsWith('2번째 사진(IMG_7.jpg)'), String(error));
+    assert.ok(error instanceof PhotoFileError);
+    assert.ok(error.message.startsWith('2번째 사진(IMG_7.jpg)'), String(error));
   }
 });

@@ -13,8 +13,8 @@ from tests.integration.api.test_mt_web_reviews import DIST, browser as browser
 PATHS = ["/parent/home", "/parent/all", "/parent/all/care-history", "/parent/all/me", "/parent/schedule", "/parent/buddy",
          "/parent/notifications", "/parent/memory", "/parent/feed", "/parent/feed?tab=org", "/parent/feed?tab=meetup",
          "/parent/feed?tab=neighborhood", "/parent/child", "/parent/requests", "/parent/consultations", "/parent/bus",
-         "/consents", "/account", "/parent/old/home", "/parent/old/requests",
-         "/parent/old/requests/new", "/parent/old/feed", "/parent/old/consultations"]
+         "/consents", "/account", "/parent/all/meals", "/parent/all/docs",
+         "/parent/all/account", "/parent/all/consents"]
 BAD = re.compile(r"\[object|undefined|NaN|\bnull\b|Traceback|Internal Server")
 
 

@@ -7,8 +7,6 @@ import { QueryState } from "@/components/QueryState";
 import { NeighborhoodActions, type NeighborhoodPost } from "@/v2/parent/NeighborhoodActions";
 import { PhotoCarousel } from "./parts";
 
-export { NeighborhoodActions } from "@/v2/parent/NeighborhoodActions";
-
 type Page = { items: NeighborhoodPost[]; total: number; page: number; size: number };
 
 export function NeighborhoodFeed({ onOpenPhoto }: { onOpenPhoto: (photos: Photo[], index: number) => void }) {

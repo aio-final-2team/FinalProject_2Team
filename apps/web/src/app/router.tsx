@@ -15,31 +15,15 @@ const InboxPage = lazy(() => import("@/features/inbox/InboxPage").then((m) => ({
 const ReviewsPage = lazy(() => import("@/features/reviews/ReviewsPage").then((m) => ({ default: m.ReviewsPage })));
 const AiAnsweredPage = lazy(() => import("@/features/inbox/AiAnsweredPage").then((m) => ({ default: m.AiAnsweredPage })));
 const LoginPage = lazy(() => import("@/features/login/LoginPage").then((m) => ({ default: m.LoginPage })));
-const NoteDetail = lazy(() => import("@/features/notes/NoteDetail").then((m) => ({ default: m.NoteDetail })));
-const TeacherHome = lazy(() => import("@/features/teacher/TeacherHome").then((m) => ({ default: m.TeacherHome })));
-const PhotoPage = lazy(() => import("@/features/notes/photos/PhotoPage").then((m) => ({ default: m.PhotoPage })));
 import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
 const CarePage = lazy(() => import("@/features/care/CarePage").then((m) => ({ default: m.CarePage })));
-const ClassPage = lazy(() => import("@/features/teacher/ClassPage").then((m) => ({ default: m.ClassPage })));
 const FeedScreen = lazy(() => import("@/features/feed/FeedScreen").then((m) => ({ default: m.FeedScreen })));
 const ConsentsPage = lazy(() => import("@/features/consent/ConsentsPage").then((m) => ({ default: m.ConsentsPage })));
 const ConsentAgreePage = lazy(() => import("@/features/consent/ConsentAgreePage").then((m) => ({ default: m.ConsentAgreePage })));
 import { RouteError } from "@/components/RouteError";
 const OverviewPage = lazy(() => import("@/features/director/OverviewPage").then((m) => ({ default: m.OverviewPage })));
-const DocumentPage = lazy(() => import("@/features/teacher/DocumentPage").then((m) => ({ default: m.DocumentPage })));
 const MemoryPage = lazy(() => import("@/features/teacher/MemoryPage").then((m) => ({ default: m.MemoryPage })));
-const CalendarPage = lazy(() => import("@/features/teacher/CalendarPage").then((m) => ({ default: m.CalendarPage })));
-const BusyPage = lazy(() => import("@/features/teacher/BusyPage").then((m) => ({ default: m.BusyPage })));
-const AskPage = lazy(() => import("@/features/teacher/AskPage").then((m) => ({ default: m.AskPage })));
-const NotifySettingsPage = lazy(() => import("@/features/teacher/NotifySettingsPage").then((m) => ({ default: m.NotifySettingsPage })));
 const TeacherNotifications = lazy(() => import("@/features/common/NotificationList").then((m) => ({ default: m.TeacherNotifications })));
-const NotebookPage = lazy(() => import("@/features/notes/notebook").then((m) => ({ default: m.NotebookPage })));
-const RecordsPage = lazy(() => import("@/features/records/RecordsPage").then((m) => ({ default: m.RecordsPage })));
-const ParentHome = lazy(() => import("@/features/parent/ParentHome").then((m) => ({ default: m.ParentHome })));
-const NewRequestPage = lazy(() => import("@/features/parent/NewRequestPage").then((m) => ({ default: m.NewRequestPage })));
-const NotificationsPage = lazy(() => import("@/features/parent/NotificationsPage").then((m) => ({ default: m.NotificationsPage })));
-const RequestDetailPage = lazy(() => import("@/features/parent/RequestDetailPage").then((m) => ({ default: m.RequestDetailPage })));
-const RequestsPage = lazy(() => import("@/features/parent/RequestsPage").then((m) => ({ default: m.RequestsPage })));
 const FaceEnrollment = lazy(() => import("@/features/face/FaceEnrollment").then((m) => ({ default: m.FaceEnrollment })));
 import { StaffLayout } from "@/layouts/StaffLayout";
 const StateView = lazy(() => import("@/components/StateView").then((m) => ({ default: m.StateView })));
@@ -104,7 +88,6 @@ const NotifySettingsV2 = lazy(() => import("@/v2/live/MoreV2").then((m) => ({ de
 const PastList = lazy(() => import("@/v2/live/SentNotesV2").then((m) => ({ default: m.PastList })));
 const SentList = lazy(() => import("@/v2/live/SentNotesV2").then((m) => ({ default: m.SentList })));
 const SentOne = lazy(() => import("@/v2/live/SentNotesV2").then((m) => ({ default: m.SentOne })));
-const ParentConsultationsPage = lazy(() => import("@/features/parent/ParentFeaturePages").then((m) => ({ default: m.ParentConsultationsPage })));
 
 function RootEntry() {
   const { role, account } = useSession();
@@ -147,16 +130,9 @@ export const router = createBrowserRouter([{ element: <DraftLeaveGuard />, child
       /* 12/18 리뉴얼: 틀(StaffLayout)은 그대로, 안 페이지는 캔버스 v2 화면(가짜 내용, 데이터 연결 전) */
       { path: "home", element: <V2Screen name="V2T01Busy" /> },
       { path: "child", element: <V2Frame needsClass><ChildV2 /></V2Frame> }, /* 12/21 v2 아이 한 명 */
-      /* 리뉴얼 전 화면(비교용, 메뉴에는 안 보임) */
-      { path: "old/home", element: <TeacherHome /> },
-      { path: "old/notes", element: <NotebookPage /> },
-      { path: "old/records", element: <RecordsPage /> },
-      { path: "old/photos", element: <PhotoPage /> },
-      { path: "old/ask", element: <AskPage /> },
       { path: "all", element: <V2Screen name="V2T22All" /> },
-      { path: "records", element: <Navigate to="/teacher/home?record=1" replace /> }, /* 12/21 기록은 시트 하나로(RecordSheet). 팀 화면은 old/records */
+      { path: "records", element: <Navigate to="/teacher/home?record=1" replace /> }, /* 12/21 기록은 시트 하나로(RecordSheet) */
       { path: "notifications", element: <V2Frame><NotificationsV2 /></V2Frame> },
-      { path: "old/notifications", element: <TeacherNotifications /> },
       { path: "notes", element: <V2Frame needsClass><NotesFlowV2 /></V2Frame> },
       { path: "notes/activity", element: <Navigate to="/teacher/notes" replace /> },
       { path: "notes/check", element: <V2Frame needsClass><NoteCheckV2 /></V2Frame> },
@@ -166,50 +142,35 @@ export const router = createBrowserRouter([{ element: <DraftLeaveGuard />, child
       { path: "notes/history/:childId", element: <V2Frame needsClass><SentOne /></V2Frame> },
       { path: "notes/past", element: <V2Frame needsClass><PastList /></V2Frame> },
       { path: "notes/revisions/:reviewId", element: <Navigate to="/teacher/notes" replace /> },
-      { path: "photos", element: SHOW_OPTIONAL_FEATURES ? <V2Frame needsClass><PhotosV2 /></V2Frame> : <Navigate to="/teacher/notes" replace /> }, /* 12/21 v2 사진(오늘 할 일 + 지난 6일 앨범, 팀 기존 화면은 old/photos) */
+      { path: "photos", element: SHOW_OPTIONAL_FEATURES ? <V2Frame needsClass><PhotosV2 /></V2Frame> : <Navigate to="/teacher/notes" replace /> }, /* 12/21 v2 사진(오늘 할 일 + 지난 6일 앨범) */
       { path: "photos/new", element: <Navigate to="/teacher/photos" replace /> },
       { path: "reviews", element: <V2Frame><ReviewRedirect /></V2Frame> }, /* 12/28 모아 보는 페이지는 없앴다. 옛 주소는 그 일을 하는 곳으로 */
       { path: "checks", element: <V2Frame><ReviewRedirect /></V2Frame> },
       { path: "checks/:reviewId", element: <V2Frame><ReviewRedirect /></V2Frame> },
-      { path: "old/reviews", element: <ReviewsPage role="teacher" /> },
       { path: "notes/:noteId", element: <NoteRouteResolver /> },
-      { path: "old/notes/:noteId", element: <NoteDetail /> },
       { path: "class", element: <V2Frame><MealsV2 /></V2Frame> },
-      { path: "old/class", element: <ClassPage /> },
-      { path: "class/:id", element: <V2Frame><DocumentV2 /></V2Frame> }, /* 12/22 v2 가정통신문 원문(팀 화면은 old/class/:id) */
-      { path: "old/class/:id", element: <DocumentPage /> },
+      { path: "class/:id", element: <V2Frame><DocumentV2 /></V2Frame> }, /* 12/22 v2 가정통신문 원문 */
       { path: "care", element: <V2Frame needsClass><CareV2 /></V2Frame> },
-      { path: "old/care", element: <CarePage /> },
       { path: "feed", element: <V2Frame><FeedV2 /></V2Frame> }, /* 12/21 v2 반 피드 → 12/23 원 소식(선생님은 반 피드를 열 수 없음) */
       { path: "memory", element: <V2Frame><MemoryV2 /></V2Frame> },
-      { path: "old/memory", element: <MemoryPage /> },
       { path: "calendar", element: <V2Frame><CalendarV2 /></V2Frame> },
       { path: "notices", element: <V2Frame><NoticesV2 /></V2Frame> }, /* 12/21 가정통신문: 자료 올리는 단 한 곳 */
-      { path: "old/calendar", element: <CalendarPage /> },
       { path: "busy", element: <V2Frame><BusyV2 /></V2Frame> },
-      { path: "old/busy", element: <BusyPage /> },
       { path: "ask", element: <V2Frame><AskV2 /></V2Frame> },
       { path: "notify-settings", element: <V2Frame><NotifySettingsV2 /></V2Frame> },
       { path: "me", element: <V2Frame><MeV2 /></V2Frame> },
-      { path: "old/notify-settings", element: <NotifySettingsPage /> },
       { path: "class-consents", element: <V2Frame needsClass><ConsentsV2 /></V2Frame> },
       { path: "bus", element: <V2Frame><BusV2 /></V2Frame> }, /* 12/23 통학버스 운행(선생님이 시작·끝내기) */
       { path: "class-faces", element: <V2Frame needsClass><FaceStatusV2 /></V2Frame> }, /* 12/22 얼굴 등록 현황(#570 API) */
       { path: "consults", element: <V2Frame><ConsultsV2 /></V2Frame> }, /* 12/22 상담 목록·상세 */
       { path: "consults/:requestId", element: <V2Frame><ConsultV2 /></V2Frame> },
-      { path: "old/class-consents", element: <ClassConsentsPage role="teacher" /> },
       { path: "join-requests", element: <V2Frame><JoinV2 /></V2Frame> },
-      { path: "old/join-requests", element: <JoinRequestsPage /> },
       { path: "invites", element: <InvitesPage /> },
       /* 문의·민원 받은함은 11/27 범위 밖(알림장과 따로). 주소만 남겨 둔다 */
       { path: "inbox", element: <InboxSplit /> }, /* 12/23 PC는 목록+상세 나눠 보기 */
       { path: "photos/faces", element: <V2Frame needsClass><FacesV2 /></V2Frame> },
       { path: "inbox/ai/:requestId", element: <V2Frame><AiAnsweredV2 /></V2Frame> }, /* 12/22 AI가 바로 답한 문의(v2) */
       { path: "inbox/:cardId", element: <InboxSplit /> },
-      /* 12/22 태웅님 #569 점검: 새 받은함에 없는 판단 필요·보류·거절은 옛 받은함에서 */
-      { path: "old/inbox", element: <InboxPage role="teacher" base="/teacher/old/inbox" /> },
-      { path: "old/inbox/ai/:requestId", element: <AiAnsweredPage role="teacher" /> },
-      { path: "old/inbox/:cardId", element: <InboxPage role="teacher" base="/teacher/old/inbox" /> },
     ],
   },
   {
@@ -251,7 +212,7 @@ export const router = createBrowserRouter([{ element: <DraftLeaveGuard />, child
     ),
     children: [
       { index: true, element: <Navigate to="home" replace /> },
-      /* 12/22 학부모 v2: 캔버스 P줄(P1~P13). 버스·AI 기억·동의는 아직 팀 화면, 옛 화면은 old/ 아래 */
+      /* 12/22 학부모 v2: 캔버스 P줄(P1~P13). 버스·AI 기억·동의는 아직 팀 화면, 이전 화면은 제거했어요 */
       { path: "home", element: <HomeP2 /> },
       { path: "notes/:date", element: <NoteP2 /> },
       { path: "all", element: <AllP2 /> },
@@ -265,24 +226,17 @@ export const router = createBrowserRouter([{ element: <DraftLeaveGuard />, child
       { path: "schedule", element: <ScheduleP2 /> },
       { path: "notice/:id", element: <NoticeP2 /> }, /* 12/24 원 일정 출처 통신문 원문 */
       { path: "buddy", element: <BuddyP2 /> },
-      { path: "old/home", element: <ParentHome /> },
-      { path: "old/notifications", element: <NotificationsPage /> },
-      { path: "old/requests", element: <RequestsPage /> },
-      { path: "old/requests/new", element: <NewRequestPage /> },
       { path: "notifications", element: <AlertsP2 /> },
       { path: "children/:childId/face-enrollment", element: <FaceEnrollment /> },
       { path: "memory", element: <MemoryPage role="parent" /> },
       { path: "feed", element: <FeedP2 /> },
-      { path: "old/feed", element: <FeedScreen role="parent" /> },
       { path: "child", element: <ChildP2 /> },
       { path: "album", element: <Navigate to="/parent/child" replace /> },
       { path: "requests", element: <RequestsP2 /> },
       { path: "requests/new", element: <ToBuddy /> }, /* #681 5번: ?type·prev를 그대로 넘긴다 */
       { path: "requests/:requestId", element: <RequestP2 /> },
-      { path: "old/requests/:requestId", element: <RequestDetailPage /> },
       { path: "consultations", element: <ConsultP2 /> },
       { path: "consultations/:requestId/room", element: <ConsultRoomP2 /> },
-      { path: "old/consultations", element: <ParentConsultationsPage /> },
       { path: "bus", element: SHOW_OPTIONAL_FEATURES ? <BusP2 /> : <Navigate to="/parent/home" replace /> },
     ],
   },

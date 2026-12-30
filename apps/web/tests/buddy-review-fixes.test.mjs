@@ -22,7 +22,7 @@ const { default: Buddy } = await fixture(`export { default } from '@/v2/parent/B
   '@/api/notes': 'export const useNoteReply = () => ({});',
   '@/api/requests': `export const TYPE_LABEL = { inquiry: "문의", consultation: "상담", complaint: "민원", medication: "투약", pickup: "하원" }, useMyRequests = () => ({ data: { items: globalThis.myRequests ?? [] } }), usePickupGuardians = () => ({ data: [] }), useCreateRequest = () => ({ mutate: (v, cb) => { globalThis.createdReq = v; cb?.onSuccess?.({ request: { id: "new-req-1" } }); } }); export const addToSent = () => {};`,
   '@/api/staff': 'export const kstDate = () => globalThis.todayStr ?? "2026-12-30";',
-  '@/features/parent/RequestDetailPage': 'export const RequestThread = () => null;',
+  '@/v2/parent/RequestThread': 'export const RequestThread = () => null;',
   '@/v2/parent/data': `export const useChild = () => ({ child: globalThis.child ?? { id: "c1", display_name: "하늘" }, kids: globalThis.kids ?? [{ id: "c1", display_name: "하늘" }], pick: () => {} }), useNotesOn = () => ({}), md = x => x, ro = x => x, isOpen = () => true, BUDDY = "";`,
   '@/v2/parent/BuddyFound': 'export const dayFull = x => x, dayName = x => x, spans = x => x.join(), Found = (p) => { globalThis.foundProps = p; return null; }, remainingLine = () => "";',
   '@/v2/parent/careDays': 'export const readDays = async () => null, daysOf = () => ["2026-12-30"], whenOf = () => ({}), changedLine = () => "", DayPick = () => null, ClosedNote = () => null;',

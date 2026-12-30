@@ -54,7 +54,7 @@ test('[TEST] 2. RequestsV2 BookedBanner shows in-person icon/copy for in-person 
         export const useRequest = () => ({ data: globalThis.__reqDetail });`,
       '@/api/notifications': `export const useNotifications = () => ({ data: undefined });
         export const useReadNotification = () => ({ mutate: () => {} });`,
-      '@/features/parent/RequestDetailPage': `export const RequestThread = ({ top }) => <div data-testid="top">{top}</div>;`,
+      '@/v2/parent/RequestThread': `export const RequestThread = ({ top }) => <div data-testid="top">{top}</div>;`,
       '@/v2/parent/ParentV2Layout': `export const Ic = {
           video: <svg data-ic="video" />,
           tConsult: <svg data-ic="calendar" />,
