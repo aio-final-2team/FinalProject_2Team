@@ -1,7 +1,9 @@
 import { dayKST } from "@/domain/datetime";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { ApiError } from "@/api/client";
 import { addChild, assignStaff, createClassroom, patchChild, removeStaff } from "@/api/account";
+import { useOrgPhone, useSaveOrgPhone } from "@/api/orgPhone";
 import { useTeachers } from "@/api/staff";
 import { useChildren, type ChildView } from "@/api/notes";
 import { LinkButton, PrimaryButton, SubButton } from "@/components/Dock";
@@ -23,6 +25,7 @@ export function SetupPage() {
   return (
     <div className="mx-auto max-w-[680px] px-4 pb-10">
       <ScreenTop back={{ to: "/director/overview", label: "홈" }} title="원 준비" sub="반을 만들고 담임 선생님과 아이를 넣어요." />
+      <OrgPhone />
       <NewClass onMade={(c) => { add(c); setOpen(c.id); }} />
       <h2 className="mb-2 mt-6 px-1 text-footnote font-semibold text-ink2">우리 원의 반</h2>
       {classes.length === 0 ? (
@@ -38,6 +41,26 @@ export function SetupPage() {
         <LinkButton to="/director/invites" tone="tint">선생님·보호자 초대하기</LinkButton>
       </div>
     </div>
+  );
+}
+
+/** 원 대표 전화번호. 보호자 화면의 '원에 전화하기'가 이 번호로 걸린다 */
+function OrgPhone() {
+  const toast = useToast();
+  const now = useOrgPhone();
+  const save = useSaveOrgPhone();
+  const [typed, setTyped] = useState<string | null>(null);
+  const value = typed ?? now.data ?? "";
+  const next = value.trim() || null;
+  if (now.data === undefined) return null;
+  return (
+    <form className="mt-4 grid gap-3 rounded-lg bg-card p-4 shadow-card" onSubmit={(e) => { e.preventDefault(); if (!save.isPending) save.mutate(next, { onSuccess: () => { setTyped(null); toast({ kind: "ok", title: next ? "원 전화번호를 저장했어요" : "원 전화번호를 지웠어요" }); } }); }}>
+      <Field label="원 전화번호" hint="급할 때 보호자가 앱에서 바로 전화해요">
+        <input type="tel" value={value} onChange={(e) => setTyped(e.target.value)} maxLength={14} placeholder="예: 02-1234-5678" className={FIELD} />
+      </Field>
+      <FormError>{save.isError ? (save.error instanceof ApiError && save.error.status === 422 ? "전화번호를 다시 확인해 주세요. 예: 02-1234-5678" : errMsg(save.error)) : ""}</FormError>
+      <PrimaryButton type="submit" loading={save.isPending} disabled={next === now.data}>저장</PrimaryButton>
+    </form>
   );
 }
 

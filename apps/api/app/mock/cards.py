@@ -4,7 +4,8 @@ from uuid import uuid4
 
 from app.core import consultation_video as rules
 from app.core.errors import ApiError
-from app.core.constants import CARE_REQUEST_TYPES, CLASS_HANDOVER_REASON, REASSIGN_AFTER_INSTRUCTION
+from app.core.constants import (CARE_REQUEST_TYPES, CLASS_HANDOVER_REASON, DIRECTOR_NOTE_FIRST, NOTE_ON_CLOSED,
+                                NOTE_ON_REPORT, REASSIGN_AFTER_INSTRUCTION)
 from app.core.request_rules import RECLASSIFY_TYPES, my_turn, wrap_up_left
 from app.core.schedule import due_at
 from app.mock import consultation_video, store
@@ -44,6 +45,10 @@ def close_reports(req):
 
 
 def version(card, value, approval=True):
+    if card.status not in ("done", "rejected") and any(
+            a.card_id == card.id and a.decision == "instruct" and a.card_version >= value for a in store.state().approvals):
+        raise ApiError(409, "CARD_VERSION_CONFLICT", DIRECTOR_NOTE_FIRST, current_version=card.version,
+                       director_instruction=True)
     if approval and any(a.card_id == card.id and a.card_version == value for a in store.state().approvals):
         raise ApiError(409, "ALREADY_DECIDED")
     if value != card.version:
@@ -283,14 +288,22 @@ def instruct(user, card_id, body):
         card = in_scope(user, card_id)
         version(card, body.version)
         req = store.state().requests.get(card.request_id)
-        if card.kind != "director_report" or card.status not in ("pending", "in_review") or req.status != "escalated":
+        if req is None:
             raise ApiError(409, "INVALID_TRANSITION")
+        if card.status in ("done", "rejected") or req.status in ("completed", "rejected"):
+            raise ApiError(409, "INVALID_TRANSITION", NOTE_ON_CLOSED)
+        if card.kind != "director_report" and req.status == "escalated" and any(
+                c.kind == "director_report" and c.status not in ("done", "rejected") for c in store.cards_of(req.id)):
+            raise ApiError(409, "INVALID_TRANSITION", NOTE_ON_REPORT)
         kind = "consult_slots" if req.type == "consultation" else "reply_draft"
         reply = next((c for c in reversed(store.cards_of(req.id)) if c.kind == kind
                       and c.status in ("pending", "in_review", "unassigned")), None)
-        if reply is None:
-            raise ApiError(409, "INVALID_TRANSITION")
         record(card, user, "instruct", reason_text=body.instruction)
+        if (reply is None or card.kind != "director_report" or card.status not in ("pending", "in_review")
+                or req.status != "escalated"):  # 말만 남겨요(DB와 같아요)
+            touch(card)
+            store.add_event(req, "instructed", card=card, actor_type="user", actor_id=user.id)
+            return result(card, req)
         touch(card, "done")
         store.set_request_status(req, "awaiting_review", action="instructed", card=reply, actor_type="user", actor_id=user.id)
         response = result(card, req)

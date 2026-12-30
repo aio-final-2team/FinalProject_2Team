@@ -118,4 +118,10 @@ def decide(user, review_id, body):
         store.add_event(None, "checked", actor_type="user", actor_id=user.id, org_id=user.org_id,
                         review_id=str(review_id), review_action=body.action, **review_audit.reason(body))
         row["decisions"][key] = result
+        req = store.get_request(UUID(row["source_id"])) if row["source_kind"] == "request" else None
+        if (body.action != "recheck" and req and (req.type, req.intent, req.status) == ("inquiry", "notice", "awaiting_review")
+                and all(card.status in ("done", "rejected") for card in store.cards_of(req.id))
+                and not any(policy.active(_current(other)) for other in store.state().agent_reviews.values()
+                            if other["source_kind"] == "request" and str(other["source_id"]) == str(req.id))):
+            store.set_request_status(req, "completed", action="completed", actor_type="user", actor_id=user.id)
         return result

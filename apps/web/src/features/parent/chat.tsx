@@ -22,7 +22,7 @@ export function BuddyLine({ children, live }: { children: ReactNode; live?: bool
   return (
     <div data-buddy className={`flex items-end gap-2 ${GROUP}`}>
       <span data-avatar className="shrink-0"><Avatar live={live} /></span>
-      <div data-bubble="buddy" className="max-w-[78%] rounded-2xl rounded-bl-sm bg-card px-3.5 py-2.5 text-callout leading-relaxed shadow-card">{children}</div>
+      <div data-bubble="buddy" className="max-w-[78%] [overflow-wrap:anywhere] rounded-2xl rounded-bl-sm bg-card px-3.5 py-2.5 text-callout leading-relaxed shadow-card">{children}</div>
     </div>
   );
 }
@@ -51,8 +51,9 @@ export function BuddyThinking({ label }: { label: string }) {
 }
 
 /** 내 말풍선 */
+/* 띄어쓰기 없는 긴 글은 목록 칸을 글 길이만큼 넓혀 화면이 옆으로 밀렸다. anywhere여야 칸의 최소 폭도 줄어든다(break-word는 아니다) */
 export function Mine({ children }: { children: ReactNode }) {
-  return <p data-bubble="mine" className="ml-auto max-w-[78%] whitespace-pre-line rounded-2xl rounded-br-sm bg-brand-fill px-3.5 py-2.5 text-callout leading-relaxed text-on-brand">{children}</p>;
+  return <p data-bubble="mine" className="ml-auto max-w-[78%] whitespace-pre-line [overflow-wrap:anywhere] rounded-2xl rounded-br-sm bg-brand-fill px-3.5 py-2.5 text-callout leading-relaxed text-on-brand">{children}</p>;
 }
 
 /** 대화 속 버튼. tone(12/23 성주: 선택지·완료·고치기가 같은 모양이라 위계가 안 보였다)

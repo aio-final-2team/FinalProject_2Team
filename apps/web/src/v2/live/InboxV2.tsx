@@ -8,6 +8,7 @@ import { keepPreviousData, useQueries, useQuery, useQueryClient, type QueryClien
 import { ApiError, api } from "@/api/client";
 import { Chev } from "./Icons";
 import { ListRow } from "./ListRow";
+import { FoldList } from "./useFold";
 import { term } from "@/domain/wording";
 import { useFollowups, useReviewList } from "@/api/reviews";
 import { allNames, inboxReply, mixedNames, replyCard } from "./cardState";
@@ -22,7 +23,7 @@ import { ReasonSheet, dayText, submitAction } from "./ThreadActions";
 type CardItem = { id: string; kind?: string; version: number; status: string; status_label: string; child_id?: string | null; child_name?: string | null; requester_name?: string | null; request_type: string | null; title: string; is_urgent: boolean; hold_until?: string | null; received_at?: string | null; finished_at?: string | null; assignee?: { id: string; display_name: string; role?: "teacher" | "director" } | null };
 /* 12/22 성주: 줄 글은 대화 목록처럼 "누가 · 무슨 일" (보낸 분 굵게, 아래에 글 제목, 오른쪽에 지금 할 일 칩) */
 /* 선생님 차례 탭의 칩은 상태 이름 대신 할 일(12/22), 나머지 탭은 서버 status_label 그대로 */
-const todo = (i: CardItem, tab: string) => (tab !== "needs_review" ? term(i.status_label) : i.kind === "rule_proposal" ? "켤지 정하기" : i.kind === "director_report" ? "원장님 확인 중" : i.request_type === "consultation" ? "시간 확정" : i.status === "done" ? "마무리하기" : "답장 확인");
+const todo = (i: CardItem, tab: string) => (tab !== "needs_review" ? term(i.status_label) : i.kind === "rule_proposal" ? "켤지 정하기" : i.kind === "director_report" ? "원장님 확인 중" : i.request_type === "consultation" && i.kind !== "reply_draft" ? "시간 확정" : i.status === "done" ? "마무리하기" : "답장 확인");
 /* 보호자 글이 아닌 카드(AI가 제안한 답변 규칙)는 처리하는 화면으로 바로 간다. 답장 칸을 열면 보낼 수 없다 */
 const ownWork: Record<string, { who: string; to: (id: string) => string }> = {
   rule_proposal: { who: "AI · 답변 규칙 제안", to: (id) => `/teacher/inbox/${id}` },
@@ -254,10 +255,10 @@ export default function InboxV2() {
             {moreHolds && <button type="button" className="btn gray" style={{ height: 48 }} disabled={side[1].isPlaceholderData} onClick={() => setHoldPages((n) => n + 1)}>{side[1].isPlaceholderData ? "더 불러오는 중" : "보류한 글 더 보기"}</button>}
             {rest.length > 0 && (
               <section className="card rlist">
-                {rest.map((i) => (
+                <FoldList items={rest} scope={tab}>{(i) => (
                   <ListRow key={i.id} to={href(i)} current={cardId === i.id} onWarm={warm(i.id)} name={i.child_name} childId={i.child_id} title={i.title} state={moved(i) || (tab === "needs_review" && stuck.has(i.id) ? "다시 점검" : todo(i, tab))} mine={tab === "needs_review" && i.kind !== "director_report"}
                     meta={[own(i)?.who ?? `${who(i)} · ${kinds(i)}`, tab === "done" && i.is_urgent ? "긴급이었던 글" : ""].filter(Boolean).join(" · ")} />
-                ))}
+                )}</FoldList>
               </section>
             )}
             {total > (q.data?.items.length ?? 0) && (

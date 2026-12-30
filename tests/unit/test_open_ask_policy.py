@@ -119,3 +119,11 @@ def test_open_asks_are_added_only_when_present(monkeypatch):
     assert system == plain_system + s.OPEN_ASKS_RULE
     assert "open_asks" not in plain_user and data["open_asks"][0]["no"] == 1
     assert "open_asks" in data["untrusted_data_fields"]
+
+
+def test_omitted_closure_decision_keeps_asks_without_reading_again():
+    first = dict(items=[dict(work_type="inquiry", quote="[TEST] 새 질문")], intent="ask", risk_level="normal")
+    model = Model(first)
+    kept = s.ask_changes(model, "[TEST]", "{}", 1)
+    assert kept == first and len(model.calls) == 1
+    assert close(body(), kept) == {}

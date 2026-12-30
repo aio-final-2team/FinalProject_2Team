@@ -28,10 +28,11 @@ class RequestItem(BaseModel):
     next_action: str | None
     hold_until: date | None = None
     created_at: datetime | None = Field(default=None, description="보낸 때")
-    consult_start: datetime | None = Field(default=None, description="확정된 상담의 시작 시각. 상담이 아니거나 아직 안 잡혔으면 null")
+    consult_start: datetime | None = Field(default=None, description="확정했거나 끝난 상담의 시작 시각. 상담이 아니거나 아직 안 잡혔거나 취소했으면 null")
     child_id: UUID | None = Field(default=None, description="어느 아이의 요청인지")
     child_name: str | None = Field(default=None, description="그 아이 이름. 아이가 둘 이상인 가정에서 나눠 보여요")
     care_date: date | None = Field(default=None, description="투약·귀가를 할 날(KST). 다른 요청은 null")
+    urgent: bool = Field(default=False, description="급한 글로 읽었는지. 보호자 화면은 답을 기다리지 말고 전화하라고 알려요")
 
 
 class RequestList(Page):
@@ -51,6 +52,19 @@ class StaffRequestList(Page):
     items: list[StaffRequestItem]
 
 
+class CareFieldEdit(BaseModel):
+    at: datetime
+    fields: list[str]
+
+
+class CareLastWord(BaseModel):
+    message_id: int
+    body: str
+    sent_at: datetime
+    differs: bool | None = Field(description="칸에 적힌 대로 하면 이 글과 어긋나는지 AI가 읽은 값. 아직 못 읽었으면 null이고, 화면은 어긋난 것처럼 글을 먼저 보여 줘요")
+    edited_after: list[str] = Field(description="이 글을 쓴 뒤에 보호자가 고친 칸 이름")
+
+
 class CareRequestItem(RequestItem):
     sort_minute: int | None = Field(default=None, ge=0, lt=1440, description="정렬용 한국 시각. 자정부터 분, 미정이면 null")
     child_id: UUID
@@ -65,12 +79,15 @@ class CareRequestItem(RequestItem):
     result_line: str | None = None
     intent: RequestIntent | None = Field(default=None, description=INTENT_NOTE)
     care_date: date = Field(description="투약·귀가를 할 날(KST). 오늘 케어·알림장·AI 답은 이 날짜로 걸러요")
+    date_unclear: bool = Field(default=False, description="분리된 부탁의 할 날을 아직 몰라요. care_date는 목록 분류 날짜이며, 확인·완료할 수 없어요")
     care_checks: list[CareCheck] = Field(default_factory=list, description=CARE_CHECKS_NOTE)
     pickup_name: str | None = None
     pickup_relation: str | None = None
     medication_name: str | None = None
     medication_dose: str | None = None
     changed_fields: list[str] = Field(default_factory=list, description="보호자가 접수 뒤 고친 칸 이름(바뀐 표시용). 고친 적 없으면 빈 목록")
+    field_edits: list[CareFieldEdit] = Field(default_factory=list, description="보호자가 칸을 고친 때와 고친 칸. 오래된 것부터")
+    last_word: CareLastWord | None = Field(default=None, description="보호자가 접수 뒤 이어 쓴 마지막 글. 이어 쓴 글이 없으면 null")
 
 
 class CareRequestList(Page):
@@ -196,6 +213,7 @@ class CardView(CardState):
     note_batch: NoteBatchView | None = None
     assignee: Person | None = Field(default=None, description="지금 담당과 역할")
     my_turn: bool = Field(default=True, description="보는 사람이 처리할 차례인지. 교사는 지금 담당이거나 담당이 없는 글만 true, 원장은 늘 true")
+    after_booking: bool = Field(default=False, description="상담 시간을 확정한 뒤 보호자가 이어 쓴 글의 카드인지. true면 답하거나 답장 없이 마무리하고, 원장은 지시를 남겨요. 예약과 요청 상태는 그대로예요")
     passed_over: bool = Field(default=False, description="보호자가 이어 써서 새 카드가 맡은 답장 카드인지. true면 이 카드로는 처리 완료를 못 해요")
     next_card_id: UUID | None = Field(default=None, description="물러난 카드의 남은 질문이나 새 글을 맡은 답장 카드. 아직 없거나 물러난 카드가 아니면 null")
 
@@ -368,7 +386,16 @@ class Overview(BaseModel):
     eval: list[EvalView]
 
 
+class NotificationTarget(BaseModel):
+    kind: Literal["unavailable", "request", "care", "card", "consultation", "daily_note", "class_meetup", "org_post", "join_requests"]
+    id: UUID | None = None
+    child_id: UUID | None = None
+    classroom_id: UUID | None = None
+    note_date: date | None = None
+
+
 class NotificationView(BaseModel):
+    target: NotificationTarget | None = None
     id: int
     kind: Literal["needs_info", "new_card", "urgent_complaint", "uncertain_complaint", "director_report",
                   "on_hold", "sent_or_booked", "parent_confirmed", "completed", "rejected", "note_sent", "note_corrected",
@@ -634,9 +661,16 @@ class MealDish(BookedDish):
     uncertain: bool
 
 
+class MealAllergy(BaseModel):
+    item: str  # 보호자가 적은 주의 품목. 보호자에게는 자기 아이 것만, 교직원에게는 반 것을 누구 것인지 없이 줘요
+    answer: Literal["yes", "unknown"]  # 들어간 음식 / 아직 확인하지 못한 음식
+    foods: list[str]
+
+
 class MealView(BaseModel):
     meal: str
     dishes: list[MealDish]
+    allergy: list[MealAllergy] = []  # 오늘부터의 식단에만 있어요. 안 들어간 것이 확인된 음식은 없어요
     status: Literal["pending", "confirmed"] | None = None
 
 

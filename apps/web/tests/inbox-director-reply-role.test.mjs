@@ -229,3 +229,18 @@ test('[TEST] W-18 쓴 자료 수는 서버가 자료라고 한 것만 세요', (
   data.evidence = data.evidence.map(({ source_kind, ...e }) => e);
   assert.doesNotMatch(renderThread(data), /개를 보고 쓴|원 자료 없이/); // 종류를 모르면 세지 않아요
 });
+test('[TEST] U36 원장 상세에도 답을 쓴 사람의 이름과 역할을 보존해요',()=>{
+  const payload=detail();payload.messages=[{id:1,sender_type:'user',sender_role:'parent',body:'[TEST] 문의',created_at:'2026-12-30T00:00:00Z'},
+    {id:2,sender_type:'user',sender_role:'teacher',sender_label:'김담임',body:'[TEST] 답',created_at:'2026-12-30T00:01:00Z'}];
+  const html=renderCardDetail(payload,{id:'director-1',role:'director'});
+  assert.match(html,/김담임 · 선생님/);
+});
+
+test('[TEST] 예약 뒤 새 긴급 보고는 기존 예약을 두고 원장이 지시해요', () => {
+  const data=detail({risk:'urgent'});
+  data.card.kind='director_report'; data.card.after_booking=true;
+  data.request.type='consultation'; data.request.status='sent_or_booked';
+  assert.match(renderCardDetail(data,{id:'director-1',role:'director'}),/지시 남기기/);
+  data.card.status='done';
+  assert.doesNotMatch(renderCardDetail(data,{id:'director-1',role:'director'}),/지시 남기기/);
+});

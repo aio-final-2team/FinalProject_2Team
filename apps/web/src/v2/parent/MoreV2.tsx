@@ -1,10 +1,11 @@
+import { calendarDate } from "@/domain/calendar";
+import { notificationPath } from "@/domain/notificationTarget";
 import { EventRow, MonthCal, ScheduleList, useSchedule } from "../MonthCal";
 import { distinctNotifications } from "@/api/notifications";
 import { setTheme, useTheme } from "@/app/theme";
 /* 학부모 v2 · 전체(P10)와 알림(P9). 캔버스 형태 그대로.
    전체에는 내 정보 시트에 있던 것(내 AI 기억·동의·계정·로그아웃)이 들어온다(12/22 성주). */
 import { useMemo, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { useDocument, type Chunk, type Doc } from "@/api/documents";
 import { docKind, docTitle } from "@/domain/docTitle";
@@ -17,15 +18,18 @@ import { kstDate, kstDay, useCalendar } from "@/api/staff";
 import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
 import { nameI } from "@/domain/notes";
 import { Av, BackTop, Ic } from "./ParentV2Layout";
-import { findNote, hm, md, useChild, useTodayBooking, useTodayRequests } from "./data";
+import { hm, md, useChild, useTodayBooking, useTodayRequests } from "./data";
 import { BState } from "./BState";
+import { OrgCallCard, OrgCallRow } from "./OrgCall";
 
+/** '전체'에서 이 말로 찾으면 전화 줄이 나온다(찾기 전에는 늘 보인다) */
+const CALL = "원에 전화하기 전화번호 대표번호 연락처 긴급 연락";
 type Row = { to: string; t: string; d?: string; ic: keyof typeof Ic; tone?: "blue" };
 
 export function AllV2() {
   const { child } = useChild();
   const room = child?.classroom_name ?? undefined;
-  const { consult } = useTodayRequests();
+  const { consult } = useTodayRequests(child?.id);
   const booking = useTodayBooking(consult?.id);
   const { theme } = useTheme();
   const { signOut } = useSession();
@@ -55,7 +59,15 @@ export function AllV2() {
       ] },
     ];
     const k = q.trim();
-    return g.map((x) => ({ ...x, rows: k ? x.rows.filter((r) => (r.t + (r.d ?? "")).includes(k)) : x.rows })).filter((x) => x.rows.length);
+    /* 찾을 때는 아래 메뉴에 있는 화면도 나온다(12/30 QA: "묻고 전하기"를 찾으면 없다고 나옴). 평소에는 메뉴와 겹쳐서 넣지 않는다 */
+    if (k) g.unshift({ name: "메뉴", rows: [
+      { to: "/parent/home", ic: "home", t: "홈", d: "오늘 알림장, 하원·투약" },
+      { to: "/parent/feed", ic: "feed", t: "피드", d: "원 소식과 우리 반 글" },
+      { to: "/parent/buddy", ic: "tInquiry", t: "묻고 전하기", d: "알림장 질문, 문의·상담, 하원·투약 부탁" },
+      { to: "/parent/requests", ic: "req", t: "요청", d: "선생님께 보낸 글과 답" },
+      { to: "/parent/notifications", ic: "bell", t: "알림", d: "지금까지 온 알림" },
+    ] });
+    return g.map((x) => ({ ...x, rows: k ? x.rows.filter((r) => (r.t + (r.d ?? "")).includes(k)) : x.rows, call: x.name === "원" && CALL.includes(k) })).filter((x) => x.rows.length || x.call);
   }, [q, name, booking, next, child]);
 
   return (
@@ -71,6 +83,7 @@ export function AllV2() {
             <div className="card flush">
               <div className="list">
                 {g.rows.map((r) => <Link key={r.to} className="li" to={r.to}><span className={`ibx${r.tone ? ` ${r.tone}` : ""}`} aria-hidden="true">{Ic[r.ic]}</span><div className="grow"><p className="t">{r.t}</p>{r.d && <p className="d">{r.d}</p>}</div><span className="chv" aria-hidden="true">{Ic.chev}</span></Link>)}
+                {g.call && <OrgCallRow />}
                 {g.name === "설정" && !q.trim() && <div className="li" style={{ cursor: "default" }}><div className="grow"><p className="t">화면 모드</p></div><div className="seg" role="radiogroup" aria-label="화면 모드">{(["light", "dark"] as const).map((t) => <button key={t} type="button" role="radio" aria-checked={theme === t} className={theme === t ? "on" : ""} onClick={() => setTheme(t)}>{t === "light" ? "라이트" : "다크"}</button>)}</div></div>}
               </div>
             </div>
@@ -101,7 +114,7 @@ export function AlertsV2() {
   const list = useNotifications();
   const read = useReadNotification();
   const nav = useNavigate();
-  const qc = useQueryClient();
+  const [unavailable, setUnavailable] = useState(false);
   const { pick, kids } = useChild();
   const items = distinctNotifications(list.data?.items ?? []);
   const day = (n: Notification) => kstDay(n.deliver_after);
@@ -109,7 +122,7 @@ export function AlertsV2() {
   for (const n of items) { const d = day(n); let g = groups.find((x) => x.d === d); if (!g) { g = { d, items: [] }; groups.push(g); } g.items.push(n); }
   /* 눌렀을 때 갈 곳. 갈 곳이 없는 알림(얼굴 확인 알림 같은)은 null이고 눌리는 것처럼 보이지 않게 칸만 그린다 */
   const where = (n: Notification): string | null =>
-    n.kind === "consultation_starting" && n.request_id ? `/parent/consultations/${n.request_id}/room` /* 곧 시작: 화상이면 들어가는 방, 대면이면 시간·장소 */
+    n.target ? notificationPath(n, "parent") : n.kind === "consultation_starting" && n.request_id ? `/parent/consultations/${n.request_id}/room` /* 곧 시작: 화상이면 들어가는 방, 대면이면 시간·장소 */
     : n.kind === "class_photo_published" ? "/parent/child"
     : n.kind === "join_approved" ? "/parent/home"
     : n.request_id ? `/parent/requests/${n.request_id}`
@@ -117,21 +130,19 @@ export function AlertsV2() {
     : n.kind === "bus_arriving" ? "/parent/bus"
     /* 요청·알림장에 매이지 않은 알림은 그 소식이 있는 피드로 보낸다 */
     : n.kind === "org_post" && n.subject_id ? `/parent/feed?tab=org&post=${n.subject_id}`
-    : n.kind === "feed_comment" ? "/parent/feed?tab=neighborhood"
+    : n.kind === "feed_comment" ? `/parent/feed?post=${n.subject_id}` /* 어느 칸의 글인지는 피드가 찾는다 */
     : n.kind.startsWith("class_meetup") ? "/parent/feed?tab=meetup"
     : null;
   const go = (l: Line) => {
     const n = l.n;
     if (l.times) items.filter((x) => x.kind === "bus_arriving" && day(x) === day(n) && !x.read_at).forEach((x) => read.mutate(x.id));
     else if (!n.read_at) read.mutate(n.id);
+    setUnavailable(false);
+    if (n.target?.kind === "unavailable") { setUnavailable(true); return; }
     const to = where(n);
     if (!to) return;
-    if (n.kind === "class_photo_published" && n.subject_type === "child" && n.subject_id) pick(n.subject_id); /* 아이가 둘이면 그 사진의 아이 앨범으로 */
-    /* 알림장은 그 알림장의 아이와 날짜로 연다. 지난 알림장을 고친 알림은 받은 날과 알림장 날짜가 다르고, 아이가 둘이면 고른 아이의 것이 아닐 수 있다 */
-    if (to.startsWith("/parent/notes/") && n.subject_id) {
-      void findNote(qc, n.subject_id, day(n)).then((hit) => { if (hit) pick(hit.child_id); nav(hit ? `/parent/notes/${hit.note_date}` : to); });
-      return;
-    }
+    if (n.target?.child_id) pick(n.target.child_id);
+    if (n.kind === "class_photo_published" && n.subject_type === "child" && n.subject_id) pick(n.subject_id);
     nav(to);
   };
   usePushOpen(list, (n) => go({ n, unread: !n.read_at }));
@@ -141,6 +152,7 @@ export function AlertsV2() {
   return (
     <>
       <BackTop to="/parent/home" label="홈" title="알림" />
+      {unavailable && <p role="alert" className="body">지워졌거나 지금은 볼 수 없는 내용이에요.</p>}
       <main className="body">
         {list.isPending ? <div className="skel" /> : list.isError ? (
           <BState face="sorry"><h3>알림을 불러오지 못했어요</h3><button type="button" className="btn ghost" onClick={() => list.refetch()}>다시 불러오기</button></BState>
@@ -149,7 +161,7 @@ export function AlertsV2() {
             <p className="pweek-t">{dayTitle(g.d)}</p>
             <div className="card rlist">
               {groupParentAlerts(g.items).map((l) => {
-                const Row = where(l.n) ? "button" : "div"; /* 갈 곳이 없는 알림은 버튼이 아니라 칸 */
+                const Row = where(l.n) || l.n.target?.kind === "unavailable" ? "button" : "div"; /* 갈 곳이 없는 알림은 버튼이 아니라 칸 */
                 return (
                   <Row key={l.n.id} {...(Row === "button" ? { type: "button" as const } : { style: { cursor: "default" } })} className={`rrow nline2${l.unread ? " unread" : ""}`} onClick={() => go(l)}>
                     <span className="nic" aria-hidden="true">{Ic[alertIcon(l.n)]}</span>
@@ -172,7 +184,7 @@ export function AlertsV2() {
 /** 원 일정(12/23 벤치마킹: Google·Apple 캘린더 목록): 달별로 묶고, 줄은 날짜·제목·남은 날. 출처는 맨 아래 한 줄로 모은다 */
 export function ScheduleV2() {
   const today = kstDate(0);
-  const s = useSchedule(today);
+  const s = useSchedule(today, calendarDate(useSearchParams()[0].get("date")));
   const rows = s.rows.map((e) => ({ e, node: (
     <EventRow key={`${e.occasion ?? e.event_id ?? e.document_id}:${e.date}`} e={e} today={today} to={`/parent/notice/${e.document_id}`}
       warn={e.conflict && e.conflict_dates?.length ? `통신문마다 날짜가 달라요(${e.conflict_dates.map(md).join(", ")}). 선생님께 확인해 주세요.` : undefined} />
@@ -183,6 +195,7 @@ export function ScheduleV2() {
       <main className="body">
         <MonthCal s={s} />
         <ScheduleList s={s} rows={rows} fail={<BState face="sorry"><h3>일정을 불러오지 못했어요</h3><button type="button" className="btn ghost" onClick={() => void s.q.refetch()}>다시 불러오기</button></BState>} />
+        <OrgCallCard />
       </main>
     </>
   );
@@ -222,6 +235,7 @@ export function NoticeV2() {
             {chunks.map((c, i) => ({ index: c.index, text: i ? markChecking(c, d.checking) : dropTitle(markChecking(c, d.checking), [d.title, docTitle(d)]) })).filter((c) => c.text.trim()).map((c) => <Markdown key={c.index} text={c.text} />)}
           </section>
         )}
+        <OrgCallCard />
       </main>
     </>
   );

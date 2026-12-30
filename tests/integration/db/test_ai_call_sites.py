@@ -77,7 +77,8 @@ AGAIN = {("agents/note_recheck.py", "judge"): "알림장 검사"}
 # 앱에서는 모델을 넣어 주지 않아 부르지 않는 자리예요(비교 시험에서만 모델을 넣어요).
 UNUSED = {("agents/graphs/role_worker.py", "run_worker")}
 # 같은 모델 자리를 다른 입력 모양으로 부르는 함수도 빠짐없이 조사한다. 새 모델 자리는 아니다.
-REUSED_SITES = {(API + "modules/documents/reply_service.py", "correction_text.call"): {"답 쓰기", "답 검사"}}
+REUSED_SITES = {(API + "modules/documents/reply_service.py", "correction_text.call"): {"답 쓰기", "답 검사"},
+                (API + "modules/requests/last_word.py", "differs"): {"투약·귀가 읽기"}}
 # 받은 글을 그대로 넘기거나 가려서 넘기기만 하는 껍데기예요. 글을 새로 만들지 않아요.
 WRAPPERS = {
     ("agents/llm.py", "OpenAIModel._call"), ("agents/guardrails/child_names.py", "NameModel.json"),

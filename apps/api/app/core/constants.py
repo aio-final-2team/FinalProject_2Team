@@ -27,7 +27,7 @@ NOTIFICATION_TITLES = {
     "completed": "처리 완료", "rejected": "처리할 수 없는 요청이에요", "note_sent": "오늘 알림장",
     "note_corrected": "알림장이 고쳐졌어요",
     "org_post": "원 소식이 올라왔어요",
-    "feed_comment": "내 글에 새 댓글이 달렸어요",
+    "feed_comment": "새 댓글이 달렸어요",
     "slot_hold_expired": "잡아 둔 시간이 풀렸어요", "hold_resumed": "보류 카드가 재개됐어요",
     "care_requested": "투약·귀가 요청이 왔어요", "care_confirmed": "선생님이 요청을 확인했어요",
     "parent_message": "학부모가 글을 더 남겼어요",
@@ -43,9 +43,16 @@ NOTIFICATION_TITLES = {
 RISK_NOTICE_TYPE_NAMES = {"inquiry": "문의", "consultation": "상담", "complaint": "민원"}
 CLASS_HANDOVER_REASON = "반 담당 선생님이 바뀌었어요"
 REASSIGN_AFTER_INSTRUCTION = "지시를 남겼어요. 회신 카드를 담당 선생님에게 재배정해 주세요."
+DIRECTOR_NOTE_NOTICE = "원장님이 이 글에 말을 남겼어요. 열어서 읽어 주세요."
+DIRECTOR_NOTE_FIRST = "원장님이 이 글에 말을 남겼어요. 읽어 보고 다시 눌러 주세요."
+NOTE_ON_CLOSED = "이미 끝난 글이라 말을 남길 수 없어요."
+NOTE_ON_UNCERTAIN = "급한 글인지 먼저 정해 주세요. 일반으로 정하면 담임이 답을 쓸 수 있어요."
+NOTE_ON_REPORT = "담임이 원장님 답을 기다리고 있어요. 원장 보고에서 지시를 남겨 주세요."
 
 
-def notification_title(kind, request_type=None):
+def notification_title(kind, request_type=None, *, rescheduled=False):
+    if kind == "consultation_cancelled" and rescheduled:
+        return "상담 시간을 다시 정해요"
     title = NOTIFICATION_TITLES[kind]
     if kind in ("urgent_complaint", "uncertain_complaint") and request_type in RISK_NOTICE_TYPE_NAMES:
         return title.replace("민원", RISK_NOTICE_TYPE_NAMES[request_type])
@@ -55,6 +62,11 @@ def notification_title(kind, request_type=None):
 def care_report_body(request_type, urgent):
     name = "투약" if request_type == "medication" else "귀가"
     return f"{name} 요청에 {'긴급한' if urgent else '원장님이 볼'} 내용이 있어요. {'먼저 ' if urgent else ''}확인해 주세요."
+
+
+def care_done_body(label, day, at):
+    """확인·완료 알림의 글이에요. 할 날이 누른 날과 다르면 그 날짜를 앞에 적어, 지난 일을 오늘 한 것으로 읽지 않게 해요."""
+    return label if day == at.astimezone(KST).date() else f"{day.month}월 {day.day}일 요청 · {label}"
 
 
 def care_undone_body(request_type, reason_text):
@@ -76,7 +88,8 @@ def consultation_booking_body(start, end, mode):
 
 def consultation_cancel_body(start, end, mode, reason, rescheduled, to_parent):
     again = "같은 대화에서 시간을 다시 골라 주세요. " if to_parent else "보호자가 시간을 다시 고르는 중이에요. "
-    return f"{consultation_booking_body(start, end, mode)}이 취소됐어요. {again if rescheduled else ''}이유: {reason}"
+    change = " 예약을 다시 잡기로 했어요." if rescheduled else "이 취소됐어요."
+    return f"{consultation_booking_body(start, end, mode)}{change} {again if rescheduled else ''}이유: {reason}"
 
 
 REJECTION_REASON_LABELS = {

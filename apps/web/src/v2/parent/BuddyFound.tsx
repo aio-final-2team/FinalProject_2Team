@@ -7,18 +7,18 @@ import { Link } from "react-router";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useAlbum } from "@/api/feed";
 import { onePerFile, useFamilyClassPhotos } from "@/api/classPhotos";
-import { NO_MARK, noMark, useMeals, type Dish } from "@/api/meals";
+import { allergyLine, NO_MARK, noMark, useMeals, type Dish } from "@/api/meals";
 import { useMyRequests, type CareInput, type RequestSummary, type RequestType } from "@/api/requests";
 import { calendarQuery, kstDate, kstDay, kstHm, useCalendar } from "@/api/staff";
 import { AuthPhoto } from "@/components/AuthPhoto";
 import { itemLabel, noMd, type Child } from "@/domain/notes";
 import { md, notesOn, useBus } from "./data";
-import { ReqLine } from "./Todo";
+import { ConsultLine, ReqLine } from "./Todo";
 
 export type What = "photos" | "supplies" | "child_day" | "meal" | "medication" | "pickup" | "calendar" | "notices" | "my_requests" | "consultation" | "bus";
 export type Look = { what: What; from: string; to: string; need?: string | null };
 type Remaining = { what: What; need?: string | null; from: string | null; to: string | null; reason: "count" | "period" | "expired" | "future" | "invalid" };
-export type Plan = { remaining?: Remaining[]; source: "ai" | "rule"; look: Look[]; send: { type: RequestType; date: string | null; care?: CareInput | null } | null; risk_level: "normal" | "urgent" };
+export type Plan = { remaining?: Remaining[]; source: "ai" | "rule"; look: Look[]; send: { type: RequestType; date: string | null; care?: CareInput | null; meds?: CareInput[]; question?: boolean; dates?: string[]; closed?: string[]; more?: boolean; extends_sent?: boolean; date_unclear?: boolean } | null; risk_level: "normal" | "urgent"; adds_to_sent?: boolean };
 
 const NOTE_KEYS: Partial<Record<What, string[]>> = { supplies: ["supplies"], child_day: ["child", "day"], meal: ["meal"], medication: ["medication"], pickup: ["pickup"] };
 const WHAT_LABEL: Record<What, string> = { photos: "사진", supplies: "준비물", child_day: "아이 이야기", meal: "식단", medication: "투약", pickup: "하원", calendar: "원 일정", notices: "안내문", my_requests: "보낸 요청", consultation: "상담", bus: "버스" };
@@ -47,6 +47,10 @@ export const dayName = (d: string) => {
   const [, m, dd] = d.split("-").map(Number);
   return `${rel ?? ""}${rel ? "(" : ""}${m}/${dd} ${weekday(d)}${rel ? ")" : ""}`;
 };
+/** "12월 30일(수)" */
+export const dayFull = (d: string) => `${md(d)}(${weekday(d)})`;
+/** 이어진 날은 묶는다: "1월 1일~3일, 1월 9일" */
+export const spans = (days: string[]) => days.reduce<[string, string][]>((out, d) => { const last = out[out.length - 1]; if (last && addDay(last[1], 1) === d) last[1] = d; else out.push([d, d]); return out; }, []).map(([a, b]) => span(a, b)).join(", ");
 const josa = (w: string) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c % 28 !== 0 ? "이" : "가"; };
 
 type Props = { look: Look; child: Child; name: string; onAsk?: () => void; onEmpty?: () => void };
@@ -59,6 +63,7 @@ export function Found(p: Props) {
   if (p.look.what === "photos") return <PhotoFound {...p} />;
   if (p.look.what === "calendar" || p.look.what === "notices") return <CalFound {...p} />;
   if (p.look.what === "bus") return <BusFound {...p} />;
+  if (p.look.what === "consultation") return <ConsultFound {...p} />;
   return <ReqFound {...p} />;
 }
 
@@ -143,9 +148,9 @@ function MealFound({ look, child, name, onAsk, onEmpty }: Props) {
     <Shell line={line} onAsk={onAsk} quiet={!count && !broken && !!onEmpty}>
       {links}
       {shown.map((d) => (
-        <Link key={d.date} className="src" to="/parent/all/meals"><b>{md(d.date)}({weekday(d.date)}) 식단표</b>
+        <Link key={d.date} className="src" to={`/parent/all/meals?date=${d.date}`}><b>{md(d.date)}({weekday(d.date)}) 식단표</b>
           {/* 끼니 끝에 붙이면 마지막 음식 하나에 대한 말로 읽혀 줄을 따로 둔다 */}
-          {d.meals.map((m) => <Fragment key={m.meal}><span>{m.meal} · {m.dishes.map(dishText).join(", ")}</span>{noMark(m) && <span>{m.meal} · {NO_MARK}</span>}</Fragment>)}
+          {d.meals.map((m) => <Fragment key={m.meal}><span>{m.meal} · {m.dishes.map(dishText).join(", ")}</span>{noMark(m) && <span>{m.meal} · {NO_MARK}</span>}{m.allergy?.map((a) => <strong key={a.item + a.answer}>{m.meal} · {allergyLine(a)}</strong>)}</Fragment>)}
           {d.missing.length > 0 && <span>{d.missing.join(", ")} · 원에 확인 중이에요</span>}
         </Link>
       ))}
@@ -215,7 +220,7 @@ function CalFound({ look, onAsk, onEmpty }: Props) {
   return (
     <Shell line={`${where} ${notices ? "안내문에 이렇게 적혀 있어요." : `원 일정이 ${items.length}개 있어요.`}`} onAsk={onAsk}>
       {items.slice(0, SHOWN).map((it, k) => (
-        <Link key={k} className="src" to="/parent/schedule"><b>{notices ? it.document_title : `${md(it.date)}${it.end_date && it.end_date !== it.date ? `~${md(it.end_date)}` : ""}`}</b>{notices ? `${md(it.date)} ${it.title}` : it.title}</Link>
+        <Link key={k} className="src" to={`/parent/schedule?date=${it.date}`}><b>{notices ? it.document_title : `${md(it.date)}${it.end_date && it.end_date !== it.date ? `~${md(it.end_date)}` : ""}`}</b>{notices ? `${md(it.date)} ${it.title}` : it.title}</Link>
       ))}
     </Shell>
   );
@@ -247,29 +252,61 @@ function CareFound({ look, child, name, onAsk, onEmpty }: Props) {
   );
 }
 
-/** 보낸 요청은 보낸 때~마지막 변화가 기간에 걸치면 보인다. 상담은 잡힌 시각으로 찾고, 아직 안 잡힌 상담은 진행 중이면 늘 보인다 */
+/** 보낸 요청은 보낸 때~마지막 변화가 기간에 걸치면 보인다. 상담은 잡힌 시각으로 찾고, 아직 안 잡힌 상담은 지난 때만 물은 것이 아니면 늘 보인다 */
 const DONE = ["completed", "rejected"];
 const inRange = (r: RequestSummary, look: Look) => {
   const start = r.consult_start ? kstDay(r.consult_start) : null;
   if (look.what === "consultation" && start) return start >= look.from && start <= look.to;
-  if (look.what === "consultation" && !DONE.includes(r.status)) return true;
+  if (look.what === "consultation" && !DONE.includes(r.status) && look.to >= kstDate(0)) return true;
   return kstDay(r.created_at ?? r.updated_at) <= look.to && kstDay(r.updated_at) >= look.from;
 };
 
+const dayTime = (iso: string) => `${md(kstDay(iso))}(${weekday(kstDay(iso))}) ${kstHm(iso)}`;
+
+/** 상담: 다가올 것 → 진행 중 → 지난 것. 지난 때를 물었는데 그때 것이 없으면 다른 때 한 상담을 알려 준다(기간을 바꿔 가며 다시 묻지 않게) */
+function ConsultFound({ look, child, onAsk, onEmpty }: Props) {
+  const reqs = useMyRequests();
+  const all = (reqs.data?.items ?? []).filter((r) => r.type === "consultation" && (!r.child_id || r.child_id === child.id));
+  const start = (r: RequestSummary) => r.consult_start ?? "";
+  /* 목록에는 끝 시각이 없다. 지금 하고 있는 상담을 지난 것이라고 하지 않게 시작하고 한 시간까지는 다가올 것과 같이 둔다 */
+  const isPast = (r: RequestSummary) => r.status === "completed" || (!!r.consult_start && Date.parse(r.consult_start) + 3_600_000 <= Date.now());
+  const pasts = (rs: RequestSummary[]) => rs.filter((r) => r.status !== "rejected" && isPast(r)).sort((a, b) => start(b).localeCompare(start(a)));
+  const hits = all.filter((r) => inRange(r, look));
+  const live = hits.filter((r) => !DONE.includes(r.status) && !isPast(r)).sort((a, b) => (start(a) || "9").localeCompare(start(b) || "9"));
+  const off = hits.filter((r) => r.status === "rejected");
+  const other = look.to < kstDate(0) && !pasts(hits).length && !live.length && !off.length ? pasts(all) : [];
+  const past = other.length ? other : pasts(hits);
+  const n = live.length + past.length + off.length;
+  useEmpty(!reqs.isPending && !reqs.isError, n, onEmpty);
+  if (reqs.isPending) return <>보낸 요청을 찾고 있어요.</>;
+  if (reqs.isError) return <Shell line="보낸 요청을 불러오지 못했어요. 잠시 뒤 다시 물어봐 주세요." onAsk={onAsk} />;
+  const today = kstDate(0), where = span(look.from, look.to);
+  if (!n) return <Shell line={look.to < today ? `${where}에 한 상담은 없어요.` : look.from >= today ? `${where} 잡힌 상담도, 진행 중인 상담 요청도 없어요.`
+    : `${addDay(look.from, 31) < look.to ? "지난" : `${where} 한`} 상담도, 잡힌 상담도 없어요.`} onAsk={onAsk} quiet={!!onEmpty} />;
+  const last = past[0]?.consult_start;
+  const pastLine = !past.length ? "" : past.length === 1 ? (last ? `지난 상담은 ${dayTime(last)}에 있었어요.` : "지난 상담이 1건 있어요.") : `지난 상담은 ${past.length}건${last ? `이고, 가장 최근은 ${dayTime(last)}이에요` : "이에요"}.`;
+  const liveLine = !live.length ? "" : live[0].consult_start ? `상담은 ${dayTime(live[0].consult_start)}에 잡혀 있어요.` : `진행 중인 상담 요청이 ${live.length}건 있어요.`;
+  const list = (rs: RequestSummary[]) => rs.length > 0 && <div className="card rlist">{rs.slice(0, SHOWN).map((r) => <ConsultLine key={r.id} r={r} start={r.consult_start ?? null} over={r.status === "sent_or_booked" && isPast(r)} showWhen />)}</div>;
+  return (
+    <Shell line={liveLine || `${other.length ? `${where}에 한 상담은 없어요. ` : ""}${pastLine || `취소했거나 진행하지 않은 상담이 ${off.length}건 있어요.`}`} onAsk={onAsk}>
+      {list(live)}
+      {live.length > 0 && pastLine && <>{pastLine}</>}
+      {list([...past, ...off])}
+      {past.length > 0 && <p className="small" style={{ margin: 0 }}>상담에서 나눈 이야기는 여기에서 볼 수 없어요. 궁금한 것은 선생님께 여쭤봐 주세요.</p>}
+    </Shell>
+  );
+}
+
 function ReqFound({ look, child, onAsk, onEmpty }: Props) {
   const reqs = useMyRequests();
-  const consult = look.what === "consultation";
-  const rows = (reqs.data?.items ?? []).filter((r) => (!r.child_id || r.child_id === child.id) && (!consult || r.type === "consultation") && inRange(r, look));
+  const rows = (reqs.data?.items ?? []).filter((r) => (!r.child_id || r.child_id === child.id) && inRange(r, look));
   useEmpty(!reqs.isPending && !reqs.isError, rows.length, onEmpty);
   if (reqs.isPending) return <>보낸 요청을 찾고 있어요.</>;
   if (reqs.isError) return <Shell line="보낸 요청을 불러오지 못했어요. 잠시 뒤 다시 물어봐 주세요." onAsk={onAsk} />;
   const where = span(look.from, look.to);
-  if (!rows.length) return <Shell line={`${where} ${consult ? "잡힌 상담도, 진행 중인 상담 요청도" : "보낸 요청이"} 없어요.`} onAsk={onAsk} quiet={!!onEmpty} />;
-  const booked = rows.filter((r) => r.consult_start).map((r) => r.consult_start as string).sort();
-  const line = consult && booked.length ? `상담은 ${md(kstDay(booked[0]))}(${weekday(kstDay(booked[0]))}) ${kstHm(booked[0])}에 잡혀 있어요.`
-    : `${consult ? "진행 중인 상담 요청" : `${where} 보낸 요청`}이 ${rows.length}건 있어요.`;
+  if (!rows.length) return <Shell line={`${where} 보낸 요청이 없어요.`} onAsk={onAsk} quiet={!!onEmpty} />;
   return (
-    <Shell line={line} onAsk={onAsk}>
+    <Shell line={`${where} 보낸 요청이 ${rows.length}건 있어요.`} onAsk={onAsk}>
       <div className="card rlist">{rows.slice(0, SHOWN).map((r) => <ReqLine key={r.id} r={r} />)}</div>
     </Shell>
   );

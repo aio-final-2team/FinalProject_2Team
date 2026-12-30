@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
 import { api } from "@/api/client";
@@ -20,6 +20,7 @@ import { ComposeSheet, type Kid } from "./ComposeSheet";
 import { PhotoViewer, PostCard } from "./parts";
 import { ChildAlbum } from "./ChildAlbum";
 import { ClassCommunity } from "./ClassCommunity";
+import { Comments, NO_DRAFT } from "./Comments";
 
 type TabKey = "class" | "org" | "neighborhood" | "album" | "mine";
 const TABS: Record<Role, { key: TabKey; label: string }[]> = {
@@ -38,6 +39,7 @@ export function FeedScreen({ role }: { role: Role }) {
   const toast = useToast();
   const queryClient = useQueryClient();
   const [params, setParams] = useSearchParams();
+  const came = useRef(false); /* 알림에서 온 글로 한 번만 옮긴다 */
   const tabs = TABS[role];
   const tab = (tabs.find((t) => t.key === params.get("tab"))?.key ?? tabs[0].key) as TabKey;
 
@@ -149,8 +151,10 @@ export function FeedScreen({ role }: { role: Role }) {
           {posts.data && posts.data.length > 0 ? (
             <div className="grid gap-3">
               {posts.data.map((p) => (
-                <div key={p.id}>
-                  <PostCard post={p} mine={p.author_id === user?.id} action={actionOf(p)} onOpenPhoto={(i) => setViewer({ photos: p.photos, index: i })} />
+                <div key={p.id} ref={(el) => { if (el && params.get("post") === p.id && !came.current) { came.current = true; el.scrollIntoView(); } }}>
+                  <PostCard post={p} mine={p.author_id === user?.id} action={actionOf(p)} onOpenPhoto={(i) => setViewer({ photos: p.photos, index: i })}>
+                    {role === "director" && <PostTalk postId={p.id} town={SHOW_OPTIONAL_FEATURES && !!p.share_neighborhood} count={p.comment_count ?? 0} start={params.get("post") === p.id} />}
+                  </PostCard>
                   {role === "parent" && tab === "org" && p.author_id === user?.id && <Button type="button" size="sm" variant="plain" className="mt-1" loading={share.isPending && share.variables?.id === p.id}
                     onClick={() => p.share_neighborhood ? share.mutate({ id: p.id, shared: false }) : setShareTarget(p)}>
                     {p.share_neighborhood ? "동네 공유 해제" : "동네에도 공유"}
@@ -177,6 +181,19 @@ export function FeedScreen({ role }: { role: Role }) {
         <Button type="button" loading={share.isPending} onClick={() => shareTarget && share.mutate({ id: shareTarget.id, shared: true })}>공유하기</Button>
         <Button type="button" variant="plain" size="sm" onClick={() => setShareTarget(null)}>돌아가기</Button>
       </Sheet>
+    </div>
+  );
+}
+
+/** 글 카드 밑의 댓글(원장 원 소식). 알림에서 온 글은 펼친 채로 보인다 */
+function PostTalk({ postId, town, count, start = false }: { postId: string; town: boolean; count: number; start?: boolean }) {
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(start);
+  const [draft, setDraft] = useState(NO_DRAFT);
+  return (
+    <div className="border-t border-sep px-3 py-2">
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="min-h-11 text-footnote font-semibold text-ink2">{count ? `댓글 ${count}개 ${open ? "접기" : "보기"}` : "댓글 쓰기"}</button>
+      {open && <Comments postId={postId} town={town} draft={draft} setDraft={setDraft} onChange={() => void qc.invalidateQueries({ queryKey: ["feed", "posts"] })} />}
     </div>
   );
 }

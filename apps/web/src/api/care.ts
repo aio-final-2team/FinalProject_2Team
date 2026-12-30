@@ -15,6 +15,7 @@ export type CareItem = {
   status: CareStatus;
   sort_minute?: number | null;
   status_label: string;
+  resolution?: "cancelled" | "rejected";
   updated_at: string;
   next_action: "confirm" | "complete" | null;
   version: number;
@@ -37,21 +38,40 @@ export type CareItem = {
   completed_at?: string | null;
   /** 투약·하원을 할 날 YYYY-MM-DD(KST). 오늘 케어는 이 날짜로 거른다 */
   care_date?: string;
-  /** 선생님이 확인할 것: date(날짜를 못 정해 보낸 날에 둠) · sibling(형제 글에서 함께 만든 칸) · other_child(다른 집 아이 이름이 같이 적힘) */
-  care_checks?: ("date" | "sibling" | "other_child")[];
+  /** 分리한 부탁의 날짜를 못 정했어요. 확인·완료 전에 보호자가 날짜를 정해요 */
+  date_unclear?: boolean;
+  /** 선생님이 확인할 것: date(날짜를 못 정해 보낸 날에 둠) · sibling(형제 글에서 함께 만든 칸) · other_child(다른 집 아이 이름이 같이 적힘) · medications(글에 약이 둘 이상) · one_of_meds(글의 다른 약은 따로 요청이 있음) */
+  care_checks?: ("date" | "sibling" | "other_child" | "medications" | "one_of_meds")[];
   pickup_name?: string | null;
   pickup_relation?: string | null;
   medication_name?: string | null;
   medication_dose?: string | null;
   /** 보호자가 접수 뒤 고친 칸 이름 */
   changed_fields?: string[];
+  /** 보호자가 칸을 고친 때와 고친 칸, 오래된 것부터 */
+  field_edits?: { at: string; fields: string[] }[];
+  /** 접수 뒤 이어 쓴 마지막 글. differs: AI가 칸과 어긋난다고 읽었는지(null이면 아직 못 읽음). edited_after: 이 글 뒤에 고친 칸 */
+  last_word?: { message_id: number; body: string; sent_at: string; differs: boolean | null; edited_after: string[] } | null;
 };
+
+/** 칸보다 먼저 보여 줄 마지막 글. AI가 칸과 어긋나지 않는다고 읽은 글만 뒤로 둔다. 못 읽었으면 먼저 보인다 */
+export const careSaid = (c: CareItem) => (c.last_word && c.last_word.differs !== false ? c.last_word : null);
+export const SAID_LABEL = "보호자가 마지막에 보낸 글";
+/** 마지막 글을 먼저 보일 때 칸 값 앞에 붙이는 말. 글 뒤에 칸을 고쳤으면 '그 전'이 아니다 */
+export const careWas = (c: CareItem) => (c.last_word?.edited_after.length ? "지금 칸에 적힌 내용" : "그 전에 고른 내용");
+/** 목록에서는 앞부분만. 전체는 눌러서 본다 */
+export const careSaidShort = (body: string) => { const t = body.replace(/\s+/g, " ").trim(); return t.length > 90 ? `“${t.slice(0, 90)}…”` : `“${t}”`; };
 
 /** 이 요청을 할 날. 서버가 care_date를 주기 전 판은 접수 날로 센다 */
 export const careDay = (c: Pick<CareItem, "care_date" | "created_at" | "updated_at">) => c.care_date ?? new Date(Date.parse(c.created_at ?? c.updated_at) + 9 * 3600_000).toISOString().slice(0, 10);
+/** 아직 안 끝난 요청을 할 날로 나눈다. 지난 요청이 오늘 할 일에 섞이면 오늘 인계했다고 보호자께 알림이 간다(12/30) */
+export const careByDay = (items: CareItem[], today: string) => {
+  const open = items.filter((c) => c.status === "received" || c.status === "assigned");
+  return { now: open.filter((c) => careDay(c) === today), past: open.filter((c) => careDay(c) < today), next: open.filter((c) => careDay(c) > today) };
+};
 /** 오늘 할 요청 가운데 선생님이 아직 확인하지 않은 것 */
 export const careToCheck = (c: CareItem, today: string) => c.status === "received" && careDay(c) === today;
-export const CHECK_LABEL: Record<string, string> = { date: "날짜를 못 정해 보낸 날에 뒀어요. 보호자 글을 보고 날짜를 확인해 주세요.", sibling: "형제 요청 글에 함께 적혀 이 아이 칸에도 올렸어요. 맞는지 확인해 주세요.", other_child: "다른 집 아이 이름이 함께 적혀 있어요. 그 아이 칸에는 올리지 않았으니 확인해 주세요." };
+export const CHECK_LABEL: Record<string, string> = { date: "날짜를 못 정해 보낸 날에 뒀어요. 보호자 글을 보고 날짜를 확인해 주세요.", sibling: "형제 요청 글에 함께 적혀 이 아이 칸에도 올렸어요. 맞는지 확인해 주세요.", other_child: "다른 집 아이 이름이 함께 적혀 있어요. 그 아이 칸에는 올리지 않았으니 확인해 주세요.", medications: "글에 약이 둘 이상 적혀 있어요. 위 칸만 보지 말고 보호자 글을 보고 모두 확인해 주세요.", one_of_meds: "보호자가 약을 여러 개 부탁해서 약마다 따로 올라와 있어요. 여기서는 위 칸의 약만 먹여 주세요." };
 
 export const MISSING_LABEL: Record<string, string> = { medication_name: "약 이름", medication_dose: "용량", medication_time: "먹일 시간" };
 

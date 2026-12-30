@@ -12,7 +12,7 @@ import { AuthPhoto } from "@/components/AuthPhoto";
 import { Buddy, MainLogo } from "@/components/Brand";
 import { dateLabel, nameI, noMd, type DailyNote } from "@/domain/notes";
 import { Ic } from "./ParentV2Layout";
-import { TodayTodo } from "./Todo";
+import { TodayTodo, useKidPrefix } from "./Todo";
 import { hm, noteItem, useBus, useChild, useTodayBooking, useTodayRequests } from "./data";
 import { BState } from "./BState";
 import { KidPick } from "./KidPick";
@@ -22,6 +22,7 @@ import { BusCard } from "./BusLine";
 export default function HomeV2() {
   const { me, today, child, note } = useChild();
   const { reqs, consult } = useTodayRequests();
+  const kid = useKidPrefix();
   const booking = useTodayBooking(consult?.id, true);
   const bus = useBus(child?.id);
   const unread = (useNotifications().data?.items ?? []).some((n) => !n.read_at);
@@ -57,7 +58,7 @@ export default function HomeV2() {
           <>
             {soon ? (
               <section className="now" aria-label="지금">
-                <p className="when" style={{ margin: 0 }}>{hm(soon.booking.period.start)} 상담 · {soon.ended ? "상담을 마쳤어요" : soon.left > 0 ? `${soon.left}분 남았어요` : "지금 시간이에요"}</p>
+                <p className="when" style={{ margin: 0 }}>{kid(soon.childName)}{hm(soon.booking.period.start)} 상담 · {soon.ended ? "상담을 마쳤어요" : soon.left > 0 ? `${soon.left}분 남았어요` : "지금 시간이에요"}</p>
                 <h3>{soon.title ?? "선생님과 상담"}</h3>
                 <div className="row">
                   <Link className="btn primary" to={`/parent/requests/${soon.requestId}`}>{Ic.video}상담 보기</Link>
@@ -67,32 +68,27 @@ export default function HomeV2() {
             ) : null}
 
 
-            {/* 12/23 성주: 웹 홈은 오른쪽 칸 없이 홈 내용을 가로로 펼친다(분할은 요청 탭만) */}
             <TodayTodo className="home-todo" noted={!!note} note={
               <section className="grp h-note">
                 <h2 className="sec">오늘 알림장</h2>
                 {note ? <TodayNote note={note} /> : (
                   <div className="card h-wait">
                     <Buddy face="waiting" className="size-11 shrink-0" />
-                    <div style={{ minWidth: 0 }}><h3>아직 오늘 알림장이 오지 않았어요</h3><p className="muted">선생님이 보내면 여기에 바로 보여요.</p></div>
+                    <div style={{ minWidth: 0 }}><h3>아직 도착하지 않았어요</h3><p className="muted">선생님이 보내면 여기에 바로 보여요.</p></div>
                   </div>
                 )}
               </section>
-            } />
-
-            {photosToday.length > 0 && (
-              <>
+            } afterNote={<div className="home-history">
+              {photosToday.length > 0 && (
                 <Link className="card" to="/parent/child" style={{ textDecoration: "none", color: "inherit" }}>
                   <h3>선생님이 사진 {photosToday.length}장을 올렸어요</h3>
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 6 }}>
                     {photosToday.slice(0, 3).map((p) => <AuthPhoto key={p.id} photo={p} alt="오늘 사진" className="photo h84 whole" fit="contain" />)}
                   </div>
                 </Link>
-              </>
-            )}
-            {!today.isPending && child && <PastNotes childId={child.id} />}
-
-
+              )}
+              {!today.isPending && child && <PastNotes childId={child.id} />}
+            </div>} />
           </>
         )}
       </main>
@@ -103,13 +99,13 @@ export default function HomeV2() {
 /** P3 오늘 알림장 카드 */
 function TodayNote({ note }: { note: DailyNote }) {
   const photo = note.photos?.[0];
+  const preview = noMd(noteItem(note, "child") || noteItem(note, "day")) || "알림장 내용 보기";
   return (
-    <Link className="card" to={`/parent/notes/${note.note_date}`} style={{ textDecoration: "none", color: "inherit", padding: 0, overflow: "hidden", gap: 0 }}>
-      {photo && <AuthPhoto photo={photo} alt={photo.caption || "오늘의 대표 사진"} className="photo full flat" fit="contain" />}
-      <div style={{ padding: 16, display: "flex", flexDirection: "column", gap: 8 }}>
-        <div className="between"><h3>오늘 알림장이 왔어요</h3>{note.corrected_at ? <span className="pill ai">고친 내용 있음</span> : <span className="pill now">새 글</span>}</div>
-        <p className="muted">{noMd(noteItem(note, "child") || noteItem(note, "day"))}</p>
-        <p className="small">선생님 · {hm(note.sent_at)}</p>
+    <Link className="card today-note-card" to={`/parent/notes/${note.note_date}`}>
+      {photo && <AuthPhoto photo={photo} alt={photo.caption || "오늘의 대표 사진"} className="photo today-note-thumb" fit="contain" />}
+      <div className="today-note-copy">
+        <h3>{preview}</h3>
+        <div className="today-note-meta"><p className="small">선생님 · {hm(note.sent_at)}</p>{note.corrected_at && <span className="pill ai">고친 내용 있음</span>}</div>
       </div>
     </Link>
   );
@@ -174,7 +170,7 @@ function PastNotes({ childId }: { childId: string }) {
   return (
     <section className="grp" aria-label="지난 알림장">
       <button type="button" className="fold" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-        <span>지난 알림장</span><span className="fold-r">{open && !loading ? <small>{(qs.data?.pages.length ?? 0) > 1 ? "불러온 알림장" : "최근 2주"} {notes.length}개</small> : null}<span className={open ? "chev up" : "chev"}>{Ic.chev}</span></span>
+        <span>지난 알림장</span><span className="fold-r">{open && notes.length ? <small>{(qs.data?.pages.length ?? 0) > 1 ? "불러온 알림장" : "최근 2주"} {notes.length}개</small> : null}<span className={open ? "chev up" : "chev"}>{Ic.chev}</span></span>
       </button>
       {open && (loading && !notes.length ? <div className="skel" style={{ height: 120 }} /> : notes.length ? (
         /* 12/23 성주 A안: 주별로 묶고, 줄은 날짜(숫자·요일) + 한 줄 내용으로 높이를 맞춘다. 달은 주 제목에서 한 번만 */
@@ -200,7 +196,7 @@ function PastNotes({ childId }: { childId: string }) {
         <button type="button" className="btn ghost" disabled={qs.isFetching} onClick={() => qs.isFetchNextPageError ? qs.fetchNextPage() : qs.refetch()}>다시 불러오기</button>
       </> : qs.hasNextPage ? (
         <button type="button" className="btn ghost" disabled={qs.isFetching} onClick={() => qs.fetchNextPage()}>{qs.isFetching ? "불러오는 중…" : "더 보기"}</button>
-      ) : <p className="small" style={{ textAlign: "center", margin: 0 }}>더 지난 알림장은 없어요</p>)}
+      ) : notes.length ? <p className="small" style={{ textAlign: "center", margin: 0 }}>더 지난 알림장은 없어요</p> : null)}
     </section>
   );
 }

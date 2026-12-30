@@ -129,13 +129,14 @@ def test_two_distinct_dates_are_offered_in_their_own_requests(seeded_db, monkeyp
     second = f"{later}에도 별도 상담을 신청합니다."
     rid = request(seeded_db, first, second, kind="consultation")
 
-    def read_preference(body, now, fallback=None):
+    def read_preference(body, now, fallback=None, **_):
         wished = str({first: day, second: later}[body.strip()])
         return slots.checked_preference(dict(date_from=wished, date_to=wished))
 
     monkeypatch.setattr(slots, "read_preference", read_preference)
     run(seeded_db, rid, split(first, dict(work_type="consultation", quote=second, continues=False), kind="consultation"))
-    assert [call.args[-2] for call in schedule.call_args_list] == [day, later]
+    # 두 상담은 동시에 찾으니 부른 차례는 정해져 있지 않아요. 어느 요청에 어느 날이 붙는지는 아래에서 봐요.
+    assert sorted(call.args[-2] for call in schedule.call_args_list) == [day, later]
     with seeded_db.connect() as conn:
         one, two = links(conn, rid)
         assert one.card_id and not two.card_id

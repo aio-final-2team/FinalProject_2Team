@@ -357,7 +357,9 @@ def test_colliding_booking_discards_only_conflict_and_reproposes_for_parent(
     assert saved["consultation"]["booking"] is None
     after = saved["consultation"]["slots"]
     assert slots[1]["id"] not in {s["id"] for s in after}
-    assert {slots[0]["id"], slots[2]["id"]} <= {s["id"] for s in after}
+    # 첫 후보도 방금 확정된 시각과 같아졌으므로 화면에서는 숨겨요. 선택한 비충돌 후보는 남아요.
+    assert slots[0]["id"] not in {s["id"] for s in after}
+    assert slots[2]["id"] in {s["id"] for s in after}
     assert next(s for s in after if s["id"] == slots[2]["id"])["status"] == "chosen_by_parent"
     new_slots = [s for s in after if s["id"] not in {s["id"] for s in slots}]
     assert len(new_slots) == 3
@@ -385,7 +387,8 @@ def test_colliding_booking_discards_only_conflict_and_reproposes_for_parent(
                                json={"assignee_id": str(seed.TEACHER_OTHER), "reason": "[TEST] 여러 회차 재검사"})
         assert response.status_code == 200, response.text
         replacements = client.get(f"{BASE}/requests/{rid}", headers=parent).json()["consultation"]["slots"]
-        assert len(replacements) == len(after) == 5
+        # 조회에서 숨긴 옛 후보도 재배정 때에는 새 교사 후보로 교체해요.
+        assert len(replacements) == 5 and len(after) == 4
         assert {s["id"] for s in after}.isdisjoint(s["id"] for s in replacements)
         assert all(datetime.fromisoformat(s["period"]["start"]) >= end for s in replacements)
         assert choose(client, parent, rid, replacements[:1]).status_code == 200
@@ -1484,3 +1487,20 @@ def test_parent_list_carries_booked_start_for_buddy(client, parent, teacher):
     assert book(client, teacher, cid, slots[0]).status_code == 200
     got = datetime.fromisoformat(row()["consult_start"])
     assert got == datetime.fromisoformat(slots[0]["period"]["start"])
+
+
+def test_old_candidate_is_removed_after_teacher_adds_meeting(client, parent, teacher, consultation_backend, monkeypatch):
+    if consultation_backend == "db":
+        from app.modules.consultations import busy_blocks
+    else:
+        from app.mock import busy_blocks
+    monkeypatch.setattr(backend, "busy_blocks", busy_blocks)
+    rid, cid, slots = prepare(client, parent, teacher)
+    taken = slots[0]
+    meeting = client.post(f"{BASE}/staff/busy-blocks", headers=teacher, json={
+        "start_at": taken["period"]["start"], "end_at": taken["period"]["end"], "kind": "meeting"})
+    assert meeting.status_code == 201, meeting.text
+    offered = client.get(f"{BASE}/requests/{rid}", headers=parent).json()["consultation"]["slots"]
+    assert taken["id"] not in [s["id"] for s in offered]
+    err(choose(client, parent, rid, [taken]), 409, "SLOT_TAKEN")
+    assert choose(client, parent, rid, slots[1:2]).status_code == 200

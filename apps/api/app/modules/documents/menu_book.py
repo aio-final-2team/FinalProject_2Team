@@ -10,6 +10,7 @@ from app.core.db import transaction
 from app.core.errors import ApiError
 from app.core.schedule import KST, school_day
 from app.modules.documents import calendar
+from app.modules.memories.memories import classroom_allergy_items, load_allergy_items
 
 # 기존 급식 표준 표시 이름. 문서에 풀이가 있으면 그 풀이가 먼저다.
 DEFAULT_NAMES = dict(enumerate(
@@ -124,7 +125,17 @@ def note_menu(conn, org, room, day):
                 sources=[dict(meal=m["meal"], document_id=str(m["document_id"])) for m in meals])
 
 
+def _allergies(conn, user, child, room):
+    """식단 옆에 알려 줄 품목. 보호자는 고른 아이 것만, 교직원은 보고 있는 반(원장이 반을 안 고르면 원 전체) 것만이고 누구 것인지는 없다."""
+    if user.role == "parent":
+        return sorted({item for note in load_allergy_items(conn, user.org_id, child, user.id) for item in note["items"] or ()})
+    rooms = [room] if room else conn.scalars(text("SELECT id FROM classrooms WHERE org_id=:org"), dict(org=user.org_id)).all()
+    return sorted({item for one in rooms for item in classroom_allergy_items(conn, user.org_id, one)})
+
+
 def listing(user, first, last, child, room):
+    from app.modules.documents.menu_questions import tell
+
     if not 0 <= (last - first).days <= 31:
         raise ApiError(422, "VALIDATION_FAILED")
     with transaction() as conn:
@@ -137,13 +148,18 @@ def listing(user, first, last, child, room):
         staff = user.role != "parent"
         rows = fetch(conn, user.org_id, room, first, last, staff=staff)
         closed = calendar.closed_spans(conn, user.org_id)
+        # 이미 먹은 날은 다시 묻지 않으므로 오늘부터만 알린다.
+        ahead = max(first, datetime.now(KST).date())
+        told = tell(conn, user.org_id, [(day, select_day(rows, day)[0]) for day in sorted({r["day"] for r in rows if r["day"]}) if day >= ahead],
+                    _allergies(conn, user, child, room))
     items = []
     for offset in range((last - first).days + 1):
         day = first + timedelta(days=offset)
         if not school_day(day, closed):
             continue
         meals, missing = select_day(rows, day)
-        visible = [dict(meal=m["meal"], dishes=m["dishes"], **({"status": m["status"]} if staff else {}))
+        visible = [dict(meal=m["meal"], dishes=m["dishes"], **({"status": m["status"]} if staff else {}),
+                        **({"allergy": told[day, m["meal"]]} if (day, m["meal"]) in told else {}))
                    for m in meals]
         items.append(dict(date=day, meals=visible, missing=missing))
     return {"items": items}

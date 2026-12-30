@@ -1,3 +1,4 @@
+import { ApiError } from "@/api/client";
 import { useState } from "react";
 import { useDecideJoinRequest, useJoinRequests, RELATION_LABEL, type JoinRequest } from "@/api/account";
 import { useSession } from "@/app/session";
@@ -30,7 +31,10 @@ export function JoinRequestsPage() {
           toast({ kind: "ok", title: approve ? "보호자로 연결했어요" : "연결을 거절했어요", sub: `${r.child_name} · ${r.display_name}` });
           setPick(null);
         },
-        onError: (e) => toast({ kind: "error", title: "처리하지 못했어요", sub: errMsg(e) }),
+        onError: (e) => {
+          if (e instanceof ApiError && e.status === 409) setPick(null);
+          toast({ kind: "error", title: "처리하지 못했어요", sub: errMsg(e) });
+        },
       },
     );
   };

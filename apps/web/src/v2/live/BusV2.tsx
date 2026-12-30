@@ -6,11 +6,12 @@ import { hourKST } from "@/domain/datetime";
    다른 폰·다른 반 선생님도 같은 운행을 보고, 시작한 선생님은 다른 기기에서도 이어서 운행한다. 이 기기 저장은 화면을 바로 띄우는 용도. */
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "@/api/client";
 import { Back, Chev } from "./Icons";
 import { OnLine, OnState, LoadFail, Fail } from "./OnState";
 import { hm } from "./when";
+import { BUS_RUN_KEY } from "@/lib/busRun";
 import { Sheet } from "./ThreadActions";
 
 type Stop = { id: string; name: string; stop_order: number };
@@ -19,7 +20,7 @@ type Run = { id: string; route_id: string; direction: Dir; status: "running" | "
 type Route = { id: string; name: string; stops: Stop[]; running?: (Run & { mine: boolean }) | null };
 type Saved = Run & { route_name: string };
 
-const KEY = "v2-bus-run";
+const KEY = BUS_RUN_KEY;
 const DIR: Record<Dir, string> = { inbound: "등원", outbound: "하원" };
 const SEND_EVERY = 20_000; /* 팀 문서: 15~30초마다 */
 const ago = (t: number, now: number) => { const s = Math.max(0, Math.round((now - t) / 1000)); return s < 10 ? "방금" : s < 60 ? `${s}초 전` : `${Math.floor(s / 60)}분 전`; };
@@ -71,6 +72,7 @@ export function BusBand() {
 }
 
 export function BusV2() {
+  const qc = useQueryClient();
   const [run, setRun] = useState<Saved | null>(readRun);
   const [ended, setEnded] = useState<{ run: Saved; auto: boolean } | null>(null);
   const routes = useRoutes();
@@ -81,11 +83,15 @@ export function BusV2() {
   const [err, setErr] = useState("");
   const items = routes.data?.items ?? [];
   const chosen = items.find((r) => r.id === (pick ?? (items.length === 1 ? items[0].id : null)));
+  const shownDir = chosen?.running?.direction ?? dir;
   /* 서버가 기준: 다른 기기에서 내가 시작한 운행은 이어 받고, 서버에서 끝난 운행은 이 기기에서도 끝낸다. */
   useEffect(() => {
     if (!routes.data) return;
     const mine = routes.data.items.find((r) => r.running?.mine);
-    if (run && routes.dataUpdatedAt > startedHere.current && !routes.data.items.some((r) => r.running?.id === run.id)) { saveRun(null); setRun(null); setEnded({ run, auto: true }); }
+    if (run && routes.dataUpdatedAt > startedHere.current && mine?.running?.id !== run.id) {
+      saveRun(null); setRun(null);
+      if (!routes.data.items.some((r) => r.running?.id === run.id)) setEnded({ run, auto: true }); /* 아직 도는 운행이면 다른 선생님의 것이라 끝났다고 하지 않는다 */
+    }
     else if (!run && mine) { const s = { ...mine.running!, route_name: mine.name }; saveRun(s); setRun(s); }
   }, [routes.data]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -95,12 +101,16 @@ export function BusV2() {
     try {
       const r = await api<Run>(`/api/v1/bus/routes/${chosen.id}/runs`, { method: "POST", body: JSON.stringify({ direction: dir }) });
       const s = { ...r, route_name: chosen.name };
-      startedHere.current = Date.now(); saveRun(s); setRun(s);
+      startedHere.current = Date.now(); saveRun(s); setRun(s); setEnded(null);
     } catch (e) {
       setErr(e instanceof ApiError && e.status === 409 ? "이 노선은 이미 운행 중이에요. 다른 선생님이 시작했는지 확인해 주세요." : "운행을 시작하지 못했어요. 다시 눌러 주세요.");
     } finally { setBusy(false); }
   };
-  const finish = (r: Saved, auto: boolean) => { saveRun(null); setRun(null); setEnded({ run: r, auto }); };
+  const finish = (r: Saved, auto: boolean) => {
+    saveRun(null); setRun(null); setEnded({ run: r, auto }); setErr("");
+    qc.setQueryData<{ items: Route[] }>(["v2-bus-routes"], (old) => old && ({ items: old.items.map((route) => route.running?.id === r.id ? { ...route, running: null } : route) }));
+    void qc.invalidateQueries({ queryKey: ["v2-bus-routes"] });
+  };
 
   const err403 = routes.error instanceof ApiError && routes.error.status === 403;
   return (
@@ -108,7 +118,7 @@ export function BusV2() {
       <header className="hd"><div className="f1"><Link to="/teacher/all" className="back"><Back />전체</Link><h1>통학버스</h1><p className="sub">운행 중일 때만 보호자에게 남은 정류장이 보여요</p></div></header>
       {run ? <Running run={run} routes={items} onUpdate={(r) => { saveRun(r); setRun(r); }} onEnd={finish} /> : (
         <>
-          <main className="main">
+          <main className={items.length ? "main bb" : "main"}>
             {ended && (
               <OnState mood="done" title="운행을 마쳤어요" sub={ended.auto ? "다른 기기에서 끝냈거나 10분 동안 위치가 오지 않아 운행이 끝났어요. 위치 기록은 지워졌어요." : "위치 기록은 지웠고, 시작·끝·정류장 도착 시각만 남아요."} />
             )}
@@ -133,7 +143,7 @@ export function BusV2() {
                 <p className="ihead">방향</p>
                 <div className="rdays two" role="radiogroup" aria-label="방향">
                   {(["inbound", "outbound"] as Dir[]).map((d) => (
-                    <button key={d} type="button" role="radio" aria-checked={dir === d} className={dir === d ? "on" : ""} onClick={() => setDir(d)}>{DIR[d]}</button>
+                    <button key={d} type="button" role="radio" aria-checked={shownDir === d} className={shownDir === d ? "on" : ""} disabled={!!chosen?.running} onClick={() => setDir(d)}>{DIR[d]}</button>
                   ))}
                 </div>
                 {chosen && chosen.stops.length > 0 && (
@@ -183,7 +193,7 @@ function Running({ run, routes, onUpdate, onEnd }: { run: Saved; routes: Route[]
         if (r.status === "ended") cb.current.onEnd(next, false); else cb.current.onUpdate(next);
       } catch (e) {
         if (e instanceof ApiError && (e.status === 409 || e.status === 404)) cb.current.onEnd(ref.current, true);
-        else last.current = 0; /* 네트워크가 끊기면 다음 위치에서 다시 보낸다 */
+        else if (!(e instanceof ApiError && e.status === 403)) last.current = 0; /* 네트워크가 끊기면 다음 위치에서 다시 보낸다. 권한이 없으면 서두르지 않는다 */
       }
     }, (e) => setGeo(e.code === e.PERMISSION_DENIED ? "denied" : "wait"), { enableHighAccuracy: true, maximumAge: 10_000 });
     return () => navigator.geolocation.clearWatch(id);
@@ -194,7 +204,7 @@ function Running({ run, routes, onUpdate, onEnd }: { run: Saved; routes: Route[]
     try { await api(`/api/v1/bus/runs/${run.id}/end`, { method: "POST" }); onEnd(run, false); }
     catch (e) {
       if (e instanceof ApiError && (e.status === 409 || e.status === 404)) onEnd(run, true);
-      else setErr("운행을 끝내지 못했어요. 다시 눌러 주세요. 자동으로 끝나지 않아요.");
+      else setErr("운행을 끝내지 못했어요. 다시 눌러 주세요. 10분 동안 위치가 오지 않으면 자동으로 끝나요.");
     } finally { setBusy(false); }
   };
   const next = path.find((s) => !run.stop_arrivals[s.id]);
@@ -203,7 +213,7 @@ function Running({ run, routes, onUpdate, onEnd }: { run: Saved; routes: Route[]
     : sentAt ? `${ago(sentAt, now)} 위치 보냄` : "위치를 찾는 중";
   return (
     <>
-      <main className="main" data-noswipe="">{/* 운행 중에 화면을 나가면 위치를 보내지 못한다. 실수로 밀려 나가지 않게 뒤로 단추로만 나간다 */}
+      <main className="main bb" data-noswipe="">{/* 운행 중에 화면을 나가면 위치를 보내지 못한다. 실수로 밀려 나가지 않게 뒤로 단추로만 나간다 */}
         {geo === "denied" && <p role="alert" className="fn" style={{ color: "var(--danger)", fontWeight: 700 }}>설정에서 이 앱의 위치 권한을 켜 주세요. 위치가 오지 않으면 보호자에게 도착 예정이 보이지 않고, 10분 뒤 운행이 끝나요.</p>}
         <OnLine motion="scan">화면을 켜 둔 채로 두세요. 다른 화면으로 가면 위치를 보내지 않아요.</OnLine>
         <section className="card buscard">

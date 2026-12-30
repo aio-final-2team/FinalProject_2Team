@@ -22,3 +22,21 @@ def restore_supplies(content, checks, resolved, supplies=""):
         return content
     return {**content, "items": [*[line for line in content["items"] if line["key"] != "supplies"], dict(
         key="supplies", label="준비물", value=supplies, source=dict(type="teacher_input"))]}
+
+
+def supplies_changed(before, after):
+    """출처·제목·다른 항목의 정정은 챙긴 준비물을 바꾸지 않아요."""
+    def values(content):
+        return [line["value"].strip() for line in content.get("items", []) if line["key"] == "supplies"]
+    return values(before) != values(after)
+
+
+def corrected_meals(before, after):
+    """바꾼 식단은 그 아이의 본문에서만 옛 사진·출처와 분리해요."""
+    old = [line for line in before["items"] if line["key"] == "meal"]
+    changed = [line["value"].strip() for line in old] != [
+        line["value"].strip() for line in after["items"] if line["key"] == "meal"]
+    hidden = changed or any(line.get("meal_photo_hidden") for line in old)
+    return {**after, "items": [
+        {**line, "meal_photo_hidden": True, "source": {"type": "teacher_input"}}
+        if line["key"] == "meal" and hidden else line for line in after["items"]]}

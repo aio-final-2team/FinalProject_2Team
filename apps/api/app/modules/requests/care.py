@@ -3,7 +3,7 @@
 from sqlalchemy import text
 
 from app.core import scope
-from app.core.care import LIST_KEYS, sort_minute, care_view, check_decision, check_parent_change, edited_title, request_intent, result_line, updated_detail
+from app.core.care import LIST_KEYS, sort_minute, care_view, check_decision, check_parent_change, edited_title, request_intent, result_line, updated_detail, with_said_over
 from app.core.constants import UNREGISTERED_PICKUP_CHECK
 from app.core.db import transaction
 from app.core.schedule import KST
@@ -23,8 +23,17 @@ def history(connection, req):
 
 def view(connection, req):
     # 시드처럼 열을 거치지 않고 넣은 행은 만든 날(한국 시각)이 할 날이에요
-    day = req.get("care_date") or (req["created_at"].astimezone(KST).date() if req.get("created_at") else None)
-    return {**care_view(history(connection, req), req["type"], req["care_detail"]), "care_date": day}
+    day = req.get("care_date")
+    if day is None and not req["care_detail"].get("split_date_unclear"):
+        day = req["created_at"].astimezone(KST).date() if req.get("created_at") else None
+    result = {**care_view(history(connection, req), req["type"], req["care_detail"]), "care_date": day,
+              "date_unclear": bool(req["care_detail"].get("split_date_unclear") and "date" in req["care_detail"].get("care_checks", ()))}
+    if last := result["last_word"]:
+        last["body"] = connection.scalar(text("SELECT body FROM request_messages WHERE id=:id AND request_id=:rid AND org_id=:org"),
+                                         {"id": last["message_id"], "rid": req["id"], "org": req["org_id"]})
+        if not last["body"]:
+            result["last_word"] = None
+    return result
 
 
 def _guardians(connection, org_id, child_id):
@@ -127,8 +136,16 @@ def update(user, request_id, body):
         identity = {k: v for k, v in detail.items() if k != "pickup_time"}
         changed_pickup = req["type"] == "pickup" and not detail.get("pickup_guardian_id") and any(
             v != req["care_detail"].get(k) for k, v in identity.items())
+        moved = body.care_date is not None and body.care_date != current["care_date"]
+        if moved:
+            if not commands.valid_care_date(body.care_date, commands.sent_date(connection)) or any(
+                    r["care_date"] == body.care_date and r["status"] != "rejected" and r["care_detail"].get("med_index") == req["care_detail"].get("med_index")
+                    for r in commands.day_group(connection, req)):
+                raise ApiError(422, "VALIDATION_FAILED", field="care_date")  # 같은 부탁이 이미 있는 날로 옮기면 약이 두 번 가요
+            commands.set_care_date(connection, user.org_id, request_id, body.care_date)
+            req["care_date"] = body.care_date
         commands.update_care(connection, user.org_id, request_id, current["version"],
-                             {"care_detail": detail, "title": edited_title(req["type"], detail, req["title"])})
+                             {"care_detail": with_said_over(req["type"], detail, req["care_detail"], current["last_word"]), "title": edited_title(req["type"], detail, req["title"])})
         set_status(connection, req, "received", action="care_updated", actor_type="user", actor_id=user.id,
                    fields=fields, version=current["version"] + 1)
         if changed_pickup:
@@ -136,7 +153,7 @@ def update(user, request_id, body):
                    unregistered_pickup=True, label=UNREGISTERED_PICKUP_CHECK,
                    version=current["version"] + 1, pickup_snapshot=identity)
         from app.modules.daily_notes.notes import care_changed
-        care_changed(connection, req, "care_updated")
+        care_changed(connection, req, "received" if moved else "care_updated")  # 날이 바뀌면 그날 알림장에 줄을 새로 넣어요
         return {"request": {"id": req["id"], "status": req["status"]}, "care": view(connection, req)}
 
 
@@ -166,6 +183,8 @@ def listing(user, classroom_id, status, page, size, sort):
                            "resolution": resolution(r["status"], current["cancelled_by_parent"], False),
                            **{k: v for k, v in current.items()
                               if k in LIST_KEYS},
+                           # care_date는 옛 목록 계약의 분류 날짜다. 실제 날을 모르면 date_unclear로 알리고 상세 날짜는 비워 둔다.
+                           "care_date": current["care_date"] or r["created_at"].astimezone(KST).date(),
                            "sort_minute": sort_minute(current.get("pickup_time" if r["type"] == "pickup" else "medication_time")),
                            "intent": request_intent(r["type"], r["intent"]),
                            "next_action": "confirm" if r["status"] == "received" else "complete" if r["status"] == "assigned" else None}

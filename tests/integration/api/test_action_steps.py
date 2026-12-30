@@ -215,7 +215,7 @@ def test_asking_gives_a_card_and_pressing_it_uses_the_existing_api(client, teach
 
     sent.clear()
     [record] = ask("하늘이가 블록을 높이 쌓았어요 라고 남겨 주세요", [{"tool": "add_record", "args": {
-        "child": "CHILD", "body": "블록을 높이 쌓았어요", "date": "2030-01-07"}}])
+        "operation": "create", "child": "CHILD", "body": "블록을 높이 쌓았어요", "date": "2030-01-07"}}])
     if step_backend == "db":
         assert "하늘" not in sent[0]
     press(record)

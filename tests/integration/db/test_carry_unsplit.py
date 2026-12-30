@@ -489,6 +489,48 @@ def test_report_the_director_never_saw_comes_back(db_client, seeded_db, monkeypa
     assert not any("친구 엄마" in text_ for text_ in seen)
 
 
+def test_uncertain_private_report_opens_a_reply_when_the_director_says_normal(db_client, seeded_db, monkeypatch):
+    """다른 가정 이야기 같다고 답장 없이 원장에게만 올린 글을 원장이 보통으로 정하면, 담임이 직접 쓸 카드와 알림이 생겨요."""
+    model(monkeypatch, _write)
+    monkeypatch.setitem(MARKS, OTHERS, dict(risk_level="uncertain", out_of_scope_kind="others_privacy",
+                                             boundary=dict(scope_kind="others_privacy", independent=True, subject_child_id=None)))
+    rid = _start(seeded_db, OTHERS)
+    _run(seeded_db, rid)
+    assert _holds(seeded_db, rid) == ["H6"] and not _open_cards(seeded_db, rid)
+    with seeded_db.connect() as conn:
+        report = conn.scalar(text("SELECT id FROM cards WHERE request_id=:rid AND kind='director_report'"), dict(rid=rid))
+    said = db_client.post(f"{BASE}/cards/{report}/instructions", headers=auth(seed.DIRECTOR), json=dict(version=1, instruction=INSTRUCTION))
+    assert said.status_code == 409 and "급한 글인지" in said.json()["error"]["message"]
+    done = db_client.post(f"{BASE}/cards/{report}/reclassify", headers=auth(seed.DIRECTOR),
+                          json=dict(version=1, risk_level="normal", reason="[TEST] 우리 아이 이야기예요"))
+    assert done.status_code == 200 and done.json()["request"]["status"] == "awaiting_review", done.text
+    card, = _open_cards(seeded_db, rid)
+    with seeded_db.connect() as conn:
+        assert conn.scalar(text("SELECT count(*) FROM notifications WHERE card_id=:id AND recipient_id=:who"),
+                           dict(id=card["id"], who=seed.TEACHER)) == 1
+    assert _send(db_client, card, "[TEST] 네, 확인해서 알려 드릴게요.") == "sent_or_booked"
+
+
+def test_note_on_a_report_is_not_the_directors_decision(db_client, seeded_db, monkeypatch):
+    """보고가 '원장 확인 중'이 아닐 때 원장이 말만 남기면, 그 보고가 새 글에 밀려도 끝난 것으로 보지 않고 다시 올려요."""
+    upload(f"[TEST] 도시락 안내 {QUOTE}")
+    model(monkeypatch, _write)
+    rid = _start(seeded_db, OTHERS)
+    _run(seeded_db, rid)
+    with seeded_db.begin() as conn:
+        report, version = conn.execute(text("""UPDATE requests SET status='awaiting_review' WHERE id=:rid
+            RETURNING (SELECT id FROM cards WHERE request_id=:rid AND kind='director_report'), 1"""), dict(rid=rid)).one()
+    held, seen = _holds(seeded_db, rid), _spy(monkeypatch)
+    said = db_client.post(f"{BASE}/cards/{report}/instructions", headers=auth(seed.DIRECTOR),
+                          json=dict(version=version, instruction=INSTRUCTION))
+    assert said.status_code == 200 and said.json()["card"]["status"] == "pending", said.text
+    assert held and _holds(seeded_db, rid) == held
+    _post(db_client, rid, LUNCH)
+    _run(seeded_db, rid)
+    assert _live(seeded_db, rid) == [OTHERS]
+    assert seen and not any(INSTRUCTION in text_ for text_ in seen)
+
+
 def _holds(engine, rid):
     with engine.connect() as conn:
         return conn.scalars(text("""SELECT h.code FROM agent_holds h JOIN agent_dispatch d ON d.id=h.dispatch_id

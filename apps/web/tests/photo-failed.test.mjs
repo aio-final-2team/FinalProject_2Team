@@ -43,6 +43,11 @@ test('v2 사진 실패 알림과 다른 알림의 이동 경로를 확인해요'
   assert.equal(notificationPath({subject_type:'daily_note'}), '/teacher/notes/past');
   assert.equal(notificationPath({subject_type:'card',subject_id:'c1'}), '/teacher/inbox/c1');
   assert.equal(notificationPath({}), '/teacher/inbox');
+  assert.equal(notificationPath({kind:'care_requested',target:{kind:'care',id:'pickup-old'}}), '/teacher/care?request=pickup-old');
+  assert.equal(notificationPath({kind:'join_requested',target:{kind:'join_requests'}}), '/teacher/join-requests');
+  assert.equal(notificationPath({kind:'new_card',target:{kind:'consultation',id:'consult-old'}}), '/teacher/consults/consult-old');
+  assert.equal(notificationPath({kind:'new_card',target:{kind:'request',id:'late-old'}}), '/teacher/inbox/ai/late-old');
+  assert.equal(notificationPath({target:{kind:'unavailable'}}), null);
 });
 
 test('v2 사진 화면은 선택 날짜와 실패 사진 수를 실제로 그려요', async () => {

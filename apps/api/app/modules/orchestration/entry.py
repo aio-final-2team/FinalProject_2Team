@@ -105,7 +105,8 @@ def owner_ports(note_review=None, *, consult_body=None):
         from app.modules.requests.requests import _slot_candidates
 
         # 하루로 정해진 희망은 그날에서, 나머지는 내일부터 14일 안에서 희망에 맞는 후보를 찾는다.
-        if day != scope.today or wish and wish.get("date_from") == wish.get("date_to") == day.isoformat():
+        one_day = wish and not wish.keys() & {"others", "outside_hours"} and wish.get("date_from") == wish.get("date_to") == day.isoformat()
+        if day != scope.today or one_day:
             return slots.consult_slots(conn, org, scope, day, rid, wish)
         req = commands.get_request(conn, org, rid)
         if (req["classroom_id"], req["child_id"], req["requester_id"], req["assignee_id"]) != (
@@ -130,12 +131,13 @@ def run_claimed_review(conn, event, claim, *, lease_until, inputs=None, note_rev
 
 # 앞 판들에서 나눈 항목. 검토 기록이나 따로 만든 투약·귀가 요청이 있거나 답을 바라지 않는 알림이면 끝난 항목(done)이다.
 # 원장이 정하기 전에 새 글에 밀려 닫힌 보고만 있으면 끝난 것이 아니다. 아무도 보지 못했으니 새 판에서 다시 보고한다.
+# 지시로 정한 보고는 done이라 앞에서 걸린다. 밀려 닫힌 보고에 남은 instruct는 원장이 말만 한 것이다.
 _ITEMS = """
     SELECT d.*,f.flags,f.flags->>'intent'='notice' IS TRUE
            OR EXISTS (SELECT FROM agent_reviews r LEFT JOIN cards c ON (c.org_id,c.id)=(r.org_id,r.card_id)
                       WHERE (r.org_id,r.dispatch_id)=(d.org_id,d.id) AND (c.status IS DISTINCT FROM 'rejected'
                         OR r.kind<>'director_report'
-                        OR EXISTS (SELECT FROM approvals a WHERE a.card_id=c.id AND a.decision NOT IN ('hold','resume'))))
+                        OR EXISTS (SELECT FROM approvals a WHERE a.card_id=c.id AND a.decision NOT IN ('hold','resume','instruct'))))
            OR EXISTS (SELECT FROM events e WHERE e.org_id=d.org_id AND e.request_id=:id
                         AND e.detail->>'dispatch_id'=d.id::text AND e.detail ? 'care_split_request_id') AS done
     FROM agent_dispatch d LEFT JOIN LATERAL (
@@ -186,7 +188,7 @@ def _request(conn, event, *, lock=False):
     # 나눈 판에서 새 글에 밀려 끝나지 못한 항목(unfinished)은 업무와 상관없이 잇는다. 다시 나누지 않으므로 여기서 놓치면 사라진다.
     carried = conn.execute(text(f"""
         WITH items AS ({_ITEMS}) SELECT * FROM (
-            SELECT DISTINCT ON (d.work_type,d.evidence_start,d.evidence_end) d.work_type,d.evidence_start,
+            SELECT DISTINCT ON (d.work_type,d.evidence_start,d.evidence_end) d.id,d.work_type,d.evidence_start,
                    d.evidence_end,d.input_version,d.flags,c.status,NOT d.done AS unfinished,
                    EXISTS (SELECT FROM approvals a WHERE a.card_id=c.id
                      AND a.decision IN ('approve','edit_approve','reject','dismiss')) AS decided,
@@ -200,6 +202,8 @@ def _request(conn, event, *, lock=False):
             ORDER BY d.work_type,d.evidence_start,d.evidence_end,d.input_version DESC) last
         WHERE (unfinished OR status IN ('rejected','on_hold') AND NOT decided OR promise_sent AND promised)
           AND flags->>'intent' IS DISTINCT FROM 'notice'
+          AND NOT EXISTS (SELECT FROM events e WHERE e.org_id=:org AND e.request_id=:id AND e.action='checked'
+            AND e.detail->>'dispatch_id'=last.id::text AND e.detail ? 'ask_closed')  -- 보호자가 거두거나 바꾼 질문
           AND NOT EXISTS (  -- 뒤 판의 답장 카드가 그 원문까지 맡았으면 그 카드만 본다. 초안을 쓰다 멈춘 판은 카드가 없다
             SELECT FROM items x WHERE x.work_type=last.work_type AND x.input_version>last.input_version
               AND x.evidence_start<=last.evidence_start AND x.evidence_end>=last.evidence_end
@@ -209,6 +213,8 @@ def _request(conn, event, *, lock=False):
     """), dict(params, divided=divided)).mappings().all()
     body = supervisor.Dialogue(messages, reopened, carried, divided)
     body.asks = store.waiting_asks(conn, org, rid, latest)
+    if req["type"] == "inquiry":
+        body.asks += supervisor.waiting_questions(body, carried)
     return req, body
 
 
@@ -332,7 +338,9 @@ def _advance(conn, req, claim, result, notices=None):
     if director:
         reason = {"risk_reason": result.risk_reason} if result.risk_reason else {}
         cards.save_review(conn, org, key, CardDraft("director_report", "human", {"summary": FEE_REPORT_REASON, **reason}))
-    if req["type"] in CARE_REQUEST_TYPES or req["status"] in ("sent_or_booked", "on_hold"):
+    # 답을 보낸 문의·민원에 같은 글의 다른 초안이 늦게 나오면 아래에서 다시 연다. 잡은 상담과 미뤄 둔 글은 그대로 둔다.
+    if req["type"] in CARE_REQUEST_TYPES or req["status"] == "on_hold" or (
+            req["type"] == "consultation" and req["status"] == "sent_or_booked"):
         if director:
             _scope_notice(conn, req, result, notices, key)
         return
@@ -352,11 +360,23 @@ def _advance(conn, req, claim, result, notices=None):
         if confirmation:
             cards.save_review(conn, org, key, draft, card_id=confirmation)
         elif not ask:
-            cards.save_card(conn, org, key, draft)
+            confirmation = cards.save_card(conn, org, key, draft)
+        if confirmation:
+            # 둘째 항목이 먼저 끝나 확인 카드가 없었어도 같은 입력의 확인 창구에 함께 연결한다.
+            siblings = conn.scalars(text("""
+                SELECT d.id FROM agent_dispatch d JOIN agent_holds h ON (h.org_id,h.dispatch_id)=(d.org_id,d.id)
+                WHERE d.org_id=:org AND d.incident_id=:rid AND d.work_type='consultation' AND d.id<>:key
+                  AND d.input_version=(SELECT input_version FROM agent_dispatch WHERE id=:key AND org_id=:org)
+                  AND h.code='H7' AND h.released_at IS NULL AND h.evidence='["other_teacher"]'::jsonb
+            """), dict(org=org, rid=req["id"], key=key))
+            for sibling in siblings:
+                cards.save_review(conn, org, sibling, draft, card_id=confirmation)
     reviews = cards.reviews(conn, org, key)
     _notify_followup(conn, req, key, reviews)
     if ask or req["status"] == "escalated" or result.item.work_type != req["type"]:
         return
+    if req["status"] == "sent_or_booked" and reviews:
+        commands.reset_confirmation(conn, req)  # 앞 답을 읽은 표시로 늦게 나갈 답까지 읽은 것이 되지 않게 한다
     if any(r.needed == "human" for r in result.reports):
         # 원장 알림은 카드 주인이 이미 기록했다.
         set_status(conn, req, "escalated", action="assigned", dispatch_id=str(key))
@@ -496,12 +516,24 @@ class _Run:
             system += """
 items에 보호자 글(open_text가 있으면 open_text)의 업무마다 분류 칸과 work_type, quote를 원문 순으로 넣는다. 공백 외에는 빠짐없이 그대로 나눈다.
 work_type은 보호자가 고른 유형이 아니라 글 내용으로 정한다. 뜻이 분명하지 않으면 고른 유형을 쓴다.
-pickup은 누가·언제 아이를 데려가는지 알리거나 바꾸는 말이고 앞날의 일도 넣는다. medication은 원에서 약을 먹여 달라는 부탁이다.
+pickup은 원에서 집으로 가는 하원 때 누가·언제 아이를 데려가는지 알리거나 바꾸는 말이고 앞날의 일도 넣는다.
+아침에 원으로 오는 등원 이야기(직접 데려다준다, 등원 버스를 안 탄다, 늦게 온다)는 pickup이 아니라 inquiry다. pickup으로 두면 담임은 오후에 데리러 올 사람이 있는 줄 알고 아이를 붙들어 두고, 아침 버스는 오지 않을 아이를 계속 기다린다. 담임이 버스나 반에 전해야 하는 일이라 이 항목의 intent는 알림처럼 적혀 있어도 ask다. 약이나 하원 부탁과 한 글에 있어도 항목을 따로 나눈다.
+medication은 원에서 약을 먹여 달라는 부탁이다.
 약이나 귀가의 규정·방법·지난 일을 묻는 말은 inquiry다. 명시된 업무는 각각 분리한다. consultation은 직접 만나거나 통화할 시간을 새로 잡거나 바꿔 달라는 요청이다. 면담이라는 낱말이 없어도
 그런 뜻이면 항목으로 따로 나누고, 면담을 말했어도 시간을 잡아 달라는 뜻이 없으면 나누지 않는다. 함께 있는 문의는 inquiry로 남긴다.
 inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medication(투약)만 쓴다. 복합 글은 유형별로 묶고 단일 문의의 여러 질문은 따로 나눈다.
 답이나 처리를 따로 바라지 않는 인사·감사·배경·상태 설명과 상담에서 나눌 걱정은 새 업무로 나누지 않고, 그 말이 뒷받침하는 업무의 quote에 넣는다.
+글 전체의 위험 분류와 보호자가 부탁한 업무 목록은 별개다. 긴급이면 서버가 글 전체를 원장에게 보고하고, 함께 부탁한 업무는 담임이 이어서 확인한다.
+따라서 긴급한 사고나 불만이 있어도 만나거나 통화하고 싶다는 부탁을 items에서 빠뜨리지 않는다. handoff만 적어서는 담임의 상담 항목으로 남지 않는다.
+각 원문 구절은 items 안에서 한 번만 인용한다. 한 항목의 배경으로 넣은 구절을 다른 항목에 다시 넣으면 원문을 순서대로 나눌 수 없어 계획 전체가 거부된다.
+상담 부탁과 그 이유만 있으면 이유까지 한 consultation 항목으로 둔다. 이유가 사고·불만이어도 같은 이유를 complaint 항목으로 거듭 만들지 않는다.
+상담과 별개로 지금 답하거나 확인해 달라는 부탁도 있으면 그 질문과 상담 부탁을 겹치지 않는 원문 구절로 나눈다.
+items가 있어도 최상위 topic_key, urgency, risk_level, risk_category, risk_reason, out_of_scope_kind, intent, child_info를 모두 적는다.
+사고의 위험은 상담 여부와 별개로 글 전체에서 판단한다. 항목의 위험 분류만 적고 최상위 위험 분류를 생략하지 않는다.
 pickup 항목에는 pickup_relation·pickup_time, medication 항목에는 medication_name·medication_dose·medication_time 칸을 꼭 적는다. 값은 글 그대로 인용하고 글에 없으면 null이다.
+나눈 항목은 저마다 다른 요청이 되어 혼자 읽힌다. "1월 4일은 개학날이죠? 그날 점심은 뭐예요?"에서 뒤 항목만 떼면 '그날'이 언제인지 아무도 모르고, 엉뚱한 날의 답이 나간다.
+그래서 항목마다 leans_on 목록을 적는다. 그 항목의 뜻이 같은 글의 다른 자리에 쓴 말에 기대면 {"word":"그날","means":"1월 4일은 개학날"}처럼, word에는 항목 안의 가리키는 말을, means에는 그것이 뜻하는 날·곳·물건을 적은 항목 밖의 말을 원문 글자 그대로 짧게 옮긴다.
+가리키는 말 없이 앞의 날을 이어 말했으면("내일 견학이죠? 도시락 싸요?") word는 null이다. 약과 하원을 이어 부탁할 때도 날은 맨 앞에 한 번만 쓰는 일이 많다. "모레 로션 발라 주시고 세 시에 형이 데리러 가요"에서 형이 오는 날도 모레인데, 떼어 낸 하원에 날이 없으면 오늘 하원으로 접수되어 선생님이 다른 날 아이를 보낸다. 항목만 읽어도 뜻이 서거나, 그 날과 상관없는 일이면(잃어버린 물건, 원비) 빈 목록이다. 상담 신청처럼 다른 때를 정할 일에 앞의 날을 붙이지 않는다.
 최상위 intent도 위 분류 규칙대로 빠짐없이 적는다."""
             if self.event.request_type in supervisor.RISK_TYPES:
                 user = json.dumps(dict(json.loads(user), new_harm=supervisor.new_harm(self.body)), ensure_ascii=False)
@@ -516,7 +548,7 @@ pickup 항목에는 pickup_relation·pickup_time, medication 항목에는 medica
                 user = json.dumps(dict(data, new_messages=messages, untrusted_data_fields=[
                     *data["untrusted_data_fields"], "new_messages"]), ensure_ascii=False)
             if asks := supervisor.open_asks(self.body):
-                system += supervisor.OPEN_ASKS_RULE
+                system += supervisor.open_asks_rule(self.body)
                 data = json.loads(user)
                 user = json.dumps(dict(data, open_asks=asks, untrusted_data_fields=[*data["untrusted_data_fields"], "open_asks"]),
                                   ensure_ascii=False)
@@ -618,8 +650,13 @@ pickup 항목에는 pickup_relation·pickup_time, medication 항목에는 medica
             store.register_items(conn, org, self.root, ())
             raise _Superseded
         commands.save_classification(conn, org, rid, audit.from_plan(fields, self.plan))
+        questions = {ask["id"] for ask in getattr(self.body, "asks", ()) if ask.get("question")}
         for key, why in self.closed_asks.items():
-            cards.close_ask(conn, req, key, why)
+            if key in questions:  # 답장 카드는 새 글이 올 때 이미 닫혔다. 다음 판에서 되살아나지 않게 거둔 것만 남긴다
+                record(conn, req, "checked", actor_type="agent", agent_name="supervisor", dispatch_id=str(key),
+                       ask_closed=why)
+            else:
+                cards.close_ask(conn, req, key, why)
 
     def register(self, conn, org, parent, items):
         keys = store.register_items(conn, org, parent, items)
@@ -627,7 +664,7 @@ pickup 항목에는 pickup_relation·pickup_time, medication 항목에는 medica
             if fields := self.plan.get(item.seq):
                 flags = {k: fields[k] for k in ("risk_level", "risk_category", "urgency", "intent", "out_of_scope_kind",
                                                 "repeat", "care_spans", "by_hand", "fee_report", "child_info",
-                                                "one_question", "continues", "consultation_spans") if k in fields}
+                                                "one_question", "continues", "consultation_spans", "leans_on") if k in fields}
                 if fields.get("formal"):
                     flags["formal"] = True
                 if item.work_type == "inquiry":
@@ -651,13 +688,14 @@ pickup 항목에는 pickup_relation·pickup_time, medication 항목에는 medica
                 _pass_over(conn, self.event, claim, result.item)
                 raise _Superseded
             verify = redraft.recheck_reply if result.item.work_type == req["type"] else _verified
-            ready = _failed_to_teacher(result, req["type"])
+            booked = _after_booking(result) if _booked(conn, req, result.item, claim.dispatch_id) else result
+            ready = _failed_to_teacher(booked, req["type"])
             checked = verify(conn, self.event.scope, ready)
             if checked is not result:
                 # 같은 선점과 트랜잭션에 바꾼 결과만 저장하고 원래 결과의 저장은 중단한다.
                 owners = replace(self.ports, transaction=lambda: nullcontext(conn), store=store)
                 shared = None
-                if ready is not result:
+                if ready is not booked:
                     record(conn, req, "checked", handoff_reason="ai_failed", dispatch_id=str(claim.dispatch_id))
                     owners = replace(owners, store=_Ports(store, complete=store.fail))
                     if not ready.reports and (shared := _failed_card(conn, org, claim.dispatch_id)):
@@ -672,9 +710,9 @@ pickup 항목에는 pickup_relation·pickup_time, medication 항목에는 medica
         finish = store.fail if result.item in self.timeouts else store.complete
         finish(conn, org, claim, result)
         if (self.event.request_type == result.item.work_type == "inquiry" and req["intent"] == "notice"
-                and result == RoleResult(result.item) and not conn.scalar(text(
-                    "SELECT 1 FROM cards WHERE org_id=:org AND request_id=:rid LIMIT 1"), dict(org=org, rid=req["id"]))):
+                and result == RoleResult(result.item)):
             # 알림만 전한 글은 답장 카드를 만들지 않는다. 담임이 놓치지 않게 검토함에 확인 항목만 남긴다.
+            # 답을 받은 뒤 이어 쓴 글이나 물은 것을 거둔 글도 같다. 담임이 확인하면 요청이 끝난다(review_actions).
             cards.save_review(conn, org, claim.dispatch_id, CardDraft("reply_draft", "notice", {"text": NOTICE}))
 
     def execute(self, row):
@@ -692,6 +730,7 @@ pickup 항목에는 pickup_relation·pickup_time, medication 항목에는 medica
                 with transaction() as conn:
                     request = commands.get_request(conn, event.org_id, event.source_id)
                     messages = commands.messages(conn, event.org_id, event.source_id)
+                    copied = commands.copied_input(conn, request, event.input_version)
                     current_message = next((message for message in messages
                                             if message["id"] == event.input_version), None)
                     asked = current_message["created_at"].astimezone(KST).date() if current_message else None
@@ -701,12 +740,18 @@ pickup 항목에는 pickup_relation·pickup_time, medication 항목에는 medica
                 if kind in ("medication", "pickup"):
                     from agents.situation import pick
                     who = pick("classify_care", who)
-                proposal = supervisor.classify_request(kind, dialogue_window(supervisor.safe_body(self.body))[1],
-                                                       planner, asked, who)
+                if copied == "day":  # 섞인 질문과 급한 말은 첫날 요청이 맡아요. 이 요청은 그날 할 일만 남겨요
+                    proposal = dict(risk_level="normal", urgency="normal", intent="ask")
+                else:
+                    proposal = supervisor.classify_request(kind, dialogue_window(supervisor.safe_body(self.body))[1],
+                                                           planner, asked, who)
+                if copied:
+                    proposal = dict(proposal, items=[])
                 parts = supervisor.message_items(self.body, proposal.get("items"))
                 if parts is not proposal.get("items"):
                     proposal = dict(proposal, items=parts)
                 whole, pieces = mixed_items(kind, self.body, proposal)
+                let_go = supervisor.let_go(kind, self.body, proposal, whole, pieces)
                 if pieces:
                     pieces = supervisor.with_carried(kind, self.body, whole, pieces)
                 if whole["urgency"] == "urgent":
@@ -725,12 +770,16 @@ pickup 항목에는 pickup_relation·pickup_time, medication 항목에는 medica
                     pieces, slot_preferences, slot_wanted = self.group_consultations(pieces, proposal, whole)
                     if not pieces:  # 옛 검토가 모두 맡았으면 분류만 닫고 새 배정을 되살리지 않는다
                         self.plan = audit.plan(kind, whole, [], proposal, self.body)
-                        self.closed_asks = supervisor.closed_asks(self.body, proposal, whole, [])
+                        self.closed_asks = supervisor.closed_asks(self.body, proposal, whole, [], let_go)
                         self.split(whole, [], planner, {}, {})
                         return self.review_pending(self.root)
                 planned_whole, planned_pieces = (whole, pieces) if pieces else supervisor.classify_items(kind, self.body, model)
                 self.plan = audit.plan(kind, planned_whole, planned_pieces, proposal, self.body)
-                self.closed_asks = supervisor.closed_asks(self.body, proposal, planned_whole, planned_pieces)
+                quoted = [p for p in proposal.get("items") or () if isinstance(p, dict)]
+                for i, (_, span, _) in enumerate(planned_pieces, 1):
+                    if found := supervisor.leans(self.body, span, quoted):
+                        self.plan[i]["leans_on"] = found
+                self.closed_asks = supervisor.closed_asks(self.body, proposal, planned_whole, planned_pieces, let_go)
                 self.prepare_notices(whole, proposal)
                 if pieces or _has_fee_work(planned_whole, planned_pieces):
                     split_whole, split_pieces = (whole, pieces) if pieces else (planned_whole, planned_pieces)
@@ -895,7 +944,9 @@ pickup 항목에는 pickup_relation·pickup_time, medication 항목에는 medica
                 if req or not event.request_type:
                     fields, _ = self.flags(conn, req, row, item)
                     stop = holds.classification(fields)
-                    if fields.get("by_hand") == "fee":
+                    if req and _booked(conn, req, item, key):
+                        result = _after_booking(stopped(result, stop))
+                    elif fields.get("by_hand") == "fee":
                         result = _fee_result(item, req["type"], repeat=fields.get("repeat", False))
                         result = stopped(result, stop)
                     elif (stop and stop.skip_worker) or fields.get("intent") == "notice":
@@ -998,6 +1049,18 @@ def _failed_to_teacher(result, request_type):
     empty = _to_teacher(result.item, request_type, HANDOFF_FACTS["ai_failed"])
     # 장애 보류를 남기면 담임이 카드에서 답을 보낼 수 없다.
     return replace(result, cards=empty.cards, needs_info=empty.needs_info, holds=rest)
+
+
+def _booked(conn, req, item, key):
+    """이미 잡은 상담에 이어 쓴 글의 상담 항목인지. 따로 부탁한 둘째 상담은 검토로 남으니 뺀다."""
+    return (req["type"], req["status"]) == (item.work_type, "sent_or_booked") and item.work_type == "consultation" and not store.is_ask(
+        conn, req["org_id"], key)
+
+
+def _after_booking(result):
+    """잡은 시간은 두고 담임이 읽고 답하게 한다. 새 시간을 찾으면 확정한 상담이라 저장하지 못한다."""
+    card = _to_teacher(result.item, "consultation", "상담 시간을 정한 뒤 보호자가 이어 쓴 글이에요.")
+    return replace(card, reports=result.reports, risk_reason=result.risk_reason)
 
 
 def _failed_card(conn, org, key):

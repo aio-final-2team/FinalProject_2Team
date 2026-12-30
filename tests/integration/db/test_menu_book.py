@@ -150,6 +150,59 @@ def test_director_picks_between_two_menus_and_past_gaps_are_not_work(seeded_db):
         assert not menu_book.overview(conn, seed.ORG, MON + timedelta(days=1))["documents"]
 
 
+def test_next_month_menu_uploaded_in_december_can_be_filled_by_director(db_client, seeded_db, monkeypatch):
+    """[TEST] 12월 30일에 올린 1월 식단표를 AI가 못 읽어도 원장이 채우고, 원문과 다르면 어디가 다른지 알려 줘요."""
+    from agents import menu_book as reader
+
+    monkeypatch.setattr(answer, "graph_enabled", lambda: True)
+    monkeypatch.setattr(reader, "ask", lambda *a, **k: dict(kinds=["menu"], rows=[], legend=[], periods=[], other_dates=[]))
+    doc = upload(db_client, content="1월 3주 식단표\n18일(월) 점심: 현미밥, 미역국⑤⑥",
+                 effective_from="2026-12-30").json()["document"]["id"]
+    with seeded_db.connect() as conn:
+        waiting = [[str(row["id"]) for row in menu_book.overview(conn, seed.ORG, day)["documents"]]
+                   for day in (date(2027, 1, 4), date(2027, 1, 19))]
+    assert waiting == [[doc], []]
+    detail = db_client.get(BASE + "/documents/" + doc, headers=headers(seed.DIRECTOR)).json()["document"]["menu_review"]
+
+    def save(food):
+        return db_client.put(BASE + "/documents/" + doc + "/menu", headers=headers(seed.DIRECTOR), json=dict(
+            version=[row["id"] for row in detail["rows"]], legend=[],
+            rows=[dict(day="2027-01-18", meal="점심", when="18일", label="점심", foods=[[food, ""], ["미역국", "⑤⑥"]])]))
+
+    wrong = save("보리밥")
+    assert wrong.status_code == 422 and "1월 18일 점심 보리밥." in wrong.json()["error"]["message"], wrong.text
+    saved = save("현미밥")
+    assert saved.status_code == 200, saved.text
+    shown = db_client.get(BASE + "/meals", headers=headers(seed.PARENT), params={
+        "from": "2027-01-18", "to": "2027-01-18", "child_id": str(seed.CHILD)}).json()["items"][0]
+    assert [d["name"] for d in shown["meals"][0]["dishes"]] == ["현미밥", "미역국"]
+
+
+def test_confirmed_menu_can_be_changed_again_and_another_days_food_is_pointed_out(db_client, seeded_db, monkeypatch):
+    """[TEST] 확인한 식단에서 하루만 다시 고쳐도 저장되고, 다른 날 줄에만 있는 음식은 어디가 다른지 알려 줘요."""
+    from agents import menu_book as reader
+
+    monkeypatch.setattr(answer, "graph_enabled", lambda: True)
+    monkeypatch.setattr(reader, "ask", lambda *a, **k: dict(kinds=["menu"], rows=[], legend=[], periods=[], other_dates=[]))
+    url = BASE + "/documents/" + upload(
+        db_client, content="1월 3주 식단표\n18일(월) 점심: 현미밥, 미역국⑤⑥\n19일(화) 점심: 보리밥",
+        effective_from="2026-12-30").json()["document"]["id"]
+    who = headers(seed.DIRECTOR)
+
+    def save(*rows):
+        now = db_client.get(url, headers=who).json()["document"]["menu_review"]["rows"]
+        ids = {(row["day"], row["meal"]): row["id"] for row in now}
+        return db_client.put(url + "/menu", headers=who, json=dict(version=[row["id"] for row in now], legend=[], rows=[
+            dict(id=ids.get((day, "점심")), day=day, meal="점심", when=when, label="점심", foods=foods) for day, when, foods in rows]))
+
+    monday, tuesday = ("2027-01-18", "18일", [["현미밥", ""], ["미역국", "⑤⑥"]]), ("2027-01-19", "19일", [["보리밥", ""]])
+    assert save(monday).status_code == 200
+    added = save(monday, tuesday)
+    assert added.status_code == 200, added.text
+    wrong = save(("2027-01-18", "18일", [["보리밥", ""], ["미역국", "⑤⑥"]]), tuesday)
+    assert wrong.status_code == 422 and "1월 18일 점심 보리밥." in wrong.json()["error"]["message"], wrong.text
+
+
 def test_withheld_paragraph_waits_for_director_who_can_fill_it(db_client, seeded_db, monkeypatch):
     """[TEST] AI에 보내지 않은 문단의 식단은 원장 할 일에 남고, 원장이 원문을 보고 채우면 보호자도 봐요."""
     from agents import menu_book as reader

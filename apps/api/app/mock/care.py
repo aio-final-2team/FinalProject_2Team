@@ -3,14 +3,17 @@
 from uuid import UUID
 
 from app.core.schedule import KST
-from app.core.care import LIST_KEYS, sort_minute, care_view, check_decision, check_parent_change, edited_title, request_intent, result_line, updated_detail
+from app.core.care import LIST_KEYS, sort_minute, care_view, check_decision, check_parent_change, edited_title, request_intent, result_line, updated_detail, with_said_over
 from app.core.constants import CARE_REQUEST_TYPES, UNREGISTERED_PICKUP_CHECK
 from app.core.errors import ApiError
 from app.mock import seed, store
 
 
 def view(req):
-    return {**care_view([e.__dict__ for e in store.events_of(req.id)], req.type, req.care_detail), "care_date": req.care_date or req.created_at.astimezone(KST).date()}
+    result = {**care_view([e.__dict__ for e in store.events_of(req.id)], req.type, req.care_detail), "care_date": req.care_date or req.created_at.astimezone(KST).date()}
+    if last := result["last_word"]:
+        last["body"] = next(m.body for m in store.state().messages if m.id == last["message_id"])
+    return result
 
 
 def relation_of(child_id, guardian_id):
@@ -90,13 +93,20 @@ def update(user, request_id, body):
         req = store.request_in_scope(user, request_id)
         current = view(req)
         check_parent_change(req.type, req.status, current, body.version)
+        if body.care_date is not None and body.care_date != current["care_date"]:
+            from app.mock.request_actions import day_group
+            if not 0 <= (body.care_date - store.now().astimezone(KST).date()).days <= 31 or any(
+                    r.care_date == body.care_date and r.status != "rejected"
+                    and r.care_detail.get("med_index") == req.care_detail.get("med_index") for r in day_group(req)):
+                raise ApiError(422, "VALIDATION_FAILED", field="care_date")
         detail, fields = updated_detail(req.type, req.care_detail, body)
         if req.type == "pickup" and detail.get("pickup_guardian_id"):
             detail.update(validate_guardian(user, req.child_id, UUID(detail["pickup_guardian_id"])))
         identity = {k: v for k, v in detail.items() if k != "pickup_time"}
         changed_pickup = req.type == "pickup" and not detail.get("pickup_guardian_id") and any(
             v != req.care_detail.get(k) for k, v in identity.items())
-        req.care_detail = detail
+        req.care_detail = with_said_over(req.type, detail, req.care_detail, current["last_word"])
+        req.care_date = body.care_date or req.care_date
         req.title = edited_title(req.type, detail, req.title)
         req.missing_fields = care_view([], req.type, detail)["missing_fields"]
         store.set_request_status(req, "received", action="care_updated", actor_type="user", actor_id=user.id,

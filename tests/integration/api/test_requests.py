@@ -1,3 +1,4 @@
+from tests.integration.api.helpers import message_content
 """요청 만들기·상세(API 설계 문서 3.1·3.2)와 공통 규칙(1.3·1.4)."""
 
 from dataclasses import replace
@@ -49,6 +50,30 @@ def change_request(request_backend, request_id, **values):
             assignments = ", ".join(f"{name}=:{name}" for name in values)
             connection.execute(text(f"UPDATE requests SET {assignments} WHERE id=:id"),
                                {"id": request_id, **values})
+
+
+def test_unlinked_child_requests_disappear_before_count_and_pagination(client, parent, request_backend):
+    baseline = client.get("/api/v1/requests", headers=parent).json()["total"]
+    def add():
+        response = client.post("/api/v1/requests", headers=parent, json={
+            "client_request_id": str(uuid4()), "child_id": str(seed.CHILD), "type": "pickup", "body": "[TEST] 하원 요청"})
+        assert response.status_code == 202, response.text
+        return response.json()["request"]["id"]
+    linked, hidden = add(), add()
+    # 다른 연결이 살아 있어도, 끊긴 아이 요청만 숨겨야 해요.
+    change_request(request_backend, hidden, child_id=seed.CHILD_OTHER)
+    result = client.get("/api/v1/requests?size=1", headers=parent).json()
+    assert result["total"] == baseline + 1 and [r["id"] for r in result["items"]] == [linked]
+    assert client.get(f"/api/v1/requests/{hidden}", headers=parent).status_code == 404
+    if request_backend == "mock":
+        store.state().children[seed.CHILD].guardian_ids.remove(seed.PARENT)
+    else:
+        with transaction() as connection:
+            connection.execute(text("DELETE FROM child_guardians WHERE child_id=:c AND user_id=:u"),
+                               {"c": seed.CHILD, "u": seed.PARENT})
+    result = client.get("/api/v1/requests", headers=parent).json()
+    assert result["items"] == [] and result["total"] == 0
+    assert client.get(f"/api/v1/requests/{linked}", headers=parent).status_code == 404
 
 
 def reply_card(request_backend, request_id):
@@ -276,7 +301,8 @@ def test_additional_message_is_stored_with_trace_without_leaking_draft(client, p
                            headers={**parent, "X-Request-ID": "message-trace"}, json={"body": "[TEST] 추가 대화"})
     assert response.status_code == 201
     msg = response.json()["message"]
-    assert set(msg) == {"id", "sender_type", "sender_role", "body", "created_at"}
+    assert set(msg) == {"id", "sender_type", "sender_role", "sender_label", "body", "created_at"}
+    assert msg["sender_label"] == "나"
     assert (msg["sender_type"], msg["sender_role"]) == ("user", "parent")
     data = client.get(f"/api/v1/requests/{rid}", headers=parent).json()
     assert data["messages"][-1] == msg
@@ -390,7 +416,7 @@ def test_out_of_scope_inquiry_sends_fixed_agent_notice_without_cards(
         ("user", "parent", "[TEST] " + body), ("agent", None, notice)]
     staff_messages = client.get(path, headers=teacher).json()["messages"]
     assert staff_messages[-1].pop("scope_notice_kind") == kind
-    assert staff_messages == data["messages"]
+    assert message_content(staff_messages) == message_content(data["messages"])
     for actor in (teacher, director):
         cards = client.get("/api/v1/cards?size=100", headers=actor).json()["items"]
         assert not [c for c in cards if c["request_id"] == rid]
@@ -427,7 +453,7 @@ def test_a_mock_out_of_scope_inquiry_sends_notice_and_waits_for_review(
     assert reply["body"].strip() and body not in reply["body"] and "[TEST]" not in reply["body"]
     staff_messages = client.get(path, headers=teacher).json()["messages"]
     assert staff_messages[-1].pop("scope_notice_kind") == next(k for k, b, _ in SCOPE_CASES if b == body)
-    assert staff_messages == data["messages"]
+    assert message_content(staff_messages) == message_content(data["messages"])
     assert not audit(request_backend, rid, "out_of_scope_answered")
     # 원장이 검토하는 동안에도 담임은 어떤 안내가 나갔는지 목록에서 찾는다.
     assert [r["id"] for r in client.get("/api/v1/requests?answered_by=agent", headers=teacher).json()["items"]] == [rid]
@@ -657,7 +683,7 @@ def test_sent_reply_reopens_latest_card_without_resending_previous_text(client, 
     assert data["card"]["draft"] == {"previous_text": "[TEST] 지난번 회신", "text": ""}
     assert data["card"]["check_result"] is None and "check_unavailable" in data["warnings"]
     assert client.get(f"/api/v1/cards/{old['id']}", headers=teacher).json()["card"]["status"] == "rejected"
-    assert data["messages"] == client.get(f"/api/v1/requests/{rid}", headers=parent).json()["messages"]
+    assert message_content(data["messages"]) == message_content(client.get(f"/api/v1/requests/{rid}", headers=parent).json()["messages"])
     assert [(m["sender_type"], m["sender_role"]) for m in data["messages"]] == [
         ("user", "parent"), ("user", "teacher"), ("user", "parent")]
     assert len(notices(request_backend, rid)) == count + 1
@@ -806,7 +832,7 @@ def test_staff_request_list_preserves_parent_bytes_and_validates_queries(client,
                           params={"answered_by": "agent", "classroom_id": str(seed.CLASS_SUN), "type": "pickup"})
     assert filtered.content == original.content
     assert set(original.json()["items"][0]) == {"id", "type", "title", "status", "updated_at", "status_label", "next_action", "hold_until",
-                                                   "child_id", "child_name", "created_at", "consult_start", "care_date"}
+                                                   "child_id", "child_name", "created_at", "consult_start", "care_date", "urgent"}
     for query in ({"answered_by": "unknown"}, {"classroom_id": "bad"}, {"type": "unknown"}):
         for actor in (parent, teacher):
             err(client.get("/api/v1/requests", headers=actor, params=query), 422, "VALIDATION_FAILED")
@@ -830,3 +856,27 @@ def test_notice_kinds_use_only_sent_message_ids():
     assert notice_kinds([1, 2], old) == {}
     assert notice_kinds([1, 2], [("checked", {"scope_notice_kind": "fee", "message_id": 2}),
                                  ("checked", {"scope_notice_kind": "payment", "message_id": 3})]) == {2: "fee"}
+
+
+def test_director_assignment_is_named_on_parent_list_and_detail(client, parent, request_backend):
+    rid = _create(client, parent, type="inquiry", body="[TEST] 납부 내역을 확인해 주세요").json()["request"]["id"]
+    change_request(request_backend, rid, assignee_id=seed.DIRECTOR, status="awaiting_review")
+    detail = client.get(f"/api/v1/requests/{rid}", headers=parent).json()["request"]
+    assert detail["status_label"] == "원장님 확인 중"
+    assert detail["assignee_role"] == "director"
+    items = client.get("/api/v1/requests", headers=parent).json()["items"]
+    assert next(r for r in items if r["id"] == rid)["status_label"] == "원장님 확인 중"
+
+
+def test_message_author_label_depends_on_viewer(client, parent, teacher, request_backend):
+    rid = _create(client, parent, type="inquiry", body="[TEST] 안내 부탁해요").json()["request"]["id"]
+    change_request(request_backend, rid, status="approved")
+    if request_backend == "mock":
+        store.state().messages.append(store.Message(store.state().next_int(), UUID(rid), "user", seed.TEACHER, "[TEST] 답이에요"))
+    else:
+        from app.modules.requests import commands
+        with transaction() as conn:
+            commands.append_message(conn, seed.ORG, UUID(rid), seed.TEACHER, "[TEST] 답이에요")
+    get = lambda actor: client.get(f"/api/v1/requests/{rid}", headers=actor).json()["messages"][-1]
+    assert get(teacher)["sender_label"] == "나"
+    assert get(parent)["sender_label"] and get(parent)["sender_label"] != "나"

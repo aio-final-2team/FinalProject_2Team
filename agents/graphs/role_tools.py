@@ -282,6 +282,9 @@ class Toolbox:
                                                       self.inputs.get("slot_wanted", {}).get(self.item), fallback)
         return self.wish
 
+    def _mode(self, conn):
+        return self.ports.requests.get_request(conn, self.incident.org_id, self.incident.source_id).get("consult_mode")
+
     def _invoke(self, name, args):
         p, event, item, data = self.ports, self.incident, self.item, self.inputs
         s, org, job = event.scope, event.org_id, item.work_type
@@ -360,6 +363,9 @@ class Toolbox:
             if name == "care" and job in ("medication", "pickup"):
                 return _care_review(p, conn, event, claimed, data.get("care_gaps"), prepared)
             if name == "consult_slots":
+                outside = bool((self.wish or {}).get("outside_hours"))
+                if outside and p.schedule.offered_outside(conn, org, event.source_id):
+                    return RoleResult(item, (outside_reply(self.wish, self._mode(conn)),))
                 rows = _response(p.schedule.consult_slots(*scope, day, event.source_id,
                                                           **({} if self.wish is None else {"wish": self.wish})), list)
                 if args.get("date"):
@@ -367,6 +373,8 @@ class Toolbox:
 
                     rows[:] = [r for r in rows if "start" not in r or r["start"].astimezone(KST).date() == day]
                 self.candidates = rows[:3]
+                if outside and not self.candidates:
+                    return RoleResult(item, (outside_reply(self.wish, self._mode(conn)),))
                 if question := slot_question(self.candidates, beyond=beyond_window(self.wish, s.today)):
                     return RoleResult(item, needs_info=(question,))
                 return self.candidates
@@ -407,6 +415,20 @@ def beyond_window(wish, today):
     """보호자가 바란 날이 모두 상담을 잡을 수 있는 두 주 뒤인가요."""
     first = (wish or {}).get("date_from")
     return bool(first) and (date.fromisoformat(first) - today).days > CONSULTATION_WINDOW_DAYS
+
+
+def outside_reply(wish, mode):
+    """상담 시간 밖의 때를 바란 보호자에게 담임이 직접 답할 빈 회신이다. 무엇을 바라는지와 앱이 못 하는 일을 먼저 알린다."""
+    from app.core.config import settings
+    from app.modules.consultations.slots import wish_label
+
+    opens, closes = settings.work_hours
+    wanted = " · ".join(filter(None, [wish_label(wish), {"video": "화상", "in_person": "대면"}.get(mode)]))
+    lead = (f"보호자가 상담 시간(평일 {opens:%H:%M}~{closes:%H:%M}) 밖의 때를 바라세요." if (wish or {}).get("outside_hours")
+            else "보호자가 맞는 시간이 없어 여쭤보셨어요.")
+    problems = [f"{lead} 바란 때: {wanted}" if wanted else lead, "앱 예약과 화상 방은 원 상담 시간 안에서만 만들 수 있어요."]
+    return CardDraft("needs_info", "manual", {"text": "", "outside_hours": True, "check_result": {
+        "passed": False, "issues": [{"field": "상담 시간", "problem": problem} for problem in problems], "attempt": 0}})
 
 
 def slot_question(candidates, *, beyond=False):

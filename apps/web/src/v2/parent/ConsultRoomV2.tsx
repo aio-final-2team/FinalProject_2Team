@@ -9,11 +9,14 @@ import { useRequest } from "@/api/requests";
 import { kstDate, kstDay } from "@/api/staff";
 import { askMedia, jitsiRoomUrl, useConsultCancel } from "@/api/consult";
 import { useSheetBack } from "@/components/useSheetBack";
+import { dropDraft, useDraft } from "@/lib/draft";
+import { useOnce } from "./once";
 import waitingUrl from "@/assets/brand/buddy-waiting.svg";
 import guideUrl from "@/assets/brand/buddy-guide.svg";
 import doneUrl from "@/assets/brand/buddy-done.svg";
 import { BackTop, Ic, useBackTo } from "./ParentV2Layout";
 import { useDragDismiss, useSheetClose } from "./motion";
+import { useKidPrefix } from "./Todo";
 
 type Booking = { id: string; room: string; period: { start: string; end: string }; mode?: "in_person" | "video"; expected_end_at?: string | null; expected_start_at?: string | null; recording_started_at?: string | null };
 type Join = { room_url: string; provider: "mock" | "jitsi"; opens_at: string; closes_at: string };
@@ -38,6 +41,7 @@ export function ConsultRoomV2() {
   const { requestId = "" } = useParams();
   const d = useRequest(requestId).data;
   const b = (d?.consultation?.booking ?? null) as Booking | null;
+  const kid = useKidPrefix()(d?.request.child_name);
   const title = d?.request.title ?? "상담";
   const back = useBackTo({ to: "/parent/consultations", label: "상담" });
 
@@ -54,17 +58,17 @@ export function ConsultRoomV2() {
       <main className="body"><State img={guideUrl} title="아직 확정된 시간이 없어요" body="선생님이 시간을 정하면 여기서 볼 수 있어요." />
         <Link className="cbtn soft" to={`/parent/requests/${requestId}`}>상담 대화 보기</Link></main></>
   );
-  if (b.mode !== "video") return <InPerson b={b} title={title} requestId={requestId} back={back} />;
-  return <Video b={b} title={title} requestId={requestId} back={back} />;
+  if (b.mode !== "video") return <InPerson b={b} kid={kid} title={title} requestId={requestId} back={back} />;
+  return <Video b={b} kid={kid} title={title} requestId={requestId} back={back} />;
 }
 
-function InPerson({ b, title, requestId, back }: { b: Booking; title: string; requestId: string; back: { to: string; label: string } }) {
+function InPerson({ b, kid, title, requestId, back }: { b: Booking; kid: string; title: string; requestId: string; back: { to: string; label: string } }) {
   const now = useNow();
   const endIso = b.expected_end_at ?? b.period.end; /* 12/23 늦어짐: 서버가 준 끝 시각을 따른다 */
   const past = now > new Date(endIso).getTime();
   return (
     <>
-      <BackTop {...back} title={title} sub={past ? "상담 · 시간 지남" : "상담 · 예약 확정"} />
+      <BackTop {...back} title={title} sub={`${kid}${past ? "상담 · 시간 지남" : "상담 · 예약 확정"}`} />
       <main className="body">
         <section className="card cbig">
           <p className="cday">{day(b.period.start)}</p>
@@ -76,13 +80,13 @@ function InPerson({ b, title, requestId, back }: { b: Booking; title: string; re
         {!past && b.expected_start_at && <p className="cnote" role="status">앞 상담이 길어져 {t(b.expected_start_at)}쯤 시작해요</p>}
         {past
           ? <><p className="cnote">상담 시간이 지났어요. 더 할 말이 있으면 이 상담에 이어서 남겨 주세요</p><Link className="cbtn soft" to={`/parent/requests/${requestId}`}>이어서 말하기</Link></>
-          : <><p className="cnote">기록을 위해 상담을 녹음할 수도 있어요. 녹음하면 선생님이 시작할 때 먼저 말씀드려요.</p><p className="cnote">선생님이 화상으로 바꾸면 알림으로 알려 드려요</p><Link className="cbtn soft" to={`/parent/requests/${requestId}`}>선생님께 할 말 남기기</Link>{now < changeUntil(b) && <ChangeLink b={b} requestId={requestId} />}</>}
+          : <><p className="cnote">기록을 위해 상담을 녹음할 수도 있어요. 녹음하면 선생님이 시작할 때 먼저 말씀드려요.</p><p className="cnote">선생님이 화상으로 바꾸면 알림으로 알려 드려요</p><Link className="cbtn soft" to={`/parent/requests/${requestId}`}>선생님께 할 말 남기기</Link><ChangeLink b={b} kid={kid} requestId={requestId} canChange={now < changeUntil(b)} /></>}
       </main>
     </>
   );
 }
 
-function Video({ b, title, requestId, back }: { b: Booking; title: string; requestId: string; back: { to: string; label: string } }) {
+function Video({ b, kid, title, requestId, back }: { b: Booking; kid: string; title: string; requestId: string; back: { to: string; label: string } }) {
   const now = useNow();
   const start = new Date(b.period.start).getTime();
   const end = new Date(b.expected_end_at ?? b.period.end).getTime(); /* 12/23 늦어짐: 서버가 준 끝 시각 */
@@ -101,7 +105,8 @@ function Video({ b, title, requestId, back }: { b: Booking; title: string; reque
 
   if (room) return <Call requestId={requestId} room={room} start={start} end={end} extendedTo={b.expected_end_at ?? null} recording={!!b.recording_started_at} onLeave={() => setRoom(null)} />;
 
-  const sub = `${day(b.period.start)} ${t(start)} ~ ${t(end)}`;
+  const when = `${day(b.period.start)} ${t(start)} ~ ${t(end)}`;
+  const sub = `${kid}${when}`;
   const talk = <Link className="cbtn link" to={`/parent/requests/${requestId}`}>선생님께 할 말 남기기</Link>;
 
   if (denied) return (
@@ -136,7 +141,7 @@ function Video({ b, title, requestId, back }: { b: Booking; title: string; reque
   const left = Math.max(0, Math.ceil((start - now) / MIN));
   return (
     <>
-      <BackTop {...back} title="화상 상담" sub={`${title} · ${sub}`} />
+      <BackTop {...back} title="화상 상담" sub={`${kid}${title} · ${when}`} />
       <main className="body">
         <State
           img={waitingUrl}
@@ -162,7 +167,7 @@ function Video({ b, title, requestId, back }: { b: Booking; title: string; reque
         {/* #681 태웅님 3번: 403·409는 위에서 따로 안내하고, 서버 오류(500)·연결 끊김은 여기서 알린다 */}
         {join.isError && err?.status !== 403 && err?.status !== 409 && <p className="err" style={{ textAlign: "center" }} role="alert">들어가지 못했어요. 다시 눌러 주세요.</p>}
         {/* 시작 전에만: 시작하면 서버가 409로 막는다(3.70) */}
-        {now < changeUntil(b) && <ChangeLink b={b} requestId={requestId} />}
+        <ChangeLink b={b} kid={kid} requestId={requestId} canChange={now < changeUntil(b)} />
       </main>
     </>
   );
@@ -258,17 +263,17 @@ function LeaveSheet({ onLeave, onStay }: { onLeave: () => void; onStay: () => vo
 
 /* 12/23 성주: 확정 상담 취소·다시 잡기(API 146, 3.70). 이유는 5~300자, 선생님께 알림으로 그대로 가요.
    다시 잡기는 같은 대화에서 새 시간을 고르고, 그냥 취소하면 이 상담은 닫혀요. 시작한 뒤엔 서버가 409로 막아요. */
-function ChangeLink({ b, requestId }: { b: Booking; requestId: string }) {
+function ChangeLink({ b, kid, requestId, canChange }: { b: Booking; kid: string; requestId: string; canChange: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" className="cbtn link cchange" onClick={() => setOpen(true)}>시간 바꾸기·취소</button>
-      {open && <ChangeSheet b={b} requestId={requestId} onDone={() => setOpen(false)} />}
+      {canChange && <button type="button" className="cbtn link cchange" onClick={() => setOpen(true)}>시간 바꾸기·취소</button>}
+      {open && <ChangeSheet b={b} kid={kid} requestId={requestId} onDone={() => setOpen(false)} />}
     </>
   );
 }
 
-function ChangeSheet({ b, requestId, onDone }: { b: Booking; requestId: string; onDone: () => void }) {
+function ChangeSheet({ b, kid, requestId, onDone }: { b: Booking; kid: string; requestId: string; onDone: () => void }) {
   const nav = useNavigate();
   const qc = useQueryClient();
   const m = useConsultCancel(requestId);
@@ -277,18 +282,19 @@ function ChangeSheet({ b, requestId, onDone }: { b: Booking; requestId: string; 
   /* #724와 같게: 시트가 열린 동안 뒤로 가기는 시트만 닫는다 */
   useSheetBack(true, close);
   const [re, setRe] = useState(true);
-  const [reason, setReason] = useState("");
+  const [reason, setReason] = useDraft(`consult-change.${b.id}`); /* 시트를 닫아도 쓰던 이유가 남게 */
+  const once = useOnce();
   const n = reason.trim().length;
   const ok = n >= 5 && n <= 300;
   const err = m.error instanceof ApiError ? m.error : null;
   const send = () => m.mutate({ bookingId: b.id, reason: reason.trim(), reschedule: re }, {
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["consults"] }); nav(`/parent/requests/${requestId}`, { replace: true }); },
+    onSuccess: () => { dropDraft(`consult-change.${b.id}`); setReason(""); qc.invalidateQueries({ queryKey: ["consults"] }); nav(`/parent/requests/${requestId}`, { replace: true }); },
   });
   return (
     <div className={`csheet-bg${closing ? " closing" : ""}`} onClick={close}>
       <section className="csheet cchg" ref={panel} role="dialog" aria-modal="true" aria-labelledby="cchg-t" onClick={(e) => e.stopPropagation()}>
         <div className="sgrab" aria-hidden="true" {...grab}><i /></div>
-        <h2 id="cchg-t">{day(b.period.start)} {t(b.period.start)} 상담</h2>
+        <h2 id="cchg-t">{kid}{day(b.period.start)} {t(b.period.start)} 상담</h2>
         <div className="cchg-pick" role="radiogroup" aria-label="어떻게 할까요">
           <button type="button" role="radio" aria-checked={re} className={re ? "on" : ""} onClick={() => setRe(true)}><b>다른 시간으로 바꾸기</b><span>이 대화에서 새 시간을 다시 골라요</span></button>
           <button type="button" role="radio" aria-checked={!re} className={!re ? "on" : ""} onClick={() => setRe(false)}><b>상담 취소</b><span>이번 상담을 닫아요. 필요하면 새로 신청해요</span></button>
@@ -297,7 +303,7 @@ function ChangeSheet({ b, requestId, onDone }: { b: Booking; requestId: string; 
         <textarea id="cchg-r" className="cchg-r" rows={3} maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="예: 아이 병원 예약과 겹쳤어요" />
         <p className="cchg-hint">{n > 0 && n < 5 ? "5자 이상 적어 주세요" : "이유는 선생님께 알림으로 그대로 가요"}</p>
         {m.isError && <p className="cchg-err" role="alert">{err?.status === 409 ? "지금은 바꿀 수 없어요. 상담이 이미 시작됐거나 바뀌었을 수 있어요." : err?.status === 404 || err?.status === 405 ? "아직 이 기능을 쓸 수 없어요. 상담 대화로 선생님께 남겨 주세요." : "보내지 못했어요. 다시 눌러 주세요."}</p>}
-        <button type="button" className={`cbtn ${re ? "main" : "danger"}`} disabled={!ok || m.isPending} onClick={send}>{m.isPending ? "보내는 중" : re ? "시간 다시 고르기" : "상담 취소하기"}</button>
+        <button type="button" className={`cbtn ${re ? "main" : "danger"}`} disabled={!ok || m.isPending} onClick={() => once(send)}>{m.isPending ? "보내는 중" : re ? "시간 다시 고르기" : "상담 취소하기"}</button>
         <button type="button" className="cbtn link" onClick={close}>그대로 두기</button>
       </section>
     </div>

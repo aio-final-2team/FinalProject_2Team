@@ -130,6 +130,48 @@ def test_parent_edit_made_while_the_model_was_reading_wins(db_client, seeded_db)
     assert care["medication_name"] == "[TEST] 해열 시럽"
 
 
+def edit_while_reading(client, rid, answer, **changes):
+    """AI가 글을 읽는 사이 보호자가 칸을 고쳐요."""
+    def answer_late(*_):
+        edited = client.patch(f"{BASE}/requests/{rid}/care", headers=auth(seed.PARENT), json={"version": 1, **changes})
+        assert edited.status_code == 200, edited.text
+        return answer
+    return answer_late
+
+
+def saved(rid):
+    with db.transaction() as conn:
+        req = commands.get_request(conn, seed.ORG, UUID(rid))
+        return req["care_date"], req["care_detail"]
+
+
+@pytest.mark.parametrize("design", ["legacy", "a"])
+@pytest.mark.parametrize("picked", [False, True])
+def test_the_day_that_was_read_survives_an_edit_of_another_field(db_client, seeded_db, request, monkeypatch, design, picked):
+    """약 이름을 고치는 사이 읽은 1월 4일이 버려져 오늘 일로 남던 것. 보호자가 직접 고른 날은 AI가 바꾸지 않아요."""
+    agent = request.getfixturevalue("agent") if design == "a" else Reader({})
+    rid = submit(db_client, "medication", "[TEST] 개학날 콧물 시럽 2.5ml")
+    today = datetime.now(KST).date()
+    read, chosen = today + timedelta(days=5), today + timedelta(days=2)
+    monkeypatch.setattr(agent, "json", edit_while_reading(
+        db_client, rid, {"medication_dose": "2.5ml", "care_date": str(read)},
+        medication_name="[TEST] 다른 약", **({"care_date": str(chosen)} if picked else {})))
+    run_note(rid) if design == "a" else care_read.read_care(rid, agent)
+    day, detail = saved(rid)
+    assert day == (chosen if picked else read)
+    assert detail["medication_name"] == "[TEST] 다른 약" and detail["medication_dose"] is None  # 앞 약의 양은 새 약에 붙이지 않아요
+
+
+def test_a_reads_only_the_day_when_a_field_was_edited_first(db_client, agent):
+    rid = submit(db_client, "medication", "[TEST] 개학날 콧물 시럽 2.5ml")
+    edited = db_client.patch(f"{BASE}/requests/{rid}/care", headers=auth(seed.PARENT), json={"version": 1, "medication_name": "[TEST] 다른 약"})
+    assert edited.status_code == 200
+    day = datetime.now(KST).date() + timedelta(days=5)
+    agent.answer = {"medication_dose": "2.5ml", "care_date": str(day)}
+    run_note(rid)
+    assert saved(rid)[0] == day and saved(rid)[1]["medication_dose"] is None and agent.calls == 1
+
+
 def test_model_failure_leaves_the_request_for_the_next_sweep(db_client, seeded_db, monkeypatch):
     rid = submit(db_client, "medication", "[TEST] 점심 먹고 콧물 시럽 2.5ml 먹여 주세요.")
     assert care_read.read_care(rid, Reader(ModelError("[TEST] 모델 오류"))) is False
@@ -266,6 +308,92 @@ def test_a_pickup_change_uses_new_guardian_for_human_confirmation(db_client, age
     result = db_client.post(base + "/care-decisions", headers=auth(seed.TEACHER),
                             json=dict(decision, pickup_guardian_id=str(seed.PARENT)))
     assert result.status_code == 200 and result.json()["care"]["pickup_guardian_id"] == str(seed.PARENT)
+
+
+@pytest.mark.parametrize("before,said", [({}, "빈칸"), ({"pickup_relation": "할머니"}, "할머니")])
+@pytest.mark.parametrize("confirmed", [True, False])
+def test_the_person_the_parent_names_later_is_the_one_shown_and_confirmed(db_client, seeded_db, agent, before, said, confirmed):
+    """담임이 확인한 뒤 "이모 김영희가 가요"라고 이어 쓰면 저장만 바뀌고 화면은 확인할 때의 사람이던 것. 이모의 이름에 할머니 관계가 붙지도 않아요."""
+    teacher, parent = auth(seed.TEACHER), auth(seed.PARENT)
+    rid = submit(db_client, "pickup", "[TEST] 오늘 4시에 데리러 가요", **before)
+    agent.answer = {}
+    run_note(rid)
+
+    def decide(version, decision="confirm"):
+        return db_client.post(f"{BASE}/requests/{rid}/care-decisions", headers=teacher, json={"decision": decision, "version": version})
+    if confirmed:
+        assert decide(1).status_code == 200
+    assert db_client.post(f"{BASE}/requests/{rid}/messages", headers=parent, json={"body": "[TEST] 이모 김영희가 가요"}).status_code == 201
+    agent.answer = {"pickup_name": "김영희", "pickup_relation": "이모"}
+    run_note(rid)
+    shown = db_client.get(f"{BASE}/requests/{rid}", headers=teacher).json()
+    row = listed(db_client, rid)
+    for care in (shown["care"], row):
+        assert (care["pickup_name"], care["pickup_relation"]) == ("김영희", "이모"), said
+    assert shown["request"]["status"] == "received" and shown["care"]["confirmed_at"] is None  # 새 사람은 담임이 다시 확인해요
+    assert decide(1).status_code == 409
+    again = decide(2)
+    assert again.status_code == 200 and again.json()["care"]["pickup_name"] == "김영희"
+    with seeded_db.connect() as conn:
+        snapshot = conn.scalar(text("SELECT detail->'pickup_snapshot' FROM events WHERE request_id=:id AND detail->>'care_decision'='confirm' ORDER BY id DESC LIMIT 1"), dict(id=rid))
+    assert (snapshot["pickup_name"], snapshot["pickup_relation"]) == ("김영희", "이모")
+
+
+def test_a_registered_guardian_stays_until_the_parent_or_teacher_changes_it(db_client, agent):
+    """등록된 보호자를 골라 확인한 요청은 글만으로 다른 사람으로 바꾸지 않아요. 확인은 풀려서 담임이 글을 보고 다시 확인해요."""
+    rid = submit(db_client, "pickup", "[TEST] 4시에 데리러 가요", pickup_guardian_id=str(seed.PARENT))
+    url, teacher = f"{BASE}/requests/{rid}", auth(seed.TEACHER)
+    confirm = {"decision": "confirm", "version": 1, "pickup_guardian_id": str(seed.PARENT)}
+    before = db_client.post(url + "/care-decisions", headers=teacher, json=confirm).json()["care"]
+    assert db_client.post(url + "/messages", headers=auth(seed.PARENT), json={"body": "[TEST] 이모 김영희가 가요"}).status_code == 201
+    agent.answer = {"pickup_name": "김영희", "pickup_relation": "이모"}
+    run_note(rid)
+    care = db_client.get(url, headers=teacher).json()["care"]
+    assert care["pickup_guardian_id"] == str(seed.PARENT) and care["pickup_name"] == before["pickup_name"]
+    assert care["confirmed_at"] is None and care["version"] == 2
+
+
+TWO = "[TEST] 오후 2시에 감기시럽 3ml, 오후 3시에 가루약 1포 먹여 주세요"
+FIRST = {"medication_name": "감기시럽", "medication_dose": "3ml", "medication_time": "오후 2시"}
+
+
+@pytest.mark.parametrize("card", [{}, FIRST])
+def test_two_medicines_in_one_text_are_told_to_the_teacher(db_client, agent, card):
+    """한 글에 약이 둘이면 첫 약만 칸에 들어가 담임이 약이 하나인 줄 알던 것(QA 01). 카드가 첫 약만 채워 보내 빈 칸이 없어도 읽어요."""
+    rid = submit(db_client, "medication", TWO, care_date=str(datetime.now(KST).date()), **card)
+    agent.answer = {**FIRST, "many_medications": True}
+    run_note(rid)
+    row = listed(db_client, rid)
+    assert row["care_checks"] == ["medications"]
+    assert [row[key] for key in FIRST] == [card.get(key) for key in FIRST]  # 한 약만 새로 적지 않고, 보호자가 보고 보낸 칸은 그대로예요
+
+
+def test_one_medicine_with_nothing_to_read_changes_nothing(db_client, seeded_db, agent):
+    """칸이 다 찬 약 하나는 읽어도 요청이 그대로예요."""
+    rid = submit(db_client, "medication", "[TEST] 감기시럽 3ml 오후 2시에 먹여 주세요", care_date=str(datetime.now(KST).date()), **FIRST)
+
+    def saved():
+        with seeded_db.connect() as conn:
+            return conn.scalar(text("SELECT care_detail FROM requests WHERE id=:id"), {"id": rid})
+    before = saved()
+    agent.answer = {"many_medications": False}
+    run_note(rid)
+    assert agent.calls and saved() == before and listed(db_client, rid)["version"] == 1
+
+
+def test_another_medicine_in_a_later_message_does_not_mix_with_the_first(db_client, agent):
+    """"감기시럽" 뒤에 "가루약 1포도요"라고 이어 쓰면 감기시럽 1포가 되지 않게, 이미 적힌 약을 같이 보고 읽어요."""
+    rid = submit(db_client, "medication", "[TEST] 감기시럽 먹여 주세요", medication_name="감기시럽")
+    agent.answer = {}
+    run_note(rid)
+    assert db_client.post(f"{BASE}/requests/{rid}/messages", headers=auth(seed.PARENT), json={"body": "[TEST] 가루약 1포도 같이요"}).status_code == 201
+    agent.answer = {"medication_dose": "1포", "many_medications": True}
+    seen, ask = [], agent.json
+    agent.json = lambda system, user: (seen.append(user), ask(system, user))[1]
+    run_note(rid)
+    row = listed(db_client, rid)
+    assert '"filled": {"medication_name": "감기시럽"}' in " ".join(seen)
+    assert (row["medication_name"], row["medication_dose"], row["care_checks"]) == ("감기시럽", None, ["medications"])
 
 
 def test_a_empty_close_holds_and_saves_needs_info(seeded_db):

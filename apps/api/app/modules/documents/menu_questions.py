@@ -268,12 +268,33 @@ def questions(conn, org, doc):
 
 
 def waiting(conn, org):
-    """답을 기다리는 물음이 있는 자료마다 품목 수."""
+    """답을 기다리는 물음이 있는 자료마다 품목 수. 모른다고 한 음식은 알게 될 때까지 다시 묻는다."""
     asked, saved = _open(conn, org)
     count = defaultdict(int)
     for key, foods in asked.items():
-        count[key[0]] += key in saved and not foods.keys() <= saved[key].foods.keys()
+        count[key[0]] += key in saved and any(saved[key].foods.get(food) not in ("yes", "no") for food in foods)
     return {doc: n for doc, n in count.items() if n}
+
+
+def tell(conn, org, days, items):
+    """식단 화면에서 끼니마다 이 품목이 든 음식(yes)과 아직 모르는 음식(unknown). days는 (날짜, 끼니들)이다.
+    안 들었다고 확인된 음식만 빠진다. AI를 부르지 않고, 아직 읽지 못한 음식은 모르는 것으로 준다."""
+    dishes = [(day, meal, dish, tuple(dish["names"].values())) for day, meals in days for meal in meals for dish in meal["dishes"]]
+    if not items or not dishes:
+        return {}
+    known = _known(conn, {(item, dish["name"], labels, listed(meal)) for _, meal, dish, labels in dishes for item in items})
+    saved = answers(conn, org, {meal["document_id"] for _, meal, *_ in dishes})
+    found = defaultdict(lambda: defaultdict(dict))
+    for day, meal, dish, labels in dishes:
+        for item in items:
+            kind, _ = verdict(item, dish["name"], labels, listed(meal), known)
+            row = saved.get((meal["document_id"], item))
+            answer = row and row.foods.get(food_key(day, meal["meal"], dish["name"]))
+            state = {"mark": "yes", "clear": "no"}.get(kind) or (answer if answer in ("yes", "no") else "unknown")
+            if state != "no":
+                found[day, meal["meal"]][item, state][dish["name"]] = None
+    return {key: [dict(item=item, answer=state, foods=list(foods)) for (item, state), foods in sorted(
+        lines.items(), key=lambda line: (line[0][1] != "yes", line[0][0]))] for key, lines in found.items()}
 
 
 def save(user, key, change):

@@ -41,6 +41,17 @@ def open_director(account, body):
         return user_id
 
 
+def org_phone(org_id):
+    with store._lock:
+        return store.state().organizations[org_id].get("phone")
+
+
+def set_org_phone(user, phone):
+    with store._lock:
+        store.state().organizations[user.org_id]["phone"] = phone
+        return phone
+
+
 def create_classroom(user, body):
     with store._lock:
         if any((c.org_id, c.school_year, c.name) == (user.org_id, body.school_year, body.name)

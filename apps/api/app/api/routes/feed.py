@@ -17,7 +17,7 @@ from app.api.schemas.common import errors
 from app.api.schemas.feed import (Album, HidePost, PostList, PostResponse, PostUpload,
                                  FaceReview, FaceConfirmation)
 from app.api.schemas.feed import NeighborhoodList, NeighborhoodPatch, NeighborhoodShared
-from app.api.schemas.feed import Engagement, CommentBody, CommentResponse, CommentList
+from app.api.schemas.feed import Engagement, CommentBody, CommentLikes, CommentResponse, CommentList
 from app.core import access_log, media
 from app.core.constants import MAX_PHOTO_BYTES, MAX_PHOTOS, MAX_POST_BYTES
 from app.core.auth import CurrentUser, current_user
@@ -179,13 +179,23 @@ def comments(post_id: UUID, page: int = Query(1, ge=1), size: int = Query(20, ge
 @router.post("/posts/{post_id}/comments", status_code=201, response_model=CommentResponse,
              responses=errors(401, 403, 404, 422))
 def comment(post_id: UUID, body: CommentBody, user: CurrentUser = Depends(current_user)):
-    return {"comment": backend.feed.comment(user, post_id, body.body)}
+    return {"comment": backend.feed.comment(user, post_id, body.body, body.reply_to)}
 
 
 @router.delete("/comments/{comment_id}", status_code=204, responses=errors(401, 403, 404, 422))
 def delete_comment(comment_id: UUID, user: CurrentUser = Depends(current_user)):
     backend.feed.delete_comment(user, comment_id)
     return Response(status_code=204)
+
+
+@router.put("/comments/{comment_id}/like", response_model=CommentLikes, responses=errors(401, 403, 404, 422))
+def like_comment(comment_id: UUID, user: CurrentUser = Depends(current_user)):
+    return backend.feed.like_comment(user, comment_id, True)
+
+
+@router.delete("/comments/{comment_id}/like", response_model=CommentLikes, responses=errors(401, 403, 404, 422))
+def unlike_comment(comment_id: UUID, user: CurrentUser = Depends(current_user)):
+    return backend.feed.like_comment(user, comment_id, False)
 
 
 class OpenPhotoResponse(StreamingResponse):

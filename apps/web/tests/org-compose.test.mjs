@@ -22,9 +22,17 @@ test('아이가 모두 정해진 사진과 아이 없음으로 정한 사진만 
 
 test('아이 표시 없이 원 전체에 나갈 수 있는 사진은 막아요', () => {
   assert.equal(why({}), '아이 확인');
-  assert.equal(why({ faces: [face(null, { decided_by: 't' })] }, { no_children: ['p'] }), '아이 확인');
+  assert.equal(why({ faces: [face(null, { decided_by: 't' })] }), '');
   assert.equal(why({ faces: [face('a'), face(null)] }, tagged), '얼굴 확인');
   assert.equal(why({ faces: [face('a')] }, { ...tagged, review: [{ photo_id: 'p' }] }), '얼굴 확인');
   assert.equal(why({ faces: [face('a')] }, tagged, ['p']), '얼굴 확인');
   for (const status of ['processing', 'blurry', 'failed']) assert.notEqual(why({ status, faces: [face('a')] }, tagged), '');
+});
+
+test('[TEST] 없어요로 모두 정한 오검출 얼굴은 허용하고 미확인 얼굴은 막아요', () => {
+  const settled = face(null, { decision: 'unknown', decided_by: 't', decided_at: '2026-12-30T03:00:00Z' });
+  assert.equal(why({ faces: [settled, { ...settled, id: 'f2' }] }), '');
+  assert.equal(why({ faces: [settled, face(null)] }), '얼굴 확인');
+  assert.equal(why({ faces: [settled] }, { review: [{ photo_id: 'p' }] }), '얼굴 확인');
+  assert.equal(why({ faces: [settled] }, {}, ['p']), '얼굴 확인');
 });

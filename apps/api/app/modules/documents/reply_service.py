@@ -139,6 +139,10 @@ def earlier_text(conn, incident, item, req):
             piece = masked[max(a, start):min(b, end, begin)].strip() if parent else ""
             if piece and piece not in found:
                 found.append(piece)
+    # 앞 조각이 투약·하원이라 통째로 뺐어도, 이 질문이 기대는 말("1월 4일 개학날")은 알아야 엉뚱한 날을 답하지 않는다.
+    for _, a, b in next(((r["flags"] or {}).get("leans_on") or () for r in rows if r["own"]), ()):
+        if not any(masked[a:b] in piece for piece in found):
+            found.append(masked[a:b])
     kept, left = [], EARLIER_MAX
     for piece in reversed(found):  # 가까운 글부터 담는다
         if left <= 0:

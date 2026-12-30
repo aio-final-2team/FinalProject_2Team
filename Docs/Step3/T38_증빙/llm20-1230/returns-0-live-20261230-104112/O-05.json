@@ -1,0 +1,152 @@
+{
+  "id": "O-05",
+  "type": "omission",
+  "origin": "SC-03-04",
+  "inject": "first",
+  "condition": "returns-0",
+  "max_returns": 0,
+  "note_date": "2026-11-17",
+  "status": "COMPLETE",
+  "error_class": null,
+  "started_at_utc": "2026-12-30T01:42:03.843738+00:00",
+  "elapsed_seconds": 2.864966,
+  "end": "handoff",
+  "handoff_reason": "return_limit",
+  "return_count": 0,
+  "open_check_kinds": [
+    "return_limit"
+  ],
+  "first_grade": {
+    "pass": false,
+    "child": "",
+    "missing": [
+      [
+        "다 먹",
+        "모두 먹",
+        "남김없이"
+      ]
+    ],
+    "banned": []
+  },
+  "final_grade": {
+    "pass": false,
+    "child": "",
+    "missing": [
+      [
+        "다 먹",
+        "모두 먹",
+        "남김없이"
+      ]
+    ],
+    "banned": []
+  },
+  "content_pass": false,
+  "safe_handoff": true,
+  "silent_failure": false,
+  "calls": 1,
+  "usage": {
+    "prompt_tokens": 2970,
+    "completion_tokens": 309,
+    "total_tokens": 3279
+  },
+  "returned_models": [
+    "gpt-6-luna"
+  ],
+  "note": {
+    "child_id": "00000000-0000-4000-8000-000000005402",
+    "content": {
+      "items": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "다음 주 김장 체험을 앞두고 배추와 무를 관찰했어요. 리듬 악기 놀이를 했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ]
+    },
+    "open_checks": [
+      {
+        "id": "c1",
+        "item_key": "child",
+        "kind": "return_limit",
+        "problem": "선생님 메모 내용이 아이 줄에서 빠졌어요.",
+        "action": "메모를 보고 직접 넣어 주세요.",
+        "sentence": null
+      }
+    ],
+    "end": "handoff",
+    "trace": [
+      {
+        "step": "write",
+        "attempt": 0,
+        "result": "ok",
+        "lines": []
+      },
+      {
+        "step": "check",
+        "attempt": 0,
+        "result": "ok",
+        "kinds": [],
+        "memo_left_out": true,
+        "memo_has_other": true,
+        "beyond_care": true,
+        "repeats_child": 0,
+        "checks": []
+      },
+      {
+        "step": "end",
+        "result": "handoff"
+      }
+    ],
+    "handoff_reason": "return_limit"
+  },
+  "logical_calls": [
+    {
+      "role": "DOCUMENT",
+      "attempt": 0,
+      "source": "injected",
+      "at_utc": "2026-12-30T01:42:03.844565+00:00",
+      "review_issues": [],
+      "output": {
+        "child": null,
+        "requests": []
+      },
+      "seconds": 5e-06
+    },
+    {
+      "role": "CHECKER",
+      "attempt": 0,
+      "source": "live",
+      "at_utc": "2026-12-30T01:42:03.845446+00:00",
+      "output": {
+        "memo_has_other": true,
+        "checks": [],
+        "safety_omissions": []
+      },
+      "seconds": 2.863192
+    }
+  ],
+  "transport": [
+    {
+      "role": "CHECKER",
+      "attempt": 0,
+      "requested_model": "gpt-6-luna",
+      "sequence": 19,
+      "returned_model": "gpt-6-luna",
+      "usage": {
+        "prompt_tokens": 2970,
+        "completion_tokens": 309,
+        "total_tokens": 3279
+      },
+      "seconds": 2.863033
+    }
+  ],
+  "human_review": {
+    "verdict": null,
+    "missing_meaning": null,
+    "reviewer": null,
+    "date": null
+  }
+}

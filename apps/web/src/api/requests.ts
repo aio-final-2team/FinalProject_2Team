@@ -16,6 +16,7 @@ export const usePickupGuardians = (childId?: string) =>
   useQuery({ queryKey: ["pickup-guardians", childId], enabled: !!childId, queryFn: () => api<{ items: PickupGuardian[] }>(`/api/v1/children/${childId}/pickup-guardians`).then((r) => r.items) });
 export type CareView = Omit<CareInput, "pickup_time"> & { pickup_time?: string | null; version: number; unregistered_pickup: boolean; missing_fields: string[]; confirmed_at: string | null; completed_at: string | null; result_line?: string | null; care_date?: string | null; undone?: { reason_text: string; at: string } | null };
 export type RequestSummary = {
+  assignee_role?: "teacher" | "director" | null;
   id: string;
   type: string;
   title: string | null;
@@ -33,6 +34,8 @@ export type RequestSummary = {
   child_name?: string | null;
   /** 투약·하원을 할 날 YYYY-MM-DD(KST). 다른 요청은 null */
   care_date?: string | null;
+  /** 급한 글로 읽었는지(12/30) */
+  urgent?: boolean;
 };
 /** 상담 후보 시간. status: proposed(제안) · chosen_by_parent(학부모가 고름) · booked(확정) · discarded(충돌로 버림) */
 export type Slot = { id: number; period: { start: string; end: string }; room: string; status: string };
@@ -40,16 +43,21 @@ export type Slot = { id: number; period: { start: string; end: string }; room: s
 export type Cancellation = { id: number; period: { start: string; end: string }; reason: string; cancelled_by: "teacher" | "parent"; cancelled_at: string; rescheduled: boolean };
 export type RequestDetail = {
   request: RequestSummary & { body?: string; missing_fields: string[]; parent_confirmed_at: string | null; created_at: string };
-  messages: { id: number; scope_notice_kind?: string; sender_type: "user" | "agent" | "system"; sender_role?: "parent" | "teacher" | "director" | null; body: string; created_at: string }[];
+  messages: { id: number; scope_notice_kind?: string; sender_label?: string | null; sender_type: "user" | "agent" | "system"; sender_role?: "parent" | "teacher" | "director" | null; body: string; created_at: string }[];
   timeline: { label: string; at: string; stage?: "received" | "review" | "answered" | "closed" | null }[];
   /** 돌봄 메모 확인 대기(서버 #377). 서버가 아직 안 주면 없다 */
   memory_candidates?: { id: number; child_name: string; content: string }[];
-  consultation?: { slots: Slot[]; booking: { id: string; room: string; period: { start: string; end: string }; mode?: "in_person" | "video"; expected_end_at?: string | null } | null; cancellations?: Cancellation[]; /** 바란 때에 빈 시간이 없어 다른 때만 왔다 */ off_wish?: boolean } | null;
+  consultation?: { slots: Slot[]; booking: { id: string; room: string; period: { start: string; end: string }; mode?: "in_person" | "video"; expected_end_at?: string | null } | null; cancellations?: Cancellation[]; /** 바란 때에 빈 시간이 없어 다른 때만 왔다 */ off_wish?: boolean;
+    requested_mode?: "in_person" | "video" | null; open_hours?: { opens: string; closes: string } | null; /** 바란 때가 모두 원이 상담하는 시간 밖이다 */ outside_hours?: boolean;
+    /** 선생님께 여쭤보고 답을 기다린다 */ asked_teacher?: boolean; /** 고를 시간이 없을 때 묻는 말 */ question?: string | null; /** '맞는 시간이 없어요'로 내가 알린 때 */ wishes?: { text: string; at: string }[] } | null;
   sources?: { document_title: string; location: string | null; effective_from: string | null }[];
   rejection?: { reason_code: string; reason_text: string } | null;
   /** 투약·귀가 요청일 때만 있다 */
   care?: CareView | null;
+  /** 이어진 다른 요청. split=이 글에서 따로 접수한 부탁·질문, day=여러 날 부탁의 다른 날 */
+  linked?: LinkedRequest[];
 };
+export type LinkedRequest = { id: string; type: string; status: string; care_date?: string | null; why: "split" | "day" | "med"; title?: string | null; message_id?: number | null };
 
 /** 교직원 요청 목록 항목(API GET /requests, 교직원). 서버가 아직 열지 않았으면 빈 목록이다 */
 export type StaffRequest = RequestSummary & { child_id: string | null; child_name: string | null; requester_name: string | null; answered_by: "agent" | "staff" | null; classroom_id: string | null; intent?: RequestIntent | null };
@@ -98,7 +106,7 @@ export function useCreateRequest() {
   const sent = useRef({ content: "", key: "" });
   return useMutation({
     /* consult_mode: 상담 신청에서 보호자가 고른 방식(화상·대면). 선택 기능이 꺼져 있으면 보내지 않는다(서버가 화상을 422로 거절) */
-    mutationFn: (b: { type: RequestType; body: string; child_id: string; previous_request_id?: string | null; consult_mode?: "in_person" | "video" } & CareInput) => {
+    mutationFn: (b: { type: RequestType; body: string; child_id: string; previous_request_id?: string | null; consult_mode?: "in_person" | "video"; care_date?: string; care_dates?: string[]; medications?: Pick<CareInput, "medication_name" | "medication_dose" | "medication_time">[] } & CareInput) => {
       const content = JSON.stringify([new Date().toDateString(), b]);
       if (sent.current.content !== content) sent.current = { content, key: uuid() };
       return api<{ request: { id: string; status: string } }>("/api/v1/requests", {
@@ -113,6 +121,9 @@ export function useCreateRequest() {
     },
   });
 }
+
+/** 전한 요청에 보태는 말. 여러 날로 접수한 투약·귀가면 아직 끝나지 않은 모든 날에 붙는다 */
+export const addToSent = (id: string, body: string) => api(`/api/v1/requests/${id}/messages`, { method: "POST", body: JSON.stringify({ body, all_days: true }) });
 
 export function usePostMessage(id: string) {
   const qc = useQueryClient();
@@ -151,7 +162,7 @@ export function usePatchCare(id: string) {
   const qc = useQueryClient();
   return useMutation({
     /* version은 상세 care.version(입력 판). 생략한 칸은 그대로 두고 null을 보내면 비운다 */
-    mutationFn: (b: { version: number } & { [K in keyof CareInput]?: string | null }) => api<{ care?: CareView }>(`/api/v1/requests/${id}/care`, { method: "PATCH", body: JSON.stringify(b) }),
+    mutationFn: (b: { version: number } & { [K in keyof CareInput | "care_date"]?: string | null }) => api<{ care?: CareView }>(`/api/v1/requests/${id}/care`, { method: "PATCH", body: JSON.stringify(b) }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["request", id] });
       qc.invalidateQueries({ queryKey: ["my-requests"] });
@@ -163,7 +174,7 @@ export function usePatchCare(id: string) {
 export function useChooseSlots(id: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (b: { slot_ids: number[] } | { none_fit: true; preferred_times: string }) => api(`/api/v1/requests/${id}/slot-choices`, { method: "POST", body: JSON.stringify(b) }),
+    mutationFn: (b: { slot_ids: number[] } | { none_fit: true; preferred_times?: string; ask_teacher?: true }) => api(`/api/v1/requests/${id}/slot-choices`, { method: "POST", body: JSON.stringify(b) }),
     onSettled: () => {
       qc.invalidateQueries({ queryKey: ["request", id] });
       qc.invalidateQueries({ queryKey: ["my-requests"] });

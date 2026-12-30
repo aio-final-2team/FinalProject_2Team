@@ -7,6 +7,8 @@ from agents.photos.quality import BLUR_THRESHOLD
 
 # 지운 글·댓글 자리에 남기는 글이에요. 내용은 지우고 누가 언제 지웠는지만 남겨요.
 ERASED = "(지운 글)"
+# 답글이 남아 있는 댓글을 지우면 그 자리에 이 말만 보여요. 옛 앱도 본문으로 봐요.
+GONE_COMMENT = "지운 댓글이에요"
 
 
 def lane_access(user, lane, target_id, classrooms, children, deny):
@@ -109,10 +111,24 @@ def comment_author(user, post, comment, name, org_name, role):
     return f"{org_name} " + {"teacher": "선생님", "director": "원장님"}.get(role, "학부모")
 
 
-def comment_view(user, post, comment, name, org_name, role):
-    return {key: comment[key] for key in ("id", "post_id", "body", "created_at")} | {
-        "author_label": comment_author(user, post, comment, name, org_name, role),
-        "can_delete": can_delete_comment(user, post, comment)}
+def comment_view(user, post, comment, author, target=None):
+    """author·target은 쓴 사람과 답을 받은 사람이에요(author_id·org_id·name·org_name·role)."""
+    label = lambda who: comment_author(user, post, who, who["name"], who["org_name"], who["role"])
+    gone = comment["deleted_at"] is not None
+    return {key: comment[key] for key in ("id", "post_id", "created_at", "parent_id", "like_count", "liked_by_me")} | {
+        "body": GONE_COMMENT if gone else comment["body"], "author_label": "" if gone else label(author),
+        "reply_to_label": label(target) if target else None, "deleted": gone,
+        "can_delete": not gone and can_delete_comment(user, post, comment)}
+
+
+def comment_notices(user, post, comment, answered):
+    """새 댓글을 알릴 사람과 앱 안 한 줄이에요. 한 사람에게 한 번만, 지운 댓글의 주인과 나는 빼요."""
+    people = {post["author_id"]: (post["org_id"], None)}
+    for row in answered:
+        # 동네 공개를 끈 글은 다른 원 사람이 더 못 열어요.
+        if not row["deleted_at"] and (row["org_id"] == post["org_id"] or post.get("share_neighborhood")):
+            people[row["author_id"]] = (row["org_id"], "내 댓글에 답글이 달렸어요")
+    return [(uid, org, body, f"feed_comment:{comment['id']}:{uid}") for uid, (org, body) in people.items() if uid != user.id]
 
 
 def page(items, page, size, sort):

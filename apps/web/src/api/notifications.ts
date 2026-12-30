@@ -3,6 +3,7 @@ import { api } from "./client";
 
 /** API 11(3.11) 알림 목록·읽음. 알림장 알림은 subject_type = daily_note */
 export type Notification = {
+  target?: { kind: "unavailable" | "request" | "care" | "card" | "consultation" | "daily_note" | "class_meetup" | "org_post" | "join_requests"; id?: string | null; child_id?: string | null; classroom_id?: string | null; note_date?: string | null } | null;
   id: number;
   kind: string;
   title: string;
@@ -26,6 +27,8 @@ export const useNotifications = () =>
     queryKey: ["notifications"],
     queryFn: () => api<{ items: Notification[]; total: number }>("/api/v1/notifications?size=50"),
     refetchInterval: 20_000,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: "always",
   });
 
 export function useReadNotification() {

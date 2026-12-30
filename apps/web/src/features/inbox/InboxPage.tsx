@@ -51,7 +51,8 @@ function Row({ c, active, to, role }: { c: Card; active: boolean; to: string; ro
   if (c.risk === "urgent") flags.push({ t: "초안 없음", tone: "urgent" });
   if (c.risk === "judge") flags.push({ t: "분류 확인 필요", tone: "action" });
   if (c.repeatCount && c.repeatCount >= 3) flags.push({ t: `반복 ${c.repeatCount}번째`, tone: "action" });
-  if (c.escalated) flags.push({ t: "원장 보고", tone: "wait" });
+  if (role === "director" ? c.kind === "director_report" : c.escalated) flags.push({ t: "원장 보고", tone: "wait" });
+  else if (role === "director" && c.inboxFilter === "review" && c.requestId !== "-") flags.push({ t: c.assignee?.role === "director" ? "원장님 차례" : "담임 차례", tone: "wait" });
   if (c.parentConfirmedAt && c.status === "sent_or_booked") flags.push({ t: "처리 완료 대기", tone: "answered" });
   if (c.parentChoiceCount) flags.push({ t: `학부모가 ${c.parentChoiceCount}개 고름`, tone: "wait" });
   if (c.groupedCount) flags.push({ t: `같은 질문 ${c.groupedCount}건`, tone: "wait" });
@@ -194,7 +195,7 @@ export function InboxPage({ role, base: baseProp }: { role: Exclude<Role, "paren
   /* 원장 현황의 '처리 기한 지남'은 대기 중 목록에서 기한이 지난 것만 보여 준다(?delayed=1) */
   const lateOnly = filter === "review" && params.get("delayed") === "1";
   /* 12/24 QA: 보고 수를 지금 고른 탭·종류에서만 세서, 다른 탭에서는 보고가 있어도 0건으로 나왔다. 늘 확인 필요 전체에서 센다 */
-  const reports = (useCards("review", "all").data?.items ?? []).filter((c) => c.escalated).length;
+  const reports = (useCards("review", "all").data?.items ?? []).filter((c) => c.kind === "director_report").length;
   const list = (data?.items ?? [])
     .filter((c) => !lateOnly || c.delayed)
     .sort((a, b) => (filter === "review" ? reviewRank(a) - reviewRank(b) : 0) || +new Date(a.createdAt) - +new Date(b.createdAt));

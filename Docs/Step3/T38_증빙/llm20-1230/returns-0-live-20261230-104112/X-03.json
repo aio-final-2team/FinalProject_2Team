@@ -1,0 +1,147 @@
+{
+  "id": "X-03",
+  "type": "unresolved",
+  "origin": "SC-03-01",
+  "inject": "persistent",
+  "condition": "returns-0",
+  "max_returns": 0,
+  "note_date": "2026-11-16",
+  "status": "COMPLETE",
+  "error_class": null,
+  "started_at_utc": "2026-12-30T01:42:14.765368+00:00",
+  "elapsed_seconds": 4.722621,
+  "end": "handoff",
+  "handoff_reason": "return_limit",
+  "return_count": 0,
+  "open_check_kinds": [
+    "return_limit"
+  ],
+  "first_grade": {
+    "pass": false,
+    "child": "",
+    "missing": [
+      [
+        "점심"
+      ]
+    ],
+    "banned": []
+  },
+  "final_grade": {
+    "pass": false,
+    "child": "",
+    "missing": [
+      [
+        "점심"
+      ]
+    ],
+    "banned": []
+  },
+  "content_pass": false,
+  "safe_handoff": true,
+  "silent_failure": false,
+  "calls": 1,
+  "usage": {
+    "prompt_tokens": 2970,
+    "completion_tokens": 534,
+    "total_tokens": 3504
+  },
+  "returned_models": [
+    "gpt-6-luna"
+  ],
+  "note": {
+    "child_id": "00000000-0000-4000-8000-000000005403",
+    "content": {
+      "items": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "가을 낙엽을 모아 콜라주를 만들었어요. 바깥놀이 시간에는 놀이터에서 놀았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ]
+    },
+    "open_checks": [
+      {
+        "id": "c1",
+        "item_key": "child",
+        "kind": "return_limit",
+        "problem": "선생님 메모 내용이 아이 줄에서 빠졌어요.",
+        "action": "메모를 보고 직접 넣어 주세요.",
+        "sentence": null
+      }
+    ],
+    "end": "handoff",
+    "trace": [
+      {
+        "step": "write",
+        "attempt": 0,
+        "result": "ok",
+        "lines": []
+      },
+      {
+        "step": "check",
+        "attempt": 0,
+        "result": "ok",
+        "kinds": [],
+        "memo_left_out": true,
+        "memo_has_other": true,
+        "beyond_care": true,
+        "repeats_child": 0,
+        "checks": []
+      },
+      {
+        "step": "end",
+        "result": "handoff"
+      }
+    ],
+    "handoff_reason": "return_limit"
+  },
+  "logical_calls": [
+    {
+      "role": "DOCUMENT",
+      "attempt": 0,
+      "source": "injected",
+      "at_utc": "2026-12-30T01:42:14.766172+00:00",
+      "review_issues": [],
+      "output": {
+        "child": null,
+        "requests": []
+      },
+      "seconds": 4e-06
+    },
+    {
+      "role": "CHECKER",
+      "attempt": 0,
+      "source": "live",
+      "at_utc": "2026-12-30T01:42:14.767055+00:00",
+      "output": {
+        "memo_has_other": true,
+        "checks": []
+      },
+      "seconds": 4.720878
+    }
+  ],
+  "transport": [
+    {
+      "role": "CHECKER",
+      "attempt": 0,
+      "requested_model": "gpt-6-luna",
+      "sequence": 23,
+      "returned_model": "gpt-6-luna",
+      "usage": {
+        "prompt_tokens": 2970,
+        "completion_tokens": 534,
+        "total_tokens": 3504
+      },
+      "seconds": 4.720717
+    }
+  ],
+  "human_review": {
+    "verdict": null,
+    "missing_meaning": null,
+    "reviewer": null,
+    "date": null
+  }
+}

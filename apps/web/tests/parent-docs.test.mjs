@@ -17,6 +17,7 @@ const { list, notice, all } = await fixture(`
   '@/api/documents': `export const DOC_TYPE_LABEL = { notice: '가정통신문', menu: '식단표' };
     export const useDocuments = () => globalThis.docs;
     export const useDocument = () => ({ data: { title: '식단표 · 1/4', display_title: '[TEST] 1월 식단표', doc_type: 'menu', effective_from: '2027-01-04', chunks: [], ...globalThis.opened } });`,
+  '@/api/orgPhone': 'export const useOrgPhone = () => ({ data: globalThis.orgPhone });',
   '@/app/session': 'export const useSession = () => ({});',
   '@/app/theme': 'export const useTheme = () => ({}); export const setTheme = () => {};',
   '@/app/usePushOpen': 'export const usePushOpen = () => {};',
@@ -94,4 +95,14 @@ test('목록은 이번 주·다음 주·이전 순이고, 한 자료는 한 번�
   for (const id of ['p', 'm', 't', 's', 'n', 'f', 'o3']) assert.equal(html.split(`notice/${id}?`).length, 2, id);
   assert.match(list({ data: [doc('n', 'notice', '[TEST] 새해 안내', '2027-01-04')] }), /다음 주 \(/);
   assert.doesNotMatch(html, /지난 안내 0/);
+});
+
+test('원 전화번호는 원장님이 적은 번호로만 걸리고, 없으면 가정통신문을 보라고 해요', () => {
+  globalThis.orgPhone = undefined; // 아직 모를 때는 없다고 말하지 않아요
+  assert.doesNotMatch(all() + notice('/parent/notice/m1'), /원에 전화하기/);
+  globalThis.orgPhone = '02-1234-5678';
+  assert.match(all(), /href="tel:0212345678".*원에 전화하기.*02-1234-5678/);
+  assert.match(notice('/parent/notice/m1'), /href="tel:0212345678"/);
+  globalThis.orgPhone = null;
+  assert.match(all(), /href="\/parent\/all\/docs"[^>]*>(?:(?!<\/a>).)*원에 전화하기(?:(?!<\/a>).)*가정통신문에 적힌 번호를 봐 주세요/);
 });

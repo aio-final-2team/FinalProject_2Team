@@ -42,7 +42,8 @@ def test_seed_request_has_first_guardian_message(client, request_id, request_typ
     response = client.get(f"{BASE}/requests/{request_id}", headers={"Authorization": "Bearer " + token})
     assert response.status_code == 200, response.text
     data = response.json()
-    assert set(data) == {"request", "messages", "timeline", "consultation", "rejection", "sources", "care", "memory_candidates"}
+    assert set(data) == {"request", "messages", "timeline", "consultation", "rejection", "sources", "care", "memory_candidates",
+                         "linked"}
     req = data["request"]
     assert (req["id"], req["type"], req["title"], req["status"]) == (str(request_id), request_type, body, "received")
     # 원문만 있는 투약 시드는 구조화 필수값을 추측하지 않고 누락으로 표시해요(T46 15a).
@@ -243,8 +244,9 @@ def test_document_list_and_detail_show_error_only_for_current_failure(
 @pytest.mark.parametrize("old_status", ["superseded", "conflict_pending"])
 def test_document_duplicate_precedes_replacement_state_check(client, teacher, read_backend, old_status):
     def upload(content, **extra):
+        room = {} if any("classroom_ids" in key for key in extra) else {"classroom_ids[]": str(seed.CLASS_STAR)}
         return client.post(BASE + "/documents", headers=teacher, data={
-            "doc_type": "notice", "visibility": "all", "effective_from": "2026-11-23", **extra},
+            "doc_type": "notice", "visibility": "all", "effective_from": "2026-11-23", **room, **extra},
             files={"file": ("[TEST] 자료.txt", content.encode(), "text/plain")})
 
     original = upload("[TEST] 기존 안내")

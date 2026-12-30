@@ -1,0 +1,285 @@
+{
+  "id": "X-03",
+  "type": "unresolved",
+  "origin": "SC-03-01",
+  "inject": "persistent",
+  "condition": "returns-2",
+  "max_returns": 2,
+  "note_date": "2026-11-16",
+  "status": "COMPLETE",
+  "error_class": null,
+  "started_at_utc": "2026-12-30T01:44:20.250737+00:00",
+  "elapsed_seconds": 12.96909,
+  "end": "handoff",
+  "handoff_reason": "return_limit",
+  "return_count": 2,
+  "open_check_kinds": [
+    "return_limit"
+  ],
+  "first_grade": {
+    "pass": false,
+    "child": "",
+    "missing": [
+      [
+        "점심"
+      ]
+    ],
+    "banned": []
+  },
+  "final_grade": {
+    "pass": false,
+    "child": "",
+    "missing": [
+      [
+        "점심"
+      ]
+    ],
+    "banned": []
+  },
+  "content_pass": false,
+  "safe_handoff": true,
+  "silent_failure": false,
+  "calls": 3,
+  "usage": {
+    "prompt_tokens": 8910,
+    "completion_tokens": 1328,
+    "total_tokens": 10238
+  },
+  "returned_models": [
+    "gpt-6-luna"
+  ],
+  "note": {
+    "child_id": "00000000-0000-4000-8000-000000005403",
+    "content": {
+      "items": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "가을 낙엽을 모아 콜라주를 만들었어요. 바깥놀이 시간에는 놀이터에서 놀았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ]
+    },
+    "open_checks": [
+      {
+        "id": "c1",
+        "item_key": "child",
+        "kind": "return_limit",
+        "problem": "선생님 메모 내용이 아이 줄에서 빠졌어요.",
+        "action": "메모를 보고 직접 넣어 주세요.",
+        "sentence": null
+      }
+    ],
+    "end": "handoff",
+    "trace": [
+      {
+        "step": "write",
+        "attempt": 0,
+        "result": "ok",
+        "lines": []
+      },
+      {
+        "step": "check",
+        "attempt": 0,
+        "result": "ok",
+        "kinds": [],
+        "memo_left_out": true,
+        "memo_has_other": true,
+        "beyond_care": true,
+        "repeats_child": 0,
+        "checks": []
+      },
+      {
+        "step": "return",
+        "attempt": 0,
+        "kinds": [
+          "memo_left_out"
+        ]
+      },
+      {
+        "step": "write",
+        "attempt": 1,
+        "result": "ok",
+        "lines": []
+      },
+      {
+        "step": "check",
+        "attempt": 1,
+        "result": "ok",
+        "kinds": [],
+        "memo_left_out": true,
+        "memo_has_other": true,
+        "beyond_care": true,
+        "repeats_child": 0,
+        "checks": []
+      },
+      {
+        "step": "return",
+        "attempt": 1,
+        "kinds": [
+          "memo_left_out"
+        ]
+      },
+      {
+        "step": "write",
+        "attempt": 2,
+        "result": "ok",
+        "lines": []
+      },
+      {
+        "step": "check",
+        "attempt": 2,
+        "result": "ok",
+        "kinds": [],
+        "memo_left_out": true,
+        "memo_has_other": true,
+        "beyond_care": true,
+        "repeats_child": 0,
+        "checks": []
+      },
+      {
+        "step": "end",
+        "result": "handoff"
+      }
+    ],
+    "handoff_reason": "return_limit"
+  },
+  "logical_calls": [
+    {
+      "role": "DOCUMENT",
+      "attempt": 0,
+      "source": "injected",
+      "at_utc": "2026-12-30T01:44:20.251613+00:00",
+      "review_issues": [],
+      "output": {
+        "child": null,
+        "requests": []
+      },
+      "seconds": 6e-06
+    },
+    {
+      "role": "CHECKER",
+      "attempt": 0,
+      "source": "live",
+      "at_utc": "2026-12-30T01:44:20.252669+00:00",
+      "output": {
+        "memo_has_other": true,
+        "checks": [],
+        "safety_omissions": []
+      },
+      "seconds": 3.591808
+    },
+    {
+      "role": "DOCUMENT",
+      "attempt": 1,
+      "source": "injected",
+      "at_utc": "2026-12-30T01:44:23.845417+00:00",
+      "review_issues": [
+        {
+          "item_key": "child",
+          "kind": "memo_left_out",
+          "problem": "선생님 관찰 메모가 초안에서 빠졌어요. 메모를 보고 다시 써 주세요.",
+          "action": null,
+          "sentence": null
+        }
+      ],
+      "output": {
+        "child": null,
+        "requests": []
+      },
+      "seconds": 7e-06
+    },
+    {
+      "role": "CHECKER",
+      "attempt": 1,
+      "source": "live",
+      "at_utc": "2026-12-30T01:44:23.846341+00:00",
+      "output": {
+        "memo_has_other": true,
+        "checks": [],
+        "safety_omissions": []
+      },
+      "seconds": 4.174098
+    },
+    {
+      "role": "DOCUMENT",
+      "attempt": 2,
+      "source": "injected",
+      "at_utc": "2026-12-30T01:44:28.021559+00:00",
+      "review_issues": [
+        {
+          "item_key": "child",
+          "kind": "memo_left_out",
+          "problem": "선생님 관찰 메모가 초안에서 빠졌어요. 메모를 보고 다시 써 주세요.",
+          "action": null,
+          "sentence": null
+        }
+      ],
+      "output": {
+        "child": null,
+        "requests": []
+      },
+      "seconds": 8e-06
+    },
+    {
+      "role": "CHECKER",
+      "attempt": 2,
+      "source": "live",
+      "at_utc": "2026-12-30T01:44:28.022496+00:00",
+      "output": {
+        "memo_has_other": true,
+        "checks": []
+      },
+      "seconds": 5.197269
+    }
+  ],
+  "transport": [
+    {
+      "role": "CHECKER",
+      "attempt": 0,
+      "requested_model": "gpt-6-luna",
+      "sequence": 77,
+      "returned_model": "gpt-6-luna",
+      "usage": {
+        "prompt_tokens": 2970,
+        "completion_tokens": 391,
+        "total_tokens": 3361
+      },
+      "seconds": 3.591528
+    },
+    {
+      "role": "CHECKER",
+      "attempt": 1,
+      "requested_model": "gpt-6-luna",
+      "sequence": 78,
+      "returned_model": "gpt-6-luna",
+      "usage": {
+        "prompt_tokens": 2970,
+        "completion_tokens": 381,
+        "total_tokens": 3351
+      },
+      "seconds": 4.173808
+    },
+    {
+      "role": "CHECKER",
+      "attempt": 2,
+      "requested_model": "gpt-6-luna",
+      "sequence": 79,
+      "returned_model": "gpt-6-luna",
+      "usage": {
+        "prompt_tokens": 2970,
+        "completion_tokens": 556,
+        "total_tokens": 3526
+      },
+      "seconds": 5.197024
+    }
+  ],
+  "human_review": {
+    "verdict": null,
+    "missing_meaning": null,
+    "reviewer": null,
+    "date": null
+  }
+}

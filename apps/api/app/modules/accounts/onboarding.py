@@ -64,6 +64,17 @@ def open_director(account, body):
         return member["id"]
 
 
+def org_phone(org_id):
+    with transaction() as connection:
+        return connection.scalar(text("SELECT phone FROM organizations WHERE id=:org"), {"org": org_id})
+
+
+def set_org_phone(user, phone):
+    with transaction() as connection:
+        connection.execute(text("UPDATE organizations SET phone=:phone WHERE id=:org"), {"org": user.org_id, "phone": phone})
+    return phone
+
+
 def create_classroom(user, body):
     with transaction() as connection:
         row = connection.execute(text("""

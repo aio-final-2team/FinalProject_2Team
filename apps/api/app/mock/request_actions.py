@@ -5,7 +5,7 @@ from datetime import timedelta
 from app.core.schedule import KST
 from app.core.errors import ApiError
 from app.core.consents import require_complete
-from app.core.care import request_intent
+from app.core.care import request_intent, together
 from app.core.constants import CARE_REQUEST_TYPES
 from app.api.labels import notice_kinds, parent_label, resolution, staff_label, timeline_stage
 from app.api.schemas.common import Period
@@ -47,24 +47,28 @@ def detail(user, request_id):
             consultation = ConsultationOut(slots=[
                 SlotOut(id=s.id, period=Period(**s.period), room=store.room_name(s.room_id), status=s.status)
                 for s in store.slots_of_request(req.id) if s.status != "discarded"
+                and (s.status != "proposed" or not store.slot_conflicts(req.org_id, s.teacher_id, s.room_id, s.period, req.consult_mode))
             ], booking=consultation_video.confirmed(req.id), requested_mode=req.consult_mode,
-                cancellations=cancellation.history(req.id))
+                cancellations=cancellation.history(req.id), open_hours={"opens": "09:00", "closes": "18:00"},
+                wishes=[{"text": e.detail["preferred_times"], "at": e.created_at} for e in events if e.detail.get("preferred_times")])
         care_state = care.view(req) if req.type in CARE_REQUEST_TYPES else None
         by_parent = bool(care_state and care_state["cancelled_by_parent"])
         consult_cancelled = cancellation.is_cancelled(req)
         return RequestDetailOut(
             request=RequestView(id=req.id, type=req.type, title=req.title, status=req.status,
                                 resolution=resolution(req.status, by_parent, consult_cancelled),
+                                assignee_role=(owner.role if (owner := store.get_user(req.assignee_id)) else None),
                                 status_label=label(req.status, req.type, req.assignee_id, req.parent_confirmed_at,
                                                    cancelled_by_parent=by_parent,
-                                                   consult_cancelled=consult_cancelled),
+                                                   consult_cancelled=consult_cancelled,
+                                                   **({"intent": req.intent, "assignee_role": owner.role if owner else None} if user.role == "parent" else {})),
                                 missing_fields=care_state["missing_fields"] if care_state else req.missing_fields,
                                 hold_until=store.hold_until_of(req.id), parent_confirmed_at=req.parent_confirmed_at,
                                 created_at=req.created_at, updated_at=req.updated_at, source_note=source_note(req),
                                 child_id=req.child_id, child_name=_child_name(req)),
-            messages=[MessageOut(id=m.id, sender_type=m.sender_type, sender_role=m.sender_role, body=m.body,
+            messages=[MessageOut(id=m.id, sender_type=m.sender_type, sender_role=m.sender_role, sender_label=m.sender_label(user.id), body=m.body,
                                  created_at=m.created_at, scope_notice_kind=kinds.get(m.id)) for m in messages],
-            timeline=timeline, consultation=consultation,
+            timeline=timeline, consultation=consultation, linked=linked(req) if user.role == "parent" else [],
             care=care_state,
             rejection=(care_state["rejection"] if care_state else store.rejection_of(req.id))
                       if req.status == "rejected" else None,
@@ -74,9 +78,14 @@ def detail(user, request_id):
         )
 
 
-def message(user, request_id, body, *, background_tasks=None):
+def message(user, request_id, body, *, background_tasks=None, all_days=False):
     with store._lock:
         req = store.request_in_scope(user, request_id)
+        if all_days and req.type in CARE_REQUEST_TYPES:
+            days = sorted((r for r in day_group(req) if r.status not in ("completed", "rejected")), key=lambda r: r.id != request_id)
+            for other in days[1:]:
+                message(user, other.id, body)
+            req = days[0] if days else req
         require_complete(user)
         if req.status in ("completed", "rejected"):
             raise ApiError(409, "INVALID_TRANSITION")
@@ -120,6 +129,8 @@ def choices(user, request_id, body):
         round_no = max((s.round for s in store.slots_of_request(req.id) if s.card_id == card.id), default=0)
         slots = [s for s in store.slots_of_request(req.id) if s.card_id == card.id
                  and s.status in ("proposed", "chosen_by_parent")]
+        if body.ask_teacher:  # 선생님께 여쭤보기는 DB판에만 있어요
+            raise ApiError(409, "INVALID_TRANSITION")
         if body.none_fit:
             for slot in slots:
                 slot.status = "discarded"
@@ -131,6 +142,8 @@ def choices(user, request_id, body):
             if len(chosen) != len(body.slot_ids):
                 store.deny(user)
             for slot in chosen:
+                if store.slot_conflicts(req.org_id, slot.teacher_id, slot.room_id, slot.period, req.consult_mode):
+                    raise ApiError(409, "SLOT_TAKEN")
                 if slot.period["start"] <= store.now():
                     raise ApiError(409, "SLOT_PAST")
                 room_free = req.consult_mode == "video"
@@ -155,6 +168,10 @@ def choices(user, request_id, body):
         return {"slots": [{"id": s.id, "status": s.status} for s in slots], "request": request_state(req)}
 
 
+def update_care(user, request_id, body, *, background_tasks=None):
+    return care.update(user, request_id, body)
+
+
 def confirm(user, request_id):
     with store._lock:
         req = store.request_in_scope(user, request_id)
@@ -170,8 +187,28 @@ def request_state(req):
     return {"id": req.id, "status": req.status, "parent_confirmed_at": req.parent_confirmed_at}
 
 
-def create(user, *, background_tasks=None, **values):
-    req, created = store.create_request(user, **values)
+def day_group(req):
+    first = req.care_detail.get("days_from") or str(req.id)
+    return sorted((r for r in store.state().requests.values() if r.requester_id == req.requester_id
+                   and first in (str(r.id), r.care_detail.get("days_from"))), key=lambda r: (r.care_date, str(r.id)))
+
+
+def linked(req):
+    """mock엔 글을 나누는 AI가 없어 여러 날 부탁의 다른 날만 있어요."""
+    rows = together(req, day_group(req), detail=lambda r: r.care_detail, day=lambda r: r.care_date) if req.type in CARE_REQUEST_TYPES else []
+    return [dict(id=r.id, type=r.type, status=r.status, care_date=r.care_date, why=why, title=r.title if why == "med" else None) for r, why in rows]
+
+
+def create(user, *, background_tasks=None, care_dates=(), medications=(), **values):
+    first, *more = sorted(set(care_dates)) or [values.pop("care_date", None)]
+    with store._lock:
+        split = len(medications) > 1
+        req, created = store.create_request(user, **{**values, **(medications[0] if medications else {}), "care_date": first},
+                                            med_index=0 if split else None)
+        for index, med in enumerate(medications or [{}]) if created else ():
+            for day in (first, *more) if index else more:
+                store.create_request(user, **{**values, **med, "care_date": day, "client_request_id": f"day:{req.id}:{day}:{index}",
+                                              "previous_request_id": None}, days_from=req.id, med_index=index if split else None)
     return {"id": req.id, "status": req.status}, created
 
 
@@ -195,11 +232,13 @@ def listing(user, status, page, size, sort, answered_by=None, classroom_id=None,
                     "resolution": resolution(r.status, by_parent, r.id in cancelled),
                     "status_label": parent_label(r.status, r.type, r.assignee_id, r.parent_confirmed_at,
                                                  cancelled_by_parent=by_parent,
-                                                 consult_cancelled=r.id in cancelled),
+                                                 consult_cancelled=r.id in cancelled, intent=r.intent,
+                                                 assignee_role=owner.role if (owner := store.get_user(r.assignee_id)) else None),
                     "updated_at": r.updated_at, "created_at": r.created_at,
                     "consult_start": (b := store.confirmed_booking_of(r.id)) and b.period["start"],
                     "next_action": action, "hold_until": store.hold_until_of(r.id),
-                    "child_id": r.child_id, "child_name": _child_name(r), "care_date": (r.care_date or r.created_at.astimezone(KST).date()) if r.type in CARE_REQUEST_TYPES else None}
+                    "child_id": r.child_id, "child_name": _child_name(r), "care_date": (r.care_date or r.created_at.astimezone(KST).date()) if r.type in CARE_REQUEST_TYPES else None,
+                    "urgent": "urgent" in (r.urgency, r.risk_level)}
         return {"items": [item(r) for r in requests[(page-1)*size:page*size]], "total": len(requests), "page": page, "size": size}
 
 
@@ -243,7 +282,7 @@ def staff_listing(user, status, page, size, sort, answered_by, classroom_id, typ
                                                       consult_cancelled=req.id in cancelled),
                           "next_action": ("confirm" if req.status == "received" else
                                           "complete" if req.status == "assigned" else None) if is_care else None,
-                          "hold_until": store.hold_until_of(req.id)})
+                          "hold_until": store.hold_until_of(req.id), "urgent": "urgent" in (req.urgency, req.risk_level)})
         return {"items": items, "total": len(rows), "page": page, "size": size}
 
 

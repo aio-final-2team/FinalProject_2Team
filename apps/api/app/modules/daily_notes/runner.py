@@ -81,7 +81,7 @@ class _CurrentRunModel:
 def target_child_ids(connection, entry, *, exclude_protected=False):
     """작업 당시 명단 기준 아이 ID만 반환한다. 기록에는 본문을 저장하지 않는다."""
     ids = set(connection.scalars(text("""
-        SELECT id::text FROM children WHERE org_id=:org AND classroom_id=:class
+        SELECT id::text FROM children WHERE org_id=:org AND classroom_id=:class AND withdrawn_at IS NULL
     """), {"org": entry["org_id"], "class": entry["classroom_id"]}))
     if exclude_protected:
         ids -= set(connection.scalars(text("""

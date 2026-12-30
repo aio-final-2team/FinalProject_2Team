@@ -1,6 +1,7 @@
 """[TEST] 최초 호출, 자료 재조회와 재작성에서 다른 아이 이름이 되살아나지 않아요."""
 
 import json
+import re
 from copy import deepcopy
 from dataclasses import replace
 from uuid import uuid4
@@ -71,12 +72,8 @@ def test_parallel_notes_keep_only_each_own_name():
         if "child_name" in data:
             assert data["child_name"] == own
         other = "나래" if own == "가온" else "가온"
-        assert other not in str(data) and "하늘색" in data["child_memo"]
-        assert own in data["child_memo"] and "⟪" in data["child_memo"]
-        token = (data["child_memo"].removeprefix("[TEST] 가온이와 ").split("가 하늘색", 1)[0]
-                 if own == "가온" else data["child_memo"].removeprefix("[TEST] ").split("이와 나래", 1)[0])
-        assert token.startswith("⟪") and token.endswith("⟫")
-        assert data["child_memo"] == memo.replace(other, token)
+        assert other not in str(data) and "하늘" not in data["child_memo"]  # 되돌리는 자리라 낱말 속의 글자도 가려요
+        assert re.sub(r"⟪아이\d+⟫", "⟪⟫", data["child_memo"]) == memo.replace(other, "⟪⟫").replace("하늘", "⟪⟫")
     assert len(writer.users) == len(checker.users) == len(checker.asked) == 2
     for data in checker.asked:
         own, other = ("가온", "나래") if data["facts"]["child"] == "가온" else ("나래", "가온")

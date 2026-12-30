@@ -4,7 +4,7 @@ from datetime import date
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import Field, StringConstraints, field_validator, model_validator
+from pydantic import Field, StringConstraints, field_validator, model_serializer, model_validator
 
 from app.api.schemas.base import BaseModel, NulFreeString
 from app.core.constants import MAX_DISPLAY_TITLE
@@ -24,6 +24,10 @@ class MessageIn(BaseModel):
     body: str = Field(min_length=1, max_length=2000)
 
 
+class RequestMessageIn(MessageIn):
+    all_days: bool = Field(default=False, description="여러 날로 접수한 투약·귀가면 아직 끝나지 않은 모든 날에 같은 글을 붙여요")
+
+
 class NoteReplyIn(MessageIn):
     client_request_id: str | None = Field(default=None, min_length=8, max_length=64,
                                           description="같은 답장을 두 번 받지 않기 위한 키. 보내지 않으면 누를 때마다 새로 접수해요")
@@ -33,11 +37,15 @@ class SlotChoicesIn(BaseModel):
     slot_ids: list[int] | None = Field(default=None, min_length=1, max_length=3)
     none_fit: bool = False
     preferred_times: str | None = Field(default=None, min_length=1, max_length=200)
+    ask_teacher: bool = Field(default=False, description="none_fit과 함께 true면 후보를 다시 찾지 않고 선생님께 여쭤봐요. preferred_times는 없어도 돼요")
 
     @model_validator(mode="after")
     def choices(self):
+        if self.ask_teacher and not self.none_fit:
+            raise ValueError("ask_teacher는 none_fit과 함께 보내요")
         if self.none_fit:
-            if self.slot_ids is not None or not self.preferred_times or not self.preferred_times.strip():
+            if self.slot_ids is not None or not (self.preferred_times or "").strip() and (
+                    self.preferred_times is not None or not self.ask_teacher):
                 raise ValueError("preferred_times가 필요하고 slot_ids는 함께 보낼 수 없어요")
         elif not self.slot_ids or len(set(self.slot_ids)) != len(self.slot_ids):
             raise ValueError("서로 다른 slot_ids 1~3개가 필요해요")
@@ -187,6 +195,14 @@ class NoteLine(BaseModel):
     label: str = Field(min_length=1)
     value: str = Field(min_length=1)
     source: NoteSource
+    meal_photo_hidden: bool = Field(default=False, description="정정한 식단의 옛 참고 사진을 숨겨요")
+
+    @model_serializer(mode="wrap")
+    def stored_line(self, handler):
+        row = handler(self)
+        if not self.meal_photo_hidden:
+            row.pop("meal_photo_hidden", None)
+        return row
 
     @model_validator(mode="after")
     def child_source(self):

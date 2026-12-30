@@ -33,6 +33,12 @@ class DirectorIn(BaseModel):
     representative_name: Name
 
 
+class OrgPhone(BaseModel):
+    # 지역번호(02·031…)·인터넷 전화·휴대폰은 0으로 시작하고, 대표번호는 1588 같은 8자리예요.
+    phone: str | None = Field(pattern=r"^(?:0[0-9]{1,3}-?[0-9]{3,4}-?[0-9]{4}|1[0-9]{3}-?[0-9]{4})$",
+                              description="원 대표 전화번호. null이면 지워요")
+
+
 class ClassroomIn(BaseModel):
     name: Name
     age_group: int | None = Field(ge=3, le=5)

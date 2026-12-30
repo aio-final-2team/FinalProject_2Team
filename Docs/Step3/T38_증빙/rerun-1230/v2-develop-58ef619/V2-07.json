@@ -1,0 +1,275 @@
+{
+  "id": "V2-07",
+  "commit": "58ef61983a3586d16f42fb0c06b94f998c64e07c",
+  "worktree_dirty": false,
+  "ran_at_utc": "2026-12-30T01:28:22.914318+00:00",
+  "python": "3.12.7",
+  "network": "사용 안 함(가짜 AI)",
+  "tool": "tools/t38_v2_recheck.py",
+  "runner": "손영민(Claude Code로 실행)",
+  "input": {
+    "memo": "색종이 접기. 내일 앞치마 준비.",
+    "writer_answer": {
+      "child": null
+    },
+    "checker_answer": {
+      "checks": [],
+      "memo_has_other": false
+    }
+  },
+  "expected": "관찰 줄이 없는 초안이 확인 항목 없이 done으로 끝나지 않는다: 다시 쓰게 하거나, 끝내 비면 교사 확인 항목을 남기고 이관한다",
+  "observed_1202": "재작성 0회, end=done, 확인 항목 0개(조용한 누락)",
+  "actual": {
+    "first_check_wrong": {
+      "recheck_answer": true,
+      "end": "handoff",
+      "handoff_reason": "return_limit",
+      "writer_calls": 3,
+      "open_check_kinds": [
+        "return_limit"
+      ],
+      "line_keys": [
+        "day",
+        "pickup",
+        "meal"
+      ],
+      "silent_omission": false,
+      "pass": true
+    },
+    "both_checks_wrong": {
+      "recheck_answer": false,
+      "end": "done",
+      "handoff_reason": null,
+      "writer_calls": 1,
+      "open_check_kinds": [],
+      "line_keys": [
+        "day",
+        "pickup",
+        "meal"
+      ],
+      "silent_omission": true,
+      "pass": false
+    }
+  },
+  "pass": false,
+  "notes": {
+    "first_check_wrong": {
+      "child_id": "a",
+      "content": {
+        "items": [
+          {
+            "key": "day",
+            "label": "오늘 하루",
+            "value": "재롱잔치 노래를 배웠어요.",
+            "source": {
+              "type": "teacher_input"
+            }
+          },
+          {
+            "key": "pickup",
+            "label": "보호자 요청",
+            "value": "가상 보호자 인계 요청이 있었어요",
+            "source": {
+              "type": "request",
+              "request_id": "00000000-0000-4000-8000-00000000a001"
+            }
+          },
+          {
+            "key": "meal",
+            "label": "식사",
+            "value": "점심: 카레라이스",
+            "source": {
+              "type": "document",
+              "document_id": "doc-menu",
+              "document_title": "11월 3주 식단표"
+            }
+          }
+        ]
+      },
+      "open_checks": [
+        {
+          "id": "c1",
+          "item_key": "child",
+          "kind": "return_limit",
+          "problem": "선생님 메모 내용이 아이 줄에서 빠졌어요.",
+          "action": "메모를 보고 직접 넣어 주세요.",
+          "sentence": null
+        }
+      ],
+      "end": "handoff",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "pickup",
+              "value": "가상 보호자 인계 요청이 있었어요",
+              "request_id": "00000000-0000-4000-8000-00000000a001"
+            }
+          ]
+        },
+        {
+          "step": "recheck",
+          "question": "care_memo",
+          "result": "ok",
+          "answers": [
+            true,
+            true
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": true,
+          "memo_has_other": false,
+          "beyond_care": true,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "return",
+          "attempt": 0,
+          "kinds": [
+            "care_memo_left_out"
+          ]
+        },
+        {
+          "step": "write",
+          "attempt": 1,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "pickup",
+              "value": "가상 보호자 인계 요청이 있었어요",
+              "request_id": "00000000-0000-4000-8000-00000000a001"
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 1,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": true,
+          "memo_has_other": false,
+          "beyond_care": true,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "return",
+          "attempt": 1,
+          "kinds": [
+            "care_memo_left_out"
+          ]
+        },
+        {
+          "step": "write",
+          "attempt": 2,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "pickup",
+              "value": "가상 보호자 인계 요청이 있었어요",
+              "request_id": "00000000-0000-4000-8000-00000000a001"
+            }
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 2,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": true,
+          "memo_has_other": false,
+          "beyond_care": true,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "handoff"
+        }
+      ],
+      "handoff_reason": "return_limit"
+    },
+    "both_checks_wrong": {
+      "child_id": "a",
+      "content": {
+        "items": [
+          {
+            "key": "day",
+            "label": "오늘 하루",
+            "value": "재롱잔치 노래를 배웠어요.",
+            "source": {
+              "type": "teacher_input"
+            }
+          },
+          {
+            "key": "pickup",
+            "label": "보호자 요청",
+            "value": "가상 보호자 인계 요청이 있었어요",
+            "source": {
+              "type": "request",
+              "request_id": "00000000-0000-4000-8000-00000000a001"
+            }
+          },
+          {
+            "key": "meal",
+            "label": "식사",
+            "value": "점심: 카레라이스",
+            "source": {
+              "type": "document",
+              "document_id": "doc-menu",
+              "document_title": "11월 3주 식단표"
+            }
+          }
+        ]
+      },
+      "open_checks": [],
+      "end": "done",
+      "trace": [
+        {
+          "step": "write",
+          "attempt": 0,
+          "result": "ok",
+          "lines": [
+            {
+              "key": "pickup",
+              "value": "가상 보호자 인계 요청이 있었어요",
+              "request_id": "00000000-0000-4000-8000-00000000a001"
+            }
+          ]
+        },
+        {
+          "step": "recheck",
+          "question": "care_memo",
+          "result": "ok",
+          "answers": [
+            false,
+            false
+          ]
+        },
+        {
+          "step": "check",
+          "attempt": 0,
+          "result": "ok",
+          "kinds": [],
+          "memo_left_out": false,
+          "memo_has_other": false,
+          "beyond_care": false,
+          "repeats_child": 0,
+          "checks": []
+        },
+        {
+          "step": "end",
+          "result": "done"
+        }
+      ]
+    }
+  }
+}

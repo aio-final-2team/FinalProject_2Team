@@ -189,6 +189,8 @@ def _bucket(connection, user, card, req):
         return "unassigned"  # 상담을 잡은 뒤 담임이 빠졌어요. 원장이 맡을 선생님을 정해요
     if bucket == "on_hold" and card["assignee_id"] is None:
         return "unassigned"  # 미뤄 둔 글도 담임이 빠지면 원장이 먼저 봐야 해요. 다시 볼 날은 그대로예요
+    if bucket == "in_progress" and commands.after_booking(connection, card, req):
+        bucket = "needs_review"  # 상담을 잡은 뒤 보호자가 이어 쓴 글이에요
     if (bucket == "done" and req and req["type"] == "inquiry" and req["status"] == "sent_or_booked"
             and card["kind"] == "reply_draft" and card["status"] == "done" and wrap_up_left(req["type"], card["draft"])
             and not commands.passed_over(connection, card)):
@@ -197,11 +199,17 @@ def _bucket(connection, user, card, req):
     return "in_progress" if moved and bucket in ("needs_review", "uncertain") else bucket
 
 
+def without_finished_reports(cards):
+    """지시를 마친 보고는 같은 글의 답장 카드가 이어받아요. 한 글이 '완료'와 '확인 필요'에 함께 보이지 않게 그 카드만 남겨요."""
+    others = {c["request_id"] for c in cards if c["kind"] != "director_report" and c["status"] != "rejected"}
+    return [c for c in cards if c["kind"] != "director_report" or c["status"] != "done" or c["request_id"] not in others]
+
+
 def listing(user, filter, request_type, risk_level, kind, assignee, page, size):
     with transaction() as connection:
         cards = [
             card
-            for card in _expire_visible(connection, user)
+            for card in without_finished_reports(_expire_visible(connection, user))
             if (not kind or card["kind"] == kind) and (not assignee or card["assignee_id"] == user.id)
         ]
         # 건수를 세려고 카드를 다 만들어요. 카드마다 요청을 따로 읽으면 사진이 몰려 CPU가 모자랄 때 받은함부터 느려져요.
@@ -297,7 +305,7 @@ def detail(user, card_id):
             warnings.append("check_unavailable")
         if card["draft"].get("notify_failed"):
             warnings.append("notify_failed")
-        messages = ports.messages(connection, user.org_id, req["id"]) if req else []
+        messages = ports.display_messages(connection, user.org_id, req["id"], user.id) if req else []
         if has_reply and any(m["sender_role"] == "parent" and suspicious_chunk(m["body"]) for m in messages):
             warnings.append("partly_hidden")  # AI에 보낸 복사본에서만 가렸다. 담임은 원문을 그대로 본다.
         annotations = (
@@ -371,6 +379,7 @@ def detail(user, card_id):
             "card": {k: card[k] for k in ("id", "kind", "status", "version", "draft", "check_result", "check_attempts")}
             | {"summary": card["draft"].get("summary", ""), "note_batch": note_batch,
                "assignee": dict(assignee) if assignee else None, "my_turn": my_turn(user, card["assignee_id"]),
+               "after_booking": commands.after_booking(connection, card, req),
                "passed_over": passed_over, "next_card_id": commands.next_card(connection, card) if passed_over else None,
                "status_label": note_batch_label(card["status"], note_batch["draft_status"], card["draft"].get("validation_result")) if note_batch else None},
             "request": staff_request(connection, req, card["kind"]) if req else None,
@@ -420,6 +429,12 @@ def overview(user):
         result["unassigned"] += connection.scalar(text("""
             SELECT count(*) FROM staff_inbox WHERE org_id=:org AND assignee_id IS NULL
               AND (inbox_filter='on_hold' OR kind='consult_slots' AND card_status='done' AND request_status='sent_or_booked')
+        """), {"org": user.org_id})
+        # 답장이 이어받은 보고는 끝낸 글로 세지 않아요(without_finished_reports).
+        result["done_today"] -= connection.scalar(text("""
+            SELECT count(*) FROM cards c WHERE c.org_id=:org AND c.kind='director_report' AND c.status='done'
+              AND c.closed_at>=date_trunc('day',now()) AND EXISTS (SELECT FROM cards o WHERE o.org_id=c.org_id
+                AND o.request_id=c.request_id AND o.kind<>'director_report' AND o.status<>'rejected')
         """), {"org": user.org_id})
         from app.modules.documents import compare_review, event_review, menu_book
         result["menu_tasks"] = menu_book.overview(connection, user.org_id)

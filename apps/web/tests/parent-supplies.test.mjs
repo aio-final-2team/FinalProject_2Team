@@ -10,13 +10,13 @@ const mocks = {
     export const useQueries = () => [{isPending: false, isError: false, data: globalThis.notes ?? []}];`,
   '@/api/feed': 'export const useAlbum = () => ({});',
   '@/api/classPhotos': 'export const useFamilyClassPhotos = () => ({}); export const onePerFile = (x) => x;',
-  '@/api/meals': `export const NO_MARK = '알레르기 표시 없음'; export const noMark = m => m.dishes.length > 0 && !m.dishes.some(d => d.numbers.length > 0); ` + 'export const useMeals = (from, to, child) => { globalThis.menuAsked = [from, to, child]; return globalThis.menu ?? {data: []}; };',
+  '@/api/meals': `export const allergyLine = a => a.answer === 'yes' ? a.item + ' 들어가요 · ' + a.foods.join(', ') : a.item + ' 아직 확인 안 됐어요 · ' + a.foods.join(', '); export const NO_MARK = '알레르기 표시 없음'; export const noMark = m => m.dishes.length > 0 && !m.dishes.some(d => d.numbers.length > 0); ` + 'export const useMeals = (from, to, child) => { globalThis.menuAsked = [from, to, child]; return globalThis.menu ?? {data: []}; };',
   '@/api/requests': 'export const useMyRequests = () => ({});',
   '@/api/staff': 'export const kstDate = () => "2026-12-29"; export const calendarQuery = () => ({}); export const useCalendar = () => ({}); export const kstDay = x => x; export const kstHm = x => x;',
   '@/components/AuthPhoto': 'export const AuthPhoto = () => null;',
   '@/domain/notes': 'export const itemLabel = x => x.label; export const noMd = s => s.replace(/\\*\\*/g, "");',
   '@/v2/parent/data': 'export const md = s => `${Number(s.slice(5,7))}월 ${Number(s.slice(8))}일`; export const notesOn = () => ({}); export const useBus = () => ({});',
-  '@/v2/parent/Todo': 'export const ReqLine = () => null;',
+  '@/v2/parent/Todo': 'export const ConsultLine=()=>null; export const ReqLine = () => null;',
   'react-router': 'export const Link = ({children}) => <a>{children}</a>;',
 };
 const { Found, SuppliesFound, suppliesText, remainingLine } = await fixture(`export { Found, SuppliesFound, suppliesText, remainingLine } from '@/v2/parent/BuddyFound';`, mocks);

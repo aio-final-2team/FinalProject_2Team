@@ -29,12 +29,12 @@ def document_backend(request, monkeypatch):
 def test_unreadable_upload_leaves_no_rows_and_retry_can_succeed(
     client, teacher, director, document_backend, scoped,
 ):
-    old = upload(client, teacher, content=b"[TEST] keep current document").json()["document"]
+    old = upload(client, director, content=b"[TEST] keep current document").json()["document"]
     before = {r["id"] for r in client.get(BASE + "/documents?size=100", headers=director).json()["items"]}
     targets = {"classroom_ids[]": str(seed.CLASS_STAR)} if scoped else {}
     content = "[TEST] 다른 행사 안내문".encode("euc-kr")
     for _ in range(2):
-        response = upload(client, teacher, "[TEST] unreadable.txt", content,
+        response = upload(client, director, "[TEST] unreadable.txt", content,
                           replaces_document_id=old["id"], **targets)
         assert response.status_code == 202, response.text
         failed = response.json()["document"]
@@ -57,7 +57,7 @@ def test_unreadable_upload_leaves_no_rows_and_retry_can_succeed(
             assert UUID(failed["id"]) not in store.state().document_classrooms
             assert not any(c.document_id == UUID(failed["id"]) for c in store.state().chunks.values())
     assert client.get(f"{BASE}/documents/{old['id']}", headers=teacher).json()["document"]["status"] == "active"
-    retried = upload(client, teacher, "[TEST] readable.txt", content.decode("euc-kr").encode(),
+    retried = upload(client, director, "[TEST] readable.txt", content.decode("euc-kr").encode(),
                      replaces_document_id=old["id"], **targets)
     assert retried.status_code == 202 and retried.json()["document"]["ingest_status"] == "succeeded"
     assert retried.json()["document"]["supersedes_id"] == old["id"]

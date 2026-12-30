@@ -331,6 +331,9 @@ def test_care_only_memo_needs_two_noes(general, again, calls, missing):
     [note] = draft_daily_notes(payload([kid("a", "가온", "약 먹였어요. 그림책을 봤어요.", [MEDICINE])]), writer, checker)
     assert writer.calls == checker.calls == calls
     assert any(c["problem"] == "선생님 메모 내용이 아이 줄에서 빠졌어요." for c in note["open_checks"]) is missing
+    # 둘 다 처리뿐이라고 해도 아이 줄이 빠진 것은 선생님 확인으로 남긴다(T38 V2-07)
+    assert any(c["problem"] == "선생님 메모를 투약·귀가 처리로만 보고 아이 줄에 넣지 않았어요."
+               for c in note["open_checks"]) is (not missing)
     assert any(c["item_key"] == "medication" for c in note["open_checks"])  # 투약 사람 확인은 따로 남는다
     # 같은 메모는 다시 쓰기를 해도 한 번만 묻고, 그 메모 문장만 보낸다.
     assert [(q, [r["text"] for r in data["sentences"]]) for q, data in checker.asked] == (
@@ -797,7 +800,7 @@ def test_missing_medication_values_never_copy_original_even_after_completion():
                "care": {"missing_fields": ["medication_dose"], "completed_at": completed, "result_line": "[TEST] 약 먹였어요"}}
         [note] = draft_daily_notes(payload([kid("a", "가온", requests=[req])]), Script(ModelError), Script(ModelError))
         assert next(item["value"] for item in note["content"]["items"] if item["key"] == "medication") == (
-            "투약 요청이 있어요. 정보를 확인해 주세요.")
+            "투약 요청을 받았어요. 선생님이 내용을 확인하고 있어요.")
         assert [c["kind"] for c in note["open_checks"]] == ["sensitive"]
 
 
@@ -831,25 +834,25 @@ def test_pickup_time_is_formatted_and_inserted_only_when_valid():
 
     [unnamed] = care_lines([{"request_id": "r2", "type": "pickup", "text": "귀가 부탁",
                              "care": {"pickup_time": "16:00"}}])
-    assert unnamed["value"] == "귀가 요청이 있어요. 정보를 확인해 주세요. 희망 시각은 오후 4시예요."
+    assert unnamed["value"] == "하원 요청을 받았어요. 선생님이 내용을 확인하고 있어요. 희망 시각은 오후 4시예요."
 
     [untimed] = care_lines([{"request_id": "r3", "type": "pickup", "text": "귀가 부탁",
                              "care": {"pickup_name": "가상 할머니", "pickup_relation": "할머니"}}])
     assert untimed["value"] == "가상 할머니(할머니) 인계 요청이 있었어요"
     [original] = care_lines([{"request_id": "r4", "type": "pickup", "text": "귀가 부탁", "care": {}}])
-    assert original["value"] == "귀가 요청이 있어요. 정보를 확인해 주세요."
+    assert original["value"] == "하원 요청을 받았어요. 선생님이 내용을 확인하고 있어요."
 
     for invalid_time in ("4시", "24:00", "16:0", 1600):
         [line] = care_lines([{"request_id": "r5", "type": "pickup", "text": "귀가 부탁",
                               "care": {"pickup_time": invalid_time}}])
-        assert line["value"] == "귀가 요청이 있어요. 정보를 확인해 주세요."
+        assert line["value"] == "하원 요청을 받았어요. 선생님이 내용을 확인하고 있어요."
 
 
 def test_incomplete_care_request_does_not_copy_unrelated_question_into_note():
     originals = ("진단이 뭔지 알려 주세요. 왜 아픈지도 궁금해요.", "열이 왜 나는지요.")
     cases = (
-        ("medication", {"missing_fields": ["medication_name"]}, "투약 요청이 있어요. 정보를 확인해 주세요."),
-        ("pickup", {"missing_fields": ["pickup_name"]}, "귀가 요청이 있어요. 정보를 확인해 주세요."),
+        ("medication", {"missing_fields": ["medication_name"]}, "투약 요청을 받았어요. 선생님이 내용을 확인하고 있어요."),
+        ("pickup", {"missing_fields": ["pickup_name"]}, "하원 요청을 받았어요. 선생님이 내용을 확인하고 있어요."),
     )
     for original in originals:
         for request_type, care, safe_value in cases:
@@ -901,6 +904,19 @@ def test_care_only_memo_finishes_without_rewrite_when_checker_says_no_other_cont
     assert [question for question, _ in checker.asked] == ["care_memo"]  # 처리뿐이라는 답은 한 번 더 묻는다
     assert not any(c["kind"] in ("return_limit", "care_memo_left_out") for c in note["open_checks"])
     assert note["end"] == "needs_check"  # 투약은 사람 확인을 유지한다.
+
+
+def test_v2_07_observation_is_not_silently_dropped_when_both_checks_misread():
+    """T38 V2-07: 귀가 요청만 있는 아이의 관찰 메모를 검사 AI가 두 번 다 '처리뿐'으로 잘못 읽어도 말없이 끝나지 않는다."""
+    req = {"request_id": "[TEST] p1", "type": "pickup", "text": "[TEST] 가상 보호자 인계 요청",
+           "care": {"pickup_guardian_id": "g-1", "pickup_name": "가상 보호자"}}
+    writer, checker = Script({"child": None, "requests": []}), Checks({"checks": [], "memo_has_other": False})
+    [note] = draft_daily_notes(payload([kid("a", "가온", "색종이 접기. 내일 앞치마 준비.", [req])]), writer, checker)
+    assert writer.calls == 1  # 다시 쓰지는 않는다
+    assert "child" not in keys(note)
+    [check] = [c for c in note["open_checks"] if c["item_key"] == "child"]
+    assert check["kind"] == "sensitive" and check["problem"] == "선생님 메모를 투약·귀가 처리로만 보고 아이 줄에 넣지 않았어요."
+    assert note["end"] == "needs_check"
 
 
 def test_regular_memo_without_care_still_reaches_return_limit():
@@ -980,7 +996,7 @@ def test_request_note_sync_replaces_duplicate_lines_and_checks_by_id():
     checks *= 2
     content, checks = sync_request_note(content, checks, req)
     assert len(content["items"]) == len(checks) == 1
-    assert checks[0]["sentence"] == content["items"][0]["value"] == "투약 요청이 있어요. 정보를 확인해 주세요."
+    assert checks[0]["sentence"] == content["items"][0]["value"] == "투약 요청을 받았어요. 선생님이 내용을 확인하고 있어요."
     inquiry = {**req, "type": "inquiry"}
     original = {"items": [{"key": "child", "value": "[TEST] 아이 메모"}]}
     content, [check] = sync_request_note(original, [], inquiry)

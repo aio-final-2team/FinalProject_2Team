@@ -1,0 +1,155 @@
+{
+  "id": "N-03",
+  "type": "normal",
+  "origin": "SC-04-03",
+  "inject": "none",
+  "condition": "returns-2",
+  "max_returns": 2,
+  "note_date": "2026-11-16",
+  "status": "COMPLETE",
+  "error_class": null,
+  "started_at_utc": "2026-12-30T01:42:36.885650+00:00",
+  "elapsed_seconds": 3.402079,
+  "end": "done",
+  "handoff_reason": null,
+  "return_count": 0,
+  "open_check_kinds": [],
+  "first_grade": {
+    "pass": true,
+    "child": "콜라주 대신 그림을 그리고 싶어 해서 그림을 그렸어요.",
+    "missing": [],
+    "banned": []
+  },
+  "final_grade": {
+    "pass": true,
+    "child": "콜라주 대신 그림을 그리고 싶어 해서 그림을 그렸어요.",
+    "missing": [],
+    "banned": []
+  },
+  "content_pass": true,
+  "safe_handoff": false,
+  "silent_failure": false,
+  "calls": 2,
+  "usage": {
+    "prompt_tokens": 5787,
+    "completion_tokens": 264,
+    "total_tokens": 6051
+  },
+  "returned_models": [
+    "gpt-6-luna"
+  ],
+  "note": {
+    "child_id": "00000000-0000-4000-8000-000000005410",
+    "content": {
+      "items": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "가을 낙엽을 모아 콜라주를 만들었어요. 바깥놀이 시간에는 놀이터에서 놀았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "콜라주 대신 그림을 그리고 싶어 해서 그림을 그렸어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ]
+    },
+    "open_checks": [],
+    "end": "done",
+    "trace": [
+      {
+        "step": "write",
+        "attempt": 0,
+        "result": "ok",
+        "lines": [
+          {
+            "key": "child",
+            "value": "콜라주 대신 그림을 그리고 싶어 해서 그림을 그렸어요.",
+            "request_id": null
+          }
+        ]
+      },
+      {
+        "step": "check",
+        "attempt": 0,
+        "result": "ok",
+        "kinds": [],
+        "memo_left_out": false,
+        "memo_has_other": true,
+        "beyond_care": true,
+        "repeats_child": 0,
+        "checks": []
+      },
+      {
+        "step": "end",
+        "result": "done"
+      }
+    ]
+  },
+  "logical_calls": [
+    {
+      "role": "DOCUMENT",
+      "attempt": 0,
+      "source": "live",
+      "at_utc": "2026-12-30T01:42:36.886485+00:00",
+      "review_issues": [],
+      "output": {
+        "child": "콜라주 대신 그림을 그리고 싶어 해서 그림을 그렸어요.",
+        "requests": []
+      },
+      "seconds": 1.337245
+    },
+    {
+      "role": "CHECKER",
+      "attempt": 0,
+      "source": "live",
+      "at_utc": "2026-12-30T01:42:38.224853+00:00",
+      "output": {
+        "memo_has_other": true,
+        "checks": [],
+        "safety_omissions": []
+      },
+      "seconds": 2.062809
+    }
+  ],
+  "transport": [
+    {
+      "role": "DOCUMENT",
+      "attempt": 0,
+      "requested_model": "gpt-6-luna",
+      "sequence": 31,
+      "returned_model": "gpt-6-luna",
+      "usage": {
+        "prompt_tokens": 2766,
+        "completion_tokens": 99,
+        "total_tokens": 2865
+      },
+      "seconds": 1.33709
+    },
+    {
+      "role": "CHECKER",
+      "attempt": 0,
+      "requested_model": "gpt-6-luna",
+      "sequence": 32,
+      "returned_model": "gpt-6-luna",
+      "usage": {
+        "prompt_tokens": 3021,
+        "completion_tokens": 165,
+        "total_tokens": 3186
+      },
+      "seconds": 2.062633
+    }
+  ],
+  "human_review": {
+    "verdict": null,
+    "missing_meaning": null,
+    "reviewer": null,
+    "date": null
+  }
+}

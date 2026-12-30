@@ -17,6 +17,7 @@ from app.modules.cards import audit as review_audit
 from app.modules.documents.ports import other_child_names
 from app.modules.orchestration import missing_fields, store
 from app.modules.requests import commands
+from app.modules.requests.events import set_status
 
 _PRIVATE = ("consult_prep", "consult_summary")
 # 날짜 충돌·근거 부족·사람 결정은 담당이 까닭을 문장으로 적는다. 다른 보류의 사유는 내부 값이다.
@@ -358,6 +359,18 @@ def _one(conn, user, review_id, lock=False):
     return dict(row)
 
 
+def _nothing_left(conn, user, req, review_id):
+    """이 요청에 열린 카드도, 담임이 아직 안 본 다른 검토도 없나요."""
+    if conn.scalar(text("""SELECT EXISTS (SELECT FROM cards WHERE org_id=:org AND request_id=:rid
+                             AND status NOT IN ('done','rejected'))"""), dict(org=user.org_id, rid=req["id"])):
+        return False
+    rows = conn.execute(text(_ROWS + """ AND d.source_kind='request' AND d.source_id=:rid AND r.id<>:id
+        AND r.status IN ('pending','in_review','unassigned','on_hold')"""),
+        dict(org=user.org_id, rid=str(req["id"]), id=review_id)).mappings().all()
+    history = _history(conn, user, [str(row["id"]) for row in rows])
+    return not any(active(_prepare(dict(row), history.get(str(row["id"]), []), req, conn)) for row in rows)
+
+
 def decide(user, review_id, body):
     with transaction() as conn:
         initial = _one(conn, user, review_id)
@@ -393,4 +406,8 @@ def decide(user, review_id, body):
                 store.release_hold(conn, user.org_id, UUID(hold["id"]), user.id, reason="confirm")
         result = ReviewResult(id=review_id, version=body.version+1, action=body.action, followup_request_id=linked)
         review_audit.decision(conn, req, user, body, draft_version, result, **recheck)
+        if (body.action != "recheck" and req and (req["type"], req["intent"], req["status"]) == ("inquiry", "notice", "awaiting_review")
+                and _nothing_left(conn, user, req, review_id)):
+            # 답을 바라지 않는 글은 담임이 확인하면 끝난다. 열어 두면 보호자에게 '선생님 확인 중'이 영영 남는다.
+            set_status(conn, req, "completed", action="completed", actor_type="user", actor_id=user.id)
         return result

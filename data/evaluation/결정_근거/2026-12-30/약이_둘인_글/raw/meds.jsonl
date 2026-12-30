@@ -1,0 +1,108 @@
+{"id": "t01", "turn": 1, "seconds": 3.59, "got": {"many_medications": true, "for_children": [], "other_child": false}}
+{"id": "t02", "turn": 1, "seconds": 3.48, "got": {"many_medications": true, "for_children": [], "other_child": false}}
+{"id": "t03", "turn": 1, "seconds": 3.56, "got": {"many_medications": true, "for_children": [], "other_child": false}}
+{"id": "t04", "turn": 1, "seconds": 3.73, "got": {"many_medications": true, "for_children": [], "other_child": false}}
+{"id": "t05", "turn": 1, "seconds": 3.51, "got": {"many_medications": true, "for_children": [], "other_child": false}}
+{"id": "t06", "turn": 1, "seconds": 3.27, "got": {"many_medications": true, "for_children": [], "other_child": false}}
+{"id": "t07", "turn": 1, "seconds": 2.37, "got": {"many_medications": true, "for_children": [], "other_child": false}}
+{"id": "t08", "turn": 1, "seconds": 3.36, "got": {"many_medications": true, "for_children": [], "other_child": false}}
+{"id": "t09", "turn": 1, "seconds": 2.92, "got": {"many_medications": true, "for_children": [], "other_child": false}}
+{"id": "t10", "turn": 1, "seconds": 2.14, "got": {"many_medications": true, "for_children": [], "other_child": false}}
+{"id": "t11", "turn": 1, "seconds": 2.74, "got": {"many_medications": true, "for_children": [], "other_child": false}}
+{"id": "t12", "turn": 1, "seconds": 2.43, "got": {"many_medications": true, "for_children": [], "other_child": false}}
+{"id": "t13", "turn": 1, "seconds": 3.32, "got": {"many_medications": true, "for_children": [], "other_child": false}}
+{"id": "o01", "turn": 1, "seconds": 2.43, "got": {"medication_name": "기침약", "medication_dose": "3ml", "medication_time": "점심 먹고", "for_children": [], "other_child": false}}
+{"id": "o02", "turn": 1, "seconds": 2.4, "got": {"medication_name": "항생제", "medication_dose": "4ml", "medication_time": "오후 1시", "for_children": [], "other_child": false}}
+{"id": "o03", "turn": 1, "seconds": 2.59, "got": {"medication_name": "아토피 연고", "medication_time": "낮잠 자기 전에", "for_children": [], "other_child": false}}
+{"id": "o04", "turn": 1, "seconds": 2.6, "got": {"medication_name": "해열제", "medication_dose": "5ml", "medication_time": "11시랑 3시에 한 번씩", "for_children": [], "other_child": false}}
+{"id": "o05", "turn": 1, "seconds": 3.1, "got": {"medication_name": "항생제", "medication_dose": "3ml씩", "medication_time": "점심, 저녁에", "for_children": [], "other_child": false}}
+{"id": "o06", "turn": 1, "seconds": 2.5, "got": {"medication_name": "감기약", "medication_dose": "한 봉", "medication_time": "점심 먹고", "for_children": [], "other_child": false}}
+{"id": "o07", "turn": 1, "seconds": 2.89, "got": {"medication_dose": "알약 세 개", "medication_time": "식후에", "for_children": [], "other_child": false}}
+{"id": "o08", "turn": 1, "seconds": 2.33, "got": {"medication_name": "가루약", "medication_dose": "1포", "medication_time": "점심 먹고", "for_children": [], "other_child": false}}
+{"id": "o09", "turn": 1, "seconds": 2.45, "got": {"medication_name": "시럽", "medication_dose": "5ml", "medication_time": "점심 뒤에요", "for_children": [], "other_child": false}}
+{"id": "o10", "turn": 1, "seconds": 2.4, "got": {"medication_name": "콧물약", "medication_dose": "4ml", "medication_time": "점심 먹고", "for_children": [], "other_child": false}}
+{"id": "o11", "turn": 1, "seconds": 3.22, "got": {"medication_name": "기침약", "medication_dose": "3ml", "medication_time": "점심에는", "for_children": [], "other_child": false}}
+{"id": "o12", "turn": 1, "seconds": 2.39, "got": {"medication_name": "가루약", "medication_dose": "1포", "medication_time": "식후에", "for_children": [], "other_child": false}}
+{"id": "o13", "turn": 1, "seconds": 2.52, "got": {"medication_name": "타이레놀(해열제)", "medication_dose": "5ml", "medication_time": "열나면", "for_children": [], "other_child": false}}
+{"id": "o14", "turn": 1, "seconds": 2.82, "got": {"medication_name": "콧물약", "medication_dose": "3ml", "medication_time": "점심 먹고", "for_children": [], "other_child": false}}
+{"id": "l01", "turn": 1, "seconds": 2.31, "got": {"many_medications": true, "for_children": [], "other_child": false}}
+{"id": "l02", "turn": 1, "seconds": 4.77, "got": {"many_medications": true, "for_children": [], "other_child": false}}
+{"id": "l03", "turn": 1, "seconds": 2.77, "got": {"many_medications": true, "for_children": [], "other_child": false}}
+{"id": "l04", "turn": 1, "seconds": 4.5, "got": {"many_medications": true, "for_children": [], "other_child": false}}
+{"id": "l05", "turn": 1, "seconds": 2.62, "got": {"medication_dose": "2.5ml", "for_children": [], "other_child": false}}
+{"id": "l06", "turn": 1, "seconds": 2.98, "got": {"medication_dose": "5ml", "for_children": [], "other_child": false}}
+{"id": "l07", "turn": 1, "seconds": 2.28, "got": {"medication_time": "점심 먹고", "for_children": [], "other_child": false}}
+{"id": "l08", "turn": 1, "seconds": 2.41, "got": {"medication_dose": "3ml", "for_children": [], "other_child": false}}
+{"id": "qa", "turn": 1, "seconds": 2.26, "got": {"many_medications": true, "for_children": [], "other_child": false}}
+{"id": "t01", "turn": 2, "seconds": 1.67, "got": {"many_medications": true, "for_children": [], "other_child": false}}
+{"id": "t02", "turn": 2, "seconds": 2.25, "got": {"many_medications": true, "for_children": [], "other_child": false}}
+{"id": "t03", "turn": 2, "seconds": 2.36, "got": {"many_medications": true, "for_children": [], "other_child": false}}
+{"id": "t04", "turn": 2, "seconds": 2.09, "got": {"many_medications": true, "for_children": [], "other_child": false}}
+{"id": "t05", "turn": 2, "seconds": 3.09, "got": {"many_medications": true, "for_children": [], "other_child": false}}
+{"id": "t06", "turn": 2, "seconds": 2.38, "got": {"many_medications": true, "for_children": [], "other_child": false}}
+{"id": "t07", "turn": 2, "seconds": 2.35, "got": {"many_medications": true, "for_children": [], "other_child": false}}
+{"id": "t08", "turn": 2, "seconds": 4.1, "got": {"many_medications": true, "for_children": [], "other_child": false}}
+{"id": "t09", "turn": 2, "seconds": 2.03, "got": {"many_medications": true, "for_children": [], "other_child": false}}
+{"id": "t10", "turn": 2, "seconds": 2.2, "got": {"many_medications": true, "for_children": [], "other_child": false}}
+{"id": "t11", "turn": 2, "seconds": 2.18, "got": {"many_medications": true, "for_children": [], "other_child": false}}
+{"id": "t12", "turn": 2, "seconds": 2.27, "got": {"many_medications": true, "for_children": [], "other_child": false}}
+{"id": "t13", "turn": 2, "seconds": 2.42, "got": {"many_medications": true, "for_children": [], "other_child": false}}
+{"id": "o01", "turn": 2, "seconds": 2.63, "got": {"medication_name": "기침약", "medication_dose": "3ml", "medication_time": "점심 먹고", "for_children": [], "other_child": false}}
+{"id": "o02", "turn": 2, "seconds": 2.45, "got": {"medication_name": "항생제", "medication_dose": "4ml", "medication_time": "오후 1시에", "for_children": [], "other_child": false}}
+{"id": "o03", "turn": 2, "seconds": 6.04, "got": {"medication_name": "아토피 연고", "medication_time": "낮잠 자기 전에", "for_children": [], "other_child": false}}
+{"id": "o04", "turn": 2, "seconds": 2.94, "got": {"medication_name": "해열제", "medication_dose": "5ml", "medication_time": "11시랑 3시에 한 번씩", "for_children": [], "other_child": false}}
+{"id": "o05", "turn": 2, "seconds": 2.74, "got": {"medication_name": "항생제", "medication_dose": "3ml", "medication_time": "점심, 저녁에", "for_children": [], "other_child": false}}
+{"id": "o06", "turn": 2, "seconds": 2.54, "got": {"medication_name": "감기약", "medication_dose": "한 봉", "medication_time": "점심 먹고", "for_children": [], "other_child": false}}
+{"id": "o07", "turn": 2, "seconds": 4.33, "got": {"medication_dose": "통째로", "medication_time": "식후에", "for_children": [], "other_child": false}}
+{"id": "o08", "turn": 2, "seconds": 2.33, "got": {"medication_name": "가루약", "medication_dose": "1포", "medication_time": "점심 먹고", "for_children": [], "other_child": false}}
+{"id": "o09", "turn": 2, "seconds": 3.49, "got": {"medication_dose": "5ml", "medication_time": "점심 뒤에요", "for_children": [], "other_child": false}}
+{"id": "o10", "turn": 2, "seconds": 2.67, "got": {"medication_name": "콧물약", "medication_dose": "4ml", "medication_time": "점심 먹고", "for_children": [], "other_child": false}}
+{"id": "o11", "turn": 2, "seconds": 2.32, "got": {"medication_name": "기침약", "medication_dose": "3ml", "medication_time": "점심에는", "for_children": [], "other_child": false}}
+{"id": "o12", "turn": 2, "seconds": 2.83, "got": {"medication_name": "가루약", "medication_dose": "1포", "medication_time": "식후에", "for_children": [], "other_child": false}}
+{"id": "o13", "turn": 2, "seconds": 2.75, "got": {"medication_name": "타이레놀(해열제)", "medication_dose": "5ml", "medication_time": "열나면", "for_children": [], "other_child": false}}
+{"id": "o14", "turn": 2, "seconds": 2.24, "got": {"medication_name": "콧물약", "medication_dose": "3ml", "medication_time": "점심 먹고", "for_children": [], "other_child": false}}
+{"id": "l01", "turn": 2, "seconds": 2.35, "got": {"many_medications": true, "for_children": [], "other_child": false}}
+{"id": "l02", "turn": 2, "seconds": 5.19, "got": {"many_medications": true, "for_children": [], "other_child": false}}
+{"id": "l03", "turn": 2, "seconds": 2.31, "got": {"many_medications": true, "for_children": [], "other_child": false}}
+{"id": "l04", "turn": 2, "seconds": 2.4, "got": {"many_medications": true, "for_children": [], "other_child": false}}
+{"id": "l05", "turn": 2, "seconds": 3.04, "got": {"medication_dose": "2.5ml", "for_children": [], "other_child": false}}
+{"id": "l06", "turn": 2, "seconds": 3.12, "got": {"medication_dose": "5ml", "for_children": [], "other_child": false}}
+{"id": "l07", "turn": 2, "seconds": 2.56, "got": {"medication_time": "점심 먹고", "for_children": [], "other_child": false}}
+{"id": "l08", "turn": 2, "seconds": 2.11, "got": {"medication_dose": "3ml", "for_children": [], "other_child": false}}
+{"id": "qa", "turn": 2, "seconds": 2.08, "got": {"many_medications": true, "for_children": [], "other_child": false}}
+{"id": "t01", "turn": 3, "seconds": 2.0, "got": {"many_medications": true, "for_children": [], "other_child": false}}
+{"id": "t02", "turn": 3, "seconds": 2.54, "got": {"many_medications": true, "for_children": [], "other_child": false}}
+{"id": "t03", "turn": 3, "seconds": 2.6, "got": {"many_medications": true, "for_children": [], "other_child": false}}
+{"id": "t04", "turn": 3, "seconds": 2.49, "got": {"many_medications": true, "for_children": [], "other_child": false}}
+{"id": "t05", "turn": 3, "seconds": 2.22, "got": {"many_medications": true, "for_children": [], "other_child": false}}
+{"id": "t06", "turn": 3, "seconds": 2.37, "got": {"many_medications": true, "for_children": [], "other_child": false}}
+{"id": "t07", "turn": 3, "seconds": 2.39, "got": {"many_medications": true, "for_children": [], "other_child": false}}
+{"id": "t08", "turn": 3, "seconds": 3.39, "got": {"many_medications": true, "for_children": [], "other_child": false}}
+{"id": "t09", "turn": 3, "seconds": 2.14, "got": {"many_medications": true, "for_children": [], "other_child": false}}
+{"id": "t10", "turn": 3, "seconds": 2.37, "got": {"many_medications": true, "for_children": [], "other_child": false}}
+{"id": "t11", "turn": 3, "seconds": 2.14, "got": {"many_medications": true, "for_children": [], "other_child": false}}
+{"id": "t12", "turn": 3, "seconds": 2.39, "got": {"many_medications": true, "for_children": [], "other_child": false}}
+{"id": "t13", "turn": 3, "seconds": 2.2, "got": {"many_medications": true, "for_children": [], "other_child": false}}
+{"id": "o01", "turn": 3, "seconds": 2.13, "got": {"medication_name": "기침약", "medication_dose": "3ml", "medication_time": "점심 먹고", "for_children": [], "other_child": false}}
+{"id": "o02", "turn": 3, "seconds": 2.56, "got": {"medication_name": "항생제", "medication_dose": "4ml", "medication_time": "오후 1시", "for_children": [], "other_child": false}}
+{"id": "o03", "turn": 3, "seconds": 2.68, "got": {"medication_name": "아토피 연고", "medication_time": "낮잠 자기 전에", "for_children": [], "other_child": false}}
+{"id": "o04", "turn": 3, "seconds": 3.09, "got": {"medication_name": "해열제", "medication_dose": "5ml", "medication_time": "11시랑 3시에 한 번씩", "for_children": [], "other_child": false}}
+{"id": "o05", "turn": 3, "seconds": 3.37, "got": {"medication_name": "항생제", "medication_dose": "3ml씩", "medication_time": "점심, 저녁에", "for_children": [], "other_child": false}}
+{"id": "o06", "turn": 3, "seconds": 2.61, "got": {"medication_name": "감기약", "medication_dose": "한 봉", "medication_time": "점심 먹고", "for_children": [], "other_child": false}}
+{"id": "o07", "turn": 3, "seconds": 5.27, "got": {"medication_dose": "알약 세 개", "medication_time": "식후에", "for_children": [], "other_child": false}}
+{"id": "o08", "turn": 3, "seconds": 4.79, "got": {"medication_name": "가루약", "medication_dose": "1포", "medication_time": "점심 먹고", "for_children": [], "other_child": false}}
+{"id": "o09", "turn": 3, "seconds": 2.62, "got": {"medication_name": "시럽", "medication_dose": "5ml", "medication_time": "점심 뒤에요", "for_children": [], "other_child": false}}
+{"id": "o10", "turn": 3, "seconds": 2.62, "got": {"medication_name": "콧물약", "medication_dose": "4ml", "medication_time": "점심 먹고", "for_children": [], "other_child": false}}
+{"id": "o11", "turn": 3, "seconds": 2.84, "got": {"medication_name": "기침약", "medication_dose": "3ml", "medication_time": "점심에는", "for_children": [], "other_child": false}}
+{"id": "o12", "turn": 3, "seconds": 3.33, "got": {"medication_name": "가루약", "medication_dose": "1포", "medication_time": "식후에", "for_children": [], "other_child": false}}
+{"id": "o13", "turn": 3, "seconds": 2.7, "got": {"medication_name": "타이레놀(해열제)", "medication_dose": "5ml", "medication_time": "열나면", "for_children": [], "other_child": false}}
+{"id": "o14", "turn": 3, "seconds": 2.29, "got": {"medication_name": "콧물약", "medication_dose": "3ml", "medication_time": "점심 먹고", "for_children": [], "other_child": false}}
+{"id": "l01", "turn": 3, "seconds": 2.64, "got": {"many_medications": true, "for_children": [], "other_child": false}}
+{"id": "l02", "turn": 3, "seconds": 4.03, "got": {"many_medications": true, "for_children": [], "other_child": false}}
+{"id": "l03", "turn": 3, "seconds": 2.93, "got": {"many_medications": true, "for_children": [], "other_child": false}}
+{"id": "l04", "turn": 3, "seconds": 4.11, "got": {"many_medications": true, "for_children": [], "other_child": false}}
+{"id": "l05", "turn": 3, "seconds": 2.32, "got": {"medication_dose": "2.5ml", "for_children": [], "other_child": false}}
+{"id": "l06", "turn": 3, "seconds": 2.45, "got": {"medication_dose": "5ml", "for_children": [], "other_child": false}}
+{"id": "l07", "turn": 3, "seconds": 2.53, "got": {"medication_time": "점심 먹고", "for_children": [], "other_child": false}}
+{"id": "l08", "turn": 3, "seconds": 2.52, "got": {"medication_dose": "3ml", "for_children": [], "other_child": false}}
+{"id": "qa", "turn": 3, "seconds": 2.06, "got": {"many_medications": true, "for_children": [], "other_child": false}}

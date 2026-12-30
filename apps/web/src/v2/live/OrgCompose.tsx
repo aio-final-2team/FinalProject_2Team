@@ -26,8 +26,9 @@ export function whyNot(p: P, day: PhotoDay, held: string[]) {
   if (p.status !== "ready" && p.status !== "published") return "정리 못함";
   if (unsettled(p) || day.review.some((r) => r.photo_id === p.id) || held.includes(p.id)) return "얼굴 확인";
   if (day.children.some((g) => g.photo_ids.includes(p.id))) return "";
-  /* 아이 표시가 없으면 원 전체가 본다. 얼굴이 없고 선생님이 '아이 없음'으로 정한 사진만 */
-  return !p.faces?.length && day.no_children?.includes(p.id) ? "" : "아이 확인";
+  /* '없어요'는 얼굴이 없으면 사진에, 오검출 얼굴이 있으면 얼굴마다 저장돼요. */
+  const empty = p.faces?.length ? p.faces.every((f) => !f.child_id && !!f.decided_by) : day.no_children?.includes(p.id);
+  return empty ? "" : "아이 확인";
 }
 
 export default function OrgCompose({ org, cls, onClose, onDone }: { org: string; cls: string; onClose: () => void; onDone: () => void }) {

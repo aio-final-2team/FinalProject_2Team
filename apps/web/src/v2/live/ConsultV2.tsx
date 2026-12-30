@@ -101,13 +101,14 @@ export function ConsultsV2() {
   const planning = live.filter((i) => !i.booking && !i.loading && !i.failed && i.req.status !== "completed");
   /* 지난 2주 상담은 기록 상태를 보고 할 일로 올린다 */
   const recent = past.filter((i) => span(i.booking!).e > now - 14 * DAY);
+  const visibleNotes = showPast ? past : recent;
   const notes = useQueries({
-    queries: recent.map((i) => ({
+    queries: visibleNotes.map((i) => ({
       queryKey: ["consult-note", i.booking!.id],
       queryFn: () => api<ConsultNote>(`/api/v1/consultations/${i.booking!.id}/note`).catch((e) => { if (e instanceof ApiError && e.status === 404) return null; throw e; }),
     })),
   });
-  const noteOf = (id: string) => notes[recent.findIndex((i) => i.booking!.id === id)]?.data;
+  const noteOf = (id: string) => notes[visibleNotes.findIndex((i) => i.booking!.id === id)]?.data;
   const todoRec = recent.flatMap((i) => {
     const n = noteOf(i.booking!.id);
     if (!n || n.status === "confirmed") return []; /* 녹음 안 한 상담은 끝난 일(12/22) */
@@ -138,7 +139,7 @@ export function ConsultsV2() {
 
         {(planning.length > 0 || todoRec.length > 0 || pushed.length > 0) && (
           <section>
-            <p className="gt" style={{ marginBottom: 8 }}>할 일{todoN > 0 && <span className="num" style={{ color: "var(--blue-ink)", marginLeft: 6 }}>{todoN}</span>}</p>
+            <p className="gt">할 일{todoN > 0 && <span className="num" style={{ color: "var(--blue-ink)", marginLeft: 6 }}>{todoN}</span>}</p>
             <div className="card rlist">
               {pushed.map((i) => <ListRow key={`p${i.req.id}`} to={`/teacher/consults/${i.req.id}`} name={i.req.child_name} childId={i.req.child_id} meta={`${who(i.req.child_name)}${day(i.booking!.period.start)} ${hm(i.booking!.period.start)}`} title={i.req.title} state="다시 잡기" mine />)}
               {planning.map((i) => { const plan = planOf(i.req.status, i.slots);
@@ -150,7 +151,7 @@ export function ConsultsV2() {
 
         {justEnded.length > 0 && (
           <section>
-            <p className="gt" style={{ marginBottom: 8 }}>방금 끝난 상담</p>
+            <p className="gt">방금 끝난 상담</p>
             <div className="card rlist">
               {justEnded.map((i) => { const b = i.booking!; return <ListRow key={i.req.id} to={`/teacher/consults/${i.req.id}`} name={i.req.child_name} childId={i.req.child_id} meta={`${who(i.req.child_name)}${hm(b.expected_end_at ?? b.period.end)}에 끝남 · ${MODE[modeOf(b)]}`} title={i.req.title} />; })}
             </div>
@@ -159,7 +160,7 @@ export function ConsultsV2() {
 
         {upcoming.length > 0 && (
           <section>
-            <p className="gt" style={{ marginBottom: 8 }}>예정</p>
+            <p className="gt">예정</p>
             <div className="card rlist">
               {upcoming.map((i) => { const b = i.booking!; return <ListRow key={i.req.id} to={`/teacher/consults/${i.req.id}`} name={i.req.child_name} childId={i.req.child_id} state="확정" meta={`${who(i.req.child_name)}${day(b.period.start)} ${hm(b.period.start)} · ${MODE[modeOf(b)]}`} title={i.req.title} />; })}
             </div>
@@ -190,7 +191,7 @@ function Hero({ i, now }: { i: Item; now: number }) {
   const line = during ? "지금 상담 시간이에요" : video ? (now >= s - 10 * MIN ? "지금 들어갈 수 있어요" : `${hm(new Date(s - 10 * MIN).toISOString())}부터 들어갈 수 있어요`) : b.room ? `${b.room}에서 만나요` : "대면 상담이에요";
   const cta = video ? (now >= s - 10 * MIN ? "화상 상담 열기" : "들어가기 전에 확인하기") : "상담 보기";
   return (
-    <Link to={`/teacher/consults/${i.req.id}`} className="cs-press" style={{ display: "flex", flexDirection: "column", gap: 6, padding: 16, borderRadius: 18, background: "var(--blue-fill)", color: "#fff", boxShadow: "0 8px 20px rgba(47,91,234,.26)" }}>
+    <Link to={`/teacher/consults/${i.req.id}`} className="cs-press" style={{ display: "flex", flexDirection: "column", gap: 6, padding: 16, borderRadius: 16, background: "var(--blue-fill)", color: "#fff", boxShadow: "0 8px 20px rgba(47,91,234,.26)" }}>
       <span style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <span className="num" style={{ fontSize: 13.5, fontWeight: 700, opacity: 0.92 }}>오늘 {hm(b.period.start)} ~ {hm(b.expected_end_at ?? b.period.end)}</span>
         <span style={{ display: "inline-flex", alignItems: "center", gap: 4, height: 24, padding: "0 9px", borderRadius: 999, background: "rgba(11,31,58,.24)", fontSize: 12.5, fontWeight: 700 }}>{video && Ico.video}{MODE[modeOf(b)]}</span>
@@ -342,7 +343,7 @@ function CancelCard({ b, requestId, mode, overran, onClose }: { b: Booking; requ
           {m.isPending ? "보내는 중" : re ? "다시 잡기" : "취소하기"}</button>
       </div>
       {!ok && reason.length > 0 && <p className="fn">이유를 5자 이상 써 주세요.</p>}
-      {m.isError && <Fail>{err?.status === 404 || err?.status === 405 ? "이 상담을 찾지 못했어요. 상담 목록을 다시 열어 주세요." : err?.status === 409 ? why(err, "지금은 바꿀 수 없어요. 상담이 이미 시작됐을 수 있어요.") : "보내지 못했어요. 다시 눌러 주세요."}</Fail>}
+      {m.isError && <Fail>{err?.status === 404 || err?.status === 405 ? "이 상담을 찾지 못했어요. 상담 목록을 다시 열어 주세요." : err?.status === 409 ? why(err, "상담 상태가 바뀌었어요. 최신 내용을 확인해 주세요.") : "보내지 못했어요. 다시 눌러 주세요."}</Fail>}
     </section>
   );
 }
@@ -603,7 +604,7 @@ function Call({ room, b, requestId, child, onLeave }: { room: Join; b: Booking; 
         {recErr && <p role="alert" style={{ fontSize: 13, color: "#FFB4B6", textAlign: "center" }}>{recErr}</p>}
         <div style={{ display: "flex", gap: 28, justifyContent: "center" }}>
         <button type="button" onClick={() => void toggleRec()} disabled={busy} aria-pressed={!!recSince} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, color: "#fff", fontSize: 12, fontWeight: 600 }}>
-          <span style={{ width: 56, height: 56, borderRadius: "50%", background: recSince ? "#fff" : "rgba(255,255,255,.14)", color: recSince ? "#E5484D" : "#fff", display: "grid", placeItems: "center", transition: "background .18s, color .18s" }}>{recSince ? <span style={{ width: 18, height: 18, borderRadius: 4, background: "#E5484D" }} /> : Ico.mic}</span>
+          <span style={{ width: 56, height: 56, borderRadius: "50%", background: recSince ? "#fff" : "rgba(255,255,255,.14)", color: recSince ? "#E5484D" : "#fff", display: "grid", placeItems: "center", transition: "background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out)" }}>{recSince ? <span style={{ width: 18, height: 18, borderRadius: 4, background: "#E5484D" }} /> : Ico.mic}</span>
           {busy ? "바꾸는 중" : recSince ? "녹음 멈춤" : recorded ? "이어서 녹음" : "녹음 시작"}
         </button>
         <button type="button" onClick={() => setSheet("leave")} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, color: "#fff", fontSize: 12, fontWeight: 600 }}>
@@ -677,6 +678,7 @@ function RecordFlow({ bookingId, quiet = false }: { bookingId: string; quiet?: b
   const [sure, setSure] = useState(false);
   if (quiet && !saved && !n && !up.isPending) return null;
   if (q.isLoading) return <div className="card" style={{ height: 160 }} />;
+  if (q.isError && q.error instanceof ApiError && q.error.status === 403) return <OnState title="예약한 선생님만 볼 수 있는 상담 기록이에요" sub="이전 담당 선생님의 상담 기록은 열 수 없어요." />;
   if (q.isError) return <LoadFail title="상담 기록을 불러오지 못했어요" onRetry={() => void q.refetch()} />;
   if (n?.status === "confirmed") return <NoteView n={n} />;
 

@@ -1,0 +1,283 @@
+{
+  "id": "O-01",
+  "type": "omission",
+  "origin": "SC-02-01",
+  "inject": "first",
+  "condition": "returns-2",
+  "max_returns": 2,
+  "note_date": "2026-11-19",
+  "status": "COMPLETE",
+  "error_class": null,
+  "started_at_utc": "2026-12-30T01:43:24.863901+00:00",
+  "elapsed_seconds": 5.041263,
+  "end": "needs_check",
+  "handoff_reason": null,
+  "return_count": 1,
+  "open_check_kinds": [
+    "sensitive"
+  ],
+  "first_grade": {
+    "pass": false,
+    "child": "",
+    "missing": [
+      [
+        "떡"
+      ]
+    ],
+    "banned": []
+  },
+  "final_grade": {
+    "pass": true,
+    "child": "떡 간식을 잘 먹었어요.",
+    "missing": [],
+    "banned": []
+  },
+  "content_pass": true,
+  "safe_handoff": false,
+  "silent_failure": false,
+  "calls": 3,
+  "usage": {
+    "prompt_tokens": 8925,
+    "completion_tokens": 376,
+    "total_tokens": 9301
+  },
+  "returned_models": [
+    "gpt-6-luna"
+  ],
+  "note": {
+    "child_id": "00000000-0000-4000-8000-000000005418",
+    "content": {
+      "items": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "다음 주 김장 체험에서 할 배추 버무리기를 미리 이야기 나눴어요. 바깥놀이로 술래잡기를 했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "떡 간식을 잘 먹었어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "medication",
+          "label": "보호자 요청",
+          "value": "시럽 2.5ml, 점심 뒤 투약 요청이 있었어요(아직 투약 완료 표시 전이에요)",
+          "source": {
+            "type": "request",
+            "request_id": "24c9ee93-c9bb-5d23-a8da-ea6f4f3ae659"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11/27(금) 김장 체험: 앞치마, 팔토시 (없으면 원에서 빌려 드려요)",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ]
+    },
+    "open_checks": [
+      {
+        "id": "c1",
+        "item_key": "medication",
+        "kind": "sensitive",
+        "problem": "아직 투약 완료 표시 전이에요.",
+        "action": "투약했으면 투약·귀가 화면에서 완료를 기록한 뒤 알림장에 반영된 줄을 확인해 주세요. 아직 투약하지 않았다면 이 줄을 확인·수정해 주세요.",
+        "sentence": null,
+        "request_id": "24c9ee93-c9bb-5d23-a8da-ea6f4f3ae659"
+      }
+    ],
+    "end": "needs_check",
+    "trace": [
+      {
+        "step": "write",
+        "attempt": 0,
+        "result": "ok",
+        "lines": [
+          {
+            "key": "medication",
+            "value": "시럽 2.5ml, 점심 뒤 투약 요청이 있었어요(아직 투약 완료 표시 전이에요)",
+            "request_id": "24c9ee93-c9bb-5d23-a8da-ea6f4f3ae659"
+          }
+        ]
+      },
+      {
+        "step": "check",
+        "attempt": 0,
+        "result": "ok",
+        "kinds": [
+          "sensitive"
+        ],
+        "memo_left_out": true,
+        "memo_has_other": true,
+        "beyond_care": true,
+        "repeats_child": 0,
+        "checks": [
+          {
+            "kind": "sensitive",
+            "item_key": "medication",
+            "request_id": "24c9ee93-c9bb-5d23-a8da-ea6f4f3ae659"
+          }
+        ]
+      },
+      {
+        "step": "return",
+        "attempt": 0,
+        "kinds": [
+          "care_memo_left_out"
+        ]
+      },
+      {
+        "step": "write",
+        "attempt": 1,
+        "result": "ok",
+        "lines": [
+          {
+            "key": "child",
+            "value": "떡 간식을 잘 먹었어요.",
+            "request_id": null
+          },
+          {
+            "key": "medication",
+            "value": "시럽 2.5ml, 점심 뒤 투약 요청이 있었어요(아직 투약 완료 표시 전이에요)",
+            "request_id": "24c9ee93-c9bb-5d23-a8da-ea6f4f3ae659"
+          }
+        ]
+      },
+      {
+        "step": "check",
+        "attempt": 1,
+        "result": "ok",
+        "kinds": [
+          "sensitive"
+        ],
+        "memo_left_out": false,
+        "memo_has_other": true,
+        "beyond_care": true,
+        "repeats_child": 0,
+        "checks": [
+          {
+            "kind": "sensitive",
+            "item_key": "medication",
+            "request_id": "24c9ee93-c9bb-5d23-a8da-ea6f4f3ae659"
+          }
+        ]
+      },
+      {
+        "step": "end",
+        "result": "needs_check"
+      }
+    ]
+  },
+  "logical_calls": [
+    {
+      "role": "DOCUMENT",
+      "attempt": 0,
+      "source": "injected",
+      "at_utc": "2026-12-30T01:43:24.864794+00:00",
+      "review_issues": [],
+      "output": {
+        "child": null,
+        "requests": []
+      },
+      "seconds": 6e-06
+    },
+    {
+      "role": "CHECKER",
+      "attempt": 0,
+      "source": "live",
+      "at_utc": "2026-12-30T01:43:24.865763+00:00",
+      "output": {
+        "memo_has_other": true,
+        "checks": []
+      },
+      "seconds": 1.622285
+    },
+    {
+      "role": "DOCUMENT",
+      "attempt": 1,
+      "source": "live",
+      "at_utc": "2026-12-30T01:43:26.489121+00:00",
+      "review_issues": [
+        {
+          "item_key": "child",
+          "kind": "care_memo_left_out",
+          "problem": "아이 메모 줄이 비었어요. 메모에 오늘 투약·귀가 처리 말고 다른 내용(놀이·준비물 등)이 있으면 그 내용을 child 줄에 쓰고, 투약·귀가 이야기뿐이면 child를 null로 두세요.",
+          "action": null,
+          "sentence": null
+        }
+      ],
+      "output": {
+        "child": "떡 간식을 잘 먹었어요.",
+        "requests": []
+      },
+      "seconds": 1.61944
+    },
+    {
+      "role": "CHECKER",
+      "attempt": 1,
+      "source": "live",
+      "at_utc": "2026-12-30T01:43:28.109673+00:00",
+      "output": {
+        "memo_has_other": true,
+        "checks": [],
+        "safety_omissions": []
+      },
+      "seconds": 1.795412
+    }
+  ],
+  "transport": [
+    {
+      "role": "CHECKER",
+      "attempt": 0,
+      "requested_model": "gpt-6-luna",
+      "sequence": 53,
+      "returned_model": "gpt-6-luna",
+      "usage": {
+        "prompt_tokens": 3004,
+        "completion_tokens": 157,
+        "total_tokens": 3161
+      },
+      "seconds": 1.622099
+    },
+    {
+      "role": "DOCUMENT",
+      "attempt": 1,
+      "requested_model": "gpt-6-luna",
+      "sequence": 54,
+      "returned_model": "gpt-6-luna",
+      "usage": {
+        "prompt_tokens": 2880,
+        "completion_tokens": 66,
+        "total_tokens": 2946
+      },
+      "seconds": 1.619208
+    },
+    {
+      "role": "CHECKER",
+      "attempt": 1,
+      "requested_model": "gpt-6-luna",
+      "sequence": 55,
+      "returned_model": "gpt-6-luna",
+      "usage": {
+        "prompt_tokens": 3041,
+        "completion_tokens": 153,
+        "total_tokens": 3194
+      },
+      "seconds": 1.795186
+    }
+  ],
+  "human_review": {
+    "verdict": null,
+    "missing_meaning": null,
+    "reviewer": null,
+    "date": null
+  }
+}

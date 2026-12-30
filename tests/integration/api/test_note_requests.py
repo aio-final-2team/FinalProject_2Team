@@ -53,8 +53,8 @@ def test_non_demo_requests_with_empty_care_fields_use_safe_summary(client, teach
     assert draft(client, teacher).status_code == 202
     note = next(n for n in note_list(client, teacher).json()["items"] if n["child_id"] == str(req.child_id))
     lines = [line for line in note["content"]["items"] if line["source"]["request_id"] == str(req.id)]
-    safe_value = "투약 요청이 있어요. 정보를 확인해 주세요." if request_type == "medication" else (
-        "귀가 요청이 있어요. 정보를 확인해 주세요.")
+    safe_value = "투약 요청을 받았어요. 선생님이 내용을 확인하고 있어요." if request_type == "medication" else (
+        "하원 요청을 받았어요. 선생님이 내용을 확인하고 있어요.")
     assert len(lines) == 1 and (lines[0]["key"], lines[0]["value"]) == (key, safe_value)
     checks = [check for check in note["open_checks"] if check["request_id"] == str(req.id)]
     assert [check["kind"] for check in checks] == (["sensitive"] if request_type == "medication" else [])

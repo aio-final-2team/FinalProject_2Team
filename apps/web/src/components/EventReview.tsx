@@ -1,3 +1,4 @@
+import { ClosedDayChange } from "./ClosedDayChange";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "@/api/client";
@@ -58,7 +59,7 @@ function Line({ doc, r, closes, busy, save }: { doc: Doc; r: EventRow; closes: b
       {r.conflict ? <p className="text-footnote text-ink2">다른 자료와 달라요. 위에서 맞는 쪽을 골라 주세요.</p>
         : r.status === "confirmed" && !r.missing ? <p className="text-footnote text-ink2">확인했어요</p>
         : !mine ? <p className="text-footnote text-ink2">{shut ? "쉬는 날은 원장님이 정해요." : "전에 확인한 원 전체 일정이 바뀌었어요. 원장님이 정해요."}</p>
-        : edit ? <Edit doc={doc} r={r} closes={closes} busy={busy} save={save} onClose={() => setEdit(false)} /> : (
+        : edit ? <Edit doc={doc} r={r} closes={closes && !doc.classroom_ids?.length} busy={busy} save={save} onClose={() => setEdit(false)} /> : (
           <div className="flex flex-wrap gap-2">
             <button type="button" style={{ minHeight: 44 }} className={`${button} flex-1`} disabled={busy} onClick={() => save({ add: [asIs(doc, r)] })}>{r.closed && !r.missing ? "쉬는 날로 정하기" : yes}</button>
             {(closes || !r.missing || !whole) && <button type="button" style={{ minHeight: 44, paddingInline: 12 }} className={`${button} shrink-0 whitespace-nowrap`} disabled={busy} onClick={() => setEdit(true)}>고치기</button>}
@@ -81,6 +82,8 @@ export function EventReview({ id }: { id: string }) {
     },
     onSettled: () => { for (const key of [["document", id], ["calendar"], ["overview"], ["documents"]]) void qc.invalidateQueries({ queryKey: key }); },
   });
+  const [impact, setImpact] = useState<Save | null>(null);
+  const submit = (v: Save) => "add" in v && v.add.some((e) => e.closed || e.replaces?.closed) ? setImpact(v) : save.mutate(v);
   const review = doc?.event_review;
   if (!doc || !review) return null;
   if (review.state === "reading") return <p role="status">자료에 적힌 일정을 옮기는 중이에요. 창을 닫아도 자료에서 다시 볼 수 있어요.</p>;
@@ -93,8 +96,9 @@ export function EventReview({ id }: { id: string }) {
       <p className="text-footnote text-ink2">확인한 일정만 보호자의 원 일정에 보여요.</p>
       {review.unread_pages?.map((page) => <p key={page} role="status" className="text-footnote text-danger">{page}쪽은 못 읽었어요. 원문을 보고 확인해 주세요.</p>)}
       {review.partial_pages?.map((page) => <p key={page} role="status" className="text-footnote text-danger">{page}쪽은 그림 일부를 못 읽었어요. 원문을 보고 확인해 주세요.</p>)}
-      <ul className="grid gap-2">{review.rows.map((r) => <Line key={r.id} doc={doc} r={r} closes={closes} busy={save.isPending} save={save.mutate} />)}</ul>
+      <ul className="grid gap-2">{review.rows.map((r) => <Line key={r.id} doc={doc} r={r} closes={closes} busy={save.isPending} save={submit} />)}</ul>
       {ready.length > 1 && <button type="button" style={{ minHeight: 44 }} className="rounded-md bg-ink p-3 text-card" disabled={save.isPending} onClick={() => save.mutate({ add: ready.map((r) => asIs(doc, r)) })}>{save.isPending ? "저장 중" : `${review.rows.some((r) => r.closed && r.status === "pending") ? "쉬는 날 말고 " : "확인 전 "}${ready.length}개 모두 맞아요`}</button>}
+      {impact && "add" in impact && <ClosedDayChange closed={impact.add[0].closed} busy={save.isPending} onCancel={() => setImpact(null)} onConfirm={() => save.mutate(impact, { onSuccess: () => setImpact(null) })} />}
       {save.isError && <p role="alert" className="text-footnote text-danger">{(save.error instanceof ApiError && save.error.status !== 409 && save.error.message) || "그 사이 일정이 바뀌었어요. 다시 보고 눌러 주세요."}</p>}
     </section>
   );

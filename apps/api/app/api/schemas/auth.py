@@ -66,6 +66,7 @@ class MeOut(BaseModel):
     user: UserOut
     children: list[ChildOut] = Field(default_factory=list, description="학부모만")
     memberships: list[MembershipOut] = Field(default_factory=list)
+    org_phone: str | None = Field(default=None, description="원장이 적어 둔 원 대표 전화번호. 아직 없으면 null이에요")
 
 
 class AccountOut(BaseModel):

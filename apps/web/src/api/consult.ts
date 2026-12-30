@@ -113,10 +113,12 @@ export function useEditNote(bookingId?: string) {
  *  reschedule=true면 예약을 풀고 시간 고르기로 되돌린다(늦어져 밀린 상담 다시 잡기). */
 export function useConsultCancel(requestId?: string) {
   const qc = useQueryClient();
+  const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: ["request", requestId] }), qc.invalidateQueries({ queryKey: ["consult-requests"] })]);
   return useMutation({
     mutationFn: (v: { bookingId: string; reason: string; reschedule: boolean }) =>
       api<{ id: string; status: string }>(`/api/v1/consultations/${v.bookingId}/cancel`, { method: "POST", body: JSON.stringify({ reason: v.reason, reschedule: v.reschedule }) }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["request", requestId] }); qc.invalidateQueries({ queryKey: ["consult-requests"] }); },
+    onSuccess: refresh,
+    onError: (e) => { if (e instanceof ApiError && e.status === 409) return refresh(); },
   });
 }
 

@@ -7,10 +7,10 @@ from tests.integration.api.helpers import BASE, err
 from tests.integration.api.test_resources import upload
 
 
-def test_document_upload_formats_extract_and_dedupe(client, teacher):
+def test_document_upload_formats_extract_and_dedupe(client, teacher, director):
     for suffix in ("pdf", "docx", "hwpx"):
         content = document_bytes(suffix)
-        response = upload(client, teacher, "[TEST]." + suffix.upper(), content)
+        response = upload(client, director, "[TEST]." + suffix.upper(), content)
         assert response.status_code == 202, response.text
         doc = response.json()["document"]
         assert doc["ingest_status"] == "succeeded" and doc["error"] is None
@@ -21,14 +21,14 @@ def test_document_upload_formats_extract_and_dedupe(client, teacher):
             assert text.index("picnic") < text.index("table supplies") < text.index("after table")
         if suffix == "hwpx":
             assert text.index("picnic") < text.index("section 2") < text.index("section 10")
-        duplicate = upload(client, teacher, "duplicate." + suffix, content)
+        duplicate = upload(client, director, "duplicate." + suffix, content)
         assert duplicate.status_code == 200 and duplicate.json()["document"]["id"] == doc["id"]
 
 
-def test_document_upload_formats_fail_without_replacing(client, teacher):
-    old = upload(client, teacher).json()["document"]
+def test_document_upload_formats_fail_without_replacing(client, teacher, director):
+    old = upload(client, director).json()["document"]
     for filename, content, message in rejection_cases():
-        response = upload(client, teacher, filename, content, replaces_document_id=old["id"])
+        response = upload(client, director, filename, content, replaces_document_id=old["id"])
         doc = response.json()["document"]
         assert response.status_code == 202 and doc["ingest_status"] == "failed"
         assert doc["chunk_count"] == 0 and doc["supersedes_id"] is None
@@ -36,14 +36,14 @@ def test_document_upload_formats_fail_without_replacing(client, teacher):
         assert client.get(f"{BASE}/documents/{old['id']}", headers=teacher).json()["document"]["status"] == "active"
 
 
-def test_document_upload_formats_size_limits(client, teacher):
+def test_document_upload_formats_size_limits(client, director):
     for suffix in ("pdf", "docx", "hwpx"):
-        err(upload(client, teacher, "large." + suffix, b"a" * (MAX_DOCUMENT_BYTES + 1)), 413, "VALIDATION_FAILED")
+        err(upload(client, director, "large." + suffix, b"a" * (MAX_DOCUMENT_BYTES + 1)), 413, "VALIDATION_FAILED")
     for suffix in ("docx", "hwpx"):
         packed = archive_bytes({"one": b"a" * (MAX_DOCUMENT_BYTES // 2),
                                 "two": b"b" * (MAX_DOCUMENT_BYTES // 2 + 1), "format": suffix})
         assert len(packed) < MAX_DOCUMENT_BYTES
-        doc = upload(client, teacher, "packed." + suffix, packed).json()["document"]
+        doc = upload(client, director, "packed." + suffix, packed).json()["document"]
         assert doc["ingest_status"] == "failed" and doc["chunk_count"] == 0
         assert doc["error"] == {"code": "UPSTREAM_UNAVAILABLE", "message": "자료 파일은 2MiB 이하여야 해요."}
 

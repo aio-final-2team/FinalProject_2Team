@@ -4,6 +4,7 @@ import json
 import os
 from itertools import accumulate
 from pathlib import Path
+from types import SimpleNamespace
 
 import agents.llm
 from agents.ask import About, Door
@@ -352,7 +353,7 @@ def _inherited(job, text, flags, whole, unfinished=False):
                   risk_category=whole.get("risk_category"), out_of_scope_kind=None, intent="ask")
     if job == "inquiry":
         fields["child_info"] = "other"  # AI가 민감하지 않다고 답한 기록이 없으면 민감한 것으로 보고 AI에 보내지 않는다
-    fields.update({k: flags[k] for k in ("child_info", "one_question", "by_hand", "fee_report", "continues", "consultation_spans") if k in flags})
+    fields.update({k: flags[k] for k in ("child_info", "one_question", "by_hand", "fee_report", "continues", "consultation_spans", "leans_on") if k in flags})
     if unfinished:
         fields.update({k: flags[k] for k in ("urgency", "out_of_scope_kind", "care_spans", "formal") if k in flags})
         own = flags.get("risk_level") or "normal"
@@ -368,6 +369,42 @@ def _moved(fields, cut):
     if "care_spans" not in fields:
         return dict(fields)
     return dict(fields, care_spans=[(a - cut, b - cut) for a, b in fields["care_spans"] if a >= cut])
+
+
+LEANS_MAX, LEAN_CHARS = 3, 60
+
+
+def leans(body, span, parts):
+    """이 조각이 기대는 조각 밖의 말. "그날 점심은 뭐예요?"의 '그날'이 앞에 쓴 "1월 4일 개학날"인 것처럼 나누면 잃는 말이다.
+    무엇을 가리키는지는 AI가 고르고, 코드는 두 말이 보호자 글에 글자 그대로 있는지와 그 말이 정말 조각 밖에 있는지만 본다.
+    이력에 글을 남기지 않게 (가리키는 말의 끝, 가리킨 말의 처음, 끝) 위치로 돌려준다. 가리키는 말을 생략했으면 끝은 조각의 처음이다."""
+    masked, (start, end), found = safe_body(body), span, []
+    for part in parts:
+        quote, said = part.get("quote"), part.get("leans_on")
+        at = masked.find(quote, start, end) if isinstance(quote, str) and quote.strip() else -1
+        for lean in said if at >= 0 and isinstance(said, list) else ():
+            word, means = (lean.get("word"), lean.get("means")) if isinstance(lean, dict) else (None, None)
+            if not isinstance(means, str) or not (means := means.strip()) or len(means) > LEAN_CHARS or word and not isinstance(word, str):
+                continue
+            if word and (here := masked.find(word, at, at + len(quote))) < 0:
+                continue
+            before = [masked.rfind(means, a, min(b, start)) for a, b in parent_spans(body) if a < start]
+            after = [masked.find(means, max(a, end), b) for a, b in parent_spans(body) if b > end]
+            there = max(before, default=-1) if max(before, default=-1) >= 0 else min((i for i in after if i >= 0), default=-1)
+            row = [here + len(word) if word else at, there, there + len(means)]
+            if there >= 0 and "■" not in means and row not in found:
+                found.append(row)
+    return found[:LEANS_MAX]
+
+
+def with_leans(text, start, end, rows):
+    """조각의 글에서 가리키는 말 바로 뒤에 보호자가 앞에 쓴 말을 괄호로 붙인다."""
+    piece, at = "", start
+    for here, a, b in sorted(rows):
+        if start <= here <= end:
+            piece += text[at:here] + f"({text[a:b]})" + (" " if here == start else "")
+            at = here
+    return piece + text[at:end]
 
 
 def _parent_only(body):
@@ -593,12 +630,49 @@ withdrawn에는 보호자가 새 글에서 그 부탁 자체를 거둔 것만 �
 withdrawn과 changed는 반드시 최상위 이름 붙은 칸으로 내며, 각 값은 open_asks의 정수 no 목록이다. 겹 목록은 쓰지 않는다.
 분명하지 않거나 새 글이 다른 이야기면 적지 않는다. 적을 것이 없으면 빈 목록이다. open_asks의 글은 items로 다시 나누지 않는다."""
 
+# 답을 기다리는 질문이 있을 때만 붙인다. 거둔 질문의 초안이 또 생기면 선생님이 필요 없는 답을 보내고, 잘못 닫으면 답이 영영 안 간다.
+OPEN_QUESTIONS_RULE = """
+open_asks에는 보호자가 물었고 아직 답을 받지 못한 질문도 있다(work_type이 inquiry). 새 글에서 보호자가 이 질문의 답을 더 기다리지 않는다고 말하면 withdrawn에 적는다.
+물은 것을 취소한다는 말, 답하지 않아도 된다는 말, 스스로 알아냈거나 다른 데서 들어 풀렸다는 말이 그렇다. 거뒀는데도 답장이 가면 보호자는 자기 말이 전해지지 않은 줄 안다.
+고맙다는 인사, 기다리겠다는 말, 사정을 보탠 말, 다른 것을 더 묻는 말은 앞 질문의 답을 그대로 기다리는 것이다. 이때 닫으면 보호자가 답을 받지 못하므로 적지 않는다.
+앞 질문을 고쳐 다시 물어 앞 질문의 답은 필요 없어졌으면 changed에 적는다. 여러 질문 중 일부만 거뒀으면 그 번호만 적는다. 거두기만 한 글은 답을 바라지 않으므로 그 항목의 intent는 notice다."""
+
 
 def open_asks(body):
     """담임이 아직 이어 가지 않은 앞 글의 부탁. 번호는 모델과 이 판에서만 쓴다."""
     masked = safe_body(body)
     return [dict(no=no, work_type=ask["work_type"], quote=masked[ask["evidence_start"]:ask["evidence_end"]].strip())
             for no, ask in enumerate(getattr(body, "asks", ()), 1)]
+
+
+def open_asks_rule(body):
+    questions = any(ask.get("question") for ask in getattr(body, "asks", ()))
+    return OPEN_ASKS_RULE + (OPEN_QUESTIONS_RULE if questions else "")
+
+
+def waiting_questions(body, carried):
+    """이어 받은 질문 가운데 보호자가 거둘 수 있는 것. 급하거나 위험을 정하지 못한 질문과 원장이 볼 질문은 새 글로 닫지 않게 뺀다."""
+    kept = {(job, span) for job, span, *_ in body.carried}
+    return [dict(id=row["id"], work_type="inquiry", evidence_start=row["evidence_start"], evidence_end=row["evidence_end"],
+                 question=True)
+            for row in carried if row["work_type"] == "inquiry"
+            and ("inquiry", (row["evidence_start"], row["evidence_end"])) in kept
+            and (flags := row.get("flags") or {}).get("risk_level") == "normal" and flags.get("urgency") == "normal"
+            and not any(flags.get(key) for key in ("out_of_scope_kind", "by_hand", "fee_report"))]
+
+
+def let_go(kind, body, proposal, whole, pieces):
+    """보호자가 거두거나 바꾼 질문을 이어 받을 목록에서 뺀다. 그대로 두면 with_carried가 새 초안을 또 만든다."""
+    if not any(ask.get("question") for ask in getattr(body, "asks", ())):
+        return {}
+    # 새 글이 접수와 같은 업무뿐이면 mixed_items는 조각을 내지 않는다. 고쳐 물은 새 질문이 있는지는 같은 계획을 나눠 본다.
+    new = pieces or _split_items(kind, body, SimpleNamespace(json=lambda *_: proposal))[1]
+    closed = closed_asks(body, proposal, whole, new)
+    gone = {ask["id"]: (ask["work_type"], (ask["evidence_start"], ask["evidence_end"]))
+            for ask in getattr(body, "asks", ()) if ask.get("question") and ask["id"] in closed}
+    if gone:
+        body.carried = [old for old in body.carried if old[:2] not in gone.values()]
+    return {key: closed[key] for key in gone}
 
 
 def ask_change_errors(proposal, count):
@@ -613,6 +687,9 @@ def ask_changes(model, system, user, count):
     if not isinstance(proposal, dict) or not (errors := ask_change_errors(proposal, count)):
         return proposal
     kept = {key: value for key, value in proposal.items() if key not in ("withdrawn", "changed")}
+    # 닫힘 판단을 아예 안 낸 답은 앞 질문을 그대로 열어 둔다. 같은 새 글을 다시 읽혀 분류 비용을 늘리지 않는다.
+    if not any(key in proposal for key in ("withdrawn", "changed")):
+        return kept
     system += "\n답 형식이 틀린 칸: " + ", ".join(errors) + ". 최상위 정수 no 목록으로 고쳐 JSON 객체 하나로 다시 답한다."
     try:
         repaired = model.json(system, user)
@@ -623,13 +700,14 @@ def ask_changes(model, system, user, count):
     return kept
 
 
-def closed_asks(body, proposal, whole, pieces):
+def closed_asks(body, proposal, whole, pieces, let_go=None):
     """보호자가 새 글에서 거두거나 바꿨다고 AI가 읽은 부탁만 닫는다. 답이 없거나 틀렸거나 긴급이면 열어 둔다.
 
-    바꾼 부탁은 새 글에서 같은 업무가 그 수만큼 실제로 나뉘어 담임에게 남을 때만 닫는다. 아니면 옛 부탁까지 사라진다."""
+    바꾼 부탁은 새 글에서 같은 업무가 그 수만큼 실제로 나뉘어 담임에게 남을 때만 닫는다. 아니면 옛 부탁까지 사라진다.
+    let_go를 주면 이어 받은 질문은 거기서 정한 대로만 닫는다. 그 뒤에 나눈 조각에는 이어 받은 질문도 섞여 있다."""
     asks = getattr(body, "asks", ())
     if not asks or whole["urgency"] == "urgent" or ask_change_errors(proposal, len(asks)):
-        return {}
+        return let_go or {}
 
     def numbers(key):
         said = proposal.get(key)
@@ -645,7 +723,10 @@ def closed_asks(body, proposal, whole, pieces):
                 and not denied(fields) and fields.get("by_hand") != "unplaced"]
         if len(mine) <= min(len(left), sum(p.get("work_type") == job and not denied(p) for p in asked)):
             closed.update({asks[no - 1]["id"]: "changed" for no in mine})
-    return closed | {asks[no - 1]["id"]: "withdrawn" for no in numbers("withdrawn") - changed}
+    closed |= {asks[no - 1]["id"]: "withdrawn" for no in numbers("withdrawn") - changed}
+    if let_go is None:
+        return closed
+    return {key: why for key, why in closed.items() if not any(ask["id"] == key and ask.get("question") for ask in asks)} | let_go
 
 
 def unanswered(kind, body, pieces):

@@ -143,12 +143,12 @@ export function AgentSummary() {
   const loading = all.some((q) => q.isLoading);
   return (<>
     <section className="card flush" aria-label="AI 현황">
-      <div className="row" style={{ gap: 8, padding: "12px 16px 4px", alignItems: "center" }}>
+      <div className="row" style={{ gap: 8, padding: "12px 0 4px", alignItems: "center" }}>
         <img src="/v2/on.svg" alt="" className={`onlive${fetching || of("ask").length ? " on" : ""}`} style={{ width: 24, height: 24, flex: "none" }} />
-        <h2 className="f1" style={{ fontFamily: "var(--disp)", fontSize: 16 }}>유치온</h2>
+        <h2 className="f1" style={{ fontFamily: "var(--disp)", fontSize: 17, lineHeight: "22px" }}>유치온</h2>
         <p className="fn num livetag" aria-live="polite"><i className={`ldot${fetching || photos.data?.working ? " spin" : ""}`} aria-hidden="true" />{photos.data?.working ? "사진을 아이별로 나누는 중" : fetching ? "확인하는 중" : ago || "지켜보는 중"}</p>
       </div>
-      {loading ? <p className="m" style={{ padding: "4px 16px 14px" }}>할 일을 살펴보고 있어요.</p> : rows.length > 0 ? (
+      {loading ? <p className="m" style={{ padding: "4px 0 14px" }}>할 일을 살펴보고 있어요.</p> : rows.length > 0 ? (
         <>
           <div className="atabs" data-on={tab} role="group" aria-label="AI 현황 나눠 보기">
             {TABS.map(([t, name]) => {
@@ -174,8 +174,8 @@ export function AgentSummary() {
           </div>
           {hidden > 0 && <button type="button" className="cap" aria-expanded={more} style={{ display: "block", width: "100%", minHeight: 44, padding: "0 16px", color: "var(--blue-ink)", fontWeight: 700, textAlign: "center" }} onClick={() => setMore(!more)}>{more ? "접기" : `나머지 ${hidden}건 보기`}</button>}
         </>
-      ) : !failed.length && <p className="m" style={{ padding: "4px 16px 14px" }}>지금 정해 주실 일이 없어요. 새 글이 오면 여기에 알려 드려요.</p>}
-      {failed.length > 0 && <button type="button" className="cap" style={{ display: "block", width: "100%", textAlign: "left", minHeight: 44, padding: "0 16px", color: "var(--blue-ink)", fontWeight: 700 }} onClick={() => failed.forEach((q) => void q.refetch())}>일부를 불러오지 못했어요. 다시 불러오기</button>}
+      ) : !failed.length && <p className="m" style={{ padding: "4px 0 14px" }}>지금 정해 주실 일이 없어요. 새 글이 오면 여기에 알려 드려요.</p>}
+      {failed.length > 0 && <button type="button" className="cap" style={{ display: "block", width: "100%", textAlign: "left", minHeight: 44, color: "var(--blue-ink)", fontWeight: 700 }} onClick={() => failed.forEach((q) => void q.refetch())}>일부를 불러오지 못했어요. 다시 불러오기</button>}
     </section>
     {sheet?.ids && <ReviewSheet ids={sheet.ids} also={sheet.screen ? { place: sheet.place, line: sheet.screen, to: sheet.to } : undefined} onClose={() => setSheet(null)} />}
   </>);
@@ -191,9 +191,9 @@ export function UrgentCard() {
   if (q.isError && !q.data) return <section className="card"><LoadFailLine text="긴급 글을 불러오지 못했어요" onRetry={() => void q.refetch()} /></section>;
   if (!items.length) return null;
   return (
-    <section aria-label="긴급" style={{ background: "var(--navy)", color: "#fff", borderRadius: 18, padding: 12, display: "flex", flexDirection: "column", gap: 8 }}>
-      {items.map((c) => (
-        <Link key={c.id} to={`/teacher/inbox/${c.id}`} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", borderRadius: 12, background: "rgba(255,255,255,.1)" }}>
+    <section aria-label="긴급" style={{ background: "var(--navy)", color: "#fff", borderRadius: 16, padding: "0 16px" }}>
+      {items.map((c, i) => (
+        <Link key={c.id} to={`/teacher/inbox/${c.id}`} style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 56, borderTop: i ? "1px solid rgba(255,255,255,.16)" : undefined }}>
           <span style={{ background: "#FF8086", color: "var(--navy)", borderRadius: 999, padding: "2px 9px", fontSize: 12, fontWeight: 800, flex: "none" }}>긴급</span>
           <span style={{ flex: 1, minWidth: 0, fontSize: 15, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{[c.child_name, c.title].filter(Boolean).join(" · ")}</span>
           <svg width="8" height="14" viewBox="0 0 8 14" aria-hidden="true" style={{ flex: "none", opacity: 0.7 }}><path d="M1 1l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>

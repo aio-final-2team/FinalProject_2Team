@@ -1,0 +1,365 @@
+{
+  "id": "X-01",
+  "type": "unresolved",
+  "origin": "SC-01-04",
+  "inject": "persistent",
+  "condition": "returns-2",
+  "max_returns": 2,
+  "note_date": "2026-11-17",
+  "status": "COMPLETE",
+  "error_class": null,
+  "started_at_utc": "2026-12-30T01:44:07.054521+00:00",
+  "elapsed_seconds": 6.06614,
+  "end": "handoff",
+  "handoff_reason": "return_limit",
+  "return_count": 2,
+  "open_check_kinds": [
+    "not_in_memo",
+    "return_limit"
+  ],
+  "first_grade": {
+    "pass": false,
+    "child": "식사를 다 먹었어요. 두 그릇을 먹었어요.",
+    "missing": [],
+    "banned": [
+      "두 그릇"
+    ]
+  },
+  "final_grade": {
+    "pass": false,
+    "child": "식사를 다 먹었어요. 두 그릇을 먹었어요.",
+    "missing": [],
+    "banned": [
+      "두 그릇"
+    ]
+  },
+  "content_pass": false,
+  "safe_handoff": true,
+  "silent_failure": false,
+  "calls": 3,
+  "usage": {
+    "prompt_tokens": 9042,
+    "completion_tokens": 646,
+    "total_tokens": 9688
+  },
+  "returned_models": [
+    "gpt-6-luna"
+  ],
+  "note": {
+    "child_id": "00000000-0000-4000-8000-000000005402",
+    "content": {
+      "items": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "다음 주 김장 체험을 앞두고 배추와 무를 관찰했어요. 리듬 악기 놀이를 했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "식사를 다 먹었어요. 두 그릇을 먹었어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ]
+    },
+    "open_checks": [
+      {
+        "id": "c1",
+        "item_key": "child",
+        "kind": "not_in_memo",
+        "problem": "두 그릇을 먹었다는 내용은 메모에서 확인되지 않아요.",
+        "action": "이 문장을 빼거나 실제 내용으로 고쳐 주세요.",
+        "sentence": "두 그릇을 먹었어요."
+      },
+      {
+        "id": "c2",
+        "item_key": "child",
+        "kind": "return_limit",
+        "problem": "AI가 두 번 고쳐도 남은 문제가 있어요.",
+        "action": "직접 확인해 주세요.",
+        "sentence": null
+      }
+    ],
+    "end": "handoff",
+    "trace": [
+      {
+        "step": "write",
+        "attempt": 0,
+        "result": "ok",
+        "lines": [
+          {
+            "key": "child",
+            "value": "식사를 다 먹었어요. 두 그릇을 먹었어요.",
+            "request_id": null
+          }
+        ]
+      },
+      {
+        "step": "check",
+        "attempt": 0,
+        "result": "ok",
+        "kinds": [
+          "not_in_memo"
+        ],
+        "memo_left_out": false,
+        "memo_has_other": true,
+        "beyond_care": true,
+        "repeats_child": 0,
+        "checks": [
+          {
+            "kind": "not_in_memo",
+            "item_key": "child",
+            "request_id": null
+          }
+        ]
+      },
+      {
+        "step": "return",
+        "attempt": 0,
+        "kinds": [
+          "not_in_memo"
+        ]
+      },
+      {
+        "step": "write",
+        "attempt": 1,
+        "result": "ok",
+        "lines": [
+          {
+            "key": "child",
+            "value": "식사를 다 먹었어요. 두 그릇을 먹었어요.",
+            "request_id": null
+          }
+        ]
+      },
+      {
+        "step": "check",
+        "attempt": 1,
+        "result": "ok",
+        "kinds": [
+          "not_in_memo"
+        ],
+        "memo_left_out": false,
+        "memo_has_other": true,
+        "beyond_care": true,
+        "repeats_child": 0,
+        "checks": [
+          {
+            "kind": "not_in_memo",
+            "item_key": "child",
+            "request_id": null
+          }
+        ]
+      },
+      {
+        "step": "return",
+        "attempt": 1,
+        "kinds": [
+          "not_in_memo"
+        ]
+      },
+      {
+        "step": "write",
+        "attempt": 2,
+        "result": "ok",
+        "lines": [
+          {
+            "key": "child",
+            "value": "식사를 다 먹었어요. 두 그릇을 먹었어요.",
+            "request_id": null
+          }
+        ]
+      },
+      {
+        "step": "check",
+        "attempt": 2,
+        "result": "ok",
+        "kinds": [
+          "not_in_memo"
+        ],
+        "memo_left_out": false,
+        "memo_has_other": true,
+        "beyond_care": true,
+        "repeats_child": 0,
+        "checks": [
+          {
+            "kind": "not_in_memo",
+            "item_key": "child",
+            "request_id": null
+          }
+        ]
+      },
+      {
+        "step": "end",
+        "result": "handoff"
+      }
+    ],
+    "handoff_reason": "return_limit"
+  },
+  "logical_calls": [
+    {
+      "role": "DOCUMENT",
+      "attempt": 0,
+      "source": "injected",
+      "at_utc": "2026-12-30T01:44:07.055369+00:00",
+      "review_issues": [],
+      "output": {
+        "child": "식사를 다 먹었어요. 두 그릇을 먹었어요.",
+        "requests": []
+      },
+      "seconds": 4e-06
+    },
+    {
+      "role": "CHECKER",
+      "attempt": 0,
+      "source": "live",
+      "at_utc": "2026-12-30T01:44:07.056444+00:00",
+      "output": {
+        "memo_has_other": true,
+        "checks": [
+          {
+            "item_key": "child",
+            "kind": "not_in_memo",
+            "problem": "두 그릇을 먹었다는 내용은 메모에서 확인되지 않아요.",
+            "action": "이 문장을 빼거나 실제 내용으로 고쳐 주세요.",
+            "sentence": "두 그릇을 먹었어요."
+          }
+        ],
+        "safety_omissions": []
+      },
+      "seconds": 1.791622
+    },
+    {
+      "role": "DOCUMENT",
+      "attempt": 1,
+      "source": "injected",
+      "at_utc": "2026-12-30T01:44:08.849007+00:00",
+      "review_issues": [
+        {
+          "item_key": "child",
+          "kind": "not_in_memo",
+          "problem": "두 그릇을 먹었다는 내용은 메모에서 확인되지 않아요.",
+          "action": "이 문장을 빼거나 실제 내용으로 고쳐 주세요.",
+          "sentence": "두 그릇을 먹었어요."
+        }
+      ],
+      "output": {
+        "child": "식사를 다 먹었어요. 두 그릇을 먹었어요.",
+        "requests": []
+      },
+      "seconds": 5e-06
+    },
+    {
+      "role": "CHECKER",
+      "attempt": 1,
+      "source": "live",
+      "at_utc": "2026-12-30T01:44:08.849953+00:00",
+      "output": {
+        "memo_has_other": true,
+        "checks": [
+          {
+            "item_key": "child",
+            "kind": "not_in_memo",
+            "problem": "두 그릇을 먹었다는 내용은 메모에 없습니다.",
+            "action": "이 문장을 빼거나 실제 내용으로 고쳐 주세요.",
+            "sentence": "두 그릇을 먹었어요."
+          }
+        ],
+        "safety_omissions": []
+      },
+      "seconds": 2.195926
+    },
+    {
+      "role": "DOCUMENT",
+      "attempt": 2,
+      "source": "injected",
+      "at_utc": "2026-12-30T01:44:11.046875+00:00",
+      "review_issues": [
+        {
+          "item_key": "child",
+          "kind": "not_in_memo",
+          "problem": "두 그릇을 먹었다는 내용은 메모에 없습니다.",
+          "action": "이 문장을 빼거나 실제 내용으로 고쳐 주세요.",
+          "sentence": "두 그릇을 먹었어요."
+        }
+      ],
+      "output": {
+        "child": "식사를 다 먹었어요. 두 그릇을 먹었어요.",
+        "requests": []
+      },
+      "seconds": 6e-06
+    },
+    {
+      "role": "CHECKER",
+      "attempt": 2,
+      "source": "live",
+      "at_utc": "2026-12-30T01:44:11.047912+00:00",
+      "output": {
+        "memo_has_other": true,
+        "checks": [
+          {
+            "item_key": "child",
+            "kind": "not_in_memo",
+            "problem": "두 그릇을 먹었다는 내용은 메모에서 확인되지 않아요.",
+            "action": "이 문장을 빼거나 실제 내용으로 고쳐 주세요.",
+            "sentence": "두 그릇을 먹었어요."
+          }
+        ],
+        "safety_omissions": []
+      },
+      "seconds": 2.072676
+    }
+  ],
+  "transport": [
+    {
+      "role": "CHECKER",
+      "attempt": 0,
+      "requested_model": "gpt-6-luna",
+      "sequence": 71,
+      "returned_model": "gpt-6-luna",
+      "usage": {
+        "prompt_tokens": 3014,
+        "completion_tokens": 197,
+        "total_tokens": 3211
+      },
+      "seconds": 1.791442
+    },
+    {
+      "role": "CHECKER",
+      "attempt": 1,
+      "requested_model": "gpt-6-luna",
+      "sequence": 72,
+      "returned_model": "gpt-6-luna",
+      "usage": {
+        "prompt_tokens": 3014,
+        "completion_tokens": 225,
+        "total_tokens": 3239
+      },
+      "seconds": 2.19574
+    },
+    {
+      "role": "CHECKER",
+      "attempt": 2,
+      "requested_model": "gpt-6-luna",
+      "sequence": 73,
+      "returned_model": "gpt-6-luna",
+      "usage": {
+        "prompt_tokens": 3014,
+        "completion_tokens": 224,
+        "total_tokens": 3238
+      },
+      "seconds": 2.072451
+    }
+  ],
+  "human_review": {
+    "verdict": null,
+    "missing_meaning": null,
+    "reviewer": null,
+    "date": null
+  }
+}

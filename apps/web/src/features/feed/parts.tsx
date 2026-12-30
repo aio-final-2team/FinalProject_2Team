@@ -1,6 +1,7 @@
 import { fmtDate } from "@/domain/datetime";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { AuthPhoto } from "@/components/AuthPhoto";
+import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
 import { Icon } from "@/components/Icon";
 import type { Photo, Post } from "@/api/feed";
 import { useSheetBack } from "@/components/useSheetBack";
@@ -57,7 +58,7 @@ export function PhotoViewer({ photos, index, onIndex, onClose }: { photos: Photo
 }
 
 /** 몇 분 전·몇 시간 전, 하루가 지나면 날짜 */
-function ago(iso: string) {
+export function ago(iso: string) {
   const m = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
   if (m < 1) return "방금 전";
   if (m < 60) return `${m}분 전`;
@@ -92,7 +93,7 @@ export function PhotoCarousel({ photos, onOpen }: { photos: Photo[]; onOpen: (in
 }
 
 /** 글 카드. 작성자 이름은 API에 없어서 '나' 또는 칸 이름으로 보여 준다. 더보기(⋯)는 지우기·숨기기처럼 할 수 있는 일이 있을 때만 나온다 */
-export function PostCard({ post, mine, onOpenPhoto, action }: { post: Post; mine: boolean; onOpenPhoto: (i: number) => void; action?: { label: string; run: () => void } }) {
+export function PostCard({ post, mine, onOpenPhoto, action, children }: { post: Post; mine: boolean; onOpenPhoto: (i: number) => void; action?: { label: string; run: () => void }; children?: ReactNode }) {
   const who = mine ? "나" : post.lane === "class" ? "우리 반 보호자" : "원 소식";
   return (
     <article className="overflow-hidden rounded-lg bg-card shadow-card">
@@ -100,7 +101,7 @@ export function PostCard({ post, mine, onOpenPhoto, action }: { post: Post; mine
         <span aria-hidden className={`grid size-10 shrink-0 place-items-center rounded-full text-callout font-bold ${mine ? "bg-tint text-accent-ink" : "bg-fill text-ink"}`}>{who.slice(0, 1)}</span>
         <span className="min-w-0 flex-1">
           <b className="block truncate text-callout">{who}</b>
-          <time className="text-caption text-ink2">{ago(post.created_at)}</time>
+          <span className="text-caption text-ink2"><time dateTime={post.created_at}>{ago(post.created_at)}</time>{post.lane === "org" && (SHOW_OPTIONAL_FEATURES && post.share_neighborhood ? " · 원 전체와 동네" : " · 원 전체")}</span>
         </span>
         {action && (
           <button type="button" onClick={action.run} aria-label={action.label} className="grid size-11 place-items-center rounded-full text-ink2 active:scale-95">
@@ -110,6 +111,7 @@ export function PostCard({ post, mine, onOpenPhoto, action }: { post: Post; mine
       </header>
       <PhotoCarousel photos={post.photos} onOpen={onOpenPhoto} />
       <p className="whitespace-pre-line break-keep px-3 py-3 text-body">{post.body}</p>
+      {children}
     </article>
   );
 }

@@ -8,7 +8,7 @@ import { api, ApiError } from "@/api/client";
 import { usePhotoUrl } from "@/api/feed";
 import { useNotes as useClassNotes } from "@/api/notes";
 import { useRequest } from "@/api/requests";
-import { findCardsOf } from "@/api/reviews";
+import { findCardsOf, useCardsOf } from "@/api/reviews";
 import { NoteCorrectSheet } from "./NoteCorrectSheet";
 import { COMMON_KEYS, isCareLine, noMd, noteSections, receivedLabel, receivedLines, type DailyNote, type NoteReply } from "@/domain/notes";
 import { CareLines } from "../CareLines";
@@ -121,11 +121,11 @@ export function SentList() {
         {deliveryInput && <DeliveryBand inputId={deliveryInput} />}
         {notes.isError && !notes.data ? (
           <LoadFail title="알림장을 불러오지 못했어요" onRetry={() => void notes.refetch()} />
-        ) : !notes.isLoading && list.length === 0 && <p className="cap">이 날 알림장이 없어요</p>}
+        ) : !notes.isLoading && list.length === 0 && <OnState title="이 날 알림장이 없어요" />}
         <CommonNote note={common} notes={list.filter((n) => n.status === "sent")} />
         {list.length > 0 && (
           <>
-            <p className="gt" style={{ fontSize: 16 }}>아이별 알림장</p>
+            <p className="gt">아이별 알림장</p>
             {(replied > 0 || list.length > sent) && <div className="chips">
               <button type="button" className={`pill${f === "all" ? " on" : ""}`} onClick={() => setF("all")}>전체 {list.length}</button>
               {replied > 0 && <button type="button" className={`pill${f === "reply" ? " on" : ""}`} onClick={() => setF("reply")}>답장 온 {replied}</button>}
@@ -207,9 +207,9 @@ export function PastList() {
     <>
       <Head back={fromAll ? "전체" : "오늘 알림장"} to={fromAll ? "/teacher/all" : "/teacher/notes"} title="보낸 알림장" sub="" />
       <main className="main">
-        <p className="gt" style={{ fontSize: 16 }}>오늘</p>
+        <p className="gt">오늘</p>
         <section className="card flush"><div className="list"><PastRow date={today} today /></div></section>
-        <p className="gt" style={{ fontSize: 16 }}>지난 알림장</p>
+        <p className="gt">지난 알림장</p>
         {days.length > 0 && <section className="card flush"><div className="list">{days.map((d) => <PastRow key={d.date} {...d} />)}</div></section>}
         {wait >= 0 ? <p className="cap" role="status">불러오고 있어요</p> : asked < 60 && <button type="button" className="btn gray" onClick={more}>더 보기</button>}
       </main>
@@ -274,6 +274,10 @@ function Replies({ list, name }: { list: NoteReply[]; name: string }) {
 function ReplyThread({ reply, name }: { reply: NoteReply; name: string }) {
   const q = useRequest(reply.request_id); /* 알림장 응답에는 보호자 글만 있어서 우리가 보낸 답은 요청 상세의 대화에서 읽는다 */
   const done = DONE.includes(reply.status);
+  /* 인사처럼 알려 주기만 한 글은 서버가 확인 대기로 두고 받은함 카드를 만들지 않는다. 카드가 없는 것을 확인했을 때만 버튼 대신 알린다 */
+  const waiting = reply.status === "awaiting_review";
+  const cards = useCardsOf(waiting ? [reply.request_id] : []);
+  const noCard = waiting && !!cards.data && !cards.data.has(reply.request_id);
   const said = [...(q.data?.messages ?? [])].sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || a.id - b.id);
   const answered = said.some((m) => m.sender_role !== "parent");
   const lines = said.length ? said : [{ id: 0, sender_type: "user" as const, sender_role: "parent" as const, body: reply.body, created_at: reply.created_at }];
@@ -295,7 +299,8 @@ function ReplyThread({ reply, name }: { reply: NoteReply; name: string }) {
         ? <LoadFailLine text="보낸 답장을 불러오지 못했어요" onRetry={() => void q.refetch()} />
         : q.data && <p className="cap">처리를 마쳤어요</p>)}
       {reply.status === "rejected" && <p className="cap">거절한 글이에요</p>}
-      {!done && reply.status !== "rejected" && (
+      {noCard && <p className="cap">받은함에 따로 답할 글이 없어요</p>}
+      {!done && !noCard && reply.status !== "rejected" && (
         <div className="talk-next">
           <span className="cap">아직 답하지 않았어요</span>
           <OpenReplyCard requestId={reply.request_id} />
@@ -337,7 +342,7 @@ export function CommonNote({ note, notes }: { note: Pick<Note, "content" | "note
   const got = (id: string) => notes.filter((n) => n.photos?.some((p) => p.photo_id === id)).length;
   return (
     <>
-      <p className="gt" style={{ fontSize: 16 }}>반 공통 내용</p>
+      <p className="gt">반 공통 내용</p>
       <NotePics photos={photos} cap={(id) => (got(id) < notes.length ? `이 사진을 받는 아이 ${got(id)}명` : null)} />
       <NoteBody items={receivedLines(note.content.items)} date={note.note_date} />
     </>
@@ -370,7 +375,7 @@ export function NoteBody({ items, child, date }: { items: Note["content"]["items
           <div key={l.key + i}>
             <p className="npart-k">{receivedLabel(l, child)}</p>
             {isCareLine(l) ? <CareLines items={lines} /> : <p className="npart-v">{noMd(l.value)}</p>}
-            {l.key === "meal" && date && <MealPhotoOf date={date} />}
+            {l.key === "meal" && !l.meal_photo_hidden && date && <MealPhotoOf date={date} />}
             {from && <p className="cap" style={{ marginTop: 4 }}>{from}에서</p>}
           </div>
         );

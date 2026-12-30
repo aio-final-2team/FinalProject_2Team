@@ -15,7 +15,7 @@ from app.core.errors import trace_id_of
 from app.core.features import optional_feature
 from app.core.schedule import KST
 from app import backend
-from app.api.schemas.actions import MessageIn, SlotChoicesIn, ConsultationDelayIn, ConsultationCancelIn
+from app.api.schemas.actions import RequestMessageIn, SlotChoicesIn, ConsultationDelayIn, ConsultationCancelIn
 from app.api.schemas.requests import RequestStatus, RequestType
 from app.api.schemas.requests import ConsultationModeIn, ConsultationModeOut, ConsultationJoinOut
 from app.api.schemas.requests import CareDecisionIn, CareDecisionOut, CareUpdateIn, PickupGuardiansOut
@@ -73,8 +73,8 @@ def cancel_care(request_id: UUID, user: CurrentUser = Depends(require_roles("par
 
 @router.patch("/requests/{request_id}/care", response_model=CareDecisionOut,
               responses=errors(401, 403, 404, 409, 422), summary="학부모 투약·귀가 입력 수정 (제안)")
-def update_care(request_id: UUID, body: CareUpdateIn, user: CurrentUser = Depends(require_roles("parent"))):
-    return backend.request_actions.care.update(user, request_id, body)
+def update_care(request_id: UUID, body: CareUpdateIn, background_tasks: BackgroundTasks, user: CurrentUser = Depends(require_roles("parent"))):
+    return backend.request_actions.update_care(user, request_id, body, background_tasks=background_tasks)
 
 
 def _stream_url(request_id: UUID) -> str:
@@ -124,8 +124,9 @@ def request_stream(request_id: UUID, user: CurrentUser = Depends(require_roles("
 
 
 @router.post("/requests/{request_id}/messages", status_code=201, response_model=MessageResponse, responses=errors(401, 403, 404, 409, 422))
-def add_message(request_id: UUID, body: MessageIn, background_tasks: BackgroundTasks, user: CurrentUser = Depends(require_roles("parent"))):
-    return backend.request_actions.message(user, request_id, body.body, background_tasks=background_tasks)
+def add_message(request_id: UUID, body: RequestMessageIn, background_tasks: BackgroundTasks, user: CurrentUser = Depends(require_roles("parent"))):
+    result = backend.request_actions.message(user, request_id, body.body, all_days=body.all_days, background_tasks=background_tasks)
+    return {**result, "message": {**result["message"], "sender_label": "나"}}
 
 
 @router.post("/requests/{request_id}/slot-choices", response_model=ChoicesResponse,

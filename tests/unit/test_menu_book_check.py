@@ -6,7 +6,8 @@ from datetime import date
 import pytest
 
 from agents.llm import ModelError
-from app.modules.documents.menu_check import batches, dish, extract, source
+from agents.menu_book import Reading
+from app.modules.documents.menu_check import _own_day, batches, check, dish, extract, source
 
 MON = date(2026, 12, 14)
 TABLE = "| 날짜 | 점심 | 오후 간식 |\n|---|---|---|\n| 12/14 | 백김치9 | 우유② |\n⑨ 새우 ② 우유"
@@ -112,6 +113,33 @@ def test_a_weekday_alone_means_the_day_of_its_own_week(when, status):
                 periods=[dict(first="2026-12-07", last="2026-12-15", meals=["점심"])])
     assert {r["day"].day for r in rows if r["dishes"]} == ({14} if status == "pending" else set())
     assert {r["status"] for r in rows if r["day"] and r["day"].day == 14} == {status}
+
+
+JANUARY = "1월 3주 식단표 (1/18~1/22)\n18일(월) 점심: 현미밥, 미역국(5.6)\n19일(화) 점심: 카레라이스(2.5.6.10)"
+
+
+@pytest.mark.parametrize("body,day,status", [
+    (JANUARY, "2027-01-18", "pending"),  # 달은 제목에만 있고 날짜 칸에는 일만 있다
+    (JANUARY, "2027-02-18", "unread"),   # 자료에 없는 달로는 읽지 않는다
+    (JANUARY.split("\n", 1)[1], "2027-01-18", "unread"),  # 달이 어디에도 없으면 '2.5' 같은 번호를 달로 보지 않는다
+])
+def test_next_month_menu_uploaded_at_the_end_of_this_month(body, day, status):
+    """12월 30일에 올린 1월 식단표의 '18일'은 1월 18일이에요."""
+    line = body.split("\n").index("18일(월) 점심: 현미밥, 미역국(5.6)") + 1
+    data, positions, _ = source("[TEST]", date(2026, 12, 30), [(0, body)], menu=True)
+    reading = Reading.model_validate(dict(kinds=["menu"], legend=[], periods=[], other_dates=[], rows=[
+        dict(day=day, when="18일", meal="점심", label="점심", line=line, foods=[["현미밥", ""], ["미역국", "(5.6)"]])]))
+    row = check(data, positions, reading)[0]
+    assert (row["day"].isoformat(), row["status"], len(row["dishes"])) == (day, status, 2 if status == "pending" else 0)
+
+
+def test_weekday_alone_in_a_next_month_table():
+    body = "1월 식단표\n|구분|18일(월)|19일(화)|\n|점심|국수|비빔밥|"
+    data, positions, _ = source("[TEST]", date(2026, 12, 30), [(0, body)], menu=True)
+    lines = dict(data["lines"])
+    row = Reading.model_validate(dict(kinds=["menu"], legend=[], periods=[], other_dates=[], rows=[
+        dict(day="2027-01-18", when="월", meal="점심", label="점심", line=3, foods=[["국수", ""]])])).rows[0]
+    assert _own_day(row, lines, date(2026, 12, 30)).day == date(2027, 1, 18)
 
 
 def test_weekday_calendar_and_closed_day():

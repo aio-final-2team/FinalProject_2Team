@@ -72,11 +72,12 @@ export const isOpen = (r: RequestSummary) => r.status !== "completed" && r.statu
 /** 오늘이면 시각만, 아니면 날짜와 시각 */
 export const when = (iso: string) => (kstDay(iso) === kstDate(0) ? `오늘 ${hm(iso)}` : kstDay(iso) === kstDate(-1) ? `어제 ${hm(iso)}` : `${md(kstDay(iso))} ${hm(iso)}`);
 
-export function useTodayRequests() {
+/** 상담(consult)은 온 가족 것에서 고른다. 아이 하나의 칸에 쓸 때는 childId를 줘 형제의 상담을 뺀다 */
+export function useTodayRequests(childId?: string) {
   const reqs = useMyRequests();
   const items = reqs.data?.items ?? [];
   const today = kstDate(0);
-  const booked = items.filter((r) => r.type === "consultation" && r.status === "sent_or_booked").sort((a, b) => (a.consult_start ?? "9").localeCompare(b.consult_start ?? "9"));
+  const booked = items.filter((r) => r.type === "consultation" && r.status === "sent_or_booked" && (!childId || !r.child_id || r.child_id === childId)).sort((a, b) => (a.consult_start ?? "9").localeCompare(b.consult_start ?? "9"));
   return {
     reqs,
     items,
@@ -94,7 +95,7 @@ export function useTodayBooking(id?: string, grace = false) {
   const d = useRequest(id);
   const b = d.data?.consultation?.booking;
   if (!b || kstDay(b.period.start) !== kstDate(0) || (grace ? homeCardUntil(b) : endOf(b)) < Date.now()) return null;
-  return { booking: b, left: Math.round((new Date(b.period.start).getTime() - Date.now()) / 60000), ended: grace && endOf(b) < Date.now(), requestId: id!, title: d.data?.request.title ?? null };
+  return { booking: b, left: Math.round((new Date(b.period.start).getTime() - Date.now()) / 60000), ended: grace && endOf(b) < Date.now(), requestId: id!, title: d.data?.request.title ?? null, childName: d.data?.request.child_name };
 }
 
 /** 확정된 상담의 시각(12/25). 목록의 updated_at은 처리한 때라 상담 날짜로 쓰지 않는다.

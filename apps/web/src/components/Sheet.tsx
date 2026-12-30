@@ -33,7 +33,7 @@ export function Sheet({ open, onClose, title, children, full = false, left, righ
             aria-labelledby={titleId}
             className={full
               ? "relative flex h-[100dvh] w-full max-w-[680px] flex-col gap-3 overflow-y-auto bg-card px-5 pb-[max(24px,env(safe-area-inset-bottom))] pt-[max(10px,env(safe-area-inset-top))] lg:my-6 lg:h-[calc(100dvh-48px)] lg:rounded-[22px]"
-              : "relative grid w-full max-w-[440px] gap-3 rounded-t-[22px] bg-card px-5 pb-[max(24px,env(safe-area-inset-bottom))] pt-2 shadow-[0_-10px_30px_rgba(11,31,58,.18)] lg:mb-6 lg:rounded-[22px]"}
+              : "relative grid max-h-[88dvh] w-full max-w-[440px] gap-3 overflow-y-auto overscroll-contain rounded-t-[22px] bg-card px-5 pb-[max(24px,env(safe-area-inset-bottom))] pt-2 shadow-[0_-10px_30px_rgba(11,31,58,.18)] lg:mb-6 lg:rounded-[22px]"}
             initial={reduce ? { opacity: 0 } : { y: "100%" }}
             animate={reduce ? { opacity: 1 } : { y: 0 }}
             exit={reduce ? { opacity: 0 } : { y: "100%", transition: { duration: 0.25, ease: [0.4, 0, 1, 1] } }}

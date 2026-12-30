@@ -127,6 +127,11 @@ class Message:
         return user.role if user else None
 
 
+    def sender_label(self, viewer_id):
+        user = _state.users.get(self.sender_id) if self.sender_type == "user" else None
+        return ("나" if self.sender_id == viewer_id else user.display_name) if user else None
+
+
 @dataclass
 class Card:
     id: UUID
@@ -239,6 +244,7 @@ class _State:
         self.face_gallery = {}
         self.feed_likes = {}
         self.feed_comments = {}
+        self.feed_comment_likes = {}
         self.growth_videos = {}
         self.memories = {}
         self.saved_answers = {}
@@ -335,7 +341,9 @@ def director_of(org_id: UUID) -> UUID | None:
 def request_visible(user, req) -> bool:
     """지금 이 요청을 볼 수 있는지만 봐요(DB의 scope.request_visible과 같은 판정)."""
     if user.role == "parent":
-        return req.requester_id == user.id
+        child = _state.children.get(req.child_id)
+        return req.requester_id == user.id and (
+            req.child_id is None or child is not None and user.id in child.guardian_ids)
     return user.role != "teacher" or req.classroom_id in classroom_ids_of(user.id) or any(
         c.request_id == req.id and c.assignee_id == user.id for c in _state.cards.values())
 
@@ -403,7 +411,8 @@ def set_request_status(req: Request, to: str, **event_kw) -> None:
 def create_request(user, *, client_request_id: str, type: str, body: str, child_id: UUID,
                    previous_request_id: UUID | None, trace_id: str | None,
                    pickup_guardian_id: UUID | None = None, source_note_id: UUID | None = None,
-                   consult_mode: str | None = None, care_date: date | None = None, **care_fields) -> tuple[Request, bool]:
+                   consult_mode: str | None = None, care_date: date | None = None,
+                   days_from: UUID | None = None, med_index: int | None = None, **care_fields) -> tuple[Request, bool]:
     """(요청, 새로 만들었는지). 같은 client_request_id면 처음 요청을 돌려준다(6.4)."""
     with _lock:
         for r in _state.requests.values():
@@ -439,6 +448,12 @@ def create_request(user, *, client_request_id: str, type: str, body: str, child_
                 raise ApiError(422, "VALIDATION_FAILED", field="care_date")
             detail["care_date_source"] = "screen" if care_date is not None else None
             req.care_date = care_date or today
+            if days_from is not None:
+                detail["days_from"] = str(days_from)
+            if med_index is not None:
+                from app.core.care import edited_title
+                detail["care_checks"] = ["one_of_meds"]
+                detail["med_index"], req.title = med_index, edited_title(type, detail, req.title)[:40]
         if type == "medication":
             req.missing_fields = [key for key in MEDICATION_FIELDS if not (detail.get(key) or "").strip()]
         _state.requests[req.id] = req
@@ -447,7 +462,7 @@ def create_request(user, *, client_request_id: str, type: str, body: str, child_
         if type in CARE_REQUEST_TYPES:
             req.assignee_id, req.intent = homeroom_teacher(req.classroom_id), "ask"
         event = add_event(req, "created", actor_type="user", actor_id=user.id, to_status="received", trace_id=trace_id,
-                  **({"fields": [k for k in detail if k != "care_date_source"]} if type in CARE_REQUEST_TYPES else {}))
+                  **({"fields": [k for k in detail if k not in ("care_date_source", "days_from", "med_index", "care_checks")]} if type in CARE_REQUEST_TYPES else {}))
         from app.mock.notes import request_received
         request_received(req, event)
         _run_mock_ai(req, trace_id)
@@ -577,7 +592,7 @@ def _run_mock_ai(req: Request, trace_id: str | None, *, correction: list[Message
                                    agent_name="supervisor", trace_id=trace_id)
                 return
         if req.type == "inquiry" and (notice or (req.intent == "notice" and req.risk_level == "normal")):
-            if not notice and not cards_of(req.id):
+            if not notice:
                 from app.mock import agent_reviews
 
                 agent_reviews.add(req.org_id, req.classroom_id, teacher, "reply_draft", "notice", "inquiry", "request",
@@ -745,7 +760,7 @@ def get_request(request_id: UUID | None) -> Request | None:
 
 
 def requests_of(user, status=None) -> list[Request]:
-    return [r for r in _state.requests.values() if r.org_id == user.org_id and r.requester_id == user.id
+    return [r for r in _state.requests.values() if r.org_id == user.org_id and request_visible(user, r)
             and (status is None or r.status == status)]
 
 

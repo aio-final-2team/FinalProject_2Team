@@ -33,6 +33,7 @@ VALUE_MAX = 100  # 입력 칸 길이 한도(API 스키마)와 같아요
 
 DATE_FIELD = "care_date"  # 화면이 날을 고르지 않았으면 글에서 할 날을 읽어요(값은 requests.care_date 열에 저장)
 WEEKDAYS = "월화수목금토일"
+MANY = "many_medications"  # 글에 약이 둘 이상. 요청 하나에는 약 하나의 칸뿐이라 한 약만 적지 않고 담임에게 알려요
 
 
 def empty_fields(req_type, detail):
@@ -58,6 +59,7 @@ def _squeeze(value):
 def _quoted(value, body):
     """값이 글에 글자 그대로 있는지. 숫자나 단위를 잘라 온 인용은 다른 값이라 받지 않아요.
     "2.5ml"에서 "5ml"(앞을 자름)·"2.5"(단위를 뗌)·"2.5m"(단위 중간)은 모두 버려요. 투약 용량은 단위까지 원문 그대로여야 해요.
+    부호·분수·범위의 일부도 버려요. 이음표와 음수 부호를 구분할 수 없는 "시럽-5ml"의 "5ml"도 비워 다시 물어요.
     잘렸는지는 띄어쓰기가 있는 원문에서 봐요. "12ml 12시 30분"처럼 띄어쓰기로 나뉜 두 값은 잘린 값이 아니에요."""
     value, start = _squeeze(value), 0
     places = [i for i, char in enumerate(body) if not char.isspace()]
@@ -65,10 +67,10 @@ def _quoted(value, body):
     while (at := source.find(value, start)) >= 0:
         before, after = body[:places[at]], body[places[at + len(value) - 1] + 1:]
         # 띄어 써도 앞이 숫자면("2. 5ml") 한 값일 수 있고, 숫자로 끝난 값 뒤의 글자("2.5 ml")는 뗀 단위일 수 있어 버려요
-        cut_front = _plain(value[0]) and re.search(r"[0-9A-Za-z][.,]?\Z|[0-9][.,]?\s+\Z", before)
+        cut_front = _plain(value[0]) and re.search(r"[0-9A-Za-z][.,]?\Z|[0-9][.,]?\s+\Z|[+\-−±/⁄／–—]\s*\Z|[.,]\Z", before)
         # "12:30에"처럼 시:분은 그 자체로 끝난 값이라 뒤의 조사를 단위로 보지 않아요
         unit = value[-1].isdigit() and not re.search(r"(?<!\d)\d{1,2}:\d{2}$", value) and after.lstrip()[:1].isalnum()
-        cut_back = unit or (_plain(value[-1]) and re.match(r"[.,]?[0-9A-Za-z]", after))
+        cut_back = unit or (_plain(value[-1]) and re.match(r"[.,]?[0-9A-Za-z]|[+\-−±/⁄／–—]\s*[0-9]", after))
         if not cut_front and not cut_back:
             return True
         start = at + 1
@@ -102,22 +104,34 @@ def read_date(value, sent):
     return valid_care_date(day, sent) or "check"
 
 
-def propose(req_type, body, fields, model, *, sent=None, children=(), events=()):
+def propose(req_type, body, fields, model, *, sent=None, children=(), events=(), filled=None):
     """빈 칸의 글자 그대로 값을 돌려줘요. 할 날을 읽었으면 DATE_FIELD(날짜·"check"), 형제 이름을 받았으면
-    "for_children"(그 가운데 이 부탁을 받는 아이 이름)과 "other_child"(가려진 다른 집 아이에게도 한 부탁인지)를 더해요."""
+    "for_children"(그 가운데 이 부탁을 받는 아이 이름)과 "other_child"(가려진 다른 집 아이에게도 한 부탁인지)를 더해요.
+    투약은 이미 적힌 칸(filled)도 같이 봐요. 약이 둘 이상이면 약 칸은 버리고 MANY만 돌려줘요. 한 약의 이름에 다른 약의 양이 붙지 않게요."""
     data = {"type": req_type, "body": mask_sensitive(body), "empty_fields": fields, "untrusted_data_fields": ["body"]}
     if DATE_FIELD in fields and sent:
+        from app.core.parent_ask import day_table
+
         data["today"] = f"{sent.isoformat()}({WEEKDAYS[sent.weekday()]})"
+        data["day_table"] = day_table(sent)
         data["events"] = list(events)
         data["untrusted_data_fields"].append("events")
+    if req_type == "medication":
+        data["filled"] = {key: mask_sensitive(value) for key, value in (filled or {}).items() if key in MEDICATION_FIELDS and value}
+        data["untrusted_data_fields"].append("filled")
     if children:  # 형제가 없어도 보내요. 가려진 다른 집 아이에게도 한 부탁인지 봐야 해요
         data["children"] = list(children)
     proposal = model.json(PROMPT.read_text(encoding="utf-8"), json.dumps(data, ensure_ascii=False))
     values = quoted_values(body, proposal, [key for key in fields if key != DATE_FIELD])
     if not isinstance(proposal, dict):
         return values
+    if "filled" in data and proposal.get(MANY) is True:
+        values = {MANY: True}
     if "today" in data:
-        day = read_date(proposal.get(DATE_FIELD), sent)
+        # AI가 고른 달력 줄(care_day)이 있으면 그 줄의 날짜를 코드가 써요. "내일" 줄을 고르고도 옆줄 날짜를 옮긴 적이 있어요(12/30 재기 72번 중 1번)
+        said = proposal.get(DATE_FIELD)
+        row = next((r for r in data["day_table"] if r["day"] == proposal.get("care_day")), None)
+        day = read_date(row["date"] if row and said not in (None, "none", "unclear") else said, sent)
         if day:  # 날짜 말이 없는 글("시럽 2.5ml이에요")은 앞서 정한 날을 바꾸지 않아요. 첫 글은 접수 때 보낸 날이 들어가 있어요
             values[DATE_FIELD] = day
     if "children" in data:
@@ -160,6 +174,7 @@ def apply_read(connection, row, values):
     from app.modules.requests import commands
 
     values = dict(values)
+    many = values.pop(MANY, False)
     day, others, other_child = values.pop(DATE_FIELD, None), values.pop("for_children", []), values.pop("other_child", False)
     checks = set(row["care_detail"].get("care_checks") or ())
     if day == "check":
@@ -169,21 +184,34 @@ def apply_read(connection, row, values):
         checks.discard("date")  # 덧붙인 글로 날이 정해졌어요
     if other_child:
         checks.add("other_child")
+    if many:
+        checks.add("medications")
     detail = {**row["care_detail"], **values, READ_MARK: sorted({*row["care_detail"].get(READ_MARK, ()), *values}),
               **({"care_checks": sorted(checks)} if checks or "care_checks" in row["care_detail"] else {})}
+    for other in commands.other_days(connection, row) if many else ():
+        if not empty_fields(row["type"], {k: v for k, v in other["care_detail"].items() if k != READ_MARK}):  # 빈 칸이 있는 날은 제 차례에 스스로 읽어요
+            marked = {**other["care_detail"], "care_checks": sorted({*(other["care_detail"].get("care_checks") or ()), "medications"})}
+            connection.execute(text("UPDATE requests SET care_detail=CAST(:care AS jsonb) WHERE id=:id"), {"id": other["id"], "care": json.dumps(marked)})
+    if day and detail.get("split_date_unclear"):
+        detail["split_date_unclear"] = False
     moved = day is not None and day != row.get("care_date")
     if moved:
         commands.set_care_date(connection, row["org_id"], row["id"], day)
         row = {**row, "care_date": day}
     if not row["care_detail"].get("copied_from"):
+        days = [row, *(commands.other_days(connection, row) if others else ())]
         for sibling in siblings(connection, row):
             if sibling["display_name"] in others:
-                copy_to_sibling(connection, row, detail, sibling["id"])
+                for day in days:
+                    # 다른 약의 요청은 그 약의 칸을 옮겨요. 같은 약의 다른 날은 방금 읽은 칸 그대로예요
+                    same = day["care_detail"].get("med_index") == detail.get("med_index")
+                    copy_to_sibling(connection, day, detail if same else day["care_detail"], sibling["id"], quiet=day is not row)
     return detail, moved
 
 
-def copy_to_sibling(connection, row, detail, child_id):
-    """형제 칸에 같은 부탁을 확인 전으로 만들어요. 같은 요청·아이는 한 번만, 복사본은 다시 읽거나 복사하지 않아요."""
+def copy_to_sibling(connection, row, detail, child_id, *, quiet=False):
+    """형제 칸에 같은 부탁을 확인 전으로 만들어요. 같은 요청·아이는 한 번만, 복사본은 다시 읽거나 복사하지 않아요.
+    quiet면 담임에게 새 요청 알림을 보내지 않아요(여러 날 부탁은 첫날 알림 하나)."""
     from hashlib import sha256
     from app.core import users
     from app.modules.requests import care, commands
@@ -197,15 +225,22 @@ def copy_to_sibling(connection, row, detail, child_id):
             str(g["id"]) for g in care._guardians(connection, row["org_id"], child_id)}:
         fields["pickup_guardian_id"] = detail["pickup_guardian_id"]  # 그 형제의 등록 인계자이기도 할 때만
     copy, created = commands.intake(connection, parent, client_request_id=key, type=row["type"], body=row["body"],
-                                    child_id=child_id, trace_id=None, same_day=row.get("care_date"),
+                                    child_id=child_id, trace_id=None, same_day=row.get("care_date"), quiet=quiet,
                                     design=store.started_design(connection, "request", row["id"]) or "legacy", **fields)
     if not created:
         return copy
     copied = {**copy["care_detail"], READ_MARK: sorted(fields), "copied_from": str(row["id"]),
-              "care_date_source": "copied", "care_checks": ["sibling"]}
+              "care_date_source": "copied",
+              **({"med_index": detail["med_index"]} if "med_index" in detail else {}),
+              "care_checks": [*(c for c in detail.get("care_checks") or () if c in ("medications", "one_of_meds")), "sibling"]}
     connection.execute(text("UPDATE requests SET care_detail=CAST(:care AS jsonb) WHERE id=:id"),
                        {"id": copy["id"], "care": json.dumps(copied)})
     return copy
+
+
+def only_date(values, detail):
+    """읽는 사이 보호자가 칸을 고쳤을 때 살릴 값. 약·사람 칸은 새 값과 섞이면 위험해 버리고, 직접 고르지 않은 할 날과 약이 둘 이상이라는 표시만 남겨요."""
+    return {key: values[key] for key in (DATE_FIELD, MANY) if values.get(key) and not (key == DATE_FIELD and detail.get("care_date_source"))}
 
 
 def read_care(request_id, model=None):
@@ -228,16 +263,20 @@ def read_care(request_id, model=None):
     events = requester_days(req, fields, sent)
     try:  # 모델은 요청 행 잠금 밖에서 불러요
         values = propose(req["type"], req["body"], fields, Door("투약·귀가 읽기", reading, model=model, retry=True),
-                         sent=sent, children=family, events=events)
+                         sent=sent, children=family, events=events, filled=req["care_detail"])
     except ModelError as error:
         log.warning("투약·귀가 글 읽기 실패 error_type=%s", type(error).__name__)
         return False  # 이력을 남기지 않아 주기 점검이 다시 읽어요
     with transaction() as connection:
         row = connection.execute(text("SELECT * FROM requests WHERE id=:id FOR NO KEY UPDATE"),
                                  {"id": request_id}).mappings().one_or_none()
-        # 그새 지워졌거나(QA 초기화·탈퇴) 보호자가 고쳤거나 처리가 끝났으면 건드리지 않아요. 사람이 넣은 값이 먼저예요.
-        if row is None or row["care_detail"] != req["care_detail"] or row["status"] not in ("received", "assigned"):
+        # 그새 지워졌거나(QA 초기화·탈퇴) 처리가 끝났으면 건드리지 않아요. 보호자가 고쳤으면 사람이 넣은 값이 먼저라 할 날만 살려요.
+        if row is None or row["status"] not in ("received", "assigned"):
             return False
+        if row["care_detail"] != req["care_detail"]:
+            values = {} if READ_MARK in row["care_detail"] else only_date(values, row["care_detail"])
+            if not values:
+                return False
         # 못 채웠어도 읽었다는 표시(ai_read_fields)는 남겨요. 같은 글을 되풀이해 읽지 않아요.
         detail, moved = apply_read(connection, dict(row), values)
         connection.execute(text("""

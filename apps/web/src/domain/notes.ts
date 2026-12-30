@@ -18,6 +18,7 @@ export type CheckKind =
   | "return_limit";
 
 export type NoteItem = {
+  meal_photo_hidden?: boolean;
   key: ItemKey;
   label: string;
   value: string;

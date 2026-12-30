@@ -168,6 +168,8 @@ function LoginForm({ onEnter }: { onEnter: (r: Role) => void }) {
         className="grid gap-3"
         onSubmit={(e) => {
           e.preventDefault();
+          /* 빈칸은 서버에 묻지 않고 무엇을 적을지 알린다(12/30 QA: 비밀번호를 비우면 "서버에 연결하지 못했어요"가 나왔다) */
+          if (!id.trim() || !pw) return setErr(!id.trim() ? "아이디를 적어 주세요." : "비밀번호를 적어 주세요.");
           login(id.trim(), pw);
         }}
       >

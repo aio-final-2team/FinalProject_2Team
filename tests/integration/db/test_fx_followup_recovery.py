@@ -265,7 +265,19 @@ def test_urgent_mixed_request_alerts_once_in_any_order(seeded_db, monkeypatch, l
             WHERE r.incident_id=:id AND d.work_type='consultation'"""), dict(id=rid)).all() == [("needs_info", None)]
 
 
-def test_same_input_scope_fragments_share_confirmation(seeded_db, monkeypatch):
+@pytest.mark.parametrize("last_seq", [1, 2])
+def test_same_input_scope_fragments_share_confirmation(seeded_db, monkeypatch, last_seq):
+    save, finished = entry._save, Event()
+
+    def ordered(ports, event, claim, result, inputs):
+        if result.item.seq == last_seq:
+            assert finished.wait(10), "[TEST] 다른 상담 항목이 먼저 끝나야 해요"
+        saved = save(ports, event, claim, result, inputs)
+        if result.item.seq != last_seq:
+            finished.set()
+        return saved
+
+    monkeypatch.setattr(entry, "_save", ordered)
     first = "[TEST] 옆 반 선생님과 상담하고 싶어요."
     second = "다른 반 선생님과도 상담하고 싶어요."
     body = f"{first} {second}"

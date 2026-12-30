@@ -37,10 +37,20 @@ def read_wish(org_id: UUID, scope: Scope, day: date, request_id: UUID, wanted: s
 
     wanted는 접수 때 뽑은 희망 시간 구절이다. 없을 때만 마지막 보호자 글 전체에서 읽는다.
     fallback은 정규식으로 읽어 둔 값이다. AI가 없거나 실패했을 때만 쓴다."""
+    from app.modules.documents.ports import closed_spans
+
     with transaction() as conn:
         req, body = _request(conn, org_id, scope, day, request_id)
         body = slots.nameless(conn, req, wanted or body)
-    return (slots.read_preference(body, datetime.now(KST), fallback=fallback) or {}) if scope.teacher_id else {}
+        closed = closed_spans(conn, org_id, unconfirmed=True)
+    if not scope.teacher_id:
+        return {}
+    now = datetime.now(KST)
+    return slots.settle_wish(slots.read_preference(body, now, fallback=fallback, closed=closed), now.date(), closed) or {}
+
+
+def offered_outside(conn: Connection, org_id: UUID, request_id: UUID) -> bool:
+    return slot_audit.offered_outside(conn, org_id, request_id)
 
 
 def consult_slots(conn: Connection, org_id: UUID, scope: Scope, day: date, request_id: UUID,

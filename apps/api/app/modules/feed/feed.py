@@ -153,48 +153,98 @@ def like(user, post_id, value):
         return engagement(connection, user, post_id)
 
 
-def comment_view(connection, user, post, comment):
-    author = connection.execute(text("SELECT u.display_name,u.role,o.name FROM users u "
-        "JOIN organizations o ON o.id=u.org_id WHERE u.id=:id"), {"id": comment["author_id"]}).mappings().one()
-    return rules.comment_view(user, post, comment, author["display_name"], author["name"], author["role"])
+COMMENT_ROWS = """
+    SELECT c.*,(SELECT count(*) FROM feed_comment_likes l WHERE l.comment_id=c.id) AS like_count,
+      EXISTS(SELECT 1 FROM feed_comment_likes l WHERE l.comment_id=c.id AND l.user_id=:user) AS liked_by_me,
+      u.display_name AS author_name,u.role AS author_role,o.name AS author_org,
+      t.author_id AS target_id,t.org_id AS target_org_id,tu.display_name AS target_name,tu.role AS target_role,
+      tn.name AS target_org
+    FROM feed_comments c JOIN feed_comments r ON r.id=coalesce(c.parent_id,c.id)
+      JOIN users u ON u.id=c.author_id JOIN organizations o ON o.id=u.org_id
+      LEFT JOIN feed_comments t ON t.id=c.reply_to_id AND c.parent_id IS NOT NULL
+      LEFT JOIN users tu ON tu.id=t.author_id LEFT JOIN organizations tn ON tn.id=tu.org_id"""
+# 지운 원댓글은 살아 있는 답글이 있을 때만 자리를 남겨요.
+COMMENT_SHOWN = """c.post_id=:post AND (c.deleted_at IS NULL OR (c.parent_id IS NULL AND EXISTS(
+    SELECT 1 FROM feed_comments a WHERE a.parent_id=c.id AND a.deleted_at IS NULL)))"""
+
+
+def comment_view(user, post, row):
+    target = row["target_id"] and {"author_id": row["target_id"], "org_id": row["target_org_id"],
+                                   "name": row["target_name"], "org_name": row["target_org"], "role": row["target_role"]}
+    return rules.comment_view(user, post, row, {"author_id": row["author_id"], "org_id": row["org_id"],
+        "name": row["author_name"], "org_name": row["author_org"], "role": row["author_role"]}, target)
 
 
 def comments(user, post_id, page, size):
     with transaction() as connection:
         post = interaction_post(connection, user, post_id)
-        args = {"post": post_id, "size": size, "offset": min((page-1)*size, 2**63-1)}
-        source = "FROM feed_comments WHERE post_id=:post AND deleted_at IS NULL"
-        total = connection.scalar(text("SELECT count(*) " + source), args)
-        rows = connection.execute(text("SELECT * " + source + " ORDER BY created_at,id LIMIT :size OFFSET :offset"), args)
-        return {"items": [comment_view(connection, user, post, r) for r in rows.mappings()],
+        args = {"post": post_id, "user": user.id, "size": size, "offset": min((page-1)*size, 2**63-1)}
+        total = connection.scalar(text("SELECT count(*) FROM feed_comments c WHERE " + COMMENT_SHOWN), args)
+        # 원댓글은 오래된 순, 답글은 그 바로 밑이에요. 답글을 모르는 옛 앱도 이 순서로 한 줄씩 보여요.
+        rows = connection.execute(text(COMMENT_ROWS + " WHERE " + COMMENT_SHOWN + """
+            ORDER BY r.created_at,r.id,c.parent_id IS NOT NULL,c.created_at,c.id LIMIT :size OFFSET :offset"""), args)
+        return {"items": [comment_view(user, post, r) for r in rows.mappings()],
                 "total": total, "page": page, "size": size}
 
 
-def comment(user, post_id, body):
+def comment(user, post_id, body, reply_to=None):
     with transaction() as connection:
         post = interaction_post(connection, user, post_id, lock=True)
-        row = connection.execute(text("""INSERT INTO feed_comments(org_id,post_id,author_id,body)
-            VALUES (:org,:post,:author,:body) RETURNING *"""),
-            {"org": user.org_id, "post": post_id, "author": user.id, "body": body}).mappings().one()
+        target = root = None
+        if reply_to:
+            target = _comment(connection, user, reply_to, post_id)
+            root = target if target["parent_id"] is None else connection.execute(
+                text("SELECT * FROM feed_comments WHERE id=:id"), {"id": target["parent_id"]}).mappings().one()
+        row = connection.execute(text("""INSERT INTO feed_comments(org_id,post_id,author_id,body,parent_id,reply_to_id)
+            VALUES (:org,:post,:author,:body,:parent,:target) RETURNING *"""),
+            {"org": user.org_id, "post": post_id, "author": user.id, "body": body, "parent": root and root["id"],
+             "target": target["id"] if target is not root else None}).mappings().one()
         record(connection, user, "feed_comment_created", post_id=str(post_id), comment_id=str(row["id"]))
-        if post["author_id"] != user.id:
-            enqueue(connection, {"id": row["id"], "org_id": post["org_id"], "card_id": None,
-                "created_at": row["created_at"]}, None, post["author_id"], "feed_comment",
-                subject_id=post_id, subject_type="feed_post", dedupe_key=f"feed_comment:{row['id']}")
-        return comment_view(connection, user, post, row)
+        for uid, org, line, key in rules.comment_notices(user, post, row, [r for r in (root, target) if r]):
+            enqueue(connection, {"id": row["id"], "org_id": org, "card_id": None, "created_at": row["created_at"]},
+                    None, uid, "feed_comment", line, subject_id=post_id, subject_type="feed_post", dedupe_key=key)
+        return comment_view(user, post, connection.execute(text(COMMENT_ROWS + " WHERE c.id=:id"),
+                                                           {"id": row["id"], "user": user.id}).mappings().one())
+
+
+def _comment(connection, user, comment_id, post_id=None):
+    row = connection.execute(text("SELECT * FROM feed_comments WHERE id=:id AND deleted_at IS NULL"),
+                             {"id": comment_id}).mappings().one_or_none()
+    if row is None or post_id not in (None, row["post_id"]):
+        deny(user, comment_id, 404)
+    return row
+
+
+def like_comment(user, comment_id, value):
+    with transaction() as connection:
+        post = interaction_post(connection, user, _comment(connection, user, comment_id)["post_id"], lock=True)
+        _comment(connection, user, comment_id)  # 글을 잠그는 사이 지워졌을 수 있어요.
+        args = {"org": user.org_id, "comment": comment_id, "user": user.id}
+        sql = ("INSERT INTO feed_comment_likes(org_id,comment_id,user_id) VALUES (:org,:comment,:user) "
+               "ON CONFLICT (comment_id,user_id) DO NOTHING" if value else
+               "DELETE FROM feed_comment_likes WHERE comment_id=:comment AND user_id=:user")
+        if connection.execute(text(sql), args).rowcount:
+            record(connection, user, "feed_liked" if value else "feed_unliked",
+                   post_id=str(post["id"]), comment_id=str(comment_id))
+        count = connection.scalar(text("SELECT count(*) FROM feed_comment_likes WHERE comment_id=:comment"), args)
+        return {"like_count": count, "liked_by_me": value}
+
+
+def erase_comments(connection, where, **params):
+    """고른 댓글의 내용과 좋아요를 지우고, 지운 시각만 남겨요. where는 코드에 적힌 조건만 받아요."""
+    connection.execute(text(f"DELETE FROM feed_comment_likes WHERE comment_id IN (SELECT id FROM feed_comments WHERE {where})"),
+                       params)
+    return connection.execute(text("UPDATE feed_comments SET deleted_at=coalesce(deleted_at,CAST(:at AS timestamptz),now()),"
+                                   f"body=:gone WHERE {where}"), {"at": None, **params, "gone": rules.ERASED}).rowcount
 
 
 def delete_comment(user, comment_id):
     with transaction() as connection:
-        row = connection.execute(text("SELECT * FROM feed_comments WHERE id=:id AND deleted_at IS NULL"),
-                                 {"id": comment_id}).mappings().one_or_none()
-        if row is None:
-            deny(user, comment_id, 404)
+        row = _comment(connection, user, comment_id)
         post = interaction_post(connection, user, row["post_id"], lock=True)
         if not rules.can_delete_comment(user, post, row):
             deny(user, comment_id)
-        if connection.execute(text("UPDATE feed_comments SET deleted_at=now(),body=:gone WHERE id=:id AND deleted_at IS NULL"),
-                              {"id": comment_id, "gone": rules.ERASED}).rowcount:
+        if erase_comments(connection, "id=:id AND deleted_at IS NULL", id=comment_id):
             record(connection, user, "feed_comment_deleted", post_id=str(post["id"]), comment_id=str(comment_id))
 
 
@@ -438,8 +488,7 @@ def erase(connection, org_id, post_id, deleted_at=None):
     key = {"id": post_id, "org": org_id, "gone": rules.ERASED, "at": deleted_at}
     connection.execute(text("""UPDATE feed_posts SET deleted_at=coalesce(deleted_at,CAST(:at AS timestamptz),now()),body=:gone
         WHERE id=:id AND org_id=:org"""), key)
-    connection.execute(text("""UPDATE feed_comments SET deleted_at=coalesce(deleted_at,now()),body=:gone
-        WHERE post_id=:id AND org_id=:org"""), key)
+    erase_comments(connection, "post_id=:id", id=post_id)
     connection.execute(text("DELETE FROM feed_likes WHERE post_id=:id AND org_id=:org"), key)
     connection.execute(text("""DELETE FROM feed_photo_children WHERE org_id=:org
         AND photo_id IN (SELECT id FROM feed_photos WHERE post_id=:id AND org_id=:org)"""), key)

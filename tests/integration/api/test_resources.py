@@ -104,7 +104,7 @@ def test_failed_note_is_queryable_but_failed_document_is_discarded(client, teach
     query = client.get(f"{BASE}/daily-notes/drafts/{note.json()['input_id']}", headers=teacher)
     assert query.status_code == 200 and query.json()["error"]["code"] == "UPSTREAM_UNAVAILABLE"
     assert note_list(client, teacher).json()["total"] == 0
-    doc = upload(client, teacher, filename="[실패] 자료.txt")
+    doc = upload(client, teacher, filename="[실패] 자료.txt", **{"classroom_ids[]": str(seed.CLASS_STAR)})
     assert doc.status_code == 202, doc.text
     assert doc.json()["document"]["ingest_status"] == "failed"
     query = client.get(f"{BASE}/documents/{doc.json()['document']['id']}", headers=teacher)
@@ -114,12 +114,38 @@ def test_failed_note_is_queryable_but_failed_document_is_discarded(client, teach
     assert len([e for e in store.state().events if e.action == "tool_failed"]) == 2
 
 
+def test_only_the_director_uploads_or_replaces_whole_org_documents(client, teacher, director):
+    """담임이 반을 비워 올리거나 원장이 올린 원 전체 자료를 바꾸면, 모든 반의 답변 기준이 바뀌어요."""
+    whole = upload(client, director, content="[TEST] 원 전체 안내".encode()).json()["document"]
+    ours = {"classroom_ids[]": str(seed.CLASS_STAR)}
+    before = client.get(BASE + "/documents?size=100", headers=director).json()["total"]
+    err(upload(client, teacher, content="[TEST] 담임이 올린 원 전체".encode()), 403, "FORBIDDEN_ROLE")
+    err(upload(client, teacher, content="[TEST] 담임이 바꾼 안내".encode(), replaces_document_id=whole["id"], **ours), 403, "FORBIDDEN_ROLE")
+    assert client.get(BASE + "/documents?size=100", headers=director).json()["total"] == before
+    assert client.get(f"{BASE}/documents/{whole['id']}", headers=teacher).json()["document"]["status"] == "active"
+    mine = upload(client, teacher, content="[TEST] 우리 반 안내".encode(), **ours)
+    assert mine.status_code == 202, mine.text
+    newer = upload(client, teacher, content="[TEST] 우리 반 새 안내".encode(), replaces_document_id=mine.json()["document"]["id"], **ours)
+    assert newer.json()["document"]["supersedes_id"] == mine.json()["document"]["id"]
+
+
+def test_two_classes_can_each_have_the_same_file(client, teacher, teacher_other):
+    """다른 반 자료는 담임에게 안 보여요. 같은 파일이어도 우리 반 자료로 따로 올라가고, 우리 반에서 또 올리면 그 자료를 줘요."""
+    same = "[TEST] 두 반이 같이 쓰는 안내".encode()
+    sun = upload(client, teacher_other, content=same, **{"classroom_ids[]": str(seed.CLASS_SUN)}).json()["document"]
+    star = {"classroom_ids[]": str(seed.CLASS_STAR)}
+    first, again = (upload(client, teacher, content=same, **star) for _ in range(2))
+    assert (first.status_code, again.status_code) == (202, 200)
+    assert first.json()["document"]["id"] == again.json()["document"]["id"] != sun["id"]
+    assert first.json()["document"]["classroom_ids"] == [str(seed.CLASS_STAR)]
+
+
 def test_document_upload_duplicate_replacement_and_scope(client, teacher, teacher_other, director, parent):
     first = upload(client, teacher, content="새 식단 자료".encode(), **{"classroom_ids[]": str(seed.CLASS_STAR)})
     assert first.status_code == 202 and first.json()["document"]["chunk_count"] == 1, first.text
     document = first.json()["document"]
     assert document["classroom_ids"] == [str(seed.CLASS_STAR)]
-    duplicate = upload(client, teacher, filename="이름만 다름.txt", content="새 식단 자료".encode())
+    duplicate = upload(client, teacher, filename="이름만 다름.txt", content="새 식단 자료".encode(), **{"classroom_ids[]": str(seed.CLASS_STAR)})
     assert duplicate.status_code == 200 and duplicate.json()["document"]["id"] == document["id"]
     err(client.get(f"{BASE}/documents/{document['id']}", headers=teacher_other), 404, "NOT_FOUND")
     listed = client.get(BASE + "/documents", headers=teacher_other).json()
@@ -128,8 +154,8 @@ def test_document_upload_duplicate_replacement_and_scope(client, teacher, teache
     assert newer.status_code == 202 and newer.json()["document"]["supersedes_id"] == document["id"]
     assert client.get(f"{BASE}/documents/{document['id']}", headers=teacher).json()["document"]["status"] == "superseded"
     err(upload(client, director, content=b"invalid fork", replaces_document_id=document["id"]), 409, "INVALID_TRANSITION")
-    keep = upload(client, teacher, content=b"keep me").json()["document"]
-    failed = upload(client, teacher, filename="[실패] new.txt", content=b"broken", replaces_document_id=keep["id"])
+    keep = upload(client, teacher, content=b"keep me", **{"classroom_ids[]": str(seed.CLASS_STAR)}).json()["document"]
+    failed = upload(client, teacher, filename="[실패] new.txt", content=b"broken", replaces_document_id=keep["id"], **{"classroom_ids[]": str(seed.CLASS_STAR)})
     assert failed.status_code == 202 and failed.json()["document"]["supersedes_id"] is None
     assert client.get(f"{BASE}/documents/{keep['id']}", headers=teacher).json()["document"]["status"] == "active"
     err(upload(client, teacher, **{"classroom_ids[]": str(seed.CLASS_SUN)}), 404, "NOT_FOUND")

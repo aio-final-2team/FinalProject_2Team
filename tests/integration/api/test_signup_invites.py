@@ -428,3 +428,30 @@ def test_signup_invites_notification_http_read_and_scope(client, director, teach
     read = client.post(path, headers=teacher)
     assert read.status_code == 200 and read.json()["notification"]["read_at"]
     assert client.post(path, headers=teacher).json()["notification"]["read_at"] == read.json()["notification"]["read_at"]
+
+
+def test_withdrawn_child_cannot_be_joined_again(client, director, invite_backend, seeded_db):
+    """퇴소 전에 온 연결 요청과 초대로 보호자가 다시 붙지 않아요."""
+    if invite_backend != "db":
+        pytest.skip("퇴소 처리는 DB에만 있어요")
+    from app.maintenance import withdraw_child
+    account, sent, pending = request_guardian(client, director)
+    child_id = pending["child_id"]
+    left = invite(client, director, "01033334444", kind="guardian", child_id=child_id, relation="father")
+    todo = withdraw_child.withdraw(UUID(child_id))
+    assert (todo["join_request_ids"], len(todo["invite_ids"])) == ([UUID(pending["id"])], 2)
+    withdraw_child.withdraw(UUID(child_id), apply=True)
+
+    assert client.get(BASE + "/join-requests", headers=director).json()["items"] == []
+    assert all(r["revoked_at"] for r in client.get(BASE + "/invites", headers=director).json()["items"] if r["child_id"] == child_id)
+    assert client.post(BASE + f"/join-requests/{pending['id']}/approve", headers=director).status_code in (404, 409)
+    error(client.post(BASE + "/invites", headers=director, json={"kind": "guardian", "phone": "01055556666", "child_id": child_id,
+                                                               "relation": "mother"}), 404, "NOT_FOUND")
+    # 퇴소와 같은 때에 만든 초대가 남아도 코드가 통하지 않아요.
+    change(invite_backend, "invites", left["invite"]["id"], revoked_at=None)
+    late = register(client, "01033334444")
+    error(join(client, late, left["dev_code"], child_birth_date=BIRTH), 422, "INVITE_INVALID")
+    assert not [r for r in rows(invite_backend, "child_guardians") if str(r["child_id"]) == child_id]
+    # 다시 돌리면 그 초대까지 닫혀요.
+    withdraw_child.withdraw(UUID(child_id), apply=True)
+    assert not withdraw_child.pending(withdraw_child.withdraw(UUID(child_id)))

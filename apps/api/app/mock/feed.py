@@ -116,42 +116,87 @@ def like(user, post_id, value):
 
 def comment_view(user, post, comment):
     state = store.state()
-    author = state.users[comment["author_id"]]
-    return rules.comment_view(user, post, comment, author.display_name,
-                              state.organizations[comment["org_id"]]["name"], author.role)
+
+    def person(row):
+        author = state.users[row["author_id"]]
+        return {"author_id": author.id, "org_id": row["org_id"], "name": author.display_name,
+                "org_name": state.organizations[row["org_id"]]["name"], "role": author.role}
+
+    likes = {uid for cid, uid in state.feed_comment_likes if cid == comment["id"]}
+    target = comment["parent_id"] and state.feed_comments.get(comment["reply_to_id"])
+    return rules.comment_view(user, post, comment | {"like_count": len(likes), "liked_by_me": user.id in likes},
+                              person(comment), person(target) if target else None)
 
 
 def comments(user, post_id, page, size):
     with store._lock:
         post = interaction_post(user, post_id)
-        rows = [comment_view(user, post, c) for c in store.state().feed_comments.values()
-                if c["post_id"] == post_id and not c["deleted_at"]]
-        return rules.page(rows, page, size, "created_at")
+        rows = store.state().feed_comments
+        answered = {c["parent_id"] for c in rows.values() if not c["deleted_at"]}
+        shown = [c for c in rows.values() if c["post_id"] == post_id
+                 and (not c["deleted_at"] or (c["parent_id"] is None and c["id"] in answered))]
+
+        def order(c):
+            root = rows[c["parent_id"] or c["id"]]
+            return root["created_at"], root["id"], c["parent_id"] is not None, c["created_at"], c["id"]
+
+        shown.sort(key=order)
+        return {"items": [comment_view(user, post, c) for c in shown[(page-1)*size:page*size]],
+                "total": len(shown), "page": page, "size": size}
 
 
-def comment(user, post_id, body):
+def _comment(user, comment_id, post_id=None):
+    row = store.state().feed_comments.get(comment_id)
+    if not row or row["deleted_at"] or post_id not in (None, row["post_id"]):
+        deny(user, comment_id, 404)
+    return row
+
+
+def comment(user, post_id, body, reply_to=None):
     with store._lock:
         post = interaction_post(user, post_id)
+        rows = store.state().feed_comments
+        target = _comment(user, reply_to, post_id) if reply_to else None
+        root = rows[target["parent_id"]] if target and target["parent_id"] else target
         row = {"id": uuid4(), "org_id": user.org_id, "post_id": post_id, "author_id": user.id,
-               "body": body, "created_at": store.now(), "deleted_at": None}
-        store.state().feed_comments[row["id"]] = row
+               "body": body, "created_at": store.now(), "deleted_at": None, "parent_id": root and root["id"],
+               "reply_to_id": target["id"] if target is not root else None}
+        rows[row["id"]] = row
         record(user, "feed_comment_created", post_id=str(post_id), comment_id=str(row["id"]))
-        if post["author_id"] != user.id:
-            event = store.Event(store.state().next_int(), post["org_id"], "feed_comment_created", created_at=row["created_at"])
-            notifications.create(event, post["author_id"], "feed_comment", subject_id=post_id,
-                                 subject_type="feed_post", dedupe_key=f"feed_comment:{row['id']}")
+        for uid, org, line, key in rules.comment_notices(user, post, row, [r for r in (root, target) if r]):
+            event = store.Event(store.state().next_int(), org, "feed_comment_created", created_at=row["created_at"])
+            notifications.create(event, uid, "feed_comment", line, subject_id=post_id,
+                                 subject_type="feed_post", dedupe_key=key)
         return comment_view(user, post, row)
+
+
+def like_comment(user, comment_id, value):
+    with store._lock:
+        post = interaction_post(user, _comment(user, comment_id)["post_id"])
+        likes, key = store.state().feed_comment_likes, (comment_id, user.id)
+        if value != (key in likes):
+            if value:
+                likes[key] = {"comment_id": comment_id, "user_id": user.id, "org_id": user.org_id, "created_at": store.now()}
+            else:
+                del likes[key]
+            record(user, "feed_liked" if value else "feed_unliked", post_id=str(post["id"]), comment_id=str(comment_id))
+        return {"like_count": sum(cid == comment_id for cid, _ in likes), "liked_by_me": value}
+
+
+def erase_comment(row):
+    likes = store.state().feed_comment_likes
+    for key in [key for key in likes if key[0] == row["id"]]:
+        del likes[key]
+    row.update(deleted_at=row["deleted_at"] or store.now(), body=rules.ERASED)
 
 
 def delete_comment(user, comment_id):
     with store._lock:
-        row = store.state().feed_comments.get(comment_id)
-        if not row or row["deleted_at"]:
-            deny(user, comment_id, 404)
+        row = _comment(user, comment_id)
         post = interaction_post(user, row["post_id"])
         if not rules.can_delete_comment(user, post, row):
             deny(user, comment_id)
-        row.update(deleted_at=store.now(), body=rules.ERASED)
+        erase_comment(row)
         record(user, "feed_comment_deleted", post_id=str(post["id"]), comment_id=str(comment_id))
 
 
@@ -318,7 +363,7 @@ def erase(post_id):
     post.update(deleted_at=post["deleted_at"] or store.now(), body=rules.ERASED)
     for comment in state.feed_comments.values():
         if comment["post_id"] == post_id:
-            comment.update(deleted_at=comment["deleted_at"] or store.now(), body=rules.ERASED)
+            erase_comment(comment)
     for key in [key for key in state.feed_likes if key[0] == post_id]:
         del state.feed_likes[key]
     gone = [state.feed_photos.pop(photo["id"]) for photo in photos(post_id)]

@@ -1,5 +1,6 @@
 """T46 팀 확인 전 초안: 보호자 요청부터 실제 확인·완료와 알림장까지 두 모드로 검사해요."""
 
+from datetime import datetime, timedelta
 from uuid import UUID, uuid4
 
 import pytest
@@ -7,6 +8,7 @@ from sqlalchemy import text
 
 from app import backend
 from app.core.db import transaction
+from app.core.schedule import KST
 from app.mock import notes, notifications, request_actions, seed, store
 from tests.integration.api.helpers import BASE, err
 
@@ -32,6 +34,8 @@ def care_backend(request, monkeypatch):
 def create(client, parent, kind="medication", **extra):
     payload = {"client_request_id": str(uuid4()), "type": kind, "child_id": str(seed.CHILD),
                "body": "[TEST] 보호자가 적은 원문 2mL\n점심 뒤 1회"}
+    if kind == "medication":
+        payload.update(medication_name="[TEST] 시럽", medication_dose="2mL", medication_time="점심 뒤")
     if kind == "pickup":
         payload["pickup_guardian_id"] = str(seed.PARENT)
     return client.post(BASE + "/requests", headers=parent, json={**payload, **extra})
@@ -244,7 +248,7 @@ def test_note_lines_show_current_care_state_and_sync_completion(client, parent, 
         return note, next(line for line in note["content"]["items"] if line["source"]["request_id"] == rid)
     original, line = note_line()
     assert line["key"] == kind and line["request_status"] == "received"
-    expected = ("투약 요청이 있어요. 정보를 확인해 주세요." if kind == "medication" else
+    expected = ("[TEST] 시럽 2mL, 점심 뒤 투약 요청이 있었어요(아직 투약 완료 표시 전이에요)" if kind == "medication" else
                 "하늘이 보호자 인계 요청이 있었어요")
     assert line["value"] == expected
     before = line["value"]
@@ -255,6 +259,8 @@ def test_note_lines_show_current_care_state_and_sync_completion(client, parent, 
         current, line = note_line()
         assert line["request_status"] == expected
         value = before + " — " + response.json()["care"]["result_line"] if kind == "pickup" and action == "complete" else before
+        if kind == "medication" and action == "complete":
+            value = "[TEST] 시럽 2mL, 점심 뒤 — 투약 완료 처리했어요"
         assert line["value"] == value
     # 알림장 확인·발송은 요청의 실제 완료를 대신하지 않아요. 읽기용 상태를 저장하지 않아요.
     result = client.patch(f"{BASE}/daily-notes/{original['id']}", headers=teacher,
@@ -338,6 +344,22 @@ def notices(mode, rid):
                                                    {"id": rid}).mappings()]
 
 
+def test_notice_names_the_day_when_a_past_request_is_finished_today(client, parent, teacher, care_backend):
+    """6일 전 하원을 오늘 마치면 보호자 알림에 그날 날짜가 적혀요. 오늘 것은 전과 같아요."""
+    past = store.now().date() - timedelta(days=6)
+    for day, bodies in ((None, ["선생님 확인 완료", "인계 완료"]),
+                        (past, [f"{past.month}월 {past.day}일 요청 · {label}" for label in ("선생님 확인 완료", "인계 완료")])):
+        rid = create(client, parent, "pickup").json()["request"]["id"]
+        if day and care_backend == "mock":
+            store.state().requests[UUID(rid)].care_date = day
+        elif day:
+            with transaction() as connection:
+                connection.execute(text("UPDATE requests SET care_date=:day WHERE id=:id"), {"day": day, "id": rid})
+        for step in ("confirm", "complete"):
+            assert decide(client, teacher, rid, step, pickup_guardian_id=str(seed.PARENT)).status_code == 200
+        assert [n["body"] for n in notices(care_backend, rid) if n["kind"] in ("care_confirmed", "completed")] == bodies
+
+
 def test_unregistered_pickup_is_marked_and_director_notified_once(client, parent, teacher, care_backend):
     result = create(client, parent, "pickup", pickup_guardian_id=None, pickup_name="[TEST] 할머니",
                     pickup_relation="할머니")
@@ -412,7 +434,7 @@ def test_unregistered_pickup_notice_distinguishes_identity_and_request(client, p
     ({"medication_name": "[TEST] 약", "medication_dose": "  "}, ["medication_dose", "medication_time"]),
     ({"medication_name": "[TEST] 약", "medication_dose": "2.5mL", "medication_time": "점심 뒤"}, [])])
 def test_medication_missing_values_are_shown_without_guessing(client, parent, teacher, fields, missing):
-    result = create(client, parent, **fields)
+    result = create(client, parent, **{k: fields.get(k) for k in ("medication_name", "medication_dose", "medication_time")})
     assert result.status_code == 202, result.text
     rid = result.json()["request"]["id"]
     detail = client.get(f"{BASE}/requests/{rid}", headers=teacher).json()
@@ -557,7 +579,7 @@ def test_staff_care_reject_requires_reason_and_notifies_parent(client, parent, t
     detail = client.get(f"{BASE}/requests/{rid}", headers=parent).json()
     assert detail["request"]["resolution"] == "rejected"
     assert detail["rejection"] == {"reason_code": "other", "reason_text": "[TEST] 약을 다시 확인해 주세요"}
-    assert detail["request"]["status_label"] == "처리할 수 없는 요청이에요"
+    assert detail["request"]["status_label"] == ("투약하지 않음" if kind == "medication" else "처리할 수 없는 요청이에요")
     event = next(e for e in events(care_backend, rid) if e["detail"].get("care_decision") == "reject")
     assert event["action"] == "dismissed" and str(event["actor_id"]) == str(seed.TEACHER)
     notice = next(n for n in notices(care_backend, rid) if n["kind"] == "care_rejected")
@@ -652,6 +674,40 @@ def test_parent_medication_patch_updates_values_missing_fields_and_invalidates_o
     assert cleared.json()["care"]["missing_fields"] == ["medication_dose", "medication_time"]
     assert cleared.json()["care"]["medication_name"] == "[TEST] 원래 약"
     assert len([n for n in notices(care_backend, rid) if n["body"] == "보호자가 입력을 수정했어요. 다시 확인해 주세요."]) == 2
+
+
+def test_parent_moves_the_day_and_the_teacher_checks_again(client, parent, teacher, care_backend):
+    """보낸 뒤에도 할 날을 고쳐요. 지난 날·너무 먼 날·같은 부탁이 이미 있는 날은 받지 않아요."""
+    today = datetime.now(KST).date()
+    days = [str(today + timedelta(days=n)) for n in range(4)]
+    rid = create(client, parent, care_dates=days[:2]).json()["request"]["id"]
+    assert decide(client, teacher, rid).status_code == 200
+    url = f"{BASE}/requests/{rid}/care"
+    for bad in (str(today - timedelta(days=1)), str(today + timedelta(days=32)), days[1], None):
+        err(client.patch(url, headers=parent, json={"version": 1, "care_date": bad}), 422, "VALIDATION_FAILED")
+    moved = client.patch(url, headers=parent, json={"version": 1, "care_date": days[3]})
+    assert moved.status_code == 200, moved.text
+    care = moved.json()["care"]
+    assert care["care_date"] == days[3] and care["version"] == 2 and care["confirmed_at"] is None
+    assert moved.json()["request"]["status"] == "received"
+    row = next(r for r in client.get(BASE + "/care-requests?size=100", headers=teacher).json()["items"] if r["id"] == rid)
+    assert row["care_date"] == days[3] and row["changed_fields"] == ["care_date"]
+
+
+def test_two_medicines_make_two_requests_for_each_day(client, parent, teacher, care_backend):
+    """약이 둘이면 약마다, 여러 날이면 날마다 하나예요. 모의 서버와 실제 서버가 같아요."""
+    days = [str(datetime.now(KST).date() + timedelta(days=n)) for n in range(2)]
+    meds = [dict(medication_name="[TEST] 시럽", medication_dose="3ml", medication_time="14:00"), dict(medication_name="[TEST] 가루약")]
+    sent = client.post(BASE + "/requests", headers=parent, json={"client_request_id": f"meds-{uuid4()}", "type": "medication",
+                       "body": "[TEST] 시럽 3ml랑 가루약 먹여 주세요", "child_id": str(seed.CHILD), "medications": meds, "care_dates": days})
+    assert sent.status_code == 202, sent.text
+    rid = sent.json()["request"]["id"]
+    linked = client.get(f"{BASE}/requests/{rid}", headers=parent).json()["linked"]
+    assert sorted((x["why"], x["care_date"]) for x in linked) == [("day", days[1]), ("med", days[0])]
+    items = {r["id"]: r for r in client.get(BASE + "/care-requests?size=100", headers=teacher).json()["items"]}
+    other = items[next(x["id"] for x in linked if x["why"] == "med")]
+    assert (other["medication_name"], other["medication_dose"], other["title"]) == ("[TEST] 가루약", None, "[TEST] 가루약")
+    assert other["care_checks"] == items[rid]["care_checks"] == ["one_of_meds"]  # 글에 둘 다 적혀 있어 두 번 먹이지 않게 알려요
 
 
 def test_pickup_patch_refreshes_snapshot_and_warns_for_changed_unregistered_identity(client, parent, teacher, care_backend):
@@ -901,7 +957,7 @@ def test_legacy_pickup_time_is_null_without_extracting_body_or_changing_note(
     assert request["care"]["pickup_time"] is None
     legacy = {**request, "care": {k: v for k, v in request["care"].items() if k != "pickup_time"}}
     assert care_lines([request]) == care_lines([legacy])
-    assert care_lines([request])[0]["value"] == "귀가 요청이 있어요. 정보를 확인해 주세요."
+    assert care_lines([request])[0]["value"] == "하원 요청을 받았어요. 선생님이 내용을 확인하고 있어요."
 
 
 @pytest.mark.parametrize("changed", [False, True])

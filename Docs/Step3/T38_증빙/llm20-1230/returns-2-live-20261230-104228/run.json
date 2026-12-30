@@ -1,0 +1,32 @@
+{
+  "tool": "tools/t38_controlled_eval.py",
+  "mode": "live",
+  "max_returns": 2,
+  "commit": "58ef61983a3586d16f42fb0c06b94f998c64e07c",
+  "tree": "9c9f4a829eaccc4b0b39f9b8fe5dbe010dfdb613",
+  "tracked_changes": false,
+  "hashes": {
+    "agents/graphs/daily_note.py": "44b7dce6f533f39ed83d56b091c2e96d1f7849871a1386e1ecb5fad85f7165b9",
+    "agents/llm.py": "6ea7cdfa281028c7d30d588540b6475eb578a8ac5e6b77bb4c8f5b1c501526e4",
+    "agents/dates.py": "3e4803a5878ce247fb47696e0f7127103139bd578dc7e3c83553074d06d42faf",
+    "agents/prompts/common.md": "9572b28fa6981221c5b5d857cf58b7b40361114292475a0bc004f4e11c00014b",
+    "agents/prompts/documents.md": "d441ad83411acdb575e667e26e035e82f05632b22e655b6ba7a45d20fef52462",
+    "agents/prompts/checker.md": "f538801b81a73fb4a2671dd9902e1fc8ad94f07320a081436f1a08b68627a4de",
+    "data/evaluation/daily_note/t38_controlled_cases.json": "18681424a59cf46cb401446a2245f48c5eb03c7f0119f3d734b2093903be4780",
+    "tools/t38_controlled_eval.py": "0fc311c6b84f88543e8b810096fcd643b89c017c841866c46db1bd3c71b3493a"
+  },
+  "cases_file": "data/evaluation/daily_note/t38_controlled_cases.json",
+  "cases_sha256": "18681424a59cf46cb401446a2245f48c5eb03c7f0119f3d734b2093903be4780",
+  "requested_models": {
+    "DOCUMENT": "gpt-6-luna",
+    "CHECKER": "gpt-6-luna"
+  },
+  "python": "3.12.7",
+  "platform": "macOS-27.3.1-arm64-arm-64bit",
+  "openai": "3.74.1",
+  "cap": 160,
+  "started_at_utc": "2026-12-30T01:42:28.727406+00:00",
+  "calls_before": 26,
+  "finished_at_utc": "2026-12-30T01:44:50.607819+00:00",
+  "calls_after": 84
+}

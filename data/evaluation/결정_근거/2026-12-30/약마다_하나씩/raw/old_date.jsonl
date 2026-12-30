@@ -1,0 +1,36 @@
+{"id": "H01", "turn": 1, "seconds": 3.47, "plan": {"source": "ai", "look": [], "send": {"type": "pickup", "date": "2027-01-06", "care": {"pickup_relation": "아빠"}}, "risk_level": "normal"}}
+{"id": "H02", "turn": 1, "seconds": 4.2, "plan": {"source": "ai", "look": [], "send": {"type": "pickup", "date": "2027-01-07", "care": {"pickup_relation": "이모"}}, "risk_level": "normal"}}
+{"id": "H03", "turn": 1, "seconds": 4.91, "plan": {"source": "ai", "look": [], "send": {"type": "pickup", "date": "2027-01-08", "care": {"pickup_relation": "제가"}}, "risk_level": "normal"}}
+{"id": "H04", "turn": 1, "seconds": 3.64, "plan": {"source": "ai", "look": [], "send": {"type": "pickup", "date": "2027-01-07", "care": {"pickup_relation": "할아버지"}}, "risk_level": "normal"}}
+{"id": "H05", "turn": 1, "seconds": 4.01, "plan": {"source": "ai", "look": [], "send": {"type": "medication", "date": "2027-01-06", "care": {"medication_name": "콧물약", "medication_time": "낮잠 자고"}}, "risk_level": "normal"}}
+{"id": "H06", "turn": 1, "seconds": 2.83, "plan": {"source": "ai", "look": [], "send": {"type": "pickup", "date": "2027-01-06", "care": {"pickup_relation": "고모"}}, "risk_level": "normal"}}
+{"id": "H07", "turn": 1, "seconds": 3.89, "plan": {"source": "ai", "look": [], "send": {"type": "medication", "date": "2027-01-06", "care": {"medication_name": "유산균", "medication_dose": "한 포", "medication_time": "점심 먹고"}}, "risk_level": "normal"}}
+{"id": "H08", "turn": 1, "seconds": 3.24, "plan": {"source": "ai", "look": [], "send": {"type": "pickup", "date": "2027-01-07", "care": {"pickup_relation": "할머니"}}, "risk_level": "normal"}}
+{"id": "H09", "turn": 1, "seconds": 2.64, "plan": {"source": "ai", "look": [], "send": {"type": "pickup", "date": "2027-01-06", "care": {}}, "risk_level": "normal"}}
+{"id": "H10", "turn": 1, "seconds": 3.37, "plan": {"source": "ai", "look": [], "send": {"type": "medication", "date": "2027-01-07", "care": {"medication_time": "점심"}}, "risk_level": "normal"}}
+{"id": "H11", "turn": 1, "seconds": 4.35, "plan": {"source": "ai", "look": [], "send": {"type": "medication", "date": "2027-01-06", "care": {}, "extends_sent": true}, "risk_level": "normal"}}
+{"id": "H12", "turn": 1, "seconds": 6.37, "plan": {"source": "ai", "look": [], "send": {"type": "pickup", "date": "2027-01-06", "care": {"pickup_relation": "할머니"}, "extends_sent": true}, "risk_level": "normal"}}
+{"id": "H01", "turn": 2, "seconds": 2.76, "plan": {"source": "ai", "look": [], "send": {"type": "pickup", "date": "2027-01-06", "care": {"pickup_relation": "아빠"}}, "risk_level": "normal"}}
+{"id": "H02", "turn": 2, "seconds": 2.56, "plan": {"source": "ai", "look": [], "send": {"type": "pickup", "date": "2027-01-07", "care": {"pickup_relation": "이모"}}, "risk_level": "normal"}}
+{"id": "H03", "turn": 2, "seconds": 2.81, "plan": {"source": "ai", "look": [], "send": {"type": "pickup", "date": "2027-01-08", "care": {}}, "risk_level": "normal"}}
+{"id": "H04", "turn": 2, "seconds": 3.35, "plan": {"source": "ai", "look": [], "send": {"type": "pickup", "date": "2027-01-07", "care": {"pickup_relation": "할아버지"}}, "risk_level": "normal"}}
+{"id": "H05", "turn": 2, "seconds": 3.14, "plan": {"source": "ai", "look": [], "send": {"type": "medication", "date": "2027-01-06", "care": {"medication_name": "콧물약", "medication_time": "낮잠 자고"}}, "risk_level": "normal"}}
+{"id": "H06", "turn": 2, "seconds": 4.04, "plan": {"source": "ai", "look": [], "send": {"type": "pickup", "date": "2027-01-06", "care": {"pickup_relation": "고모"}}, "risk_level": "normal"}}
+{"id": "H07", "turn": 2, "seconds": 2.76, "plan": {"source": "ai", "look": [], "send": {"type": "medication", "date": "2027-01-06", "care": {"medication_name": "유산균", "medication_dose": "한 포", "medication_time": "점심 먹고"}}, "risk_level": "normal"}}
+{"id": "H08", "turn": 2, "seconds": 2.6, "plan": {"source": "ai", "look": [], "send": {"type": "pickup", "date": "2027-01-07", "care": {"pickup_relation": "할머니"}}, "risk_level": "normal"}}
+{"id": "H09", "turn": 2, "seconds": 2.46, "plan": {"source": "ai", "look": [], "send": {"type": "pickup", "date": "2027-01-06", "care": {}}, "risk_level": "normal"}}
+{"id": "H10", "turn": 2, "seconds": 3.2, "plan": {"source": "ai", "look": [], "send": {"type": "medication", "date": "2027-01-07", "care": {"medication_name": "기침약", "medication_time": "점심"}}, "risk_level": "normal"}}
+{"id": "H11", "turn": 2, "seconds": 3.83, "plan": {"source": "ai", "look": [], "send": {"type": "medication", "date": "2027-01-06", "care": {}, "extends_sent": true}, "risk_level": "normal"}}
+{"id": "H12", "turn": 2, "seconds": 4.33, "plan": {"source": "ai", "look": [], "send": {"type": "pickup", "date": "2027-01-06", "care": {"pickup_relation": "할머니"}, "extends_sent": true}, "risk_level": "normal"}}
+{"id": "H01", "turn": 3, "seconds": 3.4, "plan": {"source": "ai", "look": [], "send": {"type": "pickup", "date": "2027-01-06", "care": {"pickup_relation": "아빠"}}, "risk_level": "normal"}}
+{"id": "H02", "turn": 3, "seconds": 3.39, "plan": {"source": "ai", "look": [], "send": {"type": "pickup", "date": "2027-01-07", "care": {"pickup_relation": "이모"}}, "risk_level": "normal"}}
+{"id": "H03", "turn": 3, "seconds": 3.7, "plan": {"source": "ai", "look": [], "send": {"type": "pickup", "date": "2027-01-08", "care": {"pickup_relation": "제가"}, "extends_sent": true}, "risk_level": "normal"}}
+{"id": "H04", "turn": 3, "seconds": 3.56, "plan": {"source": "ai", "look": [], "send": {"type": "pickup", "date": "2027-01-07", "care": {"pickup_relation": "할아버지"}}, "risk_level": "normal"}}
+{"id": "H05", "turn": 3, "seconds": 2.94, "plan": {"source": "ai", "look": [], "send": {"type": "medication", "date": "2027-01-06", "care": {"medication_name": "콧물약", "medication_time": "낮잠 자고"}}, "risk_level": "normal"}}
+{"id": "H06", "turn": 3, "seconds": 2.73, "plan": {"source": "ai", "look": [], "send": {"type": "pickup", "date": "2027-01-06", "care": {"pickup_relation": "고모"}}, "risk_level": "normal"}}
+{"id": "H07", "turn": 3, "seconds": 3.0, "plan": {"source": "ai", "look": [], "send": {"type": "medication", "date": "2027-01-06", "care": {"medication_name": "유산균", "medication_dose": "한 포", "medication_time": "점심 먹고"}}, "risk_level": "normal"}}
+{"id": "H08", "turn": 3, "seconds": 2.59, "plan": {"source": "ai", "look": [], "send": {"type": "pickup", "date": "2027-01-07", "care": {"pickup_relation": "할머니"}}, "risk_level": "normal"}}
+{"id": "H09", "turn": 3, "seconds": 2.52, "plan": {"source": "ai", "look": [], "send": {"type": "pickup", "date": "2027-01-06", "care": {}}, "risk_level": "normal"}}
+{"id": "H10", "turn": 3, "seconds": 2.78, "plan": {"source": "ai", "look": [], "send": {"type": "medication", "date": "2027-01-07", "care": {"medication_name": "기침약", "medication_time": "점심"}}, "risk_level": "normal"}}
+{"id": "H11", "turn": 3, "seconds": 3.98, "plan": {"source": "ai", "look": [], "send": {"type": "medication", "date": "2027-01-06", "care": {}, "extends_sent": true}, "risk_level": "normal"}}
+{"id": "H12", "turn": 3, "seconds": 2.92, "plan": {"source": "ai", "look": [], "send": {"type": "pickup", "date": "2027-01-06", "care": {"pickup_relation": "할머니"}, "extends_sent": true}, "risk_level": "normal"}}

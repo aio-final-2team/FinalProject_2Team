@@ -1,10 +1,11 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRef } from "react";
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { api, fetchBlobUrl } from "./client";
 import { fitPhotos, UPLOAD_MS } from "@/lib/photoFile";
 
 /** 피드·앨범 (API 38~49, 문서 3.29 [제안]). 우리 반 글에는 author_label(예: 하늘이 보호자)이 온다 */
 export type Photo = { id: string; post_id: string; media_type: string; size_bytes: number; created_at: string; file_url: string; same_file_key?: string | null };
-export type Post = { id: string; lane: "class" | "org"; classroom_id: string | null; author_id: string; author_label?: string | null; body: string; status: "published" | "hidden"; share_neighborhood?: boolean; created_at: string; photos: Photo[] };
+export type Post = { id: string; lane: "class" | "org"; classroom_id: string | null; author_id: string; author_label?: string | null; body: string; status: "published" | "hidden"; share_neighborhood?: boolean; created_at: string; photos: Photo[]; comment_count?: number };
 export const isOwnPost = (post: Pick<Post, "author_id">, userId?: string) => !!userId && post.author_id === userId;
 
 export type Lane = { kind: "class" | "org"; id: string };
@@ -29,22 +30,30 @@ export const useAlbum = (l?: Lane, childId?: string) =>
 /** 올린 사람이 아이를 직접 표시한다(사진 AI 전). tags는 파일 순서대로 아이 ID 배열 */
 export function useCreatePost(l?: Lane) {
   const qc = useQueryClient();
+  const pending = useRef<Promise<{ post: Post }> | null>(null);
   return useMutation({
-    mutationFn: async (v: { body: string; files: File[]; tags: string[][]; notify?: boolean }) => {
-      const f = new FormData();
-      f.set("body", v.body);
-      if (l?.kind === "org" && v.notify !== undefined) f.set("notify", String(v.notify));
-      (await fitPhotos(v.files)).forEach((x) => f.append("files", x));
-      f.set("child_ids", JSON.stringify(v.tags));
-      return api<{ post: Post }>(`${base(l!)}/posts`, { method: "POST", body: f, signal: AbortSignal.timeout(UPLOAD_MS) });
+    mutationFn: (v: { body: string; files: File[]; tags: string[][]; notify?: boolean }) => {
+      if (pending.current) return pending.current;
+      pending.current = (async () => {
+        const f = new FormData();
+        f.set("body", v.body);
+        if (l?.kind === "org" && v.notify !== undefined) f.set("notify", String(v.notify));
+        (await fitPhotos(v.files)).forEach((x) => f.append("files", x));
+        f.set("child_ids", JSON.stringify(v.tags));
+        return api<{ post: Post }>(`${base(l!)}/posts`, { method: "POST", body: f, signal: AbortSignal.timeout(UPLOAD_MS) });
+      })().finally(() => { pending.current = null; });
+      return pending.current;
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["feed"] }),
   });
 }
 
+/** 내린 글의 댓글은 펼쳐져 있어도 다시 읽지 않는다(서버에 없어서 404가 난다) */
+const rereadFeed = (qc: QueryClient, gone: string) => qc.invalidateQueries({ queryKey: ["feed"], predicate: ({ queryKey: k }) => !(k[1] === "comments" && k[2] === gone) });
+
 export function useDeletePost() {
   const qc = useQueryClient();
-  return useMutation({ mutationFn: (id: string) => api<void>(`/api/v1/posts/${id}`, { method: "DELETE" }), onSuccess: () => qc.invalidateQueries({ queryKey: ["feed"] }) });
+  return useMutation({ mutationFn: (id: string) => api<void>(`/api/v1/posts/${id}`, { method: "DELETE" }), onSuccess: (_r, id) => { void rereadFeed(qc, id); } });
 }
 
 /** 원장만, 원 칸 글만 숨길 수 있다 */
@@ -52,7 +61,7 @@ export function useHidePost() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => api<{ post: Post }>(`/api/v1/posts/${id}`, { method: "PATCH", body: JSON.stringify({ status: "hidden" }) }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["feed"] }),
+    onSuccess: (_r, id) => { void rereadFeed(qc, id); },
   });
 }
 

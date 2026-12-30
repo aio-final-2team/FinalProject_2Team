@@ -22,9 +22,10 @@ class Outside:
 
     def json(self, system, user):
         Outside.sent.append((system, user))
-        if isinstance(Outside.answer, Exception):
-            raise Outside.answer
-        return Outside.answer
+        answer = Outside.answer.pop(0) if isinstance(Outside.answer, list) else Outside.answer
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
 
 
 @pytest.fixture
@@ -42,7 +43,7 @@ def test_plan_goes_back_with_dates_checked_and_nothing_but_the_text_is_sent(clie
     assert res.status_code == 200, res.text
     assert res.json() == {"source": "ai", "remaining": [{"what": "photos", "from": "2026-12-25", "to": "2026-12-27", "reason": "future"}], "look": [{"what": "photos", "from": "2026-12-21", "to": "2026-12-24"}], "send": None, "risk_level": "normal"}
     sent = json.loads(outside.sent[0][1])
-    assert set(sent) == {"today", "week", "opened_note_date", "events", "text", "recent", "untrusted_data_fields"}
+    assert set(sent) == {"today", "week", "day_table", "opened_note_date", "events", "text", "recent", "untrusted_data_fields"}
     assert sent["today"] == "2026-12-24(목)" and sent["week"] == {"from": "2026-12-21(월)", "to": "2026-12-27(일)"}
     assert "하늘" not in outside.sent[0][1] and "010-1234-5678" not in outside.sent[0][1]  # 이 아이 이름도, 연락처도 안 가요
 
@@ -53,7 +54,7 @@ def test_the_plan_sees_only_the_event_names_and_days_on_this_parents_calendar(cl
     asked = []
     row = {"title": "[TEST] 개학", "date": date(2027, 1, 4), "end_date": None, "closed": False,
            "document_title": "[TEST] 비공개 자료 이름", "quote": "[TEST] 원문 줄"}
-    monkeypatch.setattr(backend.calendar, "listing", lambda user, start, end: asked.append((user.role, start, end)) or {"items": [row, dict(row)]})
+    monkeypatch.setattr(backend.calendar, "listing", lambda user, start, end: asked.append((user.role, start, end)) or {"items": [row, dict(row)], "closed_days": []})
     assert client.post(URL, headers=parent, json={"child_id": str(seed.CHILD), "text": "[TEST] 개학날 준비물이 뭐예요?"}).status_code == 200
     assert asked == [("parent", date(2026, 11, 23), date(2027, 1, 24))]
     assert json.loads(outside.sent[0][1])["events"] == [{"name": "[TEST] 개학", "from": "2027-01-04(월)", "to": "2027-01-04(월)", "closed": False}]
@@ -93,7 +94,7 @@ def test_send_keeps_date_and_urgent_signal_goes_to_teacher_first():
     odd = parent_ask.validate({"look": [{"what": "secrets"}, "x"], "send": {"type": "refund", "date": "2026-12-25"}, "risk_level": "bad"}, TODAY)
     assert odd == {"source": "ai", "look": [], "send": None, "risk_level": "normal"}
     far = parent_ask.validate({"send": {"type": "pickup", "date": "2027-06-01"}}, TODAY)
-    assert far["send"] == {"type": "pickup", "date": None, "care": {}}
+    assert far["send"] == {"type": "pickup", "date": None, "care": {}, "date_unclear": True}  # 받을 수 없는 날을 오늘로 두지 않아요
 
 
 @pytest.mark.parametrize("what,start,end,opened,want", [
@@ -103,10 +104,15 @@ def test_send_keeps_date_and_urgent_signal_goes_to_teacher_first():
     ("child_day", None, None, date(2026, 12, 22), ("2026-12-22", "2026-12-22")),  # 열어 둔 알림장 날
     ("my_requests", None, None, None, ("2026-12-11", "2026-12-24")),
     ("calendar", None, None, None, ("2026-12-24", "2027-01-23")),
+    ("consultation", None, None, None, ("2025-12-23", "2027-12-25")),  # 상담은 목록 하나라 지난 것도 앞날 것도 한 번에
+    ("consultation", None, "2026-12-23", None, ("2025-12-23", "2026-12-23")),  # "방학 전에": 끝만 알아요
+    ("consultation", "2026-09-01", "2026-12-23", None, ("2026-09-01", "2026-12-23")),
+    ("consultation", "unknown", "unknown", None, ("2025-12-23", "2027-12-25")),  # 며칠인지 몰라도 날짜가 적힌 목록이 있어요
 ])
 def test_ranges(what, start, end, opened, want):
     plan = parent_ask.validate({"look": [{"what": what, "from": start, "to": end}]}, TODAY, opened)
     assert (plan["look"][0]["from"], plan["look"][0]["to"]) == want
+    assert what != "consultation" or not plan.get("remaining")
 
 
 def test_care_fields_for_the_card_only_when_written_as_is(client, parent, outside):
@@ -124,6 +130,15 @@ def test_care_fields_for_the_card_only_when_written_as_is(client, parent, outsid
     assert len(outside.sent) == 2  # 칸을 읽으려고 AI를 더 부르지 않아요
     outside.answer = {"look": [], "send": {"type": "inquiry", "care": {"medication_name": "시럽"}}, "risk_level": "normal"}
     assert client.post(URL, headers=parent, json={"child_id": str(seed.CHILD), "text": "[TEST] 시럽 얘기 좀 여쭤봐 주세요"}).json()["send"]["care"] is None
+
+
+@pytest.mark.parametrize("kind,said,want", [("medication", True, True), ("pickup", True, True), ("medication", None, False),
+                                            ("medication", "true", False), ("inquiry", True, False)])
+def test_question_for_the_teacher_is_told_only_with_a_care_send(client, parent, outside, kind, said, want):
+    """투약·귀가 글에 선생님께 묻는 말이 따로 있으면 확인 카드가 알릴 수 있게 전해요"""
+    outside.answer = {"look": [], "send": {"type": kind, "date": None, "question": said}, "risk_level": "normal"}
+    res = client.post(URL, headers=parent, json={"child_id": str(seed.CHILD), "text": "[TEST] 약 먹여 주세요. 항생제도 계속 먹여야 하나요?"}).json()
+    assert res["send"]["question"] is want, res
 
 
 def test_follow_up_carries_the_range_the_screen_just_showed(client, parent, outside):
@@ -179,6 +194,44 @@ def test_fast_failure_is_tried_once_more_and_no_answer_stops_at_the_deadline():
     with pytest.raises(TimeoutError):
         parent_ask.first_answer(call, hedge_after=0.1, deadline=0.4)
     assert time.monotonic() - t < 0.7 and seen == [0, 1]
+
+
+MEAL = {"look": [{"what": "meal", "from": "2026-12-28", "to": "2026-12-31"}], "send": None, "risk_level": "normal"}
+WORDS = {"look": [{"what": "다음 주 식단", "from": "2026-12-28", "to": "2026-12-31"}], "send": None, "risk_level": "normal"}
+
+
+def test_a_kind_the_app_cannot_open_is_asked_again_not_shown_as_no_record(client, parent, outside):
+    """AI가 meal을 "다음 주 식단"으로 풀어 쓰면 그 줄을 말없이 빼서, 보호자는 식단이 없는 줄 알았어요."""
+    body = {"child_id": str(seed.CHILD), "text": "[TEST] 다음 주 식단에 달걀 들어간 날 있어요?"}
+    outside.answer = [WORDS, MEAL]
+    got = client.post(URL, headers=parent, json=body).json()
+    assert got["source"] == "ai" and [row["what"] for row in got["look"]] == ["meal"] and len(outside.sent) == 2
+    outside.answer = [WORDS, WORDS]  # 두 번 다 그러면 못 알아들었다고 하고 종류를 고르게 해요
+    assert client.post(URL, headers=parent, json=body).json()["source"] == "rule"
+    outside.answer = [dict(WORDS, risk_level="urgent")]  # 급한 말은 찾은 것을 안 쓰니 다시 묻느라 늦추지 않아요
+    assert client.post(URL, headers=parent, json=body).json()["risk_level"] == "urgent"
+
+
+def test_asking_again_stays_inside_the_screens_time_limit(monkeypatch):
+    """화면은 8초에 끊겨요. 다시 물은 답이 그 안에 안 오면 기다리지 않고 종류를 고르게 해요."""
+    import time
+
+    def model(second):
+        waits = iter((0.02, second))
+        answers = iter((WORDS, MEAL))
+
+        class Model:
+            def json(self, system, user):
+                answer = next(answers)
+                time.sleep(next(waits))
+                return answer
+        return Model()
+
+    monkeypatch.setattr(parent_ask, "DEADLINE", 0.3)
+    assert parent_ask.plan("[TEST] 다음 주 식단", today=TODAY, model=model(0.05))["look"][0]["what"] == "meal"
+    t = time.monotonic()
+    assert parent_ask.plan("[TEST] 다음 주 식단", today=TODAY, model=model(1.5))["source"] == "rule"
+    assert time.monotonic() - t < 0.8
 
 
 @pytest.mark.parametrize("decision,expected", [(False, "look"), (True, "urgent"), ("false", "review"), (None, "review")])
@@ -255,3 +308,106 @@ def test_remaining_does_not_overlap_and_urgent_plan_hides_all_reads():
     assert got["remaining"] == [{"what": "calendar", "from": "2027-01-28", "to": "2027-02-28", "reason": "period"}]
     urgent = parent_ask.validate(dict(raw, risk_level="urgent"), TODAY)
     assert not urgent["look"] and not urgent.get("remaining")
+
+
+OFF = {date(2027, 1, 1), date(2027, 1, 2), date(2027, 1, 3)}  # 신정과 주말
+WED = date(2026, 12, 30)
+
+
+def care(**send):
+    return {"look": [], "send": {"type": "medication", "date": None, "care": {}, **send}, "risk_level": "normal"}
+
+
+@pytest.mark.parametrize("days,want", [
+    ({"from": "2026-12-30", "count": 3}, dict(date=None, dates=["2026-12-30", "2026-12-31"], closed=["2027-01-01"])),  # 3일간은 달력 3일이에요
+    ({"from": "2026-12-30", "count": 3, "open_days": True}, dict(date=None, dates=["2026-12-30", "2026-12-31", "2027-01-04"],
+                                                                 closed=["2027-01-01", "2027-01-02", "2027-01-03"])),
+    ({"from": "2026-12-28", "to": "2026-12-31"}, dict(date=None, dates=["2026-12-30", "2026-12-31"])),  # 지난 날은 빼요
+    ({"dates": ["2027-01-04", "2026-12-30", "엉뚱"]}, dict(date=None, dates=["2026-12-30", "2027-01-04"])),
+    ({"from": "2026-12-31", "count": 2}, dict(date="2026-12-31", closed=["2027-01-01"])),  # 하루만 남으면 그 하루예요
+    ({"dates": ["2027-01-02", "2027-01-03"]}, dict(date=None, closed=["2027-01-02", "2027-01-03"])),
+    ({"from": "2027-01-29", "to": "2027-02-05"}, dict(date=None, dates=["2027-01-29", "2027-01-30"], more=True)),
+    ({"from": "2026-12-30"}, dict(date=None, date_unclear=True)),  # 날 이야기는 있는데 못 정했으면 화면이 언제인지 물어요
+    ("3일", dict(date=None, date_unclear=True)),
+])
+def test_several_days_are_spread_on_the_school_calendar(days, want):
+    send = parent_ask.validate(care(days=days), WED, closed=OFF)["send"]
+    assert {k: v for k, v in send.items() if k not in ("type", "care")} == want
+
+
+@pytest.mark.parametrize("answer,want", [
+    (care(), {}),  # 날 이야기가 없으면 오늘 일이에요
+    (care(date_unclear=True), {"date_unclear": True}),
+    (care(date="2027-01-04", date_unclear=True), {}),  # 날을 적었으면 정한 거예요
+    ({"look": [{"what": "calendar"}], "send": None}, {"date_unclear": True}),  # 고른 종류로 읽지 못했으면 날도 몰라요
+    ({"look": [], "send": {"type": "pickup", "date": "2027-01-04"}}, {"date_unclear": True}),
+])
+def test_a_card_with_a_chosen_type_only_asks_for_the_day(answer, want):
+    plan = parent_ask.validate(answer, WED, closed=OFF, chosen="medication")
+    assert plan["look"] == [] and "remaining" not in plan and plan["send"]["type"] == "medication"
+    assert {k: v for k, v in plan["send"].items() if k == "date_unclear"} == want
+
+
+def test_the_chosen_type_goes_to_the_model(client, parent, outside):
+    outside.answer = care(date_unclear=True)
+    body = {"child_id": str(seed.CHILD), "text": "[TEST] 조만간 기침약이요", "chosen_type": "medication"}
+    out = client.post("/api/v1/parent/ask", headers=parent, json=body).json()
+    assert json.loads(outside.sent[-1][1])["chosen_type"] == "medication" and out["send"]["date_unclear"] is True
+    assert client.post("/api/v1/parent/ask", headers=parent, json=dict(body, chosen_type="inquiry")).status_code == 422
+
+
+@pytest.mark.parametrize("today,said,day", [
+    ("2026-12-30", "내일, 이번 주 목요일", "2026-12-31"), ("2026-12-30", "모레, 이번 주 금요일", "2027-01-01"), ("2026-12-30", "다음 주 일요일", "2027-01-10"),
+    ("2027-01-03", "내일, 다음 주 월요일", "2027-01-04"), ("2027-01-04", "어제, 지난주 일요일", "2027-01-03")])
+def test_days_are_counted_by_code_and_the_ai_only_picks_a_row(today, said, day):
+    rows = {row["day"]: row["date"] for row in parent_ask.model_input("[TEST]", [], None, date.fromisoformat(today))["day_table"]}
+    assert rows[said] == day and len(rows) in (14, 15, 16)
+
+
+@pytest.mark.parametrize("answer,adds,kind", [
+    ({"adds_to_sent": True, "send": None}, True, None),
+    ({"adds_to_sent": True, "send": {"type": "medication"}}, False, "medication"),  # 섞였으면 새 부탁이에요
+    ({"adds_to_sent": True, "send": {"type": "inquiry"}}, False, "inquiry"),
+    ({"adds_to_sent": True, "send": {"type": "inquiry"}, "risk_level": "urgent"}, True, None),  # 급한 말은 바로 붙여요
+    ({"adds_to_sent": True, "send": {"type": "medication"}, "risk_level": "urgent"}, False, "medication"),
+    ({"adds_to_sent": False, "send": None, "risk_level": "urgent"}, False, "inquiry"),
+    ({"adds_to_sent": "true", "send": None}, False, None),
+])
+def test_words_after_sending_join_the_request_only_when_nothing_new_is_asked(answer, adds, kind):
+    sent = {"type": "inquiry", "text": "[TEST]", "dates": [], "teacher_asked": False}
+    plan = parent_ask.validate(answer, WED, just_sent=sent)
+    assert (plan.get("adds_to_sent", False), plan["send"] and plan["send"]["type"]) == (adds, kind)
+    assert "adds_to_sent" not in parent_ask.validate(answer, WED)  # 전한 것이 없으면 보탤 곳도 없어요
+
+
+@pytest.mark.parametrize("send,want", [
+    ({"days": {"from": "2026-12-30", "count": 6}}, ["2027-01-04"]),  # 이미 접수한 날은 또 넣지 않아요
+    ({"days": {"from": "2026-12-30", "count": 5}}, None),  # 늘어난 날이 모두 쉬는 날
+    ({"date": "2026-12-31"}, None), ({}, None),  # 어느 날이 늘었는지 모르면 보태는 말로 붙여요
+])
+def test_asking_for_more_days_never_books_a_day_twice(send, want):
+    sent = {"type": "medication", "text": "[TEST]", "dates": [WED, date(2026, 12, 31)], "teacher_asked": False}
+    plan = parent_ask.validate(care(extends_sent=True, **send), WED, closed=OFF, just_sent=sent)
+    if want is None:
+        assert plan["adds_to_sent"] and plan["send"] is None
+    else:
+        assert plan["send"]["extends_sent"] and (plan["send"].get("dates") or [plan["send"]["date"]]) == want
+
+
+def test_the_request_just_sent_goes_to_the_model_masked(client, parent, outside):
+    outside.answer = {"look": [], "send": None, "adds_to_sent": True, "risk_level": "normal"}
+    body = {"child_id": str(seed.CHILD), "text": "[TEST] 5일 먹으래요",
+            "just_sent": {"type": "inquiry", "text": "[TEST] 하늘이 항생제 010-1234-5678"}}
+    res = client.post(URL, headers=parent, json=body)
+    assert res.json() == {"source": "ai", "remaining": [], "look": [], "send": None, "risk_level": "normal", "adds_to_sent": True}
+    sent = json.loads(outside.sent[0][1])
+    assert sent["just_sent"]["type"] == "inquiry" and "하늘" not in outside.sent[0][1] and "010-1234" not in outside.sent[0][1]
+    assert client.post(URL, headers=parent, json={**body, "just_sent": {"type": "reply", "text": "x"}}).status_code == 422
+
+
+@pytest.mark.parametrize("dose", ["-5ml", "15ml", "2.5ml", "1/5ml", "3-5ml"])
+def test_card_drops_a_dose_cut_from_a_larger_number(client, parent, outside, dose):
+    outside.answer = {"send": {"type": "medication", "care": {"medication_dose": "5ml"}}}
+    res = client.post(URL, headers=parent, json={"child_id": str(seed.CHILD), "text": f"[TEST] 콧물약 {dose} 먹여 주세요"})
+    assert res.status_code == 200
+    assert res.json()["send"]["care"]["medication_dose"] is None

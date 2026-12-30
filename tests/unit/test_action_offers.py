@@ -78,8 +78,8 @@ def test_move_card_has_real_ids_and_both_values(monkeypatch):
     ((FIND, [("add_event", {"title": "견학", "date": "2027-01-20"})]), "teacher",
      "이 일정이 적힌 자료가 없어서 넣을 수 없어요. 통신문을 먼저 올려 주세요."),
     (([("add_busy", {"date": "2026-12-29", "kind": "meeting"})],), "teacher", "몇 시부터 몇 시까지인가요?"),
-    (([("add_record", {"body": "말"})],), "teacher", "누구 이야기인가요? 맡은 반 아이 이름으로 알려 주세요."),
-    (([("add_record", {"child": "하늘"})],), "teacher", "하늘 기록에 어떤 말을 남길까요?"),
+    (([("add_record", {"operation": "create", "body": "말"})],), "teacher", "누구 이야기인가요? 맡은 반 아이 이름으로 알려 주세요."),
+    (([("add_record", {"operation": "create", "child": "하늘"})],), "teacher", "하늘 기록에 어떤 말을 남길까요?"),
     (([("add_record", {"child": "하늘", "body": "말"})],), "director", "관찰 기록은 담임 선생님만 남길 수 있어요."),
 ])
 def test_missing_or_unclear_asks_one_thing_without_a_card(monkeypatch, rounds, role, said):
@@ -256,7 +256,7 @@ def test_moving_only_the_start_keeps_the_length(monkeypatch):
 
 def test_record_keeps_the_teachers_own_words(monkeypatch):
     said = "하늘이가 오늘 동생한테 장난감을 양보했어요. 기록해 줘"
-    record = lambda body: [("add_record", {"child": "하늘이", "body": body})]  # noqa: E731
+    record = lambda body: [("add_record", {"operation": "create", "child": "하늘이", "body": body})]  # noqa: E731
     [card] = ask(monkeypatch, record("오늘 동생한테 장난감을 양보했어요."), question=said)[1]
     assert card["steps"][0] == {"method": "POST", "path": "/api/v1/classrooms/class-1/records", "body": {
         "child_id": "kid-1", "body": "오늘 동생한테 장난감을 양보했어요.", "note_date": "2026-12-28", "once": True}}
@@ -264,6 +264,31 @@ def test_record_keeps_the_teachers_own_words(monkeypatch):
     assert cards == [] and answer == "기록할 말을 그대로 다시 적어 주세요."
     answer, cards, _ = ask(monkeypatch, record("x"), kids=(), other=True)
     assert cards == [] and "지금 맡은 반에 없어요" in answer
+
+
+@pytest.mark.parametrize("operation", ["edit", "delete"])
+def test_existing_record_change_never_becomes_a_new_record(monkeypatch, operation):
+    answer, cards, _ = ask(monkeypatch, [("add_record", {
+        "operation": operation, "child": "하늘", "body": "친구와 함께 접었어요."})],
+        question="[TEST] 하늘이 아까 쓴 관찰을 친구와 함께 접었어요.로 고쳐 줘")
+    assert cards == []
+    assert "AI로 고치거나 지울 수 없어요" in answer and "아이 화면" in answer
+    assert "기록 남기기" in answer
+
+
+def test_record_tool_distinguishes_creating_and_changing_in_its_contract():
+    from app.modules.daily_records.offers import RecordOffers
+
+    spec = RecordOffers(TODAY, "teacher", "[TEST]").specs()[0]
+    assert all(op in spec["args"]["operation"] for op in ("create", "edit", "delete"))
+    assert "기존" in spec["description"]
+
+
+def test_record_without_an_operation_never_defaults_to_creating(monkeypatch):
+    answer, cards, _ = ask(monkeypatch, [("add_record", {
+        "child": "하늘", "body": "친구와 함께 접었어요."})],
+        question="[TEST] 하늘이 아까 쓴 관찰을 친구와 함께 접었어요.로 고쳐 줘")
+    assert cards == [] and "새로 남길 관찰" in answer
 
 
 def test_busy_card_is_korean_time(monkeypatch):

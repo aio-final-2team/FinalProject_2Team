@@ -491,6 +491,45 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
       security:
       - HTTPBearer: []
+  /api/v1/organization/phone:
+    put:
+      tags:
+      - 가입·원 명단
+      summary: 원 대표 전화번호 적기
+      operationId: org_phone_api_v1_organization_phone_put
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrgPhone'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrgPhone'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Unprocessable Entity
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+      - HTTPBearer: []
   /api/v1/classrooms:
     post:
       tags:
@@ -1762,7 +1801,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/MessageIn'
+              $ref: '#/components/schemas/RequestMessageIn'
       responses:
         '201':
           description: Successful Response
@@ -5766,6 +5805,99 @@ paths:
       responses:
         '204':
           description: Successful Response
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+  /api/v1/comments/{comment_id}/like:
+    put:
+      tags:
+      - '[제안] 피드·앨범'
+      summary: Like Comment
+      operationId: like_comment_api_v1_comments__comment_id__like_put
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: comment_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Comment Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommentLikes'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+    delete:
+      tags:
+      - '[제안] 피드·앨범'
+      summary: Unlike Comment
+      operationId: unlike_comment_api_v1_comments__comment_id__like_delete
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: comment_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Comment Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommentLikes'
         '401':
           content:
             application/json:
@@ -10533,6 +10665,12 @@ components:
           title: My Turn
           description: 보는 사람이 처리할 차례인지. 교사는 지금 담당이거나 담당이 없는 글만 true, 원장은 늘 true
           default: true
+        after_booking:
+          type: boolean
+          title: After Booking
+          description: 상담 시간을 확정한 뒤 보호자가 이어 쓴 글의 카드인지. true면 답하거나 답장 없이 마무리하고, 원장은
+            지시를 남겨요. 예약과 요청 상태는 그대로예요
+          default: false
         passed_over:
           type: boolean
           title: Passed Over
@@ -10608,6 +10746,55 @@ components:
       - request
       - care
       title: CareDecisionOut
+    CareFieldEdit:
+      properties:
+        at:
+          type: string
+          format: date-time
+          title: At
+        fields:
+          items:
+            type: string
+          type: array
+          title: Fields
+      type: object
+      required:
+      - at
+      - fields
+      title: CareFieldEdit
+    CareLastWord:
+      properties:
+        message_id:
+          type: integer
+          title: Message Id
+        body:
+          type: string
+          title: Body
+        sent_at:
+          type: string
+          format: date-time
+          title: Sent At
+        differs:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Differs
+          description: 칸에 적힌 대로 하면 이 글과 어긋나는지 AI가 읽은 값. 아직 못 읽었으면 null이고, 화면은 어긋난
+            것처럼 글을 먼저 보여 줘요
+        edited_after:
+          items:
+            type: string
+          type: array
+          title: Edited After
+          description: 이 글을 쓴 뒤에 보호자가 고친 칸 이름
+      type: object
+      required:
+      - message_id
+      - body
+      - sent_at
+      - differs
+      - edited_after
+      title: CareLastWord
     CareOut:
       properties:
         version:
@@ -10686,6 +10873,11 @@ components:
           - type: 'null'
           title: Care Date
           description: 투약·귀가를 할 날(KST)
+        date_unclear:
+          type: boolean
+          title: Date Unclear
+          description: 분리된 부탁의 날짜를 확인해야 해요. true면 확인·완료 전에 보호자가 날짜를 정해야 해요
+          default: false
         care_checks:
           items:
             type: string
@@ -10693,10 +10885,13 @@ components:
             - date
             - sibling
             - other_child
+            - medications
+            - one_of_meds
           type: array
           title: Care Checks
           description: 선생님이 확인할 것. date=날짜를 못 정했거나 여러 날이라 보낸 날에 뒀어요, sibling=형제 요청
-            글에서 함께 적혀 이 아이 칸에도 만들었어요, other_child=다른 집 아이 이름이 같이 적혔어요
+            글에서 함께 적혀 이 아이 칸에도 만들었어요, other_child=다른 집 아이 이름이 같이 적혔어요, medications=글에
+            약이 둘 이상이라 약 칸을 믿지 말고 글을 봐야 해요, one_of_meds=글에 적힌 다른 약은 따로 요청이 있어요
         undone:
           anyOf:
           - $ref: '#/components/schemas/CareUndone'
@@ -10779,7 +10974,7 @@ components:
             format: date-time
           - type: 'null'
           title: Consult Start
-          description: 확정된 상담의 시작 시각. 상담이 아니거나 아직 안 잡혔으면 null
+          description: 확정했거나 끝난 상담의 시작 시각. 상담이 아니거나 아직 안 잡혔거나 취소했으면 null
         child_id:
           type: string
           format: uuid
@@ -10792,6 +10987,11 @@ components:
           format: date
           title: Care Date
           description: 투약·귀가를 할 날(KST). 오늘 케어·알림장·AI 답은 이 날짜로 걸러요
+        urgent:
+          type: boolean
+          title: Urgent
+          description: 급한 글로 읽었는지. 보호자 화면은 답을 기다리지 말고 전화하라고 알려요
+          default: false
         sort_minute:
           anyOf:
           - type: integer
@@ -10844,6 +11044,11 @@ components:
           - type: 'null'
           title: Intent
           description: 감독 AI의 알림/부탁 분류. 투약·귀가는 늘 ask, 분류가 없으면 null
+        date_unclear:
+          type: boolean
+          title: Date Unclear
+          description: 분리된 부탁의 할 날을 아직 몰라요. care_date는 목록 분류 날짜이며, 확인·완료할 수 없어요
+          default: false
         care_checks:
           items:
             type: string
@@ -10851,10 +11056,13 @@ components:
             - date
             - sibling
             - other_child
+            - medications
+            - one_of_meds
           type: array
           title: Care Checks
           description: 선생님이 확인할 것. date=날짜를 못 정했거나 여러 날이라 보낸 날에 뒀어요, sibling=형제 요청
-            글에서 함께 적혀 이 아이 칸에도 만들었어요, other_child=다른 집 아이 이름이 같이 적혔어요
+            글에서 함께 적혀 이 아이 칸에도 만들었어요, other_child=다른 집 아이 이름이 같이 적혔어요, medications=글에
+            약이 둘 이상이라 약 칸을 믿지 말고 글을 봐야 해요, one_of_meds=글에 적힌 다른 약은 따로 요청이 있어요
         pickup_name:
           anyOf:
           - type: string
@@ -10881,6 +11089,17 @@ components:
           type: array
           title: Changed Fields
           description: 보호자가 접수 뒤 고친 칸 이름(바뀐 표시용). 고친 적 없으면 빈 목록
+        field_edits:
+          items:
+            $ref: '#/components/schemas/CareFieldEdit'
+          type: array
+          title: Field Edits
+          description: 보호자가 칸을 고친 때와 고친 칸. 오래된 것부터
+        last_word:
+          anyOf:
+          - $ref: '#/components/schemas/CareLastWord'
+          - type: 'null'
+          description: 보호자가 접수 뒤 이어 쓴 마지막 글. 이어 쓴 글이 없으면 null
       type: object
       required:
       - id
@@ -11011,6 +11230,13 @@ components:
             maxLength: 100
           - type: 'null'
           title: Medication Time
+        care_date:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Care Date
+          description: 할 날. 오늘부터 31일 뒤까지이고 비울 수 없어요. 함께 접수한 다른 날과 같으면 422예요
       additionalProperties: false
       type: object
       required:
@@ -11497,11 +11723,31 @@ components:
           minLength: 1
           pattern: \S
           title: Body
+        reply_to:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Reply To
+          description: 답할 댓글이나 답글. 답글에 답해도 같은 원댓글 밑에 붙어요
       additionalProperties: false
       type: object
       required:
       - body
       title: CommentBody
+    CommentLikes:
+      properties:
+        like_count:
+          type: integer
+          title: Like Count
+        liked_by_me:
+          type: boolean
+          title: Liked By Me
+      type: object
+      required:
+      - like_count
+      - liked_by_me
+      title: CommentLikes
     CommentList:
       properties:
         total:
@@ -11535,6 +11781,12 @@ components:
       title: CommentResponse
     CommentView:
       properties:
+        like_count:
+          type: integer
+          title: Like Count
+        liked_by_me:
+          type: boolean
+          title: Liked By Me
         id:
           type: string
           format: uuid
@@ -11556,8 +11808,28 @@ components:
         can_delete:
           type: boolean
           title: Can Delete
+        parent_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Parent Id
+          description: 답글이면 원댓글. 원댓글이면 null
+        reply_to_label:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Reply To Label
+          description: 답글에 단 답글이면 받은 사람 이름
+        deleted:
+          type: boolean
+          title: Deleted
+          description: 지웠지만 답글이 남아 자리만 보이는 원댓글
+          default: false
       type: object
       required:
+      - like_count
+      - liked_by_me
       - id
       - post_id
       - body
@@ -11646,6 +11918,20 @@ components:
       - complete
       - items
       title: ConsentOut
+    ConsultWishOut:
+      properties:
+        text:
+          type: string
+          title: Text
+        at:
+          type: string
+          format: date-time
+          title: At
+      type: object
+      required:
+      - text
+      - at
+      title: ConsultWishOut
     ConsultationCancelIn:
       properties:
         reason:
@@ -11906,6 +12192,33 @@ components:
           title: Off Wish
           description: 바란 때에 빈 시간이 없어 다른 때만 알려 드렸으면 true
           default: false
+        open_hours:
+          anyOf:
+          - $ref: '#/components/schemas/OpenHoursOut'
+          - type: 'null'
+          description: '원이 상담을 받는 시간(쉬는 날이 아닌 평일). 예: 09:00~18:00'
+        outside_hours:
+          type: boolean
+          title: Outside Hours
+          description: 마지막으로 후보를 찾을 때 바란 때가 모두 상담 시간 밖이면 true
+          default: false
+        asked_teacher:
+          type: boolean
+          title: Asked Teacher
+          description: 선생님께 여쭤보고 답을 기다리는 중이면 true
+          default: false
+        question:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Question
+          description: 고를 시간이 없을 때 보호자에게 묻는 말. 없으면 null
+        wishes:
+          items:
+            $ref: '#/components/schemas/ConsultWishOut'
+          type: array
+          title: Wishes
+          description: '''맞는 시간이 없어요''로 보호자가 알린 때, 보낸 순서대로'
       type: object
       required:
       - slots
@@ -13587,6 +13900,42 @@ components:
       required:
       - join_request
       title: JoinRequestResponse
+    JustSent:
+      properties:
+        type:
+          type: string
+          enum:
+          - inquiry
+          - consultation
+          - complaint
+          - medication
+          - pickup
+          title: Type
+        text:
+          type: string
+          maxLength: 2000
+          minLength: 1
+          title: Text
+        dates:
+          items:
+            type: string
+            format: date
+          type: array
+          maxItems: 32
+          title: Dates
+          description: 투약·귀가로 접수한 날 모두. 날을 늘려 달라는 글이면 이 날은 빼고 늘어난 날만 줘요
+        teacher_asked:
+          type: boolean
+          title: Teacher Asked
+          description: 선생님이 더 알려 달라고 한 상태예요. 짧은 대답도 보태는 말이에요
+          default: false
+      additionalProperties: false
+      type: object
+      required:
+      - type
+      - text
+      title: JustSent
+      description: 이 대화에서 방금 선생님께 전한 요청
     KakaoAuthorizeOut:
       properties:
         state:
@@ -13654,6 +14003,71 @@ components:
       - kakao_link_token
       - nickname
       title: KakaoUnlinkedOut
+    LinkedRequestOut:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        type:
+          type: string
+          enum:
+          - inquiry
+          - consultation
+          - complaint
+          - medication
+          - pickup
+          title: Type
+        care_date:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Care Date
+          description: 투약·귀가를 할 날(KST)
+        status:
+          type: string
+          enum:
+          - received
+          - classified
+          - needs_info
+          - assigned
+          - awaiting_review
+          - approved
+          - sent_or_booked
+          - completed
+          - on_hold
+          - escalated
+          - rejected
+          title: Status
+        why:
+          type: string
+          enum:
+          - split
+          - day
+          - med
+          title: Why
+          description: split=이 글에 함께 적힌 부탁·질문을 따로 접수했어요, day=같은 부탁의 다른 날이에요, med=같은
+            날 함께 부탁한 다른 약이에요
+        title:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Title
+          description: med이면 그 약의 이름·양·먹일 때
+        message_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Message Id
+          description: split이면 그 부탁이 있던 보호자 글
+      type: object
+      required:
+      - id
+      - type
+      - status
+      - why
+      title: LinkedRequestOut
     LoginIn:
       properties:
         login_id:
@@ -13774,10 +14188,38 @@ components:
             $ref: '#/components/schemas/MembershipOut'
           type: array
           title: Memberships
+        org_phone:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Org Phone
+          description: 원장이 적어 둔 원 대표 전화번호. 아직 없으면 null이에요
       type: object
       required:
       - user
       title: MeOut
+    MealAllergy:
+      properties:
+        item:
+          type: string
+          title: Item
+        answer:
+          type: string
+          enum:
+          - 'yes'
+          - unknown
+          title: Answer
+        foods:
+          items:
+            type: string
+          type: array
+          title: Foods
+      type: object
+      required:
+      - item
+      - answer
+      - foods
+      title: MealAllergy
     MealDay:
       properties:
         date:
@@ -13882,6 +14324,12 @@ components:
             $ref: '#/components/schemas/MealDish'
           type: array
           title: Dishes
+        allergy:
+          items:
+            $ref: '#/components/schemas/MealAllergy'
+          type: array
+          title: Allergy
+          default: []
         status:
           anyOf:
           - type: string
@@ -13895,6 +14343,30 @@ components:
       - meal
       - dishes
       title: MealView
+    MedicationIn:
+      properties:
+        medication_name:
+          anyOf:
+          - type: string
+            maxLength: 100
+          - type: 'null'
+          title: Medication Name
+        medication_dose:
+          anyOf:
+          - type: string
+            maxLength: 100
+          - type: 'null'
+          title: Medication Dose
+        medication_time:
+          anyOf:
+          - type: string
+            maxLength: 100
+          - type: 'null'
+          title: Medication Time
+      additionalProperties: false
+      type: object
+      title: MedicationIn
+      description: 함께 부탁한 약 하나. 비운 칸은 담임이 다시 물어요
     MeetupIn:
       properties:
         title:
@@ -13983,6 +14455,14 @@ components:
             type: string
           type: array
           title: Attendees
+        my_attendance:
+          anyOf:
+          - type: string
+            enum:
+            - 'yes'
+            - 'no'
+          - type: 'null'
+          title: My Attendance
         attendance_count:
           type: integer
           title: Attendance Count
@@ -14587,19 +15067,14 @@ components:
       - documents
       - missing
       title: MenuTasks
-    MessageIn:
-      properties:
-        body:
-          type: string
-          maxLength: 2000
-          minLength: 1
-          title: Body
-      type: object
-      required:
-      - body
-      title: MessageIn
     MessageOut:
       properties:
+        sender_label:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Sender Label
+          description: 작성자 표시 이름. 지금 보는 사람이 쓴 글이면 나
         scope_notice_kind:
           anyOf:
           - type: string
@@ -15044,6 +15519,11 @@ components:
           title: Value
         source:
           $ref: '#/components/schemas/NoteSource'
+        meal_photo_hidden:
+          type: boolean
+          title: Meal Photo Hidden
+          description: 정정한 식단의 옛 참고 사진을 숨겨요
+          default: false
       type: object
       required:
       - key
@@ -15073,6 +15553,11 @@ components:
           title: Value
         source:
           $ref: '#/components/schemas/NoteSource'
+        meal_photo_hidden:
+          type: boolean
+          title: Meal Photo Hidden
+          description: 정정한 식단의 옛 참고 사진을 숨겨요
+          default: false
         request_statuses:
           anyOf:
           - additionalProperties:
@@ -15658,8 +16143,55 @@ components:
       - quiet_start
       - quiet_end
       title: NotificationSettings
+    NotificationTarget:
+      properties:
+        kind:
+          type: string
+          enum:
+          - unavailable
+          - request
+          - care
+          - card
+          - consultation
+          - daily_note
+          - class_meetup
+          - org_post
+          - join_requests
+          title: Kind
+        id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Id
+        child_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Child Id
+        classroom_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Classroom Id
+        note_date:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Note Date
+      type: object
+      required:
+      - kind
+      title: NotificationTarget
     NotificationView:
       properties:
+        target:
+          anyOf:
+          - $ref: '#/components/schemas/NotificationTarget'
+          - type: 'null'
         id:
           type: integer
           title: Id
@@ -15833,6 +16365,32 @@ components:
       - kind
       - problem
       title: OpenCheck
+    OpenHoursOut:
+      properties:
+        opens:
+          type: string
+          title: Opens
+        closes:
+          type: string
+          title: Closes
+      type: object
+      required:
+      - opens
+      - closes
+      title: OpenHoursOut
+    OrgPhone:
+      properties:
+        phone:
+          anyOf:
+          - type: string
+            pattern: ^(?:0[0-9]{1,3}-?[0-9]{3,4}-?[0-9]{4}|1[0-9]{3}-?[0-9]{4})$
+          - type: 'null'
+          title: Phone
+          description: 원 대표 전화번호. null이면 지워요
+      type: object
+      required:
+      - phone
+      title: OrgPhone
     Overview:
       properties:
         menu_tasks:
@@ -15912,6 +16470,20 @@ components:
           maxItems: 4
           title: Previous Look
           description: 바로 앞 답에서 보여 준 기간. 이어 묻는 말이면 이 기간을 이어 써요
+        chosen_type:
+          anyOf:
+          - type: string
+            enum:
+            - medication
+            - pickup
+          - type: 'null'
+          title: Chosen Type
+          description: 확인 카드에서 종류를 이미 골랐으면 그 종류. 글에서 할 날만 읽어 send로 주고, look은 비워요
+        just_sent:
+          anyOf:
+          - $ref: '#/components/schemas/JustSent'
+          - type: 'null'
+          description: 전한 뒤에 이어 쓴 글이면 방금 전한 요청. 첫 글이면 생략해요
       additionalProperties: false
       type: object
       required:
@@ -15946,6 +16518,12 @@ components:
           - normal
           - urgent
           title: Risk Level
+        adds_to_sent:
+          type: boolean
+          title: Adds To Sent
+          description: just_sent에 보태는 말이에요. 화면이 그 요청의 대화에 붙여요. 새 부탁이 섞였으면 false이고
+            send를 줘요
+          default: false
       type: object
       required:
       - source
@@ -17021,6 +17599,23 @@ components:
           - type: 'null'
           title: Care Date
           description: 투약·하원을 할 날. 화면에서 고른 날이에요. 생략하면 서버가 글에서 읽고, 없으면 보낸 날이에요
+        care_dates:
+          items:
+            type: string
+            format: date
+          type: array
+          maxItems: 32
+          title: Care Dates
+          description: 여러 날 부탁한 투약·하원의 할 날 모두. 날마다 요청이 하나씩 생기고, 응답은 첫날 요청이에요. care_date와
+            같이 보내지 않아요
+        medications:
+          items:
+            $ref: '#/components/schemas/MedicationIn'
+          type: array
+          maxItems: 5
+          title: Medications
+          description: 한 글에 부탁한 약이 둘 이상일 때 모두. 약마다 요청이 하나씩 생기고(여러 날이면 날마다), 응답은 첫날의
+            첫 약 요청이에요. medication_name 같은 약 하나의 칸과 같이 보내지 않아요
         consult_mode:
           anyOf:
           - type: string
@@ -17073,6 +17668,12 @@ components:
             $ref: '#/components/schemas/MemoryCandidateOut'
           type: array
           title: Memory Candidates
+        linked:
+          items:
+            $ref: '#/components/schemas/LinkedRequestOut'
+          type: array
+          title: Linked
+          description: 이 요청에서 나왔거나 함께 접수한 보호자의 다른 요청. 보호자에게만 줘요
       type: object
       required:
       - request
@@ -17155,7 +17756,7 @@ components:
             format: date-time
           - type: 'null'
           title: Consult Start
-          description: 확정된 상담의 시작 시각. 상담이 아니거나 아직 안 잡혔으면 null
+          description: 확정했거나 끝난 상담의 시작 시각. 상담이 아니거나 아직 안 잡혔거나 취소했으면 null
         child_id:
           anyOf:
           - type: string
@@ -17176,6 +17777,11 @@ components:
           - type: 'null'
           title: Care Date
           description: 투약·귀가를 할 날(KST). 다른 요청은 null
+        urgent:
+          type: boolean
+          title: Urgent
+          description: 급한 글로 읽었는지. 보호자 화면은 답을 기다리지 말고 전화하라고 알려요
+          default: false
       type: object
       required:
       - id
@@ -17209,6 +17815,22 @@ components:
       - size
       - items
       title: RequestList
+    RequestMessageIn:
+      properties:
+        body:
+          type: string
+          maxLength: 2000
+          minLength: 1
+          title: Body
+        all_days:
+          type: boolean
+          title: All Days
+          description: 여러 날로 접수한 투약·귀가면 아직 끝나지 않은 모든 날에 같은 글을 붙여요
+          default: false
+      type: object
+      required:
+      - body
+      title: RequestMessageIn
     RequestState:
       properties:
         id:
@@ -17243,6 +17865,15 @@ components:
       title: RequestState
     RequestView:
       properties:
+        assignee_role:
+          anyOf:
+          - type: string
+            enum:
+            - teacher
+            - director
+          - type: 'null'
+          title: Assignee Role
+          description: 지금 이 요청의 담당 역할
         resolution:
           anyOf:
           - type: string
@@ -17883,6 +18514,49 @@ components:
           - $ref: '#/components/schemas/SendCare'
           - type: 'null'
           description: 투약·귀가일 때만. 글에 없던 칸은 비워요
+        meds:
+          items:
+            $ref: '#/components/schemas/SendMed'
+          type: array
+          title: Meds
+          description: 투약 글에 원에서 먹일 약이 둘 이상이면 모두(한 약을 두 번 먹이면 두 줄). 이때 care의 칸은 비어
+            있고, 접수할 때 medications로 보내요
+        date_unclear:
+          type: boolean
+          title: Date Unclear
+          description: 투약·귀가 글에 날 이야기가 있는데 며칠인지 못 정했어요. 보호자가 카드에서 날을 골라야 해요. 날 이야기가
+            없으면 이 칸도 없고 오늘 일로 봐요
+          default: false
+        dates:
+          items:
+            type: string
+            format: date
+          type: array
+          title: Dates
+          description: 투약·귀가를 여러 날 부탁했으면 원이 여는 날 모두. 이때 date는 null이고, 접수할 때 care_dates로
+            보내요
+        closed:
+          items:
+            type: string
+            format: date
+          type: array
+          title: Closed
+          description: 글에 적힌 날 가운데 원이 쉬어서 뺀 날
+        extends_sent:
+          type: boolean
+          title: Extends Sent
+          description: 방금 전한 투약·귀가의 날을 늘리는 부탁이에요. 늘어난 날만 담겨요
+          default: false
+        more:
+          type: boolean
+          title: More
+          description: 31일 뒤의 날도 적혀 있어 그 뒤는 뺐어요
+          default: false
+        question:
+          type: boolean
+          title: Question
+          description: 투약·귀가 글에 선생님의 답을 바라는 물음이 따로 있어요. 보내면 문의로 따로 접수돼요
+          default: false
       type: object
       required:
       - type
@@ -17917,6 +18591,26 @@ components:
       type: object
       title: SendCare
       description: 글에 글자 그대로 있던 투약·귀가 값. 확인 카드에 미리 채우고, 보내면 선생님이 받는 값이 돼요
+    SendMed:
+      properties:
+        medication_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Medication Name
+        medication_dose:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Medication Dose
+        medication_time:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Medication Time
+      type: object
+      title: SendMed
+      description: 글에 적힌 약 하나
     SendResponse:
       properties:
         sent_count:
@@ -18050,6 +18744,12 @@ components:
             minLength: 1
           - type: 'null'
           title: Preferred Times
+        ask_teacher:
+          type: boolean
+          title: Ask Teacher
+          description: none_fit과 함께 true면 후보를 다시 찾지 않고 선생님께 여쭤봐요. preferred_times는
+            없어도 돼요
+          default: false
       type: object
       title: SlotChoicesIn
     SlotOut:
@@ -18236,6 +18936,15 @@ components:
       title: StaffOut
     StaffRequest:
       properties:
+        assignee_role:
+          anyOf:
+          - type: string
+            enum:
+            - teacher
+            - director
+          - type: 'null'
+          title: Assignee Role
+          description: 지금 이 요청의 담당 역할
         resolution:
           anyOf:
           - type: string
@@ -18451,7 +19160,7 @@ components:
             format: date-time
           - type: 'null'
           title: Consult Start
-          description: 확정된 상담의 시작 시각. 상담이 아니거나 아직 안 잡혔으면 null
+          description: 확정했거나 끝난 상담의 시작 시각. 상담이 아니거나 아직 안 잡혔거나 취소했으면 null
         child_id:
           anyOf:
           - type: string
@@ -18470,6 +19179,11 @@ components:
           - type: 'null'
           title: Care Date
           description: 투약·귀가를 할 날(KST). 다른 요청은 null
+        urgent:
+          type: boolean
+          title: Urgent
+          description: 급한 글로 읽었는지. 보호자 화면은 답을 기다리지 말고 전화하라고 알려요
+          default: false
         classroom_id:
           anyOf:
           - type: string

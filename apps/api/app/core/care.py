@@ -8,6 +8,7 @@ from uuid import uuid4
 from agents.graphs.daily_note import care_lines, source_request_ids
 from agents.guardrails.sensitive import mask_sensitive
 from app.core.errors import ApiError
+from app.core.medication_format import medication_problem
 from app.core.constants import CARE_REQUEST_TYPES, MEDICATION_FIELDS
 
 RESULT_DONE = {"medication": "투약 완료 처리했어요", "pickup": "귀가 요청을 완료 처리했어요"}
@@ -133,8 +134,8 @@ def input_detail(req_type, *, pickup_guardian_id=None, pickup_name=None, pickup_
 
 # 교직원 케어 목록 한 줄에 같이 내려 주는 칸(선생님 화면이 이름·양·고친 표시를 그려요)
 LIST_KEYS = ("version", "unregistered_pickup", "missing_fields", "result_line", "medication_time", "pickup_time",
-             "completed_at", "care_date", "care_checks", "pickup_name", "pickup_relation", "medication_name",
-             "medication_dose", "changed_fields")
+             "completed_at", "care_date", "date_unclear", "care_checks", "pickup_name", "pickup_relation", "medication_name",
+             "medication_dose", "changed_fields", "last_word", "field_edits")
 
 
 def care_view(events, req_type, care_detail):
@@ -144,6 +145,7 @@ def care_view(events, req_type, care_detail):
               "cancelled_by_parent": False, "rejection": None,
               "confirmed_at": None, "completed_at": None, "result_line": None,
               "care_checks": list(care_detail.get("care_checks") or ()), "changed_fields": [], "undone": None,
+              "last_word": None, "field_edits": [],
               "missing_fields": [key for key in MEDICATION_FIELDS if not (fields.get(key) or "").strip()]
               if req_type == "medication" else []}
     for event in events:
@@ -151,9 +153,19 @@ def care_view(events, req_type, care_detail):
         if detail.get("care_message") or event["action"] == "care_updated":
             result["version"] += 1
             result["confirmed_at"] = None
+            result.update(fields)  # 확인이 풀리면 확인할 때 찍어 둔 인계자도 놓고 지금 저장된 사람을 보여요
             if event["action"] == "care_updated":
-                result.update(fields)
-                result["changed_fields"] = sorted({*result["changed_fields"], *(detail.get("fields") or ())})
+                edited = sorted(detail.get("fields") or ())
+                result["changed_fields"] = sorted({*result["changed_fields"], *edited})
+                result["field_edits"].append({"at": event["created_at"], "fields": edited})
+                if last := result["last_word"]:  # 칸이 바뀌었으니 글이 아직 살아 있는지 다시 읽어야 해요
+                    last.update(differs=None, edited_after=sorted({*last["edited_after"], *edited}))
+            else:
+                result["last_word"] = {"message_id": detail.get("message_id"), "sent_at": event["created_at"],
+                                       "differs": None, "edited_after": []}
+        elif "last_word_differs" in detail:  # 그 판을 읽은 답만 써요. 읽는 사이 글이나 칸이 또 바뀌었으면 버려요
+            if result["last_word"] and detail.get("version") == result["version"]:
+                result["last_word"]["differs"] = detail["last_word_differs"]
         elif detail.get("care_decision") == "confirm":
             result.update(detail.get("pickup_snapshot", {}))
             result["confirmed_at"] = event["created_at"]
@@ -186,6 +198,8 @@ def check_decision(req_type, status, care, body):
         if status != "completed" or care["completed_at"] is None:
             raise ApiError(409, "INVALID_TRANSITION")
         return "assigned"
+    if "date" in care.get("care_checks", ()) and care.get("care_date") is None:
+        raise ApiError(422, "VALIDATION_FAILED", field="care_date")
     expected_guardian = care.get("pickup_guardian_id")
     if (str(body.pickup_guardian_id) if body.pickup_guardian_id else None) != expected_guardian:
         raise ApiError(422, "VALIDATION_FAILED", field="pickup_guardian_id")
@@ -196,6 +210,8 @@ def check_decision(req_type, status, care, body):
     expected = "received" if body.decision == "confirm" else "assigned"
     if status != expected or (body.decision == "complete" and care["confirmed_at"] is None):
         raise ApiError(409, "INVALID_TRANSITION")
+    if req_type == "medication" and (problem := medication_problem(care)):
+        raise ApiError(422, "VALIDATION_FAILED", problem[1], field=problem[0])
     return target
 
 
@@ -208,18 +224,38 @@ def check_parent_change(req_type, status, care, version=None):
 
 
 def updated_detail(req_type, previous, body):
+    """(새 care_detail, 고친 칸 이름). 할 날(care_date)은 요청의 열이라 부른 쪽이 저장하고, 여기는 사람이 고른 날이라고만 적어요."""
     changes = body.model_dump(exclude_unset=True, exclude={"version"}, mode="json")
-    allowed = set(input_detail(req_type))
+    fields, allowed = list(changes), set(input_detail(req_type))
+    if changes.pop("care_date", None):
+        checks = [c for c in previous.get("care_checks") or () if c != "date"]
+        previous = {**previous, "care_date_source": "screen", **({"care_checks": checks} if "care_checks" in previous else {})}
     invalid = changes.keys() - allowed
     if invalid:
         raise ApiError(422, "VALIDATION_FAILED", field=sorted(invalid)[0])
     # 등록 인계자를 바꾸면 이전 사람의 이름·관계를 새 사람에게 붙이지 않아요.
     if "pickup_guardian_id" in changes and changes["pickup_guardian_id"] != previous.get("pickup_guardian_id"):
         previous = {**previous, "pickup_name": None, "pickup_relation": None}
-    return {**previous, **changes}, list(changes)
+    return {**previous, **changes}, fields
+
+
+def with_said_over(req_type, detail, previous, last_word):
+    """이어 쓴 글 뒤에 칸을 고치면, 그 글을 쓸 때의 칸 값을 남겨요. 글과 고친 칸 가운데 무엇이 지금 뜻인지 AI가 견줘 읽어요."""
+    if not last_word or (previous.get("said_over") or {}).get("message_id") == last_word["message_id"]:
+        return detail
+    return {**detail, "said_over": {"message_id": last_word["message_id"],
+                                    "fields": {key: previous.get(key) for key in input_detail(req_type)}}}
 
 
 RELATIONS = {"mother": "엄마", "father": "아빠", "grandparent": "조부모", "other": None}  # 등록된 보호자의 관계 값. 직접 적은 관계는 그대로 써요
+
+
+def together(first, rows, *, detail=lambda r: r["care_detail"], day=lambda r: r["care_date"]):
+    """함께 접수한 요청 가운데 보호자에게 이어 보일 것 (요청, 까닭): 같은 약의 다른 날은 "day", 같은 날의 다른 약은 "med".
+    날도 약도 다른 것은 그날이나 그 약의 요청에서 이어 볼 수 있어 뺀다."""
+    med = detail(first).get("med_index")
+    return [(row, "day" if detail(row).get("med_index") == med else "med") for row in rows
+            if row is not first and (detail(row).get("med_index") == med or day(row) == day(first))]
 
 
 def edited_title(req_type, detail, title):

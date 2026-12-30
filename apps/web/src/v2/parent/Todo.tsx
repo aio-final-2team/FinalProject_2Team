@@ -1,3 +1,4 @@
+import { isReading, RequestReading } from "./RequestReading";
 /* 학부모 v2 공용: 상태 칩, 요청 한 줄, 오늘 확인할 일(홈·웹 오른쪽 칸), 웹 오른쪽 칸.
    12/22 디자인 점검 결정(성주):
    - 상태 칩은 파랑 한 톤 안에서 4단계(내 차례·진행 중·끝남·취소). 초록·빨강 쓰지 않음. 뜻은 아이콘과 글로.
@@ -55,6 +56,12 @@ const shortName = (n: string) => ([...n].length > 6 ? `${[...n].slice(0, 5).join
 export function KidName({ r }: { r: RequestSummary }) {
   const { kids } = useChild();
   return kids.length > 1 && r.child_name ? <span className="rkid"><span title={r.child_name}>{shortName(r.child_name)}</span> ·</span> : null;
+}
+
+/** 상담 카드·방 제목 앞에 붙이는 아이 이름. 형제의 상담을 잘못 바꾸거나 취소하지 않게 아이가 둘 이상일 때만 붙인다 */
+export function useKidPrefix() {
+  const { kids } = useChild();
+  return (name?: string | null) => (kids.length > 1 && name ? `${shortName(name)} · ` : "");
 }
 
 /** 상담 한 줄: 확정된 상담 옆의 날짜는 처리한 때가 아니라 상담 시각이다(12/25). 시각을 모르면 날짜를 쓰지 않는다 */
@@ -121,7 +128,7 @@ export function splitByStatus(rs: RequestSummary[]) {
 
 /** 오늘 확인할 일: 오늘 하원·투약 칸 + 보호자 차례인 요청(같은 일은 한 줄로 묶음). 홈과 웹 오른쪽 칸이 같이 쓴다.
     note는 홈의 알림장 칸. 확인할 요청이 '없어요'·'아직'만 있는 칸보다 아래로 내려가지 않게 같이 놓는다(12/29 #740) */
-export function TodayTodo({ className = "", rail = false, note, noted = true }: { className?: string; rail?: boolean; note?: ReactNode; noted?: boolean }) {
+export function TodayTodo({ className = "", rail = false, note, noted = true, afterNote }: { className?: string; rail?: boolean; note?: ReactNode; noted?: boolean; afterNote?: ReactNode }) {
   const { actNow: all, items: everyone, reqs } = useTodayRequests();
   /* 아이가 둘 이상이면 고른 아이의 투약·하원만(서버가 12/24부터 child_id를 준다). 값이 없는 옛 요청은 그대로 둔다 */
   const { child, kids } = useChild();
@@ -142,12 +149,13 @@ export function TodayTodo({ className = "", rail = false, note, noted = true }: 
   for (const r of acts) { const k = `${r.type}|${r.next_action}|${many ? r.child_id ?? r.child_name ?? "" : ""}`; groups.set(k, [...(groups.get(k) ?? []), r]); }
   const id = rail ? "todo-rail" : "todo-home";
   /* #681 태웅님 2번: 요청을 못 불러오면 칸을 말없이 지우지 않고 다시 불러오기를 보여 준다 */
-  if (reqs.isError || (reqs.isPending && reqs.failureCount > 0)) return <>{note}
-    <section className={`grp ${className}`} aria-labelledby={id}>
+  if (reqs.isError || (reqs.isPending && reqs.failureCount > 0)) {
+    const error = <section className={`grp h-care ${className}`} aria-labelledby={id}>
       <h2 className="sec" id={id}>오늘 하원·투약</h2>
       <BState face="sorry"><h3>확인할 일을 불러오지 못했어요</h3><button type="button" className="btn ghost" onClick={() => reqs.refetch()}>다시 불러오기</button></BState>
-    </section>
-  </>;
+    </section>;
+    return afterNote ? <div className="home-columns"><div className="home-note-flow">{note}{afterNote}</div><div className="home-action-flow">{error}</div></div> : <>{note}{error}</>;
+  }
   /* 12/23 성주 A안: 하원·투약 두 칸은 요청이 없어도 늘 보인다. 없으면 그 칸에서 바로 부탁한다 */
   const cares = (["pickup", "medication"] as const).map((type) => ({ type, reqs: careOf(type) }));
   const care = (
@@ -156,15 +164,22 @@ export function TodayTodo({ className = "", rail = false, note, noted = true }: 
       <div className={`tiles care${rail ? " stack" : ""}`}>{cares.map((c) => <CareTile key={c.type} {...c} />)}</div>
     </section>
   );
-  const asks = groups.size > 0 && (
+  const asks = groups.size > 0 ? (
     <section className={`grp h-req ${className}`} aria-labelledby={`${id}-req`}>
       <h2 className="sec" id={`${id}-req`}>확인할 요청</h2>
       <div className="card rlist">{[...groups.values()].map((rs) => <TodoRow key={rs[0].id} rs={rs} />)}</div>
     </section>
-  );
+  ) : !rail && <section className={`grp h-req h-req-empty-wide ${className}`} aria-labelledby={`${id}-req`}>
+    <h2 className="sec" id={`${id}-req`}>확인할 요청</h2>
+    <div className="card h-req-empty">오늘 확인할 요청이 없어요.</div>
+  </section>;
+  if (afterNote) return <div className={`home-columns${noted ? " has-note" : " no-note"}${cares.some((c) => c.reqs.length) ? " has-care" : " no-care"}`}>
+    <div className="home-note-flow">{note}{afterNote}</div>
+    <div className="home-action-flow">{asks}{care}</div>
+  </div>;
   const rows: [string, ReactNode][] = [["note", note], ["care", care]];
   rows.splice(!noted ? 0 : cares.every((c) => !c.reqs.length) ? 1 : 2, 0, ["asks", asks]);
-  return <>{rows.map(([k, row]) => <Fragment key={k}>{row}</Fragment>)}</>;
+  return <>{everyone.some(isReading) && <section className="grp"><RequestReading /></section>}{rows.map(([k, row]) => <Fragment key={k}>{row}</Fragment>)}</>;
 }
 
 /** 할 일 한 줄. 여러 건이면 'N건'으로 묶고 주인 화면으로 보낸다 */
@@ -198,6 +213,7 @@ function CareTile({ type, reqs }: { type: "pickup" | "medication"; reqs: Request
 }
 function CareLine({ type, r }: { type: "pickup" | "medication"; r: RequestSummary }) {
   const detail = useRequest(r.id).data;
+  const current = detail?.request ?? r;
   const care = detail?.care;
   /* 시간은 보호자가 쓴 그대로("점심 먹고" 같은 글도 있다). 시:분:초면 시:분까지만 */
   const t = (v?: string | null) => (v ? (/^\d{2}:\d{2}/.test(v) ? v.slice(0, 5) : v) : null);
@@ -205,10 +221,10 @@ function CareLine({ type, r }: { type: "pickup" | "medication"; r: RequestSummar
   const sub = detail?.rejection ? `선생님 말: ${detail.rejection.reason_text}`
     : (type === "pickup" ? [t(care?.pickup_time), care?.pickup_name ? rel(care?.pickup_relation) : null] : [t(care?.medication_time), care?.medication_dose]).filter(Boolean).join(" · ");
   return (
-    <Link className={`tile-line${statusKind(r) === "me" ? " act" : ""}`} to={`/parent/requests/${r.id}`}>
+    <Link className={`tile-line${statusKind(current) === "me" ? " act" : ""}`} to={`/parent/requests/${r.id}`}>
       <b>{main || reqTitle(r.title) || `${TYPE_LABEL[r.type]} 요청`}</b>
       {sub && <span>{sub}</span>}
-      <StatusChip r={r} />
+      <StatusChip r={current} />
     </Link>
   );
 }

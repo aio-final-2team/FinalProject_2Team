@@ -2,7 +2,7 @@ import { useState, type CSSProperties, type ReactNode } from "react";
 import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useDocuments } from "@/api/documents";
-import { NO_MARK, noMark, addDays, type Meal } from "@/api/meals";
+import { allergyLine, NO_MARK, noMark, addDays, type Meal } from "@/api/meals";
 import { calendarQuery } from "@/api/staff";
 import { closedName } from "@/domain/closedDay";
 import { docKind, docTitle } from "@/domain/docTitle";
@@ -69,6 +69,7 @@ export function MealList({ meals, unknown }: { meals: Meal[]; unknown: string })
                 <p key={i}>{d.name}{d.numbers.length > 0 && <small> {d.numbers.map((n) => d.names[n] ?? `${n}번 ${unknown}`).join(", ")}</small>}</p>
               ))}
               {noMark(m) && <p><small>{NO_MARK}</small></p>}
+              {m.allergy?.map((a) => <p key={a.item + a.answer} className="wp-allergy">{allergyLine(a)}</p>)}
             </dd>
           </div>
         ))}

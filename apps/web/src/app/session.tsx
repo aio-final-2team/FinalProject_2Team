@@ -1,11 +1,12 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, getRefresh, refreshSession, serverUp, setRefresh, setToken, type Refreshed } from "@/api/client";
 import { switchMembership, type AccountInfo, type LoginOut, type Membership } from "@/api/account";
 import type { Role } from "@/domain/types";
 import { RestoreFailed } from "@/components/RestoreFailed";
 import { dropPush } from "./push";
 import { DRAFT_PREFIX } from "@/lib/draft";
+import { BUS_RUN_KEY } from "@/lib/busRun";
 
 /** 로그인한 사람 (API 3.8 POST /auth/login, GET /me) */
 export type SessionUser = { id: string; role: Role; display_name: string; org_id: string; classroom_ids: string[]; consents_complete?: boolean; /** 담임 반 이름 (#439). 서버가 주기 전에는 없다 */ classrooms?: { id: string; name: string }[] };
@@ -72,8 +73,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
     setAccount(a);
   };
+  /* 다음 사람에게 앞사람 자료가 보이지 않게 비운다. 운행은 서버가 기억해서 본인이 다시 들어오면 이어진다 */
+  const forget = () => {
+    qc.clear();
+    try { localStorage.removeItem(BUS_RUN_KEY); } catch { /* 저장이 막히면 남은 것도 없다 */ }
+  };
   const acceptLogin = (r: LoginOut, clearCache = true) => {
-    if (clearCache) qc.clear();
+    const previous = read();
+    if (clearCache || (previous && JSON.stringify(previous.classroom_ids) !== JSON.stringify(r.user?.classroom_ids))) forget();
     setToken(r.access_token);
     if (r.refresh_token !== undefined) setRefresh(r.refresh_token, r.refresh_expires_at);
     const u = (r.user as SessionUser | null) ?? null;
@@ -87,6 +94,19 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     keepAccount(r.account_token && r.account ? { token: r.account_token, info: r.account, memberships: r.memberships ?? [] } : null);
     return u;
   };
+  const membership = useQuery({
+    queryKey: ["session-user", user?.id], enabled: user?.role === "teacher",
+    queryFn: () => api<{ user: SessionUser }>("/api/v1/me"),
+    refetchInterval: 15_000, refetchOnMount: "always", refetchOnWindowFocus: "always",
+  });
+  useEffect(() => {
+    const next = membership.data?.user, current = read();
+    if (!next || !current || next.id !== current.id || next.id !== user?.id) return;
+    if (JSON.stringify([current.classroom_ids, current.classrooms]) === JSON.stringify([next.classroom_ids, next.classrooms])) return;
+    forget();
+    try { sessionStorage.setItem(KEY, JSON.stringify(next)); } catch { /* 이번 화면에는 반영해요 */ }
+    setUser(next);
+  }, [membership.data, user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const signIn = async (login_id: string, password: string) => acceptLogin(await api<LoginOut>("/api/v1/auth/login", { method: "POST", body: JSON.stringify({ login_id, password }) }));
   const switchTo = async (userId: string) => {
     const r = await switchMembership(userId);
@@ -153,15 +173,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [qc]);
   const signOut = () => {
     dropPush(); /* 토큰이 아직 살아 있을 때 서버에서 이 폰을 먼저 지운다. 실패해도 로그아웃은 된다 */
-    qc.clear();
+    forget();
     setToken(null);
     setRefresh(null);
     try {
       sessionStorage.removeItem(KEY);
       sessionStorage.removeItem(ACCOUNT_KEY);
       sessionStorage.removeItem(SPLASH_KEY);
+      for (const k of Object.keys(sessionStorage)) if (k.startsWith("yuchion.v2.")) sessionStorage.removeItem(k);
       /* 쓰다 만 학부모 요청 글은 같은 폰의 다음 사용자에게 보이면 안 된다(QA 2차) */
-      for (const k of Object.keys(localStorage)) if (k.startsWith("yuchion.newRequest") || k.startsWith(DRAFT_PREFIX)) localStorage.removeItem(k);
+      for (const k of Object.keys(localStorage)) if (k.startsWith("yuchion.newRequest") || k.startsWith(DRAFT_PREFIX) || k.startsWith("yuchion.input.") || k.startsWith("yuchion.plainOk.")) localStorage.removeItem(k);
     } catch {
       /* 무시 */
     }

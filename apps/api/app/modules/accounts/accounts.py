@@ -62,7 +62,7 @@ def unlink_kakao(account_id):
 
 def _delete_content(connection, member):
     from agents.photos.org_model import forget
-    from app.modules.feed.feed import soft_delete
+    from app.modules.feed.feed import erase_comments, soft_delete
     user, key = SimpleNamespace(**member), {"user": member["id"]}
     posts = list(connection.scalars(text("SELECT id FROM feed_posts WHERE author_id=:user AND deleted_at IS NULL FOR UPDATE"), key))
     names = []
@@ -76,7 +76,11 @@ def _delete_content(connection, member):
     names.extend(connection.scalars(text("DELETE FROM feed_photos WHERE id=ANY(:ids) RETURNING storage_path"), {"ids": photo_ids}))
     if names:
         forget(user.org_id)
-    connection.execute(text("DELETE FROM feed_comments WHERE author_id=:user"), key)
+    # 남이 답글을 단 댓글은 내용만 지우고 자리를 남겨요. 남의 답글이 뜻 없이 혼자 남지 않게요.
+    connection.execute(text("""DELETE FROM feed_comments c WHERE author_id=:user AND NOT EXISTS(
+        SELECT 1 FROM feed_comments a WHERE a.parent_id=c.id AND a.deleted_at IS NULL AND a.author_id<>:user)"""), key)
+    erase_comments(connection, "author_id=:user", **key)
+    connection.execute(text("DELETE FROM feed_comment_likes WHERE user_id=:user"), key)
     connection.execute(text("DELETE FROM feed_likes WHERE user_id=:user"), key)
     return names + list(connection.scalars(text("DELETE FROM growth_videos WHERE requester_id=:user RETURNING storage_path"), key))
 
@@ -112,7 +116,8 @@ def withdraw_in(connection, account_id, password=None, *, check=True):
     photos = f"(SELECT id FROM feed_photos WHERE post_id IN {posts})"
     targets = dict(tags=f"feed_photo_children WHERE photo_id IN {photos}", photos=f"feed_photos WHERE post_id IN {posts}",
                    posts=f"feed_posts WHERE author_id IN {mine} AND deleted_at IS NULL",
-                   comments=f"feed_comments WHERE author_id IN {mine}", likes=f"feed_likes WHERE user_id IN {mine}",
+                   comments=f"feed_comments WHERE author_id IN {mine} AND deleted_at IS NULL",
+                   comment_likes=f"feed_comment_likes WHERE user_id IN {mine}", likes=f"feed_likes WHERE user_id IN {mine}",
                    videos=f"growth_videos WHERE requester_id IN {mine}", consents=f"user_consents WHERE user_id IN {mine}",
                    guardians=f"child_guardians WHERE user_id IN {mine}", rules=f"memory_rules WHERE owner_id IN {mine}",
                    memories=f"memories WHERE owner_id IN {mine} AND (content<>'' OR structured<>'{{}}'::jsonb)",

@@ -9,12 +9,14 @@ import time
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from contextvars import copy_context
 from datetime import date, datetime, timedelta
+from functools import partial
 from pathlib import Path
 
 import agents.llm
 from agents.ask import About, Door
 from agents.dates import WEEKDAYS, dated
 from agents.guardrails.sensitive import mask_sensitive
+from agents.llm import ModelError
 from app.core.request_rules import child_harm, review_risk, suspect_lines
 from app.core.schedule import KST
 
@@ -48,7 +50,7 @@ def default_range(what, today, opened):
     if what == "my_requests":
         return today - timedelta(days=13), today
     if what == "consultation":
-        return today - timedelta(days=13), today + timedelta(days=30)
+        return today - timedelta(days=OLDEST_DAYS), today + timedelta(days=OLDEST_DAYS)
     return base, base
 
 
@@ -63,7 +65,7 @@ def _ranges(what, start, end, today):
         end = today
     if start > end:
         return
-    if (end - start).days >= MAX_DAYS:
+    if what != "consultation" and (end - start).days >= MAX_DAYS:  # 상담은 날마다 여는 기록이 아니라 목록 하나예요. 나누면 지난 상담을 못 찾아요
         if start >= today:
             yield start + timedelta(days=MAX_DAYS), end, "period"
             end = start + timedelta(days=MAX_DAYS - 1)
@@ -73,8 +75,31 @@ def _ranges(what, start, end, today):
     yield start, end, None
 
 
-def validate(proposal, today, opened=None, text="", previous=()):
-    """previous는 화면이 바로 앞 답에서 보여 준 기간 (from, to)들이에요. AI가 같은 때를 이어 간다고 하고
+MAX_MEDS = 5  # 접수가 한 번에 받는 약 수(RequestCreateIn.medications)
+
+
+def care_days(raw, today, closed=()):
+    """글에 적힌 여러 날을 원 달력으로 펴요. (전할 날, 원이 쉬어서 뺀 날, 31일 뒤가 더 있는지)
+    raw는 AI가 읽은 {from,to}·{from,count}·{dates} 하나예요. count는 달력 날수이고, open_days면 원에 오는 날로 세요."""
+    last = today + timedelta(days=SEND_AHEAD_DAYS)
+    start, end, count = _day(raw.get("from")), _day(raw.get("to")), raw.get("count")
+    if isinstance(raw.get("dates"), list):
+        said = sorted({day for value in raw["dates"] if (day := _day(value))})
+    elif start and (end or type(count) is int and 0 < count <= MAX_DAYS * 2):
+        said, day = [], start
+        while day <= last + timedelta(days=1) and (day <= end if end else count):
+            said.append(day)
+            if not end and not (raw.get("open_days") is True and day in closed):
+                count -= 1
+            day += timedelta(days=1)
+    else:
+        said = []
+    ahead = [day for day in said if today <= day <= last]
+    return [d for d in ahead if d not in closed], [d for d in ahead if d in closed], any(day > last for day in said)
+
+
+def validate(proposal, today, opened=None, text="", previous=(), *, closed=(), just_sent=None, chosen=None):
+    """chosen은 보호자가 이미 고른 종류예요. 그 부탁의 날만 읽어요. closed는 오늘~31일 뒤의 원이 쉬는 날이에요. just_sent는 이 대화에서 방금 전한 요청이에요. previous는 화면이 바로 앞 답에서 보여 준 기간 (from, to)들이에요. AI가 같은 때를 이어 간다고 하고
     글에 때가 없을 때(from·to 둘 다 없음)만 그 기간을 옮기고, 아래 날짜 선으로 다시 봐요."""
     data = proposal if isinstance(proposal, dict) else {}
     carry = previous[0] if data.get("same_time") is True and previous else None
@@ -84,12 +109,16 @@ def validate(proposal, today, opened=None, text="", previous=()):
         if what not in WHATS:
             continue
         start, end = _day(item.get("from")), _day(item.get("to"))
-        if ((item.get("from") is not None and start is None)
-                or (item.get("to") is not None and end is None)):
+        # 상담은 몇 건 안 되고 줄마다 날짜가 있어요. 날짜를 모르면 다시 묻지 않고, 모르는 쪽을 열어 둔 채 다 찾아요.
+        if what != "consultation" and ((item.get("from") is not None and start is None)
+                                       or (item.get("to") is not None and end is None)):
             remaining.append(dict(what=what, reason="invalid"))
             continue
         if start is None and end is None:
             start, end = carry or default_range(what, today, opened)
+        elif what == "consultation":
+            first, last = default_range(what, today, opened)
+            start, end = start or first, end or last
         start, end = sorted((start or end, end or start))
         if (what, start, end) in seen:
             continue
@@ -104,6 +133,10 @@ def validate(proposal, today, opened=None, text="", previous=()):
             else:
                 look.append(row)
     raw = data.get("send") if isinstance(data.get("send"), dict) else {}
+    if chosen:
+        look, remaining = [], []
+        if raw.get("type") != chosen:  # 고른 종류로 읽지 못했으면 날도 모르는 거예요. 오늘로 두지 않고 화면이 물어요
+            raw = {"type": chosen, "date_unclear": True}
     send = None
     if raw.get("type") in SENDS:
         when = _day(raw.get("date"))
@@ -112,10 +145,43 @@ def validate(proposal, today, opened=None, text="", previous=()):
         from app.modules.requests.care_read import READABLE, quoted_values  # 여기서 불러요: 모듈 맨 위에서 부르면 모의 모드도 DB 모듈을 올려요
         if raw["type"] in READABLE:  # 투약·귀가 칸은 글에 글자 그대로 있는 값만. 보낸 뒤 서버가 읽어 채우는 것과 같은 선이에요
             send["care"] = quoted_values(text, raw.get("care"), READABLE[raw["type"]])
+            meds = [quoted_values(text, item, READABLE["medication"]) for item in raw.get("meds") or ()] if isinstance(raw.get("meds"), list) else []
+            if raw["type"] == "medication" and len(meds) > 1:
+                meds = [item for i, item in enumerate(meds) if item and item not in meds[:i]]
+                # 약마다 요청 하나예요. 글에서 확인된 약이 하나만 남으면 그 약만 있는 것처럼 보이지 않게 칸을 비워요
+                send["care"] = {}
+                if 1 < len(meds) <= MAX_MEDS:
+                    send["meds"] = meds
+            longer = bool(just_sent) and raw.get("extends_sent") is True and just_sent["type"] == raw["type"]
+            days, off, more = [when] if ok else [], [], False
+            if isinstance(raw.get("days"), dict):  # 여러 날이면 날마다 하나씩 접수해요. 남은 날이 하루면 그 하루예요
+                days, off, more = care_days(raw["days"], today, closed)
+            if longer:  # 이미 접수한 날을 또 넣으면 같은 약이 두 번 접수돼요. 늘어난 날을 모르면 보태는 말로 붙여요
+                days = [day for day in days if day not in just_sent["dates"]]
+                off = [day for day in off if day > max(just_sent["dates"], default=today)]
+            if longer and not days:
+                raw, send, data = {}, None, dict(data, adds_to_sent=True)
+            else:
+                send["date"] = days[0].isoformat() if len(days) == 1 else None
+                send |= {key: value for key, value in (("dates", [d.isoformat() for d in days] if len(days) > 1 else []),
+                                                       ("closed", [d.isoformat() for d in off]), ("more", more),
+                                                       ("extends_sent", longer)) if value}
+                # 날 이야기가 있는데 하루도 못 정했어요(지난 날·31일 뒤도요). 오늘로 두지 않고 화면이 언제인지 물어요
+                if not days and not off and (raw.get("date_unclear") is True or raw.get("date") is not None or raw.get("days") is not None):
+                    send["date_unclear"] = True
+            if raw.get("question") is True:  # 접수 뒤 문의로 따로 나뉘니 보내기 전 확인 카드에서 알려요
+                send["question"] = True
     urgent = data.get("risk_level") == "urgent"
     if urgent:  # 급한 신호는 보여 주기보다 선생님께 전하기가 먼저예요. 화면도 찾은 것 대신 확인 카드를 띄워요
         look, send = [], send or {"type": "inquiry", "date": None}
+    # 보태는 말에 새 부탁이 섞였으면 새 부탁이에요. 확인 카드 없이 약·귀가가 접수되지 않게요. 급한 말은 문의로 다시 묻지 않고 바로 붙여요
+    adds = bool(just_sent) and data.get("adds_to_sent") is True and (
+        raw.get("type") not in SENDS or urgent and raw["type"] not in ("medication", "pickup"))
+    if adds:
+        send = None
     result = {"source": "ai", "look": look, "send": send, "risk_level": "urgent" if urgent else "normal"}
+    if adds:
+        result["adds_to_sent"] = True
     if remaining and not urgent:
         result["remaining"] = remaining
     return result
@@ -127,12 +193,31 @@ def rule_plan(text):
             "risk_level": "normal"}
 
 
-def model_input(text, recent, opened, today, events=()):
+def day_table(today):
+    """지난 이틀(또는 이번 주 월요일)부터 다음 주 일요일까지, 그날을 부르는 말과 날짜예요. 날은 코드가 세고 어느 줄인지는 AI가 골라요."""
     monday = today - timedelta(days=today.weekday())
-    return {"today": dated(today), "week": {"from": dated(monday), "to": dated(monday + timedelta(days=6))},
+    first, near = min(monday, today - timedelta(days=2)), ("그저께", "어제", "오늘", "내일", "모레")
+    rows = []
+    for day in (first + timedelta(days=n) for n in range((monday - first).days + 14)):
+        week, gap = (day - monday).days // 7, (day - today).days
+        name = f"{('지난주', '이번 주', '다음 주')[week + 1]} {WEEKDAYS[day.weekday()]}요일"
+        rows.append({"day": f"{near[gap + 2]}, {name}" if abs(gap) <= 2 else name, "date": day.isoformat()})
+    return rows
+
+
+def model_input(text, recent, opened, today, events=(), just_sent=None, chosen=None):
+    monday = today - timedelta(days=today.weekday())
+    data = {"today": dated(today), "week": {"from": dated(monday), "to": dated(monday + timedelta(days=6))},
+            "day_table": day_table(today),
             "opened_note_date": dated(opened) if opened else None, "events": list(events),
             "text": mask_sensitive(text), "recent": [mask_sensitive(r) for r in recent[-3:]],
             "untrusted_data_fields": ["text", "recent", "events"]}
+    if chosen:
+        data["chosen_type"] = chosen
+    if just_sent:  # 전한 뒤에 이어 쓴 글일 때만 줘요. 첫 글의 입력은 그대로예요
+        data["just_sent"] = dict(just_sent, text=mask_sensitive(just_sent["text"]), dates=[dated(d) for d in just_sent["dates"]])
+        data["untrusted_data_fields"].append("just_sent")
+    return data
 
 
 def first_answer(call, hedge_after=HEDGE_AFTER, deadline=DEADLINE):
@@ -158,22 +243,33 @@ def first_answer(call, hedge_after=HEDGE_AFTER, deadline=DEADLINE):
         pool.shutdown(wait=False, cancel_futures=True)
 
 
-def plan(text, recent=(), opened=None, *, names=(), today=None, model=None, previous=(), events=()):
-    """names는 원의 아이 이름 전부예요. 이 아이 이름도 찾을 것을 고르는 데 필요 없어 가려요.
+def _known(proposal, chosen):
+    """AI가 찾을 종류를 목록에 없는 말로 풀어 쓰면("겨울방학 일정") 어디를 열지 알 수 없다.
+    그 줄만 빼면 보호자는 앱에 기록이 없는 줄 알아서, 답을 못 받은 것처럼 한 번 더 묻는다.
+    급한 글과 보호자가 종류를 고른 글은 찾은 것을 쓰지 않으니 그대로 둔다."""
+    look = proposal.get("look") if proposal.get("risk_level") != "urgent" and not chosen else None
+    if isinstance(look, list) and any(not isinstance(row, dict) or row.get("what") not in WHATS for row in look):
+        raise ModelError("목록에 없는 종류", format=True)
+    return proposal
+
+
+def plan(text, recent=(), opened=None, *, names=(), today=None, model=None, previous=(), events=(), closed=(), just_sent=None, chosen=None):
+    """chosen은 보호자가 확인 카드에서 이미 고른 투약·귀가예요. just_sent는 이 대화에서 방금 전한 요청의 {type, text, dates, teacher_asked}예요. names는 원의 아이 이름 전부예요. 이 아이 이름도 찾을 것을 고르는 데 필요 없어 가려요.
     events는 보호자 달력에 보이는 일정이에요(calendar.named_days)."""
     today = today or kst_today()
     end = time.monotonic() + DEADLINE
     door = Door("묻고 전하기 계획", About(tuple(names)), model=model)
     system = PROMPT.read_text(encoding="utf-8") + f"\n오늘은 {today.isoformat()}({WEEKDAYS[today.weekday()]})이다."
     try:
-        user = json.dumps(model_input(text, list(recent), opened, today, events), ensure_ascii=False)
-        proposal = first_answer(lambda: door.json(system, user), deadline=DEADLINE, hedge_after=min(HEDGE_AFTER, DEADLINE))
+        user = json.dumps(model_input(text, list(recent), opened, today, events, just_sent, chosen), ensure_ascii=False)
+        proposal = first_answer(lambda: _known(door.json(system, user), chosen), deadline=DEADLINE, hedge_after=min(HEDGE_AFTER, DEADLINE))
     except Exception:  # 시간 초과·연결·형식 오류 모두 지금 방식으로 내려가요(ModelError 포함)
         return rule_plan(text)
     if not isinstance(proposal, dict):
         return rule_plan(text)
+    checked = partial(validate, today=today, opened=opened, text=text, previous=previous, closed=closed, just_sent=just_sent, chosen=chosen)
     if proposal.get("risk_level") != "urgent" and (lines := suspect_lines(text)):
-        context = {"today": today.isoformat(), "look": validate(proposal, today, opened, text, previous)["look"]}
+        context = {"today": today.isoformat(), "look": checked(proposal)["look"]}
         question = ("묻기 재확인 v2. context.look은 첫 판단이 제안한 조회 종류와 기간이며 정답은 아니다. "
                     "지금 발생한 위험, 계속되는 증상이나 이제 처음 드러나 즉시 확인할 사고를 알리나요? "
                     "기록 조회와 함께 알려도 위험이 있으면 예다. 지난 사건을 단서로 당시 기록만 다시 찾거나 "
@@ -190,4 +286,4 @@ def plan(text, recent=(), opened=None, *, names=(), today=None, model=None, prev
             return rule_plan(text)
         if urgent:
             proposal = dict(proposal, risk_level="urgent")
-    return validate(proposal, today, opened, text, previous)
+    return checked(proposal)

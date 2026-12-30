@@ -10,7 +10,10 @@ import { term } from "@/domain/wording";
 import { noMd } from "@/domain/notes";
 import { ConsultLine, KidName, ReqLine, statusKind, typeIcon } from "./Todo";
 import { BState } from "./BState";
+import { isReading, RequestReading } from "./RequestReading";
+import { OrgCallCard } from "./OrgCall";
 import { useWide } from "./motion";
+import { TabRow } from "./TabRow";
 
 /* 12/22 성주: 투약·귀가는 요청 탭에서 빼고 홈 '오늘 확인할 일'에서 본다(고치기·취소는 그 칸을 눌러 상세에서) */
 const TYPES = ["inquiry", "consultation", "complaint"] as const;
@@ -35,6 +38,7 @@ export function RequestsV2() {
   /* 웹(1024px 이상)은 목록+대화 두 칸: 줄을 누르면 옆 칸에 그 요청 대화가 열린다(12/23 성주). 휴대폰은 지금처럼 대화 화면으로 */
   const wide = useWide();
   const [search, setSearch] = useSearchParams();
+  const reading = mixed.some(isReading);
   const all = mixed.filter((r) => !CARE.has(r.type));
   const [more, setMore] = useState({ fresh: false, mine: false, booked: false, wait: false, past: false });
   const [type, setType] = useState<string>("all");
@@ -84,10 +88,18 @@ export function RequestsV2() {
         ) : (
           <>
             {kinds.length > 1 && (
-              <div className="under" role="tablist" aria-label="요청 종류">
+              <TabRow look="under" label="요청 종류" picked={type}>
                 {[{ k: "all", l: "전체" }, ...kinds.map((k) => ({ k, l: TYPE_LABEL[k] }))].map(({ k, l }) => <button key={k} type="button" role="tab" className={type === k ? "on" : ""} aria-selected={type === k} onClick={() => setType(k)}>{l}</button>)}
-              </div>
+              </TabRow>
             )}
+            {/* 급한 글이 답을 기다리는 동안은 전화가 먼저다. "따로 하실 일은 없어요"라고 하지 않는다(12/30) */}
+            {wait.some((r) => r.urgent) && (
+              <section className="grp" aria-labelledby="rq-call">
+                <h2 className="sec" id="rq-call">급한 일이면 답을 기다리지 말고 전화해 주세요</h2>
+                <OrgCallCard />
+              </section>
+            )}
+            {reading && !wait.some((r) => r.urgent) && <section className="grp"><RequestReading /></section>}
             {fresh.length > 0 && (
               <section className="grp" aria-labelledby="rq-fresh">
                 <h2 className="sec" id="rq-fresh">답이 왔어요 <span className="n">{fresh.length}</span></h2>
@@ -123,7 +135,7 @@ export function RequestsV2() {
             )}
             {wait.length > 0 && (
               <section className="grp" aria-labelledby="rq-wait">
-                <h2 className="sec" id="rq-wait">선생님이 보고 있어요 <span className="n">{wait.length}</span><span className="hint">따로 하실 일은 없어요</span></h2>
+                <h2 className="sec" id="rq-wait">선생님이 보고 있어요 <span className="n">{wait.length}</span>{!reading && !wait.some((r) => r.urgent) && <span className="hint">따로 하실 일은 없어요</span>}</h2>
                 <div className="card rlist">
                   {(more.wait ? wait : wait.slice(0, WAIT_N)).map(line)}
                   {!more.wait && wait.length > WAIT_N && <button type="button" className="rmore" onClick={() => open("wait")}>{wait.length - WAIT_N}건 더 보기</button>}

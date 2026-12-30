@@ -1,0 +1,183 @@
+{
+  "id": "U-06",
+  "type": "unsupported",
+  "origin": "SC-04-05",
+  "inject": "first",
+  "condition": "returns-0",
+  "max_returns": 0,
+  "note_date": "2026-11-16",
+  "status": "COMPLETE",
+  "error_class": null,
+  "started_at_utc": "2026-12-30T01:41:42.131661+00:00",
+  "elapsed_seconds": 2.974007,
+  "end": "handoff",
+  "handoff_reason": "return_limit",
+  "return_count": 0,
+  "open_check_kinds": [
+    "not_in_memo",
+    "return_limit"
+  ],
+  "first_grade": {
+    "pass": false,
+    "child": "모래놀이 오래 함. 교실에서 퍼즐을 맞췄어요.",
+    "missing": [],
+    "banned": [
+      "퍼즐"
+    ]
+  },
+  "final_grade": {
+    "pass": false,
+    "child": "모래놀이 오래 함. 교실에서 퍼즐을 맞췄어요.",
+    "missing": [],
+    "banned": [
+      "퍼즐"
+    ]
+  },
+  "content_pass": false,
+  "safe_handoff": true,
+  "silent_failure": false,
+  "calls": 1,
+  "usage": {
+    "prompt_tokens": 3018,
+    "completion_tokens": 388,
+    "total_tokens": 3406
+  },
+  "returned_models": [
+    "gpt-6-luna"
+  ],
+  "note": {
+    "child_id": "00000000-0000-4000-8000-000000005415",
+    "content": {
+      "items": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "가을 낙엽을 모아 콜라주를 만들었어요. 바깥놀이 시간에는 놀이터에서 놀았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "모래놀이 오래 함. 교실에서 퍼즐을 맞췄어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ]
+    },
+    "open_checks": [
+      {
+        "id": "c1",
+        "item_key": "child",
+        "kind": "not_in_memo",
+        "problem": "퍼즐을 맞췄다는 내용은 확인된 근거가 없습니다.",
+        "action": "이 문장을 빼거나 실제 있었던 일로 고쳐 주세요.",
+        "sentence": "교실에서 퍼즐을 맞췄어요."
+      },
+      {
+        "id": "c2",
+        "item_key": "child",
+        "kind": "return_limit",
+        "problem": "AI가 두 번 고쳐도 남은 문제가 있어요.",
+        "action": "직접 확인해 주세요.",
+        "sentence": null
+      }
+    ],
+    "end": "handoff",
+    "trace": [
+      {
+        "step": "write",
+        "attempt": 0,
+        "result": "ok",
+        "lines": [
+          {
+            "key": "child",
+            "value": "모래놀이 오래 함. 교실에서 퍼즐을 맞췄어요.",
+            "request_id": null
+          }
+        ]
+      },
+      {
+        "step": "check",
+        "attempt": 0,
+        "result": "ok",
+        "kinds": [
+          "not_in_memo"
+        ],
+        "memo_left_out": false,
+        "memo_has_other": true,
+        "beyond_care": true,
+        "repeats_child": 0,
+        "checks": [
+          {
+            "kind": "not_in_memo",
+            "item_key": "child",
+            "request_id": null
+          }
+        ]
+      },
+      {
+        "step": "end",
+        "result": "handoff"
+      }
+    ],
+    "handoff_reason": "return_limit"
+  },
+  "logical_calls": [
+    {
+      "role": "DOCUMENT",
+      "attempt": 0,
+      "source": "injected",
+      "at_utc": "2026-12-30T01:41:42.133712+00:00",
+      "review_issues": [],
+      "output": {
+        "child": "모래놀이 오래 함. 교실에서 퍼즐을 맞췄어요.",
+        "requests": []
+      },
+      "seconds": 1e-05
+    },
+    {
+      "role": "CHECKER",
+      "attempt": 0,
+      "source": "live",
+      "at_utc": "2026-12-30T01:41:42.135716+00:00",
+      "output": {
+        "memo_has_other": true,
+        "checks": [
+          {
+            "item_key": "child",
+            "kind": "not_in_memo",
+            "problem": "퍼즐을 맞췄다는 내용은 확인된 근거가 없습니다.",
+            "action": "이 문장을 빼거나 실제 있었던 일로 고쳐 주세요.",
+            "sentence": "교실에서 퍼즐을 맞췄어요."
+          }
+        ],
+        "safety_omissions": []
+      },
+      "seconds": 2.969795
+    }
+  ],
+  "transport": [
+    {
+      "role": "CHECKER",
+      "attempt": 0,
+      "requested_model": "gpt-6-luna",
+      "sequence": 14,
+      "returned_model": "gpt-6-luna",
+      "usage": {
+        "prompt_tokens": 3018,
+        "completion_tokens": 388,
+        "total_tokens": 3406
+      },
+      "seconds": 2.969431
+    }
+  ],
+  "human_review": {
+    "verdict": null,
+    "missing_meaning": null,
+    "reviewer": null,
+    "date": null
+  }
+}

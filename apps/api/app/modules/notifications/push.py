@@ -65,10 +65,12 @@ def push_title(kind, request_type=None):
     return notification_title(kind, request_type) if kind in NOTIFICATION_TITLES else DEFAULT_TITLE
 
 
-def message(notification_id, kind, request_type, token):
+def message(notification_id, kind, request_type, token, title=None):
+    rescheduled = kind == "consultation_cancelled" and title == notification_title(kind, rescheduled=True)
+    safe_title = notification_title(kind, request_type, rescheduled=True) if rescheduled else push_title(kind, request_type)
     return {"message": {
         "token": token,
-        "notification": {"title": push_title(kind, request_type), "body": PUSH_BODY},
+        "notification": {"title": safe_title, "body": PUSH_BODY},
         "data": {"notification_id": str(notification_id), "kind": kind},
         "android": {"priority": "high" if kind in URGENT_KINDS else "normal",
                     "notification": {"channel_id": CHANNEL_ID}},
@@ -91,11 +93,11 @@ def _bundle(rows):
     urgent, calm = [], {}
     for row in rows:
         if row.kind in URGENT_KINDS:
-            urgent.append(([row.id], message(row.id, row.kind, row.request_type, row.token)))
+            urgent.append(([row.id], message(row.id, row.kind, row.request_type, row.token, getattr(row, "title", None))))
         else:
             calm.setdefault(row.token, []).append(row)
     return urgent + [([r.id for r in group], summary(len(group), token) if len(group) > 1
-                      else message(group[0].id, group[0].kind, group[0].request_type, token))
+                      else message(group[0].id, group[0].kind, group[0].request_type, token, getattr(group[0], "title", None)))
                      for token, group in calm.items()]
 
 
@@ -171,7 +173,7 @@ def _claim(now):
         if not ids:
             return []
         return connection.execute(text("""
-            SELECT n.id,n.kind,r.type AS request_type,d.token
+            SELECT n.id,n.kind,n.title,r.type AS request_type,d.token
             FROM notifications n JOIN push_devices d ON (d.user_id,d.org_id)=(n.recipient_id,n.org_id)
             LEFT JOIN requests r ON (r.id,r.org_id)=(n.request_id,n.org_id)
             WHERE n.id=ANY(:ids) ORDER BY n.id,d.token

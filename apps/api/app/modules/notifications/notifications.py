@@ -2,12 +2,13 @@
 
 from sqlalchemy import text
 
-from app.api.labels import parent_label
+from app.api.labels import PARENT_LABELS, parent_label
 from app.core.care import unregistered_pickup_key
-from app.core.constants import (CARE_REQUEST_TYPES, CARE_MESSAGE_NOTICE, CARE_UPDATED_NOTICE, UNREGISTERED_PICKUP_CHECK,
-                                care_report_body, care_undone_body, consultation_booking_body, notification_title,
+from app.core.constants import (CARE_REQUEST_TYPES, CARE_MESSAGE_NOTICE, CARE_UPDATED_NOTICE, DIRECTOR_NOTE_NOTICE,
+                                UNREGISTERED_PICKUP_CHECK,
+                                care_done_body, care_report_body, care_undone_body, consultation_booking_body, notification_title,
                                 rejection_body)
-from app.core.schedule import IMMEDIATE_KINDS, deliver_after
+from app.core.schedule import IMMEDIATE_KINDS, KST, deliver_after
 from app.modules.notifications import audit
 
 
@@ -26,7 +27,8 @@ def enqueue(connection, event, req, recipient_id, kind, body=None, *, dedupe_key
                 CASE WHEN CAST(:subject AS uuid) IS NULL THEN NULL ELSE :subject_type END,:subject)
         ON CONFLICT (dedupe_key) DO NOTHING RETURNING id,org_id,deliver_after
     """), {"org": org_id, "recipient": recipient_id, "request": req["id"] if req else None, "card": event["card_id"],
-           "kind": kind, "title": notification_title(kind, req.get("type") if req else None), "body": body,
+           "kind": kind, "title": notification_title(kind, req.get("type") if req else None,
+                                                     rescheduled=event.get("detail", {}).get("rescheduled", False)), "body": body,
            "key": dedupe_key or f"event:{event['id']}:{recipient_id}", "subject": subject_id, "subject_type": subject_type,
            "deliver": event["created_at"] if kind in IMMEDIATE_KINDS else deliver_after(
                                     event["created_at"], recipient["role"], req["risk_level"] if req else None,
@@ -111,6 +113,11 @@ def notify_event(connection, event, req, card):
             enqueue(connection, event, None, card["assignee_id"], "new_card")
         return
     to, action = event["to_status"], event["action"]
+    if action == "instructed" and to is None:  # 원장이 말만 남긴 글이에요. 말의 내용은 알림에 싣지 않아요.
+        teacher = req["assignee_id"] if card["kind"] == "director_report" else card["assignee_id"]
+        if teacher and teacher != event["actor_id"]:
+            enqueue(connection, event, req, teacher, "new_card", DIRECTOR_NOTE_NOTICE)
+        return
     if req.get("type") == "consultation" and action == "cancelled":
         # 상담 취소는 상태 알림(반려·정보 요청)과 겹치지 않게 취소 알림 하나만 보내요.
         from app.modules.consultations import cancellation
@@ -129,6 +136,8 @@ def notify_event(connection, event, req, card):
                 event["detail"].get("preferred_times"))
         return
     if req.get("type") in CARE_REQUEST_TYPES:
+        if event["detail"].get("copied"):  # 여러 날로 나눈 요청은 첫날 알림 하나면 돼요
+            return
         if action == "cancelled":
             recipient = req["assignee_id"] or connection.scalar(text(
                 "SELECT id FROM users WHERE org_id=:org AND role='director' AND is_active ORDER BY id LIMIT 1"),
@@ -168,7 +177,9 @@ def notify_event(connection, event, req, card):
             enqueue(connection, event, req, recipient, "care_requested")
         elif event["detail"].get("care_decision") in ("confirm", "complete"):
             enqueue(connection, event, req, req["requester_id"],
-                    "care_confirmed" if to == "assigned" else "completed", parent_label(to, req["type"], req["assignee_id"]))
+                    "care_confirmed" if to == "assigned" else "completed",
+                    care_done_body(parent_label(to, req["type"], req["assignee_id"]),
+                                   req.get("care_date") or req["created_at"].astimezone(KST).date(), event["created_at"]))
         return
     if action == "message_added":
         from app.modules.orchestration import store
@@ -214,7 +225,8 @@ def notify_event(connection, event, req, card):
         enqueue(connection, event, req, req["requester_id"], "completed")
     elif to in parent_kinds:
         kind = parent_kinds[to]
-        body = parent_label(to, req["type"], req["assignee_id"], req["parent_confirmed_at"], consult_question=action == "sent")
+        by_hand = action == "sent" and card and any(r["purpose"] == "manual" for r in card.get("links") or ())
+        body = parent_label(to, req["type"], req["assignee_id"], req["parent_confirmed_at"], consult_question="sent" if by_hand else action == "sent")
         if to == "sent_or_booked" and req["type"] == "consultation":
             booking = connection.execute(text("""
                 SELECT lower(period) AS start,upper(period) AS end,mode FROM consultation_bookings
@@ -229,6 +241,8 @@ def notify_event(connection, event, req, card):
         if action == "dismissed":
             body = rejection_body(event["detail"].get("reason_code"), event["detail"].get("reason_text"))
         enqueue(connection, event, req, req["requester_id"], kind, body)
+    elif action == "sent":  # 확정한 상담에 답했어요. 예약은 그대로라 예약 알림을 다시 보내지 않아요
+        enqueue(connection, event, req, req["requester_id"], "sent_or_booked", PARENT_LABELS["sent_or_booked"])
     if action == "escalated":
         director = connection.scalar(text("""
             SELECT id FROM users WHERE org_id=:org AND role='director' AND is_active ORDER BY id LIMIT 1
@@ -252,7 +266,7 @@ def notify_event(connection, event, req, card):
         if reply:
             # 재분류 이력의 보고 카드 연결은 두고 알림은 담임 회신 카드로 보내요.
             enqueue(connection, {**event, "card_id": reply["id"]}, req, reply["assignee_id"], "new_card")
-    elif to == "awaiting_review" and action != "risk_reclassified":
+    elif (to == "awaiting_review" and action != "risk_reclassified") or (action == "instructed" and to is None):
         automatic = action == "resumed" and event["detail"].get("automatic")
         if action != "resumed" or automatic:
             recipient = card["assignee_id"] if card else req["assignee_id"]
@@ -295,8 +309,7 @@ def _failed_photo_dates(connection, user, rows):
 
 def listing(user, page, size, sort):
     from app.core.db import transaction
-    from app.core import scope
-    from app.modules.requests.ports import get_requests
+    from app.modules.notifications.targets import Batch, enrich
     with transaction() as connection:
         # 발송·재시도 상태와 별개로 노출은 기존 계약의 deliver_after를 기준으로 해요.
         rows = [dict(row) for row in connection.execute(text(f'''
@@ -309,12 +322,10 @@ def listing(user, page, size, sort):
             rows.reverse()
         items = rows[(page-1)*size:page*size]
         # 담임 기간이 끝났거나 카드를 넘긴 선생님에게 옛 알림으로 보호자 글·아이 이름이 보이지 않게, 지금 볼 수 있는 것만 채워요.
-        found = get_requests(connection, user.org_id, {row['request_id'] for row in items if row['request_id']})
-        seen = {key: req for key, req in found.items() if scope.request_visible(connection, user, req)}
-        children = {c['id']: c for c in connection.execute(text(
-            "SELECT id,classroom_id,display_name FROM children WHERE org_id=:org AND id=ANY(CAST(:ids AS uuid[]))"),
-            {'org': user.org_id, 'ids': [row['child_id'] for row in items if row['child_id']]}).mappings()}
-        known = {key for key, child in children.items() if scope.child_visible(connection, user, child)}
+        batch = Batch(connection, user, items)
+        seen = {key: req for key, req in batch.data['requests'].items() if batch.request_visible(req)}
+        children = batch.data['children']
+        known = {child['id'] for child in batch.children}
         photo_dates = _failed_photo_dates(connection, user, items)
         for row in items:
             req, child = seen.get(row['request_id'], {}), row.pop('child_id')
@@ -323,7 +334,7 @@ def listing(user, page, size, sort):
             row.update(request_type=req.get('type'), request_title=req.get('title'),
                        child_name=children[child]['display_name'] if shown else None,
                        photo_date=photo_dates.get(row['dedupe_key']))
-        return {'items': items, 'total': len(rows), 'page': page, 'size': size}
+        return {'items': enrich(connection, user, items, batch=batch), 'total': len(rows), 'page': page, 'size': size}
 
 
 def read(user, notification_id):
@@ -337,4 +348,5 @@ def read(user, notification_id):
         '''), {'id': notification_id, 'org': user.org_id, 'user': user.id}).mappings().one_or_none()
         if row is None:
             scope._checked(user, None, False, "notification", notification_id)
-        return dict(row)
+        from app.modules.notifications.targets import enrich
+        return enrich(connection, user, [dict(row)])[0]

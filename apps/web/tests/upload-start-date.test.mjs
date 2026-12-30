@@ -25,4 +25,6 @@ test('시작일을 고르기 전에는 올리기를 막고 안내해요', async 
   });
   assert.match(html, /<button[^>]*disabled=""[^>]*>올리기<\/button>/);
   assert.match(html, /언제부터 쓸 자료인지 골라 주세요/);
+  assert.match(html, /적용 시작일은 자료를 쓸 날짜예요. 공개 예약이 아니에요/);
+  assert.match(html, /올리면 고른 공개 범위에 바로 보여요/);
 });

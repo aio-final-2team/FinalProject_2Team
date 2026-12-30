@@ -91,3 +91,8 @@ def make_notifications_due(data_backend, request_id):
                 UPDATE notifications SET deliver_after=least(deliver_after,now()) WHERE request_id=:id
             """), {"id": request_id})
 
+
+
+def message_content(rows):
+    """같은 대화를 서로 다른 사람이 볼 때 달라지는 작성자 표시만 빼고 원문·역할·시각을 비교해요."""
+    return [{key: value for key, value in row.items() if key != "sender_label"} for row in rows]

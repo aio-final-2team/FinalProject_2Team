@@ -13,7 +13,7 @@ from app.modules.orchestration import flow_audit
 from app.api.schemas.actions import MessageIn
 from app.api.schemas.requests import RequestCreateIn
 from app.core import config, scope, users
-from app.core.care import care_view, check_parent_change, input_detail, request_intent
+from app.core.care import care_view, check_parent_change, edited_title, input_detail, request_intent, sort_minute
 from app.core.consents import require_complete
 from app.core.constants import CARE_REQUEST_TYPES
 from app.core.errors import ApiError
@@ -21,7 +21,7 @@ from app.core.request_id import active_trace_id
 from app.modules.orchestration import store
 from app.modules.orchestration.interfaces import Incident
 from app.modules.orchestration.scope import build_scope
-from app.modules.requests import audit
+from app.modules.requests import audit, supervisor
 from app.modules.requests import care as care_service
 from app.modules.requests.events import record, set_status
 from app.modules.requests.ports import care, get_request, group_inquiries, messages
@@ -103,9 +103,17 @@ def valid_care_date(value, sent):
 
 
 def intake(conn, user, *, client_request_id, type, body, child_id, trace_id, design, previous_request_id=None,
-           pickup_guardian_id=None, source_note_id=None, consult_mode=None, care_date=None, same_day=None, sent_at=None, **care_fields):
+           pickup_guardian_id=None, source_note_id=None, consult_mode=None, care_date=None, same_day=None, sent_at=None,
+           care_dates=(), medications=(), med_index=None, days_from=None, quiet=False, date_unclear=False, **care_fields):
+    """care_dates는 여러 날, medications는 약이 둘 이상인 부탁이에요. 날마다 약마다 요청 하나예요.
+    첫날의 첫 약 요청을 돌려주고, 나머지는 days_from에 첫 요청을, med_index에 몇 번째 약인지를 적어 하나씩 더 만들어요."""
     from app.modules.daily_notes.notes import request_received
 
+    care_date, *more_days = sorted(set(care_dates)) or [care_date]
+    if len(medications) > 1:
+        med_index = 0
+    if medications:
+        care_fields |= medications[0]
     values = {"org": user.org_id, "user": user.id, "key": client_request_id}
     existing = text("SELECT * FROM requests WHERE requester_id=:user AND client_request_id=:key")
     old = conn.execute(existing, values).mappings().one_or_none()
@@ -136,14 +144,20 @@ def intake(conn, user, *, client_request_id, type, body, child_id, trace_id, des
         if care_date is not None and day is None:
             raise ApiError(422, "VALIDATION_FAILED", field="care_date")
         detail["care_date_source"] = "screen" if day is not None else None
-        day = day or today
+        day = day or (None if date_unclear else today)
+        if date_unclear:
+            detail.update(split_date_unclear=True, care_checks=["date"])
+        if days_from is not None:
+            detail["days_from"] = str(days_from)
+        if med_index is not None:
+            detail |= {"med_index": med_index, "care_checks": ["one_of_meds"]}  # 글에는 다른 약도 적혀 있어 두 번 먹이지 않게 알려요
     row = conn.execute(text("""
         INSERT INTO requests (org_id,classroom_id,child_id,requester_id,client_request_id,type,body,title,
                               previous_request_id,missing_fields,care_detail,source_note_id,intent,consult_mode,care_date,created_at)
         VALUES (:org,:class,:child,:user,:key,:type,:body,:title,:previous,CAST(:missing AS jsonb),CAST(:care AS jsonb),:note,:intent,:consult_mode,:day,COALESCE(:sent,now()))
         ON CONFLICT (requester_id,client_request_id) DO NOTHING RETURNING *
     """), {**values, "class": child["classroom_id"], "child": child_id, "type": type, "body": body,
-           "intent": request_intent(type, None), "title": body.split("\n")[0][:40], "previous": previous_request_id,
+           "intent": request_intent(type, None), "title": (body.split("\n")[0] if med_index is None else edited_title(type, detail, body.split("\n")[0]))[:40], "previous": previous_request_id,
            "care": json.dumps(detail), "note": source_note_id, "missing": json.dumps(missing),
            "consult_mode": consult_mode, "day": day, "sent": sent_at}).mappings().one_or_none()
     if row is None:
@@ -157,11 +171,45 @@ def intake(conn, user, *, client_request_id, type, body, child_id, trace_id, des
         req["assignee_id"] = homeroom_teacher(conn, req)
         assign(conn, user.org_id, req["id"], req["assignee_id"])
     event = record(conn, req, "created", actor_type="user", actor_id=user.id, to_status="received", trace_id=trace_id,
-                   **({"fields": [k for k in detail if k != "care_date_source"]} if type in CARE_REQUEST_TYPES else {}))
+                   **({"fields": [k for k in detail if k not in ("care_date_source", "days_from", "med_index", "care_checks")]} if type in CARE_REQUEST_TYPES else {}),
+                   **({"copied": True} if quiet or days_from is not None else {}))
     if design == "a":
         _enqueue(conn, req, msg["id"], trace_id, req["assignee_id"])
     request_received(conn, req, event)
+    for index, med, other in [(med_index, {}, other) for other in more_days] + [
+            (index, med, other) for index, med in enumerate(medications) if index for other in (care_date, *more_days)]:
+        key = "day:" + sha256(f"{req['id']}:{other}{f':{index}' if index else ''}".encode()).hexdigest()
+        intake(conn, user, client_request_id=key, type=type, body=body, child_id=child_id, trace_id=trace_id, design=design,
+               pickup_guardian_id=pickup_guardian_id, care_date=other, days_from=req["id"], med_index=index, **{**care_fields, **med})
     return req, True
+
+
+def day_group(conn, req):
+    """여러 날이나 여러 약으로 함께 접수한 요청들이에요(이 요청 포함, 할 날 순서)."""
+    return [dict(row) for row in conn.execute(text("""
+        SELECT * FROM requests WHERE org_id=:org AND requester_id=:user AND (id::text=:first OR care_detail->>'days_from'=:first)
+        ORDER BY care_date,id
+    """), dict(org=req["org_id"], user=req["requester_id"], first=req["care_detail"].get("days_from") or str(req["id"]))).mappings()]
+
+
+def other_days(conn, req):
+    """첫날 요청의 첫 글이면 함께 접수한 열린 다른 날이에요. 나중에 하루에만 덧붙인 글은 다른 날의 글이 아니라서 비어요."""
+    if req["care_detail"].get("days_from") or conn.scalar(text("""
+            SELECT count(*) FROM request_messages WHERE org_id=:org_id AND request_id=:id AND sender_id=:requester_id"""), req) != 1:
+        return []
+    return [row for row in day_group(conn, req) if row["id"] != req["id"] and row["status"] in ("received", "assigned")]
+
+
+def copied_input(conn, req, message_id):
+    """다른 요청의 글을 그대로 옮긴 입력인지 봐요. "day"는 여러 날 복사, "sibling"은 형제 복사예요.
+    글에 섞인 질문은 원래 요청이 한 번만 접수하고, 급한 말도 여러 날 복사에서는 되풀이해 보고하지 않아요."""
+    if req["type"] not in CARE_REQUEST_TYPES:
+        return None
+    first = conn.scalar(text("SELECT min(id) FROM request_messages WHERE org_id=:org_id AND request_id=:id"), req) == message_id
+    if first:
+        return "day" if req["care_detail"].get("days_from") else "sibling" if req["care_detail"].get("copied_from") else None
+    return "day" if conn.scalar(text("""SELECT EXISTS (SELECT FROM events WHERE org_id=:org AND request_id=:id AND action='message_added'
+        AND detail->>'copied'='true' AND detail->>'message_id'=:mid)"""), dict(org=req["org_id"], id=req["id"], mid=str(message_id))) else None
 
 
 def create_request(conn: Connection, org_id: UUID, requester_id: UUID, data: dict) -> UUID:
@@ -191,7 +239,7 @@ def add_message(conn, req, user, body):
     return msg | {"sender_role": user.role}, is_a
 
 
-def append_message(conn: Connection, org_id: UUID, request_id: UUID, sender_id: UUID, body: str) -> int:
+def append_message(conn: Connection, org_id: UUID, request_id: UUID, sender_id: UUID, body: str, *, beside: bool = False) -> int:
     """보호자 글은 새 입력 판, 사람 승인 직후의 회신은 배정 없는 대화 행으로 남긴다."""
     req = get_request(conn, org_id, request_id, lock=True)
     if sender_id == req["requester_id"]:
@@ -199,7 +247,8 @@ def append_message(conn: Connection, org_id: UUID, request_id: UUID, sender_id: 
         parent = _user(conn, org_id, sender_id, "parent")
         msg, _ = parent_message(conn, parent, request_id, MessageIn(body=body).body)
         return msg["id"]
-    if req["status"] != "approved":
+    # beside: 확정한 상담에 이어 쓴 글이라 요청 상태를 그대로 둔 채 답한다.
+    if req["status"] != "approved" and not beside:
         raise ApiError(409, "INVALID_TRANSITION")
     staff = _user(conn, org_id, sender_id, "teacher", "director")
     scope.request_in_scope(staff, request_id, connection=conn)
@@ -311,11 +360,15 @@ def followup_body(dialogue, item):
     start, end = item["evidence_start"], item["evidence_end"]
     if start is None:
         return dialogue[-1]["body"]
-    ranges = (item.get("flags") or {}).get("consultation_spans") or [(start, end)]
+    # 조각만 옮기면 "그날"이 언제인지 잃는다. 그 말이 가리키는 보호자의 앞말을 괄호로 같이 옮긴다.
+    flags = item.get("flags") or {}
+    ranges, leans = flags.get("consultation_spans") or [(start, end)], flags.get("leans_on") or ()
+    whole = "\n".join(msg["body"] for msg in dialogue)
     offset, parts = 0, []
     for msg in dialogue:
         for start, end in ranges:
-            body = msg["body"][max(start-offset, 0):max(end-offset, 0)]
+            left, right = max(start, offset), min(end, offset + len(msg["body"]))
+            body = supervisor.with_leans(whole, left, right, leans) if left < right else ""
             if msg["sender_role"] == "parent" and body.strip():
                 parts.append(body)
         offset += len(msg["body"]) + 1
@@ -362,6 +415,15 @@ def create_followup(conn: Connection, org_id: UUID, dispatch_id: UUID, confirmed
     return linked["id"]
 
 
+def _quoted_time(dialogue, item):
+    """나눈 AI가 귀가 글에서 인용한 시각이 "오후 4시"처럼 또렷할 때만 시간 칸(HH:MM)에 옮겨요. "4시"나 두 시각이면 비워 둬요."""
+    if item["work_type"] != "pickup" or item["evidence_start"] is None:
+        return {}
+    piece = "\n".join(msg["body"] for msg in dialogue)[item["evidence_start"]:item["evidence_end"]]
+    times = {sort_minute(piece[a:b]) for a, b in (item.get("flags") or {}).get("care_spans") or ()} - {None}
+    return {"pickup_time": "{:02d}:{:02d}".format(*divmod(times.pop(), 60))} if len(times) == 1 else {}
+
+
 def create_care_split(conn: Connection, org_id: UUID, item: dict) -> UUID | None:
     """함께 적힌 투약·귀가와, 케어 글에 섞인 질문을 보호자의 별도 요청으로 만든다.
 
@@ -376,6 +438,9 @@ def create_care_split(conn: Connection, org_id: UUID, item: dict) -> UUID | None
         return None
     if req["type"] == item["work_type"] or (req["child_id"], req["classroom_id"]) != (item["child_id"], item["classroom_id"]):
         return None
+    if req["status"] == "rejected" and conn.scalar(text(
+            "SELECT EXISTS (SELECT FROM events WHERE org_id=:org_id AND request_id=:id AND action='cancelled')"), req):
+        return None  # 나누는 사이에 보호자가 취소했어요. 선생님이 돌려보낸 요청에 섞인 질문은 그대로 접수해요
     parent = _user(conn, org_id, req["requester_id"], "parent")
     dialogue = messages(conn, org_id, req["id"])
     while dialogue and dialogue[-1]["sender_role"] != "parent":
@@ -386,7 +451,13 @@ def create_care_split(conn: Connection, org_id: UUID, item: dict) -> UUID | None
     linked, created = intake(conn, parent, type=item["work_type"], body=followup_body(dialogue, item),
                              child_id=req["child_id"], client_request_id="care-split:" + sha256(key.encode()).hexdigest(),
                              design=config.settings.agent_design, trace_id=item["trace_id"],
-                             sent_at=dialogue[-1]["created_at"])
+                             sent_at=dialogue[-1]["created_at"],
+                             date_unclear=item["work_type"] in CARE_REQUEST_TYPES and bool(
+                                 req["care_detail"].get("care_date_source")
+                                 or "date" in req["care_detail"].get("care_checks", ())
+                                 or req.get("care_date") and req["care_date"] != req["created_at"].astimezone(KST).date()
+                                 or (item.get("flags") or {}).get("leans_on")),
+                             **_quoted_time(dialogue, item))
     if created:
         record(conn, req, "checked", dispatch_id=str(item["id"]), care_split_request_id=str(linked["id"]))
     return linked["id"]

@@ -28,12 +28,12 @@ def account_backend(request, monkeypatch):
             connection.execute(text("DELETE FROM accounts"))
             connection.execute(text("DELETE FROM phone_verifications"))
         from app.core import users
-        from app.modules.accounts import accounts, refresh_tokens
+        from app.modules.accounts import accounts, onboarding, refresh_tokens
         from app.modules.consents import consents
     else:
-        from app.mock import accounts, consents, refresh_tokens
+        from app.mock import accounts, consents, onboarding, refresh_tokens
         users = store
-    for name, value in (("accounts", accounts), ("users", users), ("consents", consents), ("refresh_tokens", refresh_tokens)):
+    for name, value in (("accounts", accounts), ("users", users), ("consents", consents), ("onboarding", onboarding), ("refresh_tokens", refresh_tokens)):
         monkeypatch.setattr(backend, name, value)
     return request.param
 

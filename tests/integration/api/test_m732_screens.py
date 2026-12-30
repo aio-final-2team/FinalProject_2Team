@@ -331,7 +331,7 @@ def test_past_day_photos_go_home_with_that_day(live, client, teacher):
     page.get_by_role("button", name=re.compile(r"2장 · 1가정에 보내기")).click()
     page.get_by_text("확인할 얼굴 1개가 있는 사진 1장은 뺐어요", exact=False).wait_for()
     page.get_by_role("button", name=re.compile(r"1장 · 1가정에 보내기")).click()
-    page.get_by_text("1장을 1가정 앨범에 보냈어요.", exact=True).wait_for()
+    page.get_by_text("1장을 1가정 앨범에 보냈어요", exact=True).wait_for()
     assert [q for q, _ in sent] == [f"taken_on={past}"] * 2
     assert sent[0][1] == {"photo_ids": [ok, held]} and sent[1][1] == {"photo_ids": [ok]}
     private(page)

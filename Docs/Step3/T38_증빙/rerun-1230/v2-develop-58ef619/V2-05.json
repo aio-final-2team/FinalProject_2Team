@@ -1,0 +1,34 @@
+{
+  "id": "V2-05",
+  "commit": "58ef61983a3586d16f42fb0c06b94f998c64e07c",
+  "worktree_dirty": false,
+  "ran_at_utc": "2026-12-30T01:28:22.914318+00:00",
+  "python": "3.12.7",
+  "network": "사용 안 함(가짜 AI)",
+  "tool": "tools/t38_v2_recheck.py",
+  "runner": "손영민(Claude Code로 실행)",
+  "input": {
+    "completed_at": "2026-12-02T13:42:00+09:00",
+    "request": {
+      "request_id": "pickup-1",
+      "type": "pickup",
+      "text": "[TEST] 가상 요청",
+      "care": {
+        "pickup_guardian_id": "g-1",
+        "pickup_name": "할머니",
+        "completed_at": "2026-12-02T13:42:00+09:00",
+        "result_line": "귀가 요청을 완료 처리했어요",
+        "missing_fields": []
+      }
+    }
+  },
+  "expected": "완료 문장은 '귀가 요청을 완료 처리했어요'이고, 완료를 누른 시각(13:42)이 귀가·투약 시각처럼 나오지 않는다",
+  "observed_1202": "13시 42분에 귀가했어요",
+  "actual": {
+    "result_line": "귀가 요청을 완료 처리했어요",
+    "note_line": "할머니 인계 요청이 있었어요 — 귀가 요청을 완료 처리했어요",
+    "ask_line": "12월 2일에 접수된 귀가 요청은 인계 완료로 표시돼 있어요.",
+    "time_shown": []
+  },
+  "pass": true
+}
