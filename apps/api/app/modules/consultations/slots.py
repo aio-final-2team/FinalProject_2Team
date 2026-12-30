@@ -25,10 +25,26 @@ PREFERENCE_PROMPT = """학부모가 적은 글에서 상담 희망 시간만 JSO
 - '저녁'·'퇴근하고'·'출근 전'처럼 숫자 없이 말한 때도 그 말이 보통 가리키는 시각을 after·before에 적는다. 앱은 이 시각을 school_work_hours와 견줘 원이 여는 때인지 보고, 아니면 그 까닭을 보호자에게 알린다. 저녁을 pm으로만 적으면 앱은 낮 12시부터 좋다는 뜻으로 읽어, 보호자가 못 온다고 한 낮 시간을 내놓는다. 그냥 '오전'·'오후'라고만 했으면 part_of_day로 충분하다.
 - 요일이나 날마다 바라는 시각이 달라 위의 칸 한 벌에 다 담기지 않으면, 첫 번째를 위에 적고 나머지를 others에 하나씩 적는다. 한 벌로 뭉치면 보호자가 말하지 않은 요일과 시각의 짝이 생기고, 하나만 적으면 된다고 한 다른 때를 앱이 모른다. 한 벌에 담기면 others는 빈 목록이다.
 - 안 된다는 날·요일·때와 일이 있었던 날은 희망이 아니다. 안 되는 요일이나 때는 빼고 나머지를 weekdays·part_of_day에, 안 되는 날짜는 except_dates에 둔다.
-- previous가 있으면 직전에 읽어 둔 희망이다. text가 바꾼 조건만 바꾸고 나머지를 previous에서 이어 받아 최종 희망 전체를 적고 complete=true로 둔다. 조건을 없앴으면 그 조건은 빼고, 둘째 희망만 고쳤으면 첫째는 그대로 적는다. 무엇을 바꾼 것인지 모르면 unclear=true다. previous.invalid_date=true면 앞의 변경을 못 읽은 상태이므로 더 옛 조건을 지어 복구하지 않는다. previous가 없으면 complete=false다.
 - text는 보호자가 차례로 보낸 글을 이어 붙인 것일 수 있다. 앞에서 바란 날 대신 뒤에서 다른 날을 말했으면 뒤의 날이 희망이고, 앞의 날은 버린다. 뒤의 글이 말하지 않은 조건은 앞의 것을 그대로 둔다.
 - 떨어진 날 여럿을 바라면 첫날부터 끝날까지로 두고, 사이에 바라지 않은 날은 except_dates에 둔다.
 - 글에 희망이 없으면 null·빈 목록으로 둔다. 날짜를 말했지만 못 정했거나 여러 희망 중 무엇을 바꾸는지 모르면 unclear=true다. 이때 임의의 날짜·시각을 고르지 않는다. 희망을 정할 수 있거나 희망 이야기가 없으면 unclear=false다."""
+
+
+REVISION_PROMPT = """
+previous가 있는 입력은 새 신청이 아니라 이미 제안한 후보가 맞지 않아 다시 찾는 화면에서 왔다.
+기존 출력 모양 대신 아래 변경 계획 하나만 JSON으로 답한다. 글의 뜻은 네가 읽고, 앱은 계획에 따라 앞 희망의 묶음을 이어 붙인다.
+{"revision": "keep"|"change"|"unclear", "wishes": [{"calendar": {}, "time": {}}]}
+revision은 새 희망 조건을 정했는지 나타낸다.
+- keep: 새 날짜·요일·시각 조건을 제시하지 않고 후보를 다시 부탁하는 글이다. wishes는 쓰지 않는다. 앱이 직전 희망으로 후보를 다시 찾는다.
+- change: 바꿀 조건을 읽었고 어느 희망에 적용할지도 정해졌다. wishes에 변경 뒤 남을 희망을 전부 적는다.
+- unclear: 새 조건을 말했으나 뜻이나 적용 대상을 정할 수 없다. wishes는 쓰지 않는다. 앱은 후보를 비우고 보호자에게 날짜와 시간을 다시 물으므로, 단지 새 조건이 없다는 이유로 이 상태를 고르지 않는다.
+change의 각 희망에는 calendar와 time을 모두 쓴다.
+calendar에는 date_from/date_to/weekdays/except_dates, time에는 after/before/part_of_day만 넣는다.
+각 묶음은 새 글에서 읽은 값만 적거나, 바꾸지 않은 앞 묶음을 잇는 {"from": 0} 모양으로 적는다. from 번호는 previous의 첫 희망이 0, others가 차례로 1, 2다. from과 새 값은 한 묶음에 섞지 않는다.
+날짜·요일 묶음과 시각 묶음은 각각 통째로 교체한다. 새로 정한 묶음에 옛 경계를 복사하지 않는다. 새 글이 날짜·요일과 시각을 모두 정했으면 두 묶음 모두 새 값이다. 묶음의 제한을 없앴으면 {}로 둔다.
+특정 희망만 고쳤다면 나머지 희망도 from으로 남긴다. 어느 희망을 고치는지 알 수 없으면 임의로 짝짓지 않는다.
+previous.invalid_date=true는 앞 변경이 미해결인 상태다. from으로 복구할 수 없고, 새 희망을 직접 정해야 한다.
+"""
 
 
 def _clock(minutes):
@@ -214,6 +230,45 @@ def continue_preference(initial, updated):
     return dict(unique[0], **({"others": unique[1:]} if len(unique) > 1 else {}))
 
 
+def _revision_preference(answer, previous, times):
+    """새로 읽은 묶음과 앞 묶음의 참조를 구별해요. 원문의 뜻은 AI가 정해요."""
+    if not isinstance(answer, dict) or set(answer) - {"revision", "wishes"}:
+        raise ValueError("희망 변경 계획 형식 오류")
+    state, rows = answer.get("revision"), answer.get("wishes")
+    if state in ("keep", "unclear"):
+        if rows:
+            raise ValueError("희망 변경 상태와 목록이 달라요")
+        found = previous if state == "keep" else {"invalid_date": True}
+    elif state == "change" and isinstance(rows, list) and rows:
+        old, result = wishes_of(previous), []
+        for row in rows:
+            if not isinstance(row, dict) or set(row) != {"calendar", "time"}:
+                raise ValueError("희망 변경 묶음 형식 오류")
+            merged, written = {}, list(times)
+            for name, keys in (("calendar", DATE_KEYS | {"except_dates"}), ("time", TIME_KEYS)):
+                group = row[name]
+                if not isinstance(group, dict):
+                    raise ValueError("희망 변경 묶음 형식 오류")
+                if "from" in group:
+                    index = group["from"]
+                    if (set(group) != {"from"} or type(index) is not int or not 0 <= index < len(old)
+                            or previous.get("invalid_date")):
+                        raise ValueError("이어받을 희망이 없어요")
+                    group = {key: value for key, value in old[index].items() if key in keys}
+                    if name == "time":
+                        written.extend((_minutes(group[key]), True) for key in ("after", "before") if key in group)
+                elif set(group) - keys:
+                    raise ValueError("희망 변경 묶음의 칸이 달라요")
+                merged.update(group)
+            checked = _checked_one(merged, written)
+            if checked and checked not in result:
+                result.append(checked)
+        found = dict(result[0], **({"others": result[1:]} if len(result) > 1 else {})) if result else None
+    else:
+        raise ValueError("희망 변경 상태를 읽지 못했어요")
+    return dict(found or {}, _complete=True)
+
+
 class _DateWeekdayMismatch(ValueError):
     pass
 
@@ -248,16 +303,14 @@ def read_preference(preferred_times, now, model=None, fallback=None, closed=(), 
         data, prompt = preference_input(preferred_times, now, written_on=written_on, written_fragments=written_fragments), PREFERENCE_PROMPT
         if previous is not None:
             data["previous"] = previous
+            prompt += REVISION_PROMPT
         times = [time for time, _ in _written_times(preferred_times)]
         first = {"invalid_date": True}
         for attempt in range(2):
             try:
                 answer = ask("상담 희망 시간", prompt, data, MASKED, model=model)
-                found = checked_preference(answer, times)
-                if previous is not None:
-                    if answer.get("complete") is not True and not (found or {}).get("invalid_date"):
-                        raise ValueError("최종 희망을 읽지 못했어요")
-                    found = dict(found or {}, _complete=True)
+                found = (_revision_preference(answer, previous, times) if previous is not None
+                         else checked_preference(answer, times))
                 if attempt:
                     return found
                 first = found

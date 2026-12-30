@@ -277,7 +277,7 @@ def run_worker(ports, incident, assignments, inputs, model):
                         pref = box.read_wish(preferences[item] if item in preferences else _preference(body, today))
                     args = _slot_args(pref, today, args)
                     if args is None:
-                        box.result = RoleResult(item, needs_info=(slot_question([], beyond=beyond_window(pref, today)),))
+                        box.result = RoleResult(item, needs_info=(slot_question([], beyond=beyond_window(pref, today), unclear=bool((pref or {}).get("invalid_date"))),))
                         break
                 # 작성기의 별도 실행 스레드도 이 호출의 문맥만 복사한다.
                 token = related_questions.set(related if name == "draft_answer" else ())

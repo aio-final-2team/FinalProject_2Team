@@ -375,7 +375,7 @@ class Toolbox:
                 self.candidates = rows[:3]
                 if outside and not self.candidates:
                     return RoleResult(item, (outside_reply(self.wish, self._mode(conn)),))
-                if question := slot_question(self.candidates, beyond=beyond_window(self.wish, s.today)):
+                if question := slot_question(self.candidates, beyond=beyond_window(self.wish, s.today), unclear=bool((self.wish or {}).get("invalid_date"))):
                     return RoleResult(item, needs_info=(question,))
                 return self.candidates
             if name == "documents":
@@ -431,9 +431,11 @@ def outside_reply(wish, mode):
         "passed": False, "issues": [{"field": "상담 시간", "problem": problem} for problem in problems], "attempt": 0}})
 
 
-def slot_question(candidates, *, beyond=False):
+def slot_question(candidates, *, beyond=False, unclear=False):
     if not holds.slots_empty(candidates):
         return None
+    if unclear:
+        return "바꾸려는 날짜와 시간을 함께 알려 주세요. 앞서 알린 희망은 남아 있어요."
     if beyond:
         return f"상담은 오늘부터 {CONSULTATION_WINDOW_DAYS}일 안의 날짜로 잡을 수 있어요. 그 안에서 가능한 날짜를 알려 주세요."
     return "다른 가능한 날짜를 알려 주세요."

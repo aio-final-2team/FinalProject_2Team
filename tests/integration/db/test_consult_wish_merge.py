@@ -11,14 +11,13 @@ from tests.integration.db.test_fx_fail_preferred import future
 from tests.integration.db.test_fx_fail_replies import request, split
 
 
-def create(engine, monkeypatch):
+def create(engine, monkeypatch, *, body="[TEST] 상담 부탁해요"):
     from app import backend
     from app.modules.consultations import cancellation
     monkeypatch.setattr(backend, "consultation_cancellation", cancellation)
     day = str(future(4))
     state = {'answer': dict(date_from=day, date_to=day, before='16:00')}
     monkeypatch.setattr(slots, 'read_preference', lambda *a, **kw: state['answer'])
-    body = '[TEST] 상담 부탁해요'
     rid = request(engine, body, kind='consultation')
     run(engine, rid, split(body, kind='consultation'))
     return rid, state
@@ -68,3 +67,26 @@ def test_unread_change_is_saved_and_does_not_make_candidates(db_client, seeded_d
     assert result.json()['slots'] == []
     assert wish(seeded_db, rid) == {'invalid_date': True}
     assert db_client.get(f'{BASE}/requests/{rid}', headers=auth(seed.PARENT)).json()['request']['status'] == 'needs_info'
+
+
+def test_ambiguous_change_keeps_the_original_text_and_history_on_both_screens(db_client, seeded_db, monkeypatch):
+    first = '[TEST] 1월 6일 16시 이전이나 7일 15시 이후에 상담하고 싶어요'
+    rid, state = create(seeded_db, monkeypatch, body=first)
+    state['answer'] = {'invalid_date': True}
+    change(db_client, rid, '[TEST] 8일로 바꿀게요')
+    for user in (seed.PARENT, seed.TEACHER):
+        view = db_client.get(f'{BASE}/requests/{rid}', headers=auth(user)).json()
+        assert any(row['body'] == first and row['sender_role'] == 'parent' for row in view['messages'])
+        assert view['consultation']['slots'] == []
+        assert view['consultation']['question'] == '바꾸려는 날짜와 시간을 함께 알려 주세요. 앞서 알린 희망은 남아 있어요.'
+        assert [row['text'] for row in view['consultation']['wishes']] == ['[TEST] 8일로 바꿀게요']
+    assert wish(seeded_db, rid) == {'invalid_date': True}
+
+
+def test_keep_plan_uses_saved_conditions_and_still_offers_candidates(db_client, seeded_db, monkeypatch):
+    rid, state = create(seeded_db, monkeypatch)
+    original = wish(seeded_db, rid)
+    state['answer'] = slots._revision_preference({'revision': 'keep'}, original, [])
+    result = change(db_client, rid, '[TEST] 병원 일정이 생겨 다른 시간으로 부탁드려요')
+    assert result.json()['slots']
+    assert wish(seeded_db, rid) == original

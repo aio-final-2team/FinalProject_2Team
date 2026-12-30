@@ -239,13 +239,19 @@ export function ConsultV2() {
   if (!b) {
     const waiting = d.request.status === "needs_info";
     const pref = waiting ? preferred(requestId) : null, slots = d.consultation?.slots ?? [], plan = planOf(d.request.status, slots);
+    const question = waiting ? d.consultation?.question : null;
+    const firstMessage = d.messages?.find((message) => message.sender_role === "parent")?.body;
     return (
       <><Head title={title} sub={sub(term(d.request.status_label))} {...back} />
         <main className="main">
           {pref && slots.some((x) => x.status === "proposed") && <OnLine motion="scan">보호자가 원하는 때를 보고 {SCHEDULE_AGENT}가 새 시간 후보를 다시 골랐어요</OnLine>}
-          <OnState mood={waiting ? "working" : "empty"} title={plan.title} sub={pref ? `원하는 때: ${pref}. ${plan.sub}` : plan.sub}>
+          <OnState mood={waiting ? "working" : "empty"} title={plan.title} sub={question ?? (pref ? `원하는 때: ${pref}. ${plan.sub}` : plan.sub)}>
             <Link to="/teacher/inbox" className="btn">받은함 열기</Link>
           </OnState>
+          {question && <section className="card" aria-label="보호자가 알린 희망">
+            {firstMessage && <p className="fn">처음 보낸 글: {firstMessage}</p>}
+            {(d.consultation?.wishes ?? []).map((wish, i) => <p className="fn" key={i}>{day(wish.at)} {hm(wish.at)}에 알린 때: {wish.text}</p>)}
+          </section>}
           <Cancels items={d.consultation?.cancellations} />
         </main></>
     );

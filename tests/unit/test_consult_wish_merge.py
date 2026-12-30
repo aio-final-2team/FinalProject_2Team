@@ -223,7 +223,7 @@ def test_a_complete_ai_revision_can_clear_time_or_change_only_one_alternative():
 
 def test_the_model_reads_the_previous_wish_before_replacing_conditions():
     model=Mock()
-    model.json.return_value=dict(date_from='2027-01-08',date_to='2027-01-08',complete=True)
+    model.json.return_value={'revision': 'change', 'wishes': [{'calendar': {'date_from': '2027-01-08', 'date_to': '2027-01-08'}, 'time': {}}]}
     updated=slots.read_preference('[TEST] 시간은 상관없고 8일이면 돼요',NOW,model=model,previous=FIRST)
     assert json.loads(model.json.call_args.args[1])['previous']==FIRST
     assert slots.continue_preference(FIRST,updated)==dict(date_from='2027-01-08',date_to='2027-01-08')
@@ -267,3 +267,77 @@ def test_today_is_not_a_past_wish_when_reusing_saved_conditions(monkeypatch):
 def test_reading_status_flags_are_booleans(answer):
     with pytest.raises(ValueError):
         slots.checked_preference(answer)
+
+
+def revision(answer, previous=FIRST, text='[TEST] 새로 알린 상담 희망'):
+    model = Mock()
+    model.json.return_value = answer
+    return slots.continue_preference(previous, slots.read_preference(text, NOW, model=model, previous=previous))
+
+
+@pytest.mark.parametrize('text', ['[TEST] 다른 시간은 없을까요?', '[TEST] 병원 일정이 생겨 다른 시간으로 부탁드려요'])
+def test_no_new_conditions_reuses_the_last_wish(text):
+    assert revision({'revision': 'keep'}, text=text) == FIRST
+
+
+def test_new_calendar_and_time_groups_cannot_inherit_an_old_time_bound():
+    answer = {'revision': 'change', 'wishes': [
+        {'calendar': {'weekdays': [1]}, 'time': {'after': '15:00'}},
+        {'calendar': {'weekdays': [3]}, 'time': {'after': '10:00'}},
+    ]}
+    assert revision(answer) == {'weekdays': [1], 'after': '15:00', 'others': [{'weekdays': [3], 'after': '10:00'}]}
+
+
+def test_each_alternative_explicitly_names_the_group_it_keeps():
+    prior = dict(FIRST, others=[dict(date_from='2027-01-07', date_to='2027-01-07', after='15:00')])
+    answer = {'revision': 'change', 'wishes': [
+        {'calendar': {'from': 0}, 'time': {'from': 0}},
+        {'calendar': {'date_from': '2027-01-08', 'date_to': '2027-01-08'}, 'time': {'from': 1}},
+    ]}
+    assert revision(answer, prior) == dict(FIRST, others=[dict(date_from='2027-01-08', date_to='2027-01-08', after='15:00')])
+    assert revision({'revision': 'change', 'wishes': [{'calendar': {'from': 0}, 'time': {}}]}) == {
+        'date_from': '2027-01-06', 'date_to': '2027-01-06'}
+
+
+@pytest.mark.parametrize('answer', [
+    {'revision': 'unclear'},
+    {'revision': 'change', 'wishes': []},
+    {'revision': 'change', 'wishes': [{'calendar': {'from': 2}, 'time': {}}]},
+    {'revision': 'change', 'wishes': [{'calendar': {'from': True}, 'time': {}}]},
+    {'revision': 'change', 'wishes': [{'calendar': {'from': 0, 'weekdays': [1]}, 'time': {}}]},
+    {'revision': 'change', 'wishes': [{'calendar': {'from': 0}}]},
+    {'revision': 'keep', 'wishes': [{'calendar': {}, 'time': {}}]},
+])
+def test_incomplete_or_ambiguous_revision_does_not_make_candidates(answer):
+    assert revision(answer) == {'invalid_date': True}
+
+
+def test_failed_previous_wish_cannot_be_recovered_by_referencing_it():
+    prior = {'invalid_date': True}
+    assert revision({'revision': 'keep'}, prior) == prior
+    assert revision({'revision': 'change', 'wishes': [{'calendar': {'from': 0}, 'time': {}}]}, prior) == prior
+
+
+def test_ambiguous_revision_question_distinguishes_missing_meaning_from_a_full_calendar():
+    from agents.graphs.role_tools import slot_question
+    question = slot_question([], unclear=True)
+    assert '앞서 알린 희망은 남아 있어요' in question
+    assert '날짜와 시간' in question
+
+
+SINGLE_CONTROLS = json.loads((Path(__file__).parents[1] / 'fixtures/consult_single_controls.json').read_text())
+
+
+@pytest.mark.parametrize('row', SINGLE_CONTROLS, ids=lambda row: f"{row['id']}-{row['turn']}")
+def test_eight_single_wishes_replay_their_previous_actual_answers(row):
+    """단일 상담 8문장의 과거 24회 출력을 재생해요. 새 실제 AI 측정은 아니에요."""
+    model = Mock()
+    model.json.side_effect = row['answers']
+    result = slots.settle_wish(slots.read_preference('[TEST] ' + row['text'], NOW, model=model, written_on=NOW), NOW.date(), []) or {}
+    assert result == row['wish']
+
+
+def test_inherited_explicit_morning_clock_is_not_reinterpreted_as_an_afternoon_clock():
+    prior = dict(date_from='2027-01-06', date_to='2027-01-06', after='06:00', before='07:00')
+    changed = revision({'revision': 'change', 'wishes': [{'calendar': {'date_from': '2027-01-08', 'date_to': '2027-01-08'}, 'time': {'from': 0}}]}, prior)
+    assert changed == dict(date_from='2027-01-08', date_to='2027-01-08', after='06:00', before='07:00')

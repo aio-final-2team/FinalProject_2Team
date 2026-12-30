@@ -377,7 +377,7 @@ def reoffer_candidates(connection, req, card, dispatch_ids, now, preference, *, 
     outside = bool((preference or {}).get("outside_hours"))
     candidates = [] if ask_teacher else _slot_candidates(connection, req, card["assignee_id"], now, preference)
     ask_teacher = ask_teacher or outside and not candidates
-    question = None if ask_teacher else slot_question(candidates, beyond=beyond_window(preference, now.date()))
+    question = None if ask_teacher else slot_question(candidates, beyond=beyond_window(preference, now.date()), unclear=bool(preference.get("invalid_date")))
     if question:
         cards.save_review(connection, org, key, CardDraft("needs_info", "consultation", {"text": question}))
     else:

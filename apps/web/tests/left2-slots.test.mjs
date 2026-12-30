@@ -19,3 +19,17 @@ test('[TEST] U41 다른 후보를 보낸 뒤 앞선 충돌 안내를 지워요',
   assert.ok(!view().some(n=>text(n).includes('다른 시간을 골라 주세요')));
   assert.deepEqual(said,[]);
 });
+
+test('[TEST] 확인할 변경은 빈 시간 부족으로 안내하지 않고 앞 희망과 함께 남아요', () => {
+  globalThis.talk = { index: 0, states: [] };
+  const question = '바꾸려는 날짜와 시간을 함께 알려 주세요. 앞서 알린 희망은 남아 있어요.';
+  const tree = ConsultSlots({requestId:'r', status:'needs_info', onSay(){}, consultation:{slots:[], question, wishes:[
+    {text:'[TEST] 1월 6일 16시 이전이나 7일 15시 이후',at:'2026-12-30T01:00:00Z'},
+    {text:'[TEST] 8일로 바꿀게요',at:'2026-12-30T02:00:00Z'},
+  ]}});
+  const shown = text(tree);
+  assert.ok(shown.includes(question));
+  assert.ok(shown.includes('1월 6일 16시 이전이나 7일 15시 이후'));
+  assert.ok(shown.includes('8일로 바꿀게요'));
+  assert.ok(!shown.includes('빈 시간을 찾지 못했어요'));
+});
