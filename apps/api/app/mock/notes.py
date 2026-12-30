@@ -7,7 +7,7 @@ from uuid import UUID, uuid4
 from agents.graphs.daily_note import source_request_ids
 from app.core.photos import profile_view
 from app.core.errors import ApiError
-from app.core.note_content import corrected_meals, restore_supplies, supplies_changed, validate_content
+from app.core.note_content import corrected_meals, resolved_for_patch, restore_supplies, supplies_changed, validate_content
 from app.core.consents import require_complete
 from app.core.care import note_content, sync_request_note
 from app.core.care_date import care_day
@@ -314,17 +314,22 @@ def patch(user, note_id, body):
         if not set(body.resolved_checks).issubset({c["id"] for c in note.open_checks}):
             # 저장된 확인 항목과 대조해야 아는 조건이라 형식 오류(422)가 아니라 서버 검사(409)다(API 설계 4.1)
             raise ApiError(409, "INVALID_TRANSITION", open_checks=note.open_checks)
-        remaining = [c for c in note.open_checks if c["id"] not in body.resolved_checks]
+        if body.content is not None:
+            _check_sources(user, body.content, note.child_id)
+        input_supplies = store.state().note_inputs[note.input_id].supplies or ""
+        content = restore_supplies(
+            body.content.model_dump(exclude_none=True) if body.content is not None else note.content,
+            note.open_checks, body.resolved_checks, input_supplies)
+        validate_content(content)
+        resolved_ids = resolved_for_patch(
+            note.content, content, note.open_checks, body.resolved_checks,
+            input_supplies, edited=body.content is not None)
+        remaining = [c for c in note.open_checks if c["id"] not in resolved_ids]
         if body.confirm and remaining:
             raise ApiError(409, "INVALID_TRANSITION", open_checks=remaining)
         previous_status = note.status
         previous_content = deepcopy(note.content)
-        if body.content is not None:
-            _check_sources(user, body.content, note.child_id)
-            note.content = body.content.model_dump(exclude_none=True)
-        note.content = restore_supplies(
-            note.content, note.open_checks, body.resolved_checks, store.state().note_inputs[note.input_id].supplies)
-        validate_content(note.content)
+        note.content = content
         if body.content is not None or note.content != previous_content:
             note.version += 1
         note.open_checks = remaining
