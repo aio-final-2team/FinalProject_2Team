@@ -15658,8 +15658,55 @@ components:
       - quiet_start
       - quiet_end
       title: NotificationSettings
+    NotificationTarget:
+      properties:
+        kind:
+          type: string
+          enum:
+          - unavailable
+          - request
+          - care
+          - card
+          - consultation
+          - daily_note
+          - class_meetup
+          - org_post
+          - join_requests
+          title: Kind
+        id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Id
+        child_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Child Id
+        classroom_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Classroom Id
+        note_date:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Note Date
+      type: object
+      required:
+      - kind
+      title: NotificationTarget
     NotificationView:
       properties:
+        target:
+          anyOf:
+          - $ref: '#/components/schemas/NotificationTarget'
+          - type: 'null'
         id:
           type: integer
           title: Id
