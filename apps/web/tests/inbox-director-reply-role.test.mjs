@@ -235,3 +235,12 @@ test('[TEST] U36 원장 상세에도 답을 쓴 사람의 이름과 역할을 �
   const html=renderCardDetail(payload,{id:'director-1',role:'director'});
   assert.match(html,/김담임 · 선생님/);
 });
+
+test('[TEST] 예약 뒤 새 긴급 보고는 기존 예약을 두고 원장이 지시해요', () => {
+  const data=detail({risk:'urgent'});
+  data.card.kind='director_report'; data.card.after_booking=true;
+  data.request.type='consultation'; data.request.status='sent_or_booked';
+  assert.match(renderCardDetail(data,{id:'director-1',role:'director'}),/지시 남기기/);
+  data.card.status='done';
+  assert.doesNotMatch(renderCardDetail(data,{id:'director-1',role:'director'}),/지시 남기기/);
+});

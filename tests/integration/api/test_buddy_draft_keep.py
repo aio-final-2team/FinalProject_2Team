@@ -1,5 +1,7 @@
 """[TEST] 가상 응답만 써서 미전송 돌봄 칸을 390·1280에서 직접 눌러 확인해요."""
 
+from tests.integration.api.parent_confirm import send_button, chat_send
+
 import json
 import os
 from pathlib import Path
@@ -77,7 +79,7 @@ def open_card(page, kind="pickup"):
 
 def say(page, text):
     page.get_by_label("유치온 친구에게 말하기").fill(text)
-    page.get_by_role("button", name="보내기", exact=True).click()
+    chat_send(page).click()
     page.wait_for_function("text => document.querySelector('textarea')?.value === text", arg=text)
     return page.get_by_role("region", name="보내기 전에 확인")
 
@@ -122,7 +124,7 @@ def test_pickup_keeps_unsent_fields_and_prefers_new_server_values(scene):
     state["care"] = dict(pickup_name="[TEST] 이가을")
     card = say(page, "[TEST] 이가을이 가요")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-    card.get_by_role("button", name="선생님께 보내기", exact=True).click()
+    send_button(card).click()
     card.wait_for(state="detached")
     assert state["writes"][0]["pickup_name"] == "[TEST] 이가을"
     assert state["writes"][0]["pickup_time"] == "23:55"
@@ -152,7 +154,7 @@ def test_sent_card_never_inherits(scene):
     card = open_card(page)
     card.get_by_label("오는 분", exact=True).fill("[TEST] 김봄")
     card.get_by_label("시간", exact=True).fill("23:50")
-    card.get_by_role("button", name="선생님께 보내기", exact=True).click()
+    send_button(card).click()
     card.wait_for(state="detached")
     assert len(state["writes"]) == 1
     page.get_by_role("button", name="다른 내용 새로 말하기", exact=True).click()
@@ -178,13 +180,11 @@ def test_medication_keeps_only_when_no_new_medication_field_exists(scene):
 
 
 def fix(page, body):
-    """'고치기'를 누르고, 입력창에 돌아온 글을 body로 바꿔 다시 보낸다."""
+    """#937의 직접 편집: 열린 카드 안에서 글을 고쳐요. 보내기를 누를 때 날·돌봄 칸만 다시 읽어요."""
     card = page.get_by_role("region", name="보내기 전에 확인")
-    before = card.get_by_label("선생님께 보낼 말", exact=True).input_value()
-    card.get_by_role("button", name="고치기", exact=True).click()
-    card.wait_for(state="detached")
-    assert page.get_by_label("유치온 친구에게 말하기").input_value() == before
-    return say(page, body)
+    card.get_by_label("선생님께 보낼 말", exact=True).fill(body)
+    assert card.get_by_label("선생님께 보낼 말", exact=True).input_value() == body
+    return card
 
 
 def test_fixing_a_note_reply_stays_a_note_reply(scene):
@@ -195,13 +195,14 @@ def test_fixing_a_note_reply_stays_a_note_reply(scene):
     page.goto("http://localhost/parent/buddy?note=2026-12-29")
     page.get_by_role("button", name="선생님께 답장 쓸게요", exact=True).click()
     page.get_by_placeholder("내용을 적어 주세요").wait_for()
-    assert "알림장 답장" in say(page, "[TEST] 숲에서 즐거웠대요").inner_text()
+    card = say(page, "[TEST] 숲에서 즐거웠대요")
+    assert not card.get_by_role("group", name="요청 종류").count()
     card = fix(page, "[TEST] 숲에서 즐거웠대요. 고맙습니다")
-    assert "알림장 답장" in card.inner_text()
+    assert not card.get_by_role("group", name="요청 종류").count()
     card = fix(page, "[TEST] 숲 이야기를 많이 했어요. 고맙습니다")  # 두 번 고쳐도 같다
-    assert "알림장 답장" in card.inner_text()
+    assert not card.get_by_role("group", name="요청 종류").count()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-    card.get_by_role("button", name="선생님께 보내기", exact=True).click()
+    send_button(card).click()
     card.wait_for(state="detached")
     assert state["replies"] == [("note-test", "[TEST] 숲 이야기를 많이 했어요. 고맙습니다")]
     assert not state["asked"] and not state["writes"]
@@ -209,23 +210,27 @@ def test_fixing_a_note_reply_stays_a_note_reply(scene):
 
 def test_fixing_keeps_the_kind_a_guardian_picked(scene):
     page, state = scene
-    state["kind"] = "inquiry"
-    page.goto("http://localhost/parent/buddy")
-    page.get_by_text("[TEST] 아이1 보호자님", exact=False).first.wait_for()
-    card = say(page, "[TEST] 요즘 친구와 자주 다퉈요")
-    card.get_by_role("button", name="바꾸기", exact=True).click()
-    card.get_by_role("button", name="상담", exact=True).click()
+    # 카드의 종류 바꾸기는 없어졌어요. 직접 고른 상담을 편집해도 실제 상담으로 보내요.
+    card = open_card(page, "consultation")
     card = fix(page, "[TEST] 요즘 친구와 자주 다퉈서 뵙고 싶어요")
-    assert "상담으로 보내요" in card.inner_text() and len(state["asked"]) == 1
-    page.goto("http://localhost/parent/buddy")
-    page.get_by_text("[TEST] 아이1 보호자님", exact=False).first.wait_for()
-    say(page, "[TEST] 약 이야기예요")  # AI가 고른 종류는 고친 글에서 다시 읽는다
+    assert not state["asked"] and not card.get_by_role("group", name="요청 종류").count()
+    card.get_by_role("button", name="보내기", exact=True).click()
+    card.wait_for(state="detached")
+    assert state["writes"][0]["type"] == "consultation"
+    assert state["writes"][0]["body"] == "[TEST] 요즘 친구와 자주 다퉈서 뵙고 싶어요"
+    # 새로 말한 다른 부탁은 AI가 고르고, 카드에서 고친 약은 전송 전에 다시 읽어요.
+    page.get_by_role("button", name="다른 내용 새로 말하기").click()
     state.update(kind="medication", care=dict(medication_name="감기약"))
-    card = fix(page, "[TEST] 내일 감기약 먹여 주세요")
-    assert "투약" in card.inner_text() and card.get_by_label("약", exact=True).input_value() == "감기약"
+    card = say(page, "[TEST] 내일 감기약 먹여 주세요")
+    assert card.get_by_label("약", exact=True).input_value() == "감기약"
     state["care"] = dict(medication_name="기침약")
-    card = fix(page, "[TEST] 내일 기침약 먹여 주세요")  # 투약·하원은 고친 글의 날과 칸을 다시 읽는다
-    assert card.get_by_label("약", exact=True).input_value() == "기침약" and len(state["asked"]) == 4
+    card = fix(page, "[TEST] 내일 기침약 먹여 주세요")
+    card.get_by_role("button", name="보내기", exact=True).click()
+    card.get_by_text("글을 다시 읽었어요. 칸을 확인하고 보내 주세요.").wait_for()
+    assert card.get_by_label("약", exact=True).input_value() == "기침약" and len(state["asked"]) == 2
+    card.get_by_role("button", name="보내기", exact=True).click()
+    card.wait_for(state="detached")
+    assert state["writes"][1]["type"] == "medication" and state["writes"][1]["medication_name"] == "기침약"
 
 
 @pytest.mark.parametrize("answered", [False, True], ids=["notice-only", "after-an-answer"])

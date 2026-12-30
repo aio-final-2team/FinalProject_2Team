@@ -148,7 +148,7 @@ def test_corrected_note_alert_opens_that_note_and_that_child(tour, client):
     page.route("**/api/v1/daily-notes?*", lambda r: r.fulfill(json={"items": [note] if "date=2026-12-21" in r.request.url else [], "total": 0}))
     page.route("**/api/v1/notifications?*", lambda r: r.fulfill(json={"total": 1, "items": [{
         "id": 1, "kind": "note_corrected", "title": "알림장이 고쳐졌어요", "body": None, "request_id": None, "subject_type": "daily_note",
-        "subject_id": note_id, "read_at": "2026-12-24T09:10:00+09:00", "deliver_after": "2026-12-24T09:00:00+09:00"}]}))
+        "subject_id": note_id, "target": {"kind": "daily_note", "id": note_id, "child_id": second["id"], "note_date": note["note_date"]}, "read_at": "2026-12-24T09:10:00+09:00", "deliver_after": "2026-12-24T09:00:00+09:00"}]}))
     page.goto("http://localhost/parent/notifications")
     page.get_by_role("button", name="알림장이 고쳐졌어요").first.click()
     page.wait_for_url("**/parent/notes/2026-12-21")

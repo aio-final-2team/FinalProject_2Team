@@ -32,7 +32,7 @@ def fits(page, where):
 def test_parent_screens_do_not_slide_sideways(tour, planner, client, parent, kind):
     page, _ = tour
     page.set_viewport_size({"width": 390, "height": 844})
-    planner.plans[LONG[:5]] = ask(kind, **({"care": {"medication_name": LONG[:60], "medication_time": LONG[:60]}} if kind == "medication" else {}))
+    planner.plans["기침을조금씩해서"] = ask(kind, **({"care": {"medication_name": LONG[:60], "medication_time": LONG[:60]}} if kind == "medication" else {}))
     page.goto(URL)
     say(page, LONG)
     card(page).wait_for()

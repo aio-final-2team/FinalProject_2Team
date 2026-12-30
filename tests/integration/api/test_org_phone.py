@@ -115,7 +115,8 @@ def test_urgent_post_waiting_for_an_answer_says_call_first(tour, client, parent,
     rid, _ = create(client, parent, teacher, type="inquiry", body="[TEST] 땅콩을 먹고 숨쉬기 힘들어해요")
     page.goto("http://localhost/parent/requests")
     call, idle = page.get_by_text("급한 일이면 답을 기다리지 말고 전화해 주세요"), page.get_by_text("따로 하실 일은 없어요")
-    expect(idle).to_be_visible()
+    expect(idle).to_have_count(0)
+    expect(page.get_by_text("선생님께 전했어요. 급한 일이면 바로 전화해 주세요.", exact=True)).to_be_visible()
     expect(call).to_have_count(0)
     store.state().requests[UUID(rid)].risk_level = "urgent"
     shown = {r["id"]: r["urgent"] for r in client.get(f"{BASE}/requests?size=100", headers=parent).json()["items"]}

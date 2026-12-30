@@ -264,13 +264,17 @@ function OtherDay({ c }: { c: CareItem }) {
 
 /** 보호자가 적은 원문(상세 API). AI가 고치지 않은 값 그대로 보여 준다(NFR-03) */
 function Original({ id, type }: { id: string; type: CareItem["type"] }) {
-  const d = useRequest(id).data?.care;
+  const detail = useRequest(id).data;
+  const d = detail?.care;
+  const original = detail?.messages.find((m) => m.sender_role === "parent" || m.sender_type === "user" && !m.sender_role);
   const rows = type === "medication"
     ? [["약", d?.medication_name], ["양", d?.medication_dose], ["시각", d?.medication_time]]
     : [["데리러 오는 분", d?.pickup_name], ["관계", RELATION_LABEL[d?.pickup_relation as Relation] ?? d?.pickup_relation]];
   return (
     <div className="rounded-xl bg-g px-3 py-2.5 text-footnote">
-      <span className="text-caption font-semibold text-ink2">보호자가 적은 내용 그대로예요</span>
+      <span className="text-caption font-semibold text-ink2">보호자가 보낸 글</span>
+      <p className="mt-1 whitespace-pre-wrap text-callout font-semibold [overflow-wrap:anywhere]">{original?.body ?? (detail ? "보호자 글을 확인할 수 없어요" : "보호자 글을 불러오는 중이에요")}</p>
+      <p className="mt-2 text-caption font-semibold text-ink2">보호자가 적은 내용 그대로예요</p>
       <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
         {rows.map(([k, v]) => (
           <div key={k} className="contents">
