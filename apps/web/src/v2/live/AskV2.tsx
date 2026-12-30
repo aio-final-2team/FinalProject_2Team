@@ -1,11 +1,13 @@
 import { flushSync } from "react-dom";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
-import { useQuery } from "@tanstack/react-query";
-import { api } from "@/api/client";
-import { useFollowups } from "@/api/reviews";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ApiError, api } from "@/api/client";
+import { useAiAnswered, useRequest, slotLabel, TYPE_LABEL, type StaffRequest } from "@/api/requests";
+import { useFollowups, useMyConsultation, useReviewList } from "@/api/reviews";
 import { useStaffAsk, type ActionCard, type StaffAnswer, type StaffTask as Task } from "@/api/staff";
 import { useSession } from "@/app/session";
+import { useToast } from "@/components/Toast";
 import { ActionCards, type ActionResult } from "./ActionCards";
 import { Chev, Send } from "./Icons";
 import { EvidenceChips, thisWeek, useClassId, useKids, type Evidence } from "./media";
@@ -145,6 +147,7 @@ export default function AskV2() {
   const examples = EXAMPLE_QUESTIONS.filter((x) => (role === "director" ? !x.teacherOnly : !x.directorOnly));
   const storeKey = historyKey(user?.id);
   const [turns, setTurns] = useState<Turn[]>(() => readHistory(storeKey));
+  const recentAi = useAiAnswered(role === "teacher" && turns.length === 0);
   const [text, setText] = useState("");
   const [again, setAgain] = useState(false); /* 확인 카드에서 [고치기]를 누른 뒤, 다음 말을 보낼 때까지 */
   const seq = useRef(0);
@@ -284,6 +287,12 @@ export default function AskV2() {
               {role !== "director" && <p className="fn">“우유 대신 두유 마시는 아이 있어?”처럼 물으면 보호자가 적어 준 챙길 것에서 찾아요.</p>}
               <p className="fn">“해 드릴까요?”라는 확인 카드에서 [네]를 누르면 이 대화에서 완료해요. 바꾸려면 [고치기]를 눌러 다시 말씀해 주세요.</p>
             </details>
+            {recentAi.data && recentAi.data.length > 0 && <section className="card" aria-label="AI가 이미 보낸 안내" style={{ gap: 6 }}>
+              <p className="ct" style={{ margin: 0 }}>AI가 이미 보낸 안내</p>
+              <p className="fn" style={{ margin: 0 }}>선생님 확인 없이 바로 안내한 글이에요.</p>
+              <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>{recentAi.data.slice(0, 2).map((item) => <AiSent key={item.id} item={item} />)}</ul>
+              {recentAi.data.length > 2 && <Link to="/teacher/inbox?tab=ai" state={BACK} className="fn">보낸 안내 더 보기</Link>}
+            </section>}
           </section>}
           {turns.map((t) => (
             <div key={t.id} data-turn={t.id} className="col" style={{ gap: 10 }}>
@@ -330,9 +339,76 @@ function Answer({ turn, onRetry, onResult, onOther }: { turn: Turn; onRetry: (id
   );
 }
 
-type Row = { id: string; child: string; title: string; line: string; to: string };
+type Row = { id: string; child: string; title: string; line: string; to: string; consultSlots?: boolean };
 /** say = 답 한 문장. 카드에는 여는 줄(rows)이나 값(facts)만 두고, 단추는 처리하는 화면으로 간다. title이 없으면 카드 없이 갈 곳만 */
 type Result = { key: string; say: string; title?: string; go?: string; to: string; rows?: Row[]; facts?: [string, string][]; lines?: string[] };
+
+type ConsultCard = {
+  card: { version: number; status: string; kind: string; my_turn?: boolean; assignee?: { role?: string } | null };
+  request: { status?: string } | null;
+  parent_choices: { slot_id: number; period: { start: string; end: string }; room: string }[];
+  requested_mode?: "in_person" | "video" | null;
+};
+
+function ConsultChoice({ id, to }: { id: string; to: string }) {
+  const qc = useQueryClient();
+  const toast = useToast();
+  const detail = useQuery({ queryKey: ["v2-card", id], queryFn: () => api<ConsultCard>(`/api/v1/cards/${id}`), refetchOnMount: "always" });
+  const d = detail.data;
+  const mine = useMyConsultation(d?.parent_choices.length ? id : undefined, d?.card.version);
+  const reviews = useReviewList(d?.parent_choices.length ? id : false);
+  const review = reviews.data?.find((r) => r.target.card_id === id);
+  const [chosen, setChosen] = useState<number>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [done, setDone] = useState(false);
+  const choices = d?.parent_choices ?? [];
+  const picked = choices.some((c) => c.slot_id === chosen) ? chosen : choices[0]?.slot_id;
+  const canBook = !!d && choices.length > 0 && !done && d.card.kind === "consult_slots" && d.card.status === "pending"
+    && d.request?.status === "awaiting_review" && d.card.my_turn !== false && d.card.assignee?.role !== "director"
+    && mine.data !== undefined && mine.data !== null && !mine.isFetching && !mine.isError
+    && !reviews.isFetching && !reviews.isError && !review;
+  const book = async () => {
+    if (!canBook || picked === undefined || busy || !d) return;
+    setBusy(true); setError("");
+    try {
+      await api(`/api/v1/cards/${id}/bookings`, { method: "POST", body: JSON.stringify({ version: d.card.version, slot_id: picked }) });
+      setDone(true);
+      toast({ kind: "ok", title: "상담 시간을 확정했어요" });
+      await qc.invalidateQueries({ queryKey: ["ask-cards"] });
+      await qc.invalidateQueries({ queryKey: ["v2-inbox"] });
+      await qc.invalidateQueries({ queryKey: ["v2-card", id] });
+    } catch (e) {
+      setError(e instanceof ApiError && e.status < 500 ? e.message : "시간을 확정하지 못했어요. 다시 확인해 주세요.");
+      if (e instanceof ApiError && e.status === 409) void detail.refetch();
+    } finally { setBusy(false); }
+  };
+  if (detail.isError) return <p role="alert" className="fn">시간을 불러오지 못했어요. <button type="button" className="pill chipb" onClick={() => void detail.refetch()}>다시 불러오기</button></p>;
+  if (detail.isLoading) return <p className="fn">보호자가 고른 시간을 불러오고 있어요.</p>;
+  if (done) return <p role="status" className="fn">상담 시간을 확정했어요. <Link to={to} state={BACK}>상담 보기</Link></p>;
+  if (!choices.length) return <p className="fn">아직 보호자가 고른 시간이 없어요. <Link to={to} state={BACK}>글 보기</Link></p>;
+  return <div className="col" style={{ gap: 10, padding: "8px 0 12px" }}>
+    <div role="radiogroup" aria-label="보호자가 고른 상담 시간" className="col" style={{ gap: 8 }}>
+      {choices.map((c) => <label key={c.slot_id} className="row" style={{ gap: 10, alignItems: "center", minHeight: 44 }}>
+        <input type="radio" name={`ask-slot-${id}`} checked={picked === c.slot_id} onChange={() => setChosen(c.slot_id)} disabled={!canBook} style={{ width: 20, height: 20, accentColor: "var(--blue)" }} />
+        <span className="f1" style={{ fontSize: 14 }}><b>{slotLabel(c.period)}</b><span className="fn" style={{ display: "block" }}>{d?.requested_mode === "video" ? "화상 상담" : c.room ? `${c.room} · 대면 상담` : "대면 상담"}</span></span>
+      </label>)}
+    </div>
+    {canBook && <button type="button" className="btn pri" disabled={busy} onClick={() => void book()}>{busy ? "확정 중이에요" : "이 시간으로 확정"}</button>}
+    {!canBook && <p className="fn">{review ? "시간을 확정하기 전에 확인할 일이 있어요." : mine.data === null ? "담당 선생님만 확정할 수 있어요." : "현재 상태를 확인한 뒤 시간을 확정할 수 있어요."} <Link to={to} state={BACK}>글에서 확인</Link></p>}
+    {error && <p role="alert" className="fn">{error}</p>}
+  </div>;
+}
+
+function AiSent({ item }: { item: StaffRequest }) {
+  const detail = useRequest(item.id);
+  const answer = detail.data?.messages.filter((m) => m.sender_type === "agent").at(-1)?.body;
+  return <li className="col" style={{ gap: 4, padding: "9px 0", borderTop: "1px solid var(--fill2)" }}>
+    <b style={{ fontSize: 14 }}>{item.child_name ? `${item.child_name} 보호자 · ` : ""}{item.title ?? TYPE_LABEL[item.type] ?? "문의"}</b>
+    {answer ? <p style={{ margin: 0, fontSize: 14, whiteSpace: "pre-wrap" }}>AI가 보낸 답변: {answer}</p> : <span className="fn">{detail.isError ? "보낸 답변을 불러오지 못했어요." : "보낸 답변을 불러오고 있어요."}</span>}
+    <Link to={`/teacher/inbox/ai/${item.id}`} state={BACK} className="fn">주고받은 글 보기</Link>
+  </li>;
+}
 
 /**
  * 맡긴 일 답. 조회 중에는 실제 요청 상태를 보여 주고, 조회가 끝난 뒤 결과 카드를 보여 준다.
@@ -341,6 +417,7 @@ function TaskReply({ tasks }: { tasks: Task[] }) {
   const director = useSession().role === "director";
   const { cards, notes, cal } = useToday(tasks);
   const mixed = useFollowups(tasks.includes("consult"));
+  const aiSent = useAiAnswered(!director && (tasks.includes("consult") || tasks.includes("left")));
   const kids = useKids(tasks.includes("notes"));
   const ready = !((tasks.includes("consult") && (cards.isFetching || mixed.loading)) || (tasks.includes("notes") && (notes.isFetching || kids.isFetching)) || (tasks.includes("today") && cal.isFetching));
   const failed = (tasks.includes("consult") && (cards.isError || mixed.failed)) || (tasks.includes("notes") && (notes.isError || kids.isError)) || (tasks.includes("today") && cal.isError);
@@ -375,7 +452,7 @@ function TaskReply({ tasks }: { tasks: Task[] }) {
     /* 상담 글과, 다른 글에 섞인 상담 부탁. 처리는 그 글에서 하므로 건마다 그 글을 연다 */
     const asks = mixed.mixed.filter((r) => r.target.work_type === "consultation");
     const items: Row[] = [
-      ...(cards.data ?? []).filter(isConsult).map((c) => ({ id: c.id, child: c.child_name ?? "", title: `${who(c)} 상담`, to: `/teacher/inbox/${c.id}`, line: c.kind === "consult_summary" ? "최근 관찰기록 정리 완료" : c.kind === "consult_slots" ? "보호자가 고른 시간을 확정해 주세요" : "확인할 글이 있어요" })),
+      ...(cards.data ?? []).filter(isConsult).map((c) => ({ id: c.id, child: c.child_name ?? "", title: `${who(c)} 상담`, to: `/teacher/inbox/${c.id}`, consultSlots: c.kind === "consult_slots", line: c.kind === "consult_summary" ? "최근 관찰기록 정리 완료" : c.kind === "consult_slots" ? "보호자가 고른 시간을 확정해 주세요" : "확인할 글이 있어요" })),
       ...asks.map((r) => {
         const c = mixed.cardOf(r), said = r.request_preview, line = togetherLine(c?.request_type, r.target.work_type);
         return { id: r.id, child: r.child_name ?? "", title: said ? `“${said}${said.length >= 40 ? "…" : ""}”` : `${r.child_name || "보호자"} 상담`, line, to: c ? `/teacher/inbox/${c.id}` : `/teacher/home?review=${r.id}` };
@@ -420,16 +497,25 @@ function TaskReply({ tasks }: { tasks: Task[] }) {
         <section key={r.key} className="card in oncard" aria-label={r.title} style={{ width: "100%", animationDelay: `${i * 120}ms` }}>
           {!r.rows && <p className="ct" style={{ margin: 0 }}>{r.title}</p>}
           {r.rows && <div className="list">{r.rows.map((x) => (
-            <Link key={x.id} to={x.to} state={BACK} className="li" style={{ minHeight: 56, gap: 10, padding: "8px 0" }}>
-              <span className="f1" style={{ minWidth: 0 }}><b style={{ display: "block", fontSize: 15, fontWeight: 700, overflowWrap: "anywhere" }}>{x.title}</b><span style={{ fontSize: 14, color: "var(--ink2)", lineHeight: 1.45 }}>{x.line}</span></span>
-              <span className="chev"><Chev /></span>
-            </Link>
+            <div key={x.id}>
+              <Link to={x.to} state={BACK} className="li" style={{ minHeight: 56, gap: 10, padding: "8px 0" }}>
+                <span className="f1" style={{ minWidth: 0 }}><b style={{ display: "block", fontSize: 15, fontWeight: 700, overflowWrap: "anywhere" }}>{x.title}</b><span style={{ fontSize: 14, color: "var(--ink2)", lineHeight: 1.45 }}>{x.line}</span></span>
+                <span className="chev"><Chev /></span>
+              </Link>
+              {x.consultSlots && <ConsultChoice id={x.id} to={x.to} />}
+            </div>
           ))}</div>}
           {r.lines?.map((x, k) => <p key={k} style={{ margin: 0, fontSize: 15 }}>{x}</p>)}
           {r.facts && <Facts rows={r.facts} />}
           {r.go && <div className="bt"><Link to={r.to} className={`btn ${r.rows ? "gray" : "pri"}`}>{r.go}</Link></div>}
         </section>
       ) : r.go && <Link key={r.key} to={r.to} className="pill chipb in">{r.go}</Link>))}
+      {!director && (tasks.includes("consult") || tasks.includes("left")) && aiSent.data && aiSent.data.length > 0 && <section className="card in oncard" aria-label="AI가 이미 보낸 안내" style={{ width: "100%" }}>
+        <p className="ct" style={{ margin: 0 }}>AI가 이미 보낸 안내</p>
+        <p className="fn" style={{ margin: 0 }}>확인이 필요한 상담과 별도로, AI가 바로 안내하고 끝낸 글이에요.</p>
+        <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>{aiSent.data.slice(0, 3).map((item) => <AiSent key={item.id} item={item} />)}</ul>
+        {aiSent.data.length > 3 && <Link to="/teacher/inbox?tab=ai" state={BACK} className="fn">보낸 안내 더 보기</Link>}
+      </section>}
     </OnGroup>
   );
 }

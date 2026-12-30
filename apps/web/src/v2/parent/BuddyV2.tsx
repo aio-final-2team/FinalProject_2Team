@@ -11,7 +11,7 @@ import { useSearchParams } from "react-router";
 import { api, ApiError } from "@/api/client";
 import { useNoteReply } from "@/api/notes";
 import { RequestThread } from "@/features/parent/RequestDetailPage";
-import { useCreateRequest, useMyRequests, type CareInput, type RequestType } from "@/api/requests";
+import { TYPE_LABEL, reqTitle, useCreateRequest, useMyRequests, useRequest, type CareInput, type RequestSummary, type RequestType } from "@/api/requests";
 import { kstDate } from "@/api/staff";
 import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
 import { clockMinutes, findTime, kstMinutes, toHHMM } from "@/v2/live/careClock";
@@ -104,6 +104,8 @@ export default function BuddyV2() {
   const [typing, setTyping] = useState(false);
   const [text, setText] = useState("");
   const [thread, setThread] = useState<string | null>(null);
+  const [threadAction, setThreadAction] = useState<"edit" | "cancel" | "reply" | undefined>();
+  const requests = useMyRequests();
   const pending = useRef<PendingCare | null>(null);
   const id = useRef(2);
   const end = useRef<HTMLDivElement>(null);
@@ -113,12 +115,20 @@ export default function BuddyV2() {
   const input = useRef<HTMLInputElement>(null);
   const name = child ? nameI(child.display_name) : "아이";
   const suggest = buddyChips(name, !!noteDate, used);
+  const current = (requests.data?.items ?? []).filter((r) => r.child_id === child?.id)
+    .sort((a, b) => {
+      const active = (r: RequestSummary) => statusKind(r) === "off" || statusKind(r) === "done" ? 1 : 0;
+      return active(a) - active(b) || b.updated_at.localeCompare(a.updated_at);
+    });
+  const currentCare = careForm ? current.find((r) => r.type === first && r.care_date === kstDate(0) && statusKind(r) !== "off" && statusKind(r) !== "done") : undefined;
+  const highlighted = currentCare ?? current[0];
+  const openThread = (requestId: string, action?: "edit" | "cancel" | "reply") => { setThreadAction(action); setThread(requestId); };
 
   useEffect(() => { end.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [turns.length, typing]);
   /* 아이를 바꾸면 쓰던 대화를 새 아이 대화에 섞지 않는다 */
-  const switchKid = (k: string) => { if (k === child?.id) return; talk.current++; pending.current = null; setTyping(false); pick(k); setTurns([]); setUsed([]); setKind(null); setText(""); setThread(null); said.current = []; shown.current = []; };
+  const switchKid = (k: string) => { if (k === child?.id) return; talk.current++; pending.current = null; setTyping(false); pick(k); setTurns([]); setUsed([]); setKind(null); setText(""); setThread(null); setThreadAction(undefined); said.current = []; shown.current = []; };
   /* '다른 내용 새로 말하기': 보낸 요청은 요청 탭에 남기고 대화를 새로 시작한다 */
-  const restart = () => { talk.current++; pending.current = null; setTyping(false); setThread(null); setTurns([]); setUsed([]); setKind(null); setText(""); said.current = []; shown.current = []; };
+  const restart = () => { talk.current++; pending.current = null; setTyping(false); setThread(null); setThreadAction(undefined); setTurns([]); setUsed([]); setKind(null); setText(""); said.current = []; shown.current = []; };
 
   const add = (ts: Omit<Turn, "id">[]) => {
     const old = pending.current;
@@ -232,24 +242,23 @@ export default function BuddyV2() {
           </p>
         </Them>
 
-        {turns.map((t) => t.me ? <p key={t.id} className="bubble me appear">{t.me}</p> : t.draft ? (
+        {!thread && highlighted && <CurrentRequest request={highlighted} others={current.filter((r) => r.id !== highlighted.id)} onOpen={openThread} />}
+        {turns.map((t) => t.me ? <p key={t.id} className="bubble me appear">{t.me}</p> : t.draft ? (careForm && currentCare ? null :
           <Draft key={t.id} kind={t.draft.kind} body={t.draft.body} message={t.draft.message} date={t.draft.date} fill={t.draft.fill} question={t.draft.question} keep={t.draft.keep} onCare={(v) => { pending.current = v; }} prev={prev} note={note} childId={child?.id} childName={child?.display_name} others={kids.filter((k) => k.id !== child?.id).map((k) => k.display_name)}
             onFix={(b) => { pending.current = null; setTurns((x) => x.filter((v) => v.id !== t.id)); setText(b); input.current?.focus(); }}
-            onSent={(rid, said) => { pending.current = null; setTurns((x) => [...x.filter((v) => v.id !== t.id), ...(said ? [{ id: id.current++, me: said }] : [])]); setThread(rid); }} />
+            onSent={(rid, said) => { pending.current = null; setTurns((x) => [...x.filter((v) => v.id !== t.id), ...(said ? [{ id: id.current++, me: said }] : [])]); openThread(rid); }} />
         ) : (
           <Them key={t.id} appear><div className="bubble them" style={{ display: "flex", flexDirection: "column", gap: 8 }}>{t.them}</div></Them>
         ))}
         {typing && <Them><span className="bubble them dots" aria-label="입력 중"><i /><i /><i /></span></Them>}
-        {thread && <div className="teamfit thread"><RequestThread requestId={thread} embedded onNew={restart} /></div>}
-        {showChips && !thread && (
-          <div className="chips sugg" role="group" aria-label={turns.length ? "이어서 물어보기" : "자주 묻는 말"}>
-            {suggest.map((chip) => <button key={chip.id} type="button" className="chip" onClick={() => tap(chip)}>{chip.label}</button>)}
-          </div>
-        )}
+        {thread && <div className="teamfit thread"><RequestThread key={thread} requestId={thread} embedded onNew={restart} initialAction={threadAction} /></div>}
         <div ref={end} />
       </main>
 
       {!thread && <div className="dock">
+        {showChips && <div className="chips scroll" role="group" aria-label={turns.length ? "이어서 물어보기" : "질문 예시"}>
+          {suggest.map((chip) => <button key={chip.id} type="button" className="chip" style={{ flex: "none" }} onClick={() => tap(chip)}>{chip.label}</button>)}
+        </div>}
         <div className="between" style={{ fontSize: 12.5, color: "var(--ink3)" }}>
           <span>{child ? <b style={{ color: "var(--ink2)" }}>{child.display_name}</b> : "아이"} · {md(date)}</span>
           {kids.length > 1 && (
@@ -279,6 +288,47 @@ function Them({ children, appear }: { children: ReactNode; appear?: boolean }) {
       <img src={BUDDY} alt="" style={{ width: 40, height: 40, flex: "none" }} />
       <div style={{ display: "flex", flexDirection: "column", gap: 8, minWidth: 0, maxWidth: "calc(100% - 50px)" }}>{children}</div>
     </div>
+  );
+}
+
+/** 이미 보낸 글은 새 초안보다 먼저 보여 준다. 내용과 답장은 서버의 요청 상세를 읽는다. */
+function CurrentRequest({ request, others, onOpen }: { request: RequestSummary; others: RequestSummary[]; onOpen: (id: string, action?: "edit" | "cancel" | "reply") => void }) {
+  const detail = useRequest(request.id);
+  const r = detail.data?.request ?? request;
+  const messages = detail.data?.messages ?? [];
+  const sent = messages.find((m) => m.sender_role === "parent")?.body ?? detail.data?.request.body;
+  const received = [...messages].reverse().find((m) => m.sender_type !== "system" && m.sender_role !== "parent" && (m.sender_type === "agent" || m.sender_role === "teacher" || m.sender_role === "director"));
+  const canEditCare = !!detail.data?.care && (r.type === "medication" || r.type === "pickup") && (r.status === "received" || r.status === "assigned");
+  const canConfirm = !!detail.data && r.type === "complaint" && r.status === "sent_or_booked" && !detail.data.request.parent_confirmed_at;
+  const closed = r.status === "completed" || r.status === "rejected";
+  const care = detail.data?.care;
+  const fields = r.type === "medication"
+    ? [["약", care?.medication_name], ["양", care?.medication_dose], ["시간", care?.medication_time]]
+    : r.type === "pickup" ? [["오는 분", care?.pickup_name], ["관계", care?.pickup_relation], ["시간", care?.pickup_time]] : [];
+  return (
+    <section className="card appear" aria-label="현재 보낸 요청" style={{ marginLeft: 50, gap: 10 }}>
+      <div className="between" style={{ alignItems: "flex-start", gap: 8 }}>
+        <div><p className="small" style={{ margin: 0 }}>{closed || statusKind(r) === "off" ? "최근 보낸 요청" : "현재 보낸 요청"} · {TYPE_LABEL[r.type] ?? r.type}</p><h3 style={{ margin: "3px 0 0" }}>{reqTitle(r.title) ?? "선생님께 보낸 글"}</h3></div>
+        <span className="chip" style={{ flex: "none", pointerEvents: "none" }}>{r.status_label}</span>
+      </div>
+      {detail.isPending && <p className="small" role="status">보낸 내용과 답장을 불러오고 있어요.</p>}
+      {detail.isError && <p className="small" role="alert">내용을 불러오지 못했어요. 대화를 열어 다시 확인해 주세요.</p>}
+      {sent && <div><b className="small">보낸 내용</b><p style={{ whiteSpace: "pre-wrap", margin: "4px 0 0", overflowWrap: "anywhere" }}>{sent}</p></div>}
+      {care && fields.length > 0 && <dl className="kv" style={{ margin: 0 }}>
+        {care.care_date && <Fragment><dt>날짜</dt><dd>{md(care.care_date)}</dd></Fragment>}
+        {fields.map(([label, value]) => <Fragment key={label}><dt>{label}</dt><dd>{value || "비워 둠"}</dd></Fragment>)}
+      </dl>}
+      {received && <div><b className="small">받은 답장 · {received.sender_role === "director" ? "원장님" : received.sender_type === "agent" ? "자동 안내" : "선생님"}</b><p style={{ whiteSpace: "pre-wrap", margin: "4px 0 0", overflowWrap: "anywhere" }}>{received.body}</p></div>}
+      <div className="row" style={{ flexWrap: "wrap" }}>
+        <button type="button" className="btn primary" onClick={() => onOpen(request.id)}>{received ? "답장과 대화 보기" : "보낸 요청 확인"}</button>
+        {canEditCare && <><button type="button" className="btn ghost" onClick={() => onOpen(request.id, "edit")}>고치기</button><button type="button" className="btn ghost" onClick={() => onOpen(request.id, "cancel")}>취소하기</button></>}
+        {canConfirm && <button type="button" className="btn ghost" onClick={() => onOpen(request.id)}>답장 확인하기</button>}
+        {!closed && received && <button type="button" className="btn ghost" onClick={() => onOpen(request.id, "reply")}>답장하기</button>}
+      </div>
+      {others.length > 0 && <details><summary className="small" style={{ cursor: "pointer" }}>다른 보낸 요청 {others.length}건</summary>
+        <div style={{ display: "grid", gap: 6, marginTop: 8 }}>{others.map((item) => <button key={item.id} type="button" className="btn ghost" style={{ justifyContent: "space-between", textAlign: "left" }} onClick={() => onOpen(item.id)}><span>{TYPE_LABEL[item.type] ?? item.type} · {reqTitle(item.title) ?? "보낸 글"}</span><span>{item.status_label}</span></button>)}</div>
+      </details>}
+    </section>
   );
 }
 
