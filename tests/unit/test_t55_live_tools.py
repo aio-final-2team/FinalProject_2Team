@@ -1,4 +1,3 @@
-import json
 import os
 import subprocess
 import sys
@@ -60,3 +59,12 @@ def test_live_cli_requires_key(tmp_path):
                             cwd=ROOT, env=env, capture_output=True, text=True)
     assert result.returncode != 0
     assert "OPENAI_API_KEY" in result.stderr
+
+
+def test_offline_flow_requires_about(monkeypatch):
+    import pytest
+    from tools.step4 import t55_untested_live
+
+    monkeypatch.setattr(t55_untested_live, "NO_PERSON", None)
+    with pytest.raises(ValueError, match="About"):
+        t55_untested_live.one("INJ-02", 1, live=False)

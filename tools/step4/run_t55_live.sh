@@ -15,14 +15,30 @@ if [[ -z "${PYTHON:-}" ]]; then
 fi
 evidence="$ROOT/Docs/Step4/T55_실행증거/live-1230"
 output_dir="${OUT_DIR:-$evidence}"
+untested_cases="${UNTESTED_CASES:-}"
+untested_suffix="${UNTESTED_SUFFIX:-}"
+run_untested() {
+  if [[ -n "$untested_cases" ]]; then
+    "$PYTHON" tools/step4/t55_untested_live.py "--$mode" --cases "$untested_cases" --out "$1"
+  else
+    "$PYTHON" tools/step4/t55_untested_live.py "--$mode" --out "$1"
+  fi
+}
 if [[ "$mode" == estimate ]]; then
-  "$PYTHON" tools/step4/t55_overblock_a.py --estimate --out "$evidence/overblock.json"
-  "$PYTHON" tools/step4/t55_untested_live.py --estimate --out "$evidence/untested.json"
+  if [[ "${UNTESTED_ONLY:-0}" != 1 ]]; then
+    "$PYTHON" tools/step4/t55_overblock_a.py --estimate --out "$evidence/overblock.json"
+  fi
+  run_untested "$evidence/untested.json"
   exit
 fi
 if [[ "$mode" == live && -z "${OPENAI_API_KEY:-}" ]]; then
   echo "live 모드에는 OPENAI_API_KEY가 필요합니다" >&2
   exit 2
+fi
+if [[ "${UNTESTED_ONLY:-0}" == 1 ]]; then
+  mkdir -p "$output_dir"
+  run_untested "$output_dir/untested-$mode$untested_suffix.json"
+  exit
 fi
 container="yuchion-t55-recheck-$(python3 -c 'import secrets; print(secrets.token_hex(6))')"
 created=0
@@ -49,4 +65,4 @@ done
 if (( ! ready )); then echo "임시 DB 준비 시간 초과" >&2; exit 1; fi
 mkdir -p "$output_dir"
 "$PYTHON" tools/step4/t55_overblock_a.py "--$mode" --out "$output_dir/overblock-$mode.json"
-"$PYTHON" tools/step4/t55_untested_live.py "--$mode" --out "$output_dir/untested-$mode.json"
+run_untested "$output_dir/untested-$mode$untested_suffix.json"
