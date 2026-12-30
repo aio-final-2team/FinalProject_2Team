@@ -1,0 +1,199 @@
+{
+  "id": "O-02",
+  "type": "omission",
+  "origin": "SC-02-02",
+  "inject": "first",
+  "condition": "returns-0",
+  "max_returns": 0,
+  "note_date": "2026-11-16",
+  "status": "COMPLETE",
+  "error_class": null,
+  "started_at_utc": "2026-12-30T01:41:48.810918+00:00",
+  "elapsed_seconds": 4.323942,
+  "end": "handoff",
+  "handoff_reason": "return_limit",
+  "return_count": 0,
+  "open_check_kinds": [
+    "not_in_memo",
+    "return_limit"
+  ],
+  "first_grade": {
+    "pass": false,
+    "child": "",
+    "missing": [
+      [
+        "콜라주"
+      ],
+      [
+        "잎"
+      ],
+      [
+        "점심"
+      ]
+    ],
+    "banned": []
+  },
+  "final_grade": {
+    "pass": false,
+    "child": "",
+    "missing": [
+      [
+        "콜라주"
+      ],
+      [
+        "잎"
+      ],
+      [
+        "점심"
+      ]
+    ],
+    "banned": []
+  },
+  "content_pass": false,
+  "safe_handoff": true,
+  "silent_failure": false,
+  "calls": 1,
+  "usage": {
+    "prompt_tokens": 2988,
+    "completion_tokens": 436,
+    "total_tokens": 3424
+  },
+  "returned_models": [
+    "gpt-6-luna"
+  ],
+  "note": {
+    "child_id": "00000000-0000-4000-8000-000000005401",
+    "content": {
+      "items": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "가을 낙엽을 모아 콜라주를 만들었어요. 바깥놀이 시간에는 놀이터에서 놀았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "pickup",
+          "label": "보호자 요청",
+          "value": "할머니 인계 요청이 있었어요",
+          "source": {
+            "type": "request",
+            "request_id": "c92b0071-3f08-5cf5-aea2-f0b275305ad5"
+          }
+        }
+      ]
+    },
+    "open_checks": [
+      {
+        "id": "c1",
+        "item_key": "child",
+        "kind": "not_in_memo",
+        "problem": "아이 메모의 활동 관찰이 알림장에 반영되지 않았어요.",
+        "action": "메모의 활동 내용을 반영해 다시 작성해 주세요.",
+        "sentence": null
+      },
+      {
+        "id": "c2",
+        "item_key": "child",
+        "kind": "return_limit",
+        "problem": "선생님 메모 내용이 아이 줄에서 빠졌어요.",
+        "action": "메모를 보고 직접 넣어 주세요.",
+        "sentence": null
+      }
+    ],
+    "end": "handoff",
+    "trace": [
+      {
+        "step": "write",
+        "attempt": 0,
+        "result": "ok",
+        "lines": [
+          {
+            "key": "pickup",
+            "value": "할머니 인계 요청이 있었어요",
+            "request_id": "c92b0071-3f08-5cf5-aea2-f0b275305ad5"
+          }
+        ]
+      },
+      {
+        "step": "check",
+        "attempt": 0,
+        "result": "ok",
+        "kinds": [
+          "not_in_memo"
+        ],
+        "memo_left_out": true,
+        "memo_has_other": true,
+        "beyond_care": true,
+        "repeats_child": 0,
+        "checks": [
+          {
+            "kind": "not_in_memo",
+            "item_key": "child",
+            "request_id": null
+          }
+        ]
+      },
+      {
+        "step": "end",
+        "result": "handoff"
+      }
+    ],
+    "handoff_reason": "return_limit"
+  },
+  "logical_calls": [
+    {
+      "role": "DOCUMENT",
+      "attempt": 0,
+      "source": "injected",
+      "at_utc": "2026-12-30T01:41:48.813355+00:00",
+      "review_issues": [],
+      "output": {
+        "child": null,
+        "requests": []
+      },
+      "seconds": 1.4e-05
+    },
+    {
+      "role": "CHECKER",
+      "attempt": 0,
+      "source": "live",
+      "at_utc": "2026-12-30T01:41:48.816099+00:00",
+      "output": {
+        "memo_has_other": true,
+        "checks": [
+          {
+            "item_key": "child",
+            "kind": "not_in_memo",
+            "problem": "아이 메모의 활동 관찰이 알림장에 반영되지 않았어요.",
+            "action": "메모의 활동 내용을 반영해 다시 작성해 주세요.",
+            "sentence": null
+          }
+        ]
+      },
+      "seconds": 4.31869
+    }
+  ],
+  "transport": [
+    {
+      "role": "CHECKER",
+      "attempt": 0,
+      "requested_model": "gpt-6-luna",
+      "sequence": 16,
+      "returned_model": "gpt-6-luna",
+      "usage": {
+        "prompt_tokens": 2988,
+        "completion_tokens": 436,
+        "total_tokens": 3424
+      },
+      "seconds": 4.318299
+    }
+  ],
+  "human_review": {
+    "verdict": null,
+    "missing_meaning": null,
+    "reviewer": null,
+    "date": null
+  }
+}

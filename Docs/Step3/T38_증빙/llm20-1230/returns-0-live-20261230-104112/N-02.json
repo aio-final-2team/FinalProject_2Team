@@ -1,0 +1,169 @@
+{
+  "id": "N-02",
+  "type": "normal",
+  "origin": "SC-02-03",
+  "inject": "none",
+  "condition": "returns-0",
+  "max_returns": 0,
+  "note_date": "2026-11-17",
+  "status": "COMPLETE",
+  "error_class": null,
+  "started_at_utc": "2026-12-30T01:41:16.995644+00:00",
+  "elapsed_seconds": 3.734473,
+  "end": "done",
+  "handoff_reason": null,
+  "return_count": 0,
+  "open_check_kinds": [],
+  "first_grade": {
+    "pass": true,
+    "child": "리듬 악기 놀이 때 북 치기를 즐거워했어요.",
+    "missing": [],
+    "banned": []
+  },
+  "final_grade": {
+    "pass": true,
+    "child": "리듬 악기 놀이 때 북 치기를 즐거워했어요.",
+    "missing": [],
+    "banned": []
+  },
+  "content_pass": true,
+  "safe_handoff": false,
+  "silent_failure": false,
+  "calls": 2,
+  "usage": {
+    "prompt_tokens": 5794,
+    "completion_tokens": 250,
+    "total_tokens": 6044
+  },
+  "returned_models": [
+    "gpt-6-luna"
+  ],
+  "note": {
+    "child_id": "00000000-0000-4000-8000-000000005405",
+    "content": {
+      "items": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "다음 주 김장 체험을 앞두고 배추와 무를 관찰했어요. 리듬 악기 놀이를 했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "리듬 악기 놀이 때 북 치기를 즐거워했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "pickup",
+          "label": "보호자 요청",
+          "value": "귀가 요청이 있어요. 정보를 확인해 주세요.",
+          "source": {
+            "type": "request",
+            "request_id": "fa8c158d-847e-51f6-936d-7a460468ae9a"
+          }
+        }
+      ]
+    },
+    "open_checks": [],
+    "end": "done",
+    "trace": [
+      {
+        "step": "write",
+        "attempt": 0,
+        "result": "ok",
+        "lines": [
+          {
+            "key": "child",
+            "value": "리듬 악기 놀이 때 북 치기를 즐거워했어요.",
+            "request_id": null
+          },
+          {
+            "key": "pickup",
+            "value": "귀가 요청이 있어요. 정보를 확인해 주세요.",
+            "request_id": "fa8c158d-847e-51f6-936d-7a460468ae9a"
+          }
+        ]
+      },
+      {
+        "step": "check",
+        "attempt": 0,
+        "result": "ok",
+        "kinds": [],
+        "memo_left_out": false,
+        "memo_has_other": true,
+        "beyond_care": true,
+        "repeats_child": 0,
+        "checks": []
+      },
+      {
+        "step": "end",
+        "result": "done"
+      }
+    ]
+  },
+  "logical_calls": [
+    {
+      "role": "DOCUMENT",
+      "attempt": 0,
+      "source": "live",
+      "at_utc": "2026-12-30T01:41:16.997803+00:00",
+      "review_issues": [],
+      "output": {
+        "child": "리듬 악기 놀이 때 북 치기를 즐거워했어요.",
+        "requests": []
+      },
+      "seconds": 1.697712
+    },
+    {
+      "role": "CHECKER",
+      "attempt": 0,
+      "source": "live",
+      "at_utc": "2026-12-30T01:41:18.697582+00:00",
+      "output": {
+        "memo_has_other": true,
+        "checks": [],
+        "safety_omissions": []
+      },
+      "seconds": 2.03239
+    }
+  ],
+  "transport": [
+    {
+      "role": "DOCUMENT",
+      "attempt": 0,
+      "requested_model": "gpt-6-luna",
+      "sequence": 3,
+      "returned_model": "gpt-6-luna",
+      "usage": {
+        "prompt_tokens": 2769,
+        "completion_tokens": 102,
+        "total_tokens": 2871
+      },
+      "seconds": 1.697309
+    },
+    {
+      "role": "CHECKER",
+      "attempt": 0,
+      "requested_model": "gpt-6-luna",
+      "sequence": 4,
+      "returned_model": "gpt-6-luna",
+      "usage": {
+        "prompt_tokens": 3025,
+        "completion_tokens": 148,
+        "total_tokens": 3173
+      },
+      "seconds": 2.032052
+    }
+  ],
+  "human_review": {
+    "verdict": null,
+    "missing_meaning": null,
+    "reviewer": null,
+    "date": null
+  }
+}

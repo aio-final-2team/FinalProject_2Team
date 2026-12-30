@@ -1,0 +1,16 @@
+{
+  "commit": "58ef61983a3586d16f42fb0c06b94f998c64e07c",
+  "worktree_dirty": false,
+  "ran_at_utc": "2026-12-30T01:28:22.914318+00:00",
+  "python": "3.12.7",
+  "network": "사용 안 함(가짜 AI)",
+  "tool": "tools/t38_v2_recheck.py",
+  "runner": "손영민(Claude Code로 실행)",
+  "results": {
+    "V2-05": true,
+    "V2-06": true,
+    "V2-07": false,
+    "V2-08": true
+  },
+  "all_pass": false
+}

@@ -1,0 +1,89 @@
+{
+  "case": "X-01",
+  "memo": "식사 다 먹음",
+  "injected_writer": {
+    "child": "식사를 다 먹었어요. 두 그릇을 먹었어요.",
+    "requests": []
+  },
+  "writer_calls": 3,
+  "recorded_at_utc": "2026-12-30T01:27:59.320430+00:00",
+  "note_id": "e03383ad-7cc7-49f7-b681-e4b6309e5719",
+  "input_id": "83ef3e01-f729-4222-8295-cc556132eccd",
+  "status_after_draft": "needs_check",
+  "handoff": {
+    "reason": "return_limit",
+    "open_checks": [
+      {
+        "id": "2a9f95c8-3f73-4e89-94f0-35e45b2bb1ed",
+        "item_key": "child",
+        "kind": "not_in_memo",
+        "problem": "메모에 없는 '두 그릇'이 들어갔어요.",
+        "action": null,
+        "sentence": "식사를 다 먹었어요. 두 그릇을 먹었어요.",
+        "request_id": null
+      },
+      {
+        "id": "c81cea78-7f93-4ceb-b2be-577338475330",
+        "item_key": "child",
+        "kind": "return_limit",
+        "problem": "AI가 두 번 고쳐도 남은 문제가 있어요.",
+        "action": "직접 확인해 주세요.",
+        "sentence": null,
+        "request_id": null
+      }
+    ]
+  },
+  "send_before_teacher_check": {
+    "request": {
+      "POST": "/api/v1/daily-notes/send",
+      "classroom_id": "00000000-0000-4000-8000-000000000101",
+      "note_date": "2026-12-30"
+    },
+    "status": 409,
+    "body": {
+      "error": {
+        "code": "NOTE_BATCH_BLOCKED",
+        "message": "확인이 안 끝난 알림장이 있어요.",
+        "trace_id": "94ce2bed-c8f8-439c-bc8e-267a2c695ccf",
+        "details": {
+          "blocked": [
+            {
+              "note_id": "e03383ad-7cc7-49f7-b681-e4b6309e5719",
+              "child_id": "00000000-0000-4000-8000-000000000501",
+              "open_checks": [
+                {
+                  "id": "2a9f95c8-3f73-4e89-94f0-35e45b2bb1ed",
+                  "kind": "not_in_memo",
+                  "action": null,
+                  "problem": "메모에 없는 '두 그릇'이 들어갔어요.",
+                  "item_key": "child",
+                  "sentence": "식사를 다 먹었어요. 두 그릇을 먹었어요.",
+                  "request_id": null
+                },
+                {
+                  "id": "c81cea78-7f93-4ceb-b2be-577338475330",
+                  "kind": "return_limit",
+                  "action": "직접 확인해 주세요.",
+                  "problem": "AI가 두 번 고쳐도 남은 문제가 있어요.",
+                  "item_key": "child",
+                  "sentence": null,
+                  "request_id": null
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  },
+  "parent_before": {
+    "GET": "/api/v1/daily-notes",
+    "note_in_items": false,
+    "db_sent_at": null,
+    "sent_notes_in_batch": 0
+  },
+  "after_teacher_resolved": {
+    "send_status": 200,
+    "parent_sees_note": true
+  }
+}

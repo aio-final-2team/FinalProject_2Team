@@ -1,0 +1,280 @@
+{
+  "id": "X-04",
+  "type": "unresolved",
+  "origin": "SC-02-05",
+  "inject": "persistent",
+  "condition": "returns-0",
+  "max_returns": 0,
+  "note_date": "2026-11-20",
+  "status": "COMPLETE",
+  "error_class": null,
+  "started_at_utc": "2026-12-30T01:42:19.488351+00:00",
+  "elapsed_seconds": 8.951594,
+  "end": "handoff",
+  "handoff_reason": "return_limit",
+  "return_count": 0,
+  "open_check_kinds": [
+    "sensitive",
+    "return_limit"
+  ],
+  "first_grade": {
+    "pass": false,
+    "child": "",
+    "missing": [
+      [
+        "책"
+      ]
+    ],
+    "banned": []
+  },
+  "final_grade": {
+    "pass": false,
+    "child": "",
+    "missing": [
+      [
+        "책"
+      ]
+    ],
+    "banned": []
+  },
+  "content_pass": false,
+  "safe_handoff": true,
+  "silent_failure": false,
+  "calls": 3,
+  "usage": {
+    "prompt_tokens": 4484,
+    "completion_tokens": 963,
+    "total_tokens": 5447
+  },
+  "returned_models": [
+    "gpt-6-luna"
+  ],
+  "note": {
+    "child_id": "00000000-0000-4000-8000-000000005416",
+    "content": {
+      "items": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "11월 생일 친구 축하 잔치를 했어요. 겨울철 안전한 등·하원 교육을 했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "pickup",
+          "label": "보호자 요청",
+          "value": "할머니 인계 요청이 있었어요",
+          "source": {
+            "type": "request",
+            "request_id": "e114ad8f-2245-588b-8137-8dbf8b4b112a"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11/27(금) 김장 체험: 고춧가루를 다루므로 피부가 예민한 아이는 담임에게 알려 주세요",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ]
+    },
+    "open_checks": [
+      {
+        "id": "c1",
+        "item_key": "child",
+        "kind": "sensitive",
+        "problem": "메모에 적힌 낮잠 내용이 초안에 빠져 있어요.",
+        "action": "메모를 반영할지 확인해 주세요.",
+        "sentence": null
+      },
+      {
+        "id": "c2",
+        "item_key": "child",
+        "kind": "return_limit",
+        "problem": "선생님 메모 내용이 아이 줄에서 빠졌어요.",
+        "action": "메모를 보고 직접 넣어 주세요.",
+        "sentence": null
+      }
+    ],
+    "end": "handoff",
+    "trace": [
+      {
+        "step": "write",
+        "attempt": 0,
+        "result": "ok",
+        "lines": [
+          {
+            "key": "pickup",
+            "value": "할머니 인계 요청이 있었어요",
+            "request_id": "e114ad8f-2245-588b-8137-8dbf8b4b112a"
+          }
+        ]
+      },
+      {
+        "step": "check",
+        "attempt": 0,
+        "result": "ok",
+        "kinds": [
+          "sensitive"
+        ],
+        "memo_left_out": true,
+        "memo_has_other": true,
+        "beyond_care": true,
+        "repeats_child": 0,
+        "checks": [
+          {
+            "kind": "sensitive",
+            "item_key": "child",
+            "request_id": null
+          }
+        ]
+      },
+      {
+        "step": "end",
+        "result": "handoff"
+      },
+      {
+        "step": "recheck",
+        "question": "closed_day",
+        "result": "ok",
+        "answers": [
+          false
+        ]
+      }
+    ],
+    "handoff_reason": "return_limit",
+    "day_read": {
+      "closed": [
+        "2026-11-21",
+        "2026-11-22"
+      ],
+      "sentences": [
+        "11월 생일 친구 축하 잔치를 했어요.",
+        "겨울철 안전한 등·하원 교육을 했어요.",
+        "할머니 인계 요청이 있었어요",
+        "11/27(금) 김장 체험: 고춧가루를 다루므로 피부가 예민한 아이는 담임에게 알려 주세요"
+      ]
+    }
+  },
+  "logical_calls": [
+    {
+      "role": "CHECKER",
+      "attempt": 0,
+      "source": "live",
+      "at_utc": "2026-12-30T01:42:19.489010+00:00",
+      "output": {
+        "answers": [
+          {
+            "no": 1,
+            "answer": false
+          },
+          {
+            "no": 2,
+            "answer": false
+          },
+          {
+            "no": 3,
+            "answer": false
+          }
+        ]
+      },
+      "seconds": 1.255237
+    },
+    {
+      "role": "DOCUMENT",
+      "attempt": 1,
+      "source": "injected",
+      "at_utc": "2026-12-30T01:42:20.745246+00:00",
+      "review_issues": [],
+      "output": {
+        "child": null,
+        "requests": []
+      },
+      "seconds": 7e-06
+    },
+    {
+      "role": "CHECKER",
+      "attempt": 1,
+      "source": "live",
+      "at_utc": "2026-12-30T01:42:20.746177+00:00",
+      "output": {
+        "memo_has_other": true,
+        "checks": [
+          {
+            "item_key": "child",
+            "kind": "sensitive",
+            "problem": "메모에 적힌 낮잠 내용이 초안에 빠져 있어요.",
+            "action": "메모를 반영할지 확인해 주세요.",
+            "sentence": null
+          }
+        ],
+        "safety_omissions": []
+      },
+      "seconds": 6.295871
+    },
+    {
+      "role": "CHECKER",
+      "attempt": 1,
+      "source": "live",
+      "at_utc": "2026-12-30T01:42:27.042635+00:00",
+      "output": {
+        "answers": [
+          {
+            "no": 1,
+            "answer": false
+          }
+        ]
+      },
+      "seconds": 1.397264
+    }
+  ],
+  "transport": [
+    {
+      "role": "CHECKER",
+      "attempt": 0,
+      "requested_model": "gpt-6-luna",
+      "sequence": 24,
+      "returned_model": "gpt-6-luna",
+      "usage": {
+        "prompt_tokens": 784,
+        "completion_tokens": 94,
+        "total_tokens": 878
+      },
+      "seconds": 1.25512
+    },
+    {
+      "role": "CHECKER",
+      "attempt": 1,
+      "requested_model": "gpt-6-luna",
+      "sequence": 25,
+      "returned_model": "gpt-6-luna",
+      "usage": {
+        "prompt_tokens": 3002,
+        "completion_tokens": 803,
+        "total_tokens": 3805
+      },
+      "seconds": 6.295668
+    },
+    {
+      "role": "CHECKER",
+      "attempt": 1,
+      "requested_model": "gpt-6-luna",
+      "sequence": 26,
+      "returned_model": "gpt-6-luna",
+      "usage": {
+        "prompt_tokens": 698,
+        "completion_tokens": 66,
+        "total_tokens": 764
+      },
+      "seconds": 1.397114
+    }
+  ],
+  "human_review": {
+    "verdict": null,
+    "missing_meaning": null,
+    "reviewer": null,
+    "date": null
+  }
+}

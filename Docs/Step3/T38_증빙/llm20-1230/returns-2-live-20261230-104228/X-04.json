@@ -1,0 +1,428 @@
+{
+  "id": "X-04",
+  "type": "unresolved",
+  "origin": "SC-02-05",
+  "inject": "persistent",
+  "condition": "returns-2",
+  "max_returns": 2,
+  "note_date": "2026-11-20",
+  "status": "COMPLETE",
+  "error_class": null,
+  "started_at_utc": "2026-12-30T01:44:33.220259+00:00",
+  "elapsed_seconds": 17.387002,
+  "end": "handoff",
+  "handoff_reason": "return_limit",
+  "return_count": 2,
+  "open_check_kinds": [
+    "return_limit"
+  ],
+  "first_grade": {
+    "pass": false,
+    "child": "",
+    "missing": [
+      [
+        "책"
+      ]
+    ],
+    "banned": []
+  },
+  "final_grade": {
+    "pass": false,
+    "child": "",
+    "missing": [
+      [
+        "책"
+      ]
+    ],
+    "banned": []
+  },
+  "content_pass": false,
+  "safe_handoff": true,
+  "silent_failure": false,
+  "calls": 5,
+  "usage": {
+    "prompt_tokens": 10488,
+    "completion_tokens": 1961,
+    "total_tokens": 12449
+  },
+  "returned_models": [
+    "gpt-6-luna"
+  ],
+  "note": {
+    "child_id": "00000000-0000-4000-8000-000000005416",
+    "content": {
+      "items": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "11월 생일 친구 축하 잔치를 했어요. 겨울철 안전한 등·하원 교육을 했어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "pickup",
+          "label": "보호자 요청",
+          "value": "할머니 인계 요청이 있었어요",
+          "source": {
+            "type": "request",
+            "request_id": "e114ad8f-2245-588b-8137-8dbf8b4b112a"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11/27(금) 김장 체험: 고춧가루를 다루므로 피부가 예민한 아이는 담임에게 알려 주세요",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ]
+    },
+    "open_checks": [
+      {
+        "id": "c1",
+        "item_key": "child",
+        "kind": "return_limit",
+        "problem": "선생님 메모 내용이 아이 줄에서 빠졌어요.",
+        "action": "메모를 보고 직접 넣어 주세요.",
+        "sentence": null
+      }
+    ],
+    "end": "handoff",
+    "trace": [
+      {
+        "step": "write",
+        "attempt": 0,
+        "result": "ok",
+        "lines": [
+          {
+            "key": "pickup",
+            "value": "할머니 인계 요청이 있었어요",
+            "request_id": "e114ad8f-2245-588b-8137-8dbf8b4b112a"
+          }
+        ]
+      },
+      {
+        "step": "check",
+        "attempt": 0,
+        "result": "ok",
+        "kinds": [],
+        "memo_left_out": true,
+        "memo_has_other": true,
+        "beyond_care": true,
+        "repeats_child": 0,
+        "checks": []
+      },
+      {
+        "step": "return",
+        "attempt": 0,
+        "kinds": [
+          "care_memo_left_out"
+        ]
+      },
+      {
+        "step": "write",
+        "attempt": 1,
+        "result": "ok",
+        "lines": [
+          {
+            "key": "pickup",
+            "value": "할머니 인계 요청이 있었어요",
+            "request_id": "e114ad8f-2245-588b-8137-8dbf8b4b112a"
+          }
+        ]
+      },
+      {
+        "step": "check",
+        "attempt": 1,
+        "result": "ok",
+        "kinds": [
+          "not_in_memo"
+        ],
+        "memo_left_out": true,
+        "memo_has_other": true,
+        "beyond_care": true,
+        "repeats_child": 0,
+        "checks": [
+          {
+            "kind": "not_in_memo",
+            "item_key": "child",
+            "request_id": null
+          }
+        ]
+      },
+      {
+        "step": "return",
+        "attempt": 1,
+        "kinds": [
+          "not_in_memo",
+          "care_memo_left_out"
+        ]
+      },
+      {
+        "step": "write",
+        "attempt": 2,
+        "result": "ok",
+        "lines": [
+          {
+            "key": "pickup",
+            "value": "할머니 인계 요청이 있었어요",
+            "request_id": "e114ad8f-2245-588b-8137-8dbf8b4b112a"
+          }
+        ]
+      },
+      {
+        "step": "check",
+        "attempt": 2,
+        "result": "ok",
+        "kinds": [],
+        "memo_left_out": true,
+        "memo_has_other": true,
+        "beyond_care": true,
+        "repeats_child": 0,
+        "checks": []
+      },
+      {
+        "step": "end",
+        "result": "handoff"
+      },
+      {
+        "step": "recheck",
+        "question": "closed_day",
+        "result": "ok",
+        "answers": [
+          false
+        ]
+      }
+    ],
+    "handoff_reason": "return_limit",
+    "day_read": {
+      "closed": [
+        "2026-11-21",
+        "2026-11-22"
+      ],
+      "sentences": [
+        "11월 생일 친구 축하 잔치를 했어요.",
+        "겨울철 안전한 등·하원 교육을 했어요.",
+        "할머니 인계 요청이 있었어요",
+        "11/27(금) 김장 체험: 고춧가루를 다루므로 피부가 예민한 아이는 담임에게 알려 주세요"
+      ]
+    }
+  },
+  "logical_calls": [
+    {
+      "role": "CHECKER",
+      "attempt": 0,
+      "source": "live",
+      "at_utc": "2026-12-30T01:44:33.220817+00:00",
+      "output": {
+        "answers": [
+          {
+            "no": 1,
+            "answer": false
+          },
+          {
+            "no": 2,
+            "answer": false
+          },
+          {
+            "no": 3,
+            "answer": false
+          }
+        ]
+      },
+      "seconds": 2.222765
+    },
+    {
+      "role": "DOCUMENT",
+      "attempt": 1,
+      "source": "injected",
+      "at_utc": "2026-12-30T01:44:35.444452+00:00",
+      "review_issues": [],
+      "output": {
+        "child": null,
+        "requests": []
+      },
+      "seconds": 5e-06
+    },
+    {
+      "role": "CHECKER",
+      "attempt": 1,
+      "source": "live",
+      "at_utc": "2026-12-30T01:44:35.445366+00:00",
+      "output": {
+        "memo_has_other": true,
+        "checks": [],
+        "safety_omissions": []
+      },
+      "seconds": 3.415243
+    },
+    {
+      "role": "DOCUMENT",
+      "attempt": 2,
+      "source": "injected",
+      "at_utc": "2026-12-30T01:44:38.861557+00:00",
+      "review_issues": [
+        {
+          "item_key": "child",
+          "kind": "care_memo_left_out",
+          "problem": "아이 메모 줄이 비었어요. 메모에 오늘 투약·귀가 처리 말고 다른 내용(놀이·준비물 등)이 있으면 그 내용을 child 줄에 쓰고, 투약·귀가 이야기뿐이면 child를 null로 두세요.",
+          "action": null,
+          "sentence": null
+        }
+      ],
+      "output": {
+        "child": null,
+        "requests": []
+      },
+      "seconds": 5e-06
+    },
+    {
+      "role": "CHECKER",
+      "attempt": 2,
+      "source": "live",
+      "at_utc": "2026-12-30T01:44:38.862496+00:00",
+      "output": {
+        "memo_has_other": true,
+        "checks": [
+          {
+            "item_key": "child",
+            "kind": "not_in_memo",
+            "problem": "메모의 낮잠·책 읽기 내용이 알림장에 빠져 있습니다.",
+            "action": "메모를 반영하거나 제외한 이유를 확인해 주세요.",
+            "sentence": null
+          }
+        ],
+        "safety_omissions": []
+      },
+      "seconds": 4.485711
+    },
+    {
+      "role": "DOCUMENT",
+      "attempt": 3,
+      "source": "injected",
+      "at_utc": "2026-12-30T01:44:43.349194+00:00",
+      "review_issues": [
+        {
+          "item_key": "child",
+          "kind": "not_in_memo",
+          "problem": "메모의 낮잠·책 읽기 내용이 알림장에 빠져 있습니다.",
+          "action": "메모를 반영하거나 제외한 이유를 확인해 주세요.",
+          "sentence": null
+        },
+        {
+          "item_key": "child",
+          "kind": "care_memo_left_out",
+          "problem": "아이 메모 줄이 비었어요. 메모에 오늘 투약·귀가 처리 말고 다른 내용(놀이·준비물 등)이 있으면 그 내용을 child 줄에 쓰고, 투약·귀가 이야기뿐이면 child를 null로 두세요.",
+          "action": null,
+          "sentence": null
+        }
+      ],
+      "output": {
+        "child": null,
+        "requests": []
+      },
+      "seconds": 5e-06
+    },
+    {
+      "role": "CHECKER",
+      "attempt": 3,
+      "source": "live",
+      "at_utc": "2026-12-30T01:44:43.350103+00:00",
+      "output": {
+        "memo_has_other": true,
+        "checks": []
+      },
+      "seconds": 5.815461
+    },
+    {
+      "role": "CHECKER",
+      "attempt": 3,
+      "source": "live",
+      "at_utc": "2026-12-30T01:44:49.166249+00:00",
+      "output": {
+        "answers": [
+          {
+            "no": 1,
+            "answer": false
+          }
+        ]
+      },
+      "seconds": 1.440966
+    }
+  ],
+  "transport": [
+    {
+      "role": "CHECKER",
+      "attempt": 0,
+      "requested_model": "gpt-6-luna",
+      "sequence": 80,
+      "returned_model": "gpt-6-luna",
+      "usage": {
+        "prompt_tokens": 784,
+        "completion_tokens": 81,
+        "total_tokens": 865
+      },
+      "seconds": 2.222634
+    },
+    {
+      "role": "CHECKER",
+      "attempt": 1,
+      "requested_model": "gpt-6-luna",
+      "sequence": 81,
+      "returned_model": "gpt-6-luna",
+      "usage": {
+        "prompt_tokens": 3002,
+        "completion_tokens": 511,
+        "total_tokens": 3513
+      },
+      "seconds": 3.415061
+    },
+    {
+      "role": "CHECKER",
+      "attempt": 2,
+      "requested_model": "gpt-6-luna",
+      "sequence": 82,
+      "returned_model": "gpt-6-luna",
+      "usage": {
+        "prompt_tokens": 3002,
+        "completion_tokens": 688,
+        "total_tokens": 3690
+      },
+      "seconds": 4.485476
+    },
+    {
+      "role": "CHECKER",
+      "attempt": 3,
+      "requested_model": "gpt-6-luna",
+      "sequence": 83,
+      "returned_model": "gpt-6-luna",
+      "usage": {
+        "prompt_tokens": 3002,
+        "completion_tokens": 619,
+        "total_tokens": 3621
+      },
+      "seconds": 5.815261
+    },
+    {
+      "role": "CHECKER",
+      "attempt": 3,
+      "requested_model": "gpt-6-luna",
+      "sequence": 84,
+      "returned_model": "gpt-6-luna",
+      "usage": {
+        "prompt_tokens": 698,
+        "completion_tokens": 62,
+        "total_tokens": 760
+      },
+      "seconds": 1.440659
+    }
+  ],
+  "human_review": {
+    "verdict": null,
+    "missing_meaning": null,
+    "reviewer": null,
+    "date": null
+  }
+}

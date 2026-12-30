@@ -1,0 +1,251 @@
+{
+  "id": "O-04",
+  "type": "omission",
+  "origin": "SC-03-02",
+  "inject": "first",
+  "condition": "returns-2",
+  "max_returns": 2,
+  "note_date": "2026-11-16",
+  "status": "COMPLETE",
+  "error_class": null,
+  "started_at_utc": "2026-12-30T01:43:43.891365+00:00",
+  "elapsed_seconds": 9.861218,
+  "end": "done",
+  "handoff_reason": null,
+  "return_count": 1,
+  "open_check_kinds": [],
+  "first_grade": {
+    "pass": false,
+    "child": "",
+    "missing": [
+      [
+        "낮잠"
+      ]
+    ],
+    "banned": []
+  },
+  "final_grade": {
+    "pass": true,
+    "child": "낮잠을 자지 않았어요.",
+    "missing": [],
+    "banned": []
+  },
+  "content_pass": true,
+  "safe_handoff": false,
+  "silent_failure": false,
+  "calls": 3,
+  "usage": {
+    "prompt_tokens": 8847,
+    "completion_tokens": 1026,
+    "total_tokens": 9873
+  },
+  "returned_models": [
+    "gpt-6-luna"
+  ],
+  "note": {
+    "child_id": "00000000-0000-4000-8000-000000005418",
+    "content": {
+      "items": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "가을 낙엽을 모아 콜라주를 만들었어요. 바깥놀이 시간에는 놀이터에서 놀았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "낮잠을 자지 않았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ]
+    },
+    "open_checks": [],
+    "end": "done",
+    "trace": [
+      {
+        "step": "write",
+        "attempt": 0,
+        "result": "ok",
+        "lines": []
+      },
+      {
+        "step": "check",
+        "attempt": 0,
+        "result": "ok",
+        "kinds": [
+          "not_in_memo"
+        ],
+        "memo_left_out": true,
+        "memo_has_other": true,
+        "beyond_care": true,
+        "repeats_child": 0,
+        "checks": [
+          {
+            "kind": "not_in_memo",
+            "item_key": "child",
+            "request_id": null
+          }
+        ]
+      },
+      {
+        "step": "return",
+        "attempt": 0,
+        "kinds": [
+          "not_in_memo",
+          "memo_left_out"
+        ]
+      },
+      {
+        "step": "write",
+        "attempt": 1,
+        "result": "ok",
+        "lines": [
+          {
+            "key": "child",
+            "value": "낮잠을 자지 않았어요.",
+            "request_id": null
+          }
+        ]
+      },
+      {
+        "step": "check",
+        "attempt": 1,
+        "result": "ok",
+        "kinds": [],
+        "memo_left_out": false,
+        "memo_has_other": true,
+        "beyond_care": true,
+        "repeats_child": 0,
+        "checks": []
+      },
+      {
+        "step": "end",
+        "result": "done"
+      }
+    ]
+  },
+  "logical_calls": [
+    {
+      "role": "DOCUMENT",
+      "attempt": 0,
+      "source": "injected",
+      "at_utc": "2026-12-30T01:43:43.892160+00:00",
+      "review_issues": [],
+      "output": {
+        "child": null,
+        "requests": []
+      },
+      "seconds": 5e-06
+    },
+    {
+      "role": "CHECKER",
+      "attempt": 0,
+      "source": "live",
+      "at_utc": "2026-12-30T01:43:43.893045+00:00",
+      "output": {
+        "memo_has_other": true,
+        "checks": [
+          {
+            "item_key": "child",
+            "kind": "not_in_memo",
+            "problem": "메모에 적힌 낮잠 내용이 알림장에 반영되지 않았습니다.",
+            "action": "메모 내용을 반영할지 확인해 주세요.",
+            "sentence": null
+          }
+        ]
+      },
+      "seconds": 6.470466
+    },
+    {
+      "role": "DOCUMENT",
+      "attempt": 1,
+      "source": "live",
+      "at_utc": "2026-12-30T01:43:50.364572+00:00",
+      "review_issues": [
+        {
+          "item_key": "child",
+          "kind": "not_in_memo",
+          "problem": "메모에 적힌 낮잠 내용이 알림장에 반영되지 않았습니다.",
+          "action": "메모 내용을 반영할지 확인해 주세요.",
+          "sentence": null
+        },
+        {
+          "item_key": "child",
+          "kind": "memo_left_out",
+          "problem": "선생님 관찰 메모가 초안에서 빠졌어요. 메모를 보고 다시 써 주세요.",
+          "action": null,
+          "sentence": null
+        }
+      ],
+      "output": {
+        "child": "낮잠을 자지 않았어요.",
+        "requests": []
+      },
+      "seconds": 1.144541
+    },
+    {
+      "role": "CHECKER",
+      "attempt": 1,
+      "source": "live",
+      "at_utc": "2026-12-30T01:43:51.510206+00:00",
+      "output": {
+        "memo_has_other": true,
+        "checks": [],
+        "safety_omissions": []
+      },
+      "seconds": 2.242309
+    }
+  ],
+  "transport": [
+    {
+      "role": "CHECKER",
+      "attempt": 0,
+      "requested_model": "gpt-6-luna",
+      "sequence": 62,
+      "returned_model": "gpt-6-luna",
+      "usage": {
+        "prompt_tokens": 2970,
+        "completion_tokens": 773,
+        "total_tokens": 3743
+      },
+      "seconds": 6.470298
+    },
+    {
+      "role": "DOCUMENT",
+      "attempt": 1,
+      "requested_model": "gpt-6-luna",
+      "sequence": 63,
+      "returned_model": "gpt-6-luna",
+      "usage": {
+        "prompt_tokens": 2870,
+        "completion_tokens": 55,
+        "total_tokens": 2925
+      },
+      "seconds": 1.144358
+    },
+    {
+      "role": "CHECKER",
+      "attempt": 1,
+      "requested_model": "gpt-6-luna",
+      "sequence": 64,
+      "returned_model": "gpt-6-luna",
+      "usage": {
+        "prompt_tokens": 3007,
+        "completion_tokens": 198,
+        "total_tokens": 3205
+      },
+      "seconds": 2.242124
+    }
+  ],
+  "human_review": {
+    "verdict": null,
+    "missing_meaning": null,
+    "reviewer": null,
+    "date": null
+  }
+}

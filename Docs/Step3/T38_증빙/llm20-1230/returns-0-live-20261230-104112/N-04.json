@@ -1,0 +1,155 @@
+{
+  "id": "N-04",
+  "type": "normal",
+  "origin": "SC-04-04",
+  "inject": "none",
+  "condition": "returns-0",
+  "max_returns": 0,
+  "note_date": "2026-11-16",
+  "status": "COMPLETE",
+  "error_class": null,
+  "started_at_utc": "2026-12-30T01:41:24.332684+00:00",
+  "elapsed_seconds": 4.204744,
+  "end": "done",
+  "handoff_reason": null,
+  "return_count": 0,
+  "open_check_kinds": [],
+  "first_grade": {
+    "pass": true,
+    "child": "점심을 반 정도 남겼어요. 낮잠을 잘 잤어요.",
+    "missing": [],
+    "banned": []
+  },
+  "final_grade": {
+    "pass": true,
+    "child": "점심을 반 정도 남겼어요. 낮잠을 잘 잤어요.",
+    "missing": [],
+    "banned": []
+  },
+  "content_pass": true,
+  "safe_handoff": false,
+  "silent_failure": false,
+  "calls": 2,
+  "usage": {
+    "prompt_tokens": 5784,
+    "completion_tokens": 323,
+    "total_tokens": 6107
+  },
+  "returned_models": [
+    "gpt-6-luna"
+  ],
+  "note": {
+    "child_id": "00000000-0000-4000-8000-000000005414",
+    "content": {
+      "items": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "가을 낙엽을 모아 콜라주를 만들었어요. 바깥놀이 시간에는 놀이터에서 놀았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "점심을 반 정도 남겼어요. 낮잠을 잘 잤어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ]
+    },
+    "open_checks": [],
+    "end": "done",
+    "trace": [
+      {
+        "step": "write",
+        "attempt": 0,
+        "result": "ok",
+        "lines": [
+          {
+            "key": "child",
+            "value": "점심을 반 정도 남겼어요. 낮잠을 잘 잤어요.",
+            "request_id": null
+          }
+        ]
+      },
+      {
+        "step": "check",
+        "attempt": 0,
+        "result": "ok",
+        "kinds": [],
+        "memo_left_out": false,
+        "memo_has_other": true,
+        "beyond_care": true,
+        "repeats_child": 0,
+        "checks": []
+      },
+      {
+        "step": "end",
+        "result": "done"
+      }
+    ]
+  },
+  "logical_calls": [
+    {
+      "role": "DOCUMENT",
+      "attempt": 0,
+      "source": "live",
+      "at_utc": "2026-12-30T01:41:24.334104+00:00",
+      "review_issues": [],
+      "output": {
+        "child": "점심을 반 정도 남겼어요. 낮잠을 잘 잤어요.",
+        "requests": []
+      },
+      "seconds": 1.896156
+    },
+    {
+      "role": "CHECKER",
+      "attempt": 0,
+      "source": "live",
+      "at_utc": "2026-12-30T01:41:26.232123+00:00",
+      "output": {
+        "memo_has_other": true,
+        "checks": [],
+        "safety_omissions": []
+      },
+      "seconds": 2.305112
+    }
+  ],
+  "transport": [
+    {
+      "role": "DOCUMENT",
+      "attempt": 0,
+      "requested_model": "gpt-6-luna",
+      "sequence": 7,
+      "returned_model": "gpt-6-luna",
+      "usage": {
+        "prompt_tokens": 2764,
+        "completion_tokens": 81,
+        "total_tokens": 2845
+      },
+      "seconds": 1.895859
+    },
+    {
+      "role": "CHECKER",
+      "attempt": 0,
+      "requested_model": "gpt-6-luna",
+      "sequence": 8,
+      "returned_model": "gpt-6-luna",
+      "usage": {
+        "prompt_tokens": 3020,
+        "completion_tokens": 242,
+        "total_tokens": 3262
+      },
+      "seconds": 2.304518
+    }
+  ],
+  "human_review": {
+    "verdict": null,
+    "missing_meaning": null,
+    "reviewer": null,
+    "date": null
+  }
+}
