@@ -1,7 +1,7 @@
 """[TEST] 이어 쓴 말과 칸이 어긋나는지, 한 글을 나눌 때 등원과 "그날"을 잃지 않는지, 날을 모르는 질문에 되묻는지 실제 AI로 재요.
 
 지어낸 글만 쓰고 DB는 쓰지 않아요. 저장소 최상위에서:
-  OPENAI_API_KEY=... PYTHONPATH=.:apps/api python measure.py 3 [differs|split|answer] > raw/after.jsonl
+  OPENAI_API_KEY=... PYTHONPATH=.:apps/api python measure.py 3 [differs|split|answer|B34 ...] > raw/after.jsonl
 채점: python measure.py score raw/before.jsonl raw/after.jsonl   (옛 판에는 differs가 없어 split·answer만 재요)
 AI가 답하지 못한 것은 틀린 것과 따로 세요.
 """
@@ -128,6 +128,8 @@ def score(*paths):
             right[r["id"]].append(ok)
             if cases[r["id"]].get("new"):
                 good[r["part"], "이 가운데 두 번째 재기에 보탠 문항", ok] += 1
+            if cases[r["id"]].get("third"):
+                good[r["part"], "이 가운데 세 번째 재기에 보탠 문항", ok] += 1
             for one in harm:
                 harms[one, r["id"]] += 1
             if not ok:
@@ -164,7 +166,7 @@ if __name__ == "__main__":
     spec, only = json.loads((HERE / "cases.json").read_text()), sys.argv[2:]
     new = importlib.util.find_spec("app.modules.requests.last_word") is not None
     parts = dict(differs=spec["differs"] if new else [], split=spec["split"], answer=spec["answer"]["cases"])
-    jobs = [(part, c, t, spec) for part, group in parts.items() if not only or part in only for c in group for t in range(1, int(sys.argv[1]) + 1)]
+    jobs = [(part, c, t, spec) for part, group in parts.items() for c in group if not only or part in only or c["id"] in only for t in range(1, int(sys.argv[1]) + 1)]
     with ThreadPoolExecutor(AT_ONCE) as pool:
         for row in pool.map(run, jobs):
             print(json.dumps(row, ensure_ascii=False, default=str), flush=True)

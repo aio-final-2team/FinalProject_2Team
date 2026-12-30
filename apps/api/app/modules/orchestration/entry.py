@@ -523,7 +523,7 @@ items가 있어도 최상위 topic_key, urgency, risk_level, risk_category, risk
 pickup 항목에는 pickup_relation·pickup_time, medication 항목에는 medication_name·medication_dose·medication_time 칸을 꼭 적는다. 값은 글 그대로 인용하고 글에 없으면 null이다.
 나눈 항목은 저마다 다른 요청이 되어 혼자 읽힌다. "1월 4일은 개학날이죠? 그날 점심은 뭐예요?"에서 뒤 항목만 떼면 '그날'이 언제인지 아무도 모르고, 엉뚱한 날의 답이 나간다.
 그래서 항목마다 leans_on 목록을 적는다. 그 항목의 뜻이 같은 글의 다른 자리에 쓴 말에 기대면 {"word":"그날","means":"1월 4일은 개학날"}처럼, word에는 항목 안의 가리키는 말을, means에는 그것이 뜻하는 날·곳·물건을 적은 항목 밖의 말을 원문 글자 그대로 짧게 옮긴다.
-가리키는 말 없이 앞의 날을 이어 말했으면("내일 견학이죠? 도시락 싸요?") word는 null이다. 항목만 읽어도 뜻이 서거나, 그 날과 상관없는 일이면(잃어버린 물건, 원비) 빈 목록이다. 상담 신청처럼 다른 때를 정할 일에 앞의 날을 붙이지 않는다.
+가리키는 말 없이 앞의 날을 이어 말했으면("내일 견학이죠? 도시락 싸요?") word는 null이다. 약과 하원을 이어 부탁할 때도 날은 맨 앞에 한 번만 쓰는 일이 많다. "모레 로션 발라 주시고 세 시에 형이 데리러 가요"에서 형이 오는 날도 모레인데, 떼어 낸 하원에 날이 없으면 오늘 하원으로 접수되어 선생님이 다른 날 아이를 보낸다. 항목만 읽어도 뜻이 서거나, 그 날과 상관없는 일이면(잃어버린 물건, 원비) 빈 목록이다. 상담 신청처럼 다른 때를 정할 일에 앞의 날을 붙이지 않는다.
 최상위 intent도 위 분류 규칙대로 빠짐없이 적는다."""
             if self.event.request_type in supervisor.RISK_TYPES:
                 user = json.dumps(dict(json.loads(user), new_harm=supervisor.new_harm(self.body)), ensure_ascii=False)
