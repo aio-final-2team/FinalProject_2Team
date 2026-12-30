@@ -15495,6 +15495,11 @@ components:
           title: Value
         source:
           $ref: '#/components/schemas/NoteSource'
+        meal_photo_hidden:
+          type: boolean
+          title: Meal Photo Hidden
+          description: 정정한 식단의 옛 참고 사진을 숨겨요
+          default: false
       type: object
       required:
       - key
@@ -15524,6 +15529,11 @@ components:
           title: Value
         source:
           $ref: '#/components/schemas/NoteSource'
+        meal_photo_hidden:
+          type: boolean
+          title: Meal Photo Hidden
+          description: 정정한 식단의 옛 참고 사진을 숨겨요
+          default: false
         request_statuses:
           anyOf:
           - additionalProperties:

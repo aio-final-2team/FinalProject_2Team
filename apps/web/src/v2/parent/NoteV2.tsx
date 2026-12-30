@@ -57,7 +57,7 @@ export default function NoteV2() {
                     <p style={{ fontSize: 14.5, margin: 0 }}>{noMd(i.value)}</p>
                   )}
                   {i.key === "meal" && <MealLegend date={note.note_date} childId={note.child_id} meal={i.value} />}
-                  {i.key === "meal" && <MealPhotoOf date={note.note_date} />}
+                  {i.key === "meal" && !i.meal_photo_hidden && <MealPhotoOf date={note.note_date} />}
                   <SourceLine i={i} />
                 </div>
               ); })}
