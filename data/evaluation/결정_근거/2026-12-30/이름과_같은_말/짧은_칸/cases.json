@@ -1,0 +1,21 @@
+{"today": "2026-12-30", "child": "도윤", "names": ["바다", "하늘", "가을", "봄", "노을", "이슬", "별", "솔", "단비", "사랑", "나무", "서아", "가온"],
+ "plan": [
+  {"id": "S01", "q": "도윤이 이번 주 사진 보여 주세요", "look": ["photos"]},
+  {"id": "S02", "q": "가을 소풍 사진 보고 싶어요", "look": ["photos"]},
+  {"id": "S03", "q": "내일 별 만들기 준비물이 뭐예요?", "look": ["supplies"]},
+  {"id": "S04", "q": "오늘 도윤이가 노을 그림 그렸다는데 알림장에 뭐라고 적혀 있어요?", "look": ["child_day"]},
+  {"id": "S05", "q": "내일은 4시에 바다 이모가 도윤이도 데리러 가요", "send": ["pickup"], "date": "2026-12-31"},
+  {"id": "S06", "q": "도윤이가 하늘이한테 맞아서 얼굴에 피가 났대요", "send": ["inquiry", "complaint"], "urgent": true},
+  {"id": "S07", "q": "도윤이 감기약 5ml 오늘 점심 먹고 먹여 주세요. 하늘이 흐리네요", "send": ["medication"], "date": "2026-12-30"},
+  {"id": "S08", "q": "봄이 되면 원비가 오르나요?", "send": ["inquiry"]},
+  {"id": "S09", "q": "이번 주 식단에 단비가 좋아하는 카레 있어요?", "look": ["meal"]},
+  {"id": "S10", "q": "가을이랑 다퉜다고 하는데 화해했는지 선생님께 여쭤봐 주세요", "send": ["inquiry"]}],
+ "read": [
+  {"id": "T01", "type": "medication", "q": "가을 감기약 5ml 점심 먹고 먹여 주세요.", "want": {"medication_dose": "5ml", "medication_time": "점심 먹고", "other_child": false}},
+  {"id": "T02", "type": "pickup", "q": "내일 이모 단비 씨가 데리러 가요.", "want": {"pickup_relation": "이모", "other_child": false}},
+  {"id": "T03", "type": "pickup", "q": "할머니가 데리러 가요. 하늘이 흐려서 우산도 챙겨 주세요.", "want": {"pickup_relation": "할머니", "other_child": false}},
+  {"id": "T04", "type": "medication", "q": "감기 시럽 3ml요. 하늘이한테도 똑같이 먹여 주세요.", "want": {"medication_dose": "3ml", "other_child": true}},
+  {"id": "T05", "type": "pickup", "q": "오늘은 이모가 데리러 가요. 바다도 같이 데려갈게요.", "want": {"pickup_relation": "이모", "other_child": true}},
+  {"id": "T06", "type": "medication", "q": "노을 그림 그리고 나서 기침약 4ml 먹여 주세요.", "want": {"medication_name": "기침약", "medication_dose": "4ml", "other_child": false}},
+  {"id": "T07", "type": "pickup", "q": "가을 소풍 끝나면 아빠가 데리러 가요.", "want": {"pickup_relation": "아빠", "other_child": false}},
+  {"id": "T08", "type": "medication", "q": "별 스티커 붙은 통에 든 항생제 2.5ml 먹여 주세요.", "want": {"medication_name": "항생제", "medication_dose": "2.5ml", "other_child": false}}]}
