@@ -194,11 +194,11 @@ export function ParentV2Layout() {
         {TABS.map((t) => {
           const on = isOn(t);
           return (
-            <Link key={t.to} to={t.to} className={`tab${t.icon ? "" : " ctr"}${on ? " on" : ""}`} aria-current={on ? "page" : undefined} aria-label={t.icon ? undefined : t.label}>
+            <Link key={t.to} to={t.to} className={`tab${t.icon ? "" : " ctr"}${on ? " on" : ""}`} aria-current={on ? "page" : undefined} aria-label={t.icon ? undefined : "묻기, 묻고 전하기"}>
               {t.icon ?? <img src={BUDDY} alt="" />}
               {t.label === "요청" && actNow.length > 0 && <span className="nb" aria-label={`할 일 ${actNow.length}건`}>{actNow.length}</span>}
-              {/* 가운데 캐릭터는 모바일에서 글자 없이 캐릭터만(12/22 성주). 이름은 aria-label로 읽힌다. 웹은 왼쪽 메뉴 카드에 글로 보인다 */}
-              {t.icon ? t.label : null}
+              {/* 가운데 캐릭터 아래에도 이름을 적는다. 그림만으로는 못 찾는 분이 있었다(12/30 QA, 성주님 '묻기'로 정함). 좁은 칸이라 짧게 */}
+              {t.icon ? t.label : "묻기"}
             </Link>
           );
         })}
