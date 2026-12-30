@@ -28,6 +28,8 @@ export type CalendarItem = CalendarSource & {
 export type CalendarOut = { items: CalendarItem[]; closed_days: string[]; checking?: { id: string; title: string }[] };
 export const calendarQuery = (from: string, to: string) => ({
   queryKey: ["calendar", from, to],
+  refetchInterval: 15_000,
+  refetchOnWindowFocus: "always" as const,
   queryFn: () => api<CalendarOut>(`/api/v1/calendar?from=${from}&to=${to}`),
 });
 export const useCalendar = (from: string, to: string) => useQuery({ ...calendarQuery(from, to), select: (r: CalendarOut) => r.items });
