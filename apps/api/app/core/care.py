@@ -198,8 +198,6 @@ def check_decision(req_type, status, care, body):
         if status != "completed" or care["completed_at"] is None:
             raise ApiError(409, "INVALID_TRANSITION")
         return "assigned"
-    if req_type == "medication" and (problem := medication_problem(care, required=True)):
-        raise ApiError(422, "VALIDATION_FAILED", problem[1], field=problem[0])
     expected_guardian = care.get("pickup_guardian_id")
     if (str(body.pickup_guardian_id) if body.pickup_guardian_id else None) != expected_guardian:
         raise ApiError(422, "VALIDATION_FAILED", field="pickup_guardian_id")
@@ -210,6 +208,8 @@ def check_decision(req_type, status, care, body):
     expected = "received" if body.decision == "confirm" else "assigned"
     if status != expected or (body.decision == "complete" and care["confirmed_at"] is None):
         raise ApiError(409, "INVALID_TRANSITION")
+    if req_type == "medication" and (problem := medication_problem(care, required=True)):
+        raise ApiError(422, "VALIDATION_FAILED", problem[1], field=problem[0])
     return target
 
 

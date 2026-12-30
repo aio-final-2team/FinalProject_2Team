@@ -34,6 +34,8 @@ def care_backend(request, monkeypatch):
 def create(client, parent, kind="medication", **extra):
     payload = {"client_request_id": str(uuid4()), "type": kind, "child_id": str(seed.CHILD),
                "body": "[TEST] 보호자가 적은 원문 2mL\n점심 뒤 1회"}
+    if kind == "medication":
+        payload.update(medication_name="[TEST] 시럽", medication_dose="2mL", medication_time="점심 뒤")
     if kind == "pickup":
         payload["pickup_guardian_id"] = str(seed.PARENT)
     return client.post(BASE + "/requests", headers=parent, json={**payload, **extra})
@@ -430,7 +432,7 @@ def test_unregistered_pickup_notice_distinguishes_identity_and_request(client, p
     ({"medication_name": "[TEST] 약", "medication_dose": "  "}, ["medication_dose", "medication_time"]),
     ({"medication_name": "[TEST] 약", "medication_dose": "2.5mL", "medication_time": "점심 뒤"}, [])])
 def test_medication_missing_values_are_shown_without_guessing(client, parent, teacher, fields, missing):
-    result = create(client, parent, **fields)
+    result = create(client, parent, **{k: fields.get(k) for k in ("medication_name", "medication_dose", "medication_time")})
     assert result.status_code == 202, result.text
     rid = result.json()["request"]["id"]
     detail = client.get(f"{BASE}/requests/{rid}", headers=teacher).json()
@@ -438,7 +440,7 @@ def test_medication_missing_values_are_shown_without_guessing(client, parent, te
     assert detail["care"]["medication_time"] == fields.get("medication_time")
     item = next(r for r in client.get(BASE + "/care-requests?size=100", headers=teacher).json()["items"] if r["id"] == rid)
     assert item["missing_fields"] == missing
-    assert decide(client, teacher, rid).status_code == 200
+    assert decide(client, teacher, rid).status_code == (422 if missing else 200)
 
 
 @pytest.mark.parametrize("kind", ["medication", "pickup"])
