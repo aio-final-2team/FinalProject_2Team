@@ -16753,6 +16753,11 @@ components:
           type: array
           maxItems: 12
           title: Meds
+        person_chosen:
+          type: boolean
+          title: Person Chosen
+          description: 등록된 분을 골라 둔 하원 카드예요. 그분의 이름과 관계는 보내지 않아요
+          default: false
       additionalProperties: false
       type: object
       required:

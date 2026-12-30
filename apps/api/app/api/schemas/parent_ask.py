@@ -49,6 +49,7 @@ class OpenCard(BaseModel):
     dates: list[dt.date] = Field(default_factory=list, max_length=32)
     care: OpenCardCare | None = None
     meds: list["SendMed"] = Field(default_factory=list, max_length=12)
+    person_chosen: bool = Field(default=False, description="등록된 분을 골라 둔 하원 카드예요. 그분의 이름과 관계는 보내지 않아요")
 
 
 class ParentAskIn(BaseModel):

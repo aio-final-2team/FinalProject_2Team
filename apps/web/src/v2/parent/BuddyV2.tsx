@@ -120,10 +120,9 @@ const OFFER: Record<Kind, string> = {
 
 type Turn = BuddyTurn;
 type PendingCare = { childId?: string; kind: Kind; body: string; dates: string[]; care: CareInput; meds?: Med[] };
-type OpenCard = { type: RequestType; body: string; dates: string[]; care?: CareInput; meds?: Med[] };
+type OpenCard = { type: RequestType; body: string; dates: string[]; care?: CareInput; meds?: Med[]; person_chosen?: boolean };
 const cleanCare = (c?: CareInput | null): CareInput =>
   Object.fromEntries(Object.entries(c ?? {}).flatMap(([k, v]) => (typeof v === "string" && v.trim() ? [[k, v.trim()]] : []))) as CareInput;
-const normWhen = (s: PlanSend) => whenOf(s.dates?.length === 1 && !s.date ? { ...s, date: s.dates[0], dates: undefined } : s);
 
 export default function BuddyV2() {
   const [params] = useSearchParams();
@@ -378,9 +377,11 @@ export default function BuddyV2() {
     return [{ childId: child?.id, kind: d.kind, body: d.body, dates: CARE[d.kind] ? daysOf(d) : d.date ? [d.date] : [], care: d.typed ?? d.fill ?? {}, meds: d.meds }];
   });
   const toOpenCards = (snaps: PendingCare[]): OpenCard[] => snaps.slice(0, 6).map((s) => {
-    const { pickup_guardian_id: _drop, ...care } = cleanCare(s.care);
+    /* 등록된 분을 골라 둔 카드는 골랐다는 것만 알린다. 이름과 관계는 AI로 보내지 않고 답을 받은 뒤 화면이 잇는다 */
+    const { pickup_guardian_id: chosen, ...told } = cleanCare(s.care);
+    const care = chosen ? { ...told, pickup_name: undefined, pickup_relation: undefined } : told;
     const meds = s.kind === "medication" && (s.meds?.length ?? 0) > 1 ? s.meds!.flatMap((m) => (medOf(m) ? [medOf(m)!] : [])) : [];
-    return { type: s.kind as RequestType, body: s.body, dates: s.dates, ...(Object.keys(care).length ? { care } : {}), ...(meds.length > 1 ? { meds } : {}) };
+    return { type: s.kind as RequestType, body: s.body, dates: s.dates, care, ...(meds.length > 1 ? { meds } : {}), ...(chosen ? { person_chosen: true } : {}) };
   });
   const insertAboveDrafts = (x: Turn[], meId: number, added: Omit<Turn, "id">[]) => {
     const meIdx = x.findIndex((t) => t.id === meId);
@@ -459,7 +460,7 @@ export default function BuddyV2() {
     const now = talk.current;
     /* 되물은 요청이 있으면 그 요청, 없으면 마지막에 전한 진행 중 요청(또는 첫 화면의 되물음 카드)에 잇는다. 이미 끝난 요청이나 열려 있는 확인 카드가 있으면 첫 말처럼 읽는다 */
     const snaps = dayChanged ? [] : openSnaps(turns);
-    const open = snaps.length > 0;
+    const open = !dayChanged && turns.some((t) => t.draft);
     const highlightedTarget: Sent | undefined =
       !dayChanged && showCurrent && highlighted && highlighted.status === "needs_info" && KINDS.includes(highlighted.type as RequestType)
         ? {
@@ -488,11 +489,13 @@ export default function BuddyV2() {
       const looks = [...p.look, ...upcoming.filter((l) => !p.look.some((hit) => hit.what === "supplies" && hit.need === l.need))
         .map((l) => ({ what: l.what, from: l.need!, to: l.need!, need: l.need }))];
       const remaining = (p.remaining ?? []).filter((l) => !upcoming.includes(l));
-      if (open && p.cards_changed === false) {
-        if (p.risk_level === "urgent" || (p.source === "rule" && p.send)) out.push({ text: "선생님이 바로 확인하실 수 있게 먼저 전해 드릴게요.", urgentCall: p.risk_level === "urgent" });
+      if (snaps.length && p.cards_changed === false && !p.cancel) {
+        /* 위험한지 확인하지 못한 글은 열어 둔 카드와 따로 바로 보낼 수 있게 한다 */
+        const worry = p.source === "rule" && !!p.send;
+        if (worry) out.push({ text: "선생님이 바로 확인하실 수 있게 먼저 전해 드릴게요." }, { draft: { kind: p.send!.type, body: q } });
         looks.forEach((l) => out.push({ look: l, q, askable: true }));
         if (remaining.length) out.push({ remaining });
-        if (p.source === "rule" || (!looks.length && !remaining.length && !p.adds_to_sent)) out.push({ text: "아직 보내지 않은 글이 있어요. 위 카드를 확인하고 보내 주세요.", sendRaw: q });
+        if (!worry && (p.source === "rule" || !looks.length && !remaining.length && !p.adds_to_sent)) out.push({ text: "아직 보내지 않은 글이 있어요. 위 카드를 확인하고 보내 주세요.", sendRaw: q });
         setTyping(false);
         return setTurns((x) => insertAboveDrafts(x, meId, out));
       }
@@ -508,7 +511,7 @@ export default function BuddyV2() {
       if (talk.current !== now) return;
       const oldMeds = more.length ? [old, ...rest].flatMap((c) => { const m = c && medOf({ medication_name: c.medication_name ?? "", medication_dose: c.medication_dose ?? "", medication_time: c.medication_time ?? "" }); return m ? [m] : []; }) : undefined;
       const drafts: DraftTurn[] = rawSends.map((s, idx) => {
-        const body = s.body?.trim() || (p.cards_changed ? snaps[idx]?.body : undefined) || q;
+        const body = (p.cards_changed || rawSends.length > 1) && s.body?.trim() || q;
         const prev = p.cards_changed ? snaps[idx] : undefined;
         let fill: CareInput | undefined = s.care ?? undefined;
         let typed: CareInput | undefined;
@@ -521,7 +524,7 @@ export default function BuddyV2() {
           }
           fill = merged; typed = merged;
         }
-        return { kind: s.type, body, ...normWhen(s), fill, ...(typed ? { typed, parsed: true } : {}), meds: s.meds?.length ? s.meds : idx === 0 ? oldMeds : undefined, question: idx === 0 ? question : !!s.question, ...(idx === 0 && keep ? { keep } : {}) };
+        return { kind: s.type, body, ...whenOf(s), fill, ...(typed ? { typed, parsed: true } : {}), meds: s.meds?.length ? s.meds : idx === 0 ? oldMeds : undefined, question: idx === 0 ? question : !!s.question, ...(idx === 0 && keep ? { keep } : {}) };
       });
       const send = drafts[0] ?? null;
 

@@ -45,23 +45,12 @@ def _pending(cards):
         care = {k: v for k, v in (card.care.model_dump(exclude_none=True) if card.care else {}).items() if v}
         if care:
             row["care"] = care
+        if card.person_chosen:
+            row["registered_person_chosen"] = True
         if card.type == "medication" and len(card.meds) > 1:
             row["meds"] = [m.model_dump(exclude_none=True) for m in card.meds]
         sends.append(row)
     return {"text": "\n".join(c.body for c in cards if c.body), "sends": sends}
-
-
-def _normalize_send(row):
-    if not row:
-        return row
-    out = dict(row)
-    dates = out.get("dates") or []
-    if len(dates) == 1 and not out.get("date"):
-        out["date"] = dates[0]
-        out["dates"] = []
-    if out.get("meds") and len(out["meds"]) <= 1:
-        out.pop("meds", None)
-    return out
 
 
 @router.post("/parent/ask", response_model=ParentAskOut, response_model_by_alias=True, responses=errors(401, 403, 404, 422))
@@ -77,10 +66,6 @@ def parent_question(body: ParentAskIn, user: CurrentUser = Depends(require_roles
                                  previous=[(s.from_, s.to) for s in body.previous_look], events=events, closed=closed,
                                  just_sent=body.just_sent and body.just_sent.model_dump(), chosen=body.chosen_type,
                                  multiple=True, pending=_pending(body.open_cards))
-    if result.get("sends"):
-        result["sends"] = [_normalize_send(row) for row in result["sends"]]
-    if result.get("send"):
-        result["send"] = _normalize_send(result["send"])
     if body.open_cards:
         result["cards_changed"] = bool(result.get("changed_cards"))
     return result

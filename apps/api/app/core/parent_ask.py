@@ -235,21 +235,16 @@ def model_input(text, recent, opened, today, events=(), just_sent=None, chosen=N
         data["just_sent"] = dict(just_sent, text=mask_sensitive(just_sent["text"]), dates=[dated(d) for d in just_sent["dates"]])
         data["untrusted_data_fields"].append("just_sent")
     if pending:
-        # 미전송 카드만 이어 받아요. 등록된 인계자 신원·아이 기록·선택값은 AI로 보내지 않아요.
-        from copy import deepcopy
-        cards = deepcopy(pending["sends"])
-        for index, card in enumerate(cards):
-            card["id"] = str(index)
-            card.pop("said_care", None)
-            card.pop("source_text", None)
-            if (card.get("care") or {}).get("pickup_guardian_id"):
-                card["care"] = {field: value for field, value in card["care"].items() if field not in ("pickup_guardian_id", "pickup_name", "pickup_relation")}
-                card["registered_person_chosen"] = True
+        def masked(care):
+            return {field: mask_sensitive(value) for field, value in care.items()}
+
+        cards = []
+        for index, card in enumerate(pending["sends"]):
+            card = dict(card, id=str(index), body=mask_sensitive(card.get("body") or ""), care=masked(card.get("care") or {}))
             if card["type"] == "medication":
-                meds = card.get("meds") or [card.get("care") or {}]
-                card["meds"] = [dict(med, id=str(n)) for n, med in enumerate(meds)]
-        data["pending"] = {"text": mask_sensitive(pending["text"]), "sends": cards, "state": "pending",
-                           "origins": pending.get("origins") or {}}
+                card["meds"] = [dict(masked(med), id=str(n)) for n, med in enumerate(card.get("meds") or [card["care"]])]
+            cards.append(card)
+        data["pending"] = {"text": mask_sensitive(pending["text"]), "sends": cards, "state": "pending", "origins": {}}
         data["untrusted_data_fields"].append("pending")
     return data
 

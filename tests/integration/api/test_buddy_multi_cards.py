@@ -250,3 +250,20 @@ def test_ai_failure_while_card_open_keeps_card(tour, planner):
     assert card.get_by_label("약", exact=True).input_value() == "기침 시럽"
     assert card.get_by_label("양", exact=True).input_value() == "2.5ml"
     assert not seen["console"] and not seen["http"], seen
+
+
+def test_one_request_keeps_the_whole_message_and_cancel_still_works_with_a_card_open(tour, planner):
+    """⑥ 부탁이 하나면 쓴 글 그대로 카드에 남고, 카드를 연 채 취소를 말하면 취소 답이 나와요."""
+    page, seen = tour
+    said = "[TEST] 안녕하세요 선생님. 내일 기침 시럽 먹여 주세요. 늘 감사해요"
+    planner.plans["기침 시럽"] = {"look": [], "send": [{"type": "medication", "quote": "내일 기침 시럽 먹여 주세요.", "date": day(1),
+                                                    "care": {"medication_name": "기침 시럽"}}], "risk_level": "normal"}
+    planner.plans["취소"] = {"look": [], "patches": [], "send": [], "cancel": "consultation", "risk_level": "normal"}
+    page.goto(URL)
+    say(page, said)
+    cards(page).wait_for()
+    assert said in [box.input_value() for box in cards(page).locator("textarea").all()]
+    say(page, "[TEST] 전에 말한 상담은 취소할게요")
+    page.get_by_text("취소할 수 있는 진행 중인 부탁이 없어요", exact=False).wait_for()
+    assert page.get_by_text("아직 보내지 않은 글이 있어요", exact=False).count() == 0
+    assert not seen["console"] and not seen["http"], seen

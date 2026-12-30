@@ -3,17 +3,16 @@
 from datetime import date
 
 from app.core import parent_ask
-from app.modules.parent_ask.patches import current
 
 TODAY = date(2026, 12, 30)
 
 
 def pending(two=False):
     care = dict(medication_name="기침 시럽", medication_dose="3ml", medication_time="점심 먹은 뒤")
-    send = dict(type="medication", date="2026-12-31", care=care)
+    send = dict(type="medication", date="2026-12-31", care=care, body="[TEST] 내일 약 부탁해요")
     if two:
         send.update(care={}, meds=[care, dict(medication_name="가루약", medication_dose="1포", medication_time="점심 먹은 뒤")])
-    return dict(child_id="child", text="[TEST] 내일 약 부탁해요", source="ai", sends=[send], choices=[], state="pending")
+    return dict(text="[TEST] 내일 약 부탁해요", sends=[send])
 
 
 def apply(text, patches, state=None):
@@ -49,21 +48,11 @@ def test_replacement_clears_only_replaced_drug_fields():
     assert result["sends"][0]["date"] == "2026-12-31"
 
 
-def test_f15_direct_date_not_in_prior_text_is_preserved():
-    state = pending()
-    state["text"] = "[TEST] 기침 시럽 먹여 주세요"
-    state["sends"][0]["date"] = None
-    state = current(state, [dict(id="0", dates=["2026-12-31"])])
-    result = apply("[TEST] 양만 2ml로요", [dict(id="0", care=dict(medication_dose="2ml"))], state)
-    assert result["sends"][0]["dates"] == ["2026-12-31"]
-    assert result["_choices"][0]["dates"] == ["2026-12-31"]
-
-
 def test_date_changes_need_this_turn_date_quote():
     bad = apply("[TEST] 양만 2ml로요", [dict(id="0", date="2026-12-30")])
-    assert bad["sends"][0]["date"] == "2026-12-31" and bad["sends"][0]["patch_error"]
+    assert bad["sends"][0]["date"] == "2026-12-31" and bad["changed_cards"] == []
     good = apply("[TEST] 날짜만 1월 4일로요", [dict(id="0", date="2027-01-04", date_quote="1월 4일")])
-    assert good["sends"][0]["dates"] == ["2027-01-04"]
+    assert good["sends"][0]["date"] == "2027-01-04"
 
 
 def test_lookup_retains_entire_current_pending_state():
@@ -72,5 +61,20 @@ def test_lookup_retains_entire_current_pending_state():
                                       text="[TEST] 오늘 식단 보여 주세요", pending=state)
     assert result["look"] and result["sends"][0]["meds"] == state["sends"][0]["meds"]
     assert result["sends"][0]["date"] == state["sends"][0]["date"]
-    assert result["sends"][0]["body"] == result["sends"][0]["source_text"] == state["text"]
+    assert result["sends"][0]["body"] == state["sends"][0]["body"]
     assert result["changed_cards"] == [] and result["send"] is None
+
+
+def test_one_message_about_two_requests_adds_only_each_part():
+    """약을 고치며 하원도 부탁하면 약 카드에는 약 이야기만 붙어요. 보낸 뒤 하원이 두 번 접수되지 않게요."""
+    text = "[TEST] 약은 2ml로 바꾸고 내일 하원은 이모가 갈게요"
+    result = parent_ask.validate_many(dict(patches=[dict(id="0", care=dict(medication_dose="2ml"))], send=[dict(
+        type="pickup", quote="내일 하원은 이모가 갈게요", date="2026-12-31", care=dict(pickup_relation="이모"))]), TODAY, text=text, pending=pending())
+    med, pickup = result["sends"]
+    assert med["body"] == "[TEST] 내일 약 부탁해요\n2ml" and med["care"]["medication_dose"] == "2ml"
+    assert pickup["body"] == "내일 하원은 이모가 갈게요" and result["changed_cards"] == [0, 1]
+
+
+def test_value_not_in_this_message_leaves_the_card_alone():
+    result = apply("[TEST] 양만 바꿔 주세요", [dict(id="0", care=dict(medication_dose="2ml"))])
+    assert result["sends"] == pending()["sends"] and result["changed_cards"] == []
