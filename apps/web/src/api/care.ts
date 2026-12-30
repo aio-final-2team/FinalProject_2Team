@@ -38,6 +38,8 @@ export type CareItem = {
   completed_at?: string | null;
   /** 투약·하원을 할 날 YYYY-MM-DD(KST). 오늘 케어는 이 날짜로 거른다 */
   care_date?: string;
+  /** 分리한 부탁의 날짜를 못 정했어요. 확인·완료 전에 보호자가 날짜를 정해요 */
+  date_unclear?: boolean;
   /** 선생님이 확인할 것: date(날짜를 못 정해 보낸 날에 둠) · sibling(형제 글에서 함께 만든 칸) · other_child(다른 집 아이 이름이 같이 적힘) · medications(글에 약이 둘 이상) · one_of_meds(글의 다른 약은 따로 요청이 있음) */
   care_checks?: ("date" | "sibling" | "other_child" | "medications" | "one_of_meds")[];
   pickup_name?: string | null;

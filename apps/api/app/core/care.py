@@ -134,7 +134,7 @@ def input_detail(req_type, *, pickup_guardian_id=None, pickup_name=None, pickup_
 
 # 교직원 케어 목록 한 줄에 같이 내려 주는 칸(선생님 화면이 이름·양·고친 표시를 그려요)
 LIST_KEYS = ("version", "unregistered_pickup", "missing_fields", "result_line", "medication_time", "pickup_time",
-             "completed_at", "care_date", "care_checks", "pickup_name", "pickup_relation", "medication_name",
+             "completed_at", "care_date", "date_unclear", "care_checks", "pickup_name", "pickup_relation", "medication_name",
              "medication_dose", "changed_fields", "last_word", "field_edits")
 
 
@@ -198,6 +198,8 @@ def check_decision(req_type, status, care, body):
         if status != "completed" or care["completed_at"] is None:
             raise ApiError(409, "INVALID_TRANSITION")
         return "assigned"
+    if "date" in care.get("care_checks", ()) and care.get("care_date") is None:
+        raise ApiError(422, "VALIDATION_FAILED", field="care_date")
     expected_guardian = care.get("pickup_guardian_id")
     if (str(body.pickup_guardian_id) if body.pickup_guardian_id else None) != expected_guardian:
         raise ApiError(422, "VALIDATION_FAILED", field="pickup_guardian_id")

@@ -23,8 +23,11 @@ def history(connection, req):
 
 def view(connection, req):
     # 시드처럼 열을 거치지 않고 넣은 행은 만든 날(한국 시각)이 할 날이에요
-    day = req.get("care_date") or (req["created_at"].astimezone(KST).date() if req.get("created_at") else None)
-    result = {**care_view(history(connection, req), req["type"], req["care_detail"]), "care_date": day}
+    day = req.get("care_date")
+    if day is None and not req["care_detail"].get("split_date_unclear"):
+        day = req["created_at"].astimezone(KST).date() if req.get("created_at") else None
+    result = {**care_view(history(connection, req), req["type"], req["care_detail"]), "care_date": day,
+              "date_unclear": bool(req["care_detail"].get("split_date_unclear") and "date" in req["care_detail"].get("care_checks", ()))}
     if last := result["last_word"]:
         last["body"] = connection.scalar(text("SELECT body FROM request_messages WHERE id=:id AND request_id=:rid AND org_id=:org"),
                                          {"id": last["message_id"], "rid": req["id"], "org": req["org_id"]})
@@ -180,6 +183,8 @@ def listing(user, classroom_id, status, page, size, sort):
                            "resolution": resolution(r["status"], current["cancelled_by_parent"], False),
                            **{k: v for k, v in current.items()
                               if k in LIST_KEYS},
+                           # care_date는 옛 목록 계약의 분류 날짜다. 실제 날을 모르면 date_unclear로 알리고 상세 날짜는 비워 둔다.
+                           "care_date": current["care_date"] or r["created_at"].astimezone(KST).date(),
                            "sort_minute": sort_minute(current.get("pickup_time" if r["type"] == "pickup" else "medication_time")),
                            "intent": request_intent(r["type"], r["intent"]),
                            "next_action": "confirm" if r["status"] == "received" else "complete" if r["status"] == "assigned" else None}

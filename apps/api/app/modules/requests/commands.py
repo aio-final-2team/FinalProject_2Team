@@ -104,7 +104,7 @@ def valid_care_date(value, sent):
 
 def intake(conn, user, *, client_request_id, type, body, child_id, trace_id, design, previous_request_id=None,
            pickup_guardian_id=None, source_note_id=None, consult_mode=None, care_date=None, same_day=None, sent_at=None,
-           care_dates=(), medications=(), med_index=None, days_from=None, quiet=False, **care_fields):
+           care_dates=(), medications=(), med_index=None, days_from=None, quiet=False, date_unclear=False, **care_fields):
     """care_dates는 여러 날, medications는 약이 둘 이상인 부탁이에요. 날마다 약마다 요청 하나예요.
     첫날의 첫 약 요청을 돌려주고, 나머지는 days_from에 첫 요청을, med_index에 몇 번째 약인지를 적어 하나씩 더 만들어요."""
     from app.modules.daily_notes.notes import request_received
@@ -144,7 +144,9 @@ def intake(conn, user, *, client_request_id, type, body, child_id, trace_id, des
         if care_date is not None and day is None:
             raise ApiError(422, "VALIDATION_FAILED", field="care_date")
         detail["care_date_source"] = "screen" if day is not None else None
-        day = day or today
+        day = day or (None if date_unclear else today)
+        if date_unclear:
+            detail.update(split_date_unclear=True, care_checks=["date"])
         if days_from is not None:
             detail["days_from"] = str(days_from)
         if med_index is not None:
@@ -449,7 +451,13 @@ def create_care_split(conn: Connection, org_id: UUID, item: dict) -> UUID | None
     linked, created = intake(conn, parent, type=item["work_type"], body=followup_body(dialogue, item),
                              child_id=req["child_id"], client_request_id="care-split:" + sha256(key.encode()).hexdigest(),
                              design=config.settings.agent_design, trace_id=item["trace_id"],
-                             sent_at=dialogue[-1]["created_at"], **_quoted_time(dialogue, item))
+                             sent_at=dialogue[-1]["created_at"],
+                             date_unclear=item["work_type"] in CARE_REQUEST_TYPES and bool(
+                                 req["care_detail"].get("care_date_source")
+                                 or "date" in req["care_detail"].get("care_checks", ())
+                                 or req.get("care_date") and req["care_date"] != req["created_at"].astimezone(KST).date()
+                                 or (item.get("flags") or {}).get("leans_on")),
+                             **_quoted_time(dialogue, item))
     if created:
         record(conn, req, "checked", dispatch_id=str(item["id"]), care_split_request_id=str(linked["id"]))
     return linked["id"]

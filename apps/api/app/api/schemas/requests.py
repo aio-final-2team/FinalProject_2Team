@@ -162,6 +162,7 @@ class CareOut(BaseModel):
     completed_at: datetime | None = None
     result_line: str | None = Field(default=None, description="완료 때 남긴 처리 결과 한 줄. 그날 알림장 입력의 그 요청 자리에 들어가요")
     care_date: date | None = Field(default=None, description="투약·귀가를 할 날(KST)")
+    date_unclear: bool = Field(default=False, description="분리된 부탁의 날짜를 확인해야 해요. true면 확인·완료 전에 보호자가 날짜를 정해야 해요")
     care_checks: list[CareCheck] = Field(default_factory=list, description=CARE_CHECKS_NOTE)
     undone: CareUndone | None = Field(default=None, description="마지막으로 완료를 되돌린 기록. 다시 완료하면 사라져요")
 

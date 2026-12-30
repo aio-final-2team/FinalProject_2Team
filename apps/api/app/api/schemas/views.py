@@ -79,6 +79,7 @@ class CareRequestItem(RequestItem):
     result_line: str | None = None
     intent: RequestIntent | None = Field(default=None, description=INTENT_NOTE)
     care_date: date = Field(description="투약·귀가를 할 날(KST). 오늘 케어·알림장·AI 답은 이 날짜로 걸러요")
+    date_unclear: bool = Field(default=False, description="분리된 부탁의 할 날을 아직 몰라요. care_date는 목록 분류 날짜이며, 확인·완료할 수 없어요")
     care_checks: list[CareCheck] = Field(default_factory=list, description=CARE_CHECKS_NOTE)
     pickup_name: str | None = None
     pickup_relation: str | None = None

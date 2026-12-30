@@ -10873,6 +10873,11 @@ components:
           - type: 'null'
           title: Care Date
           description: 투약·귀가를 할 날(KST)
+        date_unclear:
+          type: boolean
+          title: Date Unclear
+          description: 분리된 부탁의 날짜를 확인해야 해요. true면 확인·완료 전에 보호자가 날짜를 정해야 해요
+          default: false
         care_checks:
           items:
             type: string
@@ -11039,6 +11044,11 @@ components:
           - type: 'null'
           title: Intent
           description: 감독 AI의 알림/부탁 분류. 투약·귀가는 늘 ask, 분류가 없으면 null
+        date_unclear:
+          type: boolean
+          title: Date Unclear
+          description: 분리된 부탁의 할 날을 아직 몰라요. care_date는 목록 분류 날짜이며, 확인·완료할 수 없어요
+          default: false
         care_checks:
           items:
             type: string
