@@ -464,3 +464,30 @@ def test_date_weekday_mismatch_in_exclude_retries_once():
     got = slots.continue_preference(TUE_FRI, slots.read_preference('[TEST] 수요일은 안 돼요', NOW, model=model, previous=TUE_FRI))
     assert got == dict(date_from='2027-01-05', date_to='2027-01-08', except_dates=['2027-01-06'])
     assert model.json.call_count == 2
+
+
+def test_followup_passes_the_original_message_time_to_intake(monkeypatch):
+    from app.modules.requests import commands
+    from app.modules.orchestration import store
+    class Reached(Exception):
+        pass
+    rid,org,mid=uuid4(),uuid4(),77
+    req=dict(id=rid,type='inquiry',child_id=uuid4(),classroom_id=uuid4(),requester_id=uuid4(),org_id=org)
+    item=dict(source_kind='request',source_id=str(rid),seq=1,work_type='consultation',child_id=req['child_id'],
+              classroom_id=req['classroom_id'],followup_request_id=None,input_version=mid,trace_id=None)
+    monkeypatch.setattr(commands,'_user',lambda *a:NS())
+    monkeypatch.setattr(store,'get_dispatch',lambda *a,**k:item)
+    monkeypatch.setattr(store,'is_ask',lambda *a,**k:False)
+    monkeypatch.setattr(commands,'get_request',lambda *a,**k:req)
+    monkeypatch.setattr(commands,'followup_allowed',lambda *a:True)
+    monkeypatch.setattr(commands,'build_scope',lambda *a,**k:None)
+    monkeypatch.setattr(commands,'messages',lambda *a:[dict(id=mid,sender_role='parent',body='[TEST] 내일 상담해요',created_at=NOW)])
+    monkeypatch.setattr(commands,'followup_body',lambda *a:'[TEST] 내일 상담해요')
+    seen=[]
+    def intake(*a,**kw):
+        seen.append(kw.get('sent_at'))
+        raise Reached
+    monkeypatch.setattr(commands,'intake',intake)
+    with pytest.raises(Reached):
+        commands.create_followup(NS(scalar=lambda *a:None),org,uuid4(),uuid4())
+    assert seen==[NOW]

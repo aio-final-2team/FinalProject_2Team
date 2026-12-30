@@ -1,4 +1,5 @@
 """[TEST] 바꾼 희망과 확인 필요 상태를 실제 저장 이력·후보에 함께 남겨요."""
+import pytest
 from sqlalchemy import text
 
 from app.mock import seed
@@ -135,3 +136,41 @@ def test_excluding_days_keeps_the_original_span_and_skips_excluded_slots(db_clie
     view = db_client.get(f'{BASE}/requests/{rid}', headers=auth(seed.PARENT)).json()
     offered = view['consultation']['slots']
     assert offered and {datetime.fromisoformat(row['period']['start']).astimezone(KST).date() for row in offered} == {last_day}
+
+
+@pytest.mark.parametrize('written_iso', ['2026-12-30T23:58:00+09:00', '2026-12-30T14:58:00+00:00'])
+def test_followup_after_midnight_keeps_the_original_written_day(seeded_db, monkeypatch, written_iso):
+    from datetime import datetime
+    from app.core.schedule import KST
+    from app.modules.consultations import ports
+    from app.modules.orchestration.interfaces import Scope
+    from app.modules.requests import commands
+    from tests.integration.db.test_carry_unsplit import _start
+
+    written = datetime.fromisoformat(written_iso)
+    current = datetime(2026, 12, 31, 0, 2, tzinfo=KST)
+    body = '[TEST] 내일 오후에 상담 부탁드려요'
+    rid = _start(seeded_db, body, sent_at=written)
+    run(seeded_db, rid, split(body, kind='consultation'))
+    with seeded_db.begin() as conn:
+        dispatch = conn.scalar(text("""SELECT id FROM agent_dispatch
+            WHERE incident_id=:rid AND work_type='consultation' AND seq IS NOT NULL"""), dict(rid=rid))
+        made = commands.create_followup(conn, seed.ORG, dispatch, seed.TEACHER)
+        req = commands.get_request(conn, seed.ORG, made)
+        assert req['created_at'] == written
+        assert commands.messages(conn, seed.ORG, made)[0]['created_at'] == written
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return current.astimezone(tz) if tz else current.replace(tzinfo=None)
+
+    monkeypatch.setattr(ports, 'datetime', Clock)
+    expected = dict(date_from='2026-12-31', date_to='2026-12-31', part_of_day='pm')
+    calls = install_preference(monkeypatch, {body: expected})
+    scope = Scope(seed.ORG, seed.CLASS_STAR, seed.TEACHER, current.date(),
+                  teacher_id=seed.TEACHER, child_id=seed.CHILD, guardian_id=seed.PARENT)
+    assert ports.read_wish(seed.ORG, scope, current.date(), made) == expected
+    assert calls[0]['today'] == '2026-12-31 (목)'
+    assert calls[0]['written_on'] == '2026-12-30 (수)'
+    assert calls[0]['written_fragments'] == [dict(text=body, written_on='2026-12-30 (수)')]
