@@ -88,10 +88,13 @@ def plan(proposal, pending, today, *, text, closed=(), **options):
     cards, changed = deepcopy(pending["sends"]), set()
     result = parent_ask.validate_many(proposal, today, text=text, closed=closed, **options)
     patches, added = proposal.get("patches") or [], result["sends"]
+    shown = [index for index, card in enumerate(cards) if card["type"] in ("medication", "pickup")]  # AI가 본 카드와 같은 차례
+    if added and not shown:  # 문의·상담 카드만 열려 있었으면 새로 읽은 부탁이 그 자리를 대신해요
+        cards = []
     for patch in patches:
-        index = int(patch["id"])
-        if index >= len(cards):
+        if int(patch["id"]) >= len(shown):
             continue
+        index = shown[int(patch["id"])]
         try:
             card, said = _patched(cards[index], patch, text, today, closed)
         except Unread:
