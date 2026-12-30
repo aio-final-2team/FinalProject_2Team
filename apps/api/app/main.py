@@ -64,7 +64,7 @@ async def lifespan(app):
         # 주기 점검만 취소해요. 이미 맡긴 알림장 BackgroundTasks는 끝까지 마쳐요.
         async with anyio.create_task_group() as periodic:
             if settings.run_in == "api":
-                periodic.start_soon(periodic_maintenance, "mock")
+                periodic.start_soon(periodic_maintenance)
             try:
                 yield
             finally:

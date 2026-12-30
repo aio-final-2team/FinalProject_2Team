@@ -6,7 +6,7 @@ from app.core import scope
 from app.core.care import LIST_KEYS, sort_minute, care_view, check_decision, check_parent_change, edited_title, request_intent, result_line, updated_detail, with_said_over
 from app.core.constants import UNREGISTERED_PICKUP_CHECK
 from app.core.db import transaction
-from app.core.pickup_notice import SENT_RELATION, decorate, registered_detail
+from app.core.pickup_notice import READ, SENT_RELATION, decorate, registered_detail
 from app.core.schedule import KST
 from app.core.errors import ApiError
 from app.core.log_policy import visible_events
@@ -68,11 +68,18 @@ def decision(user, request_id, body):
         current = view(connection, req)
         target = check_decision(req["type"], req["status"], current, body)
         snapshot = {}
+        snapshot_changed = False
         if target and req["type"] == "pickup" and body.decision == "confirm":
-            snapshot = {k: current.get(k) for k in ("pickup_guardian_id", "pickup_name", "pickup_relation")}
+            before_identity = {k: current.get(k) for k in ("pickup_guardian_id", "pickup_name", "pickup_relation")}
+            snapshot = before_identity
             if body.pickup_guardian_id is not None:
                 snapshot = validate_guardian(connection, user, req["child_id"], body.pickup_guardian_id)
+            snapshot_changed = snapshot != before_identity
         if target:
+            if snapshot_changed and READ in (req["care_detail"] or {}):
+                connection.execute(text("UPDATE requests SET care_detail=care_detail-:key WHERE id=:id AND org_id=:org"),
+                                   {"id": req["id"], "org": req["org_id"], "key": READ})
+                req["care_detail"] = {k: v for k, v in req["care_detail"].items() if k != READ}
             previous = req["assignee_id"]
             commands.assign(connection, user.org_id, request_id, user.id)
             req["assignee_id"] = user.id
@@ -138,6 +145,8 @@ def update(user, request_id, body):
             detail = registered_detail(detail, validate_guardian(connection, user, req["child_id"], detail["pickup_guardian_id"]), relation_sent="pickup_relation" in fields)
         if "pickup_guardian_id" in fields and not detail.get("pickup_guardian_id"):
             detail.pop(SENT_RELATION, None)
+        if req["type"] == "pickup" and (set(fields) - {"pickup_time"}):
+            detail.pop(READ, None)
         if getattr(body, "pickup_method", None) == "bus":
             detail.pop(SENT_RELATION, None)
         identity = {k: v for k, v in detail.items() if k != "pickup_time"}

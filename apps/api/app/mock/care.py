@@ -2,7 +2,7 @@
 
 from uuid import UUID
 
-from app.core.pickup_notice import SENT_RELATION, decorate, registered_detail
+from app.core.pickup_notice import READ, SENT_RELATION, decorate, registered_detail
 from app.core.schedule import KST
 from app.core.care import LIST_KEYS, sort_minute, care_view, check_decision, check_parent_change, edited_title, request_intent, result_line, updated_detail, with_said_over
 from app.core.constants import CARE_REQUEST_TYPES, UNREGISTERED_PICKUP_CHECK
@@ -53,11 +53,16 @@ def decision(user, request_id, body):
         current = view(req)
         target = check_decision(req.type, req.status, current, body)
         snapshot = {}
+        snapshot_changed = False
         if target and req.type == "pickup" and body.decision == "confirm":
-            snapshot = {k: current.get(k) for k in ("pickup_guardian_id", "pickup_name", "pickup_relation")}
+            before_identity = {k: current.get(k) for k in ("pickup_guardian_id", "pickup_name", "pickup_relation")}
+            snapshot = before_identity
             if body.pickup_guardian_id is not None:
                 snapshot = validate_guardian(user, req.child_id, body.pickup_guardian_id)
+            snapshot_changed = snapshot != before_identity
         if target:
+            if snapshot_changed:
+                req.care_detail.pop(READ, None)
             req.assignee_id = user.id
             action = {"confirm": "checked", "complete": "completed", "reject": "dismissed", "undo": "checked"}[body.decision]
             store.set_request_status(req, target, action=action,
@@ -108,6 +113,8 @@ def update(user, request_id, body):
             detail = registered_detail(detail, validate_guardian(user, req.child_id, UUID(detail["pickup_guardian_id"])), relation_sent="pickup_relation" in fields)
         if "pickup_guardian_id" in fields and not detail.get("pickup_guardian_id"):
             detail.pop(SENT_RELATION, None)
+        if req.type == "pickup" and (set(fields) - {"pickup_time"}):
+            detail.pop(READ, None)
         if getattr(body, "pickup_method", None) == "bus":
             detail.pop(SENT_RELATION, None)
         identity = {k: v for k, v in detail.items() if k != "pickup_time"}

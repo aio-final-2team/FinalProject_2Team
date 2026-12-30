@@ -125,7 +125,7 @@ export default function CareV2() {
   const row = (c: CareItem) => { const said = careSaid(c); return (
     <ListRow key={c.id} onClick={() => setSheet(c)} name={c.child_name} childId={c.child_id} wrap title={said ? careSaidShort(said.body) : careWhat(c)}
       meta={<><span className={`when${said || careTimeOf(c) ? "" : " needs-time"}`}>{said ? SAID_LABEL : careWhen(c)}</span>{isLate(c, careTimeOf(c)) && <em className="lt">지남</em>} · {c.child_name}</>}
-      note={<>{said ? <span className="cap num">{careWasLine(c)}</span> : !!c.changed_fields?.length && <span className="cap" style={{ color: "var(--blue-ink)", fontWeight: 700 }}>보호자가 고쳤어요</span>}{pickupNotice(c) && <span role="note" className="cap" style={{ display: "block", color: "var(--danger)", fontWeight: 700 }}>{pickupNotice(c)}</span>}</>}
+      note={<>{said ? <span className="cap num">{careWasLine(c)}</span> : !!c.changed_fields?.length && <span className="cap" style={{ color: "var(--blue-ink)", fontWeight: 700 }}>보호자가 고쳤어요</span>}{pickupNotice(c) && <span role="note" className="cap" style={c.pickup_notice?.state === "pending" ? { display: "block", color: "var(--ink2)" } : { display: "block", color: "var(--danger)", fontWeight: 700 }}>{pickupNotice(c)}</span>}</>}
       state={c.next_action === "confirm" ? "확인 전" : c.next_action === "complete" ? (c.type === "medication" ? "투약 전" : "인계 전") : undefined} mine />
   ); };
   /* 투약과 하원만 나누고 안은 시간순. 시각을 모르는 것이 맨 위에 온다(careOrder) */

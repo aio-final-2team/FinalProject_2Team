@@ -138,7 +138,9 @@ def review_care(conn: Connection, org_id: UUID, incident: Incident, item: WorkIt
         return SupersededCare(item)
     snapshot, values = prepared
     now = _snapshot(conn, incident, item, lock=True)
-    if snapshot != now:
+    def comparable(state):
+        return None if state is None else (state[0], state[1], care_read._without_pickup_check(state[2]), *state[3:])
+    if comparable(snapshot) != comparable(now):
         # 읽는 사이 보호자가 다른 칸만 고쳤으면 읽은 날은 살린다. 새 글·취소·보호자가 직접 고른 날이면 버린다.
         values = care_read.only_date(values, now[2]) if now and now[-1] and now[3:5] == snapshot[3:5] else {}
         if not values:

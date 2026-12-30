@@ -92,7 +92,11 @@ def test_bad_answers_stop_after_three_and_a_new_version_gets_its_own_budget(
         clock[1](1200)
     assert reader.calls == 3
     assert shown(client, teacher, rid)["pickup_notice"]["state"] == "unclear"
-    response = client.patch(f"{BASE}/requests/{rid}/care", headers=parent, json={"version": 1, "pickup_time": "16:30"})
+    response = client.patch(
+        f"{BASE}/requests/{rid}/care",
+        headers=parent,
+        json={"version": 1, "care_date": str(clock[0][0].date() + timedelta(days=3))},
+    )
     assert response.status_code == 200
     reader.answer = {"differs": False, "person": "엄마"}
     assert read(rid, reader, care_backend) and reader.calls == 4
@@ -143,8 +147,10 @@ def test_past_and_undated_requests_do_not_call_ai_or_show_unread_warnings(
 
 
 def test_new_requests_wait_a_minute_before_the_unread_warning_but_real_answers_show_at_once(
-    client, parent, teacher, care_backend, clock
+    client, parent, teacher, care_backend, clock, monkeypatch
 ):
+    monkeypatch.setenv("LLM_MODEL_SUPERVISOR", "[TEST]")
+    monkeypatch.setattr("app.modules.requests.pickup_notice.enqueue", lambda *a, **kw: None)
     rid = pickup(client, parent)
     saved(rid, care_backend, created_at=clock[0][0])
     assert shown(client, teacher, rid)["pickup_notice"] is None
@@ -152,7 +158,11 @@ def test_new_requests_wait_a_minute_before_the_unread_warning_but_real_answers_s
     assert shown(client, teacher, rid)["pickup_notice"]["state"] == "pending"
     assert read(rid, Reader(True, "엄마"), care_backend)
     assert shown(client, teacher, rid)["pickup_notice"]["state"] == "different"
-    response = client.patch(f"{BASE}/requests/{rid}/care", headers=parent, json={"version": 1, "pickup_time": "16:30"})
+    response = client.patch(
+        f"{BASE}/requests/{rid}/care",
+        headers=parent,
+        json={"version": 1, "care_date": str(clock[0][0].date() + timedelta(days=3))},
+    )
     assert response.status_code == 200
     # DB의 실제 시각 대신, 이 시험에서 앞으로 보낸 시계로 수정 순간도 맞춰요.
     if care_backend == "db":

@@ -1,5 +1,6 @@
 """인계자 대조의 현재 판·재시도·표시 계약. 글 뜻은 AI가 읽어요."""
 from datetime import datetime, timedelta
+import os
 from app.core.care import RELATIONS, sort_minute
 from app.core.schedule import KST
 
@@ -9,10 +10,16 @@ SENT_RELATION = "pickup_relation_submitted"
 INPUT_VERSION = 2  # 아이·글쓴이·등록 인계자 맥락을 넣기 전 답과 구분해요.
 IDENTITY = ("pickup_guardian_id", "pickup_name", "pickup_relation")
 BAD_ANSWER_LIMIT = 3
+FAILURE_LIMIT = 8
 NOTICE_AFTER_SECONDS = 60
 LEASE_SECONDS = 60  # 모델 한 번의 30초 제한보다 길게. 중복 호출·늦게 끝난 옛 실행을 구분해요.
 RETRY_SECONDS = 60
 MAX_RETRY_SECONDS = 900
+SWEEP_BUDGET_SECONDS = 45.0
+
+
+def enabled():
+    return bool(os.getenv("LLM_MODEL_SUPERVISOR"))
 
 
 def now():
@@ -32,7 +39,8 @@ def registered_detail(detail, guardian, *, relation_sent=True):
 
 def token(current):
     day = current.get("care_date")
-    return [current["version"], str(day) if day else None, *(current.get(k) for k in IDENTITY), current.get("pickup_method") or "person"]
+    last = current.get("last_word")
+    return [last.get("message_id") if last else None, str(day) if day else None, *(current.get(k) for k in IDENTITY), current.get("pickup_method") or "person"]
 
 
 def eligible(current, at):
@@ -52,7 +60,8 @@ def result_for(detail, current, messages=None):
 
 def terminal(result):
     return result.get("state") in ("checked", "unclear", "unreadable") or (
-        "state" not in result and type(result.get("differs")) is bool)
+        result.get("failures", 0) >= FAILURE_LIMIT
+    ) or ("state" not in result and type(result.get("differs")) is bool)
 
 
 def stamp(value):
@@ -85,12 +94,14 @@ def decorate(req_type, detail, current, *, created_at=None, at=None, active=True
         if submitted or terminal(result) and result.get("differs") is True:
             notice = {"state": "different", "person": result.get("person") if terminal(result) and result.get("differs") else None,
                       "submitted_relation": submitted}
-        elif result.get("state") in ("unclear", "unreadable"):
+        elif result.get("state") in ("unclear", "unreadable") or result.get("failures", 0) >= FAILURE_LIMIT:
             notice = {"state": "unclear", "person": None, "submitted_relation": None}
-        elif not terminal(result):
-            changes = [e["at"] for e in current.get("field_edits", ())]
+        elif not terminal(result) and enabled():
+            changes = [e["at"] for e in current.get("field_edits", ()) if set(e.get("fields") or ()) - {"pickup_time"}]
             if current.get("last_word"):
                 changes.append(current["last_word"]["sent_at"])
+            if current.get("confirmed_at"):
+                changes.append(current["confirmed_at"])
             if created_at:
                 changes.append(created_at)
             changed_at = max(changes) if changes else at

@@ -7,9 +7,7 @@ from app.core.care import care_view, check_decision
 from app.core.errors import ApiError
 
 
-@pytest.mark.parametrize('fields', [{'medication_dose': '-5ml'}, {'medication_dose': '0ml'},
-                                   {'medication_dose': '−5ml'}, {'medication_dose': '약 -5ml'}, {'medication_dose': '-5ml씩'},
-                                   {'medication_time': '99:88'}, {'medication_time': '25시99분'}])
+@pytest.mark.parametrize('fields', [{'medication_time': '99:88'}, {'medication_time': '25시99분'}])
 @pytest.mark.parametrize('decision,status', [('confirm', 'received'), ('complete', 'assigned')])
 def test_invalid_medication_never_reaches_confirmation(fields, decision, status):
     care = care_view([], 'medication', dict(medication_name='[TEST] 시럽', medication_dose='5ml', medication_time='점심 먹고') | fields)

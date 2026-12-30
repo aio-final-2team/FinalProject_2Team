@@ -210,7 +210,8 @@ def check_decision(req_type, status, care, body):
     expected = "received" if body.decision == "confirm" else "assigned"
     if status != expected or (body.decision == "complete" and care["confirmed_at"] is None):
         raise ApiError(409, "INVALID_TRANSITION")
-    if req_type == "medication" and (problem := medication_problem(care)):
+    # 저장된 옛 약 양 때문에 선생님의 확인·완료가 막히지 않게 해요. 양 검사는 보호자가 새로 적을 때만 해요.
+    if req_type == "medication" and (problem := medication_problem({"medication_time": care.get("medication_time")})):
         raise ApiError(422, "VALIDATION_FAILED", problem[1], field=problem[0])
     return target
 

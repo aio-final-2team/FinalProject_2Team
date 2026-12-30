@@ -62,6 +62,13 @@ def care_decision(request_id: UUID, body: CareDecisionIn, background_tasks: Back
     result = backend.request_actions.care.decision(user, request_id, body)
     if body.decision == "complete":
         background_tasks.add_task(backend.memories.after_request, request_id)
+    elif body.decision == "confirm" and (
+        result["care"].get("pickup_method") == "bus"
+        or any(result["care"].get(k) for k in ("pickup_guardian_id", "pickup_name", "pickup_relation"))
+    ):
+        from app.modules.requests import pickup_notice
+        mode = "mock" if backend.request_actions.care.__name__.startswith("app.mock.") else "db"
+        pickup_notice.enqueue(background_tasks, [request_id], mode=mode)
     return result
 
 

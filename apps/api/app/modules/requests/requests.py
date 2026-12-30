@@ -187,7 +187,7 @@ def mixed_items(kind, body, proposal):
 
 
 def create(user, *, background_tasks, client_request_id, type, body, child_id, previous_request_id, trace_id,
-           pickup_guardian_id=None, source_note_id=None, consult_mode=None, **care_fields):
+           pickup_guardian_id=None, source_note_id=None, consult_mode=None, enqueue_pickup=True, **care_fields):
     design = config.settings.agent_design
     with transaction() as connection:
         req, created = commands.intake(
@@ -195,22 +195,23 @@ def create(user, *, background_tasks, client_request_id, type, body, child_id, p
             child_id=child_id, previous_request_id=previous_request_id, trace_id=trace_id,
             pickup_guardian_id=pickup_guardian_id, source_note_id=source_note_id, consult_mode=consult_mode,
             **care_fields)
-    if created and req["type"] == "pickup":
+    if not created:
+        return req, False
+    if design != "a":
+        if req["type"] not in CARE_REQUEST_TYPES:
+            dispatch("request", req["id"], background_tasks)
+        else:
+            from app.modules.requests import care_read
+            if care_read.empty_fields(req["type"], req["care_detail"]):  # 글로만 적은 요청은 AI가 읽어 빈 칸을 채워요(응답은 기다리지 않아요)
+                with transaction() as connection:
+                    days = commands.day_group(connection, req)
+                for row in days:
+                    background_tasks.add_task(care_read.read_care, row["id"])
+    if enqueue_pickup and req["type"] == "pickup":
         from app.modules.requests import pickup_notice
         with transaction() as connection:
             ids = [r["id"] for r in commands.day_group(connection, req)]
         pickup_notice.enqueue(background_tasks, ids, mode="db")
-    if not created or design == "a":
-        return req, created
-    if req["type"] not in CARE_REQUEST_TYPES:
-        dispatch("request", req["id"], background_tasks)
-    else:
-        from app.modules.requests import care_read
-        if care_read.empty_fields(req["type"], req["care_detail"]):  # 글로만 적은 요청은 AI가 읽어 빈 칸을 채워요(응답은 기다리지 않아요)
-            with transaction() as connection:
-                days = commands.day_group(connection, req)
-            for row in days:
-                background_tasks.add_task(care_read.read_care, row["id"])
     return req, True
 
 
@@ -825,6 +826,12 @@ def parent_message(connection, user, request_id, body, *, copied=False):
             ORDER BY id FOR NO KEY UPDATE
         """), {"id": request_id}).mappings().all()
     if req["type"] in CARE_REQUEST_TYPES:
+        if req["type"] == "pickup":
+            from app.core.pickup_notice import READ
+            if READ in (req["care_detail"] or {}):
+                connection.execute(text("UPDATE requests SET care_detail=care_detail-:key WHERE id=:id AND org_id=:org"),
+                                   {"id": req["id"], "org": req["org_id"], "key": READ})
+                req["care_detail"] = {k: v for k, v in req["care_detail"].items() if k != READ}
         version = care.view(connection, req)["version"] + 1
         set_status(connection, req, "received", action="message_added", actor_type="user", actor_id=user.id,
                    care_message=True, message_id=msg["id"], version=version, **({"copied": True} if copied else {}))
@@ -874,24 +881,26 @@ def open_days(user, request_id, connection=None):
     return [request_id, *sorted(r["id"] for r in days if r["id"] != request_id and r["status"] not in ("completed", "rejected"))]
 
 
-def message(user, request_id, body, *, background_tasks, all_days=False):
+def message(user, request_id, body, *, background_tasks, all_days=False, enqueue_pickup=True):
     with transaction() as connection:
         # 양을 덧붙인 말이 첫날에만 붙으면 다음 날 선생님이 못 봐요
         ids = open_days(user, request_id, connection) if all_days else [request_id]
         msg, reopened = parent_message(connection, user, ids[0], body)
         for other in ids[1:]:
             parent_message(connection, user, other, body, copied=True)
-    from app.modules.requests import pickup_notice
-    pickup_notice.enqueue(background_tasks, ids, mode="db")
     if reopened:  # 커밋한 뒤 처음 초안과 같은 일꾼이 새 글까지 넣은 대화로 다시 써요. 실패하면 빈 초안 그대로예요
         dispatch("redraft", request_id, background_tasks)
+    if enqueue_pickup:
+        from app.modules.requests import pickup_notice
+        pickup_notice.enqueue(background_tasks, ids, mode="db")
     return {"message": msg}
 
 
-def update_care(user, request_id, body, *, background_tasks=None):
+def update_care(user, request_id, body, *, background_tasks=None, enqueue_pickup=True):
     result = care.update(user, request_id, body)
-    from app.modules.requests import pickup_notice
-    pickup_notice.enqueue(background_tasks, [request_id], mode="db")
+    if enqueue_pickup:
+        from app.modules.requests import pickup_notice
+        pickup_notice.enqueue(background_tasks, [request_id], mode="db")
     return result
 
 
