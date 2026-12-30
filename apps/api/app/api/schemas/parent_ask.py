@@ -110,3 +110,7 @@ class SuppliesItem(BaseModel):
 class SuppliesOut(BaseModel):
     date: dt.date
     items: list[SuppliesItem]
+    closed: bool = Field(default=False, exclude_if=lambda value: not value, description="물은 날이 확정된 쉬는 날(주말·공휴일·휴원·방학)이에요")
+    closed_name: str | None = Field(default=None, exclude_if=lambda value: value is None, description="쉬는 날의 이름(예: 겨울방학·신정). 주말이면 없어요")
+    checking: bool = Field(default=False, exclude_if=lambda value: not value, description="쉬는 날 여부가 아직 원에서 확인 중이에요")
+    next_school_day: dt.date | None = Field(default=None, exclude_if=lambda value: value is None, description="물은 날이 쉬는 날일 때 다음 등원일이에요")

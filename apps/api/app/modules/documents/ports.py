@@ -102,6 +102,30 @@ def closed_spans(conn: Connection, org_id: UUID, *, unconfirmed: bool = False) -
     return spans(conn, org_id, unconfirmed=unconfirmed)
 
 
+def closure_info(conn: Connection, org_id: UUID) -> dict:
+    """확정된 쉬는 날 일정과 아직 확인 중(미확정·엇갈림)인 쉬는 날 구간을 돌려줘요."""
+    if not hasattr(conn, "execute"):
+        return dict(confirmed_events=[], checking_spans=[], disputed_confirmed_spans=[])
+    from app.core.calendar import disputed
+    from app.modules.documents.calendar import ledger
+
+    rows, checks = ledger(conn, org_id)
+    open_checks = disputed(rows, checks)
+    return dict(
+        confirmed_events=[e for e in rows if e["closed"] and e["status"] == "confirmed" and e["id"] not in open_checks],
+        checking_spans=[
+            (e["date"], e["end_date"])
+            for e in rows
+            if e["closed"] and (e["status"] == "pending" or e["id"] in open_checks)
+        ],
+        disputed_confirmed_spans=[
+            (e["date"], e["end_date"])
+            for e in rows
+            if e["closed"] and e["status"] == "confirmed" and e["id"] in open_checks
+        ],
+    )
+
+
 def day_meals(conn: Connection, org_id: UUID, classroom_id: UUID, day: date) -> tuple[list[dict], list[str]]:
     """반 한 곳의 그날 식단 장부. 끼니마다 음식과 번호 풀이를 주고, 못 읽었거나 엇갈린 끼니는 이름만 따로 준다."""
     from app.modules.documents.menu_book import fetch, select_day

@@ -161,22 +161,48 @@ function MealFound({ look, child, name, onAsk, onEmpty }: Props) {
   );
 }
 
-type Supplies = { date: string; items: { document_title: string; lines: string[] }[] };
+type Supplies = {
+  date: string;
+  items: { document_title: string; lines: string[] }[];
+  closed?: boolean;
+  closed_name?: string | null;
+  checking?: boolean;
+  next_school_day?: string | null;
+};
 export const suppliesText = (line: string) => line.replace(/^\s*-\s+/, "").replace(/\*\*|__/g, "");
 
 export function SuppliesFound({ look, child, onAsk, onEmpty }: Props) {
   const day = look.need!;
   const query = useQuery({ queryKey: ["child-supplies", child.id, day], retry: false,
     queryFn: () => api<Supplies>(`/api/v1/children/${child.id}/supplies?date=${day}`, { signal: AbortSignal.timeout(45_000) }) });
-  const items = query.data?.items ?? [];
-  useEmpty(!query.isPending && !query.isError, items.length, onEmpty);
+  const d = query.data;
+  const items = d?.items ?? [];
+  const answered = items.length > 0 || !!d?.closed || !!d?.checking;
+  useEmpty(!query.isPending && !query.isError, answered ? 1 : 0, onEmpty);
   if (query.isPending) return <>통신문과 일정표를 찾고 있어요.</>;
   if (query.isError) return <>지금은 찾지 못했어요. 잠시 뒤 다시 물어봐 주세요.</>;
   const when = `${md(day)}(${weekday(day)})`;
-  return <Shell line={items.length ? `${when} 준비물은 이렇게 안내했어요.` : `${when} 준비물은 통신문과 일정표에 아직 없어요.`}
-    onAsk={onAsk} quiet={!!onEmpty || !!items.length}>
+  const why = d?.closed_name && d.closed_name !== "쉬는 날" ? `(${d.closed_name})` : "";
+  const nextWhen = d?.next_school_day ? `${md(d.next_school_day)}(${weekday(d.next_school_day)})` : "";
+  const line = d?.closed && d.checking
+    ? `${when}은 원이 쉬는 날이에요${why}. 다음 등원일은 원에서 일정을 확인 중이에요.`
+    : d?.closed && d.next_school_day
+      ? items.length
+        ? `${when}은 원이 쉬는 날이에요${why}. 다음 등원일인 ${nextWhen} 준비물은 이렇게 안내했어요.`
+        : `${when}은 원이 쉬는 날이에요${why}. 다음 등원일은 ${nextWhen}이고, 준비물은 통신문과 일정표에 아직 없어요.`
+      : d?.checking
+        ? items.length
+          ? `${when}이 쉬는 날인지는 원에서 확인 중이에요. 등원하는 날이라면 아래 준비물을 참고해 주세요.`
+          : `${when}이 쉬는 날인지는 원에서 확인 중이에요. 확인된 준비물 안내도 아직 없어요.`
+        : items.length
+          ? `${when} 준비물은 이렇게 안내했어요.`
+          : `${when} 준비물은 통신문과 일정표에 아직 없어요.`;
+  const quiet = !!d?.closed && !!d.next_school_day && items.length > 0
+    ? true
+    : !d?.closed && !d?.checking && (!!onEmpty || !!items.length);
+  return <Shell line={line} onAsk={onAsk} quiet={quiet}>
     {items.map((item, i) => <div className="src" key={i}><b>{item.document_title}</b>{item.lines.map((line, j) => <span key={j}>{suppliesText(line)}</span>)}</div>)}
-    {items.length > 0 && day > kstDate(0) && <p className="small" style={{ margin: 0 }}>전날 알림장에서 한 번 더 확인해 주세요.</p>}
+    {items.length > 0 && !d?.closed && !d?.checking && day > kstDate(0) && <p className="small" style={{ margin: 0 }}>전날 알림장에서 한 번 더 확인해 주세요.</p>}
   </Shell>;
 }
 
