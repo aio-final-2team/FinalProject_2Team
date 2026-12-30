@@ -76,7 +76,7 @@ def test_ambiguous_change_keeps_the_original_text_and_history_on_both_screens(db
         view = db_client.get(f'{BASE}/requests/{rid}', headers=auth(user)).json()
         assert any(row['body'] == first and row['sender_role'] == 'parent' for row in view['messages'])
         assert view['consultation']['slots'] == []
-        assert view['consultation']['question'] == '바꾸려는 날짜와 시간을 함께 알려 주세요. 앞서 알린 희망은 남아 있어요.'
+        assert view['consultation']['question'] == '날짜와 시간을 정확히 읽지 못했어요. 원하시는 날짜와 시간을 함께 알려 주세요.'
         assert [row['text'] for row in view['consultation']['wishes']] == ['[TEST] 8일로 바꿀게요']
     assert wish(seeded_db, rid) == {'invalid_date': True}
 

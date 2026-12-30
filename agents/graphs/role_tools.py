@@ -435,7 +435,7 @@ def slot_question(candidates, *, beyond=False, unclear=False):
     if not holds.slots_empty(candidates):
         return None
     if unclear:
-        return "바꾸려는 날짜와 시간을 함께 알려 주세요. 앞서 알린 희망은 남아 있어요."
+        return "날짜와 시간을 정확히 읽지 못했어요. 원하시는 날짜와 시간을 함께 알려 주세요."
     if beyond:
         return f"상담은 오늘부터 {CONSULTATION_WINDOW_DAYS}일 안의 날짜로 잡을 수 있어요. 그 안에서 가능한 날짜를 알려 주세요."
     return "다른 가능한 날짜를 알려 주세요."

@@ -321,8 +321,9 @@ def test_failed_previous_wish_cannot_be_recovered_by_referencing_it():
 def test_ambiguous_revision_question_distinguishes_missing_meaning_from_a_full_calendar():
     from agents.graphs.role_tools import slot_question
     question = slot_question([], unclear=True)
-    assert '앞서 알린 희망은 남아 있어요' in question
-    assert '날짜와 시간' in question
+    assert '읽지 못했어요' in question and '날짜와 시간' in question
+    assert '앞서' not in question  # 처음 부탁하는 분에게도 나가는 말이에요
+    assert question != slot_question([])
 
 
 SINGLE_CONTROLS = json.loads((Path(__file__).parents[1] / 'fixtures/consult_single_controls.json').read_text())
