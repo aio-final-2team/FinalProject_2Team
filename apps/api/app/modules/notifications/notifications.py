@@ -295,8 +295,7 @@ def _failed_photo_dates(connection, user, rows):
 
 def listing(user, page, size, sort):
     from app.core.db import transaction
-    from app.core import scope
-    from app.modules.requests.ports import get_requests
+    from app.modules.notifications.targets import Batch, enrich
     with transaction() as connection:
         # 발송·재시도 상태와 별개로 노출은 기존 계약의 deliver_after를 기준으로 해요.
         rows = [dict(row) for row in connection.execute(text(f'''
@@ -309,12 +308,10 @@ def listing(user, page, size, sort):
             rows.reverse()
         items = rows[(page-1)*size:page*size]
         # 담임 기간이 끝났거나 카드를 넘긴 선생님에게 옛 알림으로 보호자 글·아이 이름이 보이지 않게, 지금 볼 수 있는 것만 채워요.
-        found = get_requests(connection, user.org_id, {row['request_id'] for row in items if row['request_id']})
-        seen = {key: req for key, req in found.items() if scope.request_visible(connection, user, req)}
-        children = {c['id']: c for c in connection.execute(text(
-            "SELECT id,classroom_id,display_name FROM children WHERE org_id=:org AND id=ANY(CAST(:ids AS uuid[]))"),
-            {'org': user.org_id, 'ids': [row['child_id'] for row in items if row['child_id']]}).mappings()}
-        known = {key for key, child in children.items() if scope.child_visible(connection, user, child)}
+        batch = Batch(connection, user, items)
+        seen = {key: req for key, req in batch.data['requests'].items() if batch.request_visible(req)}
+        children = batch.data['children']
+        known = {child['id'] for child in batch.children}
         photo_dates = _failed_photo_dates(connection, user, items)
         for row in items:
             req, child = seen.get(row['request_id'], {}), row.pop('child_id')
@@ -323,8 +320,7 @@ def listing(user, page, size, sort):
             row.update(request_type=req.get('type'), request_title=req.get('title'),
                        child_name=children[child]['display_name'] if shown else None,
                        photo_date=photo_dates.get(row['dedupe_key']))
-        from app.modules.notifications.targets import enrich
-        return {'items': enrich(connection, user, items), 'total': len(rows), 'page': page, 'size': size}
+        return {'items': enrich(connection, user, items, batch=batch), 'total': len(rows), 'page': page, 'size': size}
 
 
 def read(user, notification_id):
