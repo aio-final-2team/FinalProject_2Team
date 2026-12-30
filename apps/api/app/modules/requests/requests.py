@@ -336,7 +336,10 @@ def _slot_candidates(connection, req, teacher, now, preference, count=3):
     from app.modules.consultations import slots
     from app.modules.memories.memories import load_preferences
 
-    if not teacher or (preference or {}).get("invalid_date"):
+    from agents.graphs.role_tools import beyond_window
+
+    if (not teacher or (preference or {}).get("invalid_date")
+            or all(beyond_window(one, now.date()) for one in slots.wishes_of(preference))):
         return []
     org = req["org_id"]
     rules = slots.slot_rules(connection, org, teacher)
