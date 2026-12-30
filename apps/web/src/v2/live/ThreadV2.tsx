@@ -3,6 +3,7 @@ import type { Cancellation } from "@/api/requests";
 import { Fragment, lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useSession } from "@/app/session";
 import { dropDraft, keepDraft, readDraft } from "@/lib/draft";
+import { allowDraftLeave } from "@/lib/draftGuard";
 import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router";
 import { useAiAnswered, useRequest } from "@/api/requests";
 import { useCardsOf, useFollowups, useMyConsultation, useReviewList, useStaffReviews, type ReviewAction, type StaffReview } from "@/api/reviews";
@@ -230,7 +231,7 @@ export default function ThreadV2() {
   /* 받은함·홈의 목록과 숫자는 30초 동안 옛것을 쓰므로, 처리한 뒤에는 모두 새로 읽는다 */
   const refresh = () => { void qc.invalidateQueries(); };
   /* 잘 됐다는 안내는 화면이 바뀌어도 위에 남는다(12/25). 기다리지 않고 바로 돌아간다 */
-  const done = (title: string, sub?: string, to = back.to) => { dropDraft(editKey); setSent(true); toast({ kind: "ok", title, sub }); refresh(); nav(to, to !== back.to && from ? { state: { back: from } } : undefined); };
+  const done = (title: string, sub?: string, to = back.to) => { dropDraft(editKey); setSent(true); toast({ kind: "ok", title, sub }); refresh(); allowDraftLeave(); nav(to, to !== back.to && from ? { state: { back: from } } : undefined); };
   /* 409면 최신 글을 새로 불러온다(쓰던 답장은 그대로 둔다). 새로 고치라는 말만 하면 옛 판으로 계속 막힌다 */
   const failed = (error: unknown, fallback: string) => {
     if (error instanceof ApiError && error.status === 409) {
