@@ -132,7 +132,7 @@ export function RequestThread({ requestId, embedded, inline, onNew, back, top }:
   const thinking = !!r && !isCare && (r.status === "received" || r.status === "classified");
   const canConfirm = r?.type === "complaint" && r.status === "sent_or_booked" && !r.parent_confirmed_at;
   const confirmed = r?.type === "complaint" && !!r.parent_confirmed_at;
-  const stepAt = progressTimes(r?.created_at, d?.timeline);
+  const stepAt = progressTimes(r?.created_at, d?.timeline, r?.type === "consultation");
   /* 취소한 투약·하원은 취소하기 전 단계에서 멈춘다. 끝까지 간 것처럼 '완료'에 시각과 점을 찍지 않는다 */
   const step = !r ? 0 : cancelled ? (stepAt[1] ? 1 : 0) : STEP_OF[r.status] ?? 1;
   const label = r ? TYPE_LABEL[r.type] : ""; /* 한 대화에 요청이 여럿 이어지면 단추만 보고는 어느 요청인지 모른다 */

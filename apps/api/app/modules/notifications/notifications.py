@@ -27,7 +27,8 @@ def enqueue(connection, event, req, recipient_id, kind, body=None, *, dedupe_key
                 CASE WHEN CAST(:subject AS uuid) IS NULL THEN NULL ELSE :subject_type END,:subject)
         ON CONFLICT (dedupe_key) DO NOTHING RETURNING id,org_id,deliver_after
     """), {"org": org_id, "recipient": recipient_id, "request": req["id"] if req else None, "card": event["card_id"],
-           "kind": kind, "title": notification_title(kind, req.get("type") if req else None), "body": body,
+           "kind": kind, "title": notification_title(kind, req.get("type") if req else None,
+                                                     rescheduled=event.get("detail", {}).get("rescheduled", False)), "body": body,
            "key": dedupe_key or f"event:{event['id']}:{recipient_id}", "subject": subject_id, "subject_type": subject_type,
            "deliver": event["created_at"] if kind in IMMEDIATE_KINDS else deliver_after(
                                     event["created_at"], recipient["role"], req["risk_level"] if req else None,
