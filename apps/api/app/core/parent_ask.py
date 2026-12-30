@@ -243,11 +243,11 @@ def first_answer(call, hedge_after=HEDGE_AFTER, deadline=DEADLINE):
         pool.shutdown(wait=False, cancel_futures=True)
 
 
-def _known(proposal):
+def _known(proposal, chosen):
     """AI가 찾을 종류를 목록에 없는 말로 풀어 쓰면("겨울방학 일정") 어디를 열지 알 수 없다.
     그 줄만 빼면 보호자는 앱에 기록이 없는 줄 알아서, 답을 못 받은 것처럼 한 번 더 묻는다.
-    급한 글은 찾은 것을 쓰지 않으니 그대로 둔다."""
-    look = proposal.get("look") if proposal.get("risk_level") != "urgent" else None
+    급한 글과 보호자가 종류를 고른 글은 찾은 것을 쓰지 않으니 그대로 둔다."""
+    look = proposal.get("look") if proposal.get("risk_level") != "urgent" and not chosen else None
     if isinstance(look, list) and any(not isinstance(row, dict) or row.get("what") not in WHATS for row in look):
         raise ModelError("목록에 없는 종류", format=True)
     return proposal
@@ -262,7 +262,7 @@ def plan(text, recent=(), opened=None, *, names=(), today=None, model=None, prev
     system = PROMPT.read_text(encoding="utf-8") + f"\n오늘은 {today.isoformat()}({WEEKDAYS[today.weekday()]})이다."
     try:
         user = json.dumps(model_input(text, list(recent), opened, today, events, just_sent, chosen), ensure_ascii=False)
-        proposal = first_answer(lambda: door.json(system, user) if chosen else _known(door.json(system, user)), deadline=DEADLINE, hedge_after=min(HEDGE_AFTER, DEADLINE))
+        proposal = first_answer(lambda: _known(door.json(system, user), chosen), deadline=DEADLINE, hedge_after=min(HEDGE_AFTER, DEADLINE))
     except Exception:  # 시간 초과·연결·형식 오류 모두 지금 방식으로 내려가요(ModelError 포함)
         return rule_plan(text)
     if not isinstance(proposal, dict):
