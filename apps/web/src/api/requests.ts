@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { dayKST } from "@/domain/datetime";
 import type { RequestIntent } from "@/domain/status";
 import type { Relation } from "./account";
 import { ApiError, api, uuid } from "./client";
@@ -107,7 +108,7 @@ export function useCreateRequest() {
   return useMutation({
     /* consult_mode: 상담 신청에서 보호자가 고른 방식(화상·대면). 선택 기능이 꺼져 있으면 보내지 않는다(서버가 화상을 422로 거절) */
     mutationFn: (b: { type: RequestType; body: string; child_id: string; previous_request_id?: string | null; consult_mode?: "in_person" | "video"; care_date?: string; care_dates?: string[]; medications?: Pick<CareInput, "medication_name" | "medication_dose" | "medication_time">[] } & CareInput) => {
-      const content = JSON.stringify([new Date().toDateString(), b]);
+      const content = JSON.stringify([dayKST(), b]);
       if (sent.current.content !== content) sent.current = { content, key: uuid() };
       return api<{ request: { id: string; status: string } }>("/api/v1/requests", {
         method: "POST",
