@@ -67,7 +67,6 @@ export default function HomeV2() {
             ) : null}
 
 
-            {/* 12/23 성주: 웹 홈은 오른쪽 칸 없이 홈 내용을 가로로 펼친다(분할은 요청 탭만) */}
             <TodayTodo className="home-todo" noted={!!note} note={
               <section className="grp h-note">
                 <h2 className="sec">오늘 알림장</h2>
@@ -78,21 +77,17 @@ export default function HomeV2() {
                   </div>
                 )}
               </section>
-            } />
-
-            {photosToday.length > 0 && (
-              <>
+            } afterNote={<div className="home-history">
+              {photosToday.length > 0 && (
                 <Link className="card" to="/parent/child" style={{ textDecoration: "none", color: "inherit" }}>
                   <h3>선생님이 사진 {photosToday.length}장을 올렸어요</h3>
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 6 }}>
                     {photosToday.slice(0, 3).map((p) => <AuthPhoto key={p.id} photo={p} alt="오늘 사진" className="photo h84 whole" fit="contain" />)}
                   </div>
                 </Link>
-              </>
-            )}
-            {!today.isPending && child && <PastNotes childId={child.id} />}
-
-
+              )}
+              {!today.isPending && child && <PastNotes childId={child.id} />}
+            </div>} />
           </>
         )}
       </main>
