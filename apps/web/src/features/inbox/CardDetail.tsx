@@ -104,9 +104,17 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
     if (c) {
       base.current = c.draft;
       setNewer(false);
-      /* 고치다 나간 초안이 있으면(서버 초안이 그대로일 때만) 되살린다 */
+      /* 고치다 나간 초안이 있으면 되살린다. 그사이 AI 초안이 새로 왔으면 쓰던 글을 두고 바꿀지 묻는다 */
       let saved = c.draft ?? "";
-      try { const v = JSON.parse(localStorage.getItem(draftKey) ?? "null"); if (v && v.base === (c.draft ?? "") && typeof v.text === "string") saved = v.text; } catch { /* 저장이 막혀도 서버 초안으로 시작 */ }
+      if (!["sent_or_booked", "completed", "rejected"].includes(c.status)) {
+        try {
+          const v = JSON.parse(localStorage.getItem(draftKey) ?? "null");
+          if (v && typeof v.text === "string") {
+            saved = v.text;
+            if (v.base !== (c.draft ?? "") && v.text !== c.draft) { base.current = v.base; setNewer(true); }
+          }
+        } catch { /* 저장이 막혀도 서버 초안으로 시작 */ }
+      }
       setDraft(saved);
       setSlot(c.slots?.find((s) => s.picked)?.id ?? "");
     }
@@ -426,14 +434,14 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
         <div className="grid gap-1.5">
           <div className="ml-auto grid w-[92%] gap-1.5 rounded-2xl rounded-br-sm border-[1.5px] border-lav bg-card px-4 py-3">
             <span className="text-footnote font-bold text-lav">{reading && active && !c.closed ? "AI 초안 · 아직 안 보냈어요" : c.status === "awaiting_review" || c.status === "escalated" ? "AI 초안 · 고칠 수 있어요" : "보낸 답"}</span>
-            {newer && isOpen && !reading && (
+            {newer && isOpen && !reading && c.status !== "sent_or_booked" && (
               <p className="flex items-center justify-between gap-2 rounded-lg bg-card px-2.5 py-1.5 text-footnote">
                 {draftAgent ? `${draftAgent}가 새 초안을 썼어요` : "새 초안이 도착했어요"}
-                <button type="button" onClick={() => { setDraft(c.draft ?? ""); base.current = c.draft; setNewer(false); }} className="font-semibold text-accent-ink">새 초안으로 바꾸기</button>
+                <button type="button" onClick={() => { editDraft(c.draft ?? ""); base.current = c.draft; setNewer(false); }} className="font-semibold text-accent-ink">새 초안으로 바꾸기</button>
               </p>
             )}
             {isOpen && !reading && c.status !== "sent_or_booked" ? (
-              <textarea ref={answer} value={draft} onChange={(e) => editDraft(e.target.value)} rows={4} className="w-full resize-y bg-transparent text-[15px] leading-relaxed outline-none" aria-label={`${draftLabel} 고치기`} />
+              <textarea ref={answer} data-nodraft="" value={draft} onChange={(e) => editDraft(e.target.value)} rows={4} className="w-full resize-y bg-transparent text-[15px] leading-relaxed outline-none" aria-label={`${draftLabel} 고치기`} />
             ) : (
               <p className="text-[15px] leading-relaxed">{c.draft}</p>
             )}
@@ -450,7 +458,7 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
       {/* AI 초안이 없으면(긴급·근거 없음·검사 실패·다시 열림 모두) 직접 답 칸을 연다. 예전엔 '근거 없음' 표시가 없으면 답 칸이 안 보여 보내기가 잠긴 채 막혔다 */}
       {(c.risk === "urgent" || !c.draft || reopened) && c.kind !== "rule_proposal" && !c.slots && isOpen && (!director || directorReply) && !reviewConsult && (
         <Section title={reopened ? "새 답 쓰기" : "직접 답 쓰기"}>
-          <textarea ref={answer} value={draft} onChange={(e) => editDraft(e.target.value)} rows={4} placeholder={reopened ? "보호자의 새 글에 대한 답을 써 주세요" : c.noEvidence ? "자료에서 근거를 찾지 못했어요. 확인한 내용을 직접 써 주세요" : "확인한 내용을 직접 써 주세요"} className="rounded-2xl border-[1.5px] border-transparent bg-card px-4 py-3 text-[15px] outline-none focus:border-accent focus:shadow-[0_0_0_4px_var(--tint)]" />
+          <textarea ref={answer} data-nodraft="" value={draft} onChange={(e) => editDraft(e.target.value)} rows={4} placeholder={reopened ? "보호자의 새 글에 대한 답을 써 주세요" : c.noEvidence ? "자료에서 근거를 찾지 못했어요. 확인한 내용을 직접 써 주세요" : "확인한 내용을 직접 써 주세요"} className="rounded-2xl border-[1.5px] border-transparent bg-card px-4 py-3 text-[15px] outline-none focus:border-accent focus:shadow-[0_0_0_4px_var(--tint)]" />
         </Section>
       )}
 

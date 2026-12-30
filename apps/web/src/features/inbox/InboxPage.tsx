@@ -13,6 +13,7 @@ import { Icon } from "@/components/Icon";
 import { ChildAvatar } from "@/components/ChildAvatar";
 import { INBOX_FILTERS, INTENT_LABEL, TYPE_LABEL, type InboxFilter } from "@/domain/status";
 import { reviewRank, type Card, type Role } from "@/domain/types";
+import { allowDraftLeave } from "@/lib/draftGuard";
 import { CardDetail } from "./CardDetail";
 
 /** 카드를 열기 전 목록 스크롤 위치. 휴대폰에서 목록 → 상세 → 뒤로 갈 때 보던 자리로 돌아오게 한다 */
@@ -228,7 +229,7 @@ export function InboxPage({ role, base: baseProp }: { role: Exclude<Role, "paren
         {teacher ? (
           <div className="-mx-4 mt-3 flex gap-5 overflow-x-auto [scrollbar-width:none] border-b border-sep px-4 lg:mx-0 lg:px-0" role="tablist" aria-label="받은함 필터">
             {TEACHER_TABS.map((f) => (
-              <button key={f.key} role="tab" aria-selected={filter === f.key} onClick={() => { listScroll = 0; setParams({ filter: f.key }); }} className={`-mb-px h-11 shrink-0 whitespace-nowrap border-b-2 text-callout font-bold transition-colors ${filter === f.key ? "border-ink text-ink" : "border-transparent text-ink2"}`}>
+              <button key={f.key} role="tab" aria-selected={filter === f.key} onClick={() => { listScroll = 0; allowDraftLeave(); setParams({ filter: f.key }); }} className={`-mb-px h-11 shrink-0 whitespace-nowrap border-b-2 text-callout font-bold transition-colors ${filter === f.key ? "border-ink text-ink" : "border-transparent text-ink2"}`}>
                 {f.label}
                 {counts[f.key] > 0 && <span className={`ml-1 tabular-nums ${f.key === "review" ? "text-accent-ink" : ""}`}>{counts[f.key]}</span>}
               </button>
@@ -242,7 +243,7 @@ export function InboxPage({ role, base: baseProp }: { role: Exclude<Role, "paren
                 key={f.key}
                 role="tab"
                 aria-selected={filter === f.key}
-                onClick={() => { listScroll = 0; setParams({ filter: f.key, ...(type === "all" ? {} : { type }) }); }}
+                onClick={() => { listScroll = 0; allowDraftLeave(); setParams({ filter: f.key, ...(type === "all" ? {} : { type }) }); }}
                 className={`shrink-0 rounded-full px-3 py-1.5 text-[13px] font-medium transition-[transform,background] duration-200 active:scale-95 ${filter === f.key ? "bg-ink text-card" : "bg-card text-ink hover:bg-fill2"}`}
               >
                 {f.label}
@@ -256,7 +257,7 @@ export function InboxPage({ role, base: baseProp }: { role: Exclude<Role, "paren
                 key={t.key}
                 type="button"
                 aria-pressed={type === t.key}
-                onClick={() => { listScroll = 0; setParams({ filter, ...(t.key === "all" ? {} : { type: t.key }) }); }}
+                onClick={() => { listScroll = 0; allowDraftLeave(); setParams({ filter, ...(t.key === "all" ? {} : { type: t.key }) }); }}
                 className={`inline-flex h-9 items-center rounded-md px-2.5 text-footnote transition-colors active:scale-95 ${type === t.key ? "bg-fill font-bold text-ink" : "font-medium text-ink2"}`}
               >
                 {t.label}
@@ -271,7 +272,7 @@ export function InboxPage({ role, base: baseProp }: { role: Exclude<Role, "paren
         {lateOnly && (
           <p className="flex items-center justify-between gap-2 rounded-md bg-tint px-3 py-2 text-footnote font-medium text-accent-ink">
             처리 기한이 지난 요청만 보고 있어요
-            <button type="button" onClick={() => setParams({ filter })} className="h-9 shrink-0 font-bold underline">모두 보기</button>
+            <button type="button" onClick={() => { allowDraftLeave(); setParams({ filter }); }} className="h-9 shrink-0 font-bold underline">모두 보기</button>
           </p>
         )}
         {isLoading && <SkeletonRows />}

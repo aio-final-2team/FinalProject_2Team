@@ -38,7 +38,7 @@ export function PostActions({ postId, town, like, liked, comment, start = false 
         </button>
       </div>
       {heart.isError && <p className="err" role="alert">좋아요를 저장하지 못했어요. 다시 눌러 주세요.</p>}
-      {open && <div className="pact-c"><Comments postId={postId} town={town} draft={draft} setDraft={setDraft} onChange={again} /></div>}
+      {open && <div className="pact-c"><Comments postId={postId} town={town} persisted draft={draft} setDraft={setDraft} onChange={again} /></div>}
     </div>
   );
 }
