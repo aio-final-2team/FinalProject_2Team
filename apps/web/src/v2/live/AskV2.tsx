@@ -1,7 +1,7 @@
 import { flushSync } from "react-dom";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
-import { useQuery } from "@tanstack/react-query";
+import * as ReactQuery from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { useFollowups } from "@/api/reviews";
 import { useStaffAsk, type ActionCard, type StaffAnswer, type StaffTask as Task } from "@/api/staff";
@@ -12,6 +12,8 @@ import { EvidenceChips, thisWeek, useClassId, useKids, type Evidence } from "./m
 import { togetherLine } from "./cardState";
 import { Facts } from "./OnState";
 import "./AskV2.css";
+
+const { useQuery } = ReactQuery;
 
 /**
  * AI에게 묻기(v2) = 선생님 비서. 12/21 성주 와이어프레임 그대로: 인사 → 지금 확인하면 좋은 업무 칩 → 대화.
@@ -323,9 +325,171 @@ function Answer({ turn, onRetry, onResult, onOther }: { turn: Turn; onRetry: (id
   );
 }
 
-type Row = { id: string; child: string; title: string; line: string; to: string };
+type Row = { id: string; child: string; title: string; line: string; to: string; consultSlots?: boolean };
 /** say = 답 한 문장. 카드에는 여는 줄(rows)이나 값(facts)만 두고, 단추는 처리하는 화면으로 간다. title이 없으면 카드 없이 갈 곳만 */
 type Result = { key: string; say: string; title?: string; go?: string; to: string; rows?: Row[]; facts?: [string, string][]; lines?: string[] };
+
+type ConsultCard = {
+  card: { version: number; status: string; kind: string; my_turn?: boolean; assignee?: { id?: string; display_name?: string; role?: string } | null };
+  request: { id?: string; status?: string } | null;
+  parent_choices: { slot_id: number; period: { start: string; end: string }; room: string }[];
+  requested_mode?: "in_person" | "video" | null;
+  director_instruction?: { text: string } | null;
+};
+type HttpErr = { status?: number; code?: string; message?: string; details?: { director_instruction?: boolean } };
+const asHttpErr = (e: unknown): HttpErr => (e && typeof e === "object" ? (e as HttpErr) : {});
+const formatSlot = (p: { start: string; end: string }) => {
+  const a = new Date(p.start);
+  const b = new Date(p.end);
+  const day = a.toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric", weekday: "short" });
+  const t = (d: Date) => d.toLocaleTimeString("ko-KR", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", hour12: false });
+  return `${day} ${t(a)} ~ ${t(b)}`;
+};
+
+async function readAllPages<T extends { id: string }>(url: string, signal?: AbortSignal): Promise<T[]> {
+  const rows = new Map<string, T>();
+  let total = 0;
+  for (let page = 1; page <= 100; page++) {
+    const data = await api<{ items: T[]; total: number; page: number; size: number }>(`${url}page=${page}&size=100`, { signal });
+    total = data.total;
+    for (const item of data.items) rows.set(item.id, item);
+    if (rows.size >= total || !data.items.length) break;
+  }
+  return [...rows.values()];
+}
+
+function ConsultChoice({ id, to }: { id: string; to: string }) {
+  const qc = ReactQuery.useQueryClient?.();
+  const { user } = useSession();
+  const detail = useQuery({ queryKey: ["v2-card", id], queryFn: () => api<ConsultCard>(`/api/v1/cards/${id}`), refetchOnMount: "always" });
+  const d = detail.data;
+  const hasChoices = !!d?.parent_choices.length;
+  const mine = useQuery({
+    queryKey: ["cards", "detail", id, "assignee", user?.org_id, user?.id, d?.card.version],
+    enabled: hasChoices && user?.role === "teacher",
+    gcTime: 0,
+    staleTime: 0,
+    retry: false,
+    queryFn: async ({ signal }) => {
+      if (!user?.id) return null;
+      const cards = await readAllPages<{ id: string; kind: string; version: number; assignee?: { id: string } | null; parent_choice_count?: number | null }>("/api/v1/cards?assignee=me&kind=consult_slots&", signal);
+      const found = cards.find((c) => c.id === id && c.kind === "consult_slots" && c.assignee?.id === user.id);
+      if (found && d?.card.version !== undefined && found.version !== d.card.version) {
+        const err = new Error("카드가 바뀌었어요.") as Error & { status: number };
+        err.status = 409;
+        throw err;
+      }
+      return found?.parent_choice_count ?? null;
+    },
+  });
+  const reviews = useQuery({
+    queryKey: ["cards", "detail", id, "staff", "reviews", user?.org_id, user?.id],
+    enabled: hasChoices,
+    gcTime: 0,
+    staleTime: 0,
+    retry: false,
+    queryFn: ({ signal }) => readAllPages<{ id: string; target: { card_id: string | null } }>("/api/v1/staff/reviews?", signal),
+  });
+  const review = reviews.data?.find((r) => r.target.card_id === id);
+  const [chosen, setChosen] = useState<number>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [lastErrCode, setLastErrCode] = useState<string>();
+  const [done, setDone] = useState(false);
+  const [bookedPeriod, setBookedPeriod] = useState<{ start: string; end: string } | null>(null);
+  const lock = useRef(false);
+
+  const choices = d?.parent_choices ?? [];
+  const picked = choices.some((c) => c.slot_id === chosen) ? chosen : choices[0]?.slot_id;
+  const closed = !!d && (["done", "rejected"].includes(d.card.status) || ["sent_or_booked", "completed", "rejected"].includes(d.request?.status ?? ""));
+  const dropped = !!d && (d.card.status === "rejected" || d.request?.status === "rejected");
+  const bookedAlready = !!d && !dropped && (d.card.status === "done" || ["sent_or_booked", "completed"].includes(d.request?.status ?? ""));
+  const held = !!d && d.request?.status === "escalated";
+  const paused = !!d && d.card.status === "on_hold";
+  const notMine = !!d && (d.card.my_turn === false || d.card.assignee?.role === "director" || mine.data === null);
+  const canBook = !!d && choices.length > 0 && !done && !closed && !held && !paused && !notMine
+    && d.card.kind === "consult_slots" && d.card.status === "pending" && d.request?.status === "awaiting_review"
+    && mine.data !== undefined && mine.data !== null && !mine.isFetching && !mine.isError
+    && !reviews.isFetching && !reviews.isError && !review;
+  const consultTo = d?.request?.id ? `/teacher/consults/${d.request.id}` : to;
+
+  const book = async () => {
+    if (!canBook || picked === undefined || lock.current || busy || !d) return;
+    lock.current = true;
+    setBusy(true);
+    setError("");
+    setLastErrCode(undefined);
+    const chosenSlot = choices.find((c) => c.slot_id === picked);
+    try {
+      await api(`/api/v1/cards/${id}/bookings`, { method: "POST", body: JSON.stringify({ version: d.card.version, slot_id: picked }) });
+      setBookedPeriod(chosenSlot?.period ?? null);
+      setDone(true);
+      /* 현재 턴의 확정 완료 안내가 바로 사라지지 않게 ask-cards는 즉시 무효화하지 않는다 */
+      void qc?.invalidateQueries({ queryKey: ["v2-inbox"] });
+      void qc?.invalidateQueries({ queryKey: ["v2-card", id] });
+      void qc?.invalidateQueries({ queryKey: ["cards"] });
+    } catch (e) {
+      const err = asHttpErr(e);
+      setLastErrCode(err.code);
+      if (err.status === 409) {
+        if (err.details?.director_instruction) setError(err.message || "원장님 지시를 먼저 확인해 주세요.");
+        else if (err.code === "CARD_VERSION_CONFLICT") setError("그사이 글이 바뀌어서 최신 상태를 불러왔어요.");
+        else setError(err.message || "시간을 확정하지 못했어요. 최신 상태를 확인해 주세요.");
+        void detail.refetch();
+        void mine.refetch();
+        void reviews.refetch();
+      } else if (err.status === 403) {
+        setError(err.message || "담당 선생님만 시간을 확정할 수 있어요.");
+        void detail.refetch();
+        void mine.refetch();
+      } else {
+        setError(err.status && err.status < 500 && err.message ? err.message : "시간을 확정하지 못했어요. 다시 확인해 주세요.");
+      }
+    } finally {
+      lock.current = false;
+      setBusy(false);
+    }
+  };
+
+  if (detail.isError) return <p role="alert" className="fn">시간을 불러오지 못했어요. <button type="button" className="pill chipb" onClick={() => void detail.refetch()}>다시 불러오기</button></p>;
+  if (!d) return <p className="fn">보호자가 고른 시간을 불러오고 있어요.</p>;
+  const note = d.director_instruction?.text ? <p className="fn" style={{ margin: 0, whiteSpace: "pre-wrap" }}><b>원장님 지시</b> · {d.director_instruction.text}</p> : null;
+  if (done) return <div className="col" style={{ gap: 6, padding: "4px 0 8px" }}>
+    <p role="status" className="fn" style={{ margin: 0 }}>상담 시간을 확정했어요.{bookedPeriod ? ` (${formatSlot(bookedPeriod)})` : ""} <Link to={consultTo} state={BACK}>상담 보기</Link></p>
+  </div>;
+  if (!choices.length || bookedAlready || dropped) {
+    const statusMsg = bookedAlready ? <>이미 상담 시간이 확정된 글이에요. <Link to={consultTo} state={BACK}>상담 보기</Link></>
+      : dropped ? <>진행하지 않는 상담이에요. <Link to={to} state={BACK}>글 보기</Link></>
+      : d.request?.status === "needs_info" && lastErrCode === "SLOT_TAKEN" ? <>보호자에게 다른 상담 시간을 다시 제안했어요. 보호자가 새 시간을 고르면 다시 확정할 수 있어요. <Link to={to} state={BACK}>글 보기</Link></>
+      : held ? <>원장님 지시를 기다리고 있어요. <Link to={to} state={BACK}>글 보기</Link></>
+      : paused ? <>보류해 둔 상담이에요. <Link to={to} state={BACK}>글 보기</Link></>
+      : notMine ? <>담당 선생님만 시간을 확정할 수 있어요. <Link to={to} state={BACK}>글 보기</Link></>
+      : <>아직 보호자가 고른 시간이 없어요. <Link to={to} state={BACK}>글 보기</Link></>;
+    return <div className="col" style={{ gap: 6, padding: "4px 0 8px" }}>
+      {note}
+      {error && <p role="alert" className="fn" style={{ margin: 0 }}>{error}</p>}
+      <p className="fn" style={{ margin: 0 }}>{statusMsg}</p>
+    </div>;
+  }
+  const reason = review ? "시간을 확정하기 전에 확인할 일이 있어요."
+    : held ? "원장님 지시를 기다리고 있어요."
+    : paused ? "보류해 둔 상담이에요. 보류가 끝나면 확정할 수 있어요."
+    : notMine ? "담당 선생님만 시간을 확정할 수 있어요."
+    : d.request?.status === "needs_info" && lastErrCode === "SLOT_TAKEN" ? "보호자에게 다른 상담 시간을 다시 제안했어요. 상태를 확인해 주세요."
+    : "현재 상태를 확인한 뒤 시간을 확정할 수 있어요.";
+  return <div className="col" style={{ gap: 10, padding: "8px 0 12px" }}>
+    {note}
+    <div role="radiogroup" aria-label="보호자가 고른 상담 시간" className="col" style={{ gap: 8 }}>
+      {choices.map((c) => <label key={c.slot_id} className="row" style={{ gap: 10, alignItems: "center", minHeight: 44 }}>
+        <input type="radio" name={`ask-slot-${id}`} checked={picked === c.slot_id} onChange={() => setChosen(c.slot_id)} disabled={!canBook} style={{ width: 20, height: 20, accentColor: "var(--blue)" }} />
+        <span className="f1" style={{ fontSize: 14 }}><b>{formatSlot(c.period)}</b><span className="fn" style={{ display: "block" }}>{d.requested_mode === "video" ? "화상 상담" : c.room ? `${c.room} · 대면 상담` : "대면 상담"}</span></span>
+      </label>)}
+    </div>
+    {canBook && <button type="button" className="btn pri" disabled={busy} onClick={() => void book()}>{busy ? "확정 중이에요" : "이 시간으로 확정"}</button>}
+    {!canBook && <p className="fn" style={{ margin: 0 }}>{reason} <Link to={to} state={BACK}>글에서 확인</Link></p>}
+    {error && <p role="alert" className="fn" style={{ margin: 0 }}>{error}</p>}
+  </div>;
+}
 
 /**
  * 맡긴 일 답. 조회 중에는 실제 요청 상태를 보여 주고, 조회가 끝난 뒤 결과 카드를 보여 준다.
@@ -368,7 +532,7 @@ function TaskReply({ tasks }: { tasks: Task[] }) {
     /* 상담 글과, 다른 글에 섞인 상담 부탁. 처리는 그 글에서 하므로 건마다 그 글을 연다 */
     const asks = mixed.mixed.filter((r) => r.target.work_type === "consultation");
     const items: Row[] = [
-      ...(cards.data ?? []).filter(isConsult).map((c) => ({ id: c.id, child: c.child_name ?? "", title: `${who(c)} 상담`, to: `/teacher/inbox/${c.id}`, line: c.kind === "consult_summary" ? "최근 관찰기록 정리 완료" : c.kind === "consult_slots" ? "보호자가 고른 시간을 확정해 주세요" : "확인할 글이 있어요" })),
+      ...(cards.data ?? []).filter(isConsult).map((c) => ({ id: c.id, child: c.child_name ?? "", title: `${who(c)} 상담`, to: `/teacher/inbox/${c.id}`, consultSlots: c.kind === "consult_slots", line: c.kind === "consult_summary" ? "최근 관찰기록 정리 완료" : c.kind === "consult_slots" ? "보호자가 고른 시간을 확정해 주세요" : "확인할 글이 있어요" })),
       ...asks.map((r) => {
         const c = mixed.cardOf(r), said = r.request_preview, line = togetherLine(c?.request_type, r.target.work_type);
         return { id: r.id, child: r.child_name ?? "", title: said ? `“${said}${said.length >= 40 ? "…" : ""}”` : `${r.child_name || "보호자"} 상담`, line, to: c ? `/teacher/inbox/${c.id}` : `/teacher/home?review=${r.id}` };
@@ -413,10 +577,13 @@ function TaskReply({ tasks }: { tasks: Task[] }) {
         <section key={r.key} className="card in oncard" aria-label={r.title} style={{ width: "100%", animationDelay: `${i * 120}ms` }}>
           {!r.rows && <p className="ct" style={{ margin: 0 }}>{r.title}</p>}
           {r.rows && <div className="list">{r.rows.map((x) => (
-            <Link key={x.id} to={x.to} state={BACK} className="li" style={{ minHeight: 56, gap: 10, padding: "8px 0" }}>
-              <span className="f1" style={{ minWidth: 0 }}><b style={{ display: "block", fontSize: 15, fontWeight: 700, overflowWrap: "anywhere" }}>{x.title}</b><span style={{ fontSize: 14, color: "var(--ink2)", lineHeight: 1.45 }}>{x.line}</span></span>
-              <span className="chev"><Chev /></span>
-            </Link>
+            <div key={x.id}>
+              <Link to={x.to} state={BACK} className="li" style={{ minHeight: 56, gap: 10, padding: "8px 0" }}>
+                <span className="f1" style={{ minWidth: 0 }}><b style={{ display: "block", fontSize: 15, fontWeight: 700, overflowWrap: "anywhere" }}>{x.title}</b><span style={{ fontSize: 14, color: "var(--ink2)", lineHeight: 1.45 }}>{x.line}</span></span>
+                <span className="chev"><Chev /></span>
+              </Link>
+              {x.consultSlots && <ConsultChoice id={x.id} to={x.to} />}
+            </div>
           ))}</div>}
           {r.lines?.map((x, k) => <p key={k} style={{ margin: 0, fontSize: 15 }}>{x}</p>)}
           {r.facts && <Facts rows={r.facts} />}
