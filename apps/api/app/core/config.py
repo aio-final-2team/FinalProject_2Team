@@ -6,8 +6,10 @@ import os
 import re
 from math import isfinite
 from dataclasses import dataclass, field
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import date, datetime, time
 from pathlib import Path
+
+from app.core.clock import today_kst
 
 _MOCK_JWT_SECRET = "local-dev-only-change-me-32-bytes-min"
 _EXAMPLE_JWT_SECRET = "replace-with-a-local-random-value"
@@ -18,7 +20,7 @@ HOLIDAYS_FILE = next((parent / "data" / "external" / "public_holidays.json" for 
 
 def _holidays():
     table = json.loads(HOLIDAYS_FILE.read_text(encoding="utf-8"))
-    today = datetime.now(timezone(timedelta(hours=9))).date()
+    today = today_kst(clock=datetime)
     missing = {today.year, today.year + (today.month >= 11)} - set(table["years"])
     if missing:
         logging.getLogger(__name__).warning("공휴일 표가 없어요: %s (올해와 11월부터 다음 해를 확인해요)", sorted(missing))

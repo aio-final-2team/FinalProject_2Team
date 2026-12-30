@@ -1,3 +1,4 @@
+import { dayKST } from "./datetime";
 import { AGENT } from "@/domain/agentNames";
 /** 알림장 타입 (API 설계 문서 v0.4 3.7·3.19~3.21·3.24) */
 
@@ -104,7 +105,7 @@ export function sortChildNotes<T extends Pick<DailyNote, "child_id" | "content">
     || a.child_id.localeCompare(b.child_id),
   );
 }
-export type NoteReply = { request_id: string; body: string; status: string; created_at: string };
+export type NoteReply = { reply_done?: boolean; request_id: string; body: string; status: string; created_at: string };
 export type DailyNotePhoto = {
   photo_id: string;
   file_url: string;
@@ -155,8 +156,7 @@ export const SOURCE_LABEL: Record<SourceType, string> = {
 
 /** 한국 날짜 YYYY-MM-DD. 초안은 오늘 또는 지난날만 만들 수 있다 */
 export function todayKST(): string {
-  const d = new Date(Date.now() + 9 * 3600_000);
-  return d.toISOString().slice(0, 10);
+  return dayKST();
 }
 
 /** 알림장 항목 글에 섞여 오는 마크다운 강조(**)를 화면에서는 걷어 낸다. 고치기 입력칸에는 원문을 그대로 둔다 */

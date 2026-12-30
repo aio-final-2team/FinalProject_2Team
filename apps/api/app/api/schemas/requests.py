@@ -192,7 +192,21 @@ class SourceNote(BaseModel):
     note_date: date
 
 
-class RequestView(BaseModel):
+class RequestWorkView(BaseModel):
+    is_closed: bool = Field(default=False, description="서버가 판단한 요청 종료 여부")
+    reply_done: bool = Field(default=False, description="서버가 판단한 알림장 답장 마무리 여부")
+
+    @model_validator(mode="after")
+    def default_work_state(self):
+        from app.core.request_rules import request_work
+
+        for key, value in request_work(getattr(self, "status", None)).items():
+            if key not in self.model_fields_set:
+                setattr(self, key, value)
+        return self
+
+
+class RequestView(RequestWorkView):
     assignee_role: Literal["teacher", "director"] | None = Field(default=None, description="지금 이 요청의 담당 역할")
     resolution: Literal["cancelled", "rejected"] | None = Field(
         default=None, exclude_if=lambda value: value is None, description="현재 요청의 취소 또는 거절 결과")

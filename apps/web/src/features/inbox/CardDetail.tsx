@@ -1,3 +1,4 @@
+import { isNoteReplyDone } from "@/domain/status";
 import { showText } from "@/domain/wording";
 import { AGENT } from "@/domain/agentNames";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
@@ -132,7 +133,7 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
   /* 급한지 못 정해 올라온 보고는 원장이 정해야 담임이 답할 수 있다. 지시보다 먼저 고르게 한다 */
   const judging = reading && c?.kind === "director_report" && c.risk === "judge" && c.status === "escalated" && !c.closed;
   /* 상담을 잡은 뒤 보호자가 이어 쓴 글이면 예약은 두고 지시나 담당 정하기를 할 수 있다(서버 규칙 after_booking) */
-  const active = c && (c.afterBooking || !["completed", "rejected", "sent_or_booked"].includes(c.status));
+  const active = c && (c.afterBooking || !isNoteReplyDone(c.status));
   const checking = reviewConsult && !!active;
   const reviews = useReviewList(checking ? id : false);
   const mine = useMyConsultation(checking ? id : undefined, c?.version);
@@ -162,7 +163,7 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
   if (isError || !c) return <StateView kind="error" audience="staff" title="카드를 불러오지 못했어요" action={{ label: "다시 시도", run: () => refetch() }} />;
 
   // 상담 needs_info는 서버 public_kind에서 reply_draft로 바뀌므로 기존 요청 유형도 함께 본다.
-  const draftAgent = c.type === "consult" && c.kind === "reply_draft" ? AGENT.schedule : DRAFT_AGENT.get(c.kind ?? "");
+  const draftAgent = c.type === "consultation" && c.kind === "reply_draft" ? AGENT.schedule : DRAFT_AGENT.get(c.kind ?? "");
   const draftLabel = draftAgent ? `${draftAgent} 초안` : "초안";
 
   const open = (k: SheetKind) => {
@@ -303,7 +304,7 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
       )}
       </div>
 
-      {!director && c.type === "consult" && c.status === "sent_or_booked" && c.requestId !== "-" && <ConsultDelay requestId={c.requestId} />}
+      {!director && c.type === "consultation" && c.status === "sent_or_booked" && c.requestId !== "-" && <ConsultDelay requestId={c.requestId} />}
 
       {c.escalationNote && <section aria-label="원장님께 물은 말" className="grid gap-2 rounded-2xl bg-g px-4 py-3">
         <h3 className="text-sub font-medium text-ink2">원장님께 물은 말</h3>
@@ -376,7 +377,7 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
       {!reportOnly && c.kind !== "rule_proposal" && c.risk !== "urgent" && isOpen && (() => {
         if (reading && c.closed) return null;
         const issues = [...(reading ? [] : c.warnings ?? []).map((w) => WARNING[w] ?? w), ...(c.check && !c.check.passed ? c.check.issues ?? [] : [])];
-        const who = c.type === "consult" ? AGENT.schedule : AGENT.reply;
+        const who = c.type === "consultation" ? AGENT.schedule : AGENT.reply;
         const line = issues[0] ?? (reading ? (c.slots ? "보호자가 고른 시간 중 하나를 담임이 정해요." : !c.draft ? "근거 자료를 찾지 못해 담임이 직접 답을 써요." : "담임이 초안을 확인하고 보내요.") : c.slots ? "보호자가 고른 시간 중 하나를 확정해 주세요." : !c.draft ? "근거 자료를 찾지 못했어요. 직접 답을 써 주세요." : "초안이 근거와 맞는지 확인하고 보내 주세요.");
         return (
           <CheckLine who={who} more={issues.length > 1 ? <ul className="mt-1.5 grid gap-1 text-footnote text-ink2">{issues.slice(1).map((t) => <li key={t}>· {t}</li>)}</ul> : undefined}>
@@ -529,8 +530,8 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
         <Button variant="plain" size="sm" onClick={() => setSheet(null)}>취소</Button>
       </Sheet>
 
-      <Sheet open={sheet === "reject"} onClose={() => setSheet(null)} title={c.type === "consult" ? "이 상담을 거절할까요?" : "이 요청을 거절할까요?"}>
-        <p className="text-sub text-ink2">{c.type === "consult" ? "상담을 받지 않는 경우예요. 고른 이유가 학부모에게 보여요." : "고른 이유가 학부모에게 함께 전달돼요."}</p>
+      <Sheet open={sheet === "reject"} onClose={() => setSheet(null)} title={c.type === "consultation" ? "이 상담을 거절할까요?" : "이 요청을 거절할까요?"}>
+        <p className="text-sub text-ink2">{c.type === "consultation" ? "상담을 받지 않는 경우예요. 고른 이유가 학부모에게 보여요." : "고른 이유가 학부모에게 함께 전달돼요."}</p>
         <ReasonChips<RejectionCode> options={REQUEST_REASONS} value={reasonCode} onChange={setReasonCode} />
         <Button variant="danger" loading={act.isPending} lockedReason={rejection ? undefined : "이유를 고르면 거절할 수 있어요"} onClick={() => reasonCode && rejection && run({ action: "reject", reasonCode, reason: rejection }, { title: "거절했어요", sub: rejection })}>거절하기</Button>
         <Button variant="plain" size="sm" onClick={() => setSheet(null)}>취소</Button>
@@ -627,7 +628,7 @@ function TeacherActions({ c, open, draft, editNow, slot, pending, run, directorR
     );
   if (c.status === "sent_or_booked" && (c.parentConfirmedAt || c.type === "complaint"))
     return <Button icon="approve" onClick={() => open("complete")}>처리 완료</Button>;
-  if (c.type === "consult" && c.kind !== "reply_draft") return <ConsultActions open={open} slot={slot} />;
+  if (c.type === "consultation" && c.kind !== "reply_draft") return <ConsultActions open={open} slot={slot} />;
   /* 체크 에이전트가 통과시키지 않은 초안은 고친 글만 나간다(서버 규칙). 막힐 버튼 대신 고쳐 쓰기를 먼저 낸다 */
   const mustEdit = !!c.draft?.trim() && c.check?.passed === false && draft.trim() === c.draft.trim();
   return (
@@ -659,7 +660,7 @@ function DirectorActions({ c, open }: { c: Card & { afterBooking?: boolean }; op
   const report = c.kind !== "director_report" && c.status === "escalated" ? others.find((x) => x.kind === "director_report") : undefined;
   const next = c.closed ? others.find((x) => x.kind !== "director_report") : undefined;
   const over = !c.afterBooking && ["sent_or_booked", "completed", "rejected"].includes(c.status);
-  const rule = over || c.status === "needs_info" ? "" : c.type === "consult" ? "상담 시간은 담임이 정해요." : c.type === "complaint" ? "민원 답은 담임이 확인한 뒤에 나가요." : c.kind === "director_report" && c.status !== "escalated" ? "" : "답은 담임이 확인한 뒤에 나가요.";
+  const rule = over || c.status === "needs_info" ? "" : c.type === "consultation" ? "상담 시간은 담임이 정해요." : c.type === "complaint" ? "민원 답은 담임이 확인한 뒤에 나가요." : c.kind === "director_report" && c.status !== "escalated" ? "" : "답은 담임이 확인한 뒤에 나가요.";
   const link = "flex min-h-11 items-center justify-center rounded-xl bg-tint px-3 font-semibold text-accent-ink";
   return (
     <>

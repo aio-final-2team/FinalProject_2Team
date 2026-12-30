@@ -6,7 +6,7 @@ import { TabBar, tabOn } from "@/components/TabBar";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { careToCheck, useCareRequests } from "@/api/care";
-import { useCards } from "@/api/cards";
+import { useInboxSummary } from "@/api/cards";
 import { useNotes } from "@/api/notes";
 import { useFollowups, useReviewList } from "@/api/reviews";
 import { todayKST } from "@/domain/notes";
@@ -45,24 +45,18 @@ export function StaffLayout({ role }: { role: Exclude<Role, "parent"> }) {
     return () => { window.history.scrollRestoration = prior; };
   }, []);
   const nav = useNavigate();
-  const { data } = useCards("review");
+  const summary = useInboxSummary().data;
   const today = todayKST();
   const classroomId = role === "teacher" ? user?.classroom_ids[0] : undefined;
   const notes = useNotes(classroomId, today);
   const care = useCareRequests(classroomId);
-  /* 선생님 받은함의 '선생님 차례' 숫자와 같게, 먼저 정할 글(긴급인지 정할 글)도 센다. 원장님께 올린 글은 원장님이 정한다. 캐시는 받은함·홈과 같이 쓴다 */
-  const judge = useQuery({
-    enabled: role === "teacher", queryKey: ["v2-inbox", "uncertain"], refetchInterval: 30_000,
-    queryFn: () => api<{ total: number; items: { kind: string }[] }>("/api/v1/cards?filter=uncertain&size=50"),
-  });
   /* 반 알림장 확인은 받은함에서 빼고 알림장 숫자가 센다(12/28). 오늘 것은 알림장으로 세고, 지난날 다 보내지 못한 것은 한 건씩 더한다 */
   const batches = useQuery({
     enabled: role === "teacher", queryKey: ["v2-inbox", "note-batches", "needs_review"], refetchInterval: 30_000,
     queryFn: () => api<{ total: number }>("/api/v1/cards?filter=needs_review&kind=daily_note&size=1"),
   }).data?.total ?? 0;
   const mixed = useFollowups(role === "teacher");
-  /* 알림장 몫은 전체 수와 같은 응답에서 뺀다. 따로 읽은 batches로 빼면 그쪽만 먼저 늘어 '-1'이 된다 */
-  const review = (data?.counts.review ?? 0) - (data?.items.filter((c) => c.kind === "daily_note").length ?? 0) + mixed.left.length + (judge.data?.items.filter((c) => c.kind !== "director_report").length ?? 0);
+  const review = (role === "teacher" ? summary?.teacher_now : summary?.waiting) ?? 0;
   /* 12/22 받은함 숫자 = 보호자 글 확인 필요, 홈 숫자 = AI가 확인을 기다리는 일(검토함).
      오늘 케어 요청은 홈의 '오늘 케어' 카드가 이미 세므로 홈 탭 배지에서 빼고(AgentSummary와 같은 기준), 다른 날 케어·상담 준비처럼 홈 '정해 주세요'에 뜨는 항목만 센다 */
   const reviewList = useReviewList(role === "teacher" ? undefined : false);
@@ -77,7 +71,7 @@ export function StaffLayout({ role }: { role: Exclude<Role, "parent"> }) {
   const items =
     role === "teacher"
       ? [
-          { to: `${base}/home`, icon: "home", label: "홈", count: aiCheck, also: [`${base}/care`, `${base}/child`, `${base}/records`, `${base}/notifications`, `${base}/notify-settings`, `${base}/soon`] },
+          { to: `${base}/home`, icon: "home", label: "홈", count: aiCheck, also: [`${base}/care`, `${base}/child`, `${base}/records`, `${base}/notifications`, `${base}/notify-settings`] },
           { to: `${base}/notes`, icon: "document", label: "알림장", count: noteLeft },
           { to: `${base}/inbox`, icon: "inbox", label: "받은함", count: review },
           /* 12/18 성주: 선생님은 '내 정보' 자리에 전체(캔버스 v2). 로그아웃은 전체 맨 아래, 넓은 화면은 옆 메뉴 맨 아래 */
@@ -85,7 +79,7 @@ export function StaffLayout({ role }: { role: Exclude<Role, "parent"> }) {
         ]
       : [
           { to: `${base}/overview`, icon: "home", label: "현황", count: 0, also: [`${base}/care`, `${base}/notifications`, `${base}/calendar`] },
-          { to: `${base}/inbox`, icon: "inbox", label: "받은함", count: review },
+          { to: `${base}/inbox?queue=waiting`, icon: "inbox", label: "받은함", count: review, also: [`${base}/inbox`] },
           { to: `${base}/reviews`, icon: "approve", label: "검토함", count: 0 },
           { to: `${base}/feed`, icon: "class", label: "원 소식", count: 0 },
         ];

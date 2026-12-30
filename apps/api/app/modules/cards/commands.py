@@ -13,7 +13,6 @@ from app.modules.cards import ports
 from app.modules.cards.ports import get_card, open_cards
 from app.modules.cards.reviews import close_ask, link, public_kind, reserve, review_payload, reviews, save_review
 from app.modules.orchestration.interfaces import CardDraft
-from app.modules.requests import ports as requests
 from app.modules.requests.events import record
 
 __all__ = ["get_card", "open_cards", "reviews", "save_review", "close_ask", "save_card", "update_card",
@@ -342,18 +341,39 @@ def behind(item: dict, inputs: list[int]) -> bool:
 
 def parent_inputs(conn: Connection, org_id: UUID, request_id: UUID) -> list[int]:
     """카드가 뒤처졌는지 볼 보호자 글. 확정한 상담을 취소하고 카드를 다시 연 뒤로 새 글이 없으면, 그 카드가 지금까지의 글을 모두 맡은 것이라 비운다."""
-    if conn.scalar(text("""
-        SELECT max(id) FILTER (WHERE action='cancelled')>coalesce(max(id) FILTER (WHERE action='message_added'),0)
-        FROM events WHERE org_id=:org AND request_id=:id
-    """), dict(org=org_id, id=request_id)):
-        return []
-    return [m["id"] for m in requests.messages(conn, org_id, request_id) if m["sender_role"] == "parent"]
+    return parent_inputs_many(conn, org_id, [request_id]).get(str(request_id), [])
+
+
+def parent_inputs_many(conn: Connection, org_id: UUID, request_ids) -> dict[str, list[int]]:
+    """보호자 글과 마지막 취소 이후의 입력을 요청 여러 건에서 같은 순서로 읽는다."""
+    ids = [str(i) for i in request_ids]
+    if not ids:
+        return {}
+    reset = {str(row.request_id) for row in conn.execute(text("""
+        SELECT request_id FROM events WHERE org_id=:org AND request_id=ANY(CAST(:ids AS uuid[]))
+        GROUP BY request_id HAVING max(id) FILTER (WHERE action='cancelled')>
+                                  coalesce(max(id) FILTER (WHERE action='message_added'),0)
+    """), dict(org=org_id, ids=ids))}
+    result = {key: [] for key in ids}
+    remaining = [key for key in ids if key not in reset]
+    if remaining:
+        for row in conn.execute(text("""
+            SELECT m.request_id,m.id FROM request_messages m JOIN users u ON (u.id,u.org_id)=(m.sender_id,m.org_id)
+            WHERE m.org_id=:org AND m.request_id=ANY(CAST(:ids AS uuid[])) AND m.sender_type='user' AND u.role='parent'
+            ORDER BY m.request_id,m.id
+        """), dict(org=org_id, ids=remaining)):
+            result[str(row.request_id)].append(row.id)
+    return result
+
+
+def _booking_reply(card, req):
+    return bool(req and req["type"] == "consultation" and req["status"] not in ("completed", "rejected", "escalated")
+                and card["kind"] in ("reply_draft", "director_report") and card["status"] in ("pending", "in_review", "unassigned"))
 
 
 def after_booking(conn: Connection, card: dict, req: dict | None) -> bool:
     """시간을 확정한 뒤 보호자가 이어 쓴 글의 카드인지. 다시 잡는 동안에도 시간은 다시 연 상담 카드가 맡아서, 이 카드는 답만 하고 요청 상태를 바꾸지 않아요."""
-    if (not req or req["type"] != "consultation" or req["status"] in ("completed", "rejected", "escalated")
-            or card["kind"] not in ("reply_draft", "director_report") or card["status"] not in ("pending", "in_review", "unassigned")):
+    if not _booking_reply(card, req):
         return False
     return req["status"] == "sent_or_booked" or conn.scalar(text("""
         SELECT EXISTS (SELECT FROM consultation_bookings b JOIN consultation_slots s ON (s.id,s.org_id)=(b.slot_id,b.org_id)
@@ -361,6 +381,26 @@ def after_booking(conn: Connection, card: dict, req: dict | None) -> bool:
           WHERE b.org_id=:org AND b.request_id=:request AND b.status='cancelled' AND b.created_at<:made
             AND c.status IN ('pending','in_review','unassigned','on_hold'))
     """), dict(org=card["org_id"], request=req["id"], made=card["created_at"]))
+
+
+
+def after_booking_many(conn: Connection, org_id: UUID, cards: list[dict], request_rows: dict) -> dict[str, bool]:
+    candidates = [c for c in cards if _booking_reply(c, request_rows.get(c["request_id"]))]
+    result = {str(c["id"]): request_rows[c["request_id"]]["status"] == "sent_or_booked" for c in candidates}
+    waiting = [c for c in candidates if not result[str(c["id"])]]
+    if waiting:
+        result.update({str(row.card_id): True for row in conn.execute(text("""
+            SELECT DISTINCT asked.card_id
+            FROM unnest(CAST(:ids AS uuid[]),CAST(:requests AS uuid[]),CAST(:made AS timestamptz[]))
+              AS asked(card_id,request_id,made)
+            JOIN consultation_bookings b ON b.org_id=:org AND b.request_id=asked.request_id
+              AND b.status='cancelled' AND b.created_at<asked.made
+            JOIN consultation_slots s ON (s.id,s.org_id)=(b.slot_id,b.org_id)
+            JOIN cards c ON (c.id,c.org_id)=(s.card_id,s.org_id)
+            WHERE c.status IN ('pending','in_review','unassigned','on_hold')
+        """), dict(org=org_id, ids=[str(c["id"]) for c in waiting],
+                   requests=[str(c["request_id"]) for c in waiting], made=[c["created_at"] for c in waiting]))})
+    return result
 
 
 def passed_over(conn: Connection, card: dict) -> bool:
@@ -371,6 +411,22 @@ def passed_over(conn: Connection, card: dict) -> bool:
     """), dict(org=card["org_id"], card=card["id"])).mappings().all()
     inputs = parent_inputs(conn, card["org_id"], card["request_id"])
     return any(behind(item, inputs) for item in items)
+
+
+
+def passed_over_many(conn: Connection, org_id: UUID, cards: list[dict]) -> dict[str, bool]:
+    if not cards:
+        return {}
+    items = {}
+    for row in conn.execute(text("""
+        SELECT r.card_id,d.followup_request_id,d.input_version FROM agent_reviews r
+        JOIN agent_dispatch d ON (d.org_id,d.id)=(r.org_id,r.dispatch_id)
+        WHERE r.org_id=:org AND r.card_id=ANY(CAST(:ids AS uuid[]))
+    """), dict(org=org_id, ids=[str(c["id"]) for c in cards])).mappings():
+        items.setdefault(str(row["card_id"]), []).append(row)
+    inputs = parent_inputs_many(conn, org_id, {c["request_id"] for c in cards})
+    return {str(c["id"]): any(behind(item, inputs.get(str(c["request_id"]), []))
+                             for item in items.get(str(c["id"]), [])) for c in cards}
 
 
 def next_card(conn: Connection, card: dict) -> UUID | None:

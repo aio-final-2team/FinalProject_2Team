@@ -1,3 +1,5 @@
+import { dayKST } from "@/domain/datetime";
+import { isOpenCare } from "@/domain/status";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { RequestIntent } from "@/domain/status";
 import { api } from "./client";
@@ -63,10 +65,10 @@ export const careWas = (c: CareItem) => (c.last_word?.edited_after.length ? "지
 export const careSaidShort = (body: string) => { const t = body.replace(/\s+/g, " ").trim(); return t.length > 90 ? `“${t.slice(0, 90)}…”` : `“${t}”`; };
 
 /** 이 요청을 할 날. 서버가 care_date를 주기 전 판은 접수 날로 센다 */
-export const careDay = (c: Pick<CareItem, "care_date" | "created_at" | "updated_at" | "date_unclear">) => c.date_unclear ? "" : c.care_date ?? new Date(Date.parse(c.created_at ?? c.updated_at) + 9 * 3600_000).toISOString().slice(0, 10);
+export const careDay = (c: Pick<CareItem, "care_date" | "created_at" | "updated_at" | "date_unclear">) => c.date_unclear ? "" : c.care_date ?? dayKST(c.created_at ?? c.updated_at);
 /** 아직 안 끝난 요청을 할 날로 나눈다. 지난 요청이 오늘 할 일에 섞이면 오늘 인계했다고 보호자께 알림이 간다(12/30) */
 export const careByDay = (items: CareItem[], today: string) => {
-  const pending = items.filter((c) => c.status === "received" || c.status === "assigned");
+  const pending = items.filter((c) => isOpenCare(c.status));
   const open = pending.filter((c) => !c.date_unclear);
   return { now: open.filter((c) => careDay(c) === today), past: open.filter((c) => careDay(c) < today), next: open.filter((c) => careDay(c) > today), unknown: pending.filter((c) => c.date_unclear) };
 };

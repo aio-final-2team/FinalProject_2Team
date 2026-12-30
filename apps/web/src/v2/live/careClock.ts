@@ -1,3 +1,5 @@
+import { dayKST, minuteKST } from "@/domain/datetime";
+import { isOpenCare } from "@/domain/status";
 import { careDay, type CareItem } from "@/api/care";
 
 /** 'HH:MM'을 하루 중 몇 분째인지로. 시각이 아닌 글('점심 식후')이나 없으면 null */
@@ -10,10 +12,7 @@ export const clockMinutes = (time: string | null | undefined) => {
 export const careOrder = (c: Pick<CareItem, "sort_minute">) => c.sort_minute ?? -1;
 
 /** 한국 시각으로 지금이 하루 중 몇 분째인지 */
-export const kstMinutes = (now = Date.now()) => {
-  const d = new Date(now + 9 * 3600_000);
-  return d.getUTCHours() * 60 + d.getUTCMinutes();
-};
+export const kstMinutes = minuteKST;
 
 /**
  * 시각이 지났는데 아직 안 끝난 일인가. 숫자 시각이 있고 할 날(care_date)이 오늘인 건만 본다. 어제 부탁한 오늘 약도 센다(12/24).
@@ -21,8 +20,8 @@ export const kstMinutes = (now = Date.now()) => {
  */
 export const isLate = (c: Pick<CareItem, "status" | "date_unclear" | "care_date" | "created_at" | "updated_at" | "sort_minute">, time: string | null, now = Date.now()) => {
   const minutes = c.sort_minute ?? clockMinutes(time);
-  const open = c.status === "received" || c.status === "assigned";
-  const today = new Date(now + 9 * 3600_000).toISOString().slice(0, 10);
+  const open = isOpenCare(c.status);
+  const today = dayKST(now);
   return !c.date_unclear && open && minutes !== null && careDay(c) === today && minutes < kstMinutes(now);
 };
 

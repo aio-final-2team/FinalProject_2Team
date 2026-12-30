@@ -2,7 +2,7 @@ import { formatKST } from "@/domain/datetime";
 import { showText } from "@/domain/wording";
 import { useEffect } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
-import { useCards, type TypeFilter } from "@/api/cards";
+import { useCards, type TypeFilter, type InboxQueue } from "@/api/cards";
 import { TYPE_LABEL as REQ_TYPE, useAiAnswered } from "@/api/requests";
 import { ScreenTop } from "@/components/ScreenTop";
 import { dateLabel, todayKST } from "@/domain/notes";
@@ -105,7 +105,7 @@ const TEACHER_TABS: { key: InboxFilter; label: string }[] = [
 /* 12/18 줄 규칙: 제목 = 종류 · 요약, 보조 줄 = 지금 상태 하나. 기한·보낸 분은 목록에 쓰지 않는다 */
 function nextStep(c: Card) {
   if (c.inboxFilter !== "review") return null;
-  return { t: c.type === "consult" ? "확정" : "확인", tone: "text-accent-ink" };
+  return { t: c.type === "consultation" ? "확정" : "확인", tone: "text-accent-ink" };
 }
 function stateOf(c: Card) {
   if (c.parentChoiceCount) return "보호자가 시간 고름";
@@ -186,21 +186,23 @@ export function InboxPage({ role, base: baseProp }: { role: Exclude<Role, "paren
   const [params, setParams] = useSearchParams();
   const filter = (params.get("filter") as InboxFilter) || "review";
   const type = (params.get("type") as TypeFilter) || "all";
-  const { data, isLoading, isError, refetch, dataUpdatedAt } = useCards(filter, type);
+  const queue = params.get("queue") as InboxQueue | undefined;
+  const { data, isLoading, isError, refetch, dataUpdatedAt } = useCards(filter, type, queue);
   /* 카드 없이 AI가 끝낸 요청은 끝난 일이므로 "완료" 필터 아래에 둔다 */
-  const aiAnswered = useAiAnswered(filter === "done" || role === "teacher").data ?? [];
+  const answered = useAiAnswered(!queue && (filter === "done" || role === "teacher"));
+  const aiAnswered = queue ? [] : answered.data ?? [];
   const teacher = role === "teacher";
   /* 선생님 확인 필요 탭: 진행 중 카드도 같은 아이 묶음과 "밀린 것"에 쓴다 */
   const moving = useCards("progress", "all").data?.items ?? [];
   const counts = data?.counts ?? Object.fromEntries(INBOX_FILTERS.map((f) => [f.key, 0]));
   /* 원장 현황의 '처리 기한 지남'은 대기 중 목록에서 기한이 지난 것만 보여 준다(?delayed=1) */
-  const lateOnly = filter === "review" && params.get("delayed") === "1";
+  const lateOnly = queue === "delayed" || (filter === "review" && params.get("delayed") === "1");
   /* 12/24 QA: 보고 수를 지금 고른 탭·종류에서만 세서, 다른 탭에서는 보고가 있어도 0건으로 나왔다. 늘 확인 필요 전체에서 센다 */
-  const reports = (useCards("review", "all").data?.items ?? []).filter((c) => c.kind === "director_report").length;
+  const reports = data?.summary?.reports ?? 0;
   const list = (data?.items ?? [])
-    .filter((c) => !lateOnly || c.delayed)
-    .sort((a, b) => (filter === "review" ? reviewRank(a) - reviewRank(b) : 0) || +new Date(a.createdAt) - +new Date(b.createdAt));
-  const q = `?filter=${filter}${type === "all" ? "" : `&type=${type}`}`;
+    .filter((c) => !!queue || !lateOnly || c.delayed)
+    .sort((a, b) => queue ? 0 : (filter === "review" ? reviewRank(a) - reviewRank(b) : 0) || +new Date(a.createdAt) - +new Date(b.createdAt));
+  const q = `?filter=${filter}${queue ? `&queue=${queue}` : ""}${type === "all" ? "" : `&type=${type}`}`;
   const TYPES: { key: TypeFilter; label: string }[] = [{ key: "all", label: "전체" }, { key: "complaint", label: "민원" }, { key: "consultation", label: "상담" }, { key: "inquiry", label: "문의" }, ...(data?.typeCounts.rule || type === "rule" ? [{ key: "rule" as const, label: "규칙 제안" }] : [])];
   /* 12/22: 선생님은 새 받은함(v2)을 쓰고, 판단 필요·보류·거절은 /teacher/old/inbox의 이 화면에서 한다 */
   const base = baseProp ?? `/${role}/inbox`;
@@ -237,6 +239,7 @@ export function InboxPage({ role, base: baseProp }: { role: Exclude<Role, "paren
           </div>
         ) : (
           <>
+        {queue && <p className="mt-3 text-footnote font-semibold" role="status">{queue === "reports" ? "원장 보고" : queue === "waiting" ? "전체 대기" : queue === "delayed" ? "처리 기한 지남" : "오늘 끝낸 글"} · {list.length}건 <button type="button" className="ml-2 underline" onClick={() => setParams({ filter })}>필터 해제</button></p>}
         <div className="-mx-4 mt-3 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] lg:mx-0 lg:flex-wrap lg:px-0" role="tablist" aria-label="받은함 필터">
             {INBOX_FILTERS.map((f) => (
               <button
@@ -257,7 +260,7 @@ export function InboxPage({ role, base: baseProp }: { role: Exclude<Role, "paren
                 key={t.key}
                 type="button"
                 aria-pressed={type === t.key}
-                onClick={() => { listScroll = 0; allowDraftLeave(); setParams({ filter, ...(t.key === "all" ? {} : { type: t.key }) }); }}
+                onClick={() => { listScroll = 0; allowDraftLeave(); setParams({ filter, ...(queue ? { queue } : {}), ...(t.key === "all" ? {} : { type: t.key }) }); }}
                 className={`inline-flex h-9 items-center rounded-md px-2.5 text-footnote transition-colors active:scale-95 ${type === t.key ? "bg-fill font-bold text-ink" : "font-medium text-ink2"}`}
               >
                 {t.label}

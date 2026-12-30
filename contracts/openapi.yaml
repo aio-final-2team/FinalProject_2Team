@@ -2165,6 +2165,24 @@ paths:
           minimum: 1
           default: 20
           title: Size
+      - name: queue
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - enum:
+            - reports
+            - waiting
+            - delayed
+            - done_today
+            - teacher_now
+            - teacher_waiting
+            - teacher_done
+            - teacher_ask
+            - teacher_send
+            type: string
+          - type: 'null'
+          title: Queue
       responses:
         '200':
           description: Successful Response
@@ -10521,6 +10539,29 @@ components:
       title: CardDetail
     CardItem:
       properties:
+        home_tab:
+          anyOf:
+          - type: string
+            enum:
+            - ask
+            - send
+          - type: 'null'
+          title: Home Tab
+        inbox_filter:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Inbox Filter
+        teacher_tab:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Teacher Tab
+        is_closed:
+          type: boolean
+          title: Is Closed
+          description: 서버가 판단한 카드 종료 여부
+          default: false
         id:
           type: string
           format: uuid
@@ -10699,6 +10740,10 @@ components:
         size:
           type: integer
           title: Size
+        summary:
+          anyOf:
+          - $ref: '#/components/schemas/InboxSummary'
+          - type: 'null'
         items:
           items:
             $ref: '#/components/schemas/CardItem'
@@ -10753,6 +10798,11 @@ components:
         version:
           type: integer
           title: Version
+        is_closed:
+          type: boolean
+          title: Is Closed
+          description: 서버가 판단한 카드 종료 여부
+          default: false
         kind:
           type: string
           enum:
@@ -11036,6 +11086,16 @@ components:
       title: CareOut
     CareRequestItem:
       properties:
+        is_closed:
+          type: boolean
+          title: Is Closed
+          description: 서버가 판단한 요청 종료 여부
+          default: false
+        reply_done:
+          type: boolean
+          title: Reply Done
+          description: 서버가 판단한 알림장 답장 마무리 여부
+          default: false
         resolution:
           anyOf:
           - type: string
@@ -13790,6 +13850,42 @@ components:
       required:
       - status
       title: HidePost
+    InboxSummary:
+      properties:
+        waiting:
+          type: integer
+          title: Waiting
+          default: 0
+        delayed:
+          type: integer
+          title: Delayed
+          default: 0
+        unassigned:
+          type: integer
+          title: Unassigned
+          default: 0
+        done_today:
+          type: integer
+          title: Done Today
+          default: 0
+        reports:
+          type: integer
+          title: Reports
+          default: 0
+        teacher_now:
+          type: integer
+          title: Teacher Now
+          default: 0
+        teacher_waiting:
+          type: integer
+          title: Teacher Waiting
+          default: 0
+        teacher_done:
+          type: integer
+          title: Teacher Done
+          default: 0
+      type: object
+      title: InboxSummary
     Insights:
       properties:
         items:
@@ -16046,6 +16142,11 @@ components:
           type: string
           format: uuid
           title: Request Id
+        reply_done:
+          type: boolean
+          title: Reply Done
+          description: 서버가 판단한 알림장 답장 마무리 여부
+          default: false
         body:
           type: string
           title: Body
@@ -16647,6 +16748,10 @@ components:
       title: OrgPhone
     Overview:
       properties:
+        summary:
+          anyOf:
+          - $ref: '#/components/schemas/InboxSummary'
+          - type: 'null'
         menu_tasks:
           anyOf:
           - $ref: '#/components/schemas/MenuTasks'
@@ -17990,6 +18095,16 @@ components:
       description: 학부모용. 위험 등급·보류 이유·도구 호출·처리한 교직원은 넣지 않는다(계약표 2.1).
     RequestItem:
       properties:
+        is_closed:
+          type: boolean
+          title: Is Closed
+          description: 서버가 판단한 요청 종료 여부
+          default: false
+        reply_done:
+          type: boolean
+          title: Reply Done
+          description: 서버가 판단한 알림장 답장 마무리 여부
+          default: false
         resolution:
           anyOf:
           - type: string
@@ -18189,6 +18304,16 @@ components:
       title: RequestState
     RequestView:
       properties:
+        is_closed:
+          type: boolean
+          title: Is Closed
+          description: 서버가 판단한 요청 종료 여부
+          default: false
+        reply_done:
+          type: boolean
+          title: Reply Done
+          description: 서버가 판단한 알림장 답장 마무리 여부
+          default: false
         assignee_role:
           anyOf:
           - type: string
@@ -19324,6 +19449,16 @@ components:
       title: StaffRecent
     StaffRequest:
       properties:
+        is_closed:
+          type: boolean
+          title: Is Closed
+          description: 서버가 판단한 요청 종료 여부
+          default: false
+        reply_done:
+          type: boolean
+          title: Reply Done
+          description: 서버가 판단한 알림장 답장 마무리 여부
+          default: false
         assignee_role:
           anyOf:
           - type: string
@@ -19475,6 +19610,16 @@ components:
       title: StaffRequest
     StaffRequestItem:
       properties:
+        is_closed:
+          type: boolean
+          title: Is Closed
+          description: 서버가 판단한 요청 종료 여부
+          default: false
+        reply_done:
+          type: boolean
+          title: Reply Done
+          description: 서버가 판단한 알림장 답장 마무리 여부
+          default: false
         resolution:
           anyOf:
           - type: string

@@ -7,7 +7,8 @@ import { ApiError, api, uuid } from "./client";
 import { useLiveStream } from "./stream";
 
 /** 학부모 요청 (API 3·4·5·7, 3.1·3.2·3.9·3.10) */
-export type RequestType = "inquiry" | "consultation" | "complaint" | "medication" | "pickup";
+export type { RequestType } from "@/domain/status";
+import type { RequestType } from "@/domain/status";
 /** 투약·귀가 구조화 입력 (문서 3.27). 빠진 칸은 막지 않고 선생님이 다시 물어본다 */
 export type CareInput = { medication_name?: string; medication_dose?: string; medication_time?: string; pickup_name?: string; pickup_relation?: string; pickup_guardian_id?: string; pickup_time?: string };
 
@@ -23,6 +24,8 @@ export type RequestSummary = {
   title: string | null;
   status: string;
   status_label: string;
+  is_closed?: boolean;
+  reply_done?: boolean;
   resolution?: "cancelled" | "rejected";
   updated_at: string;
   next_action: string | null;
@@ -103,7 +106,7 @@ export function useConsultDelay(requestId?: string) {
   });
 }
 
-export const TYPE_LABEL: Record<string, string> = { inquiry: "문의", consultation: "상담", complaint: "민원", medication: "투약", pickup: "하원" };
+export { TYPE_LABEL } from "@/domain/status";
 
 /** 서버는 요청 제목을 첫 줄 40자로 자른다. 잘린 제목이면 말줄임표를 붙여 끊긴 글처럼 보이지 않게(12/24 QA) */
 export const reqTitle = (t?: string | null) => (t && t.length >= 40 ? `${t.trimEnd()}…` : t ?? null);

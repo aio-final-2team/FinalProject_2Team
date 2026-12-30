@@ -17,7 +17,7 @@ from app.core.schedule import KST
 from app.core.errors import ApiError
 from app.core.consents import require_complete
 from app.core.jobs import dispatch
-from app.core.request_rules import RECLASSIFY_TYPES, waiting_state
+from app.core.request_rules import RECLASSIFY_TYPES, waiting_state, request_work
 from app.modules.cards import commands as card_commands
 from app.modules.consultations import cancellation, commands as schedule
 from app.modules.requests import care, commands, ports, supervisor
@@ -721,7 +721,7 @@ def detail(user, request_id):
             rejection = care_state["rejection"] if req["status"] == "rejected" else None
         cancelled_by_parent = bool(care_state and care_state["cancelled_by_parent"])
         consult_cancelled = cancellation.is_cancelled(connection, req)
-        return {"request": {"resolution": resolution(req["status"], cancelled_by_parent, consult_cancelled),
+        return {"request": {**request_work(req["status"]), "resolution": resolution(req["status"], cancelled_by_parent, consult_cancelled),
                             **{key: req[key] for key in (
                     "id", "type", "title", "status", "missing_fields", "parent_confirmed_at", "created_at", "updated_at", "child_id")},
                     "child_name": _child_names(connection, user.org_id, [req]).get(req["child_id"]), "assignee_role": role,
@@ -740,8 +740,6 @@ def detail(user, request_id):
 def listing(user, status, page, size, sort, answered_by=None, classroom_id=None, type=None, *, waiting_only=False):
     if user.role != "parent":
         return staff_listing(user, status, page, size, sort, answered_by, classroom_id, type, waiting_only=waiting_only)
-    from app.modules.orchestration import store
-
     with transaction() as connection:
         # 본인 요청의 만료를 먼저 반영한 뒤 상태·정렬·쪽 나누기를 적용해요.
         rows = connection.execute(text("""
@@ -775,7 +773,7 @@ def listing(user, status, page, size, sort, answered_by=None, classroom_id=None,
             if req["type"] == "complaint" and req["status"] == "sent_or_booked" and req["parent_confirmed_at"] is None:
                 action = "답변을 확인해 주세요"
             start, mode = booked.get(req["id"], (None, None))
-            items.append({**{key: req[key] for key in ("id", "type", "title", "status", "updated_at", "child_id", "created_at")},
+            items.append({**request_work(req["status"]), **{key: req[key] for key in ("id", "type", "title", "status", "updated_at", "child_id", "created_at")},
                           "child_name": names.get(req["child_id"]), "consult_start": start,
                           "consult_mode": (mode or cancelled_modes.get(req["id"]) or req.get("consult_mode")) if req["type"] == "consultation" else None,
                           "resolution": resolution(req["status"], by_parent, req["id"] in cancelled),
@@ -879,7 +877,7 @@ def staff_listing(user, status, page, size, sort, answered_by, classroom_id, typ
             is_care = req["type"] in CARE_REQUEST_TYPES
             cancelled = care.view(connection, req)["cancelled_by_parent"] if is_care and req["status"] == "rejected" else False
             wait_kind, wait_card = waiting.get(req["id"], (None, None))
-            items.append({**{k: req[k] for k in ("id", "type", "title", "status", "updated_at", "classroom_id",
+            items.append({**request_work(req["status"]), **{k: req[k] for k in ("id", "type", "title", "status", "updated_at", "classroom_id",
                                                "child_id", "child_name", "requester_name", "answered_by")},
                           "intent": request_intent(req["type"], req["intent"]),
                           "resolution": resolution(req["status"], cancelled, req["id"] in consult_cancelled),

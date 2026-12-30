@@ -1,3 +1,5 @@
+import { dayKST } from "@/domain/datetime";
+import { isOpenCare } from "@/domain/status";
 import { pickupCheck, term } from "@/domain/wording";
 import { RELATION_LABEL } from "@/api/account";
 import { Fail, LoadFail } from "./OnState";
@@ -47,7 +49,7 @@ const FIELDS: Record<CareItem["type"], [CareField, string][]> = {
 };
 /** "오는 분, 시간 칸을" */
 const fieldNames = (type: CareItem["type"], fields: string[]) => { const names = FIELDS[type].filter(([key]) => fields.includes(key)).map(([, label]) => label); return names.length ? `${names.join(", ")} 칸을` : "칸을"; };
-const today = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
+const today = dayKST;
 
 /** 끝난 일 한 줄: 처리한 시각과 결과(서버의 상태 이름) */
 const doneLine = (c: CareItem) => [hm(c.completed_at ?? c.updated_at), term(c.status_label)].filter(Boolean).join(" · ");
@@ -105,7 +107,7 @@ export default function CareV2() {
     setUnavailable(!hit);
     setParams({}, { replace: true });
   }, [asked, q.data, setParams]);
-  const isOpen = (c: CareItem) => (c.status === "received" || c.status === "assigned");
+  const isOpen = (c: CareItem) => (isOpenCare(c.status));
   const open = items.filter(isOpen).sort((a, b) => careOrder(a) - careOrder(b));
   const unknown = (q.data ?? []).filter((c) => c.date_unclear && isOpen(c)).map(fresh);
   const finished = items.filter((c) => !isOpen(c));

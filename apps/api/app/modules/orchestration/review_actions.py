@@ -1,5 +1,6 @@
 """검토 결정은 기존 checked 이력에 남긴다. 공개 카드와 작업자가 쓴 검토안은 건드리지 않는다."""
 
+from contextlib import nullcontext
 from uuid import UUID
 
 from sqlalchemy import text
@@ -197,11 +198,11 @@ def view(user, row):
                 reason_note=reason_note(row))
 
 
-def page_of(user, rooms, rows, kind, classroom_id, page, size):
+def page_of(user, rooms, rows, kind, classroom_id, page, size, *, item_view=None):
     matches = [r for r in rows if visible(user, rooms, r) and active(r)
                and (not kind or r["kind"] == kind) and (not classroom_id or r["classroom_id"] == classroom_id)]
     return dict(total=len(matches), page=page, size=size,
-                items=[view(user, r) for r in matches[(page-1)*size:page*size]])
+                items=[item_view(r) if item_view else view(user, r) for r in matches[(page-1)*size:page*size]])
 
 
 def validate(user, row, body):
@@ -280,16 +281,16 @@ def request_text(body, start=None, end=None, *, full=False):
     return mask_sensitive(text) or None
 
 
-def _prepare(row, decisions, req, conn=None):
+def _prepare(row, decisions, req, conn=None, *, with_text=True, teacher_for=None):
     if req and row.get("ask"):  # 아직 접수 전인 부탁이다. 담임이 바뀌면 지금 담임이 이어 간다
-        row["assignee_id"] = commands.homeroom_teacher(conn, req)
+        row["assignee_id"] = (teacher_for or commands.homeroom_teacher)(conn, req)
         row["status"] = "pending" if row["assignee_id"] else "unassigned"
     row["request_type"] = req["type"] if req else None
     row["request_status"] = req["status"] if req else None
     row["risk_level"] = req.get("risk_level") if req else None
-    row["request_preview"] = request_preview(req["body"], row.get("evidence_start"), row.get("evidence_end")) if req else None
+    row["request_preview"] = request_preview(req["body"], row.get("evidence_start"), row.get("evidence_end")) if req and with_text else None
     row["request_text"] = (request_text(req["body"], row.get("evidence_start"), row.get("evidence_end"),
-                                        full=row.get("purpose") == "notice") if req else None)
+                                        full=row.get("purpose") == "notice") if req and with_text else None)
     if row["source_kind"] == "request" and not req:
         row["stale"] = True
     if req and (req["classroom_id"] != row["classroom_id"] or req["child_id"] != row["child_id"]
@@ -314,17 +315,21 @@ def _request(conn, row, lock=False):
                 raise ApiError(404, "NOT_FOUND") from None
 
 
-def listing(user, kind, classroom_id, page, size):
-    rooms = users.classroom_ids_of(user.id)
-    with transaction() as conn:
+def listing(user, kind, classroom_id, page, size, *, connection=None, inbox_requests=None, request_rows=None):
+    rooms = users.classroom_ids_of(user.id, connection=connection)
+    with (nullcontext(connection) if connection is not None else transaction()) as conn:
         rows = conn.execute(text(_ROWS + """
             AND r.status IN ('pending','in_review','unassigned','on_hold')
+            AND (:full_reviews OR (d.source_kind='request' AND d.work_type IN ('inquiry','complaint','consultation')
+              AND r.kind<>'consult_summary' AND r.purpose NOT IN ('consult_prep','consult_summary')
+              AND d.source_id=ANY(CAST(:inbox_requests AS text[]))))
             AND (CAST(:kind AS text) IS NULL OR r.kind=:kind)
             AND (CAST(:room AS uuid) IS NULL OR r.classroom_id=:room)
             AND (:director OR r.classroom_id=ANY(:rooms))
             ORDER BY r.created_at DESC,r.id DESC
         """), dict(org=user.org_id, director=user.role == "director", rooms=rooms,
-                   kind=kind, room=classroom_id)).mappings()
+                   kind=kind, room=classroom_id, full_reviews=inbox_requests is None,
+                   inbox_requests=inbox_requests or [])).mappings()
         candidates = [r for r in rows if visible(user, rooms, r)
                       and not r["stale"] and (not r["card_id"] or r["holds"] or r["status"] == "on_hold")
                       and _current_target(conn, r)]
@@ -332,12 +337,21 @@ def listing(user, kind, classroom_id, page, size):
         cards = _cards(conn, user.org_id, [r["card_id"] for r in candidates if r["card_id"]])
         # shortcut: 접수 주인에 여러 ID 조회가 생기면 원본별 단건 조회를 교체한다.
         requests = {}
+        request_rows = {str(k): v for k, v in (request_rows or {}).items()}
+        teachers = {}
+
+        def teacher_for(conn, req):
+            key = req["org_id"], req["classroom_id"]
+            if key not in teachers:
+                teachers[key] = commands.homeroom_teacher(conn, req)
+            return teachers[key]
 
         def prepare(row):
             key = row["source_kind"], row["source_id"]
             if key not in requests:
-                requests[key] = _request(conn, row)
-            result = _prepare(dict(row, card=cards.get(row["card_id"])), history.get(str(row["id"]), []), requests[key], conn)
+                requests[key] = _request(conn, row) if inbox_requests is None else request_rows.get(str(row["source_id"]))
+            result = _prepare(dict(row, card=cards.get(row["card_id"])), history.get(str(row["id"]), []), requests[key], conn,
+                              with_text=inbox_requests is None, teacher_for=teacher_for if inbox_requests is not None else None)
             if active(result) and row["child_id"] and row["work_type"] == row["purpose"] == "consult_prep":
                 try:
                     memo = preparation.private_memo(conn, user.org_id, users.get_user(user.id, conn), UUID(row["source_id"]))
@@ -349,6 +363,11 @@ def listing(user, kind, classroom_id, page, size):
             return result
 
         prepared = map(prepare, candidates)
+        if inbox_requests is not None:
+            # 받은함에는 권한 결과와 대상만 필요하다. 개인 상담 준비/본문/감사 열람을 만들지 않는다.
+            return page_of(user, rooms, prepared, kind, classroom_id, page, size,
+                           item_view=lambda r: dict(target={k: r.get(k) for k in ReviewTarget.model_fields},
+                                                    allowed_actions=actions(user, r)))
         result = page_of(user, rooms, prepared, kind, classroom_id, page, size)
         children = {r["id"]: r["child_id"] for r in candidates}
         for item in result["items"]:

@@ -1,3 +1,4 @@
+import { weekRangeKST } from "@/domain/datetime";
 import { useSheetDrag } from "./useSheetDrag";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -67,13 +68,8 @@ export function useKidPhotos() {
 }
 
 /** 오늘(한국 시간)과 이번 주 월~금 */
-export function thisWeek() {
-  const now = new Date(Date.now() + 9 * 3600_000);
-  const today = now.toISOString().slice(0, 10);
-  const dow = (now.getUTCDay() + 6) % 7;
-  const d = (n: number) => new Date(now.getTime() + (n - dow) * 86400_000).toISOString().slice(0, 10);
-  return { today, from: d(0), to: d(4) };
-}
+export const thisWeek = weekRangeKST;
+
 const DOW = ["일", "월", "화", "수", "목", "금", "토"];
 export const dayLong = (iso: string) => { const d = new Date(`${iso}T00:00:00Z`); return `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일 ${DOW[d.getUTCDay()]}요일`; };
 export const dayShort = (iso: string) => `${DOW[new Date(`${iso}T00:00:00Z`).getUTCDay()]}요일`;

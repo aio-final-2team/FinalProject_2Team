@@ -99,8 +99,7 @@ def _unsplit_preference(text, span, body, latest, today):
 
 def _weekday_clash(text, today):
     """'12월 29일 수요일'처럼 붙여 적은 날짜와 요일이 달력과 다른지 본다. 어느 쪽이 맞는지는 보호자만 안다."""
-    from agents.compare.design_a.ports import DATE
-    from app.core.written_dates import infer_year, safe_date
+    from app.core.written_dates import DATE, infer_year, safe_date
 
     for year, month, day, short, long in DATE.findall(text):
         when = safe_date(int(year), int(month), int(day)) if year else infer_year(int(month), int(day), today)

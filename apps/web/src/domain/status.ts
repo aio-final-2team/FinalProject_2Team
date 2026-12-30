@@ -50,8 +50,8 @@ export const STAFF_LABEL: Record<Status, Label> = {
   rejected: { label: "거절", tone: "wait" },
 };
 
-export type RequestType = "inquiry" | "consult" | "complaint";
-export const TYPE_LABEL: Record<RequestType, string> = { inquiry: "문의", consult: "상담", complaint: "민원" };
+export type RequestType = "inquiry" | "consultation" | "complaint" | "medication" | "pickup";
+export const TYPE_LABEL: Record<RequestType, string> & Record<string, string> = { inquiry: "문의", consultation: "상담", complaint: "민원", medication: "투약", pickup: "하원" };
 
 /** 감독 AI가 정한 요청 의도(#408): 알려 주는 말인지, 해 달라는 말인지. 투약·귀가는 늘 부탁. 교직원 화면에만 쓴다 */
 export type RequestIntent = "notice" | "ask";
@@ -85,3 +85,8 @@ export function progressTimes(created?: string, timeline: { stage?: string | nul
   const first = (stage: string) => timeline.find((item) => item.stage === stage)?.at;
   return [created, undefined, latestAnswer ? timeline.filter((item) => item.stage === "answered").at(-1)?.at : first("answered"), timeline.filter((item) => item.stage === "closed").at(-1)?.at];
 }
+
+/** 보호자 상담 예약(sent_or_booked)은 끝난 상담이 아니다. */
+export const isClosedRequest = (status?: string | null) => status === "completed" || status === "rejected";
+export const isOpenCare = (status?: string | null) => status === "received" || status === "assigned";
+export const isClosedCard = (status?: string | null) => status === "done" || status === "rejected";

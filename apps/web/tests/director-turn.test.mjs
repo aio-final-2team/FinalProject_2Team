@@ -16,7 +16,7 @@ test('귀가·투약은 할 날로 나누고, 끝나거나 취소·거절한 것
 test('원장님이 연 글은 누구 차례인지와 보호자께 답이 갔는지 말해요', () => {
   const card = (extra = {}) => ({ kind: 'reply_draft', type: 'question', status: 'awaiting_review', assignee: { name: '봄 선생님', role: 'teacher' }, ...extra });
   assert.equal(turnLine(card()), '봄 선생님이 답할 차례예요. 보호자께는 아직 답이 안 갔어요.');
-  assert.match(turnLine(card({ kind: 'consult_slots', type: 'consult' })), /상담 시간을 정할 차례예요/);
+  assert.match(turnLine(card({ kind: 'consult_slots', type: 'consultation' })), /상담 시간을 정할 차례예요/);
   assert.match(turnLine(card({ assignee: undefined })), /담당 선생님을 정할 차례예요/);
   assert.match(turnLine(card({ status: 'escalated' })), /원장님이 지시할 차례예요/);
   assert.equal(turnLine(card({ status: 'sent_or_booked' })), '보호자께 답이 갔어요.');

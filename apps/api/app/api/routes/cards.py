@@ -21,8 +21,12 @@ staff = require_roles("teacher", "director")
 def list_cards(filter: InboxFilter | None = None, request_type: Literal["complaint", "consultation", "inquiry", "all"] | None = None,
                risk_level: Literal["urgent"] | None = None, kind: CardKind | None = None,
                assignee: Literal["me"] | None = None, page: int = Query(1, ge=1), size: int = Query(20, ge=1, le=100),
+               queue: Literal["reports", "waiting", "delayed", "done_today", "teacher_now", "teacher_waiting", "teacher_done", "teacher_ask", "teacher_send"] | None = None,
                user: CurrentUser = Depends(staff)):
-    return backend.card_views.listing(user, filter, request_type, risk_level, kind, assignee, page, size)
+    # 옛 filter 경로는 mock을 포함해 같은 시그니처로 호출한다.
+    if queue is None:
+        return backend.card_views.listing(user, filter, request_type, risk_level, kind, assignee, page, size)
+    return backend.card_views.listing(user, filter, request_type, risk_level, kind, assignee, page, size, queue=queue)
 
 
 @router.get("/cards/{card_id}", response_model=CardDetail, responses=errors(401, 403, 404, 422))

@@ -10,6 +10,9 @@ ISO = re.compile(r"(?P<y>\d{4})-(?P<m>\d{2})-(?P<d>\d{2})")
 _MM_DD = re.compile(r"(?<![\d-])(?P<m>\d{1,2})-(?P<d>\d{2})(?![\d-])")
 
 
+DATE = re.compile(r"(?<!\d)(?:(\d{4})[-./년]\s*)?(\d{1,2})[-./월]\s*(\d{1,2})(?!\d)일?"
+                  r"(?:\s*(?:\(([월화수목금토일])(?:요일)?\)|([월화수목금토일])요일))?")
+
 def date_span(text: str, base: date) -> str | None:
     """글에서 첫 날짜(와 '~' 뒤 끝 날짜)를 찾아 'YYYY-MM-DD' 또는 '시작~끝'으로 돌려준다."""
     start_text, tilde, end_text = text.partition("~")

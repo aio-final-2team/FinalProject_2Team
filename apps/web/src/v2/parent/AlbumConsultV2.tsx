@@ -1,89 +1,13 @@
-/* 학부모 v2 · 앨범(P8)과 상담(P7). 캔버스 형태 그대로. 사진은 원본 비율이 다 보이게(12/22 성주). */
+/* 학부모 상담 목록. */
 import { useState } from "react";
 import { Link } from "react-router";
-import { useAlbum, type Photo } from "@/api/feed";
-import { kstDate, kstDay } from "@/api/staff";
-import { AuthPhoto } from "@/components/AuthPhoto";
-import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
-import { nameI, noMd } from "@/domain/notes";
-import { GrowthVideoCard } from "@/features/feed/GrowthVideoCard";
-import { useSession } from "@/app/session";
+import { noMd } from "@/domain/notes";
+import { isClosedRequest } from "@/domain/status";
 import { BackTop, Ic } from "./ParentV2Layout";
-import { hm, md, useChild, useBookedConsults, useTodayBooking, useTodayRequests } from "./data";
+import { hm, useBookedConsults, useTodayBooking, useTodayRequests } from "./data";
 import { untilLine } from "./consultTime";
-import PhotoZoom from "./PhotoZoom";
 import { ConsultLine, useKidPrefix } from "./Todo";
 import { BState } from "./BState";
-
-type Tab = "mine" | "class" | "video";
-
-/** 날짜별 사진 칸(원본 비율 그대로). 앨범 화면과 피드 '아이 사진' 탭이 같이 쓴다 */
-export function PhotoDays({ photos, note }: { photos: Photo[]; note?: string }) {
-  const [view, setView] = useState<string | null>(null);
-  const days = new Map<string, Photo[]>();
-  for (const p of photos) { const d = kstDay(p.created_at); days.set(d, [...(days.get(d) ?? []), p]); }
-  const label = (d: string) => (d === kstDate(0) ? `오늘 · ${md(d)}` : d === kstDate(-1) ? `어제 · ${md(d)}` : md(d));
-  if (!days.size) return <BState face="guide"><h3>아직 올라온 사진이 없어요</h3><p className="muted">선생님이 사진을 올리면 여기에 날짜별로 모여요.</p></BState>;
-  return (
-    <>
-      {[...days].map(([d, ps]) => (
-        <section key={d} className="grp">
-          <p className="sec">{label(d)}</p>
-          <div className="g3">{ps.map((p) => <button key={p.id} type="button" className="gcell" aria-label={`${md(d)} 사진 크게 보기`} onClick={() => setView(p.id)}><AuthPhoto photo={p} alt="" className="photo sq whole" fit="contain" /></button>)}</div>
-        </section>
-      ))}
-      {view && <PhotoZoom photos={[...days.values()].flat()} start={[...days.values()].flat().findIndex((p) => p.id === view)} onClose={() => setView(null)} />}
-      {note && <p className="small" style={{ margin: "0 4px" }}>{note}</p>}
-    </>
-  );
-}
-
-export function AlbumV2() {
-  const { user } = useSession();
-  const { child } = useChild();
-  const [tab, setTab] = useState<Tab>("mine");
-  const lane = child ? { kind: "class" as const, id: child.classroom_id } : undefined;
-  const mine = useAlbum(lane, child?.id);
-  const all = useAlbum(tab === "class" ? lane : undefined);
-  const q = tab === "class" ? all : mine;
-  const name = child ? nameI(child.display_name) : "우리 아이";
-  const [view, setView] = useState<string | null>(null);
-  const days = new Map<string, Photo[]>();
-  for (const p of q.data ?? []) { const d = kstDay(p.created_at); days.set(d, [...(days.get(d) ?? []), p]); }
-  const label = (d: string) => (d === kstDate(0) ? `오늘 · ${md(d)}` : d === kstDate(-1) ? `어제 · ${md(d)}` : md(d));
-
-  return (
-    <>
-      <header className="top" style={{ flexDirection: "column", alignItems: "stretch", gap: 10 }}>
-        <Link className="back" to="/parent/feed">{Ic.back}피드</Link>
-        <h1 className="ttl">{name} 사진</h1>
-        <div className="seg" role="group" aria-label="앨범 보기">
-          <button type="button" className={tab === "mine" ? "on" : ""} aria-pressed={tab === "mine"} onClick={() => setTab("mine")}>{name} 사진</button>
-          <button type="button" className={tab === "class" ? "on" : ""} aria-pressed={tab === "class"} onClick={() => setTab("class")}>우리 반</button>
-          {SHOW_OPTIONAL_FEATURES && <button type="button" className={tab === "video" ? "on" : ""} aria-pressed={tab === "video"} onClick={() => setTab("video")}>성장 영상</button>}
-        </div>
-      </header>
-      <main className="body">
-        {tab === "video" ? (child && <GrowthVideoCard childId={child.id} viewerId={user?.id} childName={name} />) : q.isPending ? <div className="skel" /> : q.isError ? (
-          <BState face="sorry"><h3>사진을 불러오지 못했어요</h3><button type="button" className="btn ghost" onClick={() => q.refetch()}>다시 불러오기</button></BState>
-        ) : !days.size ? (
-          <BState face="guide"><h3>아직 올라온 사진이 없어요</h3><p className="muted">선생님이 사진을 올리면 여기에 날짜별로 모여요.</p></BState>
-        ) : (
-          <>
-            {[...days].map(([d, ps]) => (
-              <section key={d} className="grp">
-                <p className="sec">{label(d)}</p>
-                <div className="g3">{ps.map((p) => <button key={p.id} type="button" className="gcell" aria-label={`${md(d)} 사진 크게 보기`} onClick={() => setView(p.id)}><AuthPhoto photo={p} alt="" className="photo sq whole" fit="contain" /></button>)}</div>
-              </section>
-            ))}
-            {view && <PhotoZoom photos={[...days.values()].flat()} start={[...days.values()].flat().findIndex((p) => p.id === view)} onClose={() => setView(null)} />}
-            {tab === "mine" && <p className="small" style={{ margin: "0 4px" }}>선생님이 {name} 얼굴을 확인한 사진만 여기에 모여요.</p>}
-          </>
-        )}
-      </main>
-    </>
-  );
-}
 
 export function ConsultV2() {
   const { items, reqs, consult } = useTodayRequests();
@@ -91,7 +15,7 @@ export function ConsultV2() {
   const today = useTodayBooking(consult?.id);
   const [more, setMore] = useState(false);
   const list = items.filter((r) => r.type === "consultation" && r.id !== today?.requestId);
-  const done = (r: (typeof list)[number]) => r.status === "completed" || r.status === "rejected" || r.status === "cancelled";
+  const done = (r: (typeof list)[number]) => r.is_closed ?? isClosedRequest(r.status);
   const todo = list.filter((r) => !done(r) && !!r.next_action);
   /* 12/24 #740: 가까운 시각이 먼저, 시각이 지난 상담은 지난 상담으로 */
   const { coming: booked, isOver, start } = useBookedConsults(list);

@@ -26,7 +26,7 @@ from app.core.db import transaction
 from app.core.document_withdraw import check_document_target, own_digest
 from app.core.document_text import IMAGE_SUFFIXES, UNREAD_DOCUMENT, extract_text
 from app.core.errors import ApiError
-from app.core.schedule import KST
+from app.core.schedule import KST, today_kst
 from agents.guardrails.injection import suspicious_chunk
 from agents.guardrails.sensitive import mask_sensitive
 
@@ -53,7 +53,7 @@ _ROW = """
 
 
 def _today():
-    return datetime.now(KST).date()
+    return today_kst(clock=datetime)
 
 
 def _row(connection, org_id, document_id):

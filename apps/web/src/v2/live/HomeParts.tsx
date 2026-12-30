@@ -1,10 +1,11 @@
+import { dayKST } from "@/domain/datetime";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { careDay, careToCheck, useCareRequests, type CareItem } from "@/api/care";
 import { useSession } from "@/app/session";
-import { isNoteReplyDone } from "@/domain/status";
+import { isNoteReplyDone, isOpenCare } from "@/domain/status";
 import { careOrder } from "./careClock";
 import { Chev } from "./Icons";
 import { Face, NoClass, dayLong, thisWeek, useClassId, useKids } from "./media";
@@ -20,7 +21,7 @@ import { LoadFailLine } from "./OnState";
  */
 const TYPE = { medication: "투약", pickup: "하원" } as const;
 const openCare = (items?: CareItem[]) =>
-  (items ?? []).filter((c) => (c.status === "received" || c.status === "assigned") && careDay(c) === new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10)).sort((a, b) => careOrder(a) - careOrder(b)); /* 12/23 오늘 케어 화면과 같은 순서 */
+  (items ?? []).filter((c) => isOpenCare(c.status) && careDay(c) === dayKST()).sort((a, b) => careOrder(a) - careOrder(b)); /* 12/23 오늘 케어 화면과 같은 순서 */
 
 export function HomeHeader({ actions }: { actions: React.ReactNode }) {
   const user = useSession().user;
@@ -37,7 +38,7 @@ export function HomeCare() {
   const cls = useClassId();
   const care = useCareRequests(cls, false, true);
   const open = openCare(care.data);
-  const unknown = (care.data ?? []).filter((c) => c.date_unclear && (c.status === "received" || c.status === "assigned")).length;
+  const unknown = (care.data ?? []).filter((c) => c.date_unclear && isOpenCare(c.status)).length;
   if (!cls) return <NoClass />; /* 맡은 반이 없으면 케어·아이들 대신 한 줄로 */
 
   /* 할 일이 없으면 한 줄로 줄인다(#740). 없다는 말은 꼭 남긴다: 칸이 사라지면 없는 것인지 못 불러온 것인지 알 수 없다 */
@@ -55,7 +56,7 @@ export function HomeCare() {
 
 type CardItem = { child_id: string | null; request_type: string | null; is_urgent: boolean };
 const homeCards = async (filter: string) => {
-  const path = `/api/v1/cards?filter=${filter}&size=100`;
+  const path = `/api/v1/cards?queue=${filter}&size=100`;
   const first = await api<{ items: CardItem[]; total: number }>(`${path}&page=1`);
   const items = [...first.items];
   for (let page = 2; items.length < first.total; page++) {
@@ -68,7 +69,7 @@ const homeCards = async (filter: string) => {
 export function HomeKids() {
   const kids = useKids();
   const care = useCareRequests(useClassId());
-  const cards = useQuery({ queryKey: ["v2-home-cards"], queryFn: () => Promise.all(["needs_review", "in_progress"].map(homeCards)).then((x) => x.flat()) });
+  const cards = useQuery({ queryKey: ["v2-home-cards"], queryFn: () => Promise.all(["teacher_now", "teacher_waiting"].map(homeCards)).then((x) => x.flat()) });
   const notes = useTodayNotes();
   const [all, setAll] = useState(false);
   /* 12/21: 챙길 일이 있는 아이를 앞으로. 한 아이에 여러 일이 있으면 더 급한 것(rank 작은 것) 하나만 표시
@@ -77,10 +78,10 @@ export function HomeKids() {
   const put = (id: string | null | undefined, st: string, cls: string, rank: number) => { if (id && (tag.get(id)?.rank ?? 99) > rank) tag.set(id, { st, cls, rank }); };
   for (const c of cards.data ?? []) if (c.is_urgent) put(c.child_id, "긴급", "know", 0);
   for (const c of openCare(care.data)) put(c.child_id, TYPE[c.type], c.type === "medication" ? "know" : "kplan", c.type === "medication" ? 1 : 2);
-  for (const c of care.data ?? []) if (c.date_unclear && (c.status === "received" || c.status === "assigned")) put(c.child_id, "날짜 확인", "kplan", 2);
-  for (const c of cards.data ?? []) put(c.child_id, /consult/.test(c.request_type ?? "") ? "상담" : c.request_type === "complaint" ? "민원" : "문의", "kplan", /consult/.test(c.request_type ?? "") ? 3 : 4);
+  for (const c of care.data ?? []) if (c.date_unclear && isOpenCare(c.status)) put(c.child_id, "날짜 확인", "kplan", 2);
+  for (const c of cards.data ?? []) put(c.child_id, c.request_type === "consultation" ? "상담" : c.request_type === "complaint" ? "민원" : "문의", "kplan", c.request_type === "consultation" ? 3 : 4);
   for (const n of notes.data ?? []) {
-    if ((n.replies as { status?: string }[] | undefined)?.some((r) => !isNoteReplyDone(r.status))) put(n.child_id, "답장", "kplan", 5);
+    if (n.replies?.some((r) => !(r.reply_done ?? isNoteReplyDone(r.status)))) put(n.child_id, "답장", "kplan", 5);
     if (n.status === "needs_check" || n.open_checks.length) put(n.child_id, "알림장", "kplan", 6);
   }
   const list = [...(kids.data ?? [])].sort((a, b) => (tag.get(a.id)?.rank ?? 9) - (tag.get(b.id)?.rank ?? 9));

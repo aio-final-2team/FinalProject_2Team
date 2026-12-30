@@ -132,7 +132,7 @@ test('섞인 상담 부탁은 답장 자리를 그대로 두고 그 글에서 �
     assert.match(html, /상담도 받고 싶어요\./);
     assert.match(html, />상담으로 이어 가기</);
     /* 답장을 먼저 보낸 글에도 남아 있다 */
-    const sent = reply(); sent.card.status = 'sent'; sent.request.status = 'completed';
+    const sent = reply(); sent.card.status = 'done'; sent.request.status = 'completed';
     const after = renderThread(sent);
     assert.match(after, />상담으로 이어 가기</);
     assert.match(after, /상담 부탁이 남아 있어요/);
@@ -168,7 +168,7 @@ test('이어 간 뒤에는 만든 상담 글로 가고, 글을 못 찾으면 상
 });
 
 test('보낸 글은 결과를 다시 말하지 않고 자료만 남겨요', () => {
-  const sent = reply(); sent.card.status = 'sent'; sent.request.status = 'completed'; sent.card.draft.text = '보낸 답장';
+  const sent = reply(); sent.card.status = 'done'; sent.request.status = 'completed'; sent.card.draft.text = '보낸 답장';
   sent.evidence = [{ source_kind: 'document', document_id: 'd', title: '가정통신문', location: '1쪽' }];
   const html = renderThread(sent);
   assert.doesNotMatch(html, /class="onsay"|보호자에게 보낸 글이에요/);

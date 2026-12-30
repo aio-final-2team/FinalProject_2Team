@@ -9,7 +9,7 @@ from sqlalchemy import text
 
 from app.core.ai_runs import ai_run
 from app.core.db import transaction
-from app.core.schedule import KST
+from app.core.schedule import today_kst
 from app.modules.consultations import ports as checks
 from app.modules.documents import calendar, compare_check, event_match
 from app.modules.orchestration import store
@@ -49,7 +49,7 @@ DOCUMENTS = """
 
 
 def today():
-    return datetime.now(KST).date()
+    return today_kst(clock=datetime)
 
 
 def state(conn, org, doc):
