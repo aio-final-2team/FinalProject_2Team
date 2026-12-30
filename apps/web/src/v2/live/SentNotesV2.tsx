@@ -11,6 +11,7 @@ import { useRequest } from "@/api/requests";
 import { findCardsOf, useCardsOf } from "@/api/reviews";
 import { NoteCorrectSheet } from "./NoteCorrectSheet";
 import { COMMON_KEYS, isCareLine, noMd, noteSections, receivedLabel, receivedLines, sortChildNotes, type DailyNote, type NoteReply } from "@/domain/notes";
+import { isCancelled, isNoteReplyDone } from "@/domain/status";
 import { CareLines } from "../CareLines";
 import { dayLong, Face, thisWeek, useClassId, useKids, useMealPhotos } from "./media";
 import { PAGE, SPAN, daysBefore, spanOf } from "./pastDays";
@@ -272,8 +273,7 @@ export function SentOne() {
 }
 
 /** 보호자 답장. 여기서는 오간 글을 보여 주기만 하고, 답은 받은함에서 한다(12/28 성주).
- *  보낸 답은 받은함 대화창과 같은 말풍선으로 붙인다. 답한 뒤 상태는 sent_or_booked·completed */
-const DONE = ["sent_or_booked", "completed"];
+ *  보낸 답은 받은함 대화창과 같은 말풍선으로 붙인다. 끝남 판단은 domain/status.ts(isNoteReplyDone)를 쓴다 */
 const sentWhen = (iso: string) => `${dayWord(iso)} ${hm(iso)}`;
 function Replies({ list, name }: { list: NoteReply[]; name: string }) {
   return (
@@ -286,7 +286,7 @@ function Replies({ list, name }: { list: NoteReply[]; name: string }) {
 
 function ReplyThread({ reply, name }: { reply: NoteReply; name: string }) {
   const q = useRequest(reply.request_id); /* 알림장 응답에는 보호자 글만 있어서 우리가 보낸 답은 요청 상세의 대화에서 읽는다 */
-  const done = DONE.includes(reply.status);
+  const done = isNoteReplyDone(reply.status);
   /* 인사처럼 알려 주기만 한 글은 서버가 확인 대기로 두고 받은함 카드를 만들지 않는다. 카드가 없는 것을 확인했을 때만 버튼 대신 알린다 */
   const waiting = reply.status === "awaiting_review";
   const cards = useCardsOf(waiting ? [reply.request_id] : []);
@@ -308,12 +308,12 @@ function ReplyThread({ reply, name }: { reply: NoteReply; name: string }) {
           </div>
         );
       })}
-      {done && !answered && (q.isError
+      {done && reply.status !== "rejected" && !answered && (q.isError
         ? <LoadFailLine text="보낸 답장을 불러오지 못했어요" onRetry={() => void q.refetch()} />
         : q.data && <p className="cap">처리를 마쳤어요</p>)}
-      {reply.status === "rejected" && <p className="cap">거절한 글이에요</p>}
+      {reply.status === "rejected" && <p className="cap">{isCancelled(q.data?.request) ? "취소된 글이에요" : "거절한 글이에요"}</p>}
       {noCard && <p className="cap">받은함에 따로 답할 글이 없어요</p>}
-      {!done && !noCard && reply.status !== "rejected" && (
+      {!done && !noCard && (
         <div className="talk-next">
           <span className="cap">아직 답하지 않았어요</span>
           <OpenReplyCard requestId={reply.request_id} />

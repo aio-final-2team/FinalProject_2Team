@@ -1,6 +1,7 @@
 import type { ProfilePhoto } from "@/components/ChildAvatar";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef } from "react";
+import { dayKST } from "@/domain/datetime";
 import type { ActivityItem, Child, DailyNote, DraftJob, MissingField, NoteItem } from "@/domain/notes";
 import { api, uuid } from "./client";
 
@@ -168,7 +169,7 @@ export function useNoteReply(noteId?: string) {
   const sent = useRef({ content: "", key: "" });
   return useMutation({
     mutationFn: (body: string) => {
-      const content = JSON.stringify([new Date().toDateString(), noteId, body]);
+      const content = JSON.stringify([dayKST(), noteId, body]);
       if (sent.current.content !== content) sent.current = { content, key: uuid() };
       return api<{ request_id: string }>(`/api/v1/daily-notes/${noteId}/replies`, { method: "POST", body: JSON.stringify({ body, client_request_id: sent.current.key }) });
     },

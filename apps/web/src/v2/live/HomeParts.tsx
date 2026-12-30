@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { careDay, careToCheck, useCareRequests, type CareItem } from "@/api/care";
 import { useSession } from "@/app/session";
+import { isNoteReplyDone } from "@/domain/status";
 import { careOrder } from "./careClock";
 import { Chev } from "./Icons";
 import { Face, NoClass, dayLong, thisWeek, useClassId, useKids } from "./media";
@@ -79,7 +80,7 @@ export function HomeKids() {
   for (const c of care.data ?? []) if (c.date_unclear && (c.status === "received" || c.status === "assigned")) put(c.child_id, "날짜 확인", "kplan", 2);
   for (const c of cards.data ?? []) put(c.child_id, /consult/.test(c.request_type ?? "") ? "상담" : c.request_type === "complaint" ? "민원" : "문의", "kplan", /consult/.test(c.request_type ?? "") ? 3 : 4);
   for (const n of notes.data ?? []) {
-    if ((n.replies as { status?: string }[] | undefined)?.some((r) => !["sent_or_booked", "completed"].includes(r.status ?? ""))) put(n.child_id, "답장", "kplan", 5);
+    if ((n.replies as { status?: string }[] | undefined)?.some((r) => !isNoteReplyDone(r.status))) put(n.child_id, "답장", "kplan", 5);
     if (n.status === "needs_check" || n.open_checks.length) put(n.child_id, "알림장", "kplan", 6);
   }
   const list = [...(kids.data ?? [])].sort((a, b) => (tag.get(a.id)?.rank ?? 9) - (tag.get(b.id)?.rank ?? 9));
