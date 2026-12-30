@@ -148,7 +148,7 @@ function MealFound({ look, child, name, onAsk, onEmpty }: Props) {
     <Shell line={line} onAsk={onAsk} quiet={!count && !broken && !!onEmpty}>
       {links}
       {shown.map((d) => (
-        <Link key={d.date} className="src" to="/parent/all/meals"><b>{md(d.date)}({weekday(d.date)}) 식단표</b>
+        <Link key={d.date} className="src" to={`/parent/all/meals?date=${d.date}`}><b>{md(d.date)}({weekday(d.date)}) 식단표</b>
           {/* 끼니 끝에 붙이면 마지막 음식 하나에 대한 말로 읽혀 줄을 따로 둔다 */}
           {d.meals.map((m) => <Fragment key={m.meal}><span>{m.meal} · {m.dishes.map(dishText).join(", ")}</span>{noMark(m) && <span>{m.meal} · {NO_MARK}</span>}{m.allergy?.map((a) => <strong key={a.item + a.answer}>{m.meal} · {allergyLine(a)}</strong>)}</Fragment>)}
           {d.missing.length > 0 && <span>{d.missing.join(", ")} · 원에 확인 중이에요</span>}
@@ -220,7 +220,7 @@ function CalFound({ look, onAsk, onEmpty }: Props) {
   return (
     <Shell line={`${where} ${notices ? "안내문에 이렇게 적혀 있어요." : `원 일정이 ${items.length}개 있어요.`}`} onAsk={onAsk}>
       {items.slice(0, SHOWN).map((it, k) => (
-        <Link key={k} className="src" to="/parent/schedule"><b>{notices ? it.document_title : `${md(it.date)}${it.end_date && it.end_date !== it.date ? `~${md(it.end_date)}` : ""}`}</b>{notices ? `${md(it.date)} ${it.title}` : it.title}</Link>
+        <Link key={k} className="src" to={`/parent/schedule?date=${it.date}`}><b>{notices ? it.document_title : `${md(it.date)}${it.end_date && it.end_date !== it.date ? `~${md(it.end_date)}` : ""}`}</b>{notices ? `${md(it.date)} ${it.title}` : it.title}</Link>
       ))}
     </Shell>
   );

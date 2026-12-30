@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Link } from "react-router";
+import { calendarDate } from "@/domain/calendar";
+import { Link, useSearchParams } from "react-router";
 import { addDays, mondayOf, useMeals } from "@/api/meals";
 import { kstDate } from "@/api/staff";
 import { dateLabel } from "@/domain/notes";
@@ -16,9 +17,10 @@ const WEEKS = ["지난주", "이번 주", "다음 주"];
 export default function WeekMeals() {
   const { child } = useChild();
   const today = kstDate();
-  const monday = mondayOf(today);
+  const selected = calendarDate(useSearchParams()[0].get("date"));
+  const monday = mondayOf(selected ?? today);
   const [week, setWeek] = useState(1);
-  const [pick, setPick] = useState<string | null>(null);
+  const [pick, setPick] = useState<string | null>(selected);
   const start = (i: number) => addDays(monday, (i - 1) * 7);
   const from = start(week);
   const q = useMeals(from, addDays(from, 4), child?.id);
@@ -31,7 +33,7 @@ export default function WeekMeals() {
       <BackTop to="/parent/all" label="전체" title="식단표" sub={child?.display_name} />
       <main className="body">
         <WeekTabs label="기간" value={String(week)} onPick={(k) => { setWeek(Number(k)); setPick(null); }}
-          items={WEEKS.map((label, i) => ({ k: String(i), label, sub: range(start(i), addDays(start(i), 4)) }))} />
+          items={(selected ? ["앞 주", "고른 주", "뒤 주"] : WEEKS).map((label, i) => ({ k: String(i), label, sub: range(start(i), addDays(start(i), 4)) }))} />
       {!child || q.isLoading ? <div className="skel" /> : q.isError ?
         <button type="button" className="btn ghost" onClick={() => void q.refetch()}>식단 다시 불러오기</button> :
         <>

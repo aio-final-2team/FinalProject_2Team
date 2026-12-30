@@ -8,7 +8,7 @@ import { dayWord, mdText, range } from "./when";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { useSession } from "@/app/session";
-import { calendarConflicts, canSetClosedDay } from "@/domain/calendar";
+import { calendarDate, calendarConflicts, canSetClosedDay } from "@/domain/calendar";
 import { Back, Chev, Pill } from "./Icons";
 import { useQuery } from "@tanstack/react-query";
 import { api, ApiError } from "@/api/client";
@@ -151,7 +151,7 @@ export function CalendarV2() {
   const home = role === "director" ? "/director/overview" : "/teacher/all";
   const [params] = useSearchParams();
   const suppliedDate = params.get("date");
-  const s = useSchedule(today, suppliedDate && /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(suppliedDate) ? suppliedDate : null);
+  const s = useSchedule(today, calendarDate(suppliedDate));
   const sel = s.sel ?? today;
   const q = s.monthQ;
   const items: CalItem[] = s.items;

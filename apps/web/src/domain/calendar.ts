@@ -19,3 +19,7 @@ export function calendarConflicts<T extends Pick<CalendarItem, "conflict" | "con
  *  담임도 하게 되돌리려면 여기와 서버의 CLOSED_DAY_ROLES(apps/api/app/core/calendar.py)에 "teacher"를 더하면 돼요. */
 export const CLOSED_DAY_ROLES: ReadonlySet<Role> = new Set<Role>(["director"]);
 export const canSetClosedDay = (role: Role | null) => !!role && CLOSED_DAY_ROLES.has(role);
+
+/** 출처가 넘긴 달력 날짜. 없는 날이나 다른 형식은 오늘로 여는 기본 흐름을 쓴다. */
+export const calendarDate = (value: string | null) => value && /^\d{4}-\d{2}-\d{2}$/.test(value)
+  && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value ? value : null;
