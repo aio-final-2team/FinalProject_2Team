@@ -55,7 +55,7 @@ def _withdrawal():
 
 def _delete_content(member):
     from agents.photos.org_model import forget
-    from app.mock.feed import soft_delete
+    from app.mock.feed import erase_comment, soft_delete
     state = store.state()
     posts = {p["id"] for p in state.feed_posts.values() if p["author_id"] == member.id}
     names = []
@@ -70,7 +70,17 @@ def _delete_content(member):
     state.face_gallery = {key: g for key, g in state.face_gallery.items() if g["source_face_id"] not in faces}
     if photos or names:
         forget(member.org_id)
-    state.feed_comments = {key: c for key, c in state.feed_comments.items() if c["author_id"] != member.id}
+    # 남이 답글을 단 댓글은 내용만 지우고 자리를 남겨요.
+    answered = {c["parent_id"] for c in state.feed_comments.values() if not c["deleted_at"] and c["author_id"] != member.id}
+    for comment in [c for c in state.feed_comments.values() if c["author_id"] == member.id]:
+        erase_comment(comment)
+        if comment["id"] not in answered:
+            del state.feed_comments[comment["id"]]
+    for comment in state.feed_comments.values():
+        for key in ("parent_id", "reply_to_id"):
+            if comment[key] not in state.feed_comments:
+                comment[key] = None
+    state.feed_comment_likes = {key: v for key, v in state.feed_comment_likes.items() if v["user_id"] != member.id}
     state.feed_likes = {key: v for key, v in state.feed_likes.items() if v["user_id"] != member.id}
     videos = [state.growth_videos.pop(key) for key, v in list(state.growth_videos.items()) if v["requester_id"] == member.id]
     return names + [p["storage_path"] for p in photos + videos]

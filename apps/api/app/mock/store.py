@@ -239,6 +239,7 @@ class _State:
         self.face_gallery = {}
         self.feed_likes = {}
         self.feed_comments = {}
+        self.feed_comment_likes = {}
         self.growth_videos = {}
         self.memories = {}
         self.saved_answers = {}

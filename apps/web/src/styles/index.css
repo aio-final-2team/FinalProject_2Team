@@ -2,6 +2,7 @@
 @import "tailwindcss";
 @import "./tokens.css";
 @import "./motion.css";
+@import "./comments.css";
 
 /* dark: 클래스는 기기 설정과 직접 고른 모드(data-theme) 둘 다 따른다 */
 @custom-variant dark {

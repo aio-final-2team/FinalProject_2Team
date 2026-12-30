@@ -20,7 +20,7 @@ from db.seeds.documents import seed_documents
 
 ON = date(2026, 12, 8)  # 화요일. 지난 등원일 열흘은 11/24~12/07이에요.
 TABLES = ("daily_note_inputs daily_notes class_photos class_photo_faces feed_posts feed_photos feed_photo_children "
-          "feed_comments feed_likes requests request_messages cards approvals consultation_bookings consultation_notes "
+          "feed_comments feed_likes feed_comment_likes requests request_messages cards approvals consultation_bookings consultation_notes "
           "class_meetups class_meetup_slots class_meetup_rsvps bus_runs bus_run_alerts notifications events").split()
 JIA_MEDICATION = seed.demo_id("7202")
 
@@ -55,6 +55,28 @@ def test_rerun_adds_nothing_and_screens_are_filled(lived):
     assert counts["daily_note_inputs"] == 20 and counts["daily_notes"] == 400
     assert counts["feed_posts"] >= 20 and counts["feed_comments"] >= 20 and counts["feed_likes"] >= 60
     assert counts["consultation_notes"] == 4 and counts["class_meetups"] == 4 and counts["bus_runs"] == 10
+
+
+def test_replies_are_added_to_old_posts_and_deleted_ones_stay_deleted(lived):
+    """답글이 없던 때 만든 원에도 더하기만 해요. 있던 댓글은 그대로, 지운 답글과 취소한 좋아요는 다시 안 살아나요."""
+    from db.seeds.fill import fill_existing
+    full = snapshot()
+    assert any("'parent_id', UUID" in row for row in full["feed_comments"]) and len(full["feed_comment_likes"]) >= 20
+    with transaction() as connection:
+        connection.execute(text("DELETE FROM feed_comment_likes"))
+        connection.execute(text("DELETE FROM feed_comments WHERE parent_id IS NOT NULL"))
+    with transaction() as connection:
+        fill_existing(connection)
+    again = snapshot()
+    assert {t: again[t] for t in ("feed_comments", "feed_posts", "feed_likes")} == {
+        t: full[t] for t in ("feed_comments", "feed_posts", "feed_likes")}
+    with transaction() as connection:
+        feed.erase_comments(connection, "parent_id IS NOT NULL")
+        connection.execute(text("DELETE FROM feed_comment_likes"))
+    before = snapshot()
+    with transaction() as connection:
+        fill_existing(connection)
+    assert snapshot() == before
 
 
 def note_rows():

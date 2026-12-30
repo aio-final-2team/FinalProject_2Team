@@ -335,15 +335,53 @@ def seed_feed(connection, now, write_media, *, posts=None):
             if USERS[login]["id"] != author:
                 notify(connection, author, "feed_comment", f"feed_comment:{comment_id}", when, subject=post_id,
                        subject_type="feed_post", read=when + timedelta(hours=1) if post.get("date") or post["days_ago"] > 2 else None)
-        # 반 글은 그 반 보호자가, 원 글은 누구나 좋아요를 눌러요. 글마다 다른 사람부터 돌아가며 골라요.
-        fans = [user["id"] for user in seed.USERS if user["id"] != author and (classroom is None or any(
-            user["id"] in child["guardian_ids"] and child["classroom_id"] == classroom for child in seed.CHILDREN))]
+        fans = readers(post, author)
         for index in range(min(post["likes"], len(fans))):
             connection.execute(text("""
                 INSERT INTO feed_likes(org_id,post_id,user_id,created_at) VALUES (:org,:post,:user,:when)
                 ON CONFLICT DO NOTHING
             """), {"org": seed.ORG, "post": post_id, "user": fans[(number * 3 + index) % len(fans)],
                    "when": created + timedelta(minutes=11 * (index + 1))})
+
+
+def readers(post, writer):
+    """반 글은 그 반 보호자가, 원 글은 누구나 좋아요를 눌러요. 글마다 다른 사람부터 돌아가며 골라요."""
+    classroom = CLASSES[post["class"]][0] if post["class"] else None
+    return [user["id"] for user in seed.USERS if user["id"] != writer and (classroom is None or any(
+        user["id"] in child["guardian_ids"] and child["classroom_id"] == classroom for child in seed.CHILDREN))]
+
+
+def seed_replies(connection, convert=lambda value: value):
+    """이미 있는 글에도 답글과 댓글 좋아요를 더하기만 해요. 지운 댓글에는 안 달고, 사람이 지운 답글도 다시 살리지 않아요."""
+    org = convert(seed.ORG)
+    for number, post in enumerate(COMMUNITY["posts"]):
+        replies = post.get("replies", [])
+        ids = [convert(hid("reply", post["key"], index)) for index in range(len(replies))]
+        roots = [convert(hid("comment", post["key"], index)) for index in range(len(post["comments"]))]
+        added = 0
+        for index, reply in enumerate(replies):
+            added += connection.execute(text("""
+                INSERT INTO feed_comments(id,org_id,post_id,author_id,body,created_at,parent_id,reply_to_id)
+                SELECT :id,c.org_id,c.post_id,u.id,:body,c.created_at+make_interval(mins => :later),c.id,
+                    (SELECT id FROM feed_comments WHERE id=:target)
+                FROM feed_comments c JOIN users u ON u.id=:author AND u.org_id=c.org_id AND u.is_active
+                WHERE c.id=:root AND c.org_id=:org AND c.deleted_at IS NULL ON CONFLICT (id) DO NOTHING
+            """), {"id": ids[index], "org": org, "root": roots[reply["on"]], "body": reply["body"], "later": 9 * (index + 1),
+                   "author": convert(USERS[reply["author"]]["id"]), "target": ids[reply["to"]] if "to" in reply else None}).rowcount
+        if not added:
+            continue  # 처음 넣을 때만 좋아요를 눌러요. 사람이 취소한 좋아요는 그대로 둬요.
+        liked = [*zip(roots, post["comments"], post["comment_likes"]),
+                 *((key, (reply["author"],), reply.get("likes", 0)) for key, reply in zip(ids, replies))]
+        for step, (key, (login, *_), count) in enumerate(liked):
+            fans = readers(post, USERS[login]["id"])
+            for index in range(count):
+                connection.execute(text("""
+                    INSERT INTO feed_comment_likes(org_id,comment_id,user_id,created_at)
+                    SELECT c.org_id,c.id,u.id,c.created_at+make_interval(mins => :later) FROM feed_comments c
+                    JOIN users u ON u.id=:user AND u.org_id=c.org_id AND u.is_active
+                    WHERE c.id=:id AND c.org_id=:org AND c.deleted_at IS NULL ON CONFLICT DO NOTHING
+                """), {"id": key, "org": org, "later": 7 * (index + 1),
+                       "user": convert(fans[(number * 3 + step * 5 + index) % len(fans)])})
 
 
 class Steps:
@@ -646,6 +684,7 @@ def seed_history(connection, *, on=None, write_media=True, relative_requests=Fal
     seed_class_photos(connection, days, write_media)
     seed_notes(connection, days)
     seed_feed(connection, now, write_media)
+    seed_replies(connection)
     seed_requests(connection, on, days, relative_requests)
     seed_consultations(connection, on, now, future=future_consultations)
     seed_meetups(connection, on, now)

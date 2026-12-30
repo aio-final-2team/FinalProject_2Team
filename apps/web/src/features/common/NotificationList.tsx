@@ -29,6 +29,7 @@ export function TeacherNotifications({ role = "teacher" }: { role?: "teacher" | 
       return;
     }
     if (n.kind === "care_requested" || n.kind === "cancelled") nav(role === "teacher" ? "/teacher/care" : "/director/care");
+    else if (n.kind === "feed_comment" && n.subject_id) nav(`/${role}/feed?post=${n.subject_id}`);
     else if (n.subject_type === "daily_note") nav("/teacher/notes?tab=notes");
     else if (n.subject_type === "card" && n.subject_id) nav(`/${role}/inbox/${n.subject_id}`);
     else {

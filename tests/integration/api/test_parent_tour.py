@@ -124,14 +124,14 @@ def test_search_in_all_finds_the_screens_in_the_bottom_menu(tour):
 
 
 def test_notification_without_request_still_leads_somewhere(tour):
-    """내 글에 댓글이 달렸다는 알림을 눌러도 아무 데도 안 가던 것: 동네 피드로 간다."""
+    """댓글 알림을 누르면 늘 동네 칸으로 가던 것: 그 글 하나가 댓글까지 펼쳐져 열린다."""
     page, _ = tour
     page.goto("http://localhost/parent/notifications")
-    row = page.get_by_role("button", name="내 글에 새 댓글이 달렸어요")
+    row = page.get_by_role("button", name="새 댓글이 달렸어요")
     if not row.count():
         pytest.skip("이 자료에는 댓글 알림이 없어요")
     row.first.click()
-    page.wait_for_url("**/parent/feed?tab=neighborhood")
+    page.wait_for_url("**/parent/feed?post=*")
 
 
 def test_corrected_note_alert_opens_that_note_and_that_child(tour, client):

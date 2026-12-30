@@ -37,6 +37,7 @@ def state(engine, post_id, memory_id, extra=None):
             "post_body": one("SELECT body FROM feed_posts WHERE id=:id", id=post_id),
             "post_photos": one("SELECT count(*) FROM feed_photos WHERE post_id=:id", id=post_id),
             "comment": one("SELECT body FROM feed_comments WHERE id=:id", id=extra["comment"]),
+            "comment_likes": one("SELECT count(*) FROM feed_comment_likes WHERE comment_id=:id", id=extra["comment"]),
             "record": one("SELECT body FROM daily_records WHERE id=:id", id=extra["record"]),
             "class_photo": one("SELECT status FROM class_photos WHERE id=:id", id=extra["class_photo"]),
             "account_phone": one("SELECT phone FROM accounts WHERE id=:id", id=extra["account"]),
@@ -82,6 +83,8 @@ def test_dump_restore_revives_later_deletions_until_after_restore_applies_them(d
         extra = {"comment": connection.scalar(text("""INSERT INTO feed_comments(org_id,post_id,author_id,body)
             VALUES (:org,:post,:author,'[TEST] 지울 댓글') RETURNING id"""),
             {"org": seed.ORG, "post": kept_post, "author": seed.PARENT})}
+        connection.execute(text("INSERT INTO feed_comment_likes(org_id,comment_id,user_id) VALUES (:org,:comment,:user)"),
+                           {"org": seed.ORG, "comment": extra["comment"], "user": seed.TEACHER})
         extra["record"] = connection.scalar(text("""INSERT INTO daily_records(org_id,classroom_id,child_id,note_date,body,author_id)
             VALUES (:org,:class,:child,current_date,'[TEST] 지울 관찰 기록',:author) RETURNING id"""),
             {"org": seed.ORG, "class": seed.CLASS_STAR, "child": seed.CHILD, "author": seed.TEACHER})

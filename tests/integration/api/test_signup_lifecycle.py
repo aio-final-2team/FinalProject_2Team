@@ -336,10 +336,17 @@ def test_signup_lifecycle_withdraw_content_and_preserve_org_records(
             connection.execute(text("INSERT INTO child_guardians(child_id,org_id,user_id,relation) VALUES (:c,:o,:u,'father')"),
                                {"c": seed.CHILD, "o": seed.ORG, "u": seed.PARENT_OTHER})
     other = post(client, teacher, root=f"{BASE}/organizations/{seed.ORG}", tags=[[seed.CHILD]])
+    asked = []
     for actor in (parent, parent_other):
-        assert client.post(BASE + f"/posts/{other['id']}/comments", headers=actor,
-                           json={"body": "[TEST] 남의 글에 댓글"}).status_code == 201
+        response = client.post(BASE + f"/posts/{other['id']}/comments", headers=actor, json={"body": "[TEST] 남의 글에 댓글"})
+        assert response.status_code == 201
+        asked.append(response.json()["comment"]["id"])
         assert client.put(BASE + f"/posts/{other['id']}/like", headers=actor).status_code == 200
+    # 서로의 댓글에 답글과 좋아요를 남겨요. 탈퇴자의 댓글 가운데 남이 답글을 단 것만 자리가 남아야 해요.
+    for actor, target in ((parent, asked[1]), (parent_other, asked[0])):
+        assert client.post(BASE + f"/posts/{other['id']}/comments", headers=actor,
+                           json={"body": "[TEST] 답글", "reply_to": target}).status_code == 201
+        assert client.put(BASE + f"/comments/{target}/like", headers=actor).status_code == 200
     uploads = [(seed.feed_png(), media.inspect(seed.feed_png()), [])]
     backend.class_photos.create(backend.users.get_user(seed.TEACHER), seed.CLASS_STAR, date.today(), uploads)
     # 탈퇴자가 쓴 알림장 입력도 원의 기록이므로 남겨요.
@@ -389,7 +396,7 @@ def test_signup_lifecycle_withdraw_content_and_preserve_org_records(
             videos.save(video)
     aliases = {"daily_notes": "notes", "daily_note_inputs": "note_inputs", "request_messages": "messages", "consultation_bookings": "bookings"}
     kept = ["class_photos", "daily_notes", "daily_note_inputs", "requests", "request_messages", "consultation_bookings", "consultation_notes", "memories"]
-    tables = kept + ["feed_posts", "feed_photos", "class_photo_faces", "face_gallery", "feed_comments", "feed_likes",
+    tables = kept + ["feed_posts", "feed_photos", "class_photo_faces", "face_gallery", "feed_comments", "feed_likes", "feed_comment_likes",
                      "growth_videos", "accounts", "users", "events", "phone_verifications"]
     def snapshot():
         return deepcopy({t: sorted(rows(mode, aliases.get(t, t) if mode == "mock" else t), key=repr) for t in tables})
@@ -425,8 +432,15 @@ def test_signup_lifecycle_withdraw_content_and_preserve_org_records(
     assert any(g["source_face_id"] == face["id"] for g in after["face_gallery"])
     if mode == "db":
         assert not [t for t in rows(mode, "feed_photo_children") if t["photo_id"] in owned_photos]
+    seat = next(r for r in after["feed_comments"] if r["id"] == UUID(asked[0]))
+    assert seat["deleted_at"] and seat["body"] == "(지운 글)"
+    after["feed_comments"].remove(seat)
     for table, column in (("feed_comments", "author_id"), ("feed_likes", "user_id"), ("growth_videos", "requester_id")):
         assert after[table] == [r for r in before[table] if r[column] not in members]
+    assert after["feed_comment_likes"] == []  # 탈퇴자가 누른 것도, 탈퇴자의 댓글에 달린 것도 지워요.
+    talk = client.get(BASE + f"/posts/{other['id']}/comments", headers=teacher).json()["items"]
+    assert [(c["body"], c["deleted"], c["author_label"] == "") for c in talk] == [
+        ("지운 댓글이에요", True, True), ("[TEST] 답글", False, False), ("[TEST] 남의 글에 댓글", False, False)]
     gone = {p["storage_path"] for p in before["feed_photos"] if p["id"] in owned_photos}
     gone.update(v["storage_path"] for v in before["growth_videos"] if v["requester_id"] in members)
     assert all(not media.path(name).exists() for name in gone)

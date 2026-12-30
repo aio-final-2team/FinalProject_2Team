@@ -54,6 +54,8 @@ def fill_existing(connection, org=None, *, qa_password=None):
     elif qa_password:
         seed_guardians(connection, convert, org["login_prefix"], qa_password)
     seed_care_notes(connection, convert)
+    from db.seeds.history import seed_replies  # history가 이 파일을 불러서 여기서 불러요.
+    seed_replies(connection, convert)
     seed_vectors(connection, org_id)
     return True
 

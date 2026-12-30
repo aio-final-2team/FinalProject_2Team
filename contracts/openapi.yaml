@@ -5790,6 +5790,99 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Unprocessable Entity
+  /api/v1/comments/{comment_id}/like:
+    put:
+      tags:
+      - '[제안] 피드·앨범'
+      summary: Like Comment
+      operationId: like_comment_api_v1_comments__comment_id__like_put
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: comment_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Comment Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommentLikes'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+    delete:
+      tags:
+      - '[제안] 피드·앨범'
+      summary: Unlike Comment
+      operationId: unlike_comment_api_v1_comments__comment_id__like_delete
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: comment_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Comment Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommentLikes'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
   /api/v1/photos/{photo_id}/file:
     get:
       tags:
@@ -11568,11 +11661,31 @@ components:
           minLength: 1
           pattern: \S
           title: Body
+        reply_to:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Reply To
+          description: 답할 댓글이나 답글. 답글에 답해도 같은 원댓글 밑에 붙어요
       additionalProperties: false
       type: object
       required:
       - body
       title: CommentBody
+    CommentLikes:
+      properties:
+        like_count:
+          type: integer
+          title: Like Count
+        liked_by_me:
+          type: boolean
+          title: Liked By Me
+      type: object
+      required:
+      - like_count
+      - liked_by_me
+      title: CommentLikes
     CommentList:
       properties:
         total:
@@ -11606,6 +11719,12 @@ components:
       title: CommentResponse
     CommentView:
       properties:
+        like_count:
+          type: integer
+          title: Like Count
+        liked_by_me:
+          type: boolean
+          title: Liked By Me
         id:
           type: string
           format: uuid
@@ -11627,8 +11746,28 @@ components:
         can_delete:
           type: boolean
           title: Can Delete
+        parent_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Parent Id
+          description: 답글이면 원댓글. 원댓글이면 null
+        reply_to_label:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Reply To Label
+          description: 답글에 단 답글이면 받은 사람 이름
+        deleted:
+          type: boolean
+          title: Deleted
+          description: 지웠지만 답글이 남아 자리만 보이는 원댓글
+          default: false
       type: object
       required:
+      - like_count
+      - liked_by_me
       - id
       - post_id
       - body

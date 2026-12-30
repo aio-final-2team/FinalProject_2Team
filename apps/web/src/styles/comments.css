@@ -1,0 +1,40 @@
+/* 댓글과 답글(features/feed/Comments.tsx). 학부모·선생님·원장 화면이 같이 써서 세 화면에 다 있는 색 변수만 쓴다 */
+.cmt{display:flex;flex-direction:column;gap:12px;min-width:0;color:var(--ink);font-size:14px;line-height:1.5;word-break:keep-all}
+.cmt p{margin:0}
+.cmt button{border:0;background:none;padding:0;font:inherit;color:inherit;cursor:pointer}
+.cmt button:disabled{cursor:default}
+.cmt ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.cmt .cmt-i{display:flex;align-items:flex-start;gap:10px;margin-inline:-8px;padding:6px 0 0 8px;border-radius:12px}
+.cmt .cmt-i.on{background:var(--tint)}
+.cmt .cmt-av{flex:none;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--tint);font-size:13px;font-weight:700}
+.cmt .cmt-b{flex:1;min-width:0}
+.cmt .cmt-h{font-size:13px}
+.cmt .cmt-h time{margin-left:4px;font-size:12px;color:var(--ink2)}
+.cmt .cmt-t{white-space:pre-wrap;overflow-wrap:anywhere}
+.cmt .cmt-at{font-weight:600;color:var(--accent-ink)}
+.cmt .cmt-f{display:flex;gap:4px;margin-left:-8px}
+/* 글자는 작아도 누르는 자리는 넉넉하게 */
+.cmt .cmt-f button{min-height:36px;padding:0 8px;font-size:12.5px;font-weight:600;color:var(--ink2)}
+.cmt .cmt-like{flex:none;min-width:44px;min-height:44px;display:flex;flex-direction:column;align-items:center;gap:1px;padding-top:8px;font-size:12px;line-height:1.2;color:var(--ink2);transition:transform .12s ease-out}
+.cmt .cmt-like.on{color:var(--accent-ink)}
+.cmt .cmt-like:active{transform:scale(.88)}
+.cmt .cmt-r{margin-left:42px;gap:2px}
+.cmt .cmt-r .cmt-av{width:26px;height:26px;font-size:11px}
+.cmt .cmt-more{display:flex;align-items:center;gap:10px;min-height:40px;margin-left:42px;font-size:12.5px;font-weight:600;color:var(--ink2)}
+.cmt .cmt-more::before{content:"";width:24px;height:1px;background:var(--ink2);opacity:.5}
+.cmt .cmt-gone{padding:8px 0;color:var(--ink2)}
+.cmt form{display:flex;flex-wrap:wrap;gap:8px;scroll-margin-block:16px 110px}
+.cmt .cmt-town{flex:1 0 100%;font-size:13px;color:var(--ink2)}
+.cmt .cmt-to{flex:1 0 100%;display:flex;align-items:center;justify-content:space-between;gap:8px;padding-left:12px;border-radius:12px;background:var(--tint);font-size:13px;font-weight:600}
+.cmt .cmt-to button{flex:none;width:44px;height:40px;display:grid;place-items:center;color:var(--ink2)}
+.cmt form input{flex:1;min-width:0;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:transparent;color:var(--ink);font:inherit;font-size:16px}
+.cmt form>button{flex:none;min-height:44px;padding:0 16px;border-radius:12px;background:var(--brand-fill);color:var(--on-brand);font-size:15px;font-weight:700}
+.cmt form>button:disabled{opacity:.45}
+.cmt .cmt-s{color:var(--ink2)}
+.cmt .cmt-e{font-size:13px;font-weight:600;color:var(--danger)}
+.cmt .cmt-e button{color:var(--accent-ink);text-decoration:underline}
+@media (prefers-reduced-motion:reduce){.cmt .cmt-like{transition:none}}
+/* 선생님 원 소식의 댓글 창: 입력칸은 늘 보이고 목록만 움직인다 */
+.sheet.cmt-sheet{max-height:88dvh}
+.sheet.cmt-sheet .cmt{min-height:0}
+.sheet.cmt-sheet .cmt-l{overflow:auto;padding-inline:8px;margin-inline:-8px}

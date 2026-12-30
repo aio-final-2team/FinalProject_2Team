@@ -33,7 +33,7 @@ DELETE_ORDER = tuple("ai_eval_scores ai_runs access_logs daily_note_sent_version
                      "class_missed_reads class_meetup_rsvps class_meetup_slots class_meetups "
                      "saved_answer_sources saved_answers notifications events approvals card_evidence "
                      "consultation_notes consultation_bookings consultation_slots memories memory_rules cards request_messages requests "
-                     "daily_notes daily_note_inputs daily_records growth_videos feed_likes feed_comments "
+                     "daily_notes daily_note_inputs daily_records growth_videos feed_likes feed_comment_likes feed_comments "
                      "face_gallery class_photo_faces class_photos "
                      "feed_photo_children feed_photos feed_posts meal_photos "
                      "menu_answers menu_book org_events document_classrooms document_chunk_audiences document_chunks documents staff_busy_blocks rooms child_guardians children "
@@ -44,7 +44,7 @@ INSERT_ORDER = tuple("organizations classrooms users user_consents user_settings
                      "child_guardians rooms staff_busy_blocks documents document_chunks document_classrooms menu_book menu_answers org_events requests "
                      "request_messages cards card_evidence approvals consultation_slots consultation_bookings consultation_notes memories "
                      "memory_rules saved_answers saved_answer_sources daily_note_inputs daily_notes daily_records "
-                     "events notifications feed_posts feed_photos feed_photo_children meal_photos growth_videos feed_likes feed_comments "
+                     "events notifications feed_posts feed_photos feed_photo_children meal_photos growth_videos feed_likes feed_comments feed_comment_likes "
                      "class_photos class_photo_faces face_gallery "
                      "bus_routes bus_stops bus_stop_children bus_schedules bus_runs bus_positions bus_run_alerts "
                      "class_meetups class_meetup_slots class_meetup_rsvps class_missed_reads invites join_requests".split())

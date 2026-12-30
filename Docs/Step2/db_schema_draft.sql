@@ -1,6 +1,6 @@
--- 유치온 DB 스키마 초안 (T09) · 문서 버전 v0.64 · 0077 기준 75표·730컬럼·FK 167개
+-- 유치온 DB 스키마 초안 (T09) · 문서 버전 v0.65 · 0078 기준 76표·736컬럼·FK 172개
 -- 설계서: Docs/Step2/DB_스키마_설계서.md
--- 이 파일은 최종 설계 모양이에요. 실제 적용은 apps/api/migrations의 0001 → 0002 → 0003 → 0004 → 0005 → 0006 → 0007 → 0008 → 0009 → 0010 → 0011 → 0012 → 0013 → 0014 → 0015 → 0016 → 0017 → 0018 → 0019 → 0020 → 0021 → 0022 → 0023 → 0024 → 0025 → 0026 → 0027 → 0028 → 0029 → 0030 → 0031 → 0032 → 0033 → 0034 → 0035 → 0036 → 0037 → 0038 → 0044 → 0039 → 0040 → 0041 → 0046 → 0047 → 0049 → 0050 → 0051 → 0064 → 0063 → 0062 → 0065 → 0066 → 0067 → 0068 → 0069 → 0070 → 0071 → 0072 → 0073 → 0074 → 0075 → 0076 → 0077 순서예요.
+-- 이 파일은 최종 설계 모양이에요. 실제 적용은 apps/api/migrations의 0001 → 0002 → 0003 → 0004 → 0005 → 0006 → 0007 → 0008 → 0009 → 0010 → 0011 → 0012 → 0013 → 0014 → 0015 → 0016 → 0017 → 0018 → 0019 → 0020 → 0021 → 0022 → 0023 → 0024 → 0025 → 0026 → 0027 → 0028 → 0029 → 0030 → 0031 → 0032 → 0033 → 0034 → 0035 → 0036 → 0037 → 0038 → 0044 → 0039 → 0040 → 0041 → 0046 → 0047 → 0049 → 0050 → 0051 → 0064 → 0063 → 0062 → 0065 → 0066 → 0067 → 0068 → 0069 → 0070 → 0071 → 0072 → 0073 → 0074 → 0075 → 0076 → 0077 → 0078 순서예요.
 -- 대상: PostgreSQL 16 + pgvector 0.8 (compose.yaml의 pgvector/pgvector:pg16). Supabase는 쓰지 않는다(설계서 5.1)
 -- 기관 경계: 기관에 속한 표끼리는 (id, org_id) 짝으로 참조한다. 동네 글의 반응은 글 ID와 반응한 사람의 원을 따로 잇는다
 
@@ -1019,9 +1019,22 @@ CREATE TABLE feed_comments (
     body text NOT NULL CHECK (char_length(body) BETWEEN 1 AND 1000 AND btrim(body) <> ''),
     created_at timestamptz NOT NULL DEFAULT now(),
     deleted_at timestamptz,
+    -- parent_id는 언제나 맨 위 댓글이에요. 답글에 답하면 reply_to_id에 그 답글을 적어요.
+    parent_id uuid REFERENCES feed_comments(id) ON DELETE SET NULL,
+    reply_to_id uuid REFERENCES feed_comments(id) ON DELETE SET NULL,
     FOREIGN KEY (author_id,org_id) REFERENCES users(id,org_id) ON DELETE CASCADE
 );
 CREATE INDEX feed_comments_post_time_idx ON feed_comments(post_id,created_at,id) WHERE deleted_at IS NULL;
+CREATE INDEX feed_comments_parent_idx ON feed_comments(parent_id) WHERE parent_id IS NOT NULL;
+CREATE INDEX feed_comments_reply_to_idx ON feed_comments(reply_to_id) WHERE reply_to_id IS NOT NULL;
+CREATE TABLE feed_comment_likes (
+    org_id uuid NOT NULL REFERENCES organizations(id),
+    comment_id uuid NOT NULL REFERENCES feed_comments(id) ON DELETE CASCADE,
+    user_id uuid NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (comment_id,user_id),
+    FOREIGN KEY (user_id,org_id) REFERENCES users(id,org_id) ON DELETE CASCADE
+);
 
 -- 교사·피드 사진 정리와 원별 얼굴 모음
 

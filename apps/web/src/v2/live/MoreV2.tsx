@@ -431,6 +431,7 @@ export function notificationPath(n: Notification) {
   if (n.kind === "consultation_cancelled" && n.request_id) return `/teacher/consults/${n.request_id}`;
   /* 12/22 성주: 상담 종료 임박·늦어짐은 받은함이 아니라 상담 화면으로 */
   if ((n.kind === "consultation_ending" || n.kind === "consultation_delayed" || n.kind === "consultation_starting") && n.request_id) return `/teacher/consults/${n.request_id}`;
+  if (n.kind === "feed_comment" && n.subject_id) return `/teacher/feed?post=${n.subject_id}`;
   if (n.subject_type === "daily_note") return "/teacher/notes/past";
   if (n.subject_type === "card" && n.subject_id) return `/teacher/inbox/${n.subject_id}`;
   return "/teacher/inbox";
