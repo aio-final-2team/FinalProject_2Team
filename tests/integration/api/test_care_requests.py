@@ -442,7 +442,7 @@ def test_medication_missing_values_are_shown_without_guessing(client, parent, te
     assert detail["care"]["medication_time"] == fields.get("medication_time")
     item = next(r for r in client.get(BASE + "/care-requests?size=100", headers=teacher).json()["items"] if r["id"] == rid)
     assert item["missing_fields"] == missing
-    assert decide(client, teacher, rid).status_code == (422 if missing else 200)
+    assert decide(client, teacher, rid).status_code == 200
 
 
 @pytest.mark.parametrize("kind", ["medication", "pickup"])

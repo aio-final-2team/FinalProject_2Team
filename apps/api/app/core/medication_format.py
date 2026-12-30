@@ -1,13 +1,8 @@
-"""투약 글의 뜻을 추측하지 않고 빈 칸·숫자·시계 범위만 확인해요."""
+"""투약 글의 뜻을 추측하지 않고 숫자와 시계 범위만 확인해요. 빈 칸은 담임이 보호자 글을 보고 정해요."""
 import re
-from app.core.constants import MEDICATION_FIELDS
 
 
-def medication_problem(fields, *, required=False):
-    if required:
-        for key in MEDICATION_FIELDS:
-            if not (fields.get(key) or '').strip():
-                return key, '약 이름·양·먹일 때를 보호자께 확인해 주세요.'
+def medication_problem(fields):
     dose = re.fullmatch(r'([+-]?(?:\d+(?:\.\d+)?|\.\d+))\s*[a-zA-Z가-힣㎖]*', (fields.get('medication_dose') or '').strip())
     if dose and float(dose[1]) <= 0:
         return 'medication_dose', '먹일 양이 0 이하예요. 약 봉투의 양을 다시 확인해 주세요.'
