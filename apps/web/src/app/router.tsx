@@ -1,4 +1,5 @@
 import { createBrowserRouter, Navigate, useLocation } from "react-router";
+import { DraftLeaveGuard } from "@/components/DraftLeaveGuard";
 
 /** 옛 새 요청 주소 → 버디. 끝난 요청의 '이어서 새로 말하기'가 넘긴 종류(type)와 앞 요청(prev)을 지키도록 쿼리를 그대로 붙인다 */
 function ToBuddy() {
@@ -112,7 +113,7 @@ function RootEntry() {
 }
 
 /** 주소 목록: Docs/Step2/유치온_T12_화면지도.md 1.4 */
-export const router = createBrowserRouter([
+export const router = createBrowserRouter([{ element: <DraftLeaveGuard />, children: [
   { path: "/", element: <RootEntry /> },
   { path: "/login", element: <LoginPage />, errorElement: <RouteError /> },
   /* 가입: 휴대폰 인증 → 계정 → 원장은 원 열기, 선생님·보호자는 초대 코드. 시연 계정 로그인은 그대로 둔다 */
@@ -295,4 +296,4 @@ export const router = createBrowserRouter([
       </div>
     ),
   },
-]);
+]}]);

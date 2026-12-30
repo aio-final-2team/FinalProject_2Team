@@ -4,12 +4,13 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLocation } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSheetBack } from "@/components/useSheetBack";
+import { afterSheetClose, allowDraftLeave, hasDirtyDraft, isBusyScreen, registerAppFeel, trackDraftField } from "@/lib/draftGuard";
 
 const PULL = 64;
 const PULL_ON = ["/teacher/home", "/teacher/inbox", "/teacher/consults", "/teacher/care"];
 const EDGE = 24;
 /* 창·사진 크게 보기·화상 통화가 떠 있을 때는 두 손짓 모두 쉰다 */
-const busyScreen = () => !!document.querySelector('.v2 :is([role="dialog"],[role="alertdialog"],[role="menu"],.sheet,.cs-sheet),html.v2-call');
+const busyScreen = isBusyScreen;
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function PullRefresh() {
@@ -65,10 +66,6 @@ function PullRefresh() {
   );
 }
 
-/* 쓰던 글: 사람이 직접 친 칸 가운데 아직 화면에 있고, 처음 값과 다른 것. 찾기 칸과 저절로 저장되는 칸은 data-nodraft로 뺀다 */
-type Field = HTMLInputElement | HTMLTextAreaElement;
-const TEXT = 'textarea:not([data-nodraft]),input:not([data-nodraft],[type="checkbox"],[type="radio"],[type="file"],[type="range"],[type="date"],[type="time"],[type="search"])';
-
 /** 화면 왼쪽 끝에서 오른쪽으로 밀면 그 화면의 뒤로 단추를 누른 것과 같다. 뒤로 단추가 없는 화면(탭 다섯 곳)에서는 아무 일도 없다 */
 function EdgeBack() {
   const { pathname } = useLocation();
@@ -80,9 +77,15 @@ function EdgeBack() {
   /* 틀(.scr)은 화면이 바뀌어도 그대로 쓰이므로, 새 화면이 그려지기 직전에 제자리로 돌린다 */
   useLayoutEffect(() => { reset(); setAsk(false); }, [pathname]);
   useEffect(() => {
-    const first = new Map<Field, string>();
-    const focus = (e: FocusEvent) => { const t = e.target as Field; if (t.matches?.(TEXT) && !first.has(t)) first.set(t, t.value); };
-    const dirty = () => { let d = false; for (const [n, v] of first) { if (!n.isConnected) first.delete(n); else if (n.value.trim() && n.value !== v) d = true; } return d; };
+    if (!ask) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setAsk(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [ask]);
+  useEffect(() => {
+    const unregister = registerAppFeel();
+    const focus = (e: FocusEvent) => trackDraftField(e.target);
+    const dirty = () => hasDirtyDraft();
 
     let box: HTMLElement | null = null, back: HTMLElement | null = null, allowBack: HTMLElement | null = null, x0 = 0, y0 = 0, dx = 0, on = false, t0 = 0, tp = 0, v = 0;
     let path: [number, number][] = []; /* 마지막 0.1초 동안 지나온 [시각, 자리]. 한 번 늦게 온 점 때문에 튕긴 것을 놓치지 않게 */
@@ -98,6 +101,7 @@ function EdgeBack() {
       put(w?.offsetWidth ?? innerWidth, true);
       window.setTimeout(() => {
         allowBack = b;
+        allowDraftLeave();
         b.click();
         /* 같은 주소 안에서 단계만 돌아가는 화면은 주소가 바뀌지 않는다. 늦게 열리는 화면도 빈 채로 두지 않는다 */
         window.setTimeout(reset, b.tagName === "BUTTON" ? 0 : 700);
@@ -122,7 +126,9 @@ function EdgeBack() {
     /* native.ts는 이 취소 가능 이벤트를 먼저 보내 시트와 기존 뒤로 처리를 보존한다 */
     const nativeBack = (e: Event) => {
       if (busyScreen()) return;
-      askBeforeLeaving(() => window.history.back()) && e.preventDefault();
+      if (window.history.state?.sheet) return;
+      if (e.defaultPrevented) return;
+      askBeforeLeaving(() => afterSheetClose(() => { allowDraftLeave(1500); window.history.back(); })) && e.preventDefault();
     };
     const off = () => { removeEventListener("touchmove", move); on = false; };
     const start = (e: TouchEvent) => {
@@ -170,7 +176,7 @@ function EdgeBack() {
     addEventListener("touchstart", start, { passive: true });
     addEventListener("touchend", end);
     addEventListener("touchcancel", cancel);
-    return () => { off(); document.removeEventListener("click", click, true); window.removeEventListener("yuchion:back", nativeBack); removeEventListener("focusin", focus); removeEventListener("touchstart", start); removeEventListener("touchend", end); removeEventListener("touchcancel", cancel); };
+    return () => { unregister(); off(); document.removeEventListener("click", click, true); window.removeEventListener("yuchion:back", nativeBack); removeEventListener("focusin", focus); removeEventListener("touchstart", start); removeEventListener("touchend", end); removeEventListener("touchcancel", cancel); };
   }, []);
   if (!ask) return null;
   return (

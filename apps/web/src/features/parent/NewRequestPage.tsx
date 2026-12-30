@@ -254,6 +254,7 @@ export function NewRequestPage() {
       >
         <div className="mx-auto flex max-w-[680px] items-end gap-2">
           <textarea
+            data-nodraft=""
             value={ready ? "" : text}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); answer(text); } }}
