@@ -3,7 +3,7 @@
 from datetime import timedelta
 
 from app.core.memory_rules import mask_child_names
-from app.core.staff_ask import offered, respond, staff_offers
+from app.core.staff_ask import RECENT_DAYS, RECENT_SHOWN, note_summary_text, offered, respond, staff_offers
 from app.mock import calendar, care, documents, memories, store
 from app.modules.documents.tools import StaffToolbox
 
@@ -26,18 +26,69 @@ def ask(user, question, writer=None, checker=None):
         sources = {c.id: {"document_id": c.document_id, "title": docs[c.document_id].title,
                            "location": c.location or "본문", "effective_date": docs[c.document_id].effective_from}
                    for c in chunks}
-        named = [c for c in store.state().children.values() if c.org_id == user.org_id
-                 and mask_child_names(question, [c.display_name]) != question]
-        mine = set(store.classroom_ids_of(user.id))
-        kids = [{"id": c.id, "name": c.display_name, "classroom_id": c.classroom_id} for c in named if c.classroom_id in mine]
-        names = [c.display_name for c in store.state().children.values() if c.org_id == user.org_id]
-        ours = {c.id for c in store.state().children.values() if c.org_id == user.org_id and c.classroom_id in mine}
+        org_children = sorted(
+            (c for c in store.state().children.values() if c.org_id == user.org_id),
+            key=lambda c: (c.display_name, str(c.id)),
+        )
+        classrooms = store.state().classrooms
+        mine = set(store.classroom_ids_of(user.id)) if user.role == "teacher" else set(classrooms)
+        active_roster = [{
+            "id": c.id,
+            "display_name": c.display_name,
+            "classroom_id": c.classroom_id,
+            "classroom_name": classrooms[c.classroom_id].name if c.classroom_id in classrooms else None,
+            "in_scope": user.role == "director" or c.classroom_id in mine,
+        } for c in org_children]
+        if user.role == "teacher":
+            named = [c for c in org_children if mask_child_names(question, [c.display_name]) != question]
+            mine_names = {c.display_name for c in org_children if c.classroom_id in mine}
+            mentioned_names = {c.display_name for c in named}
+            has_other = bool(mentioned_names - mine_names)
+            kids = [{"id": c.id, "name": c.display_name, "classroom_id": c.classroom_id} for c in named if c.classroom_id in mine]
+            named_scope = {"mine": sorted(mentioned_names & mine_names), "other": has_other}
+        else:
+            kids, has_other, named_scope = [], False, None
+        names = [c.display_name for c in org_children]
+        ours = {c.id for c in org_children if c.classroom_id in mine}
         today = store.now().date()
         offers = staff_offers(user, question, today, lambda start, end: calendar.listing(user, start, end)["items"], sources,
-                              [d for d in docs if store.state().document_classrooms.get(d)], kids, len(kids) < len(named))
+                              [d for d in docs if store.state().document_classrooms.get(d)], kids, has_other)
 
         def search(kind, query):
             return documents.search_chunks(docs, chunks, kind, query)
+
+        def recent(picked_rows):
+            if not picked_rows:
+                return []
+            since = today - timedelta(days=RECENT_DAYS - 1)
+            for cid in {row["classroom_id"] for row in picked_rows}:
+                store.classroom_in_scope(user, cid)
+            out = []
+            for row in picked_rows:
+                recs = sorted(
+                    (r for r in store.state().daily_records.values()
+                     if r["org_id"] == user.org_id and r["child_id"] == row["id"]
+                     and r["deleted_at"] is None and since <= r["note_date"] <= today and (r["body"] or "").strip()),
+                    key=lambda r: (r["note_date"], r["created_at"], str(r["id"])),
+                    reverse=True,
+                )
+                child_notes = sorted(
+                    (n for n in store.state().notes.values()
+                     if n.org_id == user.org_id and n.child_id == row["id"] and since <= n.note_date <= today),
+                    key=lambda n: (n.note_date, n.created_at, str(n.id)),
+                    reverse=True,
+                )
+                sent = [(n.note_date, line) for n in child_notes if n.status == "sent" and (line := note_summary_text(n.content))]
+                today_status = next((n.status for n in child_notes if n.note_date == today and n.status != "sent"), None)
+                out.append({
+                    "child_id": row["id"],
+                    "child_name": row["display_name"],
+                    "classroom_name": row.get("classroom_name"),
+                    "observations": [(r["note_date"], r["body"].strip()) for r in recs[:RECENT_SHOWN]],
+                    "notes": sent[:RECENT_SHOWN],
+                    "today_note_status": today_status,
+                })
+            return out
 
         result = None
         try:
@@ -51,8 +102,7 @@ def ask(user, question, writer=None, checker=None):
             result = respond(question, search, sources, writer, checker, names, care=lambda: [
                 row for status in ("received", "assigned")
                 for row in care.listing(user, None, status, 1, 100, "created_at")["items"]], notes=lambda: memories.care_notes_to_ask(user.org_id, ours),
-                named={"mine": sorted(c["name"] for c in kids), "other": len(kids) < len(named)} if user.role == "teacher" else None,
-                offers=offers, role=user.role)
+                named=named_scope, offers=offers, role=user.role, roster=active_roster, recent=recent)
             return result
         finally:
             store.add_event(None, "tool_called" if result is not None else "tool_failed",
