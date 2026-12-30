@@ -9,7 +9,7 @@ import json
 import logging
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import replace
-from datetime import datetime, time, timedelta
+from datetime import datetime
 from importlib import import_module
 from threading import Thread
 from time import monotonic
@@ -103,17 +103,16 @@ def care_requests(connection, target, day):
 
 
 def _legacy_materials(connection, entry, values):
-    start = datetime.combine(entry["note_date"], time.min, KST)
     # 구조화 입력은 requests.care_detail, 확인·완료·취소·거절은 요청 이력에서 읽어요.
     requests = connection.execute(text("""
-        SELECT r.id AS request_id, r.id, r.org_id, r.child_id, r.type, r.body AS text, r.care_detail
+        SELECT r.id AS request_id, r.id, r.org_id, r.child_id, r.type, r.body AS text, r.status, r.created_at, r.care_date, r.care_detail
         FROM requests r
         WHERE r.org_id=:org AND r.classroom_id=:class AND r.type=ANY(CAST(:types AS text[]))
-          AND r.created_at>=:start AND r.created_at<:end
+          AND COALESCE(r.care_date,(r.created_at AT TIME ZONE 'Asia/Seoul')::date)=:date
           AND EXISTS (SELECT 1 FROM child_guardians g
                       WHERE (g.child_id,g.org_id,g.user_id)=(r.child_id,r.org_id,r.requester_id))
         ORDER BY r.created_at, r.id
-    """), {**values, "types": list(NOTE_REQUEST_TYPES), "start": start, "end": start + timedelta(days=1)}).mappings().all()
+    """), {**values, "types": list(NOTE_REQUEST_TYPES)}).mappings().all()
     return requests
 
 

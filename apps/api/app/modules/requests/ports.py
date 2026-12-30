@@ -98,7 +98,7 @@ def legacy_care_requests(conn, req, day):
     from app.modules.requests.care import view
 
     rows = conn.execute(text("""
-        SELECT r.id,r.org_id,r.type,r.body,r.status,r.care_detail,r.care_date FROM requests r
+        SELECT r.id,r.org_id,r.child_id,r.type,r.body,r.status,r.created_at,r.care_detail,r.care_date FROM requests r
         WHERE r.org_id=:org AND r.child_id=:child AND r.type IN ('medication','pickup')
           AND COALESCE(r.care_date,(r.created_at AT TIME ZONE 'Asia/Seoul')::date)=:day
           AND EXISTS (SELECT 1 FROM child_guardians g WHERE (g.org_id,g.child_id,g.user_id)=(:org,:child,:parent))
