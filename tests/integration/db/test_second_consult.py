@@ -202,17 +202,17 @@ def test_the_same_time_is_never_booked_twice(seeded_db, db_client):
 
 def test_a_message_that_arrives_midway_does_not_drop_it(seeded_db, db_client, monkeypatch):
     """담당이 시간을 찾는 사이 새 글이 오면 그 판은 버린다. 둘째 부탁은 그래도 남고 두 번 생기지 않는다."""
-    from agents.graphs import dispatch
+    from agents.graphs.role_tools import Toolbox
 
-    work, rid = dispatch.run_worker, None
+    work, rid = Toolbox.read_wish, None
 
-    def interrupted(ports, event, *args):
-        monkeypatch.setattr(dispatch, "run_worker", work)
+    def interrupted(toolbox, *args):
+        monkeypatch.setattr(Toolbox, "read_wish", work)
         with seeded_db.begin() as conn:
-            commands.append_message(conn, ORG, event.source_id, seed.PARENT, THANKS)
-        return work(ports, event, *args)
+            commands.append_message(conn, ORG, toolbox.incident.source_id, seed.PARENT, THANKS)
+        return work(toolbox, *args)
 
-    monkeypatch.setattr(dispatch, "run_worker", interrupted)
+    monkeypatch.setattr(Toolbox, "read_wish", interrupted)
     rid = ask(seeded_db)
     assert [row["request_preview"] for row in asks(db_client)] == [SECOND]
     run_all(seeded_db, rid, Items(FIRST, SECOND, THANKS))
@@ -240,3 +240,27 @@ def test_the_new_homeroom_teacher_goes_on(seeded_db, db_client):
     second = go_on(db_client, asks(db_client, seed.TEACHER_AIDE)[0], seed.TEACHER_AIDE)
     with seeded_db.connect() as conn:
         assert conn.scalar(text("SELECT assignee_id FROM requests WHERE id=:id"), dict(id=second)) == seed.TEACHER_AIDE
+
+
+def test_two_consults_ai_really_split_both_reach_the_teacher(seeded_db, db_client):
+    """실제 AI가 둘로 나눈 답을 그대로 쓴다. 전에는 상담으로 보낸 글에서 둘째 상담이 아무에게도 보이지 않았다."""
+    import json
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parents[3] / "data/evaluation/결정_근거/2026-12-30/한_글의_두_상담/raw/before.jsonl"
+    row = next(r for r in map(json.loads, path.read_text().splitlines()) if r["id"] == "consultation")
+    body = "[TEST] 1월 7일 친구 관계로 상담을 잡아 주세요. 식습관은 별도로 다른 날 상담을 잡고 싶어요."
+
+    class Real:
+        def json(self, system, user):
+            return row["proposal"]
+
+    with seeded_db.begin() as conn:
+        rid = start(conn, "consultation", body)
+    run_all(seeded_db, rid, Real())
+    assert offered(db_client, rid)
+    second, = asks(db_client)
+    assert second["request_preview"] == "식습관은 별도로 다른 날 상담을 잡고 싶어요."
+    followup = go_on(db_client, second)
+    run_all(seeded_db, followup, Items("식습관은 별도로 다른 날 상담을 잡고 싶어요."))
+    assert offered(db_client, followup)
