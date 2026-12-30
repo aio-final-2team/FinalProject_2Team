@@ -3,7 +3,7 @@
    - 위에서부터 다가오는 모임(정한 시각이 가까운 순) → 시간 고르는 중(첫 후보가 가까운 순) → 지난 모임·취소한 모임(접기)
    - 정한 모임은 날짜를 왼쪽에 크게, 시각은 16:00 꼴로. */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api } from "@/api/client";
 import { kstDate, kstDay } from "@/api/staff";
 import { useToast } from "@/components/Toast";
@@ -38,7 +38,7 @@ function split(items: Meetup[]) {
   };
 }
 
-export function MeetupsV2({ classroomId, viewerId }: { classroomId: string; viewerId?: string }) {
+export function MeetupsV2({ classroomId, viewerId, targetId }: { classroomId: string; viewerId?: string; targetId?: string | null }) {
   const qc = useQueryClient();
   const toast = useToast();
   const key = ["class-meetups", classroomId];
@@ -65,11 +65,16 @@ export function MeetupsV2({ classroomId, viewerId }: { classroomId: string; view
     setFormErr("");
     create.mutate({ ...v, title, place });
   };
-  const g = split(q.data?.items ?? []);
+  const target = q.data?.items.find((m) => m.id === targetId);
+  const focus = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (target) focus.current?.scrollIntoView({ block: "center" }); }, [target]);
+  const g = split((q.data?.items ?? []).filter((m) => m.id !== targetId));
   const cards = (ms: Meetup[]) => ms.map((m) => <MeetupCard key={m.id} m={m} listKey={key} mine={!!viewerId && m.organizer_id === viewerId} />);
 
   return (
     <section className="meets" aria-label="반 모임">
+      {target && <div ref={focus} tabIndex={-1} aria-label="알림의 모임"><h2 className="sec">알림의 모임</h2>{split([target]).past.length ? <PastRow m={target} /> : cards([target])}</div>}
+      {targetId && !q.isPending && !q.isError && !target && <p role="alert">지워졌거나 지금은 볼 수 없는 모임이에요.</p>}
       {!writing ? <button type="button" className="btn primary wide" onClick={() => setWriting(true)}>{Ic.plus}모임 열기</button> : (
         <form className="card mform" onSubmit={submit}>
           <div className="between"><h3>모임 열기</h3><button type="button" className="textbtn" onClick={() => { setWriting(false); setFormErr(""); }}>접기</button></div>

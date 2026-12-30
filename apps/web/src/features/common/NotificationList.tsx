@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { notificationPath } from "@/domain/notificationTarget";
 import { notificationTag } from "@/components/NotificationRow";
 import { todayKST } from "@/domain/notes";
 import { ScreenTop } from "@/components/ScreenTop";
@@ -13,6 +15,7 @@ import { failedPhotoPath } from "@/features/notes/photos/photoDate";
 /** 교직원 알림 목록 (API 11). 카드·알림장 알림을 누르면 해당 화면으로 간다 */
 export function TeacherNotifications({ role = "teacher" }: { role?: "teacher" | "director" }) {
   const nav = useNavigate();
+  const [unavailable, setUnavailable] = useState(false);
   const list = useNotifications();
   const read = useReadNotification();
   const allCards = useAllCards();
@@ -24,6 +27,12 @@ export function TeacherNotifications({ role = "teacher" }: { role?: "teacher" | 
   /* 종류별로 가는 곳: 돌봄 요청·학부모 취소는 귀가·투약, 알림장은 알림장, 그 밖의 카드 알림은 요청 ID로 카드를 찾는다(상태가 달라도 찾는다) */
   const open = (n: Notification) => {
     if (!n.read_at) read.mutate(n.id);
+    setUnavailable(false);
+    if (n.target) {
+      const to = notificationPath(n, role);
+      if (to) nav(to); else setUnavailable(true);
+      return;
+    }
     if (n.kind === "class_photo_failed") {
       if (role === "teacher") nav(failedPhotoPath(n));
       return;
@@ -43,6 +52,7 @@ export function TeacherNotifications({ role = "teacher" }: { role?: "teacher" | 
     <div className="mx-auto max-w-[680px] px-4 pb-10">
       <ScreenTop back={{ to: back, label: role === "teacher" ? "홈" : "현황" }} title="알림" sub={list.data ? `${items.filter((n) => !n.read_at).length}개 안 읽음` : " "} right={role === "teacher" ? <Link to="/teacher/notify-settings" className="inline-flex h-9 items-center rounded-md px-2.5 text-footnote font-semibold text-accent-ink active:scale-[.97]">알림 받는 시간</Link> : undefined} />
       <StaleBanner queries={[list]} />
+      {unavailable && <p role="alert" className="my-4 text-callout">지워졌거나 지금은 볼 수 없는 내용이에요.</p>}
       <div className="mb-4" />
       {list.isLoading || (list.isError && list.data === undefined) ? (
         <QueryState queries={[list]} errorTitle="알림을 불러오지 못했어요">{null}</QueryState>

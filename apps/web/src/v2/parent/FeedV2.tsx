@@ -41,7 +41,7 @@ export default function FeedV2() {
   const notice = useQuery({ queryKey: ["feed", "post", postId], enabled: !!postId, retry: (count, error) => !(error instanceof ApiError && [403, 404].includes(error.status)) && count < 3, queryFn: () => api<{ post: ClassPost }>(`/api/v1/posts/${postId}`).then((r) => [r.post]) });
   const lost = !!postId && notice.error instanceof ApiError && [403, 404].includes(notice.error.status);
   /* 댓글 알림은 글 번호만 준다. 우리 원 글이면 그 글의 칸, 못 여는 글이면 이웃 원의 동네 글인지 찾아본다 */
-  const tab: FeedTab = FEED_TABS.find((t) => t.key === params.get("tab"))?.key ?? (notice.data?.[0].lane === "org" ? "org" : lost && SHOW_OPTIONAL_FEATURES ? "neighborhood" : "class");
+  const tab: FeedTab = params.get("meetup") ? "meetup" : FEED_TABS.find((t) => t.key === params.get("tab"))?.key ?? (notice.data?.[0].lane === "org" ? "org" : lost && SHOW_OPTIONAL_FEATURES ? "neighborhood" : "class");
   const classLane = child ? { kind: "class" as const, id: child.classroom_id } : undefined;
   const [seenRooms, setSeenRooms] = useState<string[]>([]);
   const rooms = classLane && !seenRooms.includes(classLane.id) ? [...seenRooms, classLane.id] : seenRooms;
@@ -102,7 +102,7 @@ export default function FeedV2() {
 
         {tab === "meetup" ? (
           /* 형제 반을 오가도 쓰던 모임 글이 지워지지 않게, 연 반은 가려만 둔다 */
-          rooms.map((id) => <div key={id} hidden={id !== classLane?.id}><MeetupsV2 classroomId={id} viewerId={user?.id} /></div>)
+          rooms.map((id) => <div key={id} hidden={id !== classLane?.id}><MeetupsV2 classroomId={id} viewerId={user?.id} targetId={id === classLane?.id ? params.get("meetup") : null} /></div>)
         ) : q.isPending ? <div className="skel" style={{ height: 240 }} /> : q.isError || gone ? (
           <BState face="sorry"><h3>{gone ? "내려간 글이에요" : "소식을 불러오지 못했어요"}</h3>{!gone && <button type="button" className="btn ghost" onClick={() => q.refetch()}>다시 불러오기</button>}</BState>
         ) : !rows.length ? (

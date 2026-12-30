@@ -159,7 +159,7 @@ def visible(user):
                  if n.org_id == user.org_id and n.recipient_id == user.id and n.deliver_after <= store.now()
                  and (not n.dedupe_key.startswith("calendar:") or rooms.intersection(n.dedupe_key.split(":")[1].split(",")))
                  and (user.role != "teacher" or n.request_id is None
-                      or store.request_visible(user, store.state().requests[n.request_id]))]
+                      or (n.request_id not in store.state().requests or store.request_visible(user, store.state().requests[n.request_id])))]
         for n in items:
             if n.status == "pending":
                 n.status, n.sent_at = "sent", store.now()
@@ -173,7 +173,7 @@ def read(user, notification_id):
         if notification is None:
             store.deny(user)
         notification.read_at = notification.read_at or store.now()
-        return notification.__dict__
+        return {**notification.__dict__, 'target': _target(user, notification.__dict__)}
 
 
 def child_name(user, n):
@@ -195,6 +195,43 @@ def listing(user, page, size, sort):
     seen = {row.request_id: req for row in items
             if (req := requests.get(row.request_id)) and store.request_visible(user, req)}  # 지금 열 수 있는 요청만(DB와 같음)
     return {'items': [{**row.__dict__, 'child_name': child_name(user, row),
-                       'request_type': (req := seen.get(row.request_id)) and req.type, 'request_title': req and req.title}
+                       'target': _target(user, row.__dict__), 'request_type': (req := seen.get(row.request_id)) and req.type, 'request_title': req and req.title}
                       for row in items],
             'total': len(rows), 'page': page, 'size': size}
+
+
+def _target(user, row):
+    from functools import cache
+    from uuid import UUID
+    from app.core import notification_targets
+
+    state = store.state()
+    tables = dict(requests=state.requests, cards=state.cards, daily_notes=state.notes,
+                  class_meetups=state.class_meetups, feed_posts=state.feed_posts, children=state.children)
+
+    @cache
+    def lookup(table, key):
+        if table == 'events':
+            obj = next((e for e in state.events if f'event:{e.id}:{user.id}' == key), None)
+        else:
+            obj = tables[table].get(UUID(str(key))) if key else None
+        row = obj if isinstance(obj, dict) else vars(obj) if obj else None
+        if not row or row['org_id'] != user.org_id:
+            return None
+        if table == 'requests' and (not store.request_visible(user, obj) or
+                (user.role == 'parent' and obj.child_id and not lookup('children', obj.child_id))):
+            return None
+        if table == 'children' and not store.child_visible(user, obj):
+            return None
+        if table == 'daily_notes' and (not lookup('children', row['child_id']) or (user.role == 'parent' and row['status'] != 'sent')):
+            return None
+        if table == 'cards' and user.role != 'director' and row['assignee_id'] != user.id:
+            req = state.requests.get(row['request_id'])
+            if not req or req.classroom_id not in store.classroom_ids_of(user.id):
+                return None
+        if table == 'feed_posts' and (row['lane'] != 'org' or row['deleted_at'] or row['status'] != 'published'):
+            return None
+        return row
+
+    children = [vars(c) for c in state.children.values() if c.org_id == user.org_id and store.child_visible(user, c)]
+    return notification_targets.resolve(user, row, lookup, sorted(children, key=lambda c: c['id']))

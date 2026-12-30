@@ -336,7 +336,8 @@ def listing(user, page, size, sort):
             row.update(request_type=req.get('type'), request_title=req.get('title'),
                        child_name=children[child]['display_name'] if shown else None,
                        photo_date=photo_dates.get(row['dedupe_key']))
-        return {'items': items, 'total': len(rows), 'page': page, 'size': size}
+        from app.modules.notifications.targets import enrich
+        return {'items': enrich(connection, user, items), 'total': len(rows), 'page': page, 'size': size}
 
 
 def read(user, notification_id):
@@ -350,4 +351,5 @@ def read(user, notification_id):
         '''), {'id': notification_id, 'org': user.org_id, 'user': user.id}).mappings().one_or_none()
         if row is None:
             scope._checked(user, None, False, "notification", notification_id)
-        return dict(row)
+        from app.modules.notifications.targets import enrich
+        return enrich(connection, user, [dict(row)])[0]
