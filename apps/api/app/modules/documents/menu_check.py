@@ -28,6 +28,8 @@ MARKS = re.compile(r"[①-⑳]|\d{1,2}")
 # '돈육(오징어⑰)볶음⑤⑥', '(김치⑨)콩나물국⑤', '김치(9)볶음밥(5.6)'처럼 이름 가운데 적힌 번호
 INNER = re.compile(r"[①-⑳]|(?<=\()\s*\d{1,2}(?:\s*[.,·]\s*\d{1,2})*\s*\.?\s*(?=\))")
 WEEK = "월화수목금토일"
+# 자료에 적힌 달. '5.6' 같은 알레르기 번호와 섞이지 않게 '1월'과 '1/18' 꼴만 본다.
+MONTH = re.compile(r"(?<![\d.])(\d{1,2})\s*(?:월|/\s*\d)")
 
 
 def numbers(marks):
@@ -113,12 +115,17 @@ def _other_week(row, lines):
     return False
 
 
+def months(lines):
+    return {int(m) for line in lines for m in MONTH.findall(line) if 1 <= int(m) <= 12}
+
+
 def _own_day(row, lines, start):
     """요일만 옮긴 답을 바로 위 날짜 줄의 그 요일 하루로 맞춘다. 그대로 두면 한 주의 음식이 다른 주의 같은 요일에도 붙는다."""
     when = row.when.removesuffix("요일")
     if len(when) != 1 or when not in WEEK or not (tokens := _week_row(row, lines)):
         return row
-    own = [(token, day) for token in tokens if (day := _day_of(token, start)) and day.weekday() == WEEK.index(when)]
+    own = [(token, day) for token in tokens for day in _days_of(token, start, months(lines.values()))
+           if day.weekday() == WEEK.index(when)]
     return row.model_copy(update=dict(when=own[0][0], day=own[0][1])) if len(own) == 1 else row
 
 
@@ -149,20 +156,28 @@ def source(title, start, chunks, names=(), *, person=False, menu=False):
     return dict(effective_from=start.isoformat(), lines=lines, date_refs=refs), positions, left
 
 
-def _matches_day(token, day, start):
+def _matches_day(token, day, start, written=()):
+    """'18일'처럼 달이 없는 날짜는 시행일의 달이거나, 자료에 적힌 달(written)이면 시행일부터 두 달 안의 날이다.
+    다음 달 식단표는 흔히 이달 말에 올린다."""
     match = DATE.fullmatch(token)
     if not match:
         return False
     year, month, number, only = match.groups()
     if only:
-        return int(only) == day.day and (day.year, day.month) == (start.year, start.month)
+        return int(only) == day.day and ((day.year, day.month) == (start.year, start.month)
+                                         or (day.month in written and 0 <= (day - start).days <= 62))
     return ((int(month), int(number)) == (day.month, day.day)
             and (int(year) == day.year if year else abs((day - start).days) < 366))
 
 
-def _day_of(token, start):
-    """원문 날짜 글자가 가리키는 날. 연도가 없으면 시행일 한 달 전부터 처음 맞는 날이다."""
-    return next((day for i in range(-31, 366) if _matches_day(token, day := start + timedelta(days=i), start)), None)
+def _days_of(token, start, written=()):
+    return [day for i in range(-31, 366) if _matches_day(token, day := start + timedelta(days=i), start, written)]
+
+
+def _day_of(token, start, written=()):
+    """원문 날짜 글자가 가리키는 날. 연도가 없으면 시행일 한 달 전부터 처음 맞는 날이고, '18일'만 있으면 자료에 적힌 달 가운데 늦은 쪽이다."""
+    found = _days_of(token, start, written)
+    return found[-1 if DATE.fullmatch(token)[4] else 0] if found else None
 
 
 def days(first, last, closed):
@@ -282,7 +297,7 @@ def check(data, positions, reading, closed=(), left=()):
             continue
         legend[str(number)] = name
         sources.append(positions[n])
-    results, covered = {}, set()
+    results, covered, written = {}, set(), months(lines.values())
     periods = []
     for period in reading.periods:
         first, last = period.first, period.last
@@ -301,7 +316,7 @@ def check(data, positions, reading, closed=(), left=()):
             if not ranges and 0 <= (r.day - start).days < 7 and r.day.weekday() == WEEK.index(when):
                 dates = [r.day]
         else:
-            dates = [r.day] if _matches_day(r.when, r.day, start) else []
+            dates = [r.day] if _matches_day(r.when, r.day, start, written) else []
         if abs((r.day - start).days) > 366:
             issues.append("제공일 확인")
             failures.add("other")
@@ -331,7 +346,7 @@ def check(data, positions, reading, closed=(), left=()):
         for name, mark in r.foods:
             marks[r.line] += mark + " "
     unused = [dict(positions[n], token=t) for i, n, t in data["date_refs"] if i not in reading.other_dates
-              and t not in marks[n] and not any(_matches_day(t, d, start) for d in covered)]
+              and t not in marks[n] and not any(_matches_day(t, d, start, written) for d in covered)]
     unused += [dict(chunk=g["chunk"], line=g["line"], token=t) for g in left for t in dict.fromkeys(g["dates"])]
     rows = list(results.values())
     failures.update(kind for kind, failed in (("date", bool(unused)), ("meal", "menu" in reading.kinds and not rows),
@@ -340,7 +355,7 @@ def check(data, positions, reading, closed=(), left=()):
         issues.append("원문 날짜·끼니·풀이 확인")
     if issues:
         # 원장 할 일은 남은 날짜와 읽은 식단이 모두 지나면 내린다.
-        ahead = covered.union(filter(None, (_day_of(u["token"], start) for u in unused)))
+        ahead = covered.union(filter(None, (_day_of(u["token"], start, written) for u in unused)))
         rows.append(marker("unread", ", ".join(dict.fromkeys(issues)), legend, unused=unused, sources=sources, failures=sorted(failures),
                            standalone=not rows, **({"until": max(ahead).isoformat()} if ahead else {})))
     elif legend:

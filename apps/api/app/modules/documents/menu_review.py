@@ -56,7 +56,7 @@ def _manual(item, lines, positions, start, legend):
     if not cited and (not any(item.when in s for _, s in lines) or not any(item.label in s for _, s in lines)):
         raise ValueError("날짜와 끼니 원문")
     weekday = item.when.removesuffix("요일")
-    if (not menu_check._matches_day(item.when, item.day, start)
+    if (not menu_check._matches_day(item.when, item.day, start, menu_check.months(s for _, s in lines))
             and not (weekday == menu_check.WEEK[item.day.weekday()] and 0 <= (item.day-start).days <= 62)):
         raise ValueError("날짜")
     dishes, refs = [], []
@@ -73,7 +73,7 @@ def _manual(item, lines, positions, start, legend):
             refs.append(dict(positions[n], n=n, quote=line, when=item.when, label=item.label))
             break
         else:
-            raise ValueError("음식 원문")
+            raise ValueError(f"음식 원문 {name}")
     return dict(day=item.day, meal=item.meal, status="pending", dishes=dishes,
                 legend=legend, evidence=dict(lines=refs))
 
@@ -99,17 +99,20 @@ def confirm(user, key, change):
                 or [r["id"] for r in alternatives] != change.replace):
             raise ApiError(409, "INVALID_TRANSITION")
         data = menu_jobs.materials(conn, org, key)
+        where = ""
         try:
             src, positions, _ = menu_check.source(data["title"], data["start"], data["chunks"], data["names"], person=True, menu=True)
             lines = src["lines"]
             legend, refs = {}, []
             for number, name in change.legend:
+                where = f"번호 풀이 {number}번 {name}"
                 at = next(n for n, s in lines if menu_check.legend_matches(number, name, s))
                 legend[str(number)] = name
                 refs.append(positions[at])
             old_by_id = {r["id"]: r for r in old if r["day"] and r["status"] in ("pending", "confirmed")}
             rows = []
             for item in change.rows:
+                where = f"{item.day.month}월 {item.day.day}일 {item.meal}"
                 original = old_by_id.get(item.id)
                 if original and (item.day, item.meal, item.foods) == (
                     original["day"], original["meal"], [(d["name"], d["marks"]) for d in original["dishes"]]
@@ -117,6 +120,7 @@ def confirm(user, key, change):
                     rows.append(dict(original, legend=legend))
                 else:
                     rows.append(_manual(item, lines, positions, data["start"], legend))
+            where = ""
             if len({(r["day"], r["meal"]) for r in rows}) != len(rows):
                 raise ValueError("중복 끼니")
             if legend:
@@ -127,7 +131,9 @@ def confirm(user, key, change):
             if not rows and not change.no_menu:
                 raise ValueError("빈 식단")
         except (ValueError, StopIteration) as exc:
-            raise ApiError(422, "VALIDATION_FAILED", message="날짜·끼니·음식과 번호를 원문과 맞춰 주세요.") from exc
+            food = str(exc).removeprefix("음식 원문 ") if str(exc).startswith("음식 원문 ") else ""
+            raise ApiError(422, "VALIDATION_FAILED", message=(f"원문과 다른 곳: {where} {food}".rstrip() + ". " if where else "")
+                           + "날짜·끼니·음식과 번호를 원문과 맞춰 주세요.") from exc
         args = dict(org=org, doc=key, user=user.id)
         if change.replace:
             conn.execute(text("""UPDATE menu_book SET status='replaced',confirmed_by=:user,confirmed_at=now()
