@@ -6,6 +6,8 @@ from uuid import uuid4
 
 import pytest
 
+from tests.integration.api.old_inbox_fixture import old_cards
+
 from app import backend
 from app.mock import notes as mock_notes, seed, store
 from tests.integration.api.helpers import BASE
@@ -143,8 +145,7 @@ def test_home_counts_only_reply_drafts_as_reply_drafts(day):
     page, open_page, _ = day
     items = [dict(id=str(uuid4()), kind=kind, request_type=type_, child_name="하늘", is_urgent=False)
              for kind, type_ in (("reply_draft", "inquiry"), ("consult_slots", "consultation"), ("rule_proposal", None))]
-    page.route("http://localhost/api/v1/cards?filter=needs_review*", lambda r: r.fulfill(json=dict(
-        items=items, total=len(items), page=1, size=100, counts={})))
+    page.route("http://localhost/api/v1/cards?filter=needs_review*", lambda r: r.fulfill(json=old_cards(items)))
     open_page("teacher", "/teacher/home")
     summary = page.get_by_role("region", name="AI 현황")
     summary.get_by_role("button", name="보내기만").click()
@@ -157,8 +158,7 @@ def test_inbox_badge_is_never_negative(day):
     """알림장 초안을 막 만들어 반 알림장 수만 먼저 새로 읽혀도 받은함 숫자가 '-1'이 되지 않는다."""
     page, open_page, _ = day
     page.set_viewport_size({"width": 390, "height": 844})
-    page.route("http://localhost/api/v1/cards?*", lambda r: r.fulfill(json=dict(
-        items=[], total=int("kind=daily_note" in r.request.url), page=1, size=100, counts={})))
+    page.route("http://localhost/api/v1/cards?*", lambda r: r.fulfill(json=old_cards([dict(kind="daily_note",request_type=None)] if "kind=daily_note" in r.request.url else [])))
     with page.expect_response("**/cards?filter=needs_review&kind=daily_note*"):
         open_page("teacher", "/teacher/home")
     menu = page.get_by_role("navigation", name="주 메뉴")
@@ -176,7 +176,7 @@ def test_inbox_tab_counts_are_never_negative(day):
     def cards(route):
         url = route.request.url
         moved = "filter=in_progress&page=1&size=100" in url  # 이어 갈 글을 찾는 읽기만 새 자료를 받는다
-        route.fulfill(json=dict(items=[letter] if moved else [], total=int(moved or "kind=daily_note" in url), page=1, size=100, counts={}))
+        route.fulfill(json=old_cards([letter] if moved else [dict(kind="daily_note",request_type=None)] if "kind=daily_note" in url else []))
 
     page.route("http://localhost/api/v1/cards?*", cards)
     page.route("**/staff/reviews?*", lambda r: r.fulfill(json=dict(items=[review], total=1, page=1, size=100)))

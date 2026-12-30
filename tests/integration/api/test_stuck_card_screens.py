@@ -7,6 +7,8 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
+from tests.integration.api.old_inbox_fixture import old_cards
+
 from app import backend
 from app.mock import seed, store
 from tests.integration.api.helpers import BASE
@@ -47,10 +49,9 @@ def test_teacher_closes_it_without_an_answer(wrote):
 
 def test_inbox_tells_an_answer_from_a_time_to_confirm(thread):
     page = thread(card())
-    row = dict(version=1, status="pending", status_label="", child_id="k", child_name="하늘", request_type="consultation", is_urgent=False)
+    row = dict(version=1, status="pending", status_label="", child_id=str(seed.CHILD), child_name="하늘", request_type="consultation", is_urgent=False)
     rows = [dict(row, id=CARD, kind="reply_draft", title="[TEST] 이어 쓴 글"), dict(row, id=CARD[:-1] + "9", kind="consult_slots", title="[TEST] 고른 시간")]
-    page.route(re.compile(r"/api/v1/cards\?"), lambda r: r.fulfill(json=dict(
-        items=rows if "filter=needs_review" in r.request.url else [], total=2, counts=dict(needs_review=2))))
+    page.route(re.compile(r"/api/v1/cards\?"), lambda r: r.fulfill(json=old_cards(rows if "filter=needs_review" in r.request.url else [],counts=dict(needs_review=2))))
     page.goto("http://localhost/teacher/inbox")
     page.get_by_text("답장 확인", exact=True).wait_for()
     assert page.get_by_text("답장 확인", exact=True).count() == page.get_by_text("시간 확정", exact=True).count() == 1

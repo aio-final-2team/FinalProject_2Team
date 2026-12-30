@@ -1,8 +1,9 @@
+import { readInbox } from "@/api/inboxCompat";
+import type { InboxQueue } from "@/api/cards";
 import { dayKST } from "@/domain/datetime";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
-import { api } from "@/api/client";
 import { careDay, careToCheck, useCareRequests, type CareItem } from "@/api/care";
 import { useSession } from "@/app/session";
 import { isNoteReplyDone, isOpenCare } from "@/domain/status";
@@ -54,13 +55,11 @@ export function HomeCare() {
   return <Link to="/teacher/care" className="card hline"><h2>오늘 케어</h2><p className="fn num f1">투약 {medication}건 · 하원 {pickup}건{unknown > 0 && ` · 날짜 확인 ${unknown}건`}</p>{check > 0 && <span className="acount f" aria-label={`확인할 요청 ${check}건`}><span className="num">{check}</span></span>}<span className="chev"><Chev /></span></Link>;
 }
 
-type CardItem = { child_id: string | null; request_type: string | null; is_urgent: boolean };
 const homeCards = async (filter: string) => {
-  const path = `/api/v1/cards?queue=${filter}&size=100`;
-  const first = await api<{ items: CardItem[]; total: number }>(`${path}&page=1`);
+  const first = await readInbox(filter as InboxQueue,1,100);
   const items = [...first.items];
   for (let page = 2; items.length < first.total; page++) {
-    const next = await api<{ items: CardItem[]; total: number }>(`${path}&page=${page}`);
+    const next = await readInbox(filter as InboxQueue,page,100);
     if (!next.items.length) throw new Error("아이별 할 일을 모두 불러오지 못했어요.");
     items.push(...next.items);
   }

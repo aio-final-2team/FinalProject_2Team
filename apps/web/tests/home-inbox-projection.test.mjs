@@ -41,3 +41,7 @@ test('[TEST] 판단할 글은 서버 home_tab대로 묶고 한건 상세는 유�
 test('[TEST] uncertain 원장보고 배너는 reports 숫자와 같은 queue를 열어요',()=>{
  assert.match(overview(),/href="\/director\/inbox\?queue=reports"[\s\S]*?먼저 볼 원장 보고 1건/);
 });
+test('[TEST] 서버가 ask로 준 상담 시간은 긴급 분류 대신 상담 확인 문구를 유지해요',()=>{
+ const html=home([card('consult','ask',{kind:'consult_slots',request_type:'consultation',inbox_filter:'uncertain'})]);
+ assert.match(html,/상담 시간, 확인하고 정하기/);assert.doesNotMatch(html,/상담, 긴급인지 정하기/);
+});

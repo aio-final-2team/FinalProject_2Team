@@ -1,10 +1,14 @@
 """[TEST] 받은함 글과 확인을 기다리는 일의 화면. 서버 응답은 시험이 정해 준 모양을 쓴다."""
 
 import re
+import os
+from pathlib import Path
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
 import pytest
+
+from tests.integration.api.old_inbox_fixture import old_cards
 
 from app import backend
 from app.mock import store
@@ -129,7 +133,7 @@ def test_cards_without_a_parent_letter_open_their_own_screen(thread):
     def cards(route):
         url = route.request.url
         items = judges if "filter=uncertain" in url else [] if "filter=needs_review" not in url else rows[:1] if "kind=daily_note" in url else rows
-        return route.fulfill(json=dict(items=items, total=len(items), counts=dict(needs_review=2, uncertain=3)))
+        return route.fulfill(json=old_cards(items,counts=dict(needs_review=2,uncertain=3),bucket="uncertain" if "filter=uncertain" in url else None))
 
     page.route(re.compile(r"/api/v1/cards\?"), cards)
     page.route(re.compile(r"/api/v1/cards/[0-9a-f-]{36}$"), lambda r: r.fulfill(json=card(
@@ -145,6 +149,8 @@ def test_cards_without_a_parent_letter_open_their_own_screen(thread):
     page.get_by_role("tab", name=re.compile(r"선생님 차례\s*4$")).wait_for()
     page.locator("a.rrow").click()
     page.get_by_role("heading", name="답변 규칙 제안").wait_for()
+    if directory := os.getenv("REVIEW_SHOTS"):
+        page.screenshot(path=Path(directory) / f"rule-{page.viewport_size['width']}.png", animations="disabled")
     assert not page.get_by_label("답장 내용").count()
     page.goto(f"http://localhost/teacher/inbox/{rows[0]['id']}")
     page.wait_for_url(re.compile("/teacher/notes"))
@@ -523,7 +529,7 @@ def test_open_inbox_shows_a_letter_that_arrives_later(thread):
         if broken:
             return route.fulfill(status=503, json={"error": {"code": "UPSTREAM_UNAVAILABLE", "message": "[TEST]"}})
         items = rows[:arrived[0]] if "filter=needs_review" in route.request.url and "kind=daily_note" not in route.request.url else []
-        return route.fulfill(json=dict(items=items, total=len(items), page=1, size=20, counts=dict(needs_review=len(items))))
+        return route.fulfill(json=old_cards(items,size=20,counts=dict(needs_review=len(items))))
 
     page.route(re.compile(r"/api/v1/cards\?"), cards)
     page.goto("http://localhost/teacher/inbox")

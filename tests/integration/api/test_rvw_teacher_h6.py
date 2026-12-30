@@ -87,9 +87,9 @@ def test_teacher_reviews_then_books(web, consultation_backend, client, parent, t
 
     def capture(name):
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-        if mode == "mock" and (directory := os.getenv("REVIEW_SHOTS")):
+        if directory := os.getenv("REVIEW_SHOTS"):
             page.evaluate("document.fonts.ready")
-            page.screenshot(path=Path(directory) / f"{width}-{name}.png", animations="disabled")
+            page.screenshot(path=Path(directory) / f"{mode}-{width}-{name}.png", animations="disabled")
 
     for path in (f"{BASE}/auth/login", f"{BASE}/cards**", url):
         page.route("http://localhost" + path, forward)

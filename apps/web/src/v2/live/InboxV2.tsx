@@ -5,6 +5,8 @@ import { SymbolMark } from "@/components/Brand";
 import { useAiAnswered, TYPE_LABEL } from "@/api/requests";
 import { Link, Navigate, useParams, useSearchParams } from "react-router";
 import { useQueries, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { readInbox } from "@/api/inboxCompat";
+import type { InboxQueue } from "@/api/cards";
 import type { InboxSummary } from "@/api/cards";
 import { ApiError, api } from "@/api/client";
 import { Chev } from "./Icons";
@@ -21,7 +23,7 @@ import { ReasonSheet, dayText, submitAction } from "./ThreadActions";
  * → 맨 아래 'AI가 바로 안내했어요'(끝남 탭 묶음). 알림장 확인은 알림장에만 둔다(12/28). 기한·보낸 분은 쓰지 않는다(12/18).
  * 데이터: GET /cards?filter=needs_review|in_progress|done (CardItem). 20건씩, 'N건 더 보기'.
  */
-type CardItem = { inbox_filter?: string; teacher_tab?: string; id: string; kind?: string; version: number; status: string; status_label: string; child_id?: string | null; child_name?: string | null; requester_name?: string | null; request_type: string | null; title: string; is_urgent: boolean; hold_until?: string | null; received_at?: string | null; finished_at?: string | null; assignee?: { id: string; display_name: string; role?: "teacher" | "director" } | null };
+type CardItem = { inbox_filter?: string; teacher_tab?: string | null; id: string; kind?: string; version: number; status: string; status_label: string; child_id?: string | null; child_name?: string | null; requester_name?: string | null; request_type: string | null; title: string; is_urgent: boolean; hold_until?: string | null; received_at?: string | null; finished_at?: string | null; assignee?: { id: string; display_name: string; role?: "teacher" | "director" } | null };
 /* 12/22 성주: 줄 글은 대화 목록처럼 "누가 · 무슨 일" (보낸 분 굵게, 아래에 글 제목, 오른쪽에 지금 할 일 칩) */
 /* 선생님 차례 탭의 칩은 상태 이름 대신 할 일(12/22), 나머지 탭은 서버 status_label 그대로 */
 const todo = (i: CardItem, tab: string) => (tab !== "needs_review" ? term(i.status_label) : i.kind === "rule_proposal" ? "켤지 정하기" : i.kind === "director_report" ? "원장님 확인 중" : i.request_type === "consultation" && i.kind !== "reply_draft" ? "시간 확정" : i.status === "done" ? "마무리하기" : "답장 확인");
@@ -35,8 +37,7 @@ const who = (i: CardItem) => (i.child_name ? `${i.child_name} 보호자` : "보�
 /* 목록 줄은 누구, 종류, 제목만(12/28 성주: 받은 시각까지 있어 글이 많다). 받은 시각은 글을 열면 제목 아래에 있다 */
 type CardList = { items: CardItem[]; total: number; summary?: InboxSummary | null };
 const cardPages = async (client: QueryClient, filter: string, pages: number, size: number): Promise<CardList> => {
-  const path = `/api/v1/cards?queue=${filter}&size=${size}`;
-  const load = (page: number) => client.fetchQuery({ queryKey: ["v2-inbox", filter, "page", size, page], queryFn: () => api<CardList>(`${path}&page=${page}`), staleTime: 10_000 });
+  const load = (page: number) => client.fetchQuery({ queryKey: ["v2-inbox", filter, "page", size, page], queryFn: () => readInbox(filter as InboxQueue,page,size), staleTime: 10_000 });
   const first = await load(1);
   const items = [...first.items];
   for (let page = 2; page <= pages && items.length < first.total; page++) {

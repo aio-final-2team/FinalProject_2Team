@@ -1,3 +1,4 @@
+import { readInbox } from "./inboxCompat";
 import { formatKST } from "@/domain/datetime";
 import { AGENT } from "@/domain/agentNames";
 import { useLiveStream } from "./stream";
@@ -32,7 +33,7 @@ export type InboxQueue = "reports" | "waiting" | "delayed" | "done_today" | "tea
 export const useInboxSummary = () => {
   const user = useSession().user;
   return useQuery({ queryKey: ["cards", "summary", user?.org_id, user?.id], enabled: !!user,
-    queryFn: () => api<CardList>("/api/v1/cards?size=1").then(r => r.summary), refetchInterval: 15_000 });
+    queryFn: () => readInbox("teacher_now",1,1).then(r => r.summary), refetchInterval: 15_000 });
 };
 type CardList = {
   total: number; page: number; size: number; items: CardItem[];
@@ -162,10 +163,10 @@ export const useCards = (filter: InboxFilter, type: TypeFilter = "all", queue?: 
     queryFn: async (): Promise<CardsResult> => {
       const apiFilter = UI_TO_API_FILTER[filter];
       /* 교사는 원장 보고 카드도 읽는다. 문의·규칙 제안 분류에 맞춰 종류별 숫자를 다시 센다 */
-      const result = await api<CardList>(`/api/v1/cards?${queue ? `queue=${queue}` : `filter=${apiFilter}`}&size=100${type === "all" || type === "rule" || teacher ? "" : `&request_type=${type}`}`);
+      const result = queue ? await readInbox(queue,1,100,type === "all" || type === "rule" || teacher ? undefined : type) : await api<CardList>(`/api/v1/cards?filter=${apiFilter}&size=100${type === "all" || type === "rule" || teacher ? "" : `&request_type=${type}`}`);
       const items = [...result.items];
       for (let page = 2; items.length < result.total; page++) {
-        const next = await api<CardList>(`/api/v1/cards?${queue ? `queue=${queue}` : `filter=${apiFilter}`}&size=100&page=${page}${type === "all" || type === "rule" || teacher ? "" : `&request_type=${type}`}`);
+        const next = queue ? await readInbox(queue,page,100,type === "all" || type === "rule" || teacher ? undefined : type) : await api<CardList>(`/api/v1/cards?filter=${apiFilter}&size=100&page=${page}${type === "all" || type === "rule" || teacher ? "" : `&request_type=${type}`}`);
         if (!next.items.length) throw new Error("받은 글을 모두 불러오지 못했어요.");
         items.push(...next.items);
       }

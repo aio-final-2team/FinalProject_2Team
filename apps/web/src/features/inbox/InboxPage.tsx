@@ -275,7 +275,7 @@ export function InboxPage({ role, base: baseProp }: { role: Exclude<Role, "paren
         {lateOnly && (
           <p className="flex items-center justify-between gap-2 rounded-md bg-tint px-3 py-2 text-footnote font-medium text-accent-ink">
             처리 기한이 지난 요청만 보고 있어요
-            <button type="button" onClick={() => { allowDraftLeave(); setParams({ filter }); }} className="h-9 shrink-0 font-bold underline">모두 보기</button>
+            <button type="button" onClick={() => { allowDraftLeave(); setParams(queue === "delayed" ? { queue: "waiting" } : { filter }); }} className="h-9 shrink-0 font-bold underline">모두 보기</button>
           </p>
         )}
         {isLoading && <SkeletonRows />}

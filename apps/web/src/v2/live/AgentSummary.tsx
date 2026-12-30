@@ -1,3 +1,4 @@
+import { readInbox } from "@/api/inboxCompat";
 import { TYPE_LABEL } from "@/domain/status";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
@@ -13,6 +14,7 @@ import { useAiAnswered } from "@/api/requests";
 import { fetchNotes } from "@/api/notes";
 import { LoadFailLine } from "./OnState";
 import { inboxReply, lineOf, replyCard } from "./cardState";
+
 
 const allCards = async <T extends { id: string }>(path: string) => {
   const first = await api<{ items: T[]; total: number }>(`${path}&page=1`);
@@ -66,7 +68,7 @@ export function AgentSummary() {
   const qs = useQueries({
     queries: [
       { enabled: !!cls, refetchInterval: 30_000, queryKey: ["v2-sum-notes", cls, today], queryFn: () => fetchNotes(cls, today).then((items) => { const of = (f: (n: typeof items[number]) => boolean) => items.filter(f).length; return { kid: items.find((n) => n.status !== "ready" && n.status !== "sent")?.child_id, check: of((n) => n.status !== "ready" && n.status !== "sent"), left: of((n) => n.status !== "sent"), sent: of((n) => n.status === "sent") }; }) },
-      { refetchInterval: 30_000, queryKey: ["v2-sum-cards"], queryFn: () => allCards<Card>("/api/v1/cards?queue=teacher_now&size=100").then((r) => r.items) },
+      { refetchInterval: 30_000, queryKey: ["v2-sum-cards"], queryFn: async () => { const first=await readInbox("teacher_now"); const items=[...first.items]; for(let p=2;items.length<first.total;p++) { const next=await readInbox("teacher_now",p); if(!next.items.length) break; items.push(...next.items); } return items; } },
       { enabled: !!cls, refetchInterval: 30_000, queryKey: ["v2-sum-photos", cls, today], queryFn: () => api<{ items: { status: string }[]; blurry?: string[]; review: { decision: string; photo_id: string }[] }>(`/api/v1/classrooms/${cls}/class-photos?taken_on=${today}`).then((r) => ({ faces: r.review.filter((x) => x.decision === "ambiguous" && !r.blurry?.includes(x.photo_id) /* 흐려서 뺀 사진은 묻지 않는다 */).length, working: r.items.some((p) => p.status === "processing"), sorted: r.items.filter((p) => p.status === "ready" || p.status === "published").length })) },
       { refetchInterval: 30_000, queryKey: ["v2-sum-cal", month.from], queryFn: () => api<CalendarOut>(`/api/v1/calendar?from=${month.from}&to=${month.to}`).then((r) => calendarConflicts(r.items).map((group) => group.event)) },
 
@@ -81,7 +83,7 @@ export function AgentSummary() {
   const kids = useKids();
   const open = cards.data ?? [];
   const byCard = new Map(reviews.filter((r) => r.target.card_id).map((r) => [r.target.card_id!, r]));
-  const judges = open.filter((c) => c.inbox_filter === "uncertain");
+  const judges = open.filter((c) => c.kind !== "director_report" && c.inbox_filter === "uncertain" && ["inquiry", "complaint"].includes(c.request_type ?? ""));
   const asks = open.filter((c) => c.home_tab === "ask");
   const askLine = (c: Card) => {
     const r = byCard.get(c.id), what = TYPE[c.request_type ?? ""] ?? "글", mix = mixed.byCard.get(c.id);

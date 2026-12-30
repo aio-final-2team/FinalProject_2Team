@@ -8,6 +8,8 @@ from uuid import uuid4
 
 import pytest
 
+from tests.integration.api.old_inbox_fixture import old_cards
+
 from app import backend
 from app.mock import seed, store
 from tests.integration.api.helpers import create
@@ -106,7 +108,7 @@ def test_first_to_decide_offers_buttons_only_where_the_server_reclassifies(scree
     def cards(route):
         f = re.search(r"filter=(\w+)", route.request.url)
         items = judges if f and f.group(1) == "uncertain" else []
-        return route.fulfill(json=dict(items=items, total=len(items), counts={}))
+        return route.fulfill(json=old_cards(items,bucket=f.group(1) if f else None))
 
     page = screen(card(), "/teacher/checks")
     page.route(re.compile(r"/api/v1/cards\?"), cards)
