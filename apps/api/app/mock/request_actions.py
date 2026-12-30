@@ -92,6 +92,9 @@ def message(user, request_id, body, *, background_tasks=None, all_days=False):
         msg = store.Message(store.state().next_int(), req.id, "user", user.id, body)
         store.state().messages.append(msg)
         if req.type in CARE_REQUEST_TYPES:
+            if req.type == "pickup":
+                from app.core.pickup_notice import READ
+                req.care_detail.pop(READ, None)
             store.set_request_status(req, "received", action="message_added", actor_type="user", actor_id=user.id,
                                      care_message=True, message_id=msg.id, version=care.view(req)["version"] + 1)
             from app.mock.notes import care_changed
@@ -114,9 +117,10 @@ def message(user, request_id, body, *, background_tasks=None, all_days=False):
                 card.updated_at = store.now()
                 card.version += 1
             store.set_request_status(req, "awaiting_review", action="returned", card=card, actor_type="user", actor_id=user.id)
-        ids = [r.id for r in day_group(req)] if all_days else [req.id]
-    from app.modules.requests import pickup_notice
-    pickup_notice.enqueue(background_tasks, ids, mode="mock")
+        ids = ([r.id for r in day_group(req) if r.status not in ("completed", "rejected")] if all_days else [req.id]) if req.type == "pickup" else []
+    if ids:
+        from app.modules.requests import pickup_notice
+        pickup_notice.enqueue(background_tasks, ids, mode="mock")
     return {"message": msg.__dict__ | {"sender_role": msg.sender_role}}
 
 

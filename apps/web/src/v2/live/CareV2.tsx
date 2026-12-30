@@ -155,7 +155,7 @@ export default function CareV2() {
     return (
       <ListRow key={c.id} onClick={() => setSheet(c)} name={c.child_name} childId={c.child_id} wrap title={said ? careSaidShort(said.body) : careWhat(c)}
         meta={<><span className={`when${said || careTimeOf(c) ? "" : " needs-time"}`}>{said ? SAID_LABEL : careWhen(c)}</span>{isLate(c, careTimeOf(c)) && <em className="lt">지남</em>} · {c.child_name}</>}
-        note={(baseNote || unregNote || modelNote) ? <>{baseNote}{unregNote && <span className="cap" style={{ display: "block", color: "var(--danger)", fontWeight: 700 }}>{unregNote}</span>}{modelNote && <span role="note" className="cap" style={{display:"block",color:"var(--danger)",fontWeight:700}}>{modelNote}</span>}</> : undefined}
+        note={(baseNote || unregNote || modelNote) ? <>{baseNote}{unregNote && <span className="cap" style={{ display: "block", color: "var(--danger)", fontWeight: 700 }}>{unregNote}</span>}{modelNote && <span role="note" className="cap" style={c.pickup_notice?.state === "pending" ? {display:"block",color:"var(--ink2)"} : {display:"block",color:"var(--danger)",fontWeight:700}}>{modelNote}</span>}</> : undefined}
         state={c.next_action === "confirm" ? "확인 전" : c.next_action === "complete" ? (c.type === "medication" ? "투약 전" : "인계 전") : undefined} mine />
     );
   };

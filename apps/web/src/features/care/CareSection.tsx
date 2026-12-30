@@ -143,7 +143,7 @@ export function CareSection({ classroomId, all, initialType = "pickup", request 
                 ))}
               </span>
             )}
-            {pickupNotice(c) && <span role="note" className="mt-1 block text-footnote font-semibold text-danger">{pickupNotice(c)}</span>}
+            {pickupNotice(c) && <span role="note" className={`mt-1 block text-footnote font-semibold ${c.pickup_notice?.state === "pending" ? "text-ink2" : "text-danger"}`}>{pickupNotice(c)}</span>}
             {c.result_line && <span className="mt-1 block text-footnote font-semibold text-ok">{c.result_line}</span>}
             {c.status === "rejected" && <span className="mt-1 block text-footnote font-semibold text-ink2">{isCancelled(c) ? "보호자가 취소했어요" : "거절했어요"}</span>}
           </span>
@@ -366,7 +366,7 @@ function Original({ id, type }: { id: string; type: CareItem["type"] }) {
           </div>
         ))}
       </dl>
-      {type === "pickup" && pickupNotice(d) && <p role="note" className="mt-2 text-callout font-semibold text-danger">{pickupNotice(d)}</p>}
+      {type === "pickup" && pickupNotice(d) && <p role="note" className={`mt-2 text-callout font-semibold ${d?.pickup_notice?.state === "pending" ? "text-ink2" : "text-danger"}`}>{pickupNotice(d)}</p>}
     </div>
   );
 }

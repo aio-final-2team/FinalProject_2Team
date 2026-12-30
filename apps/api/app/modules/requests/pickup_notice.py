@@ -1,11 +1,12 @@
 """인계자 칸이 차 있어도 글과 견줘요. 모델 호출은 연결 밖, 저장은 현재 글·칸·실행을 재확인해요."""
+import argparse
 import json
 import logging
-import os
 from contextlib import nullcontext
 from copy import deepcopy
 from datetime import timedelta
 from pathlib import Path
+from time import monotonic
 from uuid import UUID, uuid4
 
 import agents.llm
@@ -120,11 +121,23 @@ def propose(current, messages, about, model, *, family_context=None):
     return {"differs": answer["differs"], "person": person}
 
 
+def _consented(row, mode):
+    from app.core.auth import CurrentUser
+    user = CurrentUser(id=row["requester_id"], org_id=row["org_id"], role="parent")
+    if mode == "mock":
+        from app.mock import consents
+        return consents.get(user)["complete"]
+    from app.modules.consents import consents
+    return consents.get(user)["complete"]
+
+
 def read(request_id, model=None, *, mode="db", _before=None):
-    if model is None and not os.getenv("LLM_MODEL_SUPERVISOR"):
+    if model is None and not policy.enabled():
         return False
     before = _before or _snapshot(request_id, mode)
     if before is None or not policy.eligible(before[1], policy.now()):
+        return False
+    if not _consented(before[0], mode):
         return False
     at, run_id = policy.now(), str(uuid4())
     def claim(previous):
@@ -152,7 +165,9 @@ def read(request_id, model=None, *, mode="db", _before=None):
         result.pop("retry_at", None)
         if error is not None and not error.format and error.error_type != "name_restore":
             failures = result.get("failures", 0) + 1
-            result.update(state="failed", failures=failures, retry_at=policy.retry_at(policy.now(), failures))
+            result.update(state="unreadable" if failures >= policy.FAILURE_LIMIT else "failed", failures=failures)
+            if failures < policy.FAILURE_LIMIT:
+                result["retry_at"] = policy.retry_at(policy.now(), failures)
         elif answer is None:
             bad = result.get("bad_answers", 0) + 1
             result.update(state="unreadable" if bad >= policy.BAD_ANSWER_LIMIT else "invalid", bad_answers=bad)
@@ -165,26 +180,102 @@ def read(request_id, model=None, *, mode="db", _before=None):
     return stored is not None and answer is not None
 
 
+def _run_background(request_ids, *, mode):
+    for request_id in request_ids:
+        try:
+            read(request_id, mode=mode)
+        except Exception as error:
+            log.warning("인계자 글 백그라운드 확인 실패 error_type=%s", type(error).__name__)
+
+
 def enqueue(background_tasks, request_ids, *, mode):
-    if background_tasks is not None:
-        for request_id in request_ids:
-            background_tasks.add_task(read, request_id, mode=mode)
+    ids = list(request_ids)
+    if background_tasks is not None and ids:
+        background_tasks.add_task(_run_background, ids, mode=mode)
 
 
-def sweep(limit=5, *, mode="db"):
-    if not os.getenv("LLM_MODEL_SUPERVISOR") or limit <= 0:
+def read_derived(request_id):
+    """분리(care-split)나 형제 복사(copied_from)로 생긴 하원 요청을 주기 점검 전에 바로 대조해요."""
+    if not policy.enabled():
+        return
+    with transaction() as conn:
+        ids = list(conn.scalars(text("""
+            SELECT id FROM requests
+            WHERE type='pickup' AND status IN ('received','assigned')
+              AND (care_detail->>'copied_from'=:rid
+                OR (id=:id AND client_request_id LIKE 'care-split:%'))
+        """), {"rid": str(request_id), "id": request_id}))
+    if ids:
+        _run_background(ids, mode="db")
+
+
+def sweep(limit=20, *, mode="db", budget_seconds=policy.SWEEP_BUDGET_SECONDS):
+    if not policy.enabled() or (limit is not None and limit <= 0):
         return 0
     at = policy.now()
     if mode == "mock":
         from app.mock import store
         with store._lock:
-            snapshots = [_snapshot(r.id, mode) for r in store.state().requests.values() if r.type == "pickup" and r.status in ("received", "assigned")]
+            snapshots = [
+                _snapshot(r.id, mode)
+                for r in store.state().requests.values()
+                if r.type == "pickup" and r.status in ("received", "assigned") and _consented(r.__dict__, mode)
+            ]
     else:
+        from app.core.consents import required_items
+        from app.modules.consents import consents as db_consents
+        consent_items = required_items("parent")
         with transaction() as conn:
-            rows = conn.execute(text("""SELECT * FROM requests WHERE type='pickup' AND status IN ('received','assigned')
-                AND (care_date>=:today OR care_date IS NULL AND NOT COALESCE((care_detail->>'split_date_unclear')::boolean,false)
-                  AND (created_at AT TIME ZONE 'Asia/Seoul')::date>=:today)"""), {"today": at.date()}).mappings().all()
+            rows = conn.execute(text("""SELECT * FROM requests r WHERE r.type='pickup' AND r.status IN ('received','assigned')
+                AND (r.care_date>=:today OR r.care_date IS NULL AND NOT COALESCE((r.care_detail->>'split_date_unclear')::boolean,false)
+                  AND (r.created_at AT TIME ZONE 'Asia/Seoul')::date>=:today)
+                AND (SELECT count(*) FROM user_consents s
+                     WHERE s.org_id=r.org_id AND s.user_id=r.requester_id
+                       AND s.terms_version=:consent_version AND s.item=ANY(:consent_items))=:consent_total
+                AND NOT (
+                  COALESCE((r.care_detail->'pickup_text_check'->>'input_version')::int, -1)=:input_version
+                  AND (
+                    r.care_detail->'pickup_text_check'->>'state' IN ('checked','unclear','unreadable')
+                    OR COALESCE((r.care_detail->'pickup_text_check'->>'failures')::int, 0)>=:failure_limit
+                  )
+                  AND r.care_detail->'pickup_text_check'->'token'->>1
+                      =COALESCE(r.care_date::text, (r.created_at AT TIME ZONE 'Asia/Seoul')::date::text)
+                  AND NOT EXISTS (
+                    SELECT 1 FROM request_messages m
+                    WHERE m.request_id=r.id AND m.org_id=r.org_id AND m.sender_type='user' AND m.sender_id=r.requester_id
+                      AND NOT (COALESCE(r.care_detail->'pickup_text_check'->'message_ids', '[]'::jsonb) @> to_jsonb(m.id))
+                  )
+                )"""), {
+                "today": at.date(),
+                "consent_version": db_consents.CONSENT_VERSION,
+                "consent_items": consent_items,
+                "consent_total": len(consent_items),
+                "input_version": policy.INPUT_VERSION,
+                "failure_limit": policy.FAILURE_LIMIT,
+            }).mappings().all()
             snapshots = _db_snapshots(conn, rows)
     pending = [s for s in snapshots if s and policy.eligible(s[1], at) and policy.due(policy.result_for(s[0]["care_detail"], s[1], s[2]), at)]
     pending.sort(key=policy.order)
-    return sum(read(s[0]["id"], mode=mode, _before=s) for s in pending[:limit])
+    targets = pending if limit is None else pending[:limit]
+    started = monotonic()
+    done = 0
+    for attempt, snapshot in enumerate(targets):
+        if budget_seconds is not None and budget_seconds > 0 and attempt > 0 and monotonic() - started >= budget_seconds:
+            break
+        try:
+            if read(snapshot[0]["id"], mode=mode, _before=snapshot):
+                done += 1
+        except Exception as error:
+            log.warning("인계자 글 주기 확인 실패 error_type=%s", type(error).__name__)
+    return done
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="배포 직후 오늘·앞날 열린 하원 요청의 인계자 대조를 일괄 실행해요.")
+    parser.add_argument("--limit", type=int, default=200, help="최대 처리 건수 (0이면 제한 없음)")
+    parser.add_argument("--budget", type=float, default=0.0, help="시간 예산(초, 0이면 제한 없음)")
+    parser.add_argument("--mode", choices=("db", "mock"), default="db")
+    args = parser.parse_args()
+    count = sweep(limit=None if args.limit <= 0 else args.limit, mode=args.mode,
+                  budget_seconds=None if args.budget <= 0 else args.budget)
+    print(json.dumps({"checked": count}, ensure_ascii=False))

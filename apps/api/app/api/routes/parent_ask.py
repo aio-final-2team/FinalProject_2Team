@@ -25,7 +25,10 @@ def parent_question(body: ParentAskIn, user: CurrentUser = Depends(require_roles
     if not complete(user):  # AI 처리 동의가 없으면 글을 국외 AI에 보내지 않고 지금 방식으로 답해요
         return parent_ask.rule_plan(body.text)
     from app.core.config import settings
-    family_context, about = pickup_context.load(user.org_id, body.child_id, user.id, mode=settings.data_backend)
+    family_context, about = pickup_context.load(
+        user.org_id, body.child_id, user.id, mode=settings.data_backend,
+        include_registered_names=body.chosen_type == "pickup",
+    )
     events, closed = days_around(user, parent_ask.kst_today())
     with ai_run("request", "supervisor", org_id=user.org_id, child_id=body.child_id, target_type="parent_ask"):
         return parent_ask.plan(body.text, body.recent, body.opened_note_date, names=about.names, family_context=family_context,

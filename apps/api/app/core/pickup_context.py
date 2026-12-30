@@ -11,7 +11,7 @@ def _relation(value):
     return {"relation_to_child": value if known else None, "relation_known": known}
 
 
-def load(org_id, child_id, author_id, *, mode):
+def load(org_id, child_id, author_id, *, mode, include_registered_names=True):
     """서버가 확인한 원·아이·글쓴이 ID만 받아요. 연락처·로그인 ID·아이 기록·다른 집 가족은 보내지 않아요."""
     if mode == "mock":
         from app.mock import care, store
@@ -57,12 +57,13 @@ def load(org_id, child_id, author_id, *, mode):
                 ).mappings()
             ]
     author_relation = next((p["relation"] for p in people if p["id"] == author_id), None)
+    ordered = sorted(people, key=lambda p: (p["name"] if include_registered_names else (p["relation"] or ""), str(p["id"])))
     data = {
         "child": {"name": child_name, "name_is_unique": names.count(child_name) == 1},
         "author": {"name": author_name, **_relation(author_relation)},
         "registered_people": [
-            {"name": p["name"], **_relation(p["relation"])}
-            for p in sorted(people, key=lambda p: (p["name"], str(p["id"])))
+            ({**({"name": p["name"]} if include_registered_names else {}), **_relation(p["relation"])})
+            for p in ordered
         ],
     }
     # 이 아이도 가리되, context.child.name과 본문에는 같은 자리표를 써서 다른 아이와 구분해요.

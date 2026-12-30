@@ -5,9 +5,10 @@ import re
 def medication_problem(fields):
     dose = re.fullmatch(r'([+-]?(?:\d+(?:\.\d+)?|\.\d+))\s*[a-zA-Z가-힣㎖]*', (fields.get('medication_dose') or '').strip())
     value = fields.get('medication_dose') or ''
-    # 붙여 쓴 이음표·숫자 범위는 두고, 독립된 음수 부호와 유니코드 minus만 잡아요.
-    negative = any(m[0].startswith('−') or (not value[:m.start()] or not value[m.start()-1].isalnum())
-                   and not re.search(r'\d\s*$', value[:m.start()])
+    # 부호 앞에 숫자가 없고, 앞 글자에 바로 붙은 이음표나 '말 - 숫자' 구분자가 아닐 때만 음수로 봐요.
+    negative = any((not value[:m.start()] or not value[m.start() - 1].isalnum())
+                   and not re.search(r'\d', value[:m.start()])
+                   and not (value[:m.start()].strip() and m[0][1:2].isspace())
                    for m in re.finditer(r'[-−]\s*(?:\d+(?:\.\d+)?|\.\d+)', value))
     if negative or dose and float(dose[1]) <= 0:
         return 'medication_dose', '먹일 양이 0 이하예요. 약 봉투의 양을 다시 확인해 주세요.'

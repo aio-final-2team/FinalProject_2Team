@@ -53,22 +53,30 @@ else:
             return getattr(requests, name)
 
         def create(self, user, *, background_tasks, **data):
-            req, created = requests.create(user, background_tasks=background_tasks, **data)
+            req, created = requests.create(user, background_tasks=background_tasks, enqueue_pickup=False, **data)
             if created:
-                for day in requests.open_days(user, req["id"]) if data.get("care_dates") or data.get("medications") else [req["id"]]:
+                days = requests.open_days(user, req["id"]) if data.get("care_dates") or data.get("medications") else [req["id"]]
+                for day in days:
                     jobs.dispatch_if_a(day, background_tasks)
+                if req["type"] == "pickup":
+                    from app.modules.requests import pickup_notice
+                    pickup_notice.enqueue(background_tasks, days, mode="db")
             return req, created
 
         def message(self, user, request_id, body, *, background_tasks, all_days=False):
             days = requests.open_days(user, request_id) if all_days else [request_id]  # 글을 붙인 날을 모두 바로 읽어요
-            response = requests.message(user, request_id, body, background_tasks=background_tasks, all_days=all_days)
+            response = requests.message(user, request_id, body, background_tasks=background_tasks, all_days=all_days, enqueue_pickup=False)
             for day in days:
                 jobs.dispatch_if_a(day, background_tasks)
+            from app.modules.requests import pickup_notice
+            pickup_notice.enqueue(background_tasks, days, mode="db")
             return response
 
         def update_care(self, user, request_id, body, *, background_tasks):
-            response = requests.update_care(user, request_id, body, background_tasks=background_tasks)
+            response = requests.update_care(user, request_id, body, background_tasks=background_tasks, enqueue_pickup=False)
             jobs.dispatch_if_a(request_id, background_tasks)  # 앞서 이어 쓴 글이 고친 칸과 어긋나는지 다시 읽어요
+            from app.modules.requests import pickup_notice
+            pickup_notice.enqueue(background_tasks, [request_id], mode="db")
             return response
 
     class NoteActions:

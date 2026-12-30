@@ -98,7 +98,9 @@ def test_another_person_mentioned_in_a_valid_handoff_is_not_a_keyword_conflict(c
 
 
 @pytest.mark.parametrize("answer", [ModelError("[TEST] timeout"), {}, {"differs": False}, {"differs": True, "person": "없는 사람"}])
-def test_failure_is_pending_and_retried_without_losing_the_request(client, parent, teacher, care_backend, answer, _notice_clock):
+def test_failure_is_pending_and_retried_without_losing_the_request(client, parent, teacher, care_backend, answer, _notice_clock, monkeypatch):
+    monkeypatch.setenv("LLM_MODEL_SUPERVISOR", "[TEST]")
+    monkeypatch.setattr("app.modules.requests.pickup_notice.enqueue", lambda *a, **kw: None)
     rid = pickup(client, parent)
     reader = Reader()
     reader.answer = answer

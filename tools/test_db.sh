@@ -64,7 +64,7 @@ DATA_BACKEND=mock python -m pytest -q -rs tests/integration/api/test_auth.py tes
     tests/integration/api/test_consultation_screen.py tests/integration/api/test_consultation_cancel.py tests/integration/api/test_consult_again.py \
     tests/integration/api/test_memories.py \
     tests/integration/api/test_memory_learning.py tests/integration/api/test_memory_parent.py tests/integration/api/test_memory_note_evidence.py \
-    tests/integration/api/test_consultation_reminders.py tests/integration/api/test_care_requests.py tests/integration/api/test_pickup_who_check.py tests/integration/api/test_medication_actual_time.py tests/integration/api/test_bus_pickup.py tests/integration/api/test_care_safety_review.py tests/integration/api/test_pickup_method_notice.py tests/integration/api/test_pickup_notice.py tests/integration/api/test_pickup_notice_policy.py tests/integration/api/test_pickup_context.py \
+    tests/integration/api/test_consultation_reminders.py tests/integration/api/test_care_requests.py tests/integration/api/test_pickup_who_check.py tests/integration/api/test_medication_actual_time.py tests/integration/api/test_bus_pickup.py tests/integration/api/test_care_safety_review.py tests/integration/api/test_pickup_method_notice.py tests/integration/api/test_pickup_notice.py tests/integration/api/test_pickup_notice_policy.py tests/integration/api/test_pickup_context.py tests/integration/api/test_pickup_review.py \
     tests/integration/api/test_feed.py tests/integration/api/test_consents.py \
     tests/integration/api/test_busy_blocks.py tests/integration/api/test_daily_records.py \
     tests/integration/api/test_note_replies.py \
