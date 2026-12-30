@@ -78,7 +78,8 @@ def test_checks_stay_with_teacher(notebook, client, teacher, parent, note_photo_
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
     # 현재 활동 카드는 처음 한 건을 고른다. 둘째를 더 고르고 첫째 문장을 고친다.
-    cards.nth(1).get_by_role("checkbox", name="책 읽기", exact=True).check(force=True)
+    cards.nth(1).locator("label").first.click()
+    expect(cards.nth(1).get_by_role("checkbox", name="책 읽기", exact=True)).to_be_checked()
     first = cards.first
     first.get_by_role("button", name="문장 고치기").click()
     editor = first.get_by_role("textbox", name="블록 놀이 문장", exact=True)
@@ -86,7 +87,7 @@ def test_checks_stay_with_teacher(notebook, client, teacher, parent, note_photo_
     editor.fill(EDIT)
     first.get_by_role("button", name="다 고쳤어요").click()
     page.get_by_role("button", name="알림장 자료", exact=True).click()
-    page.get_by_role("button", name="활동 직접 쓰기").click()
+    page.get_by_role("button", name="활동 찾기", exact=True).click()
     cards.first.get_by_text(EDIT, exact=True).wait_for()
     page.get_by_role("button", name="활동 2개로 초안 만들기", exact=True).click()
     page.wait_for_url("**/teacher/notes/check")

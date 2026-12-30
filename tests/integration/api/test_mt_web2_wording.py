@@ -55,7 +55,7 @@ def test_memory_names_and_delete_preview(web, role, tmp_path):
     if role == "parent":
         assert "유치온은 확인하신 내용만 참고해요." in page.locator("body").inner_text()
     else:
-        assert "메모리 에이전트가 내 결정에서 배운 내용이에요." in page.locator("main").inner_text()
+        assert "메모리 에이전트가 내 결정에서 배운 내용이에요." in page.locator("main").last.inner_text()
     page.get_by_role("button", name="이 기억 지우기", exact=True).click()
     assert page.get_by_text("지우면 유치온이 더 이상 이 내용을 참고하지 않아요.", exact=True).is_visible()
     shot(page, tmp_path, f"x3-memory-{role}")
@@ -88,7 +88,7 @@ def test_quoted_checker_notice_inside_answer_stays_unchanged(web):
     page.get_by_role("button", name="보내기", exact=True).click()
     from playwright.sync_api import expect
     expect(page.locator(".bub.ans")).to_have_text(answer)
-    assert "체크 에이전트" not in page.locator("main").inner_text()
+    assert "체크 에이전트" not in page.locator("main").last.inner_text()
 
 
 def test_parent_automatic_notice_and_album(web, tmp_path):
