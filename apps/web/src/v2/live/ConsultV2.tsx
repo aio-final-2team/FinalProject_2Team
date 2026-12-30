@@ -736,7 +736,7 @@ type ActionRow = NoteAction & { id: number };
 const UNDECIDED = "미정";
 const MAX_ACTIONS = 20, MAX_LINES = 20, MAX_SUMMARY = 5000; /* 서버 schemas/consultation_notes.py와 같은 한도 */
 const SENSITIVE_KIND: Record<SensitiveMention["kind"], string> = { health: "건강", family: "가족", other: "기타" };
-function ActionRows({ rows, onChange, ta }: { rows: ActionRow[]; onChange: (rows: ActionRow[]) => void; ta: { className: string; style: React.CSSProperties } }) {
+function ActionRows({ rows, onChange, ta }: { rows: ActionRow[]; onChange: (rows: ActionRow[]) => void; ta: { className: string; style: React.CSSProperties; readOnly: boolean } }) {
   const set = (id: number, part: Partial<NoteAction>) => onChange(rows.map((r) => (r.id === id ? { ...r, ...part } : r)));
   const small = { ...ta, style: { ...ta.style, minWidth: 0 } };
   return (
@@ -749,10 +749,10 @@ function ActionRows({ rows, onChange, ta }: { rows: ActionRow[]; onChange: (rows
             <F label="누가"><input {...small} placeholder={UNDECIDED} maxLength={200} value={r.who} onChange={(e) => set(r.id, { who: e.target.value })} /></F>
             <F label="언제"><input {...small} placeholder={UNDECIDED} maxLength={200} value={r.when} onChange={(e) => set(r.id, { when: e.target.value })} /></F>
           </div>
-          <button type="button" className="cap" aria-label={`함께 정한 일 ${i + 1} 지우기`} style={{ alignSelf: "flex-end", minHeight: 32, padding: "0 6px", fontWeight: 700 }} onClick={() => onChange(rows.filter((x) => x.id !== r.id))}>지우기</button>
+          <button type="button" className="cap" disabled={ta.readOnly} aria-label={`함께 정한 일 ${i + 1} 지우기`} style={{ alignSelf: "flex-end", minHeight: 32, padding: "0 6px", fontWeight: 700 }} onClick={() => onChange(rows.filter((x) => x.id !== r.id))}>지우기</button>
         </div>
       ))}
-      {rows.length < MAX_ACTIONS && <button type="button" className="btn sm" onClick={() => onChange([...rows, { id: Math.max(0, ...rows.map((r) => r.id)) + 1, what: "", who: "", when: "" }])}>한 줄 더하기</button>}
+      {rows.length < MAX_ACTIONS && <button type="button" className="btn sm" disabled={ta.readOnly} onClick={() => onChange([...rows, { id: Math.max(0, ...rows.map((r) => r.id)) + 1, what: "", who: "", when: "" }])}>한 줄 더하기</button>}
     </div>
   );
 }
@@ -770,7 +770,8 @@ function NoteEdit({ n, bookingId }: { n: ConsultNote; bookingId: string }) {
   const content: NoteContent = { summary: summary.trim(), parent_concerns: unlines(concerns), agreed_actions: trimmed.map((a) => ({ what: a.what, who: a.who || UNDECIDED, when: a.when || UNDECIDED })), sensitive_mentions: base.sensitive_mentions, follow_up_date: follow || null };
   const tooMany = content.parent_concerns.length > MAX_LINES;
   const ok = content.summary.length > 0 && !noWhat && !tooMany;
-  const ta = { className: "field", style: { width: "100%", borderRadius: 12, padding: "10px 12px", fontSize: 15, lineHeight: 1.5, background: "transparent", resize: "vertical" as const } };
+  // 저장·확정 응답이 와서 기준을 바꿀 때까지 보낸 기록과 입력값이 같도록 둔다.
+  const ta = { className: "field", readOnly: m.isPending, style: { width: "100%", borderRadius: 12, padding: "10px 12px", fontSize: 15, lineHeight: 1.5, background: "transparent", resize: "vertical" as const } };
   return (
     <>
       <OnSay say={n.content ? "기록 초안을 확인하고 확정해 주세요." : "받아쓰기만 됐고 요약은 만들지 못했어요. 받아쓴 글을 보고 기록을 직접 적어 주세요."}>
@@ -795,7 +796,7 @@ function NoteEdit({ n, bookingId }: { n: ConsultNote; bookingId: string }) {
             <ul style={{ margin: 0, paddingLeft: 18, fontSize: 14, lineHeight: 1.5 }}>{base.sensitive_mentions.map((x, i) => <li key={i}><b>{SENSITIVE_KIND[x.kind]}</b> · {x.sentence}</li>)}</ul>
           </div>
         )}
-        <F label="다시 볼 날"><input type="date" className="field" value={follow} onChange={(e) => setFollow(e.target.value)} style={{ height: 44, borderRadius: 12, padding: "0 12px", fontSize: 15, background: "transparent" }} /></F>
+        <F label="다시 볼 날"><input type="date" className="field" readOnly={m.isPending} value={follow} onChange={(e) => setFollow(e.target.value)} style={{ height: 44, borderRadius: 12, padding: "0 12px", fontSize: 15, background: "transparent" }} /></F>
       </section>
       {tooMany && <p className="fn" role="status" style={{ textAlign: "center" }}>보호자 걱정은 {MAX_LINES}줄까지 적을 수 있어요. 지금 {content.parent_concerns.length}줄이에요.</p>}
       {noWhat && <p className="fn" role="status" style={{ textAlign: "center" }}>함께 정한 일에 무엇을 할지 적거나, 그 줄을 지워 주세요.</p>}
