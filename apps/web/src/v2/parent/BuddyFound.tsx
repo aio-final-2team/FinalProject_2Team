@@ -17,17 +17,26 @@ import { ConsultLine, ReqLine } from "./Todo";
 
 export type What = "photos" | "supplies" | "child_day" | "meal" | "medication" | "pickup" | "calendar" | "notices" | "my_requests" | "consultation" | "bus";
 export type Look = { what: What; from: string; to: string; need?: string | null };
-type Remaining = { what: What; need?: string | null; from: string | null; to: string | null; reason: "count" | "period" | "expired" | "future" | "invalid" };
-export type Plan = { remaining?: Remaining[]; source: "ai" | "rule"; look: Look[]; send: { type: RequestType; date: string | null; care?: CareInput | null; meds?: CareInput[]; question?: boolean; dates?: string[]; closed?: string[]; more?: boolean; extends_sent?: boolean; date_unclear?: boolean } | null; risk_level: "normal" | "urgent"; adds_to_sent?: boolean };
+export type Remaining = { what: What; need?: string | null; from: string | null; to: string | null; reason: "count" | "period" | "expired" | "future" | "invalid" };
+export type CancelKind = "medication" | "pickup" | "consultation" | "any";
+export type Plan = { remaining?: Remaining[]; source: "ai" | "rule"; look: Look[]; send: { type: RequestType; date: string | null; care?: CareInput | null; meds?: CareInput[]; question?: boolean; dates?: string[]; closed?: string[]; more?: boolean; extends_sent?: boolean; date_unclear?: boolean } | null; risk_level: "normal" | "urgent"; adds_to_sent?: boolean; cancel?: CancelKind };
 
 const NOTE_KEYS: Partial<Record<What, string[]>> = { supplies: ["supplies"], child_day: ["child", "day"], meal: ["meal"], medication: ["medication"], pickup: ["pickup"] };
 const WHAT_LABEL: Record<What, string> = { photos: "사진", supplies: "준비물", child_day: "아이 이야기", meal: "식단", medication: "투약", pickup: "하원", calendar: "원 일정", notices: "안내문", my_requests: "보낸 요청", consultation: "상담", bus: "버스" };
 export function remainingLine(item: Remaining) {
+  const farSupplies =
+    item.what === "supplies" &&
+    item.reason === "future" &&
+    !!item.from &&
+    item.from === item.to &&
+    item.from > addDay(kstDate(0), 31);
   const why = {
     count: "한 번에 네 가지까지 볼 수 있어요. 따로 물어봐 주세요.",
     period: "한 번에 31일까지 볼 수 있어요. 기간을 나눠 물어봐 주세요.",
     expired: "지난 366일까지만 찾아볼 수 있어요.",
-    future: item.what === "supplies" ? "준비물을 들고 갈 날짜를 알려 주세요." : "아직 기록이 없는 날이에요.",
+    future: farSupplies
+      ? "오늘부터 31일 뒤까지만 찾아볼 수 있어요. 가까워지면 다시 물어봐 주세요."
+      : item.what === "supplies" ? "준비물을 들고 갈 날짜를 알려 주세요." : "아직 기록이 없는 날이에요.",
     invalid: "날짜를 다시 알려 주세요.",
   };
   return `${WHAT_LABEL[item.what]}${item.from && item.to ? ` ${span(item.from, item.to)}` : ""} · ${why[item.reason]}`;
@@ -53,10 +62,11 @@ export const dayFull = (d: string) => `${md(d)}(${weekday(d)})`;
 export const spans = (days: string[]) => days.reduce<[string, string][]>((out, d) => { const last = out[out.length - 1]; if (last && addDay(last[1], 1) === d) last[1] = d; else out.push([d, d]); return out; }, []).map(([a, b]) => span(a, b)).join(", ");
 const josa = (w: string) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c % 28 !== 0 ? "이" : "가"; };
 
-type Props = { look: Look; child: Child; name: string; onAsk?: () => void; onEmpty?: () => void };
+type Props = { look: Look; child: Child; name: string; restored?: boolean; onAsk?: () => void; onEmpty?: () => void };
 
 export function Found(p: Props) {
-  if (p.look.what === "supplies" && p.look.need && p.look.from > kstDate(0)) return <SuppliesFound {...p} />;
+  const today = kstDate(0);
+  if (p.look.what === "supplies" && p.look.need && p.look.need >= today && p.look.from > today) return <SuppliesFound {...p} />;
   if (p.look.what === "medication" || p.look.what === "pickup") return <CareFound {...p} />;
   if (p.look.what === "meal") return <MealFound {...p} />;
   if (NOTE_KEYS[p.look.what]) return <NoteFound {...p} />;
@@ -88,9 +98,15 @@ export const missingDays = (days: string[], closed: string[] | undefined, notes:
   closed ? days.filter((d, i) => !closed.includes(d) && notes[i] && !notes[i].some((n) => n.child_id === child)) : [];
 
 /** 기간 안 알림장에서 이 아이의 그 항목들 */
-function useNoteHits(look: Look, child: Child, name: string) {
+function useNoteHits(look: Look, child: Child, name: string, restored?: boolean) {
   const days = dayList(look.from, look.to);
-  const qs = useQueries({ queries: days.map((d) => ({ ...notesOn(d), staleTime: 60_000 })) });
+  const qs = useQueries({
+    queries: days.map((d) => ({
+      ...notesOn(d),
+      staleTime: restored ? 0 : 60_000,
+      ...(restored ? { refetchOnMount: "always" as const } : {}),
+    })),
+  });
   /* 원이 쉰 날은 서버 달력이 정한다(주말·공휴일·확인한 휴원). 달력을 못 읽으면 빠진 날을 말하지 않는다 */
   const closed = useQuery({ ...calendarQuery(look.from, look.to), enabled: days.length > 1 }).data?.closed_days;
   const ready = qs.every((q) => !q.isPending);
@@ -108,11 +124,11 @@ function useNoteHits(look: Look, child: Child, name: string) {
   return { days, ready, failed, hits, missing, links };
 }
 
-function NoteFound({ look, child, name, onAsk, onEmpty }: Props) {
-  const { days, ready, failed, hits, missing, links } = useNoteHits(look, child, name);
-  const fallback = look.what === "supplies" && !!look.need && ready && !failed && !hits.length;
+function NoteFound({ look, child, name, restored, onAsk, onEmpty }: Props) {
+  const { days, ready, failed, hits, missing, links } = useNoteHits(look, child, name, restored);
+  const fallback = look.what === "supplies" && !!look.need && look.need >= kstDate(0) && ready && !failed && !hits.length;
   useEmpty(ready && !failed && !fallback, hits.length, onEmpty);
-  if (fallback) return <SuppliesFound look={look} child={child} name={name} onAsk={onAsk} onEmpty={onEmpty} />;
+  if (fallback) return <SuppliesFound look={look} child={child} name={name} restored={restored} onAsk={onAsk} onEmpty={onEmpty} />;
   if (!ready) return <>알림장을 찾고 있어요.</>;
   const where = span(look.from, look.to);
   const what = WHAT_LABEL[look.what];
@@ -132,9 +148,9 @@ function NoteFound({ look, child, name, onAsk, onEmpty }: Props) {
 const dishText = (d: Dish) => d.name + (d.numbers.length ? `(${d.numbers.map((n) => d.names[n] ?? `${n}번 원에 확인 중`).join("·")})` : "");
 
 /** 식단은 알림장에 적힌 날은 알림장으로, 아직 알림장이 없는 날(오늘·앞날)은 원이 올린 식단표로 답한다 */
-function MealFound({ look, child, name, onAsk, onEmpty }: Props) {
-  const { days, ready, failed, hits, links } = useNoteHits(look, child, name);
-  const menu = useMeals(look.from, look.to, child.id);
+function MealFound({ look, child, name, restored, onAsk, onEmpty }: Props) {
+  const { days, ready, failed, hits, links } = useNoteHits(look, child, name, restored);
+  const menu = useMeals(look.from, look.to, child.id, restored ? { staleTime: 0, refetchOnMount: "always" } : undefined);
   const plan = menu.data.filter((d) => d.meals.length > 0 && !hits.some((h) => h.d === d.date));
   const broken = failed || menu.isError;
   const count = hits.length + plan.length;
@@ -161,22 +177,52 @@ function MealFound({ look, child, name, onAsk, onEmpty }: Props) {
   );
 }
 
-type Supplies = { date: string; items: { document_title: string; lines: string[] }[] };
+type Supplies = {
+  date: string;
+  items: { document_title: string; lines: string[] }[];
+  closed?: boolean;
+  closed_name?: string | null;
+  checking?: boolean;
+  next_school_day?: string | null;
+};
 export const suppliesText = (line: string) => line.replace(/^\s*-\s+/, "").replace(/\*\*|__/g, "");
 
-export function SuppliesFound({ look, child, onAsk, onEmpty }: Props) {
+export function SuppliesFound({ look, child, restored, onAsk, onEmpty }: Props) {
   const day = look.need!;
-  const query = useQuery({ queryKey: ["child-supplies", child.id, day], retry: false,
-    queryFn: () => api<Supplies>(`/api/v1/children/${child.id}/supplies?date=${day}`, { signal: AbortSignal.timeout(45_000) }) });
-  const items = query.data?.items ?? [];
-  useEmpty(!query.isPending && !query.isError, items.length, onEmpty);
+  const query = useQuery({
+    queryKey: ["child-supplies", child.id, day],
+    retry: false,
+    ...(restored ? { staleTime: 0, refetchOnMount: "always" as const } : {}),
+    queryFn: () => api<Supplies>(`/api/v1/children/${child.id}/supplies?date=${day}`, { signal: AbortSignal.timeout(45_000) }),
+  });
+  const d = query.data;
+  const items = d?.items ?? [];
+  const answered = items.length > 0 || !!d?.closed || !!d?.checking;
+  useEmpty(!query.isPending && !query.isError, answered ? 1 : 0, onEmpty);
   if (query.isPending) return <>통신문과 일정표를 찾고 있어요.</>;
   if (query.isError) return <>지금은 찾지 못했어요. 잠시 뒤 다시 물어봐 주세요.</>;
   const when = `${md(day)}(${weekday(day)})`;
-  return <Shell line={items.length ? `${when} 준비물은 이렇게 안내했어요.` : `${when} 준비물은 통신문과 일정표에 아직 없어요.`}
-    onAsk={onAsk} quiet={!!onEmpty || !!items.length}>
+  const why = d?.closed_name && d.closed_name !== "쉬는 날" ? `(${d.closed_name})` : "";
+  const nextWhen = d?.next_school_day ? `${md(d.next_school_day)}(${weekday(d.next_school_day)})` : "";
+  const line = d?.closed && d.checking
+    ? `${when}은 원이 쉬는 날이에요${why}. 다음 등원일은 원에서 일정을 확인 중이에요.`
+    : d?.closed && d.next_school_day
+      ? items.length
+        ? `${when}은 원이 쉬는 날이에요${why}. 다음 등원일인 ${nextWhen} 준비물은 이렇게 안내했어요.`
+        : `${when}은 원이 쉬는 날이에요${why}. 다음 등원일은 ${nextWhen}이고, 준비물은 통신문과 일정표에 아직 없어요.`
+      : d?.checking
+        ? items.length
+          ? `${when}이 쉬는 날인지는 원에서 확인 중이에요. 등원하는 날이라면 아래 준비물을 참고해 주세요.`
+          : `${when}이 쉬는 날인지는 원에서 확인 중이에요. 확인된 준비물 안내도 아직 없어요.`
+        : items.length
+          ? `${when} 준비물은 이렇게 안내했어요.`
+          : `${when} 준비물은 통신문과 일정표에 아직 없어요.`;
+  const quiet = !!d?.closed && !!d.next_school_day && items.length > 0
+    ? true
+    : !d?.closed && !d?.checking && (!!onEmpty || !!items.length);
+  return <Shell line={line} onAsk={onAsk} quiet={quiet}>
     {items.map((item, i) => <div className="src" key={i}><b>{item.document_title}</b>{item.lines.map((line, j) => <span key={j}>{suppliesText(line)}</span>)}</div>)}
-    {items.length > 0 && day > kstDate(0) && <p className="small" style={{ margin: 0 }}>전날 알림장에서 한 번 더 확인해 주세요.</p>}
+    {items.length > 0 && !d?.closed && !d?.checking && day > kstDate(0) && <p className="small" style={{ margin: 0 }}>전날 알림장에서 한 번 더 확인해 주세요.</p>}
   </Shell>;
 }
 
@@ -227,8 +273,8 @@ function CalFound({ look, onAsk, onEmpty }: Props) {
 }
 
 /** 투약·귀가: 알림장은 오후에 와서, 그날 낸 요청과 상태(확인 전·확인함·완료)를 먼저 보이고 알림장에 적힌 것이 있으면 같이 */
-function CareFound({ look, child, name, onAsk, onEmpty }: Props) {
-  const notes = useNoteHits(look, child, name);
+function CareFound({ look, child, name, restored, onAsk, onEmpty }: Props) {
+  const notes = useNoteHits(look, child, name, restored);
   const reqs = useMyRequests();
   const day = (r: RequestSummary) => (r as RequestSummary & { care_date?: string | null }).care_date ?? kstDay(r.created_at ?? r.updated_at);
   const rows = (reqs.data?.items ?? []).filter((r) => r.type === look.what && r.care_date !== null && (!r.child_id || r.child_id === child.id) && day(r) >= look.from && day(r) <= look.to);

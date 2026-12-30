@@ -102,6 +102,17 @@ def closed_spans(conn: Connection, org_id: UUID, *, unconfirmed: bool = False) -
     return spans(conn, org_id, unconfirmed=unconfirmed)
 
 
+def closure_info(conn: Connection, org_id: UUID) -> dict:
+    """확정된 쉬는 날 일정과 아직 확인 중(미확정·엇갈림)인 쉬는 날 구간을 돌려줘요."""
+    if not hasattr(conn, "execute"):
+        return dict(confirmed_events=[], checking_spans=[], disputed_confirmed_spans=[])
+    from app.core.calendar import closure_state
+    from app.modules.documents.calendar import ledger
+
+    rows, checks = ledger(conn, org_id)
+    return closure_state(rows, checks)
+
+
 def day_meals(conn: Connection, org_id: UUID, classroom_id: UUID, day: date) -> tuple[list[dict], list[str]]:
     """반 한 곳의 그날 식단 장부. 끼니마다 음식과 번호 풀이를 주고, 못 읽었거나 엇갈린 끼니는 이름만 따로 준다."""
     from app.modules.documents.menu_book import fetch, select_day
@@ -127,10 +138,12 @@ def note_menu(conn: Connection, org_id: UUID, classroom_id: UUID, day: date) -> 
 
 
 def note_materials(conn: Connection, org_id: UUID, scope: Scope, day: date, *, lock=False) -> list[dict]:
-    """마감 안내와 일정 대조는 적용 반·기간에 맞는 학부모 공개 확정 원문만 읽는다."""
+    """마감 안내와 일정 대조는 적용 반·기간에 맞는 학부모 공개 확정 원문만 읽는다.
+    보호자 준비물 조회에서 쉬는 날·방학을 넘어 개학일(day)을 볼 때는 방학 중 유효하던 안내문(scope.today)도 함께 읽는다."""
     from dataclasses import replace
 
-    rows = _chunks(conn, org_id, replace(scope, today=day), ["notice", "schedule"], lock=lock)
+    valid_on = min(scope.today, day) if scope.guardian_id is not None else day
+    rows = _chunks(conn, org_id, replace(scope, today=valid_on), ["notice", "schedule"], lock=lock)
     docs = {r["document_id"]: document_row(conn, org_id, r["document_id"]) for r in rows}
     return [r for r in rows if (doc := docs[r["document_id"]]) and doc["visibility"] in ("parents", "all")
             and (doc["effective_from"] or day) <= day]
