@@ -13,7 +13,7 @@ import { useTodayNotes } from "./NotesFlowV2";
 import RecordSheet from "./RecordSheet";
 import { PAST_WINDOW_DAYS, groupPastRecords, prevDay, type PastRecordsPage } from "./pastRecords";
 import { hm, mdText } from "./when";
-import { Fail } from "./OnState";
+import { LoadFailLine, Fail } from "./OnState";
 
 /**
  * 아이 한 명(v2) · 캔버스 V2T02Child. 홈 '아이들'에서 ?id=로 들어온다.
@@ -84,13 +84,11 @@ function PastRecords({ cls, childId, today }: { cls: string; childId: string; to
         <>
           <p className="cap">지난 기록은 보기만 할 수 있어요. 새 기록은 오늘로 저장돼요.</p>
           {past.isPending && <p className="cap">지난 기록을 불러오는 중이에요</p>}
-          {past.isError && !groups.length && (
-            <div style={{ display: "flex", flexDirection: "column", gap: 6, alignItems: "flex-start" }}>
-              <Fail>지난 기록을 불러오지 못했어요.</Fail>
-              <button type="button" className="btn gray sm" onClick={() => void past.refetch()}>다시 불러오기</button>
-            </div>
+          {past.isError && !groups.length && !past.isFetching && (
+            <LoadFailLine text="지난 기록을 불러오지 못했어요" onRetry={() => void past.refetch()} />
           )}
-          {!past.isPending && !past.isError && !groups.length && <p className="cap">지난 기록이 아직 없어요</p>}
+          {past.isError && !groups.length && past.isFetching && <p className="cap">지난 기록을 불러오는 중이에요</p>}
+          {!past.isPending && !past.isError && !groups.length && !past.hasNextPage && <p className="cap">지난 기록이 아직 없어요</p>}
           {groups.map((g) => (
             <div key={g.date} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
               <p className="cap num" style={{ color: "var(--blue-ink)", fontWeight: 700, paddingTop: 4 }}>{g.label}</p>
@@ -110,6 +108,9 @@ function PastRecords({ cls, childId, today }: { cls: string; childId: string; to
             </button>
           )}
           {past.isFetchNextPageError && <Fail>이전 기록을 더 불러오지 못했어요. 다시 눌러 주세요.</Fail>}
+          {groups.length > 1 && (
+            <button type="button" className="btn gray sm" style={{ alignSelf: "flex-start" }} onClick={() => setOpen(false)}>접기</button>
+          )}
         </>
       )}
     </div>
@@ -198,7 +199,7 @@ export default function ChildV2() {
               ))}
             </div>
           ) : <p className="cap">오늘 기록이 없어요</p>}
-          <PastRecords key={id} cls={cls} childId={id} today={today} />
+          {kid && <PastRecords key={id} cls={cls} childId={id} today={today} />}
         </section>
 
         <section className="card">
