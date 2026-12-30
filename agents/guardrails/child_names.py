@@ -24,8 +24,8 @@ def _text(value, transform):
 class NameModel:
     """원문·참조 ID를 보존하고 호출마다 독립된 이름 대응표를 사용한다."""
 
-    def __init__(self, model, names, *, protected=(), family=()):
-        self.model, self.names, self.protected, self.family = model, names, protected, family
+    def __init__(self, model, names, *, protected=(), family=(), note=False):
+        self.model, self.names, self.protected, self.family, self.note = model, names, protected, family, note
 
     def json(self, system, user):
         from app.core.memory_rules import mask_child_names
@@ -66,8 +66,9 @@ class NameModel:
             return self.model.json(system, user)
         check = reply_check.set(lambda result: _text(result, restore))
         try:
-            # 이름과 글자가 같은 보통 낱말도 가려져요. 무엇을 가렸는지 말해 주지 않으면 AI가 모두 아이로 읽어요
-            result = self.model.json(f"{masked_system}\n\n{PROMPT.read_text(encoding='utf-8')}", json.dumps(masked_data, ensure_ascii=False))
+            # 이름과 글자가 같은 보통 낱말도 가려져요. 글을 쓰는 AI는 무엇을 가렸는지 듣지 못하면 모두 아이로 읽어요
+            told = f"{masked_system}\n\n{PROMPT.read_text(encoding='utf-8')}" if self.note else masked_system
+            result = self.model.json(told, json.dumps(masked_data, ensure_ascii=False))
         finally:
             reply_check.reset(check)
         return _text(result, restore)
