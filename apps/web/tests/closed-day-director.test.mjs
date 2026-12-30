@@ -4,7 +4,7 @@ import test from 'node:test';
 
 /* 쉬는 날(휴원·방학)은 원장님만 정하고 취소해요(12/28). 서버도 선생님은 403으로 막아서 선생님 원 일정에는 그 단추를 두지 않아요.
    원장님 화면에는 원 일정을 열 자리가 있어야 해요. 없으면 아무도 쉬는 날을 정하지 못해요. */
-const more = readFileSync('src/v2/live/MoreV2.tsx', 'utf8');
+const more = readFileSync('src/v2/live/CalendarV2.tsx', 'utf8');
 const router = readFileSync('src/app/router.tsx', 'utf8');
 const me = readFileSync('src/components/MeSheet.tsx', 'utf8');
 const rule = readFileSync('src/domain/calendar.ts', 'utf8');

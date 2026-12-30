@@ -17,7 +17,6 @@ const AiAnsweredPage = lazy(() => import("@/features/inbox/AiAnsweredPage").then
 const LoginPage = lazy(() => import("@/features/login/LoginPage").then((m) => ({ default: m.LoginPage })));
 const NoteDetail = lazy(() => import("@/features/notes/NoteDetail").then((m) => ({ default: m.NoteDetail })));
 const TeacherHome = lazy(() => import("@/features/teacher/TeacherHome").then((m) => ({ default: m.TeacherHome })));
-const SoonPage = lazy(() => import("@/features/teacher/SoonPage").then((m) => ({ default: m.SoonPage })));
 const PhotoPage = lazy(() => import("@/features/notes/photos/PhotoPage").then((m) => ({ default: m.PhotoPage })));
 import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
 const CarePage = lazy(() => import("@/features/care/CarePage").then((m) => ({ default: m.CarePage })));
@@ -175,7 +174,6 @@ export const router = createBrowserRouter([{ element: <DraftLeaveGuard />, child
       { path: "old/reviews", element: <ReviewsPage role="teacher" /> },
       { path: "notes/:noteId", element: <NoteRouteResolver /> },
       { path: "old/notes/:noteId", element: <NoteDetail /> },
-      { path: "soon/:key", element: <SoonPage /> },
       { path: "class", element: <V2Frame><MealsV2 /></V2Frame> },
       { path: "old/class", element: <ClassPage /> },
       { path: "class/:id", element: <V2Frame><DocumentV2 /></V2Frame> }, /* 12/22 v2 가정통신문 원문(팀 화면은 old/class/:id) */

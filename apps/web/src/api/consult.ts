@@ -20,7 +20,7 @@ export type ConsultNote = {
 };
 
 /** 상담 요청 목록 + 각 요청의 예약. 예약이 없으면 아직 시간을 정하는 중이다 */
-export const useConsultRequests = (pages = 1) => {
+const useConsultRequests = (pages = 1) => {
   const qc = useQueryClient();
   return useQuery({
     queryKey: ["consult-requests", pages],

@@ -18,7 +18,7 @@ export type BusActive = {
 /** 운행 중이 아니면 다음에 탈 운행의 정류장 이름과 우리 정류장만. 타는 노선이 없으면 빈 목록 */
 export type BusState = { running: false; stops: Pick<BusLineStop, "name" | "mine">[] } | BusActive;
 
-export const BUS_POLL_MS = { running: 10_000, idle: 30_000 };
+const BUS_POLL_MS = { running: 10_000, idle: 30_000 };
 export const busPollInterval = (query: { state: { data?: BusState } }) =>
   query.state.data?.running ? BUS_POLL_MS.running : BUS_POLL_MS.idle;
 

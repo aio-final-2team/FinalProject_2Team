@@ -86,7 +86,7 @@ test('로그아웃하면 서버에서 이 폰을 먼저 지우고 폰 토큰도 
 
 test('앱 안 알림 화면 셋과 로그아웃·네이티브가 폰 알림에 이어져 있어요', () => {
   const src = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8');
-  for (const f of ['v2/live/MoreV2.tsx', 'v2/parent/MoreV2.tsx', 'features/common/NotificationList.tsx']) assert.match(src(f), /usePushOpen\(/, f);
+  for (const f of ['v2/live/NotificationsV2.tsx', 'v2/parent/MoreV2.tsx', 'features/common/NotificationList.tsx']) assert.match(src(f), /usePushOpen\(/, f);
   assert.match(src('app/session.tsx'), /const signOut = \(\) => \{\s*dropPush\(\);/);
   assert.match(src('app/native.ts'), /\/\$\{role\}\/notifications\?push=/);
 });
@@ -102,7 +102,7 @@ test('매니페스트에 알림 허용·기본 채널·작은 아이콘이 있�
 
 test('새 알림 4종은 푸시로 눌러도 알림 목록에서 눌러도 같은 곳으로 가요', () => {
   const src = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8');
-  const teacher = src('v2/live/MoreV2.tsx'), parent = src('v2/parent/MoreV2.tsx');
+  const teacher = src('v2/live/NotificationsV2.tsx'), parent = src('v2/parent/MoreV2.tsx');
   assert.match(teacher, /n\.kind === "consultation_starting"\) && n\.request_id\) return `\/teacher\/consults\/\$\{n\.request_id\}`/);
   assert.match(teacher, /n\.kind === "care_handled"\) return "\/teacher\/care"/);
   assert.match(parent, /consultation_starting" && n\.request_id \? `\/parent\/consultations\/\$\{n\.request_id\}\/room`/);
