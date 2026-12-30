@@ -795,12 +795,13 @@ def test_pending_medication_never_uses_result_and_needs_no_models():
 
 
 def test_missing_medication_values_never_copy_original_even_after_completion():
-    for completed in (None, "2026-11-18T13:00:00+09:00"):
+    # 적힌 약·양이 모자라도 원문은 옮기지 않아요. 선생님이 먹였다고 남긴 뒤에는 그 기록만 붙어요.
+    for completed, expected in ((None, "투약 요청을 받았어요. 선생님이 내용을 확인하고 있어요."),
+                                ("2026-11-18T13:00:00+09:00", "투약 요청을 선생님이 확인했어요. — [TEST] 약 먹였어요")):
         req = {"request_id": "r1", "type": "medication", "text": "[TEST] 시럽 주세요\n010-1234-5678",
                "care": {"missing_fields": ["medication_dose"], "completed_at": completed, "result_line": "[TEST] 약 먹였어요"}}
         [note] = draft_daily_notes(payload([kid("a", "가온", requests=[req])]), Script(ModelError), Script(ModelError))
-        assert next(item["value"] for item in note["content"]["items"] if item["key"] == "medication") == (
-            "투약 요청을 받았어요. 선생님이 내용을 확인하고 있어요.")
+        assert next(item["value"] for item in note["content"]["items"] if item["key"] == "medication") == expected
         assert [c["kind"] for c in note["open_checks"]] == ["sensitive"]
 
 

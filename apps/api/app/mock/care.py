@@ -73,7 +73,7 @@ def decision(user, request_id, body):
                                 pickup_snapshot=snapshot)
             if body.decision == "undo":
                 req.closed_at = None
-            if body.decision in ("reject", "complete", "undo"):
+            if body.decision in ("confirm", "reject", "complete", "undo"):
                 from app.mock.notes import care_changed
                 care_changed(req, "undone" if body.decision == "undo" else target)
         return {"request": {"id": req.id, "status": req.status}, "care": view(req)}
