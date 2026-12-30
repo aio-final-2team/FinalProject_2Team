@@ -66,9 +66,11 @@ def push_title(kind, request_type=None):
 
 
 def message(notification_id, kind, request_type, token, title=None):
+    rescheduled = kind == "consultation_cancelled" and title == notification_title(kind, rescheduled=True)
+    safe_title = notification_title(kind, request_type, rescheduled=True) if rescheduled else push_title(kind, request_type)
     return {"message": {
         "token": token,
-        "notification": {"title": title or push_title(kind, request_type), "body": PUSH_BODY},
+        "notification": {"title": safe_title, "body": PUSH_BODY},
         "data": {"notification_id": str(notification_id), "kind": kind},
         "android": {"priority": "high" if kind in URGENT_KINDS else "normal",
                     "notification": {"channel_id": CHANNEL_ID}},
