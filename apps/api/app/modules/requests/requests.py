@@ -483,7 +483,7 @@ def choices(user, request_id, body):
                 if connection.scalar(text("SELECT :start<=clock_timestamp()"), {"start": row["period"].lower}):
                     raise ApiError(409, "SLOT_PAST")
                 from app.modules.consultations import slots as timetable
-                taken = not timetable.still_available(connection, card,
+                taken = not timetable.still_available(connection, dict(card, assignee_id=card["assignee_id"] or row["teacher_id"]),
                     dict(start=row["period"].lower, end=row["period"].upper, room_id=row["room_id"]),
                     timetable.slot_rules(connection, user.org_id, row["teacher_id"]), mode=req["consult_mode"])
                 if taken:
@@ -875,7 +875,7 @@ def message(user, request_id, body, *, background_tasks, all_days=False):
             parent_message(connection, user, other, body, copied=True)
     if reopened:  # 커밋한 뒤 처음 초안과 같은 일꾼이 새 글까지 넣은 대화로 다시 써요. 실패하면 빈 초안 그대로예요
         dispatch("redraft", request_id, background_tasks)
-    return {"message": msg}
+    return {"message": dict(msg, sender_label="나")}
 
 
 def update_care(user, request_id, body, *, background_tasks=None):

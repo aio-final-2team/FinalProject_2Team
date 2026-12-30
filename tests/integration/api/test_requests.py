@@ -1,3 +1,4 @@
+from tests.integration.api.helpers import message_content
 """요청 만들기·상세(API 설계 문서 3.1·3.2)와 공통 규칙(1.3·1.4)."""
 
 from dataclasses import replace
@@ -300,7 +301,8 @@ def test_additional_message_is_stored_with_trace_without_leaking_draft(client, p
                            headers={**parent, "X-Request-ID": "message-trace"}, json={"body": "[TEST] 추가 대화"})
     assert response.status_code == 201
     msg = response.json()["message"]
-    assert set(msg) == {"id", "sender_type", "sender_role", "body", "created_at"}
+    assert set(msg) == {"id", "sender_type", "sender_role", "sender_label", "body", "created_at"}
+    assert msg["sender_label"] == "나"
     assert (msg["sender_type"], msg["sender_role"]) == ("user", "parent")
     data = client.get(f"/api/v1/requests/{rid}", headers=parent).json()
     assert data["messages"][-1] == msg
@@ -414,7 +416,7 @@ def test_out_of_scope_inquiry_sends_fixed_agent_notice_without_cards(
         ("user", "parent", "[TEST] " + body), ("agent", None, notice)]
     staff_messages = client.get(path, headers=teacher).json()["messages"]
     assert staff_messages[-1].pop("scope_notice_kind") == kind
-    assert staff_messages == data["messages"]
+    assert message_content(staff_messages) == message_content(data["messages"])
     for actor in (teacher, director):
         cards = client.get("/api/v1/cards?size=100", headers=actor).json()["items"]
         assert not [c for c in cards if c["request_id"] == rid]
@@ -451,7 +453,7 @@ def test_a_mock_out_of_scope_inquiry_sends_notice_and_waits_for_review(
     assert reply["body"].strip() and body not in reply["body"] and "[TEST]" not in reply["body"]
     staff_messages = client.get(path, headers=teacher).json()["messages"]
     assert staff_messages[-1].pop("scope_notice_kind") == next(k for k, b, _ in SCOPE_CASES if b == body)
-    assert staff_messages == data["messages"]
+    assert message_content(staff_messages) == message_content(data["messages"])
     assert not audit(request_backend, rid, "out_of_scope_answered")
     # 원장이 검토하는 동안에도 담임은 어떤 안내가 나갔는지 목록에서 찾는다.
     assert [r["id"] for r in client.get("/api/v1/requests?answered_by=agent", headers=teacher).json()["items"]] == [rid]
@@ -681,7 +683,7 @@ def test_sent_reply_reopens_latest_card_without_resending_previous_text(client, 
     assert data["card"]["draft"] == {"previous_text": "[TEST] 지난번 회신", "text": ""}
     assert data["card"]["check_result"] is None and "check_unavailable" in data["warnings"]
     assert client.get(f"/api/v1/cards/{old['id']}", headers=teacher).json()["card"]["status"] == "rejected"
-    assert data["messages"] == client.get(f"/api/v1/requests/{rid}", headers=parent).json()["messages"]
+    assert message_content(data["messages"]) == message_content(client.get(f"/api/v1/requests/{rid}", headers=parent).json()["messages"])
     assert [(m["sender_type"], m["sender_role"]) for m in data["messages"]] == [
         ("user", "parent"), ("user", "teacher"), ("user", "parent")]
     assert len(notices(request_backend, rid)) == count + 1

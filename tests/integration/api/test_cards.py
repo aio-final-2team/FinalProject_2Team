@@ -1,3 +1,4 @@
+from tests.integration.api.helpers import message_content
 """T27-b의 HTTP 계약을 모의 저장소와 PostgreSQL에서 함께 확인해요."""
 
 import json
@@ -74,7 +75,7 @@ def test_reply_approval_confirmation_completion_and_event_order(client, parent, 
     assert sent["messages"][-1]["body"] == detail(client, teacher, cid)["card"]["draft"]["text"]
     # 학부모 글과 담임이 승인해 나간 답은 둘 다 user지만, 역할로 말풍선을 나눌 수 있어요.
     assert [(m["sender_type"], m["sender_role"]) for m in sent["messages"]] == [("user", "parent"), ("user", "teacher")]
-    assert client.get(f"{BASE}/requests/{rid}", headers=teacher).json()["messages"] == sent["messages"]
+    assert message_content(client.get(f"{BASE}/requests/{rid}", headers=teacher).json()["messages"]) == message_content(sent["messages"])
     confirmed = client.post(f"{BASE}/requests/{rid}/confirm", headers=parent)
     assert confirmed.status_code == 200
     assert client.post(f"{BASE}/requests/{rid}/confirm", headers=parent).json() == confirmed.json()
