@@ -605,6 +605,7 @@ function Draft({ kind: first, body: firstBody, date, dates: firstDates, closed: 
         <dt>보낼 말</dt>
         <dd><textarea value={body} onChange={(e) => setBody(e.target.value)} rows={2} maxLength={2000} aria-label="선생님께 보낼 말" style={{ width: "100%", font: "inherit", fontWeight: 600, border: 0, borderBottom: "1px solid var(--line)", background: "transparent", color: "var(--ink)", resize: "vertical", padding: "2px 0" }} /></dd>
       </dl>
+      {kind === "medication" && !many && !care.medication_dose?.trim() && <p className="small" role="status" style={{ margin: 0 }}>양은 약 봉투에 적힌 대로 다시 적어 주세요.</p>}
       <p className="small" style={{ margin: 0 }}>{kind === "medication" ? "선생님이 확인한 뒤 먹여요. 먹이면 완료 알림이 와요." : CARE[kind] ? "빈칸은 선생님이 다시 물어봐요." : "선생님이 확인하고 답해 드려요."}</p>
       {/* 보내는 동안에는 방금 보낸 이 요청이 목록에 들어와도 "이미 보냈어요"라고 하지 않는다 */}
       {!busy && sameDay.length > 0 && <p className="small" role="status" style={{ margin: 0 }}>{read ? `같은 날 투약 요청을 이미 보냈어요.${sameDay.some(isOpen) ? " 바꾸려면 보낸 요청에서 고쳐 주세요." : ""}` : "오늘 투약 요청이 이미 있어요."}</p>}
