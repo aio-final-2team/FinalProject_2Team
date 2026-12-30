@@ -6,6 +6,7 @@ import type { Role } from "@/domain/types";
 import { RestoreFailed } from "@/components/RestoreFailed";
 import { dropPush } from "./push";
 import { DRAFT_PREFIX } from "@/lib/draft";
+import { clearTrackedDrafts } from "@/lib/draftGuard";
 import { BUS_RUN_KEY } from "@/lib/busRun";
 
 /** 로그인한 사람 (API 3.8 POST /auth/login, GET /me) */
@@ -173,6 +174,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [qc]);
   const signOut = () => {
     dropPush(); /* 토큰이 아직 살아 있을 때 서버에서 이 폰을 먼저 지운다. 실패해도 로그아웃은 된다 */
+    clearTrackedDrafts();
     forget();
     setToken(null);
     setRefresh(null);

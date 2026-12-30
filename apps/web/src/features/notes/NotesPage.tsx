@@ -266,7 +266,7 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
               <label htmlFor="note-supplies" className="flex items-baseline justify-between text-footnote">
                 <b>가정에 부탁할 준비물</b><span className="font-semibold text-ink2">선택</span>
               </label>
-              <input id="note-supplies" value={supplies} maxLength={2000} onChange={(e) => setSupplies(e.target.value)} placeholder="예: 금요일 숲 체험에 운동화를 보내 주세요" className={`${field} h-12`} />
+              <input id="note-supplies" data-nodraft="" value={supplies} maxLength={2000} onChange={(e) => setSupplies(e.target.value)} placeholder="예: 금요일 숲 체험에 운동화를 보내 주세요" className={`${field} h-12`} />
               <p className="text-footnote text-ink2">비워 두면 다음 등원일 가정통신문에서 찾아요. 준비물이 없으면 ‘없음’이라고 적어 주세요.</p>
             </li>
             <li className="flex gap-2 pt-3 text-callout">
@@ -308,7 +308,7 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
       {/* 12/18 성주: 페이지마다 입력칸을 줄인다. 사진이 있으면 반 활동은 포토 에이전트 후보에서 고르고, 한 줄 입력은 사진이 없거나 활동을 못 찾았을 때만 */}
       {(noPhotos || suggestFailed) && (
         <StepCard id="step-line" title="오늘 반 활동" tag="필수" tone="req">
-          <input id="note-activities" aria-label="오늘 반 활동" maxLength={2000} value={manual} onChange={(e) => setManual(e.target.value)} placeholder="예: 낙엽을 살펴보고 왕관을 만들었어요" className={`${field} h-12 ${err && !manual.trim() ? "border-danger" : ""}`} />
+          <input id="note-activities" data-nodraft="" aria-label="오늘 반 활동" maxLength={2000} value={manual} onChange={(e) => setManual(e.target.value)} placeholder="예: 낙엽을 살펴보고 왕관을 만들었어요" className={`${field} h-12 ${err && !manual.trim() ? "border-danger" : ""}`} />
         </StepCard>
       )}
       </>}
