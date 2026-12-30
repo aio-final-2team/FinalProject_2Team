@@ -4,7 +4,7 @@ import { Fail, LoadFail } from "./OnState";
 import { ListRow } from "./ListRow";
 import { hm } from "./when";
 import { useSheetDrag } from "./useSheetDrag";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { ApiError } from "@/api/client";
 import { useToast } from "@/components/Toast";
@@ -54,11 +54,15 @@ type CareAct = (d: "confirm" | "complete" | "reject" | "undo", why?: string) => 
 /** 투약·하원 처리. 서버에 저장된 뒤에만 done을 부르고, 실패하면 시트를 열어 둔 채 알린다(문구는 기존 CareSection과 같음) */
 export function useCareAct() {
   const decide = useCareDecision();
+  const saving = useRef(false);
   const toast = useToast();
   const [fail, setFail] = useState("");
   const act = (c: CareItem, decision: Parameters<CareAct>[0], reason_text: string | undefined, { done, stale }: { done: () => void; stale: () => void }) => {
+    if (saving.current) return;
+    saving.current = true;
     setFail("");
     decide.mutate({ id: c.id, decision, version: c.version, type: c.type, reason_text }, {
+      onSettled: () => { saving.current = false; },
       onSuccess: () => {
         toast({ kind: "ok", title: decision === "confirm" ? "확인했다고 남겼어요" : decision === "reject" ? "거절했어요" : decision === "undo" ? "완료를 되돌렸어요" : c.type === "medication" ? "투약 완료를 기록했어요" : "인계를 기록했어요" });
         done();
