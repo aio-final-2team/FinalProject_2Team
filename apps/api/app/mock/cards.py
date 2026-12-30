@@ -404,8 +404,12 @@ def reassign(user, card_id, body):
             store.deny(user)
         req = store.state().requests.get(card.request_id)
         left = card.status == "done" and card.assignee_id is None and req and req.status == "sent_or_booked"
-        if card.kind in ("director_report", "rule_proposal") or (card.status in ("done", "rejected") and not left):
-            raise ApiError(409, "INVALID_TRANSITION")
+        if card.kind == "director_report":
+            raise ApiError(409, "INVALID_TRANSITION", "원장 보고 카드는 담당을 바꿀 수 없어요.")
+        if card.kind == "rule_proposal":
+            raise ApiError(409, "INVALID_TRANSITION", "규칙 제안 카드는 담당을 바꿀 수 없어요.")
+        if card.status in ("done", "rejected") and not left:
+            raise ApiError(409, "INVALID_TRANSITION", "이미 끝난 글은 담당을 바꿀 수 없어요.")
         previous = card.assignee_id
         if req:
             req.assignee_id = target.id
