@@ -76,6 +76,10 @@ def test_teacher_without_a_class_is_told_when_they_can_upload(live, client):
     page.route("**/api/v1/documents?*", lambda r: r.fulfill(json={"items": [], "total": 0, "page": 1, "size": 100}))
     open_page("teacher", "/teacher/notices")
     page.add_init_script("const u = JSON.parse(sessionStorage.getItem('yuchion.user')); u.classroom_ids = []; u.classrooms = []; sessionStorage.setItem('yuchion.user', JSON.stringify(u));")
+    # /me의 최신 소속으로 세션을 동기화하므로 서버 대역도 담당 반이 없는 상태로 준다.
+    from app.mock import store
+    teacher_user=next(u for u in store.state().users.values() if u.login_id=="teacher01")
+    page.route("**/api/v1/me", lambda r: r.fulfill(json={"user": {"id":str(teacher_user.id),"role":"teacher","display_name":teacher_user.display_name,"org_id":str(teacher_user.org_id),"classroom_ids":[],"classrooms":[],"consents_complete":True},"children":[]}))
     page.reload()
     page.get_by_role("button", name="자료 올리기").click()
     sheet = page.get_by_role("dialog", name="자료 올리기")
