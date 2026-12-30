@@ -255,6 +255,32 @@ export function useCardAction(id: string, _role: Role) {
 
 export const newKey = () => uuid();
 
+/** 받은함 '확인 필요'(선생님 차례) 숫자를 한곳에서 센다. 원장은 알림장 확인 카드를 포함한 전체 수, 담임은 알림장 카드를 빼고 판단 필요·섞인 부탁을 더한다. */
+export function inboxReviewCount({
+  role,
+  reviewTotal,
+  reviewItems = [],
+  uncertainTotal,
+  uncertainItems = [],
+  excludedReports,
+  mixedCount = 0,
+}: {
+  role: Exclude<Role, "parent">;
+  reviewTotal: number;
+  reviewItems?: ReadonlyArray<{ kind?: string }>;
+  uncertainTotal?: number;
+  uncertainItems?: ReadonlyArray<{ kind?: string }>;
+  excludedReports?: number;
+  mixedCount?: number;
+}): number {
+  if (role === "director") return reviewTotal;
+  const dailyNotes = reviewItems.filter((c) => c.kind === "daily_note").length;
+  const judgeCount =
+    (uncertainTotal ?? uncertainItems.length) -
+    (excludedReports ?? uncertainItems.filter((c) => c.kind === "director_report").length);
+  return Math.max(0, reviewTotal - dailyNotes) + Math.max(0, judgeCount) + mixedCount;
+}
+
 /** 화면을 열어 둔 사이 원장이 말을 남겨 막힌 것이면 서버가 준 안내. 그냥 '바뀌었어요'라고 하면 그 말을 못 보고 답을 보낸다 */
 export const directorSpoke = (e: unknown) => {
   const { details, message } = (e ?? {}) as { details?: { director_instruction?: boolean }; message?: string };

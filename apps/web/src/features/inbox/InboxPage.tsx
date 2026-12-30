@@ -2,7 +2,7 @@ import { formatKST } from "@/domain/datetime";
 import { showText } from "@/domain/wording";
 import { useEffect } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
-import { useCards, type TypeFilter } from "@/api/cards";
+import { inboxReviewCount, useCards, type TypeFilter } from "@/api/cards";
 import { TYPE_LABEL as REQ_TYPE, useAiAnswered } from "@/api/requests";
 import { ScreenTop } from "@/components/ScreenTop";
 import { dateLabel, todayKST } from "@/domain/notes";
@@ -191,7 +191,11 @@ export function InboxPage({ role, base: baseProp }: { role: Exclude<Role, "paren
   const teacher = role === "teacher";
   /* 선생님 확인 필요 탭: 진행 중 카드도 같은 아이 묶음과 "밀린 것"에 쓴다 */
   const moving = useCards("progress", "all").data?.items ?? [];
-  const counts = data?.counts ?? Object.fromEntries(INBOX_FILTERS.map((f) => [f.key, 0]));
+  const rawCounts = data?.counts ?? (Object.fromEntries(INBOX_FILTERS.map((f) => [f.key, 0])) as Record<InboxFilter, number>);
+  const counts: Record<InboxFilter, number> = {
+    ...rawCounts,
+    review: role === "director" ? inboxReviewCount({ role, reviewTotal: rawCounts.review }) : rawCounts.review,
+  };
   /* 원장 현황의 '처리 기한 지남'은 대기 중 목록에서 기한이 지난 것만 보여 준다(?delayed=1) */
   const lateOnly = filter === "review" && params.get("delayed") === "1";
   /* 12/24 QA: 보고 수를 지금 고른 탭·종류에서만 세서, 다른 탭에서는 보고가 있어도 0건으로 나왔다. 늘 확인 필요 전체에서 센다 */
