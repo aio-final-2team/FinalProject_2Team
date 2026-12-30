@@ -25,7 +25,7 @@ type Row = { to: string; t: string; d?: string; ic: keyof typeof Ic; tone?: "blu
 export function AllV2() {
   const { child } = useChild();
   const room = child?.classroom_name ?? undefined;
-  const { consult } = useTodayRequests();
+  const { consult } = useTodayRequests(child?.id);
   const booking = useTodayBooking(consult?.id);
   const { theme } = useTheme();
   const { signOut } = useSession();

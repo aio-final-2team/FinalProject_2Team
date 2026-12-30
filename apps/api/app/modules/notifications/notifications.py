@@ -2,7 +2,7 @@
 
 from sqlalchemy import text
 
-from app.api.labels import parent_label
+from app.api.labels import PARENT_LABELS, parent_label
 from app.core.care import unregistered_pickup_key
 from app.core.constants import (CARE_REQUEST_TYPES, CARE_MESSAGE_NOTICE, CARE_UPDATED_NOTICE, UNREGISTERED_PICKUP_CHECK,
                                 care_report_body, care_undone_body, consultation_booking_body, notification_title,
@@ -232,6 +232,8 @@ def notify_event(connection, event, req, card):
         if action == "dismissed":
             body = rejection_body(event["detail"].get("reason_code"), event["detail"].get("reason_text"))
         enqueue(connection, event, req, req["requester_id"], kind, body)
+    elif action == "sent":  # 확정한 상담에 답했어요. 예약은 그대로라 예약 알림을 다시 보내지 않아요
+        enqueue(connection, event, req, req["requester_id"], "sent_or_booked", PARENT_LABELS["sent_or_booked"])
     if action == "escalated":
         director = connection.scalar(text("""
             SELECT id FROM users WHERE org_id=:org AND role='director' AND is_active ORDER BY id LIMIT 1
@@ -255,7 +257,7 @@ def notify_event(connection, event, req, card):
         if reply:
             # 재분류 이력의 보고 카드 연결은 두고 알림은 담임 회신 카드로 보내요.
             enqueue(connection, {**event, "card_id": reply["id"]}, req, reply["assignee_id"], "new_card")
-    elif to == "awaiting_review" and action != "risk_reclassified":
+    elif (to == "awaiting_review" and action != "risk_reclassified") or (action == "instructed" and to is None):
         automatic = action == "resumed" and event["detail"].get("automatic")
         if action != "resumed" or automatic:
             recipient = card["assignee_id"] if card else req["assignee_id"]

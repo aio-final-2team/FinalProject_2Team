@@ -333,7 +333,9 @@ def _advance(conn, req, claim, result, notices=None):
     if director:
         reason = {"risk_reason": result.risk_reason} if result.risk_reason else {}
         cards.save_review(conn, org, key, CardDraft("director_report", "human", {"summary": FEE_REPORT_REASON, **reason}))
-    if req["type"] in CARE_REQUEST_TYPES or req["status"] in ("sent_or_booked", "on_hold"):
+    # 답을 보낸 문의·민원에 같은 글의 다른 초안이 늦게 나오면 아래에서 다시 연다. 잡은 상담과 미뤄 둔 글은 그대로 둔다.
+    if req["type"] in CARE_REQUEST_TYPES or req["status"] == "on_hold" or (
+            req["type"] == "consultation" and req["status"] == "sent_or_booked"):
         if director:
             _scope_notice(conn, req, result, notices, key)
         return
@@ -358,6 +360,8 @@ def _advance(conn, req, claim, result, notices=None):
     _notify_followup(conn, req, key, reviews)
     if ask or req["status"] == "escalated" or result.item.work_type != req["type"]:
         return
+    if req["status"] == "sent_or_booked" and reviews:
+        commands.reset_confirmation(conn, req)  # 앞 답을 읽은 표시로 늦게 나갈 답까지 읽은 것이 되지 않게 한다
     if any(r.needed == "human" for r in result.reports):
         # 원장 알림은 카드 주인이 이미 기록했다.
         set_status(conn, req, "escalated", action="assigned", dispatch_id=str(key))
@@ -652,13 +656,14 @@ pickup 항목에는 pickup_relation·pickup_time, medication 항목에는 medica
                 _pass_over(conn, self.event, claim, result.item)
                 raise _Superseded
             verify = redraft.recheck_reply if result.item.work_type == req["type"] else _verified
-            ready = _failed_to_teacher(result, req["type"])
+            booked = _after_booking(result) if _booked(conn, req, result.item, claim.dispatch_id) else result
+            ready = _failed_to_teacher(booked, req["type"])
             checked = verify(conn, self.event.scope, ready)
             if checked is not result:
                 # 같은 선점과 트랜잭션에 바꾼 결과만 저장하고 원래 결과의 저장은 중단한다.
                 owners = replace(self.ports, transaction=lambda: nullcontext(conn), store=store)
                 shared = None
-                if ready is not result:
+                if ready is not booked:
                     record(conn, req, "checked", handoff_reason="ai_failed", dispatch_id=str(claim.dispatch_id))
                     owners = replace(owners, store=_Ports(store, complete=store.fail))
                     if not ready.reports and (shared := _failed_card(conn, org, claim.dispatch_id)):
@@ -902,7 +907,9 @@ pickup 항목에는 pickup_relation·pickup_time, medication 항목에는 medica
                 if req or not event.request_type:
                     fields, _ = self.flags(conn, req, row, item)
                     stop = holds.classification(fields)
-                    if fields.get("by_hand") == "fee":
+                    if req and _booked(conn, req, item, key):
+                        result = _after_booking(stopped(result, stop))
+                    elif fields.get("by_hand") == "fee":
                         result = _fee_result(item, req["type"], repeat=fields.get("repeat", False))
                         result = stopped(result, stop)
                     elif (stop and stop.skip_worker) or fields.get("intent") == "notice":
@@ -1005,6 +1012,18 @@ def _failed_to_teacher(result, request_type):
     empty = _to_teacher(result.item, request_type, HANDOFF_FACTS["ai_failed"])
     # 장애 보류를 남기면 담임이 카드에서 답을 보낼 수 없다.
     return replace(result, cards=empty.cards, needs_info=empty.needs_info, holds=rest)
+
+
+def _booked(conn, req, item, key):
+    """이미 잡은 상담에 이어 쓴 글의 상담 항목인지. 따로 부탁한 둘째 상담은 검토로 남으니 뺀다."""
+    return (req["type"], req["status"]) == (item.work_type, "sent_or_booked") and item.work_type == "consultation" and not store.is_ask(
+        conn, req["org_id"], key)
+
+
+def _after_booking(result):
+    """잡은 시간은 두고 담임이 읽고 답하게 한다. 새 시간을 찾으면 확정한 상담이라 저장하지 못한다."""
+    card = _to_teacher(result.item, "consultation", "상담 시간을 정한 뒤 보호자가 이어 쓴 글이에요.")
+    return replace(card, reports=result.reports, risk_reason=result.risk_reason)
 
 
 def _failed_card(conn, org, key):

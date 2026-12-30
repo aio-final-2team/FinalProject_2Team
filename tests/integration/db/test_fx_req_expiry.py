@@ -31,6 +31,11 @@ def test_hold_expires_before_another_draft_exists(db_client, seeded_db, monkeypa
         posted = db_client.post(url + "/messages", headers=auth(seed.PARENT), json={"body": "[TEST] 추가 문의"})
         assert posted.status_code == 201, posted.text
     before = db_client.get(url, headers=auth(seed.PARENT)).json()
+    if design == "a" and extra:  # 새 글이 오면 미뤄 둔 카드를 바로 닫고 새 카드가 이어 받아요. 기한까지 기다리지 않아요
+        assert before["request"]["status"] == "received" and before["request"]["hold_until"] is None
+        with seeded_db.connect() as conn:
+            assert conn.execute(text("SELECT status,version,hold_until FROM cards WHERE id=:id"), dict(id=cid)).one() == ("rejected", 3, None)
+        return
     assert before["request"]["status"] == "on_hold" and before["request"]["hold_until"] == str(until)
     with seeded_db.begin() as conn:
         conn.execute(text("UPDATE cards SET hold_until=CURRENT_DATE WHERE id=:id"), dict(id=cid))
@@ -38,12 +43,11 @@ def test_hold_expires_before_another_draft_exists(db_client, seeded_db, monkeypa
     after = db_client.get(url, headers=auth(seed.PARENT)).json()
     assert after["request"]["status"] == "awaiting_review" and after["request"]["hold_until"] is None
     assert before["messages"] == after["messages"]
-    replaced = design == "a" and extra
     with seeded_db.connect() as conn:
         assert conn.execute(text("""
             SELECT status,version,hold_until FROM cards WHERE id=:id
-        """), dict(id=cid)).one() == ("rejected" if replaced else "pending", 3, None)
+        """), dict(id=cid)).one() == ("pending", 3, None)
         assert conn.execute(text("""
             SELECT card_id,detail->>'automatic' FROM events WHERE request_id=:id AND action='resumed'
-        """), dict(id=rid)).one() == (None if replaced else cid, "true")
+        """), dict(id=rid)).one() == (cid, "true")
         assert conn.scalars(text("SELECT decision FROM approvals WHERE card_id=:id"), dict(id=cid)).all() == ["hold"]

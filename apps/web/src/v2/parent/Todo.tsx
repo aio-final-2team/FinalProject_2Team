@@ -57,6 +57,12 @@ export function KidName({ r }: { r: RequestSummary }) {
   return kids.length > 1 && r.child_name ? <span className="rkid"><span title={r.child_name}>{shortName(r.child_name)}</span> ·</span> : null;
 }
 
+/** 상담 카드·방 제목 앞에 붙이는 아이 이름. 형제의 상담을 잘못 바꾸거나 취소하지 않게 아이가 둘 이상일 때만 붙인다 */
+export function useKidPrefix() {
+  const { kids } = useChild();
+  return (name?: string | null) => (kids.length > 1 && name ? `${shortName(name)} · ` : "");
+}
+
 /** 상담 한 줄: 확정된 상담 옆의 날짜는 처리한 때가 아니라 상담 시각이다(12/25). 시각을 모르면 날짜를 쓰지 않는다 */
 export function ConsultLine({ start, over, showWhen, ...p }: Parameters<typeof ReqLine>[0] & { start: string | null; over: boolean }) {
   const at = start ?? consultStart(p.r);

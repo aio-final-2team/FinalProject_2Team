@@ -30,7 +30,7 @@ type CardList = {
   counts: Record<ApiInboxFilter, number>; type_counts: Record<string, number>;
 };
 type CardDetail = {
-  card: { id: string; kind: string; status: string; version: number; summary: string; draft: Record<string, unknown>; assignee: Person | null; check_result: { passed?: boolean; issues?: unknown[]; note?: string; attempt?: number } | null; check_attempts: number };
+  card: { id: string; kind: string; status: string; version: number; summary: string; after_booking?: boolean; draft: Record<string, unknown>; assignee: Person | null; check_result: { passed?: boolean; issues?: unknown[]; note?: string; attempt?: number } | null; check_attempts: number };
   request: null | { child_name?: string | null; requester_name?: string | null; id: string; type: ApiRequestType | "pickup"; title: string | null; body: string; status: Status; risk_level: string | null; risk_category: string | null; repeat_count: number | null; parent_confirmed_at: string | null; source_note?: { note_id: string; note_date: string } | null; classroom_id: string; created_at: string; updated_at: string };
   evidence: Array<{ document_title: string; location: string | null; effective_from: string | null; quote: string; is_current: boolean }>;
   warnings: string[];
@@ -41,7 +41,8 @@ type CardDetail = {
   requested_mode?: "in_person" | "video" | null;
   director_instruction: null | { text: string; by: Person; at: string };
   escalation_note?: null | { text: string; by: Person; at: string };
-  timeline: Array<{ action: string; actor_type: string; agent_name: string | null; created_at: string; detail?: { dispatch_id?: string; hold_id?: string; code?: string } }>;
+  timeline: Array<{ action: string; actor_type: string; agent_name: string | null; created_at: string; detail?: { dispatch_id?: string; hold_id?: string; code?: string } & CancelDetail }>;
+  cancellations?: { rescheduled: boolean }[];
 };
 
 /** 서버의 위험 분류 코드를 교사가 읽는 말로 바꾼다 (API RiskCategory) */
@@ -83,17 +84,19 @@ const cardFromItem = (item: CardItem, filter: InboxFilter): Card => ({
 const formatPeriod = (period: Period) => formatKST(period.start, { month: "numeric", day: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit" });
 /** 답장 초안 이력은 document로, 코드가 만든 상담 후보는 code로 온다. */
 const AGENT_NAME = new Map(Object.entries({ ...AGENT, document: AGENT.reply, code: "시스템" }));
+/** 상담 취소는 보호자도 선생님도 한다. 누가 했는지, 다시 잡으려고 푼 것인지는 서버가 이력에 적어 준다 */
+type CancelDetail = { cancelled_by?: "teacher" | "parent"; rescheduled?: boolean };
 /** 학부모가 하는 동작. 서버는 행위자 종류를 user로만 주어서, 동작으로 학부모와 교직원을 가른다 */
 const PARENT_ACTIONS = new Set(["created", "message_added", "cancelled", "care_updated", "parent_confirmed", "slots_chosen"]);
-const actorName = (actor: string, agent: string | null, action: string) =>
+const actorName = (actor: string, agent: string | null, action: string, detail?: CancelDetail) =>
   actor === "agent" ? AGENT_NAME.get(agent ?? "") ?? "에이전트"
-    : actor === "user" ? (PARENT_ACTIONS.has(action) ? "학부모" : "교직원") : "시스템";
+    : actor === "user" ? (PARENT_ACTIONS.has(action) && detail?.cancelled_by !== "teacher" ? "학부모" : "교직원") : "시스템";
 /** 처리 이력의 action 코드를 교직원이 읽는 말로 바꾼다. 모르는 코드는 내부 용어를 그대로 보이지 않는다 */
 const ACTION_LABEL: Record<string, string> = { created: "접수", classified: "분류", assigned: "담당 배정", drafted: "초안 작성", checked: "검사", approved: "승인", sent: "보내기", rejected: "거절", dismissed: "거절", held: "보류", resumed: "재개", escalated: "원장 보고", completed: "처리 완료", risk_reclassified: "위험 분류 변경", message_added: "글 추가", cancelled: "취소", care_updated: "입력 수정", info_requested: "보호자에게 확인 요청", booked: "상담 확정", instructed: "원장 지시", returned: "다시 확인할 글로 돌림", parent_confirmed: "보호자가 답을 확인", out_of_scope_answered: "정해진 안내를 보냄", slot_conflict_reproposed: "겹친 시간을 빼고 다시 제안", slot_hold_expired: "고른 시간의 기한이 지남", tool_failed: "처리 중 오류", consultation_reminded: "상담 알림", consultation_delay_reported: "상담 늦어짐 알림", consultation_mode_changed: "상담 방식 바꿈" };
-export const actionLabel = (a: string) => ACTION_LABEL[a] ?? "처리 기록";
+export const actionLabel = (a: string, detail?: CancelDetail | null) => a === "cancelled" && detail?.cancelled_by ? (detail.rescheduled ? "상담 시간 다시 잡기" : "상담 취소") : ACTION_LABEL[a] ?? "처리 기록";
 
 /** 판단 필요 카드에는 슈퍼바이저 에이전트가 쓴 이유 한 줄(card.draft.risk_reason)이 올 수 있다. 없으면 화면이 기본 문구를 쓴다 */
-export type CardWithReason = Card & { riskReason?: string; hasDispatch: boolean; riskReleased: boolean };
+export type CardWithReason = Card & { riskReason?: string; hasDispatch: boolean; riskReleased: boolean; afterBooking: boolean; cancelled: boolean };
 
 // 검토 목록에서 빠진 것만으로 해제를 판단하지 않는다. 요청 이력에서 같은 H6 보류의 해제를 확인한다.
 function riskReleased(timeline: CardDetail["timeline"]) {
@@ -114,7 +117,7 @@ const cardFromDetail = (data: CardDetail): CardWithReason => {
   const req = data.request;
   const sources: Source[] = data.evidence.map((e) => ({ doc: e.document_title, where: e.location ?? "", effective: e.effective_from ?? "", old: !e.is_current }));
   const slots: Slot[] | undefined = data.parent_choices.length ? data.parent_choices.map((s) => ({ id: String(s.slot_id), at: formatPeriod(s.period), mode: data.requested_mode === "video" ? "화상" : "대면", picked: true })) : undefined;
-  const history: HistoryItem[] = data.timeline.map((e) => ({ actorType: e.actor_type, at: e.created_at, who: actorName(e.actor_type, e.agent_name, e.action), what: actionLabel(e.action) }));
+  const history: HistoryItem[] = data.timeline.map((e) => ({ actorType: e.actor_type, at: e.created_at, who: actorName(e.actor_type, e.agent_name, e.action, e.detail), what: actionLabel(e.action, e.detail) }));
   const draft = typeof data.card.draft.text === "string" ? data.card.draft.text : undefined;
   return {
     id: data.card.id, version: data.card.version, kind: data.card.kind, requestId: req?.id ?? "-", sourceNote: req?.source_note ?? undefined, type: requestType(req?.type),
@@ -129,6 +132,7 @@ const cardFromDetail = (data: CardDetail): CardWithReason => {
     check: data.card.check_result ? { passed: !!data.card.check_result.passed, note: data.card.check_result.note, issues: (data.card.check_result.issues ?? []).map(issueText).filter(Boolean), attempt: data.card.check_result.attempt } : undefined,
     teacherNote: typeof data.card.draft.teacher_note === "string" && data.card.draft.teacher_note.trim() ? data.card.draft.teacher_note.trim() : undefined,
     warnings: data.warnings ?? [], noEvidence: !!data.card.draft?.no_evidence,
+    afterBooking: !!data.card.after_booking, cancelled: req?.status === "rejected" && data.cancellations?.at(-1)?.rescheduled === false,
     hasDispatch: data.timeline.some((e) => !!e.detail?.dispatch_id),
     riskReleased: data.card.kind === "consult_slots" && riskReleased(data.timeline),
     riskReason: typeof data.card.draft.risk_reason === "string" && data.card.draft.risk_reason.trim() ? data.card.draft.risk_reason.trim() : undefined,

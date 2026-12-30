@@ -112,6 +112,7 @@ def cancel(user, booking_id, reason, reschedule=False, *, now=None):
         detail = dict(actor_type="user", actor_id=user.id, cancelled_by=by, booking_id=str(booking_id),
                       reason_text=reason, rescheduled=reschedule)
         if not reschedule:
+            cards.close_written(connection, req)
             set_status(connection, req, "rejected", action="cancelled", **detail)
         else:
             cards.reopen(connection, card)

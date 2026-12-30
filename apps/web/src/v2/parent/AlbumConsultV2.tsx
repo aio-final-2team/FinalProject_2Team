@@ -12,7 +12,7 @@ import { BackTop, Ic } from "./ParentV2Layout";
 import { hm, md, useChild, useBookedConsults, useTodayBooking, useTodayRequests } from "./data";
 import { untilLine } from "./consultTime";
 import PhotoZoom from "./PhotoZoom";
-import { ConsultLine } from "./Todo";
+import { ConsultLine, useKidPrefix } from "./Todo";
 import { BState } from "./BState";
 
 type Tab = "mine" | "class" | "video";
@@ -87,6 +87,7 @@ export function AlbumV2() {
 
 export function ConsultV2() {
   const { items, reqs, consult } = useTodayRequests();
+  const kid = useKidPrefix();
   const today = useTodayBooking(consult?.id);
   const [more, setMore] = useState(false);
   const list = items.filter((r) => r.type === "consultation" && r.id !== today?.requestId);
@@ -105,7 +106,7 @@ export function ConsultV2() {
       <main className="body">
         {today && (
           <Link className="ctoday" to={`/parent/consultations/${today.requestId}/room`}>
-            <span className="ctoday-when">오늘 {hm(today.booking.period.start)} ~ {hm(today.booking.period.end)}{today.booking.mode !== "video" && today.booking.room ? ` · ${today.booking.room}` : ""}</span>
+            <span className="ctoday-when">{kid(today.childName)}오늘 {hm(today.booking.period.start)} ~ {hm(today.booking.period.end)}{today.booking.mode !== "video" && today.booking.room ? ` · ${today.booking.room}` : ""}</span>
             <b>{noMd(today.title ?? "선생님과 상담")}</b>
             <span>{today.left > 0 ? `${untilLine(today.left)} 뒤 시작해요` : "지금 상담 시간이에요"}</span>
             <span className="ctoday-go">들어가기 전에 확인하기</span>

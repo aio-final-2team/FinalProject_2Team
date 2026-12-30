@@ -31,7 +31,7 @@ const ReplyPhotos = lazy(() => import("./ReplyPhotos"));
  * 12/21: 상담 시간 후보(parent_choices)가 있으면 답장 대신 시간을 골라 확정한다(POST /cards/{id}/bookings, 팀 받은함과 같은 동작).
  */
 type Detail = {
-  card: { id: string; kind?: string; status: string; version: number; summary: string; draft: { text?: string; risk_reason?: string; teacher_note?: string; no_evidence?: boolean; partial?: boolean; conflict?: boolean }; check_result: { passed?: boolean; issues?: { field: string; problem: string }[] } | null; assignee?: { id: string; display_name: string; role?: "teacher" | "director" } | null; my_turn?: boolean; passed_over?: boolean; next_card_id?: string | null };
+  card: { id: string; kind?: string; status: string; version: number; summary: string; draft: { text?: string; risk_reason?: string; teacher_note?: string; no_evidence?: boolean; partial?: boolean; conflict?: boolean }; check_result: { passed?: boolean; issues?: { field: string; problem: string }[] } | null; assignee?: { id: string; display_name: string; role?: "teacher" | "director" } | null; my_turn?: boolean; after_booking?: boolean; passed_over?: boolean; next_card_id?: string | null };
   request: { id?: string; type: string; status?: string; child_id?: string | null; classroom_id?: string; child_name: string; risk_level?: string | null; risk_category?: string | null; created_at?: string; parent_confirmed_at?: string | null; hold_until?: string | null; source_note?: { note_id: string; note_date: string } | null } | null;
   warnings?: string[];
   messages: { id: number; sender_type: string; sender_role?: string | null; body: string; created_at: string }[];
@@ -44,7 +44,7 @@ type Detail = {
   previous_request?: { id: string; type: string; body: string; created_at: string; cancellations: Cancellation[] } | null;
   /** 보호자가 신청 때 고른 방식. 확정하면 서버가 이 방식으로 잡는다(고르지 않았으면 대면) */
   requested_mode?: "in_person" | "video" | null;
-  timeline: { id: number; action: string; card_id?: string | null; agent_name?: string | null; actor_type: string; detail?: { review_action?: string; code?: string; hold_id?: string; handoff_reason?: string; ask_closed?: "withdrawn" | "changed" } | null; created_at: string }[]; // API EventView
+  timeline: { id: number; action: string; card_id?: string | null; agent_name?: string | null; actor_type: string; detail?: { review_action?: string; code?: string; hold_id?: string; handoff_reason?: string; ask_closed?: "withdrawn" | "changed"; cancelled_by?: "teacher" | "parent"; rescheduled?: boolean } | null; created_at: string }[]; // API EventView
   rule?: { id: string; reason_code: string; rule_text: string; status: string } | null;
 };
 const KIND: Record<string, string> = { inquiry: "문의", consult: "상담", consultation: "상담", complaint: "민원", medication: "투약", pickup: "하원" };
@@ -56,7 +56,7 @@ const CLOSED = { withdrawn: "보호자가 거둔 부탁을 닫음", changed: "�
 /* 서버는 보호자가 상담 시간을 고른 것도, 선생님이 검토를 남긴 것도 checked로 적는다. 누가 했는지로 가른다 */
 const chose = (t: Step) => t.action === "checked" && t.actor_type === "user" && !t.detail?.review_action;
 /* 초안 검사는 checker가 남긴 것뿐이다(서버 진행 알림과 같은 기준). 시스템이 남긴 checked는 넘김, 처리 기록이라 검사라고 쓰지 않는다 */
-const stepText = (t: Step) => t.action === "held" && t.actor_type === "agent" ? "AI가 선생님 확인을 부탁함" : t.action === "checked" && t.actor_type === "user" ? (chose(t) ? "보호자가 상담 시간을 고름" : "선생님이 검토를 남김") : t.action === "checked" && t.agent_name !== "checker" ? (t.detail?.ask_closed ? CLOSED[t.detail.ask_closed] : t.detail?.handoff_reason ? "선생님 확인으로 넘김" : "처리 기록") : t.action === "created" && t.card_id ? "받은함에 올림" : STEP[t.action] ?? actionLabel(t.action);
+const stepText = (t: Step) => t.action === "held" && t.actor_type === "agent" ? "AI가 선생님 확인을 부탁함" : t.action === "checked" && t.actor_type === "user" ? (chose(t) ? "보호자가 상담 시간을 고름" : "선생님이 검토를 남김") : t.action === "checked" && t.agent_name !== "checker" ? (t.detail?.ask_closed ? CLOSED[t.detail.ask_closed] : t.detail?.handoff_reason ? "선생님 확인으로 넘김" : "처리 기록") : t.action === "created" && t.card_id ? "받은함에 올림" : STEP[t.action] ?? actionLabel(t.action, t.detail);
 /** 답장 칸은 글 길이만큼 늘어난다(스크롤 대신 전부 보이게) */
 const CHECK_DRAFT = "답장 초안을 확인하고 보내 주세요";
 const sentDone0 = (st: string) => ["approved", "sent", "sent_or_booked", "done", "completed"].includes(st);
@@ -357,6 +357,8 @@ export default function ThreadV2() {
   const stuck = !closed && !reported && !held && !handed && !judge && !onHold && !stopped && !!review && replyCard(review) && !inboxReply(review);
   /* 보류·거절·원장님께 보고·시간 거절은 확인 필요인 글에만 된다(서버 규칙) */
   const decidable = ["pending", "in_review"].includes(d.card.status) && ["awaiting_review", "needs_info"].includes(d.request?.status ?? "");
+  /* 상담을 잡은 뒤 보호자가 이어 쓴 글이다. 답하거나 답장 없이 마무리하고, 상담 시간은 그대로 둔다(서버 규칙) */
+  const wrote = reply && !!d.card.after_booking;
   const holdUntil = d.request?.hold_until ?? null;
   const readAt = d.request?.parent_confirmed_at ?? null;
   /* 처리 완료(complete)는 보낸 민원 답장과, AI가 일부만 답해 나머지를 알려 드리기로 하고 그대로 보낸 문의 답장(partial)에만 된다(서버 규칙 wrap_up_left) */
@@ -409,7 +411,8 @@ export default function ThreadV2() {
     : wrap ? (!readAt ? "" : afterRead ? "그 뒤로 보호자가 글을 남겼어요. 읽어 보고 마무리해 주세요." : "그 뒤로 새 글은 없어요. 더 할 일이 없으면 마무리해 주세요.")
     : why0;
   /* ⋯ 메뉴: 끝난 글·마무리·긴급인지 정하기·보류 중·원장님이 맡은 글에는 없다 */
-  const menu = closed || wrap || judge || onHold || reported || held || handed || !decidable ? [] : choices.length || (consultType && !reply)
+  const menu = wrote && !handed && !stopped ? [{ label: "답장 없이 마무리", sub: "상담 시간은 그대로예요", onClick: () => void quick("decisions", { decision: "complete" }, "마무리했어요") }]
+    : closed || wrap || judge || onHold || reported || held || handed || !decidable ? [] : choices.length || (consultType && !reply)
     ? [
       ...(choices.length ? [{ label: "시간 거절", sub: "다른 시간을 다시 받아요", onClick: () => setSheet("reject_time" as const) }] : []),
       { label: "상담 거절", sub: "이유가 보호자에게 가요", danger: true, onClick: () => setSheet("consult_dismiss" as const) },
@@ -428,7 +431,7 @@ export default function ThreadV2() {
   const STEPS = told ? ["접수", "AI 안내", "보냄"] : consult ? ["접수", "시간 후보", "보호자 선택", dropped ? "취소됨" : "확정"] : ["접수", "AI 초안", "선생님 확인", "보냄"];
   const sentDone = ["approved", "sent", "sent_or_booked", "done", "completed"].includes(d.card.status);
   const memo = !sentDone && d.card.draft.teacher_note?.trim() ? d.card.draft.teacher_note.trim() : "";
-  const nowStep = sentDone && (!consult || booked || dropped) ? 4 : consult ? (choices.length ? 3 : 1) : 2;
+  const nowStep = (wrote && booked) || (sentDone && (!consult || booked || dropped)) ? 4 : consult ? (choices.length ? 3 : 1) : 2;
   const last = (is: (t: Step) => boolean) => d.timeline.filter(is).at(-1)?.created_at;
   const at = (k: string) => last((t) => t.action === k);
   const step = told ? STEPS.length : nowStep;

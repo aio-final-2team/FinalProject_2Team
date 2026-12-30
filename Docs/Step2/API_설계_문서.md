@@ -8,6 +8,7 @@
 | 작성 · 검토 | 태웅 · 인혜 |
 | 계약을 쓰는 쪽 | 화면 T12·T32(성주), 알림장 그래프 T32(프롬프트 검토 영민), 요청 처리 에이전트·자료·근거 검색 T29·T20·T33(영민) |
 | 판 | v0.22.68 · 2026-12-30 (판마다 바뀐 내용은 맨 끝 변경 이력 참고. 계약을 바꾸면 예시·모의 응답·시험도 함께 고친다) |
+| 판 | v0.22.69 · 2026-12-30 (판마다 바뀐 내용은 맨 끝 변경 이력 참고. 계약을 바꾸면 예시·모의 응답·시험도 함께 고친다) |
 | 2차 검토 링크 | `develop` 브랜치의 [API 설계 문서](https://github.com/aio-final-2team/FinalProject_2Team/blob/develop/Docs/Step2/API_설계_문서.md). 기존 API 상태(2장)는 develop `24258f2` 코드로 판정했고, 새 API 136은 알림장 사진 0033의 로컬 mock·DB 시험으로, 137은 로그인 유지 로컬 mock·DB 시험으로 확인했다. develop 커밋은 기존 상태 칸의 기준이고, 시연에 쓰는 커밋은 다음 줄에 따로 적는다 |
 | 시연 코드 기준 커밋 | 레포 [README](../../README.md#2차-검토-문서)의 '시연 코드 기준 커밋' 한 줄을 본다(11/24 밤 기준 develop `641591f`, 흐름 고치기 #338까지 팀 서버에 배포). 팀 서버를 다시 배포하면 README 그 한 줄만 고친다 |
 | 함께 보는 문서 | 아래 기준 판 표의 문서들, T04 흐름·권한 명세 |
@@ -634,7 +635,7 @@ data: {"request_status": "needs_info"}
 | `version` | 본문 | integer | 필수 | 불가 | 1 이상 | 화면에서 본 카드 판 |
 | `decision` | 본문 | string | 필수 | 불가 | `approve`·`edit_approve`·`reject`·`hold`·`resume`·`dismiss`·`complete`·`escalate`·`acknowledge` | 결정. 원장 지시(`instruct`)는 18번 API |
 | `reason_code` | 본문 | string | `reject`·`dismiss`면 필수 | 불가 | 이유 코드 8개(4.1) | 거절·반려 이유 |
-| `reason_text` | 본문 | string | `hold`·`reason_code = other`면 필수, `complete`이고 학부모가 아직 확인하지 않았으면 필수 | 불가 | 1~500자 | 보류 이유·기타 이유·마무리한 방법 |
+| `reason_text` | 본문 | string | `hold`·`reason_code = other`면 필수, `complete`이고 학부모가 아직 확인하지 않았으면 필수(예약을 확정한 상담에 이어 쓴 글은 선택) | 불가 | 1~500자 | 보류 이유·기타 이유·마무리한 방법 |
 | `hold_until` | 본문 | date | `hold`면 필수 | 불가 | 내일부터(오늘 날짜는 422) | 보류 예정일 |
 | `edited_content` | 본문 | object | `edit_approve`면 필수 | 불가 | 초안과 같은 모양 | 담임이 고친 내용 |
 
@@ -668,6 +669,7 @@ X-Request-ID: 0e7d4a51-2c3b-4f6e-9a18-5b7c9d0e1f23
 | `resume` | `pending` | `on_hold` → `awaiting_review`(상담 원장 보고는 그대로) | `resumed` | 없음 |
 | `dismiss` | `rejected`, 상담이면 체크한 후보도 `discarded` | `rejected` | `dismissed` | 학부모 `rejected` |
 | `complete` | `done` | `sent_or_booked` → `completed`(민원만) | `completed` | 학부모 `completed` |
+| `approve`·`edit_approve`·`complete`(예약을 확정한 상담에 보호자가 이어 쓴 글의 `reply_draft`, `card.after_booking`이 참) | `done` | 그대로(`sent_or_booked`, 다시 잡는 중이면 `needs_info`·`awaiting_review`) | `approved`·`sent` 또는 `completed` | 답하면 학부모 `sent_or_booked`, `complete`는 알림 없음 |
 | `escalate` | 원장 보고 카드(`director_report`)가 새로 생김 | `escalated` | `escalated` | 원장 `director_report` |
 
 상담 원장 보고 카드에서는 원장만 `acknowledge`(확인)·`hold`·`resume`를 쓴다. 확인은 `pending`·`in_review`·`on_hold` 카드만 `done`으로 닫고 `report_acknowledged` 이력을 남긴다. 보류·수동 재개·자동 재개도 그 카드만 바꾸고 요청 상태·학부모 표시·알림·체크는 그대로 둔다. 이 결정들도 `approvals`에 저장한다(`acknowledge`는 0014 마이그레이션). 다른 종류 카드의 `acknowledge`는 409 `INVALID_TRANSITION`이다.
@@ -854,6 +856,7 @@ T12 화면 지도에 나온 화면들이 조회 응답에서 쓰는 칸을 여�
 | `request.child_id`·`request.child_name`·`request.requester_name` | UUID·string·string 또는 null | 요청이 있는 카드 | 목록과 같은 아이·보호자 이름이에요. `StaffRequest`를 쓰는 재분류 응답에도 함께 나가요. 요청이 없으면 request 자체가 null이에요 | 위 목록 규칙과 같음 |
 | `messages[] { id, sender_type, sender_role, body, created_at }` | 목록 | 항상(요청 없으면 빈 목록) | 해당 요청의 전체 대화를 메시지 ID 오름차순으로 준다. 사람의 역할은 `parent`·`teacher`·`director`, AI·시스템 역할은 null이다. 카드의 기관·반·담당 권한을 먼저 검사한다 | `request_messages` → `users.role` |
 | `card.note_batch`·`card.status_label` | 객체·string 또는 null | 알림장 묶음 카드 | 목록과 같은 반 아이별 상태·초안 진행/실패 표시 | 위 목록 규칙과 같음 |
+| `card.after_booking` | boolean | 항상 | 상담 시간을 확정한 뒤 보호자가 이어 쓴 글의 답장 카드나 원장 보고 카드면 참이에요. 시간을 다시 잡는 동안에도 참이고, 상담이 끝났거나 취소됐으면 거짓이에요. 참이면 답장 카드는 답하기와 `complete`만 받고 원장 보고 카드는 지시를 받아요. 예약과 요청 상태는 바뀌지 않아요 | `consultation_bookings`·`cards` |
 | `card.passed_over`·`card.next_card_id` | boolean·UUID 또는 null | 항상 | 보호자가 이어 써서 새 카드가 맡은 답장 카드면 참이고, 그 새 카드의 ID를 줘요. 참이면 `complete`가 409라서 화면은 마무리 단추 대신 새 카드로 가는 길을 보여요. 새 카드가 아직 없으면 ID는 null이에요 | `agent_dispatch.input_version`과 마지막 보호자 글 |
 | `card.summary` | string | AI가 만든 카드 | AI 요약(`create_card`의 `summary`) | `cards.draft->>'summary'` |
 | `card.draft.risk_reason` | string 또는 없음 | 긴급·판단 필요 요청의 카드 | 감독 AI가 쓴 긴급·판단 필요 이유 한 줄(최대 80자, 민감정보 가림). 화면은 값이 없으면 기본 문구를 쓴다. 마이그레이션 없이 회신·원장 보고·상담 후보 카드 초안에 남긴다 | `cards.draft->>'risk_reason'` |
@@ -1026,8 +1029,8 @@ HTTP/1.1 200 OK
 | 글을 더한 당시 상태 | 문의·민원·상담의 처리 |
 | --- | --- |
 | `received`·`classified`·`assigned` | 추가 알림 없음. AI가 만든 카드 상세의 `messages[]`에서 대화를 읽는다. |
-| `awaiting_review`·`on_hold`·`escalated`·상담 아닌 `needs_info` | 같은 요청의 열린 카드(`done`·`rejected` 제외) 담당자마다 `parent_message` 알림을 하나씩 보낸다. 담당자가 없으면 원장에게 보낸다. 상태는 그대로다. |
-| 상담 `needs_info`·`sent_or_booked` | 담임(없으면 원장)에게 `parent_message`만 보낸다. 상담 후보·예약과 카드 상태는 그대로다. |
+| `awaiting_review`·`on_hold`·`escalated`·상담 아닌 `needs_info` | 같은 요청의 열린 카드(`done`·`rejected` 제외) 담당자마다 `parent_message` 알림을 하나씩 보낸다. 담당자가 없으면 원장에게 보낸다. 상태는 그대로다. 에이전트가 나눠 처리한 요청이 `on_hold`면 보류한 카드를 닫고 `received`로 돌린다. 보류한 질문과 새 글은 새 카드로 나온다. |
+| 상담 `needs_info`·`sent_or_booked` | 담임(없으면 원장)에게 `parent_message`만 보낸다. 상담 후보·예약과 카드 상태는 그대로다. 에이전트가 나눠 처리한 요청이 `sent_or_booked`면 예약은 두고 담임이 답할 빈 `reply_draft`를 하나 만든다. |
 | 문의·민원 `sent_or_booked` | 최신 `reply_draft`를 다시 열어 판을 1 올리고 닫힌 시각·보류 예정일을 지운다. `draft.text`는 빈 문자열, `check_result`는 null, 직전 발송 글은 `draft.previous_text`로 남긴다. 커밋 뒤 처음 초안과 같은 일꾼이 새 글까지 넣은 대화로 답변 AI 초안을 다시 써 `draft.text`·`check_result`·근거를 채우고 판을 1 더 올린다(답변 AI가 꺼져 있거나 그새 담임이 손댄 카드는 손대지 않는다. 처음 초안과 같은 규칙(5.7)이라 충돌·실패면 빈 초안 그대로, 근거 없음은 검사 AI를 통과한 솔직한 답만 싣고 아니면 빈 초안이다. 글을 싣지 못하면 판은 그대로 두고 `check_result`와 AI 메모 `draft.teacher_note`만 바꾼다). 카드가 없으면 현재 유효한 담임에게 초안 없는 회신 카드를 새로 만들고, 담임이 없으면 `unassigned`다. 학부모 확인을 지우고 요청을 `awaiting_review`로 돌려 `new_card` 알림을 보낸다(담당 없으면 원장). |
 
 `parent_message` 제목은 “학부모가 글을 더 남겼어요”다. 다시 연 카드의 빈 초안을 그대로 `approve`하면 기존 규칙대로 409 `INVALID_TRANSITION`이다. 담임은 `edit_approve`에 직접 쓴 `edited_content.text`를 넣어야 보낼 수 있다. 이전 발송 글은 요청 대화에도 그대로 남는다.
@@ -1247,7 +1250,7 @@ HTTP/1.1 200 OK
 | ② 요청 헤더 | `Authorization`(필수), `X-Request-ID`(권장), `Content-Type: application/json`. |
 | ③ 경로·쿼리 | card_id(UUID, 원장 보고 카드). |
 | ④ 요청 본문 | version·instruction. |
-| ⑤ 검증·권한 | 역할은 director만. 카드는 같은 기관의 director_report이면서 pending·in_review 상태여야 하고, 요청은 escalated여야 한다. 판과 함께, 같은 판에 이미 내린 결정이 있는지도 확인한다. |
+| ⑤ 검증·권한 | 역할은 director만. 카드는 같은 기관의 director_report이면서 pending·in_review 상태여야 하고, 요청은 escalated여야 한다. 상담 시간을 확정한 뒤 이어 쓴 글의 보고(`card.after_booking`이 참)는 요청 상태와 상관없이 받고, 요청 상태를 바꾸지 않는다. 담임이 이미 답했으면 그 답장 카드를 비워 다시 연다. 판과 함께, 같은 판에 이미 내린 결정이 있는지도 확인한다. |
 | ⑥ 정상 응답 | 200 + done 카드(판 +1)·awaiting_review 요청·next_card_id=null. 회신 담당이 없으면 next_action="reassign"과 재배정 안내 message, 담당이 있으면 두 칸은 null. |
 | ⑦ 오류 응답 | 아래 오류 표. |
 | ⑧ 실행 규칙 | 결정은 instruct로, 지시 내용은 reason_text로 기록한다. 같은 요청의 원장 보고 카드와 회신 카드 상세 director_instruction에 최신 지시의 본문·작성자·시각을 함께 제공한다. 목록은 기존 요약 계약을 유지하고 지시 본문은 상세에서 조회한다. pending·in_review뿐 아니라 unassigned 회신 카드에도 지시를 붙인다. 회신 카드는 미배정 상태·담당 없음 그대로 두고, 응답의 next_action="reassign"과 message="지시를 남겼어요. 회신 카드를 담당 선생님에게 재배정해 주세요."로 다음 행동을 안내한다. 회신 카드의 판과 초안은 바꾸지 않고, 승인·발송은 따로 한다. |
@@ -3159,7 +3162,7 @@ AI 에이전트가 사람에게 확인을 청한 일을 담임·원장이 모아
 | `reschedule` | 요청 본문 | boolean | 선택 | 불가 | 기본 false | true면 같은 대화에서 시간을 다시 골라요 |
 | `consultation.cancellations[]` | 3.2 응답 | object[] | 항상 | 빈 목록 가능 | 오래된 순 | `{id, booking_id, period, mode, reason, cancelled_by("teacher"·"parent"), cancelled_at, rescheduled}`. 다시 잡고 또 취소하면 두 개예요 |
 
-취소 이유는 대화 글(`messages`)에 넣지 않아요. 보호자 글이 아니라서 분류·AI 입력에 섞이지 않고, 원 삭제나 요청 원문 정리 때 다른 원문처럼 함께 지워져요. 그냥 취소한 상담은 요청이 닫혀서 추가 글은 409예요. 새로 신청하면 `previous_request_id`로 이어요.
+취소 이유는 대화 글(`messages`)에 넣지 않아요. 보호자 글이 아니라서 분류·AI 입력에 섞이지 않고, 원 삭제나 요청 원문 정리 때 다른 원문처럼 함께 지워져요. 그냥 취소한 상담은 요청이 닫혀서 추가 글은 409예요. 확정한 뒤 보호자가 이어 써서 열려 있던 답장 카드도 함께 닫혀요. 다시 잡으면 그 카드는 그대로 남아 담임이 따로 답해요. 새로 신청하면 `previous_request_id`로 이어요.
 
 ### 3.71 [제안] 안내문 문장별 대상 확인 — API 148~150
 
@@ -4177,6 +4180,7 @@ MVP 설정값은 서버 설정(`.env`)으로 관리한다. `.env.example`에는 
 | v0.22.67 | 2026-12-30 | 칸만 더해요. `POST /parent/ask` 요청에 `just_sent`, 응답에 `adds_to_sent`와 `send`의 `dates[]`·`closed[]`·`more`·`extends_sent`. `POST /requests`에 `care_dates[]`(날마다 요청 하나), `POST /requests/{id}/messages`에 `all_days`, 요청 상세에 `linked[]`(보호자만). DB는 그대로예요. | 태웅 |
 | v0.22.68 | 2026-12-30 | 칸만 더해요. `POST /parent/ask` 요청에 `chosen_type`, 응답의 `send`에 `date_unclear`. `PATCH /requests/{id}/care`에 `care_date`(할 날 고치기). 교직원 케어 목록의 `care_checks`에 `medications`(글에 약이 둘 이상). DB는 그대로예요. | 태웅 |
 | v0.22.68 | 2026-12-30 | 칸만 더해요. `POST /requests/{id}/slot-choices` 요청에 `ask_teacher`, 요청 상세 `consultation`에 `open_hours`·`outside_hours`·`asked_teacher`·`question`·`wishes[]`. 담임이 글로 답한 상담의 보호자 상태 문구는 "선생님 글을 확인해 주세요"예요. DB는 그대로예요. | 태웅 |
+| v0.22.69 | 2026-12-30 | 칸만 더해요. 카드 상세에 `card.after_booking`. 상담을 확정한 뒤 보호자가 이어 쓴 글은 예약을 그대로 둔 채 담임이 답하거나 `complete`로 마무리하고, 원장 보고에는 지시(3.15)를 남길 수 있어요. 미뤄 둔 요청에 보호자가 글을 보태면 보류한 카드를 닫고 새 카드로 이어요(3.10의 추가 글 표). | 태웅 |
 
 장부에 아직 없는 새 일정도 이름 글자를 원문에서 다시 찾지 않아요. 인용이 고른 자료 조각에 있는지만 차단 조건으로 확인해요. 시작 날짜를 못 찾거나 요일이 다르거나 이름이 원문 그대로가 아니면 확인 카드의 기존 안내 칸(note)에 원문 문장을 함께 보여 주고 사람이 정해요. 날짜·요일은 공백을 지우지 않은 인용에서 일정 추출과 같은 날짜 대조 함수로 의심만 확인해요. 표의 다른 칸이나 윗줄 날짜가 인용에 없더라도 카드를 만들 수 있어요. API 응답 칸은 그대로예요.
 

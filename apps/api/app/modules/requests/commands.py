@@ -229,7 +229,7 @@ def add_message(conn, req, user, body):
     return msg | {"sender_role": user.role}, is_a
 
 
-def append_message(conn: Connection, org_id: UUID, request_id: UUID, sender_id: UUID, body: str) -> int:
+def append_message(conn: Connection, org_id: UUID, request_id: UUID, sender_id: UUID, body: str, *, beside: bool = False) -> int:
     """보호자 글은 새 입력 판, 사람 승인 직후의 회신은 배정 없는 대화 행으로 남긴다."""
     req = get_request(conn, org_id, request_id, lock=True)
     if sender_id == req["requester_id"]:
@@ -237,7 +237,8 @@ def append_message(conn: Connection, org_id: UUID, request_id: UUID, sender_id: 
         parent = _user(conn, org_id, sender_id, "parent")
         msg, _ = parent_message(conn, parent, request_id, MessageIn(body=body).body)
         return msg["id"]
-    if req["status"] != "approved":
+    # beside: 확정한 상담에 이어 쓴 글이라 요청 상태를 그대로 둔 채 답한다.
+    if req["status"] != "approved" and not beside:
         raise ApiError(409, "INVALID_TRANSITION")
     staff = _user(conn, org_id, sender_id, "teacher", "director")
     scope.request_in_scope(staff, request_id, connection=conn)

@@ -118,7 +118,8 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
   const directorReply = director && c?.kind === "reply_draft" && c.assignee?.id === user?.id;
   const reviewConsult = !director && c?.kind === "consult_slots" && c.risk === "judge"
     && (c.hasDispatch || state?.reviewCard === id);
-  const active = c && !["completed", "rejected", "sent_or_booked"].includes(c.status);
+  /* 상담을 잡은 뒤 보호자가 이어 쓴 글이면 예약은 두고 지시나 담당 정하기를 할 수 있다(서버 규칙 after_booking) */
+  const active = c && (c.afterBooking || !["completed", "rejected", "sent_or_booked"].includes(c.status));
   const checking = reviewConsult && !!active;
   const reviews = useReviewList(checking ? id : false);
   const mine = useMyConsultation(checking ? id : undefined, c?.version);
@@ -257,7 +258,7 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
       <header className="grid gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
           <TypeTag type={c.type} />
-          <StatusPill status={c.status} role="staff" />
+          {c.cancelled ? <Pill>상담 취소됨</Pill> : <StatusPill status={c.status} role="staff" />}
           {c.messages?.some((m) => m.from === "ai") && <Pill tone="wait">바로 안내함</Pill>}
           {c.risk === "urgent" && <Pill tone="urgent">긴급 · {c.urgentReason}</Pill>}
           {c.risk === "judge" && <Pill tone="action">판단 필요</Pill>}

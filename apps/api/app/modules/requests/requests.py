@@ -792,10 +792,10 @@ def parent_message(connection, user, request_id, body, *, copied=False):
     msg, is_a = commands.add_message(connection, req, user, body)
     reopened = False
     if is_a:
-        # 보류된 상담 후보도 새 입력으로 대체되면 선택한 시간을 돌려줘야 한다.
+        # 미뤄 둔 카드도 닫는다. 그대로 두면 새 글의 카드까지 보류에 묶여 아무도 답하지 못한다. 묻던 말은 새 카드가 이어 받는다.
         superseded = connection.execute(text(f"""
             SELECT * FROM cards WHERE request_id=:id AND kind IN ('director_report','consult_slots','reply_draft')
-              AND (status IN ('pending','in_review','unassigned') OR (kind='consult_slots' AND status='on_hold'))
+              AND status IN ('pending','in_review','unassigned','on_hold')
               AND NOT (kind='director_report' AND EXISTS (
                 SELECT FROM agent_reviews r JOIN agent_dispatch d ON (d.org_id,d.id)=(r.org_id,r.dispatch_id)
                 JOIN agent_holds h ON (h.org_id,h.dispatch_id)=(d.org_id,d.id)
@@ -809,7 +809,7 @@ def parent_message(connection, user, request_id, body, *, copied=False):
                    care_message=True, message_id=msg["id"], version=version, **({"copied": True} if copied else {}))
         from app.modules.daily_notes.notes import care_changed
         care_changed(connection, req, "care_message")
-    elif is_a and (req["status"] == "escalated" or any(row["status"] == "on_hold" for row in superseded)):
+    elif is_a and req["status"] in ("escalated", "on_hold"):
         # 새 판의 보고 여부는 재분류로 정하고, 추가 글 알림은 새 카드가 생길 때 보낸다.
         set_status(connection, req, "received", action="message_added", actor_type="user", actor_id=user.id,
                    message_id=msg["id"])

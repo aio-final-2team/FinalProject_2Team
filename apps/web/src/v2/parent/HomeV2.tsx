@@ -12,7 +12,7 @@ import { AuthPhoto } from "@/components/AuthPhoto";
 import { Buddy, MainLogo } from "@/components/Brand";
 import { dateLabel, nameI, noMd, type DailyNote } from "@/domain/notes";
 import { Ic } from "./ParentV2Layout";
-import { TodayTodo } from "./Todo";
+import { TodayTodo, useKidPrefix } from "./Todo";
 import { hm, noteItem, useBus, useChild, useTodayBooking, useTodayRequests } from "./data";
 import { BState } from "./BState";
 import { KidPick } from "./KidPick";
@@ -22,6 +22,7 @@ import { BusCard } from "./BusLine";
 export default function HomeV2() {
   const { me, today, child, note } = useChild();
   const { reqs, consult } = useTodayRequests();
+  const kid = useKidPrefix();
   const booking = useTodayBooking(consult?.id, true);
   const bus = useBus(child?.id);
   const unread = (useNotifications().data?.items ?? []).some((n) => !n.read_at);
@@ -57,7 +58,7 @@ export default function HomeV2() {
           <>
             {soon ? (
               <section className="now" aria-label="지금">
-                <p className="when" style={{ margin: 0 }}>{hm(soon.booking.period.start)} 상담 · {soon.ended ? "상담을 마쳤어요" : soon.left > 0 ? `${soon.left}분 남았어요` : "지금 시간이에요"}</p>
+                <p className="when" style={{ margin: 0 }}>{kid(soon.childName)}{hm(soon.booking.period.start)} 상담 · {soon.ended ? "상담을 마쳤어요" : soon.left > 0 ? `${soon.left}분 남았어요` : "지금 시간이에요"}</p>
                 <h3>{soon.title ?? "선생님과 상담"}</h3>
                 <div className="row">
                   <Link className="btn primary" to={`/parent/requests/${soon.requestId}`}>{Ic.video}상담 보기</Link>

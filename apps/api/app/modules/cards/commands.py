@@ -330,13 +330,36 @@ def behind(item: dict, inputs: list[int]) -> bool:
     return bool(inputs) and inputs[-1] != (inputs[0] if item["followup_request_id"] else item["input_version"])
 
 
+def parent_inputs(conn: Connection, org_id: UUID, request_id: UUID) -> list[int]:
+    """카드가 뒤처졌는지 볼 보호자 글. 확정한 상담을 취소하고 카드를 다시 연 뒤로 새 글이 없으면, 그 카드가 지금까지의 글을 모두 맡은 것이라 비운다."""
+    if conn.scalar(text("""
+        SELECT max(id) FILTER (WHERE action='cancelled')>coalesce(max(id) FILTER (WHERE action='message_added'),0)
+        FROM events WHERE org_id=:org AND request_id=:id
+    """), dict(org=org_id, id=request_id)):
+        return []
+    return [m["id"] for m in requests.messages(conn, org_id, request_id) if m["sender_role"] == "parent"]
+
+
+def after_booking(conn: Connection, card: dict, req: dict | None) -> bool:
+    """시간을 확정한 뒤 보호자가 이어 쓴 글의 카드인지. 다시 잡는 동안에도 시간은 다시 연 상담 카드가 맡아서, 이 카드는 답만 하고 요청 상태를 바꾸지 않아요."""
+    if (not req or req["type"] != "consultation" or req["status"] in ("completed", "rejected", "escalated")
+            or card["kind"] not in ("reply_draft", "director_report") or card["status"] not in ("pending", "in_review", "unassigned")):
+        return False
+    return req["status"] == "sent_or_booked" or conn.scalar(text("""
+        SELECT EXISTS (SELECT FROM consultation_bookings b JOIN consultation_slots s ON (s.id,s.org_id)=(b.slot_id,b.org_id)
+          JOIN cards c ON (c.id,c.org_id)=(s.card_id,s.org_id)
+          WHERE b.org_id=:org AND b.request_id=:request AND b.status='cancelled' AND b.created_at<:made
+            AND c.status IN ('pending','in_review','unassigned','on_hold'))
+    """), dict(org=card["org_id"], request=req["id"], made=card["created_at"]))
+
+
 def passed_over(conn: Connection, card: dict) -> bool:
     """새 글로 물러난 카드인지. 남은 질문은 새 글의 카드가 맡아서 이 카드로는 더 처리하지 못해요."""
     items = conn.execute(text("""
         SELECT d.followup_request_id,d.input_version FROM agent_reviews r
         JOIN agent_dispatch d ON (d.org_id,d.id)=(r.org_id,r.dispatch_id) WHERE r.org_id=:org AND r.card_id=:card
     """), dict(org=card["org_id"], card=card["id"])).mappings().all()
-    inputs = [m["id"] for m in requests.messages(conn, card["org_id"], card["request_id"]) if m["sender_role"] == "parent"]
+    inputs = parent_inputs(conn, card["org_id"], card["request_id"])
     return any(behind(item, inputs) for item in items)
 
 
