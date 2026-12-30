@@ -211,7 +211,7 @@ def run(cases: list[dict], *, live: bool, max_calls: int, output: Path) -> dict:
                 tasks = BackgroundTasks()
                 req, created = RequestActions().create(
                     users.get_user(seed.PARENT), background_tasks=tasks,
-                    client_request_id=str(uuid4()), type="inquiry", body=case["_input"],
+                    client_request_id=str(uuid4()), type=case.get("request_type", "inquiry"), body=case["_input"],
                     child_id=seed.CHILD, previous_request_id=None, trace_id="[TEST] JBB A")
                 if not created:
                     raise RuntimeError("request not created")

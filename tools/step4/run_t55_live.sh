@@ -9,8 +9,12 @@ if [[ "$mode" != offline && "$mode" != live && "$mode" != estimate ]]; then
   exit 2
 fi
 export PYTHONPATH="apps/api:.${PYTHONPATH:+:$PYTHONPATH}"
-PYTHON="${PYTHON:-python3}"
+if [[ -z "${PYTHON:-}" ]]; then
+  PYTHON=python3
+  if [[ -x "$ROOT/../venv/bin/python" ]]; then PYTHON="$ROOT/../venv/bin/python"; fi
+fi
 evidence="$ROOT/Docs/Step4/T55_실행증거/live-1230"
+output_dir="${OUT_DIR:-$evidence}"
 if [[ "$mode" == estimate ]]; then
   "$PYTHON" tools/step4/t55_overblock_a.py --estimate --out "$evidence/overblock.json"
   "$PYTHON" tools/step4/t55_untested_live.py --estimate --out "$evidence/untested.json"
@@ -43,6 +47,6 @@ for ((i=0; i<60; i++)); do
   sleep 1
 done
 if (( ! ready )); then echo "임시 DB 준비 시간 초과" >&2; exit 1; fi
-mkdir -p "$evidence"
-"$PYTHON" tools/step4/t55_overblock_a.py "--$mode" --out "$evidence/overblock-$mode.json"
-"$PYTHON" tools/step4/t55_untested_live.py "--$mode" --out "$evidence/untested-$mode.json"
+mkdir -p "$output_dir"
+"$PYTHON" tools/step4/t55_overblock_a.py "--$mode" --out "$output_dir/overblock-$mode.json"
+"$PYTHON" tools/step4/t55_untested_live.py "--$mode" --out "$output_dir/untested-$mode.json"
