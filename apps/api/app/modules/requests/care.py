@@ -90,7 +90,7 @@ def decision(user, request_id, body):
                 record(connection, req, "checked", actor_type="user", actor_id=user.id,
                        unregistered_pickup=True, label=UNREGISTERED_PICKUP_CHECK, version=current["version"],
                        pickup_snapshot=snapshot)
-            if body.decision in ("reject", "complete", "undo"):
+            if body.decision in ("confirm", "reject", "complete", "undo"):
                 from app.modules.daily_notes.notes import care_changed
                 care_changed(connection, req, "undone" if body.decision == "undo" else target)
             _tell_teacher(connection, req, previous, user, event)
