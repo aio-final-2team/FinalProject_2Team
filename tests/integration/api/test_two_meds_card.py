@@ -49,6 +49,8 @@ def test_a_missing_medicine_name_must_be_filled_before_sending(form, way):
 
 def tell(page, planner, text=TEXT, **more):
     planner.plans["[TEST]"] = ask("medication", care=None, **{"date": day(0), "meds": [SYRUP, POWDER], **more})
+    # 화면을 다시 열어도 그날 대화가 남으니, 부탁마다 새 대화로 시작한다
+    page.add_init_script("Object.keys(sessionStorage).filter((k) => k.startsWith('yuchion.v2.buddy.')).forEach((k) => sessionStorage.removeItem(k))")
     page.goto("http://localhost/parent/buddy")
     say(page, text)
     card(page).wait_for()

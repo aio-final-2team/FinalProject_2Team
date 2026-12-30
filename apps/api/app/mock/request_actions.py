@@ -272,6 +272,7 @@ def listing(user, status, page, size, sort, answered_by=None, classroom_id=None,
                     "consult_start": (b := store.confirmed_booking_of(r.id)) and b.period["start"],
                     "next_action": action, "hold_until": store.hold_until_of(r.id),
                     "child_id": r.child_id, "child_name": _child_name(r), "care_date": care_day(vars(r)) if r.type in CARE_REQUEST_TYPES else None,
+                    "copied_from": r.care_detail.get("copied_from") if r.type in CARE_REQUEST_TYPES else None,
                     "urgent": "urgent" in (r.urgency, r.risk_level)}
         return {"items": [item(r) for r in requests[(page-1)*size:page*size]], "total": len(requests), "page": page, "size": size}
 
