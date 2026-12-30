@@ -26,6 +26,17 @@ def snapshot(connection):
                           "approvals", "events", "notifications")}
 
 
+def test_a_finished_consultation_keeps_its_day_in_the_parents_list(db_client, seeded_db):
+    """끝난 상담에 시각이 없으면 지난 상담을 날짜로 찾지 못하고, 목록에서 두 건을 가려볼 수 없어요."""
+    today = datetime.now(KST).date()
+    with seeded_db.begin() as c:
+        seed_consultations(c, on=today)
+    items = db_client.get(f"{BASE}/requests?size=100", headers=auth(seed.PARENT_OTHER)).json()["items"]
+    found = {i["status"]: i["consult_start"] for i in items if i["type"] == "consultation"}
+    for state, offset in (("completed", -1), ("sent_or_booked", 1)):
+        assert datetime.fromisoformat(found[state]) == datetime.combine(today + timedelta(days=offset), time(15), KST)
+
+
 def test_demo_cli_seeds_consultations_with_linked_requests_cards_slots_and_notifications(seeded_db):
     today = datetime.now(KST).date()
     result = subprocess.run([sys.executable, "-m", "db.seeds.demo"],

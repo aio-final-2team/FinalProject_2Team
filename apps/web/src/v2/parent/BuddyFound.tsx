@@ -13,7 +13,7 @@ import { calendarQuery, kstDate, kstDay, kstHm, useCalendar } from "@/api/staff"
 import { AuthPhoto } from "@/components/AuthPhoto";
 import { itemLabel, noMd, type Child } from "@/domain/notes";
 import { md, notesOn, useBus } from "./data";
-import { ReqLine } from "./Todo";
+import { ConsultLine, ReqLine } from "./Todo";
 
 export type What = "photos" | "supplies" | "child_day" | "meal" | "medication" | "pickup" | "calendar" | "notices" | "my_requests" | "consultation" | "bus";
 export type Look = { what: What; from: string; to: string; need?: string | null };
@@ -59,6 +59,7 @@ export function Found(p: Props) {
   if (p.look.what === "photos") return <PhotoFound {...p} />;
   if (p.look.what === "calendar" || p.look.what === "notices") return <CalFound {...p} />;
   if (p.look.what === "bus") return <BusFound {...p} />;
+  if (p.look.what === "consultation") return <ConsultFound {...p} />;
   return <ReqFound {...p} />;
 }
 
@@ -247,29 +248,61 @@ function CareFound({ look, child, name, onAsk, onEmpty }: Props) {
   );
 }
 
-/** 보낸 요청은 보낸 때~마지막 변화가 기간에 걸치면 보인다. 상담은 잡힌 시각으로 찾고, 아직 안 잡힌 상담은 진행 중이면 늘 보인다 */
+/** 보낸 요청은 보낸 때~마지막 변화가 기간에 걸치면 보인다. 상담은 잡힌 시각으로 찾고, 아직 안 잡힌 상담은 지난 때만 물은 것이 아니면 늘 보인다 */
 const DONE = ["completed", "rejected"];
 const inRange = (r: RequestSummary, look: Look) => {
   const start = r.consult_start ? kstDay(r.consult_start) : null;
   if (look.what === "consultation" && start) return start >= look.from && start <= look.to;
-  if (look.what === "consultation" && !DONE.includes(r.status)) return true;
+  if (look.what === "consultation" && !DONE.includes(r.status) && look.to >= kstDate(0)) return true;
   return kstDay(r.created_at ?? r.updated_at) <= look.to && kstDay(r.updated_at) >= look.from;
 };
 
+const dayTime = (iso: string) => `${md(kstDay(iso))}(${weekday(kstDay(iso))}) ${kstHm(iso)}`;
+
+/** 상담: 다가올 것 → 진행 중 → 지난 것. 지난 때를 물었는데 그때 것이 없으면 다른 때 한 상담을 알려 준다(기간을 바꿔 가며 다시 묻지 않게) */
+function ConsultFound({ look, child, onAsk, onEmpty }: Props) {
+  const reqs = useMyRequests();
+  const all = (reqs.data?.items ?? []).filter((r) => r.type === "consultation" && (!r.child_id || r.child_id === child.id));
+  const start = (r: RequestSummary) => r.consult_start ?? "";
+  /* 목록에는 끝 시각이 없다. 지금 하고 있는 상담을 지난 것이라고 하지 않게 시작하고 한 시간까지는 다가올 것과 같이 둔다 */
+  const isPast = (r: RequestSummary) => r.status === "completed" || (!!r.consult_start && Date.parse(r.consult_start) + 3_600_000 <= Date.now());
+  const pasts = (rs: RequestSummary[]) => rs.filter((r) => r.status !== "rejected" && isPast(r)).sort((a, b) => start(b).localeCompare(start(a)));
+  const hits = all.filter((r) => inRange(r, look));
+  const live = hits.filter((r) => !DONE.includes(r.status) && !isPast(r)).sort((a, b) => (start(a) || "9").localeCompare(start(b) || "9"));
+  const off = hits.filter((r) => r.status === "rejected");
+  const other = look.to < kstDate(0) && !pasts(hits).length && !live.length && !off.length ? pasts(all) : [];
+  const past = other.length ? other : pasts(hits);
+  const n = live.length + past.length + off.length;
+  useEmpty(!reqs.isPending && !reqs.isError, n, onEmpty);
+  if (reqs.isPending) return <>보낸 요청을 찾고 있어요.</>;
+  if (reqs.isError) return <Shell line="보낸 요청을 불러오지 못했어요. 잠시 뒤 다시 물어봐 주세요." onAsk={onAsk} />;
+  const today = kstDate(0), where = span(look.from, look.to);
+  if (!n) return <Shell line={look.to < today ? `${where}에 한 상담은 없어요.` : look.from >= today ? `${where} 잡힌 상담도, 진행 중인 상담 요청도 없어요.`
+    : `${addDay(look.from, 31) < look.to ? "지난" : `${where} 한`} 상담도, 잡힌 상담도 없어요.`} onAsk={onAsk} quiet={!!onEmpty} />;
+  const last = past[0]?.consult_start;
+  const pastLine = !past.length ? "" : past.length === 1 ? (last ? `지난 상담은 ${dayTime(last)}에 있었어요.` : "지난 상담이 1건 있어요.") : `지난 상담은 ${past.length}건${last ? `이고, 가장 최근은 ${dayTime(last)}이에요` : "이에요"}.`;
+  const liveLine = !live.length ? "" : live[0].consult_start ? `상담은 ${dayTime(live[0].consult_start)}에 잡혀 있어요.` : `진행 중인 상담 요청이 ${live.length}건 있어요.`;
+  const list = (rs: RequestSummary[]) => rs.length > 0 && <div className="card rlist">{rs.slice(0, SHOWN).map((r) => <ConsultLine key={r.id} r={r} start={r.consult_start ?? null} over={r.status === "sent_or_booked" && isPast(r)} showWhen />)}</div>;
+  return (
+    <Shell line={liveLine || `${other.length ? `${where}에 한 상담은 없어요. ` : ""}${pastLine || `취소했거나 진행하지 않은 상담이 ${off.length}건 있어요.`}`} onAsk={onAsk}>
+      {list(live)}
+      {live.length > 0 && pastLine && <>{pastLine}</>}
+      {list([...past, ...off])}
+      {past.length > 0 && <p className="small" style={{ margin: 0 }}>상담에서 나눈 이야기는 여기에서 볼 수 없어요. 궁금한 것은 선생님께 여쭤봐 주세요.</p>}
+    </Shell>
+  );
+}
+
 function ReqFound({ look, child, onAsk, onEmpty }: Props) {
   const reqs = useMyRequests();
-  const consult = look.what === "consultation";
-  const rows = (reqs.data?.items ?? []).filter((r) => (!r.child_id || r.child_id === child.id) && (!consult || r.type === "consultation") && inRange(r, look));
+  const rows = (reqs.data?.items ?? []).filter((r) => (!r.child_id || r.child_id === child.id) && inRange(r, look));
   useEmpty(!reqs.isPending && !reqs.isError, rows.length, onEmpty);
   if (reqs.isPending) return <>보낸 요청을 찾고 있어요.</>;
   if (reqs.isError) return <Shell line="보낸 요청을 불러오지 못했어요. 잠시 뒤 다시 물어봐 주세요." onAsk={onAsk} />;
   const where = span(look.from, look.to);
-  if (!rows.length) return <Shell line={`${where} ${consult ? "잡힌 상담도, 진행 중인 상담 요청도" : "보낸 요청이"} 없어요.`} onAsk={onAsk} quiet={!!onEmpty} />;
-  const booked = rows.filter((r) => r.consult_start).map((r) => r.consult_start as string).sort();
-  const line = consult && booked.length ? `상담은 ${md(kstDay(booked[0]))}(${weekday(kstDay(booked[0]))}) ${kstHm(booked[0])}에 잡혀 있어요.`
-    : `${consult ? "진행 중인 상담 요청" : `${where} 보낸 요청`}이 ${rows.length}건 있어요.`;
+  if (!rows.length) return <Shell line={`${where} 보낸 요청이 없어요.`} onAsk={onAsk} quiet={!!onEmpty} />;
   return (
-    <Shell line={line} onAsk={onAsk}>
+    <Shell line={`${where} 보낸 요청이 ${rows.length}건 있어요.`} onAsk={onAsk}>
       <div className="card rlist">{rows.slice(0, SHOWN).map((r) => <ReqLine key={r.id} r={r} />)}</div>
     </Shell>
   );

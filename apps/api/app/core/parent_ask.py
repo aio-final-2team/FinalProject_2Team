@@ -48,7 +48,7 @@ def default_range(what, today, opened):
     if what == "my_requests":
         return today - timedelta(days=13), today
     if what == "consultation":
-        return today - timedelta(days=13), today + timedelta(days=30)
+        return today - timedelta(days=OLDEST_DAYS), today + timedelta(days=OLDEST_DAYS)
     return base, base
 
 
@@ -63,7 +63,7 @@ def _ranges(what, start, end, today):
         end = today
     if start > end:
         return
-    if (end - start).days >= MAX_DAYS:
+    if what != "consultation" and (end - start).days >= MAX_DAYS:  # 상담은 날마다 여는 기록이 아니라 목록 하나예요. 나누면 지난 상담을 못 찾아요
         if start >= today:
             yield start + timedelta(days=MAX_DAYS), end, "period"
             end = start + timedelta(days=MAX_DAYS - 1)
@@ -84,12 +84,16 @@ def validate(proposal, today, opened=None, text="", previous=()):
         if what not in WHATS:
             continue
         start, end = _day(item.get("from")), _day(item.get("to"))
-        if ((item.get("from") is not None and start is None)
-                or (item.get("to") is not None and end is None)):
+        # 상담은 몇 건 안 되고 줄마다 날짜가 있어요. 날짜를 모르면 다시 묻지 않고, 모르는 쪽을 열어 둔 채 다 찾아요.
+        if what != "consultation" and ((item.get("from") is not None and start is None)
+                                       or (item.get("to") is not None and end is None)):
             remaining.append(dict(what=what, reason="invalid"))
             continue
         if start is None and end is None:
             start, end = carry or default_range(what, today, opened)
+        elif what == "consultation":
+            first, last = default_range(what, today, opened)
+            start, end = start or first, end or last
         start, end = sorted((start or end, end or start))
         if (what, start, end) in seen:
             continue

@@ -507,13 +507,13 @@ def _consult_questions(connection, org_id, requests):
 
 
 def _consult_starts(connection, org_id, requests):
-    """확정된 상담의 시작 시각이에요. '다음 주 상담'은 보낸 날이 아니라 이 시각으로 찾아요."""
+    """확정했거나 끝난 상담의 시작 시각이에요. '다음 주 상담'도 '지난 상담'도 보낸 날이 아니라 이 시각으로 찾아요."""
     ids = [req["id"] for req in requests if req["type"] == "consultation"]
     if not ids:
         return {}
     return dict(connection.execute(text("""
         SELECT request_id,lower(period) FROM consultation_bookings
-        WHERE org_id=:org AND request_id=ANY(:ids) AND status='confirmed'
+        WHERE org_id=:org AND request_id=ANY(:ids) AND status IN ('confirmed','done') ORDER BY status DESC
     """), {"org": org_id, "ids": ids}).all())
 
 

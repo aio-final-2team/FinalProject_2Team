@@ -103,10 +103,15 @@ def test_send_keeps_date_and_urgent_signal_goes_to_teacher_first():
     ("child_day", None, None, date(2026, 12, 22), ("2026-12-22", "2026-12-22")),  # 열어 둔 알림장 날
     ("my_requests", None, None, None, ("2026-12-11", "2026-12-24")),
     ("calendar", None, None, None, ("2026-12-24", "2027-01-23")),
+    ("consultation", None, None, None, ("2025-12-23", "2027-12-25")),  # 상담은 목록 하나라 지난 것도 앞날 것도 한 번에
+    ("consultation", None, "2026-12-23", None, ("2025-12-23", "2026-12-23")),  # "방학 전에": 끝만 알아요
+    ("consultation", "2026-09-01", "2026-12-23", None, ("2026-09-01", "2026-12-23")),
+    ("consultation", "unknown", "unknown", None, ("2025-12-23", "2027-12-25")),  # 며칠인지 몰라도 날짜가 적힌 목록이 있어요
 ])
 def test_ranges(what, start, end, opened, want):
     plan = parent_ask.validate({"look": [{"what": what, "from": start, "to": end}]}, TODAY, opened)
     assert (plan["look"][0]["from"], plan["look"][0]["to"]) == want
+    assert what != "consultation" or not plan.get("remaining")
 
 
 def test_care_fields_for_the_card_only_when_written_as_is(client, parent, outside):
