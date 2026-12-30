@@ -10878,6 +10878,10 @@ components:
           title: Date Unclear
           description: 분리된 부탁의 날짜를 확인해야 해요. true면 확인·완료 전에 보호자가 날짜를 정해야 해요
           default: false
+        pickup_notice:
+          anyOf:
+          - $ref: '#/components/schemas/PickupNotice'
+          - type: 'null'
         care_checks:
           items:
             type: string
@@ -10887,11 +10891,13 @@ components:
             - other_child
             - medications
             - one_of_meds
+            - pickup_person
           type: array
           title: Care Checks
           description: 선생님이 확인할 것. date=날짜를 못 정했거나 여러 날이라 보낸 날에 뒀어요, sibling=형제 요청
             글에서 함께 적혀 이 아이 칸에도 만들었어요, other_child=다른 집 아이 이름이 같이 적혔어요, medications=글에
-            약이 둘 이상이라 약 칸을 믿지 말고 글을 봐야 해요, one_of_meds=글에 적힌 다른 약은 따로 요청이 있어요
+            약이 둘 이상이라 약 칸을 믿지 말고 글을 봐야 해요, one_of_meds=글에 적힌 다른 약은 따로 요청이 있어요, pickup_person=글과
+            고른 분을 확인해 주세요
         undone:
           anyOf:
           - $ref: '#/components/schemas/CareUndone'
@@ -11049,6 +11055,10 @@ components:
           title: Date Unclear
           description: 분리된 부탁의 할 날을 아직 몰라요. care_date는 목록 분류 날짜이며, 확인·완료할 수 없어요
           default: false
+        pickup_notice:
+          anyOf:
+          - $ref: '#/components/schemas/PickupNotice'
+          - type: 'null'
         care_checks:
           items:
             type: string
@@ -11058,11 +11068,13 @@ components:
             - other_child
             - medications
             - one_of_meds
+            - pickup_person
           type: array
           title: Care Checks
           description: 선생님이 확인할 것. date=날짜를 못 정했거나 여러 날이라 보낸 날에 뒀어요, sibling=형제 요청
             글에서 함께 적혀 이 아이 칸에도 만들었어요, other_child=다른 집 아이 이름이 같이 적혔어요, medications=글에
-            약이 둘 이상이라 약 칸을 믿지 말고 글을 봐야 해요, one_of_meds=글에 적힌 다른 약은 따로 요청이 있어요
+            약이 둘 이상이라 약 칸을 믿지 말고 글을 봐야 해요, one_of_meds=글에 적힌 다른 약은 따로 요청이 있어요, pickup_person=글과
+            고른 분을 확인해 주세요
         pickup_name:
           anyOf:
           - type: string
@@ -16811,6 +16823,31 @@ components:
       required:
       - items
       title: PickupGuardiansOut
+    PickupNotice:
+      properties:
+        state:
+          type: string
+          enum:
+          - pending
+          - different
+          - unclear
+          title: State
+        person:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Person
+          description: AI가 읽은 실제 오는 분의 원문 인용. 없는 말을 쓰지 않아요
+        submitted_relation:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Submitted Relation
+          description: 등록 관계로 정규화하기 전에 보낸 관계가 다르면 그 값
+      type: object
+      required:
+      - state
+      title: PickupNotice
     PositionIn:
       properties:
         latitude:
