@@ -41,6 +41,7 @@ def consultation_answers():
     week = dict(date_from=str(monday), date_to=str(monday + timedelta(days=6)))
     clock = dict(weekdays=[1], after="14:00", before="14:30")
     return {MEET: week, WHEN: clock, BAD_DAY: {"unclear": True},
+            f"{BAD_DAY} {WHEN}": clock,
             "\n".join([WHEN, WHEN]): clock,
             **{separator.join([MEET, WHEN]): dict(week, **clock) for separator in (" ", "\n")}}
 
