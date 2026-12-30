@@ -237,3 +237,19 @@ def test_model_is_told_a_hidden_word_may_not_be_a_child_and_the_teachers_words_c
     sent.clear()
     Door("답 쓰기", About(["바다"]), model=SimpleNamespace(json=lambda *args: sent.append(args) or {})).json("[TEST]", '{"body": "산책했어요"}')
     assert sent == [("[TEST]", '{"body": "산책했어요"}')]  # 가린 것이 없으면 덧붙이지 않아요
+
+
+def test_name_never_goes_out_whatever_comes_before_or_after_it():
+    """이름 뒤에 올 말을 목록으로 정해 두면 "단비네"·"서아예요"·"박단비"가 그대로 나가요."""
+    body, sent = "단비하고 놀았대요. 서아예요, 단비네는요? 박단비가 그랬어요. 어제서아가울었어요. 새로운 놀이는 특별했어요.", []
+
+    def reply(system, user):
+        sent.append((system, json.loads(user)["body"]))
+        return dict(text=sent[-1][1])
+
+    model = Door("답 쓰기", About(["단비", "서아", "로운", "별", "이든"]), model=SimpleNamespace(json=reply))
+    assert model.json("[TEST] 무엇이든 답해요", json.dumps(dict(body=body)))["text"] == body
+    (system, seen), = sent
+    assert not any(name in seen for name in ("단비", "서아"))
+    assert "새⟪아이" in seen and "특별했어요" in seen  # 한 글자 이름은 낱말 첫머리에서만 봐요
+    assert system.startswith("[TEST] 무엇이든 답해요")

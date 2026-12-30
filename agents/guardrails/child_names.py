@@ -42,8 +42,8 @@ class NameModel:
             tokens[name] = f"⟪보호자의 다른 자녀{index}⟫" if name in self.family else f"⟪아이{index}⟫"
             index += 1
 
-        def mask(value):
-            return mask_child_names(value, tokens, replacement=lambda m: tokens[m[0]], protected=self.protected)
+        def mask(value, anywhere=True):
+            return mask_child_names(value, tokens, replacement=lambda m: tokens[m[0]], protected=self.protected, anywhere=anywhere)
 
         def markers(value):
             return Counter({mark: value.count(mark) for mark in ("⟪", "⟫", "○○")}) + Counter(
@@ -60,7 +60,8 @@ class NameModel:
                 raise ModelError("이름 자리표를 복원하지 못했어요", error_type="name_restore")
             return value
 
-        masked_system, masked_data = mask(system), _text(data, mask)
+        # 지시문은 우리가 쓴 글이라 이름이 따로 떨어져 있어요. 넓게 가리면 '무엇이든'의 '이든'까지 바뀌어 지시가 깨져요
+        masked_system, masked_data = mask(system, anywhere=False), _text(data, mask)
         if masked_system == system and masked_data == data:
             return self.model.json(system, user)
         check = reply_check.set(lambda result: _text(result, restore))

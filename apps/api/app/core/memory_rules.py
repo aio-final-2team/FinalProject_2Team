@@ -215,13 +215,21 @@ def checked_rule(reply, reason_code, names, *, review=None):
     return rule_text, {"reason_code": reason_code, **data}
 
 
-def mask_child_names(content, names, *, replacement="○○", protected=(), spaced=False):
-    # 이름 앞의 한글과 뒤의 낱말을 구분하고, 조사·호칭은 원문에 남겨요.
+def mask_child_names(content, names, *, replacement="○○", protected=(), spaced=False, anywhere=False):
+    """이름 앞의 한글과 뒤의 낱말을 구분하고, 조사·호칭은 원문에 남겨요.
+
+    anywhere는 가린 말을 나중에 되돌리는 자리에서만 써요. "단비네", "박단비", 띄어 쓰지 않은 글처럼 이름 앞뒤에 오는 말은
+    끝이 없어서 글자가 같으면 모두 가려요. "새로운"의 '로운'도 가려지지만 되돌아와요. 한 글자 이름은 낱말 첫머리만 봐요("돌봄"의 '봄').
+    """
     names = sorted({name for name in (*names, *protected) if name}, key=lambda name: (-len(name), name))
     if not names:
         return content
     suffix = r"(?:이?(?:가|은|는|을|를|의|에게|한테|랑|와|과|도|만|아|야|님)|이네|이)?서?[은는도만]?"
-    pattern = r"(?<![가-힣])(?:" + "|".join(r"\s*".join(map(re.escape, name)) if spaced else re.escape(name) for name in names) + r")(?=" + suffix + r"(?:\W|$))"
+    words = [r"\s*".join(map(re.escape, name)) if spaced else re.escape(name) for name in names]
+    if anywhere:
+        pattern = "|".join(word if len(name) > 1 else rf"(?<![가-힣]){word}" for name, word in zip(names, words, strict=True))
+    else:
+        pattern = r"(?<![가-힣])(?:" + "|".join(words) + r")(?=" + suffix + r"(?:\W|$))"
     return re.sub(pattern, lambda m: m[0] if m[0] in protected else
                   replacement(m) if callable(replacement) else replacement, content)
 
