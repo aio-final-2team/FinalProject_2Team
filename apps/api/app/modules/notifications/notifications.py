@@ -254,7 +254,7 @@ def notify_event(connection, event, req, card):
         if reply:
             # 재분류 이력의 보고 카드 연결은 두고 알림은 담임 회신 카드로 보내요.
             enqueue(connection, {**event, "card_id": reply["id"]}, req, reply["assignee_id"], "new_card")
-    elif to == "awaiting_review" and action != "risk_reclassified":
+    elif (to == "awaiting_review" and action != "risk_reclassified") or (action == "instructed" and to is None):
         automatic = action == "resumed" and event["detail"].get("automatic")
         if action != "resumed" or automatic:
             recipient = card["assignee_id"] if card else req["assignee_id"]

@@ -224,6 +224,15 @@ def _escalate(conn, req, card, actor):
     return target
 
 
+def close_written(connection, req):
+    """상담을 취소하면 확정한 뒤 이어 쓴 글의 답장 카드도 닫아요. 닫힌 상담에는 답을 보낼 수 없어요."""
+    for card in connection.execute(text("""
+        SELECT * FROM cards WHERE request_id=:id AND kind='reply_draft' AND status IN ('pending','in_review','unassigned')
+        ORDER BY id FOR NO KEY UPDATE
+    """), {"id": req["id"]}).mappings().all():
+        touch(connection, dict(card), "rejected")
+
+
 def close_reports(connection, req, card):
     """예약 확정·반려 때 아직 열린 원장 보고 카드도 함께 닫아요."""
     for report_card in connection.execute(text("""
@@ -313,8 +322,8 @@ def decide(user, card_id, body, background_tasks=None):
         consultation_report = (req and req["type"] == "consultation" and card["kind"] == "director_report"
                                and req["status"] != "escalated")
         question = req and req["type"] == "consultation" and any(r["kind"] == "needs_info" for r in card["links"])
-        # 확정한 상담에 보호자가 이어 쓴 글이에요. 답하거나 답 없이 마무리하고, 예약은 건드리지 않아요.
-        booked = question and req["status"] == "sent_or_booked"
+        # 확정한 상담에 보호자가 이어 쓴 글이에요. 답하거나 답 없이 마무리하고, 예약과 요청 상태는 건드리지 않아요.
+        booked = question and commands.after_booking(connection, card, req)
         valid = req is not None and req["status"] not in ("completed", "rejected")
         if consultation_report:
             valid = valid and ((choice in ("hold", "acknowledge") and card["status"] in ("pending", "in_review"))
@@ -388,7 +397,7 @@ def decide(user, card_id, body, background_tasks=None):
             if choice != "complete":
                 card["draft"] = content
                 record(connection, req, "approved", **actor, **(reply_audit.approved(original_card, content) or {}))
-                intake.append_message(connection, req["org_id"], req["id"], user.id, content["text"])
+                intake.append_message(connection, req["org_id"], req["id"], user.id, content["text"], beside=True)
             record(connection, req, "completed" if choice == "complete" else "sent", reason_text=body.reason_text, **actor)
             touch(connection, card, "done")
         elif choice in ("approve", "edit_approve"):
@@ -692,6 +701,10 @@ def _reply_for_report(connection, req, card):
     draft = CardDraft(kind, "manual", {"text": "", "no_evidence": True})
     cid = commands.save_card(connection, req["org_id"], key, draft)
     reply = commands.get_card(connection, req["org_id"], cid)
+    if reply["status"] == "done" and commands.after_booking(connection, card, req):
+        # 담임이 이미 답한 뒤에 온 지시예요. 답장 카드를 비워 다시 열어야 담임이 지시를 보고 이어 답해요.
+        reply["draft"] = dict(draft.payload)
+        reopen(connection, reply)
     if reply["status"] not in ("pending", "in_review", "unassigned"):
         raise ApiError(409, "INVALID_TRANSITION")
     return reply
@@ -702,13 +715,14 @@ def instruct(user, card_id, body):
         raise ApiError(403, "FORBIDDEN_ROLE")
     with locked(user, card_id, decision="instruct") as (connection, card, req):
         version(connection, card, body.version)
+        booked = False
         for hold in card["risk_holds"]:
             store.release_hold(connection, user.org_id, hold, user.id, reason="director_instruction")
         if (
             req is None
             or card["kind"] != "director_report"
             or card["status"] not in ("pending", "in_review")
-            or req["status"] != "escalated"
+            or not (req["status"] == "escalated" or (booked := commands.after_booking(connection, card, req)))
         ):
             raise ApiError(409, "INVALID_TRANSITION")
         reply = _reply_for_report(connection, req, card)
@@ -717,8 +731,11 @@ def instruct(user, card_id, body):
         approval(connection, card, user, "instruct", reason_text=body.instruction)
         touch(connection, card, "done")
         pending = card["links"] and open_director_report(connection, req)
-        set_status(connection, req, "escalated" if pending else "awaiting_review",
-                   action="instructed", card=reply, actor_type="user", actor_id=user.id)
+        if booked:
+            record(connection, req, "instructed", card=reply, actor_type="user", actor_id=user.id)
+        else:
+            set_status(connection, req, "escalated" if pending else "awaiting_review",
+                       action="instructed", card=reply, actor_type="user", actor_id=user.id)
         response = result(card, req)
         if reply["assignee_id"] is None:
             response.update(next_action="reassign", message=REASSIGN_AFTER_INSTRUCTION)

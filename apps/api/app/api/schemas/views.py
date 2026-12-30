@@ -196,6 +196,7 @@ class CardView(CardState):
     note_batch: NoteBatchView | None = None
     assignee: Person | None = Field(default=None, description="지금 담당과 역할")
     my_turn: bool = Field(default=True, description="보는 사람이 처리할 차례인지. 교사는 지금 담당이거나 담당이 없는 글만 true, 원장은 늘 true")
+    after_booking: bool = Field(default=False, description="상담 시간을 확정한 뒤 보호자가 이어 쓴 글의 카드인지. true면 답하거나 답장 없이 마무리하고, 원장은 지시를 남겨요. 예약과 요청 상태는 그대로예요")
     passed_over: bool = Field(default=False, description="보호자가 이어 써서 새 카드가 맡은 답장 카드인지. true면 이 카드로는 처리 완료를 못 해요")
     next_card_id: UUID | None = Field(default=None, description="물러난 카드의 남은 질문이나 새 글을 맡은 답장 카드. 아직 없거나 물러난 카드가 아니면 null")
 

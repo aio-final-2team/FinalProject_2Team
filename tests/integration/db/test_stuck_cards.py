@@ -140,8 +140,7 @@ def test_writing_on_a_booked_consultation(db_client, seeded_db, monkeypatch, sai
     run_all(seeded_db, rid, Planner("[TEST] 문의", kind="consultation"))
     assert reports(seeded_db, rid) == [] and status(seeded_db, rid) == "sent_or_booked"
     card, = _open_cards(seeded_db, rid)
-    mine = db_client.get(f"{BASE}/cards?filter=needs_review&size=100", headers=auth(seed.TEACHER)).json()["items"]
-    assert str(card["id"]) in [row["id"] for row in mine]
+    assert mine(db_client, card["id"], seed.TEACHER)
     for choice in ("hold", "dismiss", "escalate"):  # 잡은 상담의 상태를 바꾸는 결정은 여기서 하지 않아요
         assert decide(db_client, card["id"], choice, card["version"], reason_code="other", reason_text="[TEST] 까닭",
                       **({"hold_until": str(datetime.now(KST).date() + timedelta(days=2))} if choice == "hold" else {})).status_code in (409, 422)
@@ -155,6 +154,40 @@ def test_writing_on_a_booked_consultation(db_client, seeded_db, monkeypatch, sai
         kinds = conn.scalars(text("SELECT kind FROM notifications WHERE request_id=:id AND recipient_id=:parent"),
                              dict(id=rid, parent=seed.PARENT)).all()
     assert kinds.count("consultation_booked") == 1 and kinds.count("sent_or_booked") == answered
+
+
+def mine(client, cid, actor):
+    items = client.get(f"{BASE}/cards?filter=needs_review&size=100", headers=auth(actor)).json()["items"]
+    return str(cid) in [row["id"] for row in items]
+
+
+@pytest.mark.parametrize("moved", [False, True], ids=["booked", "choosing-again"])
+@pytest.mark.parametrize("answered", [False, True], ids=["before-answer", "after-answer"])
+def test_the_director_can_direct_an_urgent_letter_on_a_booked_consultation(db_client, seeded_db, monkeypatch, answered, moved):
+    """지시는 담임의 답장 카드로 가고, 담임이 이미 답했으면 그 카드가 다시 열려요."""
+    model(monkeypatch, _write)
+    rid, _, bid, _ = booked(db_client, seeded_db, "a")
+    write_more(db_client, rid, HURT)
+    run_all(seeded_db, rid, Urgent(HURT, kind="consultation"))
+    if moved:
+        assert cancel(db_client, seed.PARENT, bid, reschedule=True).status_code == 200
+    now = status(seeded_db, rid)
+    card, = _open_cards(seeded_db, rid)
+    if answered:
+        assert decide(db_client, card["id"], "edit_approve", card["version"], edited_content=ANSWER).status_code == 200
+    report, = reports(seeded_db, rid)
+    assert mine(db_client, report["id"], seed.DIRECTOR)
+    told = db_client.post(f"{BASE}/cards/{report['id']}/instructions", headers=auth(seed.DIRECTOR),
+                          json=dict(version=report["version"], instruction="[TEST] 바로 전화해 주세요"))
+    assert told.status_code == 200, told.text
+    assert reports(seeded_db, rid) == [] and status(seeded_db, rid) == now
+    again, = _open_cards(seeded_db, rid)
+    assert again["id"] == card["id"] and mine(db_client, card["id"], seed.TEACHER)
+    seen = db_client.get(f"{BASE}/cards/{card['id']}", headers=auth(seed.TEACHER)).json()
+    assert seen["director_instruction"]["text"] == "[TEST] 바로 전화해 주세요" and seen["card"]["after_booking"]
+    assert not seen["card"]["draft"].get("text")
+    assert decide(db_client, card["id"], "edit_approve", again["version"], edited_content=dict(text="[TEST] 전화드렸어요")).status_code == 200
+    assert status(seeded_db, rid) == now
 
 
 def test_urgent_writing_on_a_booked_consultation_reaches_both(db_client, seeded_db, monkeypatch):
@@ -172,17 +205,50 @@ def test_urgent_writing_on_a_booked_consultation_reaches_both(db_client, seeded_
     assert status(seeded_db, rid) == "sent_or_booked" and booking(seeded_db, rid).status == "confirmed"
 
 
-def test_a_booking_can_be_moved_after_the_parent_wrote(db_client, seeded_db, monkeypatch):
+def choose(client, rid, **body):
+    chosen = client.post(f"{BASE}/requests/{rid}/slot-choices", headers=auth(seed.PARENT), json=body)
+    assert chosen.status_code == 200, chosen.text
+
+
+@pytest.mark.parametrize("answer_at", ["choosing", "chosen", "booked"])
+@pytest.mark.parametrize("choice", ["edit_approve", "complete"])
+@pytest.mark.parametrize("mover", [seed.TEACHER, seed.PARENT], ids=["teacher", "parent"])
+def test_a_booking_can_be_moved_after_the_parent_wrote(db_client, seeded_db, monkeypatch, mover, choice, answer_at):
+    """이어 쓴 글에는 언제든 답할 수 있고, 답해도 시간을 고르고 확정하는 일은 그대로예요."""
     model(monkeypatch, _write)
     rid, cid, bid, _ = booked(db_client, seeded_db, "a")
-    write_more(db_client, rid, "[TEST] 네 감사합니다")
+    write_more(db_client, rid, "[TEST] 편식이 심해진 점을 여쭤볼게요")
     run_all(seeded_db, rid, Planner("[TEST] 문의", kind="consultation"))
-    assert cancel(db_client, seed.TEACHER, bid, reschedule=True).status_code == 200
+    assert cancel(db_client, mover, bid, reschedule=True).status_code == 200
+    choose(db_client, rid, none_fit=True, preferred_times="다음 주 수요일 오전 9시")
+
+    def answer(now):
+        if now == answer_at:
+            card, = _open_cards(seeded_db, rid)
+            assert mine(db_client, card["id"], seed.TEACHER)
+            assert decide(db_client, card["id"], "dismiss", card["version"], reason_code="other", reason_text="[TEST] 까닭").status_code == 409
+            before = status(seeded_db, rid)
+            done = decide(db_client, card["id"], choice, card["version"], **({"edited_content": ANSWER} if choice == "edit_approve" else {}))
+            assert done.status_code == 200, done.text
+            assert status(seeded_db, rid) == before and _open_cards(seeded_db, rid) == []
+
+    answer("choosing")
     with seeded_db.connect() as conn:
-        slot, version = conn.execute(text("""
-            SELECT min(s.id),min(c.version) FROM consultation_slots s JOIN cards c ON c.id=s.card_id
-            WHERE s.card_id=:id AND s.status='proposed'"""), dict(id=cid)).one()
-    assert db_client.post(f"{BASE}/requests/{rid}/slot-choices", headers=auth(seed.PARENT), json={"slot_ids": [slot]}).status_code == 200
+        slot = conn.scalar(text("SELECT min(id) FROM consultation_slots WHERE card_id=:id AND status='proposed'"), dict(id=cid))
+    choose(db_client, rid, slot_ids=[slot])
+    answer("chosen")
+    with seeded_db.connect() as conn:
+        version = conn.scalar(text("SELECT version FROM cards WHERE id=:id"), dict(id=cid))
     again = db_client.post(f"{BASE}/cards/{cid}/bookings", headers=auth(seed.TEACHER), json={"version": version, "slot_id": slot})
     assert again.status_code == 200, again.text
+    answer("booked")
     assert status(seeded_db, rid) == "sent_or_booked"
+
+
+def test_cancelling_leaves_no_card_that_cannot_be_answered(db_client, seeded_db, monkeypatch):
+    model(monkeypatch, _write)
+    rid, _, bid, _ = booked(db_client, seeded_db, "a")
+    write_more(db_client, rid, "[TEST] 그날 못 갈 것 같아요")
+    run_all(seeded_db, rid, Planner("[TEST] 문의", kind="consultation"))
+    assert cancel(db_client, seed.TEACHER, bid).status_code == 200
+    assert _open_cards(seeded_db, rid) == [] and status(seeded_db, rid) == "rejected"

@@ -189,8 +189,7 @@ def _bucket(connection, user, card, req):
         return "unassigned"  # 상담을 잡은 뒤 담임이 빠졌어요. 원장이 맡을 선생님을 정해요
     if bucket == "on_hold" and card["assignee_id"] is None:
         return "unassigned"  # 미뤄 둔 글도 담임이 빠지면 원장이 먼저 봐야 해요. 다시 볼 날은 그대로예요
-    if (bucket == "in_progress" and req and req["type"] == "consultation" and req["status"] == "sent_or_booked"
-            and card["status"] in ("pending", "in_review")):
+    if bucket == "in_progress" and commands.after_booking(connection, card, req):
         bucket = "needs_review"  # 상담을 잡은 뒤 보호자가 이어 쓴 글이에요
     if (bucket == "done" and req and req["type"] == "inquiry" and req["status"] == "sent_or_booked"
             and card["kind"] == "reply_draft" and card["status"] == "done" and wrap_up_left(req["type"], card["draft"])
@@ -374,6 +373,7 @@ def detail(user, card_id):
             "card": {k: card[k] for k in ("id", "kind", "status", "version", "draft", "check_result", "check_attempts")}
             | {"summary": card["draft"].get("summary", ""), "note_batch": note_batch,
                "assignee": dict(assignee) if assignee else None, "my_turn": my_turn(user, card["assignee_id"]),
+               "after_booking": commands.after_booking(connection, card, req),
                "passed_over": passed_over, "next_card_id": commands.next_card(connection, card) if passed_over else None,
                "status_label": note_batch_label(card["status"], note_batch["draft_status"], card["draft"].get("validation_result")) if note_batch else None},
             "request": staff_request(connection, req, card["kind"]) if req else None,

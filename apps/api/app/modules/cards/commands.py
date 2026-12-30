@@ -340,6 +340,19 @@ def parent_inputs(conn: Connection, org_id: UUID, request_id: UUID) -> list[int]
     return [m["id"] for m in requests.messages(conn, org_id, request_id) if m["sender_role"] == "parent"]
 
 
+def after_booking(conn: Connection, card: dict, req: dict | None) -> bool:
+    """시간을 확정한 뒤 보호자가 이어 쓴 글의 카드인지. 다시 잡는 동안에도 시간은 다시 연 상담 카드가 맡아서, 이 카드는 답만 하고 요청 상태를 바꾸지 않아요."""
+    if (not req or req["type"] != "consultation" or req["status"] in ("completed", "rejected", "escalated")
+            or card["kind"] not in ("reply_draft", "director_report") or card["status"] not in ("pending", "in_review", "unassigned")):
+        return False
+    return req["status"] == "sent_or_booked" or conn.scalar(text("""
+        SELECT EXISTS (SELECT FROM consultation_bookings b JOIN consultation_slots s ON (s.id,s.org_id)=(b.slot_id,b.org_id)
+          JOIN cards c ON (c.id,c.org_id)=(s.card_id,s.org_id)
+          WHERE b.org_id=:org AND b.request_id=:request AND b.status='cancelled' AND b.created_at<:made
+            AND c.status IN ('pending','in_review','unassigned','on_hold'))
+    """), dict(org=card["org_id"], request=req["id"], made=card["created_at"]))
+
+
 def passed_over(conn: Connection, card: dict) -> bool:
     """새 글로 물러난 카드인지. 남은 질문은 새 글의 카드가 맡아서 이 카드로는 더 처리하지 못해요."""
     items = conn.execute(text("""
