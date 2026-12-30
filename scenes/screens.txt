@@ -49,3 +49,4 @@ tests/integration/db/test_thread_handed_over.py
 tests/integration/api/test_staff_ask_card_screen.py
 tests/integration/api/test_mt_rvw_consult.py
 tests/integration/api/test_mt_face_screen.py
+tests/integration/api/test_buddy_multi_cards.py
