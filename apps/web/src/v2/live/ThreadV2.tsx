@@ -1,6 +1,8 @@
 import { AGENT } from "@/domain/agentNames";
 import type { Cancellation } from "@/api/requests";
 import { Fragment, lazy, Suspense, useEffect, useRef, useState } from "react";
+import { useSession } from "@/app/session";
+import { dropDraft, keepDraft, readDraft } from "@/lib/draft";
 import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router";
 import { useAiAnswered, useRequest } from "@/api/requests";
 import { useCardsOf, useFollowups, useMyConsultation, useReviewList, useStaffReviews, type ReviewAction, type StaffReview } from "@/api/reviews";
@@ -61,11 +63,6 @@ const sentDone0 = (st: string) => ["approved", "sent", "sent_or_booked", "done",
 const grow = (el: HTMLTextAreaElement | null) => { if (el) { el.style.height = "auto"; el.style.height = `${Math.min(el.scrollHeight, 200)}px`; } };
 /* 12/24 QA: 어제 글인데 "08:40"만 나왔다. 오늘이 아니면 날짜를 붙인다 */
 const kstDay = (ms: number) => new Date(ms + 9 * 3600_000).toISOString().slice(0, 10);
-/* 사진 화면에 다녀올 동안만 고쳐 쓴 답장을 맡긴다. 어느 글이든 열면 비워서 다른 글이나 나중으로 넘어가지 않는다 */
-const KEPT = "yc.v2.reply-edit.";
-const keepEdit = (id: string, text: string) => { try { sessionStorage.setItem(KEPT + id, text); } catch { /* 저장이 막히면 AI 초안부터 다시 쓴다 */ } };
-const keptEdit = (id: string) => { try { return sessionStorage.getItem(KEPT + id); } catch { return null; } };
-const dropEdits = () => { try { Object.keys(sessionStorage).filter((k) => k.startsWith(KEPT)).forEach((k) => sessionStorage.removeItem(k)); } catch { /* 맡긴 글이 없다 */ } };
 const when = (iso?: string) => {
   const t = iso ? Date.parse(iso) : NaN;
   if (Number.isNaN(t)) return "";
@@ -171,8 +168,11 @@ export default function ThreadV2() {
   const nav = useNavigate();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["v2-card", cardId], queryFn: () => api<Detail>(`/api/v1/cards/${cardId}`), refetchInterval: 15_000 }); /* 열어 둔 사이 보호자가 덧붙인 말도 보인다. 쓰던 답장(edit)은 그대로다 */
-  const [edit, setEdit] = useState(() => keptEdit(cardId));
-  useEffect(dropEdits, []);
+  /* 고쳐 쓰던 답장은 이 글에만 남긴다. 받은함·사진 화면에 다녀오거나 새로 열어도 그대로고(12/30 QA), 보내거나 '처음 초안으로'를 누르거나 로그아웃하면 지운다 */
+  const { user } = useSession();
+  const editKey = `reply.${user?.id}.${cardId}`;
+  const [edit, setEditText] = useState(() => readDraft(editKey));
+  const setEdit = (text: string | null) => { setEditText(text); keepDraft(editKey, text ?? ""); };
   const [sent, setSent] = useState(false);
   const toast = useToast();
   const [sendError, setSendError] = useState("");
@@ -241,7 +241,7 @@ export default function ThreadV2() {
   /* 받은함·홈의 목록과 숫자는 30초 동안 옛것을 쓰므로, 처리한 뒤에는 모두 새로 읽는다 */
   const refresh = () => { void qc.invalidateQueries(); };
   /* 잘 됐다는 안내는 화면이 바뀌어도 위에 남는다(12/25). 기다리지 않고 바로 돌아간다 */
-  const done = (title: string, sub?: string, to = back.to) => { setSent(true); toast({ kind: "ok", title, sub }); refresh(); nav(to, to !== back.to && from ? { state: { back: from } } : undefined); };
+  const done = (title: string, sub?: string, to = back.to) => { dropDraft(editKey); setSent(true); toast({ kind: "ok", title, sub }); refresh(); nav(to, to !== back.to && from ? { state: { back: from } } : undefined); };
   /* 409면 최신 글을 새로 불러온다(쓰던 답장은 그대로 둔다). 새로 고치라는 말만 하면 옛 판으로 계속 막힌다 */
   const failed = (error: unknown, fallback: string) => {
     if (error instanceof ApiError && error.status === 409) {
@@ -580,7 +580,7 @@ export default function ThreadV2() {
           {SHOW_OPTIONAL_FEATURES && d.request?.child_id && d.request.classroom_id && <div className="row" style={{ gap: 10 }}>
             <button type="button" className="btn gray sm" style={{ flex: "none" }} onClick={() => setPhotos(true)}>사진 골라 앨범에 보내기</button>
             {album.card === cardId && <p className="fn num f1" role="status">사진 {album.n}장을 앨범에 보냈어요. 답장은 아직 보내지 않았어요</p>}
-            {photos && <Suspense fallback={null}><ReplyPhotos cls={d.request.classroom_id} child={d.request.child_id} childName={child} onClose={() => setPhotos(false)} onLeave={() => { if (changed) keepEdit(cardId, draft); }} onSent={(n) => { setPhotos(false); setAlbum({ card: cardId, n }); }} /></Suspense>}
+            {photos && <Suspense fallback={null}><ReplyPhotos cls={d.request.classroom_id} child={d.request.child_id} childName={child} onClose={() => setPhotos(false)} onSent={(n) => { setPhotos(false); setAlbum({ card: cardId, n }); }} /></Suspense>}
           </div>}
           <div className={`composer${typing ? " on" : ""}`}>
             {originalDraft && <div className="row" style={{ gap: 8, marginBottom: 4 }}>

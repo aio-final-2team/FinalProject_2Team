@@ -36,12 +36,20 @@ const GROUPS: { name: string; rows: Row[] }[] = [
   ] },
 ];
 
+/* 찾을 때만 나오는 아래 메뉴 화면(12/30 QA). 평소에는 메뉴와 겹쳐서 넣지 않는다 */
+const TABS: { name: string; rows: Row[] } = { name: "메뉴", rows: [
+  { to: "/teacher/home", t: "홈", m: "오늘 할 일", ic: <><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z" /></> },
+  { to: "/teacher/notes", t: "오늘 알림장", m: "초안 만들기, 확인, 보내기", ic: <><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6M8 13h8M8 17h5" /></> },
+  { to: "/teacher/ask", t: "AI에게 묻기", m: "원 자료와 일정, 오늘 할 일 묻기", ic: <><path d="M5 5h14v10H9l-4 4z" /></> },
+  { to: "/teacher/inbox", t: "받은함", m: "보호자 문의, 상담, 민원", ic: <><path d="M22 12h-6l-2 3h-4l-2-3H2" /><path d="M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.8 4H7.2a2 2 0 0 0-1.7 1.1z" /></> },
+] };
+
 export default function V2T22All() {
   const { user, signOut } = useSession();
   const nav = useNavigate();
   const [q, setQ] = useState("");
   const k = q.trim();
-  const groups = GROUPS.map((g) => ({ ...g, rows: g.rows.filter((r) => (r.t + (r.m ?? "")).includes(k)) }));
+  const groups = (k ? [TABS, ...GROUPS] : GROUPS).map((g) => ({ ...g, rows: g.rows.filter((r) => (r.t + (r.m ?? "")).includes(k)) }));
   const theme = "화면 모드".includes(k);
   const sub = [user?.display_name, ...(user?.classrooms ?? []).map((c) => c.name)].filter(Boolean).join(" · ");
   return (

@@ -75,7 +75,8 @@ export type InboxFilter = (typeof INBOX_FILTERS)[number]["key"];
 export const isCancelled = (r?: { status: string; resolution?: string }) =>
   r?.status === "rejected" && r.resolution === "cancelled";
 
+/** 단계 아래에 적는 시각. '선생님 확인'에는 적지 않는다. 서버의 review는 선생님께 넘긴 때라, 아직 안 본 글도 그 시각에 본 것처럼 읽혔다(12/30 QA) */
 export function progressTimes(created?: string, timeline: { stage?: string | null; at: string }[] = []) {
   const first = (stage: string) => timeline.find((item) => item.stage === stage)?.at;
-  return [created, first("review"), first("answered"), first("closed")];
+  return [created, undefined, first("answered"), first("closed")];
 }

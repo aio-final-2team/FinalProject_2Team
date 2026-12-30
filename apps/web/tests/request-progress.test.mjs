@@ -12,6 +12,7 @@ test('[TEST] W-9 취소 이력과 표시 문구로 현재 거절을 덮지 않�
 
 test('[TEST] W-10 첫 예약과 완료 시각은 단계로만 읽는다', () => {
   assert.deepEqual(progressTimes('09:00', [
+    {stage:'review', label:'선생님 확인 중', at:'09:01'},
     {stage:'answered', label:'예약이 확정됐어요', at:'10:00'},
     {stage:'answered', label:'답변 도착', at:'11:00'},
     {stage:'closed', label:'처리 끝', at:'12:00'}
