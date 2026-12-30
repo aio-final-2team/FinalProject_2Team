@@ -577,7 +577,7 @@ def _run_mock_ai(req: Request, trace_id: str | None, *, correction: list[Message
                                    agent_name="supervisor", trace_id=trace_id)
                 return
         if req.type == "inquiry" and (notice or (req.intent == "notice" and req.risk_level == "normal")):
-            if not notice and not cards_of(req.id):
+            if not notice:
                 from app.mock import agent_reviews
 
                 agent_reviews.add(req.org_id, req.classroom_id, teacher, "reply_draft", "notice", "inquiry", "request",

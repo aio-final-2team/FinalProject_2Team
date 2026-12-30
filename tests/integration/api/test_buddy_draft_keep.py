@@ -23,7 +23,7 @@ def scene(request):
         user = dict(id="parent-test", org_id="org-test", role="parent", display_name="[TEST] 보호자",
                     classroom_ids=[], consents_complete=True)
         kids = [dict(id=f"child-{n}", display_name=f"[TEST] 아이{n}") for n in (1, 2)]
-        state = dict(kind="pickup", care={}, look=[], asked=[], notes=[], replies=[], writes=[], errors=[])
+        state = dict(kind="pickup", care={}, look=[], asked=[], notes=[], replies=[], detail={}, messages=[], writes=[], errors=[])
         page.on("pageerror", lambda error: state["errors"].append(str(error)))
 
         def route(r):
@@ -55,8 +55,8 @@ def scene(request):
                 return r.fulfill(status=202, json={"request": {"id": "sent-test", "status": "received"}})
             if url.path == "/api/v1/requests/sent-test":
                 return r.fulfill(json={"request": dict(id="sent-test", type="pickup", status="received", title="[TEST] 하원",
-                    status_label="접수됨", created_at="2026-12-29T00:00:00Z", next_action=None, missing_fields=[]),
-                    "messages": [], "timeline": [], "care": None})
+                    status_label="접수됨", created_at="2026-12-29T00:00:00Z", next_action=None, missing_fields=[]) | state["detail"],
+                    "messages": state["messages"], "timeline": [], "care": None})
             return r.fulfill(json={"items": [], "total": 0, "counts": {}})
 
         page.route("**/*", route)
@@ -82,12 +82,12 @@ def say(page, text):
     return page.get_by_role("region", name="보내기 전에 확인")
 
 
-def photo(page):
+def photo(page, name="pickup"):
     if folder := os.getenv("SMALL_CAPTURE"):
         path = Path(folder)
         path.mkdir(parents=True, exist_ok=True)
-        page.get_by_label("유치온 친구에게 말하기").blur()
-        page.screenshot(path=str(path / f"pickup-{page.viewport_size['width']}-{os.getenv('SMALL_PHASE', 'after')}.png"),
+        page.evaluate("document.activeElement?.blur()")
+        page.screenshot(path=str(path / f"{name}-{page.viewport_size['width']}-{os.getenv('SMALL_PHASE', 'after')}.png"),
                         full_page=True)
 
 
@@ -226,3 +226,23 @@ def test_fixing_keeps_the_kind_a_guardian_picked(scene):
     state["care"] = dict(medication_name="기침약")
     card = fix(page, "[TEST] 내일 기침약 먹여 주세요")  # 투약·하원은 고친 글의 날과 칸을 다시 읽는다
     assert card.get_by_label("약", exact=True).input_value() == "기침약" and len(state["asked"]) == 4
+
+
+@pytest.mark.parametrize("answered", [False, True], ids=["notice-only", "after-an-answer"])
+def test_a_confirmed_notice_ends_without_looking_answered(scene, answered):
+    """답을 바라지 않고 알려 준 글은 선생님이 확인하면 끝나요. 받은 답이 없으면 '답변' 단계도 보이지 않아요."""
+    page, state = scene
+    state["detail"] = dict(type="inquiry", status="completed", status_label="선생님이 확인했어요", title="[TEST] 내일부터 새 물통을 보내요")
+    state["messages"] = [dict(id=1, sender_type="user", sender_role="parent", body="[TEST] 내일부터 새 물통을 보내요.", created_at="2026-12-29T00:00:00Z")]
+    if answered:
+        state["messages"].append(dict(id=2, sender_type="user", sender_role="teacher", body="[TEST] 네, 알겠습니다.", created_at="2026-12-29T01:00:00Z"))
+    page.goto("http://localhost/parent/requests/sent-test")
+    steps = page.get_by_role("list", name="진행 단계")
+    steps.wait_for()
+    names = [name.split("\n")[0] for name in steps.get_by_role("listitem").all_inner_texts()]
+    assert names == (["접수", "선생님 확인", "답변", "완료"] if answered else ["접수", "선생님 확인", "완료"])
+    assert page.get_by_text("선생님이 확인했어요", exact=True).first.is_visible()
+    said = page.get_by_role("main").inner_text() if page.get_by_role("main").count() else page.locator("body").inner_text()
+    assert ("선생님이 글을 확인했어요." in said) is not answered and "답변 도착" not in said and "확인하고 있어요" not in said
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    photo(page, "confirmed-notice" if not answered else "confirmed-after-answer")

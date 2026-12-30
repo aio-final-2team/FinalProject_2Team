@@ -30,7 +30,7 @@ STAFF_LABELS = {
 
 
 def parent_label(status: str, request_type: str, assignee_id, parent_confirmed_at=None, *, cancelled_by_parent=False,
-                 consult_cancelled=False, consult_question=False) -> str:
+                 consult_cancelled=False, consult_question=False, intent=None) -> str:
     """상담은 같은 상태라도 표시가 다르다(needs_info = 시간 고르기, 고를 시간 없이 되물었으면 정보 요청, sent_or_booked = 예약 확정)."""
     if consult_cancelled and request_type == "consultation" and status == "rejected":
         return "상담 취소됨"
@@ -46,6 +46,8 @@ def parent_label(status: str, request_type: str, assignee_id, parent_confirmed_a
             return "시간을 골라 주세요"
         if status == "sent_or_booked":
             return "예약 확정"
+    if request_type == "inquiry" and status == "completed" and intent == "notice":
+        return "선생님이 확인했어요"  # 답을 바라지 않고 알려 준 글이다. 답장을 받은 것처럼 읽히지 않게 한다
     if request_type == "complaint" and status == "sent_or_booked" and parent_confirmed_at:
         return "확인함 · 선생님이 마무리하고 있어요"
     return PARENT_LABELS[status]

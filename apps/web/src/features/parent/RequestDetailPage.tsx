@@ -118,6 +118,10 @@ export function RequestThread({ requestId, embedded, onNew, back, top }: { reque
   const editField = field && newName && field.key === "pickup_relation" ? { ...field, q: `${newName} 님은 아이와 어떤 관계인가요? 답해 주시면 함께 전할게요.` } : field;
   const lastTeacher = d ? [...d.messages].reverse().find((m) => m.sender_type === "user" && m.sender_role && m.sender_role !== "parent")?.id : undefined;
 
+  /* 답을 바라지 않고 알려 준 글은 선생님이 확인하면 끝난다. 답장이 온 것처럼 보이지 않게 '답변' 단계를 빼고 말한다 */
+  const seenOnly = r?.type === "inquiry" && r.status === "completed" && !lastTeacher;
+  const steps = STEPS.map((name, i) => ({ i, name: i === 1 && r?.status === "escalated" ? "원장님 확인" : i === 2 ? THIRD[r?.type ?? ""] ?? name : name })).filter(({ i }) => !(seenOnly && i === 2));
+
   const doConfirm = () => confirm.mutate(undefined, { onError: () => add({ who: "buddy", text: "확인을 보내지 못했어요. 다시 눌러 주세요.", error: true }) });
   const doCancel = () => {
     add({ who: "buddy", text: "정말 취소할까요? 선생님께 취소했다고 알려요." }, { who: "me", text: "취소할게요" });
@@ -167,14 +171,14 @@ export function RequestThread({ requestId, embedded, onNew, back, top }: { reque
       <QueryState queries={[q]} skeleton={3} errorTitle="이 요청을 불러오지 못했어요">
       {r && d && (
         <>
-          {!embedded && <ol className="sticky top-2 z-10 mt-4 grid grid-cols-4 gap-1 rounded-lg bg-card p-3 shadow-card" aria-label="진행 단계">
-            {STEPS.map((name, i) => { const s = i === 2 ? (THIRD[r.type] ?? name) : name; return (
-              <li key={s} className="grid justify-items-center gap-1 text-center">
+          {!embedded && <ol className={`sticky top-2 z-10 mt-4 grid ${seenOnly ? "grid-cols-3" : "grid-cols-4"} gap-1 rounded-lg bg-card p-3 shadow-card`} aria-label="진행 단계">
+            {steps.map(({ name, i }) => (
+              <li key={name} className="grid justify-items-center gap-1 text-center">
                 <span className={`size-3.5 rounded-full border-2 ${i < step ? "border-accent bg-accent" : i === step ? "border-accent shadow-[0_0_0_3px_var(--tint)]" : "border-fill2"}`} />
-                <span className={`text-caption ${i === step ? "font-bold text-ink" : "text-ink2"}`}>{i === 1 && r.status === "escalated" ? "원장님 확인" : s}</span>
+                <span className={`text-caption ${i === step ? "font-bold text-ink" : "text-ink2"}`}>{name}</span>
                 {i <= step && stepAt[i] && <time className="-mt-0.5 text-caption tabular-nums text-ink2">{hm(stepAt[i]!)}</time>}
               </li>
-            ); })}
+            ))}
           </ol>}
 
           {top}
@@ -205,10 +209,10 @@ export function RequestThread({ requestId, embedded, onNew, back, top }: { reque
                     <BuddyLine live={!closed && step < 2 && r.status !== "needs_info" && !canConfirm && !editing && !asking}>
                       <b className="font-semibold">{TYPE_LABEL[r.type]}{ro(TYPE_LABEL[r.type] ?? "")} 선생님께 전했어요.</b>
                       {embedded && r.status !== "rejected" && <>
-                        <span aria-label={`진행 단계 ${step + 1}/4`} className="mt-2 flex items-center gap-1">
-                          {STEPS.map((_, i) => <span key={i} className={`h-1.5 flex-1 rounded-full ${i <= step ? "bg-accent" : "bg-fill2"}`} />)}
+                        <span aria-label={`진행 단계 ${steps.filter(({ i }) => i <= step).length}/${steps.length}`} className="mt-2 flex items-center gap-1">
+                          {steps.map(({ i }) => <span key={i} className={`h-1.5 flex-1 rounded-full ${i <= step ? "bg-accent" : "bg-fill2"}`} />)}
                         </span>
-                        <span className="mt-1 flex justify-between text-caption text-ink2">{STEPS.map((name, i) => <span key={name} className={i === step ? "font-bold text-ink" : ""}>{i === 1 && r.status === "escalated" ? "원장님 확인" : i === 2 ? (THIRD[r.type] ?? name) : name}</span>)}</span>
+                        <span className="mt-1 flex justify-between text-caption text-ink2">{steps.map(({ name, i }) => <span key={name} className={i === step ? "font-bold text-ink" : ""}>{name}</span>)}</span>
                       </>}
                       {care && isCare && (
                         <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-footnote">
@@ -294,7 +298,7 @@ export function RequestThread({ requestId, embedded, onNew, back, top }: { reque
             {/* 끝난 요청: 버디 말로 마무리하고, 더 할 말이 있으면 새로 이어서(previous_request_id) */}
             {closed && !confirmed && (
               <>
-                <BuddyLine>끝난 요청이에요. 더 할 말이 있으면 이어서 새로 말해 주세요.</BuddyLine>
+                <BuddyLine>{seenOnly ? "선생님이 글을 확인했어요." : "끝난 요청이에요."} 더 할 말이 있으면 이어서 새로 말해 주세요.</BuddyLine>
                 <div className="ml-[60px]"><Link to={`/parent/requests/new?type=${r.type}&prev=${r.id}`} className="inline-flex h-10 items-center rounded-full border-[1.5px] border-sep bg-card px-3.5 text-footnote font-bold text-ink active:scale-[.97]">이어서 새로 말하기</Link></div>
               </>
             )}
