@@ -25,7 +25,7 @@ export const CARE_TYPE = { medication: "투약", pickup: "하원" } as const;
 export const careTimeOf = (c: CareItem) => (c.type === "medication" ? c.medication_time : c.pickup_time) ?? null;
 /* 12/23 홈·상세 같은 시각 표시: 보호자가 쓴 그대로(12:30, 점심 식후). 시간 칸이 비었으면 '시간 확인' — 추측하지 않는다.
    하원 시간은 선택 칸이라 비어도 missing_fields에 없지만, 보호자 글에는 "5시에 데리러 가요"처럼 있을 수 있어 '없음'이라고 단정하지 않는다 */
-export const careWhen = (c: CareItem) => careTimeOf(c)?.trim() || "시간 확인";
+export const careWhen = (c: CareItem) => c.date_unclear ? "날짜 확인" : careTimeOf(c)?.trim() || "시간 확인";
 /* 12/24 QA: 제목(title)은 보호자가 처음 보낸 글의 첫 줄 40자라 뒷부분이 잘리고, 나중에 고친 양·시각이 반영되지 않는다.
    서버가 준 칸(보호자가 고치면 바뀐다)을 그대로 보이고, 칸이 다 비었을 때만 제목을 쓴다 */
 /* 등록된 보호자는 서버가 관계를 정해진 값(mother·other)으로 주고, 직접 적은 분은 적은 말 그대로 준다. 학부모 화면과 같은 이름표를 쓴다 */
@@ -189,13 +189,13 @@ export function CareSheet({ c, busy, fail, onClose, onAct }: { c: CareItem; busy
             )}
             {last && <p className="cap" style={{ fontWeight: 700 }}>{careWas(c)}</p>}
             <CareFacts c={c} changed={changed} />
-            <p className="cap num">보호자 요청 {hm(c.created_at ?? c.updated_at)}{careDay(c) !== today() && ` · ${Number(careDay(c).slice(5, 7))}월 ${Number(careDay(c).slice(8, 10))}일 일`}</p>
+            <p className="cap num">보호자 요청 {hm(c.created_at ?? c.updated_at)}{!c.date_unclear && careDay(c) !== today() && ` · ${Number(careDay(c).slice(5, 7))}월 ${Number(careDay(c).slice(8, 10))}일 일`}</p>
             <section style={{ flex: "none", borderRadius: 12, padding: "10px 12px", boxShadow: "inset 0 0 0 1px var(--line)" }}>
               <p className="cap" style={{ fontWeight: 700 }}>{last ? "앞서 보낸 글" : "보호자가 보낸 글"}</p>
               {detail.isPending ? <p className="fn">불러오고 있어요</p> : said.some((t) => !t.edit) ? said.map((t, i) => t.edit ? <p key={i} className="cap num" style={{ marginTop: 6 }}>{t.text}</p> : <p key={i} style={{ fontSize: 15, lineHeight: 1.55, whiteSpace: "pre-line", overflowWrap: "anywhere", marginTop: 4 }}>{t.text}</p>)
                 : <><p style={{ fontSize: 15, lineHeight: 1.55, overflowWrap: "anywhere", marginTop: 4 }}>{c.title}</p><button type="button" className="cap" style={{ color: "var(--blue-ink)", fontWeight: 700, minHeight: 32 }} onClick={() => void detail.refetch()}>글 전체를 불러오지 못했어요. 다시 불러오기</button></>}
             </section>
-            {(c.care_checks ?? []).map((k) => <p key={k} className="ai"><img src="/v2/on.svg" alt="" /><span>{CHECK_LABEL[k] ?? k}</span></p>)}
+            {(c.care_checks ?? []).map((k) => <p key={k} className="ai"><img src="/v2/on.svg" alt="" /><span>{k === "date" && c.date_unclear ? "언제 할 일인지 아직 몰라요. 보호자에게 날짜를 확인해 주세요." : CHECK_LABEL[k] ?? k}</span></p>)}
             {c.unregistered_pickup && <p className="ai"><img src="/v2/on.svg" alt="" /><span>{pickupCheck(c)}</span></p>}
             {c.missing_fields.length > 0 && <p className="ai"><img src="/v2/on.svg" alt="" /><span>{c.missing_fields.map((f) => MISSING_LABEL[f] ?? f).join(", ")} 칸이 비어 있어요. 보호자 글을 보고 확인해 주세요.</span></p>}
             {reject ? (
@@ -211,12 +211,12 @@ export function CareSheet({ c, busy, fail, onClose, onAct }: { c: CareItem; busy
             ) : c.next_action === "confirm" ? (
               <>
                 <p className="cap">{last ? "마지막 글까지 읽고 확인했으면 눌러 주세요." : "내용을 확인했으면 눌러 주세요."} 보호자에게 확인 알림이 가요.</p>
-                <div className="row" style={{ gap: 8 }}><button type="button" className="btn gray" style={{ height: 52, flex: 1 }} disabled={busy} onClick={() => setReject(true)}>거절</button><button type="button" className="b1" style={{ flex: 2 }} disabled={busy} aria-busy={busy} onClick={() => onAct("confirm")}>{busy ? "확인하는 중" : "확인했어요"}</button></div>
+                <div className="row" style={{ gap: 8 }}><button type="button" className="btn gray" style={{ height: 52, flex: 1 }} disabled={busy} onClick={() => setReject(true)}>거절</button><button type="button" className="b1" style={{ flex: 2 }} disabled={busy || c.date_unclear} aria-busy={busy} onClick={() => onAct("confirm")}>{busy ? "확인하는 중" : "확인했어요"}</button></div>
               </>
             ) : (
               <>
                 <p className="cap">{c.type === "medication" ? "실제로 먹인 뒤에 눌러 주세요." : "아이를 인계한 뒤에 눌러 주세요."} 누르면 보호자에게 완료 알림이 가요.</p>
-                <div className="row" style={{ gap: 8 }}><button type="button" className="btn gray" style={{ height: 52, flex: 1 }} disabled={busy} onClick={() => setReject(true)}>거절</button><button type="button" className="b1" style={{ flex: 2 }} disabled={busy} aria-busy={busy} onClick={() => onAct("complete")}>{busy ? "기록하는 중" : c.type === "medication" ? "투약 완료 기록" : "인계했어요"}</button></div>
+                <div className="row" style={{ gap: 8 }}><button type="button" className="btn gray" style={{ height: 52, flex: 1 }} disabled={busy} onClick={() => setReject(true)}>거절</button><button type="button" className="b1" style={{ flex: 2 }} disabled={busy || c.date_unclear} aria-busy={busy} onClick={() => onAct("complete")}>{busy ? "기록하는 중" : c.type === "medication" ? "투약 완료 기록" : "인계했어요"}</button></div>
               </>
             )}
             {fail && <Fail>{fail}</Fail>}

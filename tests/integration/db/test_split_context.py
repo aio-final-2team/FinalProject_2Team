@@ -145,3 +145,58 @@ def test_nothing_is_split_from_a_request_the_parent_already_cancelled(db_client,
     with seeded_db.connect() as conn:
         assert conn.scalar(text("SELECT count(*) FROM requests WHERE client_request_id LIKE 'care-split:%'")) == made
         assert conn.scalar(text("SELECT count(*) FROM cards WHERE request_id=:id AND status NOT IN ('rejected','done')"), dict(id=rid)) == 0
+
+
+@pytest.mark.parametrize("offset", [None, 0, 9])
+def test_split_without_a_carried_day_requires_a_date_when_parent_picked_one(db_client, seeded_db, design_a, offset):
+    """날 잇기가 빠져도 보호자가 고른 날을 오늘 하원으로 바꾸지 않는다. 날 없는 글은 오늘이다."""
+    from datetime import timedelta
+    from tests.integration.db.test_care_day import decide
+
+    day = TODAY() + timedelta(days=offset or 0)
+    dose = "[TEST] 1월 8일 점심 먹고 콧물약 5ml 먹여 주세요." if offset is not None else "[TEST] 점심 먹고 콧물약 5ml 먹여 주세요."
+    ride = "오후 4시에 이모 김영희가 하원시켜 주세요."
+    fields = dict(care_date=str(day)) if offset is not None else {}
+    rid = submit(db_client, "medication", f"{dose} {ride}", **fields).json()["request"]["id"]
+    run_all(seeded_db, UUID(rid), reader(part("medication", dose), part("pickup", ride)))
+    pickup, = [row(i) for i in design_a if row(i)["type"] == "pickup"]
+    # 분리된 글에 날짜가 없어 AI도 none이라고 답하는 경우를 재현한다.
+    run_all(seeded_db, pickup["id"], Reader(dict(pickup_name="김영희", pickup_relation="이모", care_date="none")))
+    pickup = row(pickup["id"])
+    if offset is not None:
+        assert pickup["care_date"] is None
+        assert "date" in pickup["care_detail"]["care_checks"]
+        from tests.integration.db.test_care_read import listed
+        listed_pickup = listed(db_client, str(pickup["id"]))
+        assert listed_pickup["date_unclear"] is True
+        detail = db_client.get(f"{BASE}/requests/{pickup['id']}", headers=login(db_client, "parent01")).json()
+        assert detail["care"]["care_date"] is None and detail["care"]["date_unclear"] is True
+        mine = db_client.get(BASE + "/requests", headers=login(db_client, "parent01")).json()["items"]
+        assert next(r for r in mine if r["id"] == str(pickup["id"]))["care_date"] is None
+        result = decide(db_client, str(pickup["id"]), "confirm", version=1, unregistered_pickup_ack=True)
+        assert result.status_code == 422
+    else:
+        assert pickup["care_date"] == TODAY()
+        assert "date" not in pickup["care_detail"].get("care_checks", [])
+
+
+@pytest.mark.parametrize("leans,read_offset", [(False, 12), (True, 9)])
+def test_split_date_is_decided_from_its_own_text_not_the_medicine_screen(db_client, seeded_db, design_a, leans, read_offset):
+    """투약 화면 날은 하원에 복사하지 않는다. 원문에 있던 하원 날/이어 읽은 날을 AI가 읽으면 확인할 수 있다."""
+    from datetime import timedelta
+    from tests.integration.db.test_care_day import decide
+    from tests.integration.db.test_care_read import listed
+
+    dose = "[TEST] 1월 8일 점심 먹고 콧물약 5ml 먹여 주세요."
+    ride = "오후 4시에 이모 김영희가 하원시켜 주세요." if leans else "1월 11일 오후 4시에 이모 김영희가 하원시켜 주세요."
+    chosen = TODAY() + timedelta(days=9)
+    rid = submit(db_client, "medication", f"{dose} {ride}", care_date=str(chosen)).json()["request"]["id"]
+    lean = [dict(word=None, means="1월 8일")] if leans else []
+    run_all(seeded_db, UUID(rid), reader(part("medication", dose), part("pickup", ride, *lean)))
+    pickup, = [row(i) for i in design_a if row(i)["type"] == "pickup"]
+    assert pickup["care_date"] is None
+    read_day = TODAY() + timedelta(days=read_offset)
+    run_all(seeded_db, pickup["id"], Reader(dict(pickup_name="김영희", pickup_relation="이모", care_date=str(read_day))))
+    assert row(pickup["id"])["care_date"] == read_day
+    assert listed(db_client, str(pickup["id"]))["date_unclear"] is False
+    assert decide(db_client, str(pickup["id"]), "confirm", unregistered_pickup_ack=True).status_code == 200

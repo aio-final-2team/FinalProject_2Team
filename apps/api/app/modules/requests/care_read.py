@@ -171,6 +171,8 @@ def apply_read(connection, row, values):
         checks.add("other_child")
     detail = {**row["care_detail"], **values, READ_MARK: sorted({*row["care_detail"].get(READ_MARK, ()), *values}),
               **({"care_checks": sorted(checks)} if checks or "care_checks" in row["care_detail"] else {})}
+    if day and detail.get("split_date_unclear"):
+        detail["split_date_unclear"] = False
     moved = day is not None and day != row.get("care_date")
     if moved:
         commands.set_care_date(connection, row["org_id"], row["id"], day)

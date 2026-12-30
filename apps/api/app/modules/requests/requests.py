@@ -667,7 +667,7 @@ def listing(user, status, page, size, sort, answered_by=None, classroom_id=None,
                           "status_label": parent_label(req["status"], req["type"], req["assignee_id"], req["parent_confirmed_at"],
                                                        cancelled_by_parent=by_parent,
                                                        consult_cancelled=req["id"] in cancelled, consult_question=question),
-                          "next_action": action, "care_date": (req.get("care_date") or req["created_at"].astimezone(KST).date())
+                          "next_action": action, "care_date": (req.get("care_date") if req["care_detail"].get("split_date_unclear") else req.get("care_date") or req["created_at"].astimezone(KST).date())
                           if req["type"] in CARE_REQUEST_TYPES else None,
                           "hold_until": holds.get(req["id"])})
         return {"items": items, "total": len(requests), "page": page, "size": size}
