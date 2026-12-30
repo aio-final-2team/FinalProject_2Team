@@ -72,7 +72,7 @@ def test_ai_failure_is_unread_instead_of_a_partial_regular_expression():
     assert slots.read_preference('[TEST] 8일로 바꿀게요',NOW,model=model,fallback=FIRST)=={'invalid_date':True}
 
 
-def test_reschedule_reads_the_new_reason_before_changing_the_booking(monkeypatch):
+def test_reschedule_does_not_read_the_reason_as_a_wish(monkeypatch):
     from app.modules.consultations import cancellation
     class Reached(Exception):
         pass
@@ -83,7 +83,7 @@ def test_reschedule_reads_the_new_reason_before_changing_the_booking(monkeypatch
     monkeypatch.setattr(cancellation,'_wish',wished)
     with pytest.raises(Reached):
         cancellation.cancel(NS(role='parent'),uuid4(),'[TEST] 8일로 바꾸고 싶어요',reschedule=True,now=NOW)
-    assert seen==[{'change':'[TEST] 8일로 바꾸고 싶어요'}]
+    assert seen==[{}]  # 바꾸는 이유는 선생님이 읽는 글이에요(API 3.70)
 
 
 def test_chat_merge_does_not_keep_a_calendar_date_with_new_weekdays():

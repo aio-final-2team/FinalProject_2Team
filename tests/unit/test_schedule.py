@@ -154,7 +154,7 @@ def test_ai_preference_is_used_and_model_failure_falls_back(monkeypatch):
     assert slots.read_preference("[TEST] 12/3 말고요", now, fallback=known) == {"invalid_date": True}
     monkeypatch.delenv("LLM_MODEL_SUPERVISOR")
     monkeypatch.setattr("agents.ask.OpenAIModel", lambda *a, **k: pytest.fail("[TEST] 모델 없음인데 불렀어요"))
-    assert slots.read_preference("[TEST] 16:00 이후", now) == {"invalid_date": True}
+    assert slots.read_preference("[TEST] 16:00 이후", now) == {"after": "16:00"}
 
 
 def test_rule_bounds_apply_weekdays_only_on_listed_days():

@@ -483,7 +483,7 @@ def preference_input(preferred_times, now, *, written_on=None, written_fragments
 @feature("상담 희망 시간")
 def read_preference(preferred_times, now, model=None, fallback=None, closed=(), *, written_on=None, written_fragments=(), previous=None):
     """희망 시간 글을 구조값으로 읽어요. 날짜·요일 충돌, 적힌 시각 누락, 쉬는 평일을 고른 답은 한 번만 다시 물어요.
-    fallback 인자는 호출 계약을 보존하지만, AI가 못 읽은 글의 희망으로 대신 쓰지 않아요.
+    AI가 연결됐는데 못 읽으면 fallback으로 채우지 않아요. fallback은 AI를 연결하지 않은 환경에서만 써요.
     AI를 기다리는 동안 DB를 붙잡지 않게 트랜잭션 밖에서 읽어요. 저장할 때는 읽어 둔 값을 받아 써요."""
     if not preferred_times or not preferred_times.strip():
         return None
@@ -522,7 +522,9 @@ def read_preference(preferred_times, now, model=None, fallback=None, closed=(), 
                 if attempt:
                     return first
                 break  # 날짜·요일 충돌 외의 모델 실패는 읽기 실패로 남겨요.
-    return {"invalid_date": True}  # 부분 정규식 해석을 희망 전체를 읽은 답으로 쓰지 않아요.
+        return first  # AI가 연결됐는데 답하지 못하면 낱말로 짐작하지 않고 다시 여쭤봐요.
+    # AI를 연결하지 않은 개발·시험 환경에서만 쓰는 대역이에요.
+    return fallback_preference(preferred_times, now) if fallback is None else fallback
 
 
 def nameless(conn, req, value):

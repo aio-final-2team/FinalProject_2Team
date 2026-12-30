@@ -52,12 +52,10 @@ def test_two_changes_then_parent_reschedule_keep_the_last_time(db_client, seeded
                             dict(id=slot['id'])).one()
     booked = book(db_client, auth(seed.TEACHER), card.id, slot, version=card.version)
     assert booked.status_code == 200, booked.text
-    later = str(future(10))
-    state['answer'] = dict(date_from=later, date_to=later)
     response = db_client.post(f"{BASE}/consultations/{booked.json()['booking']['id']}/cancel", headers=auth(seed.PARENT),
                               json=dict(reason='[TEST] 다른 날로 다시 잡고 싶어요', reschedule=True))
     assert response.status_code == 200, response.text
-    assert wish(seeded_db, rid) == dict(date_from=later, date_to=later, after='17:00')
+    assert wish(seeded_db, rid) == dict(date_from=day, date_to=day, after='17:00')  # 이유는 읽지 않고 마지막 희망으로 다시 찾아요(API 3.70)
 
 
 def test_unread_change_is_saved_and_does_not_make_candidates(db_client, seeded_db, monkeypatch):
