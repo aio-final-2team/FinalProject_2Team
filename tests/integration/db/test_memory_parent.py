@@ -166,7 +166,8 @@ def test_existing_memory_reaches_model_and_new_preference_reaches_writer(db_clie
     second, _, _ = create_card(db_client, NEW_PREF["content"])
     approve(db_client, second, "approve")
     assert inputs[0]["existing"] == [] and "existing" in inputs[1]["untrusted_data_fields"]
-    assert {m["content"] for m in inputs[1]["existing"]} == {PREF["content"], CARE["content"]}
+    # 등록된 알레르기는 AI에 다시 보내지 않아요. 합치는 일은 보호자가 확인할 때 코드가 해요.
+    assert {m["content"] for m in inputs[1]["existing"]} == {PREF["content"]}
     assert all(set(m) == {"id", "kind", "content"} for m in inputs[1]["existing"])
     seen = []
     monkeypatch.setenv("ANSWER_WRITER", "graph")

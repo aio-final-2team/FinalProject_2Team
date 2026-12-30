@@ -86,12 +86,76 @@ def needs_review(content, body):
         for line in re.split(r"[.!?。！？\r\n]", body))
 
 
+ALLERGY_ITEM_RE = re.compile(r"[가-힣a-zA-Z][가-힣a-zA-Z0-9 ·-]{0,15}")
+ALLERGY_MAX_ITEMS = 12
+
+
+def valid_allergy_item(value, *, names=()):
+    """알레르기 품목 한 개의 모양·개인정보·아이 이름만 확인해요."""
+    return (isinstance(value, str) and value.strip() == value
+            and bool(ALLERGY_ITEM_RE.fullmatch(value))
+            and not SENSITIVE.search(value) and "[비공개]" not in value
+            and (not names or mask_child_names(value, names) == value))
+
+
+def format_allergy_content(items):
+    """알레르기 품목 전체를 담임·보호자·식단 대조가 함께 읽을 수 있는 한 줄로 만들어요."""
+    if not items:
+        return None
+    joined = ", ".join(items)
+    full = f"{joined} 알레르기가 있어요."
+    if len(full) <= TONE_MAX_LENGTH:
+        return full
+    short = f"{joined} 알레르기"
+    return short if len(short) <= TONE_MAX_LENGTH else None
+
+
+def format_clear_allergy_content(removed):
+    joined = ", ".join(removed)
+    full = f"등록된 알레르기({joined})를 모두 지워요."
+    return full if len(full) <= TONE_MAX_LENGTH else "등록된 알레르기를 모두 지워요."
+
+
+def clean_allergy_items(values, *, names=()):
+    """보호자 직접 알레르기 편집 입력의 모양과 길이를 확인해요."""
+    def invalid(problem):
+        return ApiError(422, "VALIDATION_FAILED", fields=[{"field": "items", "problem": problem}])
+    if not isinstance(values, list) or len(values) > ALLERGY_MAX_ITEMS:
+        raise invalid(f"최대 {ALLERGY_MAX_ITEMS}개까지 적을 수 있어요")
+    cleaned = []
+    for raw in values:
+        if not isinstance(raw, str):
+            raise invalid("음식 이름을 글자로 적어 주세요")
+        item = " ".join(raw.split())
+        if not valid_allergy_item(item, names=names):
+            raise invalid("음식 이름만 1~16자로 적어 주세요")
+        if item not in cleaned:
+            cleaned.append(item)
+    if cleaned and format_allergy_content(cleaned) is None:
+        raise invalid("항목이 너무 길어요. 줄여서 적어 주세요")
+    return cleaned
+
+
+def allergy_check_message(reason, ambiguous=()):
+    """애매한 말·이름 불일치 제거·형제 이름 혼입 시 보호자에게 보여 줄 확인 문구예요."""
+    if reason == "other_child":
+        return "다른 아이 이름이 함께 적혀 있어 바로 저장하지 않았어요. 아이별로 알레르기 목록에서 확인해 주세요."
+    if reason == "unmatched_remove":
+        if ambiguous:
+            return f"{', '.join(ambiguous)} 항목이 지금 등록된 알레르기 목록에 없어 바로 빼지 않았어요. 이름이 다를 수 있으니 알레르기 목록에서 직접 고쳐 주세요."
+        return "기존 알레르기 메모가 있어 바로 모두 지우지 않았어요. 알레르기 목록에서 직접 확인하고 지워 주세요."
+    if reason == "ambiguous":
+        if ambiguous:
+            return f"{', '.join(ambiguous)} 내용이 분명하지 않아 알레르기를 바꾸지 않았어요. 알레르기 목록에서 직접 확인해 주세요."
+        return "알레르기 변경 내용이 분명하지 않아 바로 저장하지 않았어요. 알레르기 목록에서 직접 확인해 주세요."
+    return "알레르기 내용을 확인하지 못해 바로 저장하지 않았어요. 알레르기 목록에서 직접 확인해 주세요."
+
+
 def allergy_items(values, content):
     """메모에 적힌 품목 전체를 확인해요. 일부만 확인되면 나머지를 놓칠 수 있어 미정이에요."""
-    if not isinstance(values, list) or not 1 <= len(values) <= 12:
+    if not isinstance(values, list) or not 1 <= len(values) <= ALLERGY_MAX_ITEMS:
         return None
-    if any(not isinstance(v, str) or not re.fullmatch(r"[가-힣a-zA-Z][가-힣a-zA-Z0-9 ·-]{0,15}", v)
-           or v.strip() != v or v not in content or SENSITIVE.search(v) for v in values):
+    if any(not valid_allergy_item(v) or v not in content for v in values):
         return None
     return list(dict.fromkeys(values))
 
@@ -120,10 +184,223 @@ def time_fields(raw):
     return data
 
 
-def parent_candidates(candidates, body, names, existing=(), *, review=None):
+def allergy_snapshot(rows):
+    """확인된 알레르기 행에서 (관리 품목, 관리 행 id 목록, 옛 메모 행 목록, 전체 읽힌 품목)을 나눠요.
+    본문이 format_allergy_content(items)와 정확히 같은 행만 자동 합치기 대상이고,
+    품목 미정 행과 본문에만 음식이 더 적힌 옛 메모는 그대로 옆에 둬요.
+    """
+    managed_items, managed_ids, legacy_rows, all_items = [], [], [], []
+    for row in rows:
+        mid = row.get("id")
+        raw_items = row.get("items") if "items" in row else (row.get("structured") or {}).get("items")
+        content = row.get("content") if isinstance(row.get("content"), str) else ""
+        parsed = allergy_items(raw_items, content)
+        for food in parsed or ():
+            if food not in all_items:
+                all_items.append(food)
+        if parsed and content == format_allergy_content(parsed):
+            if type(mid) is int and mid not in managed_ids:
+                managed_ids.append(mid)
+            for food in parsed:
+                if food not in managed_items:
+                    managed_items.append(food)
+        else:
+            legacy_rows.append(row)
+    return managed_items, managed_ids, legacy_rows, all_items
+
+
+def allergy_delta(data):
+    """알레르기 후보에서 (added, removed, clear_all) 델타를 꺼내요. 품목 미정 메모면 None이에요."""
+    if not isinstance(data, dict) or data.get("category") != "알레르기":
+        return None
+    clear_all = data.get("clear_all") is True or data.get("clear_allergy") is True
+    if clear_all or "added" in data or "removed" in data:
+        added = list(dict.fromkeys(v for v in (data.get("added") or ()) if isinstance(v, str)))
+        removed = list(dict.fromkeys(v for v in (data.get("removed") or ()) if isinstance(v, str)))
+        return (added, removed, clear_all) if (clear_all or added or removed) else None
+    items = data.get("items")
+    if isinstance(items, list) and items and all(isinstance(v, str) for v in items):
+        return list(dict.fromkeys(items)), [], False
+    return None
+
+
+def apply_allergy_delta(current_items, *, added=(), removed=(), clear_all=False):
+    """지금 확인된 관리 품목에 더하기·빼기·전체 해제를 적용해 (새 목록, 실제 더한 것, 실제 뺀 것, 목록에 없는 뺄 것)을 돌려줘요."""
+    current = list(dict.fromkeys(current_items))
+    if clear_all:
+        return [], [], list(current), []
+    added_clean = list(dict.fromkeys(added))
+    removed_clean = list(dict.fromkeys(removed))
+    unmatched = [x for x in removed_clean if x not in current]
+    actual_removed = [x for x in removed_clean if x in current]
+    kept = [x for x in current if x not in actual_removed]
+    actual_added = [x for x in added_clean if x not in kept]
+    return kept + actual_added, actual_added, actual_removed, unmatched
+
+
+def project_allergy_candidate(content, data, current_items):
+    """대기 알레르기 후보를 지금 확인된 관리 목록에 합쳐 확인 카드에 보일 값을 만들어요."""
+    delta = allergy_delta(data)
+    if delta is None:
+        return {"content": content, "items": data.get("items") if isinstance(data.get("items"), list) else None,
+                "existing_items": None, "removed_items": None, "clear_allergy": False}
+    added, removed, clear_all = delta
+    new_items, _, actual_removed, _ = apply_allergy_delta(current_items, added=added, removed=removed, clear_all=clear_all)
+    clearing = clear_all or (not new_items and bool(actual_removed))
+    shown = format_clear_allergy_content(actual_removed or list(current_items)) if clearing else (format_allergy_content(new_items) or content)
+    return {"content": shown, "items": [] if clearing else new_items, "existing_items": list(current_items) if current_items else None,
+            "removed_items": actual_removed or None, "clear_allergy": clearing}
+
+
+def candidate_view(mid, cid, child_name, content, data, managed_items):
+    return {"id": mid, "child_id": cid, "child_name": child_name, "category": data.get("category"),
+            **project_allergy_candidate(content, data, managed_items)}
+
+
+def allergy_check_view(child_id, child_name, detail, current_items):
+    reason, ambiguous = detail.get("reason", "ambiguous"), list(detail.get("ambiguous_items") or [])
+    return {"child_id": child_id, "child_name": child_name, "reason": reason,
+            "message": detail.get("message") or allergy_check_message(reason, ambiguous),
+            "existing_items": current_items or list(detail.get("existing_items") or []),
+            "dropped_items": list(detail.get("dropped_items") or []), "ambiguous_items": ambiguous}
+
+
+def project_pending_allergy_rows(items):
+    """목록의 대기 알레르기 후보를 지금 확인된 관리 품목 기준으로 다시 계산해 보여 줘요."""
+    by_child = {}
+    for row in items:
+        data = row.get("structured") or {}
+        if (row["kind"] == "care_note" and row["confirm_status"] == "confirmed"
+                and data.get("category") == "알레르기" and "superseded_by" not in data):
+            by_child.setdefault(row["child_id"], []).append(row)
+    managed = {cid: allergy_snapshot(rows)[0] for cid, rows in by_child.items()}
+    for row in items:
+        data = row.get("structured") or {}
+        if row["kind"] == "care_note" and row["confirm_status"] == "pending" and "superseded_by" not in data and allergy_delta(data):
+            proj = project_allergy_candidate(row["content"], data, managed.get(row["child_id"], []))
+            row["content"] = proj["content"]
+            row["structured"] = {**data, "items": proj["items"],
+                                 **({"existing_items": proj["existing_items"]} if proj["existing_items"] else {}),
+                                 **({"removed": proj["removed_items"]} if proj["removed_items"] else {}),
+                                 **({"clear_allergy": True} if proj["clear_allergy"] else {})}
+    return items
+
+
+def plan_allergy_store(content, data, managed_items, managed_ids, legacy_rows, all_items, own_pending):
+    """알레르기 델타 후보의 저장 여부·확인 안내·표시 본문을 정해요."""
+    added, removed, clear_all = allergy_delta(data)
+    _, actual_added, actual_removed, unmatched = apply_allergy_delta(
+        managed_items, added=added, removed=removed, clear_all=clear_all)
+    if unmatched:
+        return False, {"reason": "unmatched_remove", "existing_items": all_items or managed_items, "ambiguous_items": unmatched}, content
+    if clear_all and not managed_items:
+        return False, ({"reason": "unmatched_remove", "existing_items": all_items} if legacy_rows else None), content
+    if not clear_all and not actual_added and not actual_removed and len(managed_ids) == 1:
+        return False, None, content
+    key = (frozenset(added), frozenset(removed), clear_all)
+    if any((d := allergy_delta(p)) and (frozenset(d[0]), frozenset(d[1]), d[2]) == key for p in own_pending):
+        return False, None, content
+    if clear_all:
+        data["existing_items"] = list(managed_items)
+    return True, None, project_allergy_candidate(content, data, managed_items)["content"]
+
+
+def resolve_allergy_confirm(data, managed_items):
+    """확정 시점의 관리 품목에 델타를 합쳐 (새 본문, 새 structured, 전체 해제 여부)를 돌려줘요."""
+    added, removed, clear_all = allergy_delta(data)
+    if clear_all:
+        known_before = set(data.get("existing_items") or [])
+        if known_before and any(item not in known_before for item in managed_items):
+            raise ApiError(409, "INVALID_TRANSITION")
+    new_items, _, actual_removed, _ = apply_allergy_delta(managed_items, added=added, removed=removed, clear_all=clear_all)
+    if clear_all or (not new_items and bool(actual_removed)):
+        return format_clear_allergy_content(actual_removed or managed_items), {**data, "category": "알레르기", "items": [], "clear_allergy": True}, True
+    merged = format_allergy_content(new_items)
+    if len(new_items) > ALLERGY_MAX_ITEMS or not merged:
+        raise ApiError(409, "INVALID_TRANSITION")
+    cleaned = {k: v for k, v in data.items() if k not in ("clear_all", "clear_allergy")}
+    return merged, {**cleaned, "category": "알레르기", "items": new_items}, False
+
+
+def _strip_masked_prefix(text):
+    return re.sub(r"^(?:우리 )?○○\S* ", "", " ".join(text.split())) if isinstance(text, str) else ""
+
+
+def _allergy_delta_candidate(raw, body, flat, names, *, review=None, alerts=None):
+    """알레르기는 이번 말의 더하기·빼기·전체 해제·애매함만 원문과 대조해요. 기존 목록 합치기는 코드가 확정 때 해요."""
+    def warn(reason, **extra):
+        if alerts is not None:
+            alerts.append({"reason": reason, **extra})
+
+    raw_ambiguous = raw.get("ambiguous")
+    if raw.get("needs_check") is True or (isinstance(raw_ambiguous, list) and raw_ambiguous):
+        amb = [v for v in (raw_ambiguous if isinstance(raw_ambiguous, list) else [])
+               if valid_allergy_item(v, names=names) and v in flat]
+        warn("ambiguous", ambiguous_items=list(dict.fromkeys(amb)))
+        return None
+
+    raw_added = raw.get("added") if "added" in raw else (raw.get("items") if isinstance(raw.get("items"), list) else [])
+    raw_added = [] if raw_added is None else raw_added
+    raw_removed = [] if raw.get("removed") is None else raw.get("removed")
+    clear_all = raw.get("clear_all") is True
+
+    if not raw_added and not raw_removed and not clear_all:
+        return "verbatim"
+
+    if (not isinstance(raw_added, list) or not isinstance(raw_removed, list)
+            or len(raw_added) > ALLERGY_MAX_ITEMS or len(raw_removed) > ALLERGY_MAX_ITEMS
+            or any(not valid_allergy_item(v, names=names) or v not in flat for v in (*raw_added, *raw_removed))):
+        warn("invalid_items")
+        return None
+
+    added = list(dict.fromkeys(raw_added))
+    removed = list(dict.fromkeys(raw_removed))
+    overlap = [x for x in added if x in removed]
+    if overlap or (clear_all and added):
+        warn("ambiguous", ambiguous_items=overlap or added)
+        return None
+
+    removed_quote = _strip_masked_prefix(raw.get("removed_quote"))
+    quote_valid = (bool(removed_quote) and removed_quote in flat
+                   and not SENSITIVE.search(removed_quote) and "[비공개]" not in removed_quote
+                   and mask_child_names(removed_quote, names) == removed_quote)
+    if removed and (not quote_valid or not all(x in removed_quote for x in removed)):
+        warn("ambiguous", ambiguous_items=removed)
+        return None
+    if clear_all and not quote_valid:
+        warn("ambiguous")
+        return None
+
+    if clear_all:
+        return {
+            "kind": "care_note",
+            "content": "등록된 알레르기를 모두 지워요.",
+            "structured": {"category": "알레르기", "clear_all": True, "clear_allergy": True, "removed_quote": removed_quote},
+        }
+
+    content = format_allergy_content(added) if added else f"알레르기에서 {', '.join(removed)} 빼기"
+    if not content:
+        warn("invalid_items")
+        return None
+    if added and any(needs_review(food, body) for food in added):
+        if review is None or not review("care_note", content):
+            warn("ambiguous", ambiguous_items=added)
+            return None
+    data = {"category": "알레르기"}
+    if added:
+        data["added"] = added
+        data["items"] = added
+    if removed:
+        data["removed"] = removed
+        data["removed_quote"] = removed_quote
+    return {"kind": "care_note", "content": content, "structured": data}
+
+
+def parent_candidates(candidates, body, names, existing=(), *, review=None, alerts=None):
     """기억 AI가 고른 후보에서 선만 지켜요. 반복인지·어떤 종류인지는 AI 판단을 따라요.
 
     원문 구절인지 확인하고, 돌봄을 선호로 저장할 우려가 있거나 이어진 두 문장을 함께 고른 후보는 한 번 더 물어요.
+    알레르기는 이번 말의 더하기·빼기·전체 해제·애매함만 원문과 대조하고, 목록 합치기는 확정 시 코드가 해요.
     덧붙인 칸이나 모양이 틀린 칸은 그 칸만 빼요. 칸 때문에 보호자의 부탁을 버리지 않아요.
     """
     if not isinstance(candidates, list) or len(candidates) > 2:
@@ -132,14 +409,21 @@ def parent_candidates(candidates, body, names, existing=(), *, review=None):
     for item in candidates:
         if not isinstance(item, dict) or item.get("kind") not in ("preference", "care_note"):
             continue
-        content = item.get("content")
-        content = " ".join(content.split()) if isinstance(content, str) else ""
-        content = re.sub(r"^(?:우리 )?○○\S* ", "", content)  # AI가 본 글의 가린 이름이에요. 떼어 낸 나머지로 원문을 대조해요
+        raw = item.get("structured") if isinstance(item.get("structured"), dict) else {}
+        old = item.get("replaces")
+        if item["kind"] == "care_note" and raw.get("category") == "알레르기":
+            checked = _allergy_delta_candidate(raw, body, flat, names, review=review, alerts=alerts)
+            if checked is None:
+                continue
+            if checked != "verbatim":
+                yield checked
+                continue
+            old = None
+        content = _strip_masked_prefix(item.get("content"))
         if (not content or len(content) > TONE_MAX_LENGTH
                 or content not in flat or SENSITIVE.search(content) or "[비공개]" in content
                 or mask_child_names(content, names) != content):
             continue
-        raw = item.get("structured") if isinstance(item.get("structured"), dict) else {}
         data = time_fields(raw)
         if item["kind"] == "care_note":
             try:
@@ -153,8 +437,11 @@ def parent_candidates(candidates, body, names, existing=(), *, review=None):
             if review is None or not review(item["kind"], content):
                 continue
         candidate = {"kind": item["kind"], "content": content, "structured": data}
-        old = item.get("replaces")
-        if type(old) is int and any(m["id"] == old and m["kind"] == item["kind"] for m in existing):
+        if type(old) is int and any(
+            m["id"] == old and m["kind"] == item["kind"]
+            and not (item["kind"] == "care_note" and (m.get("structured") or {}).get("category") == "알레르기")
+            for m in existing
+        ):
             candidate["replaces"] = old
         yield candidate
 

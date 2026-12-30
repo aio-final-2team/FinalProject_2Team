@@ -5,7 +5,7 @@ from uuid import UUID
 from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response, status
 
 from app.api.schemas.common import errors
-from app.api.schemas.requests import (RequestAccepted, RequestAcceptedOut,
+from app.api.schemas.requests import (AllergyCheckOut, RequestAccepted, RequestAcceptedOut,
                                       RequestCreateIn, RequestDetailOut, MemoryCandidateOut)
 from app.core.auth import CurrentUser, current_user, require_roles
 from app.core import access_log
@@ -104,6 +104,8 @@ def get_request(request_id: UUID, user: CurrentUser = Depends(current_user)) -> 
             m.sender_role in ("teacher", "director") or m.sender_type == "agent" for m in result.messages):
         access_log.mark(resource="reply")
     result.memory_candidates = [MemoryCandidateOut.model_validate(row) for row in backend.memories.candidates_for_request(user, request_id)]
+    if check := backend.memories.allergy_check_for_request(user, request_id):
+        result.allergy_check = AllergyCheckOut.model_validate(check)
     return result
 
 
