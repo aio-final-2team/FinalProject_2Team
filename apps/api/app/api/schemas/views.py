@@ -368,7 +368,16 @@ class Overview(BaseModel):
     eval: list[EvalView]
 
 
+class NotificationTarget(BaseModel):
+    kind: Literal["unavailable", "request", "care", "card", "consultation", "daily_note", "class_meetup", "org_post", "join_requests"]
+    id: UUID | None = None
+    child_id: UUID | None = None
+    classroom_id: UUID | None = None
+    note_date: date | None = None
+
+
 class NotificationView(BaseModel):
+    target: NotificationTarget | None = None
     id: int
     kind: Literal["needs_info", "new_card", "urgent_complaint", "uncertain_complaint", "director_report",
                   "on_hold", "sent_or_booked", "parent_confirmed", "completed", "rejected", "note_sent", "note_corrected",

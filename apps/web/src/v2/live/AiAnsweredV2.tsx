@@ -36,7 +36,7 @@ export default function AiAnsweredV2() {
         <div className="f1">
           <Link to="/teacher/inbox" className="back"><Back />받은함</Link>
           <h1>{child && <>{child}<span className="dot">·</span></>}{kind}</h1>
-          <p className="sub num">권한 밖 문의{d ? ` · ${hm(d.request.created_at)}` : ""}</p>
+          <p className="sub num">{item ? "권한 밖 문의" : "보호자가 보낸 글"}{d ? ` · ${hm(d.request.created_at)}` : ""}</p>
         </div>
       </header>
       <main className="main" style={{ gap: 10 }}>
@@ -51,7 +51,7 @@ export default function AiAnsweredV2() {
                   <Who side={parent ? "p" : agent ? "a" : "t"} child={child ?? undefined} />
                   <div className={`bub ${parent ? "in" : agent ? "auto" : "me"}`} style={{ whiteSpace: "pre-wrap" }}>{m.body}</div>
                   <p className="meta num" style={{ marginTop: -4, alignSelf: parent ? "flex-start" : "flex-end" }}>{hm(m.created_at)}</p>
-                  {agent && <OnSay say={notice(m.scope_notice_kind)} />}
+                  {agent && item && <OnSay say={notice(m.scope_notice_kind)} />}
                 </div>
               );
             })}

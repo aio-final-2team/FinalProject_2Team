@@ -1,3 +1,4 @@
+import { notificationPath as targetPath } from "@/domain/notificationTarget";
 import { inUse, isHoursRule, splitMemories, whyIdle } from "@/domain/memoryUse";
 import { LoadFail, LoadFailLine, Fail, OnState } from "./OnState";
 import { useToast } from "@/components/Toast";
@@ -425,6 +426,7 @@ export function JoinV2() {
 
 /* ── 알림 (기존 NotificationList). GET /notifications, 열면 읽음 POST /notifications/{id}/read. 가는 곳은 팀 알림 화면과 같은 규칙 ── */
 export function notificationPath(n: Notification) {
+  if (n.target) return targetPath(n, "teacher");
   if (n.kind === "class_photo_failed") return failedPhotoPath(n);
   if (n.kind === "care_requested" || n.kind === "cancelled" || n.kind === "care_handled") return "/teacher/care"; /* care_handled: 원장님이 처리한 요청도 돌봄 화면에서 본다 */
   /* 상담 취소는 받은함이 아니라 그 상담 화면으로(서버가 취소 사유와 다시 잡기 상태를 거기서 준다) */
@@ -449,6 +451,7 @@ const about = (n: Notification) => {
 };
 export function NotificationsV2() {
   const q = useNotifications();
+  const [unavailable, setUnavailable] = useState(false);
   const read = useReadNotification();
   const nav = useNavigate();
   const items = q.data?.items ?? [];
@@ -456,13 +459,16 @@ export function NotificationsV2() {
   const days = [...new Set(items.map((i) => kstDay(i.deliver_after)))].sort().reverse();
   const open = (n: Notification) => {
     if (!n.read_at) read.mutate(n.id);
-    nav(notificationPath(n));
+    const to = notificationPath(n);
+    setUnavailable(!to);
+    if (to) nav(to);
   };
   usePushOpen(q, open);
   return (
     <>
       <Head title="알림" sub={q.isSuccess ? (unread ? `${unread}개 안 읽음` : items.length ? "모두 읽었어요" : undefined) : undefined} back="홈" to="/teacher/home" right={<Link to="/teacher/notify-settings" className="txtbtn" style={{ color: "var(--blue)", fontWeight: 600, fontSize: 14 }}>알림 미루는 시간</Link>} />
       <main className="main">
+        {unavailable && <p role="alert">지워졌거나 지금은 볼 수 없는 내용이에요.</p>}
         {q.isError && <LoadFail title="알림을 불러오지 못했어요" onRetry={() => void q.refetch()} />}
         {q.isSuccess && !items.length && <OnState title="아직 받은 알림이 없어요" />}
         {/* 날짜별로 묶고, 안 읽은 것은 굵은 제목과 오른쪽 파란 점으로(12/25 두 화면 통일) */}
@@ -471,7 +477,7 @@ export function NotificationsV2() {
             <section className="card rlist">
               {items.filter((i) => kstDay(i.deliver_after) === d).map((i) => (
                   <button key={i.id} type="button" className="rrow" onClick={() => open(i)}>
-                    <span className="nic">{noteIcon(notificationPath(i))}</span>
+                    <span className="nic">{noteIcon(notificationPath(i) ?? "")}</span>
                     <span className="rmain"><b className={`wrap${i.read_at ? " light" : ""}`}>{i.title}</b><span className="rst wrap num">{[about(i), kstHm(i.deliver_after), i.body].filter(Boolean).join(" · ")}</span></span>
                     {!i.read_at && <span className="ndot" role="img" aria-label="안 읽음" />}
                   </button>

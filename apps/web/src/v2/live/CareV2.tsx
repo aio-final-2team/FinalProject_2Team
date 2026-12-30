@@ -75,7 +75,10 @@ export function useCareAct() {
 
 export default function CareV2() {
   const cls = useClassId();
-  const q = useCareRequests(cls, false, true);
+  const [params, setParams] = useSearchParams();
+  const asked = params.get("request");
+  const [unavailable, setUnavailable] = useState(false);
+  const q = useCareRequests(asked ? undefined : cls, !!asked, true);
   const { act: save, busy, fail, clear } = useCareAct();
   const [sheet, setSheet] = useState<CareItem | null>(null);
   /* 저장은 됐는데 목록을 다시 못 읽었을 때만 쓰는 방금 상태. 목록을 새로 읽으면(seen보다 뒤) 서버 값이 기준이다 */
@@ -84,11 +87,11 @@ export default function CareV2() {
   /* 12/24 오늘 할 일만(care_date). 다른 날 남은 일은 아이 화면에서 본다 */
   const items = (q.data ?? []).filter((c) => careDay(c) === today()).map(fresh);
   /* 홈에서 한 건을 누르면 그 요청을 바로 연다. 주소는 열자마자 지워 뒤로 갔을 때 다시 열리지 않게 한다 */
-  const [params, setParams] = useSearchParams();
-  const asked = params.get("request");
   useEffect(() => {
     if (!asked || !q.data) return;
-    setSheet(q.data.find((x) => x.id === asked) ?? null);
+    const hit = q.data.find((x) => x.id === asked);
+    setSheet(hit ?? null);
+    setUnavailable(!hit);
     setParams({}, { replace: true });
   }, [asked, q.data, setParams]);
   const isOpen = (c: CareItem) => (c.status === "received" || c.status === "assigned");
@@ -128,6 +131,7 @@ export default function CareV2() {
     <>
       <header className="hd"><div className="f1"><Link to="/teacher/home" className="back"><Back />홈</Link><h1>오늘 케어</h1><p className="sub num">{open.length ? `확인할 요청 ${toConfirm}건 · 처리할 요청 ${toComplete}건` : "투약 · 하원"}</p></div></header>
       <main className="main care-page">
+        {unavailable && <p role="alert">지워졌거나 지금은 볼 수 없는 요청이에요.</p>}
         {q.isError && <LoadFail title="오늘 케어를 불러오지 못했어요" onRetry={() => void q.refetch()} />}
         {!q.isLoading && (!q.isError || q.data) && <>{group("medication")}{group("pickup")}{open.length === 0 && <Empty title="남은 돌봄 일정이 없어요" sub="보호자가 투약·하원을 부탁하면 여기에 보여요." />}</>}
         <Link to="/teacher/consults" className="cap" style={{ textAlign: "center" }}>상담 일정 보기 ›</Link>

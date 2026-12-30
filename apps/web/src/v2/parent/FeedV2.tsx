@@ -37,7 +37,7 @@ export default function FeedV2() {
   const { user } = useSession();
   const { child, kids } = useChild();
   const [params, setParams] = useSearchParams();
-  const tab = (FEED_TABS.find((t) => t.key === params.get("tab"))?.key ?? "class") as FeedTab;
+  const tab = (params.get("meetup") ? "meetup" : FEED_TABS.find((t) => t.key === params.get("tab"))?.key ?? "class") as FeedTab;
   const classLane = child ? { kind: "class" as const, id: child.classroom_id } : undefined;
   const [seenRooms, setSeenRooms] = useState<string[]>([]);
   const rooms = classLane && !seenRooms.includes(classLane.id) ? [...seenRooms, classLane.id] : seenRooms;
@@ -100,7 +100,7 @@ export default function FeedV2() {
 
         {tab === "meetup" ? (
           /* 형제 반을 오가도 쓰던 모임 글이 지워지지 않게, 연 반은 가려만 둔다 */
-          rooms.map((id) => <div key={id} hidden={id !== classLane?.id}><MeetupsV2 classroomId={id} viewerId={user?.id} /></div>)
+          rooms.map((id) => <div key={id} hidden={id !== classLane?.id}><MeetupsV2 classroomId={id} viewerId={user?.id} targetId={id === classLane?.id ? params.get("meetup") : null} /></div>)
         ) : q.isPending ? <div className="skel" style={{ height: 240 }} /> : q.isError ? (
           <BState face="sorry"><h3>{gone ? "내려간 글이에요" : "소식을 불러오지 못했어요"}</h3>{!gone && <button type="button" className="btn ghost" onClick={() => q.refetch()}>다시 불러오기</button>}</BState>
         ) : !rows.length ? (

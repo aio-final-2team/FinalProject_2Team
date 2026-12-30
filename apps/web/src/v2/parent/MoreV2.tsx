@@ -1,10 +1,10 @@
+import { notificationPath } from "@/domain/notificationTarget";
 import { EventRow, MonthCal, ScheduleList, useSchedule } from "../MonthCal";
 import { distinctNotifications } from "@/api/notifications";
 import { setTheme, useTheme } from "@/app/theme";
 /* 학부모 v2 · 전체(P10)와 알림(P9). 캔버스 형태 그대로.
    전체에는 내 정보 시트에 있던 것(내 AI 기억·동의·계정·로그아웃)이 들어온다(12/22 성주). */
 import { useMemo, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { useDocument, type Chunk, type Doc } from "@/api/documents";
 import { docKind, docTitle } from "@/domain/docTitle";
@@ -17,7 +17,7 @@ import { kstDate, kstDay, useCalendar } from "@/api/staff";
 import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
 import { nameI } from "@/domain/notes";
 import { Av, BackTop, Ic } from "./ParentV2Layout";
-import { findNote, hm, md, useChild, useTodayBooking, useTodayRequests } from "./data";
+import { hm, md, useChild, useTodayBooking, useTodayRequests } from "./data";
 import { BState } from "./BState";
 
 type Row = { to: string; t: string; d?: string; ic: keyof typeof Ic; tone?: "blue" };
@@ -101,7 +101,7 @@ export function AlertsV2() {
   const list = useNotifications();
   const read = useReadNotification();
   const nav = useNavigate();
-  const qc = useQueryClient();
+  const [unavailable, setUnavailable] = useState(false);
   const { pick, kids } = useChild();
   const items = distinctNotifications(list.data?.items ?? []);
   const day = (n: Notification) => kstDay(n.deliver_after);
@@ -109,7 +109,7 @@ export function AlertsV2() {
   for (const n of items) { const d = day(n); let g = groups.find((x) => x.d === d); if (!g) { g = { d, items: [] }; groups.push(g); } g.items.push(n); }
   /* 눌렀을 때 갈 곳. 갈 곳이 없는 알림(얼굴 확인 알림 같은)은 null이고 눌리는 것처럼 보이지 않게 칸만 그린다 */
   const where = (n: Notification): string | null =>
-    n.kind === "consultation_starting" && n.request_id ? `/parent/consultations/${n.request_id}/room` /* 곧 시작: 화상이면 들어가는 방, 대면이면 시간·장소 */
+    n.target ? notificationPath(n, "parent") : n.kind === "consultation_starting" && n.request_id ? `/parent/consultations/${n.request_id}/room` /* 곧 시작: 화상이면 들어가는 방, 대면이면 시간·장소 */
     : n.kind === "class_photo_published" ? "/parent/child"
     : n.kind === "join_approved" ? "/parent/home"
     : n.request_id ? `/parent/requests/${n.request_id}`
@@ -124,14 +124,12 @@ export function AlertsV2() {
     const n = l.n;
     if (l.times) items.filter((x) => x.kind === "bus_arriving" && day(x) === day(n) && !x.read_at).forEach((x) => read.mutate(x.id));
     else if (!n.read_at) read.mutate(n.id);
+    setUnavailable(false);
+    if (n.target?.kind === "unavailable") { setUnavailable(true); return; }
     const to = where(n);
     if (!to) return;
-    if (n.kind === "class_photo_published" && n.subject_type === "child" && n.subject_id) pick(n.subject_id); /* 아이가 둘이면 그 사진의 아이 앨범으로 */
-    /* 알림장은 그 알림장의 아이와 날짜로 연다. 지난 알림장을 고친 알림은 받은 날과 알림장 날짜가 다르고, 아이가 둘이면 고른 아이의 것이 아닐 수 있다 */
-    if (to.startsWith("/parent/notes/") && n.subject_id) {
-      void findNote(qc, n.subject_id, day(n)).then((hit) => { if (hit) pick(hit.child_id); nav(hit ? `/parent/notes/${hit.note_date}` : to); });
-      return;
-    }
+    if (n.target?.child_id) pick(n.target.child_id);
+    if (n.kind === "class_photo_published" && n.subject_type === "child" && n.subject_id) pick(n.subject_id);
     nav(to);
   };
   usePushOpen(list, (n) => go({ n, unread: !n.read_at }));
@@ -141,6 +139,7 @@ export function AlertsV2() {
   return (
     <>
       <BackTop to="/parent/home" label="홈" title="알림" />
+      {unavailable && <p role="alert" className="body">지워졌거나 지금은 볼 수 없는 내용이에요.</p>}
       <main className="body">
         {list.isPending ? <div className="skel" /> : list.isError ? (
           <BState face="sorry"><h3>알림을 불러오지 못했어요</h3><button type="button" className="btn ghost" onClick={() => list.refetch()}>다시 불러오기</button></BState>
@@ -149,7 +148,7 @@ export function AlertsV2() {
             <p className="pweek-t">{dayTitle(g.d)}</p>
             <div className="card rlist">
               {groupParentAlerts(g.items).map((l) => {
-                const Row = where(l.n) ? "button" : "div"; /* 갈 곳이 없는 알림은 버튼이 아니라 칸 */
+                const Row = where(l.n) || l.n.target?.kind === "unavailable" ? "button" : "div"; /* 갈 곳이 없는 알림은 버튼이 아니라 칸 */
                 return (
                   <Row key={l.n.id} {...(Row === "button" ? { type: "button" as const } : { style: { cursor: "default" } })} className={`rrow nline2${l.unread ? " unread" : ""}`} onClick={() => go(l)}>
                     <span className="nic" aria-hidden="true">{Ic[alertIcon(l.n)]}</span>
