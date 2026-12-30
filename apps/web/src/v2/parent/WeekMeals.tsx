@@ -31,8 +31,8 @@ export default function WeekMeals() {
       <main className="body">
         <WeekTabs label="기간" value={String(week)} onPick={(k) => { setWeek(Number(k)); setPick(null); }}
           items={WEEKS.map((label, i) => ({ k: String(i), label, sub: range(start(i), addDays(start(i), 4)) }))} />
-      {!child || q.isLoading ? <div className="skel" /> : q.isError ?
-        <button type="button" className="btn ghost" onClick={() => void q.refetch()}>식단 다시 불러오기</button> :
+      {!child || q.isLoading ? <div className="card" role="status"><p className="muted">식단을 불러오는 중이에요.</p></div> : q.isError ?
+        <div className="card" role="alert"><p>식단을 불러오지 못했어요.</p><button type="button" className="btn ghost" onClick={() => void q.refetch()}>다시 불러오기</button></div> :
         <>
           <DayTabs days={days} value={on} today={today} onPick={setPick} />
           <DaySlide day={on}>
