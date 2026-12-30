@@ -174,7 +174,7 @@ export default function BuddyV2() {
         return setTurns((x) => [...x, { id: id.current++, them: "인터넷 연결을 확인하고 다시 보내 주세요." }]);
       }
       const out: Omit<Turn, "id">[] = [];
-      const question = p.source === "ai" && !!p.send && ["medication", "pickup"].includes(p.send.type) && !!(p.look.length || p.remaining?.length);
+      const question = p.source === "ai" && !!p.send && ["medication", "pickup"].includes(p.send.type) && !!(p.send.question || p.look.length || p.remaining?.length);
       const send = p.send ? { kind: p.send.type as Kind, body: q, date: p.send.date, fill: p.send.care ?? undefined, question } : null;
       if ((p.risk_level === "urgent" || p.source === "rule") && send) {
         /* 다쳤다·아프다는 보여 주기보다 선생님께 먼저 전한다. AI가 답하지 못해 급한지 모를 때도 같은 말로 전한다 */

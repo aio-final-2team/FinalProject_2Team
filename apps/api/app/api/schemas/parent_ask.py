@@ -51,6 +51,7 @@ class Send(BaseModel):
     type: Literal["inquiry", "consultation", "complaint", "medication", "pickup"]
     date: dt.date | None = None
     care: SendCare | None = Field(default=None, description="투약·귀가일 때만. 글에 없던 칸은 비워요")
+    question: bool = Field(default=False, description="투약·귀가 글에 선생님의 답을 바라는 물음이 따로 있어요. 보내면 문의로 따로 접수돼요")
 
 
 class Remaining(BaseModel):

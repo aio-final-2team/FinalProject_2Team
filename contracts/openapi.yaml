@@ -17883,6 +17883,11 @@ components:
           - $ref: '#/components/schemas/SendCare'
           - type: 'null'
           description: 투약·귀가일 때만. 글에 없던 칸은 비워요
+        question:
+          type: boolean
+          title: Question
+          description: 투약·귀가 글에 선생님의 답을 바라는 물음이 따로 있어요. 보내면 문의로 따로 접수돼요
+          default: false
       type: object
       required:
       - type

@@ -623,14 +623,17 @@ def test_past_time_says_if_today_when_an_undated_text_is_edited(tour, planner):
     card.get_by_text("오늘이면 00:01은 벌써 지난 시각이에요").wait_for()
 
 
-@pytest.mark.parametrize("kind,source", [("pickup", "look"), ("medication", "remaining"), ("inquiry", "look")])
+@pytest.mark.parametrize("kind,source", [("pickup", "look"), ("medication", "remaining"), ("medication", "question"), ("inquiry", "look")])
 def test_question_with_a_care_send_keeps_the_card_and_the_original_payload(tour, kind, source):
     """[TEST] 함께 적은 질문을 알리고 하원·투약 카드가 문의 단추로 바뀌지 않아요."""
     from app.core.parent_ask import kst_today
     page, seen = tour
     today = kst_today().isoformat()
     plan = {"source": "ai", "look": [], "remaining": [], "send": {"type": kind, "date": today if kind != "inquiry" else None}, "risk_level": "normal"}
-    plan[source] = [{"what": "supplies", "from": "2026-12-21", "to": "2026-12-24", **({"reason": "period"} if source == "remaining" else {})}]
+    if source == "question":  # 앱이 찾아 줄 것이 없고 선생님께 묻는 말만 있을 때
+        plan["send"]["question"] = True
+    else:
+        plan[source] = [{"what": "supplies", "from": "2026-12-21", "to": "2026-12-24", **({"reason": "period"} if source == "remaining" else {})}]
     page.route("**/api/v1/parent/ask", lambda r: r.fulfill(json=plan))
     posts = []
     page.on("request", lambda r: posts.append(r.post_data_json) if r.method == "POST" and r.url.endswith("/api/v1/requests") else None)

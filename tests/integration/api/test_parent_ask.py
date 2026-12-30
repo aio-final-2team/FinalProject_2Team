@@ -126,6 +126,15 @@ def test_care_fields_for_the_card_only_when_written_as_is(client, parent, outsid
     assert client.post(URL, headers=parent, json={"child_id": str(seed.CHILD), "text": "[TEST] 시럽 얘기 좀 여쭤봐 주세요"}).json()["send"]["care"] is None
 
 
+@pytest.mark.parametrize("kind,said,want", [("medication", True, True), ("pickup", True, True), ("medication", None, False),
+                                            ("medication", "true", False), ("inquiry", True, False)])
+def test_question_for_the_teacher_is_told_only_with_a_care_send(client, parent, outside, kind, said, want):
+    """투약·귀가 글에 선생님께 묻는 말이 따로 있으면 확인 카드가 알릴 수 있게 전해요"""
+    outside.answer = {"look": [], "send": {"type": kind, "date": None, "question": said}, "risk_level": "normal"}
+    res = client.post(URL, headers=parent, json={"child_id": str(seed.CHILD), "text": "[TEST] 약 먹여 주세요. 항생제도 계속 먹여야 하나요?"}).json()
+    assert res["send"]["question"] is want, res
+
+
 def test_follow_up_carries_the_range_the_screen_just_showed(client, parent, outside):
     """"지난주 사진" 다음 "준비물은 뭐였어요"를 오늘로 찾던 것. AI가 이어 간다고 하고 글에 때가 없을 때만 앞 답의 기간을 옮겨요"""
     last_week = [{"from": "2026-12-14", "to": "2026-12-20"}]
