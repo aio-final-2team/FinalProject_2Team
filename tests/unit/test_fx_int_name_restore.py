@@ -170,7 +170,7 @@ def test_bracketless_name_reaches_the_real_record_confirmation_card():
     offer = RecordOffers(today, "teacher", question, [dict(id="kid-1", name="하늘", classroom_id="class-1")])
     box = StaffToolbox(lambda *_: pytest.fail("[TEST] 기록 전에 검색하지 않아요"), [offer])
     raw = SimpleNamespace(json=lambda *_: dict(calls=[dict(tool="add_record", args=dict(
-        child="아이1", body="아이1이가 블록으로 성을 쌓았어요.", date=""))], done=True))
+        operation="create", child="아이1", body="아이1이가 블록으로 성을 쌓았어요.", date=""))], done=True))
     assert gather(question, box, Door("자료 찾기", About(["하늘"]), model=raw), today=today) == []
     assert len(box.actions) == 1 and box.actions[0]["steps"][0]["body"] == dict(
         child_id="kid-1", body=body, note_date="2026-12-29", once=True)

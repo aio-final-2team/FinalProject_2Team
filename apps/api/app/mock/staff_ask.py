@@ -10,7 +10,7 @@ from app.modules.documents.tools import StaffToolbox
 # AI 없이 확인 카드 화면을 보는 고정 문항이에요. AI가 고를 도구를 차례대로 적어 두고 카드는 같은 코드가 만들어요.
 FIXED = {
     "하늘이 오늘 블록 놀이에 오래 집중했어요. 기록해 주세요": lambda today: [
-        ("add_record", {"child": "하늘", "body": "오늘 블록 놀이에 오래 집중했어요."})],
+        ("add_record", {"operation": "create", "child": "하늘", "body": "오늘 블록 놀이에 오래 집중했어요."})],
     "내일 오후 2시부터 3시까지 회의라서 바쁜 시간으로 넣어 주세요": lambda today: [
         ("add_busy", {"date": str(today + timedelta(days=1)), "start": "14:00", "end": "15:00", "kind": "meeting"})],
     "내일 바쁜 시간 넣어 주세요": lambda today: [("add_busy", {"date": str(today + timedelta(days=1))})],
