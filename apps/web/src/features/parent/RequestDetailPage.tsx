@@ -309,9 +309,14 @@ export function RequestThread({ requestId, embedded, onNew, back, top }: { reque
               {embedded && onNew && (
                 <button type="button" onClick={onNew} className="mx-auto flex h-8 items-center gap-1 rounded-full bg-fill px-3 text-footnote font-semibold text-ink active:scale-[.97]"><Icon name="plus" className="size-3.5" />다른 내용 새로 말하기</button>
               )}
+              {editField && (
+                <p id="care-edit-input-hint" className="text-footnote font-semibold text-ink">
+                  지금 입력할 내용: {editField.label} <span className="font-normal text-ink2">({editField.placeholder})</span>
+                </p>
+              )}
               {!closed && (
                 <form className="flex min-w-0 items-end gap-2" onSubmit={(e) => { e.preventDefault(); submit(); }}>
-                  <textarea ref={box} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); } }} rows={1} maxLength={editField ? 100 : 2000} aria-label={editField ? `${editField.label} 고치기` : "이어서 말하기"}
+                  <textarea ref={box} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); } }} rows={1} maxLength={editField ? 100 : 2000} aria-label={editField ? `${editField.label} 고치기` : "이어서 말하기"} aria-describedby={editField ? "care-edit-input-hint" : undefined}
                     placeholder={editField ? editField.placeholder : r.type === "consultation" ? "상담하고 싶은 내용을 더 적어 주세요" : "이어서 말하기"}
                     className="max-h-32 min-h-11 w-0 min-w-0 flex-1 resize-none rounded-[22px] border-[1.5px] border-line bg-card px-4 py-2.5 text-body outline-none focus:border-accent lg:shadow-card" />
                   <button type="submit" aria-label="보내기" disabled={!text.trim() || post.isPending || patch.isPending} className="grid size-11 shrink-0 place-items-center rounded-full bg-brand-fill text-on-brand active:scale-95 disabled:opacity-40"><Icon name="chevR" className="size-5 -rotate-90" /></button>
