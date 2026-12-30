@@ -56,18 +56,19 @@ def run(engine, rid, supervisor=None):
         root = next(r for r in dispatches(conn, rid) if r["seq"] is None and r["status"] == "open")
     # 작업자는 반환값을 버리므로 기존 시험에서 검사할 담당 결과만 받아 둔다.
     execute, save = entry._Run.execute, entry._save
-    results = []
+    results, root_results = {}, None
 
     def capture(run, row):
+        nonlocal root_results
         result = execute(run, row)
         if row["seq"] is None and result is not None:
-            results.extend(result)
+            root_results = result
         return result
 
     def capture_save(ports, event, claim, result, inputs):
         saved = save(ports, event, claim, result, inputs)
         if result.item.seq is not None:
-            results.append(result)
+            results.setdefault(result.item, result)
         return saved
 
     with patch.object(entry, "_save", capture_save), patch.object(entry._Run, "execute", capture), patch.dict("os.environ", LLM_MODEL_SUPERVISOR=""):
@@ -78,7 +79,7 @@ def run(engine, rid, supervisor=None):
         else:
             entry.run_dispatch(root["id"])
     # 분리 실행은 자식마다 결과가 있고 분류 입구 자체의 반환은 None이에요.
-    return tuple(results)
+    return tuple(results.values()) if root_results is None else root_results
 
 
 def model(monkeypatch, write):
