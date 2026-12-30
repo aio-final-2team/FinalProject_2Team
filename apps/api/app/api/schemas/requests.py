@@ -15,9 +15,10 @@ RequestReadType = RequestType
 RequestIntent = Literal["notice", "ask"]
 ConsultMode = Literal["in_person", "video"]
 PickupTime = Annotated[str, Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$", description="희망 귀가 시각(HH:MM, 24시간)")]
-CareCheck = Literal["date", "sibling", "other_child"]
+CareCheck = Literal["date", "sibling", "other_child", "medications"]
 CARE_CHECKS_NOTE = ("선생님이 확인할 것. date=날짜를 못 정했거나 여러 날이라 보낸 날에 뒀어요, "
-                    "sibling=형제 요청 글에서 함께 적혀 이 아이 칸에도 만들었어요, other_child=다른 집 아이 이름이 같이 적혔어요")
+                    "sibling=형제 요청 글에서 함께 적혀 이 아이 칸에도 만들었어요, other_child=다른 집 아이 이름이 같이 적혔어요, "
+                    "medications=글에 약이 둘 이상이라 약 칸을 믿지 말고 글을 봐야 해요")
 RequestStatus = Literal["received", "classified", "needs_info", "assigned", "awaiting_review", "approved",
                         "sent_or_booked", "completed", "on_hold", "escalated", "rejected"]
 

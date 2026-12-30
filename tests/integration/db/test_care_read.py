@@ -353,6 +353,49 @@ def test_a_registered_guardian_stays_until_the_parent_or_teacher_changes_it(db_c
     assert care["confirmed_at"] is None and care["version"] == 2
 
 
+TWO = "[TEST] 오후 2시에 감기시럽 3ml, 오후 3시에 가루약 1포 먹여 주세요"
+FIRST = {"medication_name": "감기시럽", "medication_dose": "3ml", "medication_time": "오후 2시"}
+
+
+@pytest.mark.parametrize("card", [{}, FIRST])
+def test_two_medicines_in_one_text_are_told_to_the_teacher(db_client, agent, card):
+    """한 글에 약이 둘이면 첫 약만 칸에 들어가 담임이 약이 하나인 줄 알던 것(QA 01). 카드가 첫 약만 채워 보내 빈 칸이 없어도 읽어요."""
+    rid = submit(db_client, "medication", TWO, care_date=str(datetime.now(KST).date()), **card)
+    agent.answer = {**FIRST, "many_medications": True}
+    run_note(rid)
+    row = listed(db_client, rid)
+    assert row["care_checks"] == ["medications"]
+    assert [row[key] for key in FIRST] == [card.get(key) for key in FIRST]  # 한 약만 새로 적지 않고, 보호자가 보고 보낸 칸은 그대로예요
+
+
+def test_one_medicine_with_nothing_to_read_changes_nothing(db_client, seeded_db, agent):
+    """칸이 다 찬 약 하나는 읽어도 요청이 그대로예요."""
+    rid = submit(db_client, "medication", "[TEST] 감기시럽 3ml 오후 2시에 먹여 주세요", care_date=str(datetime.now(KST).date()), **FIRST)
+
+    def saved():
+        with seeded_db.connect() as conn:
+            return conn.scalar(text("SELECT care_detail FROM requests WHERE id=:id"), {"id": rid})
+    before = saved()
+    agent.answer = {"many_medications": False}
+    run_note(rid)
+    assert agent.calls and saved() == before and listed(db_client, rid)["version"] == 1
+
+
+def test_another_medicine_in_a_later_message_does_not_mix_with_the_first(db_client, agent):
+    """"감기시럽" 뒤에 "가루약 1포도요"라고 이어 쓰면 감기시럽 1포가 되지 않게, 이미 적힌 약을 같이 보고 읽어요."""
+    rid = submit(db_client, "medication", "[TEST] 감기시럽 먹여 주세요", medication_name="감기시럽")
+    agent.answer = {}
+    run_note(rid)
+    assert db_client.post(f"{BASE}/requests/{rid}/messages", headers=auth(seed.PARENT), json={"body": "[TEST] 가루약 1포도 같이요"}).status_code == 201
+    agent.answer = {"medication_dose": "1포", "many_medications": True}
+    seen, ask = [], agent.json
+    agent.json = lambda system, user: (seen.append(user), ask(system, user))[1]
+    run_note(rid)
+    row = listed(db_client, rid)
+    assert '"filled": {"medication_name": "감기시럽"}' in " ".join(seen)
+    assert (row["medication_name"], row["medication_dose"], row["care_checks"]) == ("감기시럽", None, ["medications"])
+
+
 def test_a_empty_close_holds_and_saves_needs_info(seeded_db):
     care = dict(cancelled_by_parent=True, rejection=None)
     payload = dict(activities=" ", children=[dict(memo=" ", requests=[dict(type="pickup", care=care)])],
