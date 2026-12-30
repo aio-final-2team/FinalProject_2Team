@@ -384,8 +384,19 @@ def decide(user, card_id, body, background_tasks=None):
         if choice == "complete" and not booked and req["parent_confirmed_at"] is None and not body.reason_text:
             raise ApiError(409, "REASON_REQUIRED")
         content = body.edited_content if choice == "edit_approve" else card["draft"]
+        keep_evidence = None
         original_card = deepcopy(card)
         if choice == "edit_approve":  # 수정 승인 뒤에도 알림장·관찰 기록·투약·귀가 근거를 유지해요
+            if "evidence_chunk_ids" in content:
+                keep_evidence = content["evidence_chunk_ids"]
+                if not isinstance(keep_evidence, list) or not all(type(x) is int for x in keep_evidence):
+                    raise ApiError(422, "VALIDATION_FAILED", "근거 목록 형식이 맞지 않아요.")
+                existing = set(connection.scalars(text(
+                    "SELECT chunk_id FROM card_evidence WHERE org_id=:org AND card_id=:card"
+                ), dict(org=user.org_id, card=card["id"])).all())
+                if set(keep_evidence) - existing:
+                    raise ApiError(422, "VALIDATION_FAILED", "이 카드의 근거 문서만 고를 수 있어요.")
+                content = {k: v for k, v in content.items() if k != "evidence_chunk_ids"}
             content = {**content, **{key: card["draft"][key] for key in ("note_evidence", "record_evidence", "care_evidence", "photo_evidence")
                                      if card["draft"].get(key)}}
         if choice in ("approve", "edit_approve") and (
@@ -404,6 +415,16 @@ def decide(user, card_id, body, background_tasks=None):
                 raise ApiError(409, "INVALID_TRANSITION")
             for hold in card["risk_holds"]:
                 store.release_hold(connection, user.org_id, hold, user.id)
+        if keep_evidence is not None:
+            if keep_evidence:
+                connection.execute(text("""
+                    DELETE FROM card_evidence WHERE org_id=:org AND card_id=:card
+                      AND NOT (chunk_id=ANY(:keep))
+                """), dict(org=user.org_id, card=card["id"], keep=keep_evidence))
+            else:
+                connection.execute(text(
+                    "DELETE FROM card_evidence WHERE org_id=:org AND card_id=:card"
+                ), dict(org=user.org_id, card=card["id"]))
         approval(connection, card, user, choice, body.reason_code,
                  body.reason_text or ("답장 없이 마무리" if booked and choice == "complete" else None), body.edited_content)
         from app.modules.memories.records import reuse_approval

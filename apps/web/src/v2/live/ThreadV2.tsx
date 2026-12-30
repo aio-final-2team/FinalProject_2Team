@@ -180,6 +180,8 @@ export default function ThreadV2() {
   const [busy, setBusy] = useState(false);
   const [slot, setSlot] = useState<number>();
   const [typing, setTyping] = useState(false);
+  const [excluded, setExcluded] = useState<number[]>([]);
+  useEffect(() => { setExcluded([]); }, [cardId]);
   /* 12/23 상태별 행동: 이유 시트 */
   const [sheet, setSheet] = useState<SheetKind | null>(null);
   /* 답장하면서 앨범에 사진 보내기: 고르는 시트와, 이 글에서 앨범으로 보낸 장수 */
@@ -225,6 +227,11 @@ export default function ThreadV2() {
   const originalDraft = d.card.draft.text ?? "";
   const draft = edit ?? originalDraft;
   const changed = edit !== null && edit !== originalDraft;
+  const attachable = d.evidence.filter((e): e is Evidence & { chunk_id: number } => typeof e.chunk_id === "number" && e.parent_visible !== false && e.source_kind !== "director_instruction");
+  const excludedSet = new Set(excluded);
+  const keptAttachable = attachable.filter((e) => !excludedSet.has(e.chunk_id));
+  const dropEvidence = excluded.length > 0 && keptAttachable.length < attachable.length;
+  const toggleEvidence = (id: number) => setExcluded((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   const choices = d.parent_choices ?? [];
   const picked = slot ?? choices[0]?.slot_id;
   /* 받은함·홈의 목록과 숫자는 30초 동안 옛것을 쓰므로, 처리한 뒤에는 모두 새로 읽는다 */
@@ -242,7 +249,12 @@ export default function ThreadV2() {
     if (lock.current) return;
     lock.current = true; setBusy(true); setSendError("");
     try {
-      await api(`/api/v1/cards/${cardId}/decisions`, { method: "POST", body: JSON.stringify({ version: d.card.version, decision: changed ? "edit_approve" : "approve", ...(changed ? { edited_content: { text: draft } } : {}) }) });
+      const edited = changed || dropEvidence;
+      const editedContent = {
+        text: draft,
+        ...(dropEvidence ? { evidence_chunk_ids: keptAttachable.map((e) => e.chunk_id) } : {}),
+      };
+      await api(`/api/v1/cards/${cardId}/decisions`, { method: "POST", body: JSON.stringify({ version: d.card.version, decision: edited ? "edit_approve" : "approve", ...(edited ? { edited_content: editedContent } : {}) }) });
       done("보호자에게 보냈어요", mixed.length ? "이 글에 이어 갈 일이 남아 있어요" : undefined);
     } catch (error) {
       failed(error, "보내지 못했어요. 쓴 글은 그대로 있어요. 다시 눌러 주세요.");
@@ -578,9 +590,33 @@ export default function ThreadV2() {
           <div className={`composer${typing ? " on" : ""}`}>
             {originalDraft && <div className="row" style={{ gap: 8, marginBottom: 4 }}>
               {originalDraft && <span className="chip ai">{changed ? "AI 초안 · 고침" : "AI 초안"}</span>}
-              {changed && <button type="button" className="cap" style={{ marginLeft: "auto", color: "var(--blue)", fontWeight: 700, background: "none", border: 0, padding: "4px 0", cursor: "pointer", flex: "none" }} onClick={() => setEdit(null)}>처음 초안으로</button>}
+              {changed && <button type="button" className="cap" style={{ marginLeft: "auto", color: "var(--blue)", fontWeight: 700, background: "none", border: 0, padding: "4px 0", cursor: "pointer", flex: "none" }} onClick={() => { setEdit(null); setExcluded([]); }}>처음 초안으로</button>}
               <span className="ag">{AGENT.reply}</span>
             </div>}
+            {attachable.length > 0 && (
+              <div style={{ display: "grid", gap: 4, marginBottom: 6 }}>
+                <span className="cap">{keptAttachable.length > 0 ? "함께 보낼 근거" : "근거 없이 답장만 보내요"}</span>
+                <div className="chips" style={{ minWidth: 0, maxWidth: "100%" }}>
+                  {attachable.map((e) => {
+                    const out = excludedSet.has(e.chunk_id);
+                    const label = [e.document_title ?? e.title ?? "원 자료", e.location].filter(Boolean).join(" · ");
+                    return (
+                      <button
+                        key={e.chunk_id}
+                        type="button"
+                        className="chip"
+                        aria-pressed={!out}
+                        onClick={() => toggleEvidence(e.chunk_id)}
+                        style={{ cursor: "pointer", maxWidth: "100%", opacity: out ? 0.5 : 1, textDecoration: out ? "line-through" : "none" }}
+                      >
+                        <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{label}</span>
+                        <span aria-hidden="true">{out ? " +" : " ×"}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
             {directed && originalDraft && !changed && <p className="fn" style={{ margin: "0 0 6px" }}>AI는 원장님 지시를 보지 못해요. 답에 들어갔는지 확인해 주세요.</p>}
             {compactDraft && <p className="fn" style={{ margin: "0 0 6px" }}>{did && `${did}. `}내용을 확인하고 보내 주세요.</p>}
             <div className="row" style={{ gap: 8, alignItems: "flex-end" }}>
@@ -593,7 +629,14 @@ export default function ThreadV2() {
                 ref={grow}
                 onFocus={() => setTyping(true)}
                 onBlur={() => setTyping(false)}
-                onChange={(e) => { setEdit(e.target.value); grow(e.target); }}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  if (!next.trim() && draft.trim() && originalDraft.trim() && attachable.length > 0) {
+                    setExcluded(attachable.map((x) => x.chunk_id));
+                  }
+                  setEdit(next);
+                  grow(e.target);
+                }}
               />
               {mustEdit ? <button type="button" className="b1 send" onClick={() => barRef.current?.querySelector("textarea")?.focus()}>초안 고쳐 쓰기</button>
               /* 누르는 순간 입력창 포커스가 빠지면 글자판이 내려가며 자리가 움직여 첫 누름이 빗나갔다(12/24 실물 폰). 포커스를 두고 보낸다 */

@@ -32,7 +32,7 @@ type CardList = {
 type CardDetail = {
   card: { id: string; kind: string; status: string; version: number; summary: string; after_booking?: boolean; draft: Record<string, unknown>; assignee: Person | null; check_result: { passed?: boolean; issues?: unknown[]; note?: string; attempt?: number } | null; check_attempts: number };
   request: null | { child_name?: string | null; requester_name?: string | null; id: string; type: ApiRequestType | "pickup"; title: string | null; body: string; status: Status; risk_level: string | null; risk_category: string | null; repeat_count: number | null; parent_confirmed_at: string | null; source_note?: { note_id: string; note_date: string } | null; classroom_id: string; created_at: string; updated_at: string };
-  evidence: Array<{ document_title: string; location: string | null; effective_from: string | null; quote: string; is_current: boolean }>;
+  evidence: Array<{ document_title: string; location: string | null; effective_from: string | null; quote: string; is_current: boolean; chunk_id?: number | null; parent_visible?: boolean | null }>;
   warnings: string[];
   messages?: Array<{ id: number; sender_type: string; sender_label?: string | null; sender_role?: string | null; body: string; created_at: string }>;
   rule?: null | { id: string; reason_code: string; rule_text: string; status: string };
@@ -115,7 +115,7 @@ function riskReleased(timeline: CardDetail["timeline"]) {
 
 const cardFromDetail = (data: CardDetail): CardWithReason => {
   const req = data.request;
-  const sources: Source[] = data.evidence.map((e) => ({ doc: e.document_title, where: e.location ?? "", effective: e.effective_from ?? "", old: !e.is_current }));
+  const sources: Source[] = data.evidence.map((e) => ({ doc: e.document_title, where: e.location ?? "", effective: e.effective_from ?? "", old: !e.is_current, chunkId: typeof e.chunk_id === "number" ? e.chunk_id : undefined, parentVisible: e.parent_visible ?? undefined }));
   const slots: Slot[] | undefined = data.parent_choices.length ? data.parent_choices.map((s) => ({ id: String(s.slot_id), at: formatPeriod(s.period), mode: data.requested_mode === "video" ? "화상" : "대면", picked: true })) : undefined;
   const history: HistoryItem[] = data.timeline.map((e) => ({ actorType: e.actor_type, at: e.created_at, who: actorName(e.actor_type, e.agent_name, e.action, e.detail), what: actionLabel(e.action, e.detail) }));
   const draft = typeof data.card.draft.text === "string" ? data.card.draft.text : undefined;
@@ -233,9 +233,14 @@ export function useCardAction(id: string, _role: Role) {
       if (body.action === "reclassify") return api<ActionResponse>(`/api/v1/cards/${id}/reclassify`, { method: "POST", body: JSON.stringify({ version, risk_level: body.risk, risk_category: body.risk === "urgent" ? body.riskCategory : null, reason: body.reason }) });
       if (body.action === "confirm_slot") return api<ActionResponse>(`/api/v1/cards/${id}/bookings`, { method: "POST", body: JSON.stringify({ version, slot_id: Number(body.slotId) }) });
       if (body.action === "note") return api<ActionResponse>(`/api/v1/cards/${id}/instructions`, { method: "POST", body: JSON.stringify({ version, instruction: body.text }) });
-      const decision = body.action === "approve_send" ? (body.draft ? "edit_approve" : "approve") : body.action === "reject" ? "dismiss" : body.action === "reject_time" ? "reject" : body.action;
+      const hasDraft = body.action === "approve_send" && (body.draft !== undefined || body.evidenceChunkIds !== undefined);
+      const decision = body.action === "approve_send" ? (hasDraft ? "edit_approve" : "approve") : body.action === "reject" ? "dismiss" : body.action === "reject_time" ? "reject" : body.action;
       const payload: Record<string, unknown> = { version, decision };
-      if (body.action === "approve_send" && body.draft) payload.edited_content = { text: body.draft };
+      if (body.action === "approve_send" && hasDraft) {
+        const edited: Record<string, unknown> = { text: body.draft ?? card.draft ?? "" };
+        if (body.evidenceChunkIds !== undefined) edited.evidence_chunk_ids = body.evidenceChunkIds;
+        payload.edited_content = edited;
+      }
       if (body.action === "reject" || body.action === "reject_time") Object.assign(payload, { reason_code: body.reasonCode, reason_text: body.reason });
       if (body.action === "hold") Object.assign(payload, { reason_text: body.reason, hold_until: body.until });
       if (body.action === "escalate" && body.reason) payload.reason_text = body.reason;

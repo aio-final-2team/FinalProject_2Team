@@ -1,7 +1,7 @@
 import type { InboxFilter, RequestIntent, RequestType, Risk, Status } from "./status";
 
 /** 필드 이름은 임시다. 11/18 T10 계약 회의에서 정한 이름으로 바꾼다. */
-export type Source = { doc: string; where: string; effective: string; old?: boolean };
+export type Source = { doc: string; where: string; effective: string; old?: boolean; chunkId?: number; parentVisible?: boolean };
 export type Slot = { id: string; at: string; mode: "대면" | "전화" | "화상"; picked: boolean };
 export type HistoryItem = { actorType: string; at: string; who: string; what: string };
 export type Role = "parent" | "teacher" | "director";
@@ -71,7 +71,7 @@ export type Card = {
 export type RejectionCode = "privacy" | "policy" | "slot_unavailable" | "other";
 export type RiskCategory = "child_safety" | "staff_attack" | "legal_external" | "privacy_leak";
 export type CardAction =
-  | { action: "approve_send"; draft?: string }
+  | { action: "approve_send"; draft?: string; evidenceChunkIds?: number[] }
   | { action: "reject"; reasonCode: RejectionCode; reason: string }
   /** 상담 시간을 거절하고 이유를 남긴다 → 서버가 새 후보를 계산한다 (API decision reject) */
   | { action: "reject_time"; reasonCode: RejectionCode; reason: string }

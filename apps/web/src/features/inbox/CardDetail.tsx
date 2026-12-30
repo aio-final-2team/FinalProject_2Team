@@ -80,6 +80,7 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
   const rejection = reasonCode && reasons[reasonCode];
   const [text, setText] = useState("");
   const [draft, setDraft] = useState("");
+  const [excluded, setExcluded] = useState<number[]>([]);
   const reopened = !!c?.previousText && !c?.draft;
   /* 같은 문장을 제목, 원문, 요약에서 되풀이하지 않는다 */
   const showOriginal = showText(c?.original, role === "director" ? c?.title : undefined);
@@ -108,6 +109,7 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
       let saved = c.draft ?? "";
       try { const v = JSON.parse(localStorage.getItem(draftKey) ?? "null"); if (v && v.base === (c.draft ?? "") && typeof v.text === "string") saved = v.text; } catch { /* 저장이 막혀도 서버 초안으로 시작 */ }
       setDraft(saved);
+      setExcluded([]);
       setSlot(c.slots?.find((s) => s.picked)?.id ?? "");
     }
   }, [c?.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -197,7 +199,15 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
     toast({ kind: "error", title: "처리하지 못했어요", sub: error instanceof ApiError ? "서버에서 처리하지 못했어요.\n잠시 뒤 다시 눌러 주세요" : "연결을 확인하고 다시 눌러 주세요", action: { label: "다시 시도", run: retry } });
   };
   const editNow = () => { answer.current?.focus(); answer.current?.scrollIntoView({ block: "center" }); };
+  const attachable = c.sources.filter((s): s is typeof s & { chunkId: number } => typeof s.chunkId === "number" && s.parentVisible !== false);
+  const excludedSet = new Set(excluded);
+  const keptAttachable = attachable.filter((s) => !excludedSet.has(s.chunkId));
+  const dropEvidence = excluded.length > 0 && keptAttachable.length < attachable.length;
+  const toggleEvidence = (chunkId: number) => setExcluded((prev) => (prev.includes(chunkId) ? prev.filter((x) => x !== chunkId) : [...prev, chunkId]));
   const editDraft = (v: string) => {
+    if (!v.trim() && draft.trim() && (c.draft ?? "").trim() && attachable.length > 0) {
+      setExcluded(attachable.map((s) => s.chunkId));
+    }
     setDraft(v);
     try { if (v === (c.draft ?? "")) localStorage.removeItem(draftKey); else localStorage.setItem(draftKey, JSON.stringify({ base: c.draft ?? "", text: v })); } catch { /* 이번 화면에서만 유지 */ }
   };
@@ -221,7 +231,7 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
     if (pendingSend) return;
     setSheet(null);
     setPendingSend(true);
-    const body: CardAction = { action: "approve_send", draft };
+    const body: CardAction = { action: "approve_send", draft, ...(dropEvidence ? { evidenceChunkIds: keptAttachable.map((s) => s.chunkId) } : {}) };
     const k = key.current;
     const go = () => {
       flush.current = null;
@@ -429,7 +439,7 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
             {newer && isOpen && !reading && (
               <p className="flex items-center justify-between gap-2 rounded-lg bg-card px-2.5 py-1.5 text-footnote">
                 {draftAgent ? `${draftAgent}가 새 초안을 썼어요` : "새 초안이 도착했어요"}
-                <button type="button" onClick={() => { setDraft(c.draft ?? ""); base.current = c.draft; setNewer(false); }} className="font-semibold text-accent-ink">새 초안으로 바꾸기</button>
+                <button type="button" onClick={() => { setDraft(c.draft ?? ""); setExcluded([]); base.current = c.draft; setNewer(false); }} className="font-semibold text-accent-ink">새 초안으로 바꾸기</button>
               </p>
             )}
             {isOpen && !reading && c.status !== "sent_or_booked" ? (
@@ -504,8 +514,28 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
       </Sheet>
       <Sheet open={sheet === "send"} onClose={() => setSheet(null)} title={c.groupedCount ? `${c.groupedCount}명에게 보낼까요?` : "이 답을 보낼까요?"}>
         <div className="overflow-hidden rounded-xl bg-g text-[14px]">
-          <div className="flex justify-between border-b border-sep px-3.5 py-2.5"><span className="text-ink2">받는 사람</span><b>{c.guardianName}</b></div>
-          {c.sources[0] && <div className="flex justify-between px-3.5 py-2.5"><span className="text-ink2">근거</span><b>{c.sources[0].doc} {c.sources[0].where}</b></div>}
+          <div className="flex justify-between border-b border-sep px-3.5 py-2.5 last:border-0"><span className="text-ink2">받는 사람</span><b>{c.guardianName}</b></div>
+          {attachable.length > 0 && (
+            <div className="grid gap-1.5 px-3.5 py-2.5">
+              <span className="text-ink2">{keptAttachable.length > 0 ? "함께 보낼 근거" : "근거 없이 답장만 보내요"}</span>
+              <div className="flex flex-wrap gap-1.5">
+                {attachable.map((s) => {
+                  const out = excludedSet.has(s.chunkId);
+                  return (
+                    <button
+                      key={s.chunkId}
+                      type="button"
+                      aria-pressed={!out}
+                      onClick={() => toggleEvidence(s.chunkId)}
+                      className={`inline-flex h-7 items-center gap-1 rounded-md bg-card px-2.5 text-footnote font-semibold ${out ? "text-ink3 line-through" : "text-ink"}`}
+                    >
+                      {s.doc}{s.where ? ` · ${s.where}` : ""}{out ? " +" : " ×"}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
         <p className="rounded-xl bg-g px-3.5 py-3 text-[14px] leading-relaxed">{draft}</p>
         <p className="text-sub text-ink2">보낸 뒤 5초 안에는 되돌릴 수 있어요.</p>
