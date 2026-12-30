@@ -140,7 +140,8 @@ export function classifyCancelTargets(
   openOther.sort(order);
   alreadyCancelled.sort(order);
 
-  const otherChildrenCancelable = opts.multiChild && namedChildren.length === 0
+  // 이름은 글자로만 찾으므로(하늘·"하늘색 약") 다른 아이에게 남은 부탁은 언제나 알려 준다.
+  const otherChildrenCancelable = opts.multiChild
     ? matchingAll.filter((r) => !coveredIds.has(r.id) && isCancelableNow(r, now)).sort(order)
     : [];
 
