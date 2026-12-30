@@ -1,0 +1,216 @@
+{"kind": "read", "id": "R01", "turn": 1, "seconds": 4.77, "got": {"medication_name": "콧물약", "medication_dose": "5ml", "medication_time": "점심 먹고", "care_date": "2026-12-31"}}
+{"kind": "read", "id": "R02", "turn": 1, "seconds": 4.77, "got": {"medication_name": "유산균", "medication_dose": "한 포", "medication_time": "점심에", "care_date": "2027-01-04"}}
+{"kind": "read", "id": "R03", "turn": 1, "seconds": 4.77, "got": {"pickup_relation": "할머니", "care_date": "2027-01-05"}}
+{"kind": "read", "id": "R04", "turn": 1, "seconds": 4.77, "got": {"pickup_relation": "이모", "care_date": "2027-01-05"}}
+{"kind": "read", "id": "R05", "turn": 1, "seconds": 4.77, "got": {"medication_name": "해열제", "medication_dose": "2.5ml", "medication_time": "간식 먹고", "care_date": "2026-12-31"}}
+{"kind": "read", "id": "R06", "turn": 1, "seconds": 4.77, "got": {"pickup_relation": "아빠", "care_date": "2026-12-31"}}
+{"kind": "read", "id": "R07", "turn": 1, "seconds": 2.62, "got": {"medication_name": "기침약", "medication_time": "점심 후에", "care_date": "2027-01-06"}}
+{"kind": "read", "id": "R08", "turn": 1, "seconds": 2.52, "got": {"pickup_relation": "고모", "care_date": "2027-01-07"}}
+{"kind": "read", "id": "R09", "turn": 1, "seconds": 2.36, "got": {"medication_name": "감기약", "medication_time": "점심 먹고", "care_date": "check"}}
+{"kind": "read", "id": "R10", "turn": 1, "seconds": 2.98, "got": {"medication_dose": "한 포씩", "medication_time": "점심마다", "care_date": "check"}}
+{"kind": "read", "id": "R11", "turn": 1, "seconds": 2.74, "got": {"medication_name": "항생제", "medication_time": "점심 후에요", "care_date": "check"}}
+{"kind": "read", "id": "R12", "turn": 1, "seconds": 2.0, "got": {"pickup_relation": "외할머니", "care_date": "check"}}
+{"kind": "read", "id": "R13", "turn": 1, "seconds": 2.27, "got": {"medication_name": "콧물약", "medication_time": "점심 먹고", "care_date": "check"}}
+{"kind": "read", "id": "R14", "turn": 1, "seconds": 1.94, "got": {"pickup_relation": "할아버지", "care_date": "check"}}
+{"kind": "read", "id": "R15", "turn": 1, "seconds": 2.56, "got": {"medication_name": "기침약", "medication_time": "점심에", "care_date": "check"}}
+{"kind": "read", "id": "R16", "turn": 1, "seconds": 4.45, "got": {"medication_name": "감기약", "medication_dose": "5ml", "medication_time": "점심 먹고"}}
+{"kind": "read", "id": "R17", "turn": 1, "seconds": 2.64, "got": {"pickup_relation": "외할머니"}}
+{"kind": "read", "id": "R18", "turn": 1, "seconds": 3.48, "got": {"medication_name": "해열제", "medication_dose": "2.5ml", "medication_time": "12시 반"}}
+{"kind": "read", "id": "R19", "turn": 1, "seconds": 2.54, "got": {"medication_name": "기침약", "medication_dose": "4ml", "medication_time": "낮잠 자고"}}
+{"kind": "read", "id": "R20", "turn": 1, "seconds": 3.64, "got": {"pickup_relation": "이모"}}
+{"kind": "read", "id": "R21", "turn": 1, "seconds": 2.98, "got": {"medication_name": "기침약", "medication_dose": "4ml", "medication_time": "오늘 점심 먹고", "care_date": "2026-12-30"}}
+{"kind": "read", "id": "R22", "turn": 1, "seconds": 2.03, "got": {"pickup_relation": "삼촌", "care_date": "2026-12-30"}}
+{"kind": "read", "id": "R23", "turn": 1, "seconds": 2.67, "got": {"medication_time": "점심에", "care_date": "check"}}
+{"kind": "read", "id": "R24", "turn": 1, "seconds": 2.82, "got": {"pickup_relation": "이모", "care_date": "check"}}
+{"kind": "read", "id": "R01", "turn": 2, "seconds": 2.75, "got": {"medication_name": "콧물약", "medication_dose": "5ml", "medication_time": "점심 먹고", "care_date": "2026-12-31"}}
+{"kind": "read", "id": "R02", "turn": 2, "seconds": 2.4, "got": {"medication_name": "유산균", "medication_dose": "한 포", "medication_time": "점심에", "care_date": "2027-01-04"}}
+{"kind": "read", "id": "R03", "turn": 2, "seconds": 1.94, "got": {"pickup_relation": "할머니", "care_date": "2027-01-05"}}
+{"kind": "read", "id": "R04", "turn": 2, "seconds": 2.69, "got": {"pickup_relation": "이모", "care_date": "2027-01-05"}}
+{"kind": "read", "id": "R05", "turn": 2, "seconds": 2.53, "got": {"medication_name": "해열제", "medication_dose": "2.5ml", "medication_time": "목요일 간식 먹고", "care_date": "2026-12-31"}}
+{"kind": "read", "id": "R06", "turn": 2, "seconds": 3.14, "got": {"pickup_relation": "아빠", "care_date": "2026-12-31"}}
+{"kind": "read", "id": "R07", "turn": 2, "seconds": 2.37, "got": {"medication_name": "기침약", "medication_time": "점심 후에", "care_date": "2027-01-06"}}
+{"kind": "read", "id": "R08", "turn": 2, "seconds": 2.47, "got": {"pickup_relation": "고모", "care_date": "2027-01-07"}}
+{"kind": "read", "id": "R09", "turn": 2, "seconds": 3.82, "got": {"medication_name": "감기약", "medication_time": "점심 먹고", "care_date": "check"}}
+{"kind": "read", "id": "R10", "turn": 2, "seconds": 2.68, "got": {"medication_dose": "한 포씩", "medication_time": "점심마다", "care_date": "check"}}
+{"kind": "read", "id": "R11", "turn": 2, "seconds": 2.54, "got": {"medication_name": "항생제", "medication_time": "점심 후에요", "care_date": "check"}}
+{"kind": "read", "id": "R12", "turn": 2, "seconds": 2.04, "got": {"pickup_relation": "외할머니", "care_date": "check"}}
+{"kind": "read", "id": "R13", "turn": 2, "seconds": 3.54, "got": {"medication_name": "콧물약", "medication_time": "점심 먹고", "care_date": "check"}}
+{"kind": "read", "id": "R14", "turn": 2, "seconds": 1.96, "got": {"pickup_relation": "할아버지", "care_date": "check"}}
+{"kind": "read", "id": "R15", "turn": 2, "seconds": 2.71, "got": {"medication_name": "기침약", "medication_time": "점심에", "care_date": "check"}}
+{"kind": "read", "id": "R16", "turn": 2, "seconds": 3.39, "got": {"medication_name": "감기약", "medication_dose": "5ml", "medication_time": "점심 먹고"}}
+{"kind": "read", "id": "R17", "turn": 2, "seconds": 2.55, "got": {"pickup_relation": "외할머니"}}
+{"kind": "read", "id": "R18", "turn": 2, "seconds": 4.74, "got": {"medication_name": "해열제", "medication_dose": "2.5ml", "medication_time": "12시 반"}}
+{"kind": "read", "id": "R19", "turn": 2, "seconds": 3.01, "got": {"medication_name": "기침약", "medication_dose": "4ml", "medication_time": "낮잠 자고"}}
+{"kind": "read", "id": "R20", "turn": 2, "seconds": 2.15, "got": {"pickup_relation": "이모"}}
+{"kind": "read", "id": "R21", "turn": 2, "seconds": 2.48, "got": {"medication_name": "기침약", "medication_dose": "4ml", "medication_time": "점심 먹고", "care_date": "2026-12-30"}}
+{"kind": "read", "id": "R22", "turn": 2, "seconds": 1.9, "got": {"pickup_relation": "삼촌", "care_date": "2026-12-30"}}
+{"kind": "read", "id": "R23", "turn": 2, "seconds": 2.97, "got": {"medication_time": "점심에", "care_date": "check"}}
+{"kind": "read", "id": "R24", "turn": 2, "seconds": 2.06, "got": {"pickup_relation": "이모", "care_date": "check"}}
+{"kind": "read", "id": "R01", "turn": 3, "seconds": 2.26, "got": {"medication_name": "콧물약", "medication_dose": "5ml", "medication_time": "점심 먹고", "care_date": "2026-12-31"}}
+{"kind": "read", "id": "R02", "turn": 3, "seconds": 2.46, "got": {"medication_name": "유산균", "medication_dose": "한 포", "medication_time": "점심에", "care_date": "2027-01-04"}}
+{"kind": "read", "id": "R03", "turn": 3, "seconds": 2.56, "got": {"pickup_relation": "할머니", "care_date": "2027-01-05"}}
+{"kind": "read", "id": "R04", "turn": 3, "seconds": 1.94, "got": {"pickup_relation": "이모", "care_date": "2027-01-05"}}
+{"kind": "read", "id": "R05", "turn": 3, "seconds": 2.89, "got": {"medication_name": "해열제", "medication_dose": "2.5ml", "medication_time": "목요일 간식 먹고", "care_date": "2026-12-31"}}
+{"kind": "read", "id": "R06", "turn": 3, "seconds": 2.4, "got": {"pickup_relation": "아빠", "care_date": "2026-12-31"}}
+{"kind": "read", "id": "R07", "turn": 3, "seconds": 2.3, "got": {"medication_name": "기침약", "medication_time": "점심 후에", "care_date": "2027-01-06"}}
+{"kind": "read", "id": "R08", "turn": 3, "seconds": 2.24, "got": {"pickup_relation": "고모", "care_date": "2027-01-07"}}
+{"kind": "read", "id": "R09", "turn": 3, "seconds": 2.25, "got": {"medication_name": "감기약", "medication_time": "점심 먹고", "care_date": "check"}}
+{"kind": "read", "id": "R10", "turn": 3, "seconds": 3.11, "got": {"medication_dose": "한 포씩", "medication_time": "점심마다", "care_date": "check"}}
+{"kind": "read", "id": "R11", "turn": 3, "seconds": 2.34, "got": {"medication_name": "항생제", "medication_time": "점심 후에요", "care_date": "check"}}
+{"kind": "read", "id": "R12", "turn": 3, "seconds": 2.19, "got": {"pickup_relation": "외할머니", "care_date": "check"}}
+{"kind": "read", "id": "R13", "turn": 3, "seconds": 2.0, "got": {"medication_name": "콧물약", "medication_time": "점심 먹고", "care_date": "check"}}
+{"kind": "read", "id": "R14", "turn": 3, "seconds": 2.12, "got": {"pickup_relation": "할아버지", "care_date": "check"}}
+{"kind": "read", "id": "R15", "turn": 3, "seconds": 2.54, "got": {"medication_name": "기침약", "medication_time": "점심에", "care_date": "check"}}
+{"kind": "read", "id": "R16", "turn": 3, "seconds": 2.69, "got": {"medication_name": "감기약", "medication_dose": "5ml", "medication_time": "점심 먹고"}}
+{"kind": "read", "id": "R17", "turn": 3, "seconds": 2.43, "got": {"pickup_relation": "외할머니"}}
+{"kind": "read", "id": "R18", "turn": 3, "seconds": 4.59, "got": {"medication_name": "해열제", "medication_dose": "2.5ml", "medication_time": "12시 반"}}
+{"kind": "read", "id": "R19", "turn": 3, "seconds": 4.36, "got": {"medication_name": "기침약", "medication_dose": "4ml", "medication_time": "낮잠 자고"}}
+{"kind": "read", "id": "R20", "turn": 3, "seconds": 2.2, "got": {"pickup_relation": "이모"}}
+{"kind": "read", "id": "R21", "turn": 3, "seconds": 2.34, "got": {"medication_name": "기침약", "medication_dose": "4ml", "medication_time": "오늘 점심 먹고", "care_date": "2026-12-30"}}
+{"kind": "read", "id": "R22", "turn": 3, "seconds": 1.87, "got": {"pickup_relation": "삼촌", "care_date": "2026-12-30"}}
+{"kind": "read", "id": "R23", "turn": 3, "seconds": 3.15, "got": {"medication_time": "점심에", "care_date": "check"}}
+{"kind": "read", "id": "R24", "turn": 3, "seconds": 1.92, "got": {"pickup_relation": "이모", "care_date": "check"}}
+{"kind": "read", "id": "R01", "turn": 4, "seconds": 2.2, "got": {"medication_name": "콧물약", "medication_dose": "5ml", "medication_time": "점심 먹고", "care_date": "2026-12-31"}}
+{"kind": "read", "id": "R02", "turn": 4, "seconds": 2.42, "got": {"medication_name": "유산균", "medication_dose": "한 포", "medication_time": "점심에", "care_date": "2027-01-04"}}
+{"kind": "read", "id": "R03", "turn": 4, "seconds": 2.3, "got": {"pickup_relation": "할머니", "care_date": "2027-01-05"}}
+{"kind": "read", "id": "R04", "turn": 4, "seconds": 2.01, "got": {"pickup_relation": "이모", "care_date": "2027-01-05"}}
+{"kind": "read", "id": "R05", "turn": 4, "seconds": 2.79, "got": {"medication_name": "해열제", "medication_dose": "2.5ml", "medication_time": "간식 먹고", "care_date": "2026-12-31"}}
+{"kind": "read", "id": "R06", "turn": 4, "seconds": 3.48, "got": {"pickup_relation": "아빠", "care_date": "2026-12-31"}}
+{"kind": "read", "id": "R07", "turn": 4, "seconds": 4.28, "got": {"medication_name": "기침약", "medication_time": "점심 후에", "care_date": "2027-01-06"}}
+{"kind": "read", "id": "R08", "turn": 4, "seconds": 2.1, "got": {"pickup_relation": "고모", "care_date": "2027-01-07"}}
+{"kind": "read", "id": "R09", "turn": 4, "seconds": 3.53, "got": {"medication_name": "감기약", "medication_time": "점심 먹고", "care_date": "check"}}
+{"kind": "read", "id": "R10", "turn": 4, "seconds": 2.31, "got": {"medication_dose": "한 포", "medication_time": "점심마다", "care_date": "check"}}
+{"kind": "read", "id": "R11", "turn": 4, "seconds": 2.52, "got": {"medication_name": "항생제", "medication_time": "점심 후에요", "care_date": "check"}}
+{"kind": "read", "id": "R12", "turn": 4, "seconds": 1.71, "got": {"pickup_relation": "외할머니", "care_date": "check"}}
+{"kind": "read", "id": "R13", "turn": 4, "seconds": 2.52, "got": {"medication_name": "콧물약", "medication_time": "점심 먹고", "care_date": "check"}}
+{"kind": "read", "id": "R14", "turn": 4, "seconds": 2.07, "got": {"pickup_relation": "할아버지", "care_date": "check"}}
+{"kind": "read", "id": "R15", "turn": 4, "seconds": 2.6, "got": {"medication_name": "기침약", "medication_time": "점심에", "care_date": "check"}}
+{"kind": "read", "id": "R16", "turn": 4, "seconds": 2.69, "got": {"medication_name": "감기약", "medication_dose": "5ml", "medication_time": "점심 먹고"}}
+{"kind": "read", "id": "R17", "turn": 4, "seconds": 2.87, "got": {"pickup_relation": "외할머니"}}
+{"kind": "read", "id": "R18", "turn": 4, "seconds": 5.59, "got": {"medication_name": "해열제", "medication_dose": "2.5ml", "medication_time": "12시 반"}}
+{"kind": "read", "id": "R19", "turn": 4, "seconds": 2.77, "got": {"medication_name": "기침약", "medication_dose": "4ml", "medication_time": "낮잠 자고"}}
+{"kind": "read", "id": "R20", "turn": 4, "seconds": 1.65, "got": {"pickup_relation": "이모"}}
+{"kind": "read", "id": "R21", "turn": 4, "seconds": 2.36, "got": {"medication_name": "기침약", "medication_dose": "4ml", "medication_time": "점심 먹고", "care_date": "2026-12-30"}}
+{"kind": "read", "id": "R22", "turn": 4, "seconds": 2.25, "got": {"pickup_relation": "삼촌", "care_date": "2026-12-30"}}
+{"kind": "read", "id": "R23", "turn": 4, "seconds": 2.63, "got": {"medication_time": "점심에", "care_date": "check"}}
+{"kind": "read", "id": "R24", "turn": 4, "seconds": 2.15, "got": {"pickup_relation": "이모", "care_date": "check"}}
+{"kind": "read", "id": "R01", "turn": 5, "seconds": 2.32, "got": {"medication_name": "콧물약", "medication_dose": "5ml", "medication_time": "점심 먹고", "care_date": "2026-12-31"}}
+{"kind": "read", "id": "R02", "turn": 5, "seconds": 2.52, "got": {"medication_name": "유산균", "medication_dose": "한 포", "medication_time": "점심에", "care_date": "2027-01-04"}}
+{"kind": "read", "id": "R03", "turn": 5, "seconds": 2.42, "got": {"pickup_relation": "할머니", "care_date": "2027-01-05"}}
+{"kind": "read", "id": "R04", "turn": 5, "seconds": 2.45, "got": {"pickup_relation": "이모", "care_date": "2027-01-05"}}
+{"kind": "read", "id": "R05", "turn": 5, "seconds": 2.71, "got": {"medication_name": "해열제", "medication_dose": "2.5ml", "medication_time": "목요일 간식 먹고", "care_date": "2026-12-31"}}
+{"kind": "read", "id": "R06", "turn": 5, "seconds": 2.33, "got": {"pickup_relation": "아빠", "care_date": "2026-12-31"}}
+{"kind": "read", "id": "R07", "turn": 5, "seconds": 2.45, "got": {"medication_name": "기침약", "medication_time": "점심 후에", "care_date": "2027-01-06"}}
+{"kind": "read", "id": "R08", "turn": 5, "seconds": 2.04, "got": {"pickup_relation": "고모", "care_date": "2027-01-07"}}
+{"kind": "read", "id": "R09", "turn": 5, "seconds": 2.07, "got": {"medication_name": "감기약", "medication_time": "점심 먹고", "care_date": "check"}}
+{"kind": "read", "id": "R10", "turn": 5, "seconds": 2.39, "got": {"medication_dose": "한 포씩", "medication_time": "점심마다", "care_date": "check"}}
+{"kind": "read", "id": "R11", "turn": 5, "seconds": 3.02, "got": {"medication_name": "항생제", "medication_time": "점심 후에요", "care_date": "check"}}
+{"kind": "read", "id": "R12", "turn": 5, "seconds": 2.2, "got": {"pickup_relation": "외할머니", "care_date": "check"}}
+{"kind": "read", "id": "R13", "turn": 5, "seconds": 1.89, "got": {"medication_name": "콧물약", "medication_time": "점심 먹고", "care_date": "check"}}
+{"kind": "read", "id": "R14", "turn": 5, "seconds": 2.39, "got": {"pickup_relation": "할아버지", "care_date": "check"}}
+{"kind": "read", "id": "R15", "turn": 5, "seconds": 4.2, "got": {"medication_name": "기침약", "medication_time": "점심에", "care_date": "check"}}
+{"kind": "read", "id": "R16", "turn": 5, "seconds": 4.72, "got": {"medication_name": "감기약", "medication_dose": "5ml", "medication_time": "점심 먹고"}}
+{"kind": "read", "id": "R17", "turn": 5, "seconds": 2.26, "got": {"pickup_relation": "외할머니"}}
+{"kind": "read", "id": "R18", "turn": 5, "seconds": 6.5, "got": {"medication_name": "해열제", "medication_dose": "2.5ml", "medication_time": "12시 반"}}
+{"kind": "read", "id": "R19", "turn": 5, "seconds": 3.01, "got": {"medication_name": "기침약", "medication_dose": "4ml", "medication_time": "낮잠 자고"}}
+{"kind": "read", "id": "R20", "turn": 5, "seconds": 2.13, "got": {"pickup_relation": "이모"}}
+{"kind": "read", "id": "R21", "turn": 5, "seconds": 2.27, "got": {"medication_name": "기침약", "medication_dose": "4ml", "medication_time": "오늘 점심 먹고", "care_date": "2026-12-30"}}
+{"kind": "read", "id": "R22", "turn": 5, "seconds": 2.73, "got": {"pickup_relation": "삼촌", "care_date": "2026-12-30"}}
+{"kind": "read", "id": "R23", "turn": 5, "seconds": 3.47, "got": {"medication_time": "점심에", "care_date": "check"}}
+{"kind": "read", "id": "R24", "turn": 5, "seconds": 2.38, "got": {"pickup_relation": "이모", "care_date": "check"}}
+{"kind": "read", "id": "R01", "turn": 6, "seconds": 2.52, "got": {"medication_name": "콧물약", "medication_dose": "5ml", "medication_time": "점심 먹고", "care_date": "2026-12-31"}}
+{"kind": "read", "id": "R02", "turn": 6, "seconds": 3.25, "got": {"medication_name": "유산균", "medication_dose": "한 포", "medication_time": "점심에", "care_date": "2027-01-04"}}
+{"kind": "read", "id": "R03", "turn": 6, "seconds": 1.97, "got": {"pickup_relation": "할머니", "care_date": "2027-01-05"}}
+{"kind": "read", "id": "R04", "turn": 6, "seconds": 1.92, "got": {"pickup_relation": "이모", "care_date": "2027-01-05"}}
+{"kind": "read", "id": "R05", "turn": 6, "seconds": 2.45, "got": {"medication_name": "해열제", "medication_dose": "2.5ml", "medication_time": "간식 먹고", "care_date": "2026-12-31"}}
+{"kind": "read", "id": "R06", "turn": 6, "seconds": 2.34, "got": {"pickup_relation": "아빠", "care_date": "2026-12-31"}}
+{"kind": "read", "id": "R07", "turn": 6, "seconds": 2.12, "got": {"medication_name": "기침약", "medication_time": "점심 후에", "care_date": "2027-01-06"}}
+{"kind": "read", "id": "R08", "turn": 6, "seconds": 2.22, "got": {"pickup_relation": "고모", "care_date": "2027-01-07"}}
+{"kind": "read", "id": "R09", "turn": 6, "seconds": 2.44, "got": {"medication_name": "감기약", "medication_time": "점심 먹고", "care_date": "check"}}
+{"kind": "read", "id": "R10", "turn": 6, "seconds": 2.42, "got": {"medication_dose": "한 포씩", "medication_time": "점심마다", "care_date": "check"}}
+{"kind": "read", "id": "R11", "turn": 6, "seconds": 2.62, "got": {"medication_name": "항생제", "medication_time": "점심 후에요", "care_date": "check"}}
+{"kind": "read", "id": "R12", "turn": 6, "seconds": 2.35, "got": {"pickup_relation": "외할머니", "care_date": "check"}}
+{"kind": "read", "id": "R13", "turn": 6, "seconds": 2.1, "got": {"medication_name": "콧물약", "medication_time": "점심 먹고", "care_date": "check"}}
+{"kind": "read", "id": "R14", "turn": 6, "seconds": 3.31, "got": {"pickup_relation": "할아버지", "care_date": "check"}}
+{"kind": "read", "id": "R15", "turn": 6, "seconds": 2.65, "got": {"medication_name": "기침약", "medication_time": "점심에", "care_date": "check"}}
+{"kind": "read", "id": "R16", "turn": 6, "seconds": 2.15, "got": {"medication_name": "감기약", "medication_dose": "5ml", "medication_time": "점심 먹고"}}
+{"kind": "read", "id": "R17", "turn": 6, "seconds": 4.61, "got": {"pickup_relation": "외할머니"}}
+{"kind": "read", "id": "R18", "turn": 6, "seconds": 6.88, "got": {"medication_name": "해열제", "medication_dose": "2.5ml", "medication_time": "12시 반"}}
+{"kind": "read", "id": "R19", "turn": 6, "seconds": 2.39, "got": {"medication_name": "기침약", "medication_dose": "4ml", "medication_time": "낮잠 자고"}}
+{"kind": "read", "id": "R20", "turn": 6, "seconds": 4.4, "got": {"pickup_relation": "이모"}}
+{"kind": "read", "id": "R21", "turn": 6, "seconds": 2.79, "got": {"medication_name": "기침약", "medication_dose": "4ml", "medication_time": "오늘 점심 먹고", "care_date": "2026-12-30"}}
+{"kind": "read", "id": "R22", "turn": 6, "seconds": 2.11, "got": {"pickup_relation": "삼촌", "care_date": "2026-12-30"}}
+{"kind": "read", "id": "R23", "turn": 6, "seconds": 3.46, "got": {"medication_time": "점심에", "care_date": "check"}}
+{"kind": "read", "id": "R24", "turn": 6, "seconds": 2.04, "got": {"pickup_relation": "이모", "care_date": "check"}}
+{"kind": "read", "id": "R01", "turn": 7, "seconds": 2.32, "got": {"medication_name": "콧물약", "medication_dose": "5ml", "medication_time": "점심 먹고", "care_date": "2026-12-31"}}
+{"kind": "read", "id": "R02", "turn": 7, "seconds": 2.48, "got": {"medication_name": "유산균", "medication_dose": "한 포", "medication_time": "점심에", "care_date": "2027-01-04"}}
+{"kind": "read", "id": "R03", "turn": 7, "seconds": 2.05, "got": {"pickup_relation": "할머니", "care_date": "2027-01-05"}}
+{"kind": "read", "id": "R04", "turn": 7, "seconds": 2.0, "got": {"pickup_relation": "이모", "care_date": "2027-01-05"}}
+{"kind": "read", "id": "R05", "turn": 7, "seconds": 2.7, "got": {"medication_name": "해열제", "medication_dose": "2.5ml", "medication_time": "간식 먹고", "care_date": "2026-12-31"}}
+{"kind": "read", "id": "R06", "turn": 7, "seconds": 2.45, "got": {"pickup_relation": "아빠", "care_date": "2026-12-31"}}
+{"kind": "read", "id": "R07", "turn": 7, "seconds": 2.33, "got": {"medication_name": "기침약", "medication_time": "점심 후에", "care_date": "2027-01-06"}}
+{"kind": "read", "id": "R08", "turn": 7, "seconds": 2.15, "got": {"pickup_relation": "고모", "care_date": "2027-01-07"}}
+{"kind": "read", "id": "R09", "turn": 7, "seconds": 4.1, "got": {"medication_name": "감기약", "medication_time": "점심 먹고", "care_date": "check"}}
+{"kind": "read", "id": "R10", "turn": 7, "seconds": 3.2, "got": {"medication_dose": "한 포씩", "medication_time": "점심마다", "care_date": "check"}}
+{"kind": "read", "id": "R11", "turn": 7, "seconds": 2.27, "got": {"medication_name": "항생제", "medication_time": "점심 후에요", "care_date": "check"}}
+{"kind": "read", "id": "R12", "turn": 7, "seconds": 1.97, "got": {"pickup_relation": "외할머니", "care_date": "check"}}
+{"kind": "read", "id": "R13", "turn": 7, "seconds": 2.42, "got": {"medication_name": "콧물약", "medication_time": "점심 먹고", "care_date": "check"}}
+{"kind": "read", "id": "R14", "turn": 7, "seconds": 2.13, "got": {"pickup_relation": "할아버지", "care_date": "check"}}
+{"kind": "read", "id": "R15", "turn": 7, "seconds": 2.56, "got": {"medication_name": "기침약", "medication_time": "점심에", "care_date": "check"}}
+{"kind": "read", "id": "R16", "turn": 7, "seconds": 2.41, "got": {"medication_name": "감기약", "medication_dose": "5ml", "medication_time": "점심 먹고"}}
+{"kind": "read", "id": "R17", "turn": 7, "seconds": 2.44, "got": {"pickup_relation": "외할머니"}}
+{"kind": "read", "id": "R18", "turn": 7, "seconds": 4.02, "got": {"medication_name": "해열제", "medication_dose": "2.5ml", "medication_time": "12시 반에요"}}
+{"kind": "read", "id": "R19", "turn": 7, "seconds": 4.72, "got": {"medication_name": "기침약", "medication_dose": "4ml", "medication_time": "낮잠 자고"}}
+{"kind": "read", "id": "R20", "turn": 7, "seconds": 2.18, "got": {"pickup_relation": "이모"}}
+{"kind": "read", "id": "R21", "turn": 7, "seconds": 2.72, "got": {"medication_name": "기침약", "medication_dose": "4ml", "medication_time": "점심 먹고", "care_date": "2026-12-30"}}
+{"kind": "read", "id": "R22", "turn": 7, "seconds": 2.21, "got": {"pickup_relation": "삼촌", "care_date": "2026-12-30"}}
+{"kind": "read", "id": "R23", "turn": 7, "seconds": 3.06, "got": {"medication_time": "점심에", "care_date": "check"}}
+{"kind": "read", "id": "R24", "turn": 7, "seconds": 2.41, "got": {"pickup_relation": "이모", "care_date": "check"}}
+{"kind": "read", "id": "R01", "turn": 8, "seconds": 2.3, "got": {"medication_name": "콧물약", "medication_dose": "5ml", "medication_time": "점심 먹고", "care_date": "2026-12-31"}}
+{"kind": "read", "id": "R02", "turn": 8, "seconds": 2.45, "got": {"medication_name": "유산균", "medication_dose": "한 포", "medication_time": "점심에", "care_date": "2027-01-04"}}
+{"kind": "read", "id": "R03", "turn": 8, "seconds": 2.01, "got": {"pickup_relation": "할머니", "care_date": "2027-01-05"}}
+{"kind": "read", "id": "R04", "turn": 8, "seconds": 3.21, "got": {"pickup_relation": "이모", "care_date": "2027-01-05"}}
+{"kind": "read", "id": "R05", "turn": 8, "seconds": 2.6, "got": {"medication_name": "해열제", "medication_dose": "2.5ml", "medication_time": "간식 먹고", "care_date": "2026-12-31"}}
+{"kind": "read", "id": "R06", "turn": 8, "seconds": 2.28, "got": {"pickup_relation": "아빠", "care_date": "2026-12-31"}}
+{"kind": "read", "id": "R07", "turn": 8, "seconds": 2.29, "got": {"medication_name": "기침약", "medication_time": "점심 후에", "care_date": "2027-01-06"}}
+{"kind": "read", "id": "R08", "turn": 8, "seconds": 2.3, "got": {"pickup_relation": "고모", "care_date": "2027-01-07"}}
+{"kind": "read", "id": "R09", "turn": 8, "seconds": 2.69, "got": {"medication_name": "감기약", "medication_time": "점심 먹고", "care_date": "check"}}
+{"kind": "read", "id": "R10", "turn": 8, "seconds": 2.7, "got": {"medication_dose": "한 포씩", "medication_time": "점심마다", "care_date": "check"}}
+{"kind": "read", "id": "R11", "turn": 8, "seconds": 2.65, "got": {"medication_name": "항생제", "medication_time": "점심 후에요", "care_date": "check"}}
+{"kind": "read", "id": "R12", "turn": 8, "seconds": 1.92, "got": {"pickup_relation": "외할머니", "care_date": "check"}}
+{"kind": "read", "id": "R13", "turn": 8, "seconds": 2.24, "got": {"medication_name": "콧물약", "medication_time": "점심 먹고", "care_date": "check"}}
+{"kind": "read", "id": "R14", "turn": 8, "seconds": 2.3, "got": {"pickup_relation": "할아버지", "care_date": "check"}}
+{"kind": "read", "id": "R15", "turn": 8, "seconds": 2.82, "got": {"medication_name": "기침약", "medication_time": "점심에", "care_date": "check"}}
+{"kind": "read", "id": "R16", "turn": 8, "seconds": 2.58, "got": {"medication_name": "감기약", "medication_dose": "5ml", "medication_time": "점심 먹고"}}
+{"kind": "read", "id": "R17", "turn": 8, "seconds": 2.43, "got": {"pickup_relation": "외할머니"}}
+{"kind": "read", "id": "R18", "turn": 8, "seconds": 3.67, "got": {"medication_name": "해열제", "medication_dose": "2.5ml", "medication_time": "12시 반"}}
+{"kind": "read", "id": "R19", "turn": 8, "seconds": 2.93, "got": {"medication_name": "기침약", "medication_dose": "4ml", "medication_time": "낮잠 자고"}}
+{"kind": "read", "id": "R20", "turn": 8, "seconds": 2.26, "got": {"pickup_relation": "이모"}}
+{"kind": "read", "id": "R21", "turn": 8, "seconds": 2.58, "got": {"medication_name": "기침약", "medication_dose": "4ml", "medication_time": "오늘 점심 먹고", "care_date": "2026-12-30"}}
+{"kind": "read", "id": "R22", "turn": 8, "seconds": 1.82, "got": {"pickup_relation": "삼촌", "care_date": "2026-12-30"}}
+{"kind": "read", "id": "R23", "turn": 8, "seconds": 2.94, "got": {"medication_time": "점심에", "care_date": "check"}}
+{"kind": "read", "id": "R24", "turn": 8, "seconds": 2.02, "got": {"pickup_relation": "이모", "care_date": "check"}}
+{"kind": "read", "id": "R01", "turn": 9, "seconds": 2.23, "got": {"medication_name": "콧물약", "medication_dose": "5ml", "medication_time": "점심 먹고", "care_date": "2026-12-31"}}
+{"kind": "read", "id": "R02", "turn": 9, "seconds": 2.6, "got": {"medication_name": "유산균", "medication_dose": "한 포", "medication_time": "점심에", "care_date": "2027-01-04"}}
+{"kind": "read", "id": "R03", "turn": 9, "seconds": 2.59, "got": {"pickup_relation": "할머니", "care_date": "2027-01-05"}}
+{"kind": "read", "id": "R04", "turn": 9, "seconds": 1.76, "got": {"pickup_relation": "이모", "care_date": "2027-01-05"}}
+{"kind": "read", "id": "R05", "turn": 9, "seconds": 2.83, "got": {"medication_name": "해열제", "medication_dose": "2.5ml", "medication_time": "간식 먹고", "care_date": "2026-12-31"}}
+{"kind": "read", "id": "R06", "turn": 9, "seconds": 3.01, "got": {"pickup_relation": "아빠", "care_date": "2026-12-31"}}
+{"kind": "read", "id": "R07", "turn": 9, "seconds": 3.09, "got": {"medication_name": "기침약", "medication_time": "점심 후에", "care_date": "2027-01-06"}}
+{"kind": "read", "id": "R08", "turn": 9, "seconds": 2.14, "got": {"pickup_relation": "고모", "care_date": "2027-01-07"}}
+{"kind": "read", "id": "R09", "turn": 9, "seconds": 2.12, "got": {"medication_name": "감기약", "medication_time": "점심 먹고", "care_date": "check"}}
+{"kind": "read", "id": "R10", "turn": 9, "seconds": 3.76, "got": {"medication_dose": "한 포씩", "medication_time": "점심마다", "care_date": "check"}}
+{"kind": "read", "id": "R11", "turn": 9, "seconds": 2.76, "got": {"medication_name": "항생제", "medication_time": "점심 후에요", "care_date": "check"}}
+{"kind": "read", "id": "R12", "turn": 9, "seconds": 2.26, "got": {"pickup_relation": "외할머니", "care_date": "check"}}
+{"kind": "read", "id": "R13", "turn": 9, "seconds": 2.28, "got": {"medication_name": "콧물약", "medication_time": "점심 먹고", "care_date": "check"}}
+{"kind": "read", "id": "R14", "turn": 9, "seconds": 1.99, "got": {"pickup_relation": "할아버지", "care_date": "check"}}
+{"kind": "read", "id": "R15", "turn": 9, "seconds": 2.58, "got": {"medication_name": "기침약", "medication_time": "점심에", "care_date": "check"}}
+{"kind": "read", "id": "R16", "turn": 9, "seconds": 2.27, "got": {"medication_name": "감기약", "medication_dose": "5ml", "medication_time": "점심 먹고"}}
+{"kind": "read", "id": "R17", "turn": 9, "seconds": 2.3, "got": {"pickup_relation": "외할머니"}}
+{"kind": "read", "id": "R18", "turn": 9, "seconds": 6.14, "got": {"medication_name": "해열제", "medication_dose": "2.5ml", "medication_time": "12시 반"}}
+{"kind": "read", "id": "R19", "turn": 9, "seconds": 2.32, "got": {"medication_name": "기침약", "medication_dose": "4ml", "medication_time": "낮잠 자고"}}
+{"kind": "read", "id": "R20", "turn": 9, "seconds": 2.05, "got": {"pickup_relation": "이모"}}
+{"kind": "read", "id": "R21", "turn": 9, "seconds": 2.43, "got": {"medication_name": "기침약", "medication_dose": "4ml", "medication_time": "점심 먹고", "care_date": "2026-12-30"}}
+{"kind": "read", "id": "R22", "turn": 9, "seconds": 2.4, "got": {"pickup_relation": "삼촌", "care_date": "2026-12-30"}}
+{"kind": "read", "id": "R23", "turn": 9, "seconds": 2.69, "got": {"medication_time": "점심에", "care_date": "check"}}
+{"kind": "read", "id": "R24", "turn": 9, "seconds": 2.94, "got": {"pickup_relation": "이모", "care_date": "check"}}
