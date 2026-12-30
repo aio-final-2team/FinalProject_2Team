@@ -43,7 +43,7 @@ def empty_fields(req_type, detail):
         return []
     # 접수 때 화면이 날을 고르지 않은 요청만(care_date_source=None) 읽어요. 이 칸이 생기기 전 요청은 만든 날 그대로예요.
     date = [DATE_FIELD] if "care_date_source" in detail and not detail["care_date_source"] else []
-    if req_type == "pickup" and detail.get("pickup_guardian_id"):
+    if req_type == "pickup" and (detail.get("pickup_guardian_id") or detail.get("pickup_method") == "bus"):
         return date
     return [key for key in READABLE[req_type] if not (detail.get(key) or "").strip()] + date
 
@@ -125,6 +125,8 @@ def propose(req_type, body, fields, model, *, sent=None, children=(), events=(),
     values = quoted_values(body, proposal, [key for key in fields if key != DATE_FIELD])
     if not isinstance(proposal, dict):
         return values
+    if req_type == "pickup" and (set(fields) & set(READABLE["pickup"])) and proposal.get("pickup_method") == "bus":
+        values = {"pickup_method": "bus"}
     if "filled" in data and proposal.get(MANY) is True:
         values = {MANY: True}
     if "today" in data:
@@ -186,7 +188,8 @@ def apply_read(connection, row, values):
         checks.add("other_child")
     if many:
         checks.add("medications")
-    detail = {**row["care_detail"], **values, READ_MARK: sorted({*row["care_detail"].get(READ_MARK, ()), *values}),
+    extra_bus = {"pickup_guardian_id": None, "pickup_name": None, "pickup_relation": None} if values.get("pickup_method") == "bus" else {}
+    detail = {**row["care_detail"], **extra_bus, **values, READ_MARK: sorted({*row["care_detail"].get(READ_MARK, ()), *values}),
               **({"care_checks": sorted(checks)} if checks or "care_checks" in row["care_detail"] else {})}
     for other in commands.other_days(connection, row) if many else ():
         if not empty_fields(row["type"], {k: v for k, v in other["care_detail"].items() if k != READ_MARK}):  # 빈 칸이 있는 날은 제 차례에 스스로 읽어요
@@ -219,6 +222,8 @@ def copy_to_sibling(connection, row, detail, child_id, *, quiet=False):
     parent = users.get_user(row["requester_id"], connection)
     key = "sibling:" + sha256(f"{row['id']}:{child_id}".encode()).hexdigest()
     fields = {k: detail.get(k) for k in (*READABLE[row["type"]], "pickup_time") if detail.get(k)}
+    if row["type"] == "pickup" and detail.get("pickup_method"):
+        fields["pickup_method"] = detail["pickup_method"]
     if row["type"] == "medication":
         fields.pop("pickup_time", None)
     elif detail.get("pickup_guardian_id") and str(detail["pickup_guardian_id"]) in {
@@ -286,7 +291,7 @@ def read_care(request_id, model=None):
         if moved:
             from app.modules.daily_notes.notes import care_changed
             care_changed(connection, {**row, "care_date": values[DATE_FIELD]}, "received")
-    return moved or bool(values.keys() & set(READABLE[req["type"]]))
+    return moved or bool(values.keys() & (*READABLE[req["type"]], "pickup_method"))
 
 
 def sweep_unread_care(limit=5):

@@ -23,12 +23,32 @@ def history(connection, req):
     """), {"id": req["id"], "org": req["org_id"]}).mappings().all()
 
 
+def _outbound_bus(connection, org_id, child_id):
+    if not child_id:
+        return None
+    row = connection.execute(text("""
+        SELECT r.name AS route_name,s.name AS stop_name
+        FROM bus_stop_children a
+        JOIN bus_stops s ON (s.id,s.org_id)=(a.stop_id,a.org_id)
+        JOIN bus_routes r ON (r.id,r.org_id)=(s.route_id,s.org_id)
+        WHERE a.org_id=:org AND a.child_id=:child AND a.direction='outbound'
+        ORDER BY s.stop_order LIMIT 1
+    """), {"org": org_id, "child": child_id}).mappings().one_or_none()
+    return dict(row) if row else None
+
+
 def view(connection, req):
     # 시드처럼 열을 거치지 않고 넣은 행은 만든 날(한국 시각)이 할 날이에요
     day = req.get("care_date")
     if day is None and not req["care_detail"].get("split_date_unclear"):
         day = req["created_at"].astimezone(KST).date() if req.get("created_at") else None
-    result = {**care_view(history(connection, req), req["type"], req["care_detail"]), "care_date": day,
+    events = history(connection, req)
+    needs_bus = req["type"] == "pickup" and (
+        req["care_detail"].get("pickup_method") == "bus"
+        or any((e["detail"].get("pickup_snapshot") or {}).get("pickup_method") == "bus" for e in events)
+    )
+    outbound_bus = _outbound_bus(connection, req["org_id"], req["child_id"]) if needs_bus else None
+    result = {**care_view(events, req["type"], req["care_detail"], outbound_bus=outbound_bus), "care_date": day,
               "date_unclear": bool(req["care_detail"].get("split_date_unclear") and "date" in req["care_detail"].get("care_checks", ()))}
     if last := result["last_word"]:
         last["body"] = connection.scalar(text("SELECT body FROM request_messages WHERE id=:id AND request_id=:rid AND org_id=:org"),
@@ -71,6 +91,8 @@ def decision(user, request_id, body):
         snapshot = {}
         if target and req["type"] == "pickup" and body.decision == "confirm":
             snapshot = {k: current.get(k) for k in ("pickup_guardian_id", "pickup_name", "pickup_relation")}
+            if current.get("pickup_method") is not None:
+                snapshot["pickup_method"] = current["pickup_method"]
             if body.pickup_guardian_id is not None:
                 snapshot = validate_guardian(connection, user, req["child_id"], body.pickup_guardian_id)
         if target:
@@ -140,7 +162,7 @@ def update(user, request_id, body):
         if req["type"] == "pickup" and detail.get("pickup_guardian_id"):
             detail.update(validate_guardian(connection, user, req["child_id"], detail["pickup_guardian_id"]))
         identity = {k: v for k, v in detail.items() if k != "pickup_time"}
-        changed_pickup = req["type"] == "pickup" and not detail.get("pickup_guardian_id") and any(
+        changed_pickup = req["type"] == "pickup" and detail.get("pickup_method") != "bus" and not detail.get("pickup_guardian_id") and any(
             v != req["care_detail"].get(k) for k, v in identity.items())
         moved = body.care_date is not None and body.care_date != current["care_date"]
         if moved:

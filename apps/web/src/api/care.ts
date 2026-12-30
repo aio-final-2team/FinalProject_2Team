@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { RequestIntent } from "@/domain/status";
 import type { PickupCheckMethod, PickupCheckRecord } from "@/features/care/pickupCheck";
+import type { PickupMethod } from "./requests";
 import { api } from "./client";
 
 /**
@@ -45,6 +46,10 @@ export type CareItem = {
   date_unclear?: boolean;
   /** 선생님이 확인할 것: date(날짜를 못 정해 보낸 날에 둠) · sibling(형제 글에서 함께 만든 칸) · other_child(다른 집 아이 이름이 같이 적힘) · medications(글에 약이 둘 이상) · one_of_meds(글의 다른 약은 따로 요청이 있음) */
   care_checks?: ("date" | "sibling" | "other_child" | "medications" | "one_of_meds")[];
+  pickup_method?: PickupMethod | null;
+  bus_assigned?: boolean | null;
+  bus_route_name?: string | null;
+  bus_stop_name?: string | null;
   pickup_name?: string | null;
   pickup_relation?: string | null;
   medication_name?: string | null;

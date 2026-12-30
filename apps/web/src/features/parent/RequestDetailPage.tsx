@@ -137,7 +137,7 @@ export function RequestThread({ requestId, embedded, inline, onNew, back, top }:
   /* 취소한 투약·하원은 취소하기 전 단계에서 멈춘다. 끝까지 간 것처럼 '완료'에 시각과 점을 찍지 않는다 */
   const step = !r ? 0 : cancelled ? (stepAt[1] ? 1 : 0) : STEP_OF[r.status] ?? 1;
   const label = r ? TYPE_LABEL[r.type] : ""; /* 한 대화에 요청이 여럿 이어지면 단추만 보고는 어느 요청인지 모른다 */
-  const fields = r && isCare ? CARE_FIELDS[r.type as "medication" | "pickup"] : [];
+  const fields = r && isCare ? (r.type === "pickup" && care?.pickup_method === "bus" ? CARE_FIELDS.pickup.filter((f) => f.key === "pickup_time") : CARE_FIELDS[r.type as "medication" | "pickup"]) : [];
   const field = [DAY, ...fields].find((f) => f.key === editing);
   const editField = field && newName && field.key === "pickup_relation" ? { ...field, q: `${newName} 님은 아이와 어떤 관계인가요? 답해 주시면 함께 전할게요.` } : field;
   const pickingDay = editField?.key === "care_date";
@@ -200,7 +200,7 @@ export function RequestThread({ requestId, embedded, inline, onNew, back, top }:
   const now = !r ? "" : r.status === "on_hold" && r.hold_until ? `${careDay(r.hold_until.slice(0, 10))}에 다시 확인할 예정이에요.` : closed || canConfirm || r.status === "needs_info" ? ""
     : r.status === "escalated" ? "원장님도 함께 보고 있어요. 답이 오면 알려 드릴게요."
     : step >= 2 ? "" /* 12/24: 바로 아래 선생님 말풍선과 겹쳐 뺌 */
-    : isCare ? (r.status === "assigned" ? `선생님이 확인했어요. ${r.type === "medication" ? "투약" : "인계"}하면 알려 드릴게요.` : `선생님이 확인하면 알림으로 알려 드릴게요.${care?.unregistered_pickup ? " 등록되지 않은 분이라 선생님이 한 번 더 확인해요." : ""}`)
+    : isCare ? (r.status === "assigned" ? `선생님이 확인했어요. ${r.type === "medication" ? "투약" : "인계"}하면 알려 드릴게요.` : `선생님이 확인하면 알림으로 알려 드릴게요.${care?.pickup_method === "bus" ? (care.bus_assigned === false ? " 하원 통학버스 배정이 등록돼 있지 않아요. 선생님이 탑승 가능 여부와 정류장을 먼저 확인해요." : "") : care?.unregistered_pickup ? " 등록되지 않은 분이라 선생님이 한 번 더 확인해요." : ""}`)
     : chosen.length ? "선생님이 확인하고 있어요." : "";
 
   return (
@@ -258,6 +258,12 @@ export function RequestThread({ requestId, embedded, inline, onNew, back, top }:
                       {care && isCare && (
                         <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-footnote">
                           {care.care_date && <div className="contents"><dt className="text-ink2">날짜</dt><dd className="font-semibold">{careDay(care.care_date)}</dd></div>}
+                          {r.type === "pickup" && care.pickup_method === "bus" && (
+                            <>
+                              <div className="contents"><dt className="text-ink2">하원 방법</dt><dd className="font-semibold">통학버스</dd></div>
+                              <div className="contents"><dt className="text-ink2">배정 정류장</dt><dd className="font-semibold">{care.bus_stop_name || "하원 버스 미배정"}</dd></div>
+                            </>
+                          )}
                           {fields.map((f) => (
                             <div key={f.key} className="contents">
                               <dt className="text-ink2">{f.label}</dt>
@@ -306,7 +312,7 @@ export function RequestThread({ requestId, embedded, inline, onNew, back, top }:
             )}
             {careEditable && editing === "pick" && (
               <>
-                <Decide q="무엇을 고칠까요?"><Quick items={[...[DAY, ...fields].map((f) => [f.key, f.label, "pick"] as [string, string, QuickTone]), ["stop", "그만둘래요", "quiet"]]} onPick={(v) => { const f = [DAY, ...fields].find((x) => x.key === v); add({ who: "buddy", text: "무엇을 고칠까요?" }, { who: "me", text: f ? f.label : "그만둘래요" }, ...(f ? [] : [{ who: "buddy" as const, text: "그대로 둘게요." }])); setEditing(f ? f.key : null); setNewName(null); setCalendar(false); setText(""); if (f && f !== DAY) setTimeout(() => box.current?.focus(), 50); }} /></Decide>
+                <Decide q="무엇을 고칠까요?"><Quick items={[...[DAY, ...fields].map((f) => [f.key, f.label, "pick"] as [string, string, QuickTone]), ...(r.type === "pickup" ? [care?.pickup_method === "bus" ? (["to_person", "직접 하원", "pick"] as [string, string, QuickTone]) : (["pickup_method", "통학버스", "pick"] as [string, string, QuickTone])] : []), ["stop", "그만둘래요", "quiet"]]} onPick={(v) => { if (v === "pickup_method") return save({ key: "pickup_method", label: "하원 방법", q: "하원 방법을 바꿀까요?", placeholder: "" }, "bus", "통학버스"); if (v === "to_person") { add({ who: "buddy", text: "무엇을 고칠까요?" }, { who: "me", text: "직접 하원" }); setEditing("pickup_name"); setNewName(null); setCalendar(false); setText(""); setTimeout(() => box.current?.focus(), 50); return; } const f = [DAY, ...fields].find((x) => x.key === v); add({ who: "buddy", text: "무엇을 고칠까요?" }, { who: "me", text: f ? f.label : "그만둘래요" }, ...(f ? [] : [{ who: "buddy" as const, text: "그대로 둘게요." }])); setEditing(f ? f.key : null); setNewName(null); setCalendar(false); setText(""); if (f && f !== DAY) setTimeout(() => box.current?.focus(), 50); }} /></Decide>
               </>
             )}
             {careEditable && editField && <BuddyLine live>{editField.q}</BuddyLine>}

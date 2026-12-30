@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { useClassPhotos } from "@/api/classPhotos";
 import { SAID_LABEL, careSaid, careSaidShort, useCareRequests, type CareItem } from "@/api/care";
-import { pickupCheckShort } from "@/domain/wording";
+import { BUS_UNASSIGNED_SHORT, isUnassignedBusPickup, pickupCheckShort } from "@/domain/wording";
 import { pickupCheckSummary } from "@/features/care/pickupCheck";
 import { usePhotoUrl } from "@/api/feed";
 import { Back, Chev } from "./Icons";
@@ -103,7 +103,7 @@ export default function ChildV2() {
         </div>
 
         {open.map((c) => {
-          const unreg = pickupCheckSummary(c, pickupCheckShort(c));
+          const unreg = isUnassignedBusPickup(c) ? `${BUS_UNASSIGNED_SHORT} · 확인 필요` : pickupCheckSummary(c, pickupCheckShort(c));
           return (
             <section key={c.id} className="card" style={{ background: "var(--blue-fill)", color: "#fff", gap: 10 }}>
               <p style={{ fontWeight: 700, fontSize: 14 }}>{careSaid(c) ? `${CARE_TYPE[c.type]} · ${SAID_LABEL}` : `${careWhen(c)} ${CARE_TYPE[c.type]}`}</p>

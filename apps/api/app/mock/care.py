@@ -9,11 +9,33 @@ from app.core.errors import ApiError
 from app.mock import seed, store
 
 
+def _outbound_bus(org_id, child_id):
+    if not child_id:
+        return None
+    state = store.state()
+    stop_id = state.bus_stop_children.get((child_id, "outbound"))
+    if stop_id is None:
+        return None
+    for route in state.bus_routes.values():
+        if route["org_id"] != org_id:
+            continue
+        stop = next((s for s in route["stops"] if s["id"] == stop_id), None)
+        if stop is not None:
+            return {"route_name": route["name"], "stop_name": stop["name"]}
+    return None
+
+
 def view(req):
     users = store.state().users
     events = [{**e.__dict__, "actor_name": users[e.actor_id].display_name if e.actor_id in users else None}
               for e in store.events_of(req.id)]
-    result = {**care_view(events, req.type, req.care_detail), "care_date": req.care_date or req.created_at.astimezone(KST).date()}
+    needs_bus = req.type == "pickup" and (
+        req.care_detail.get("pickup_method") == "bus"
+        or any((e["detail"].get("pickup_snapshot") or {}).get("pickup_method") == "bus" for e in events)
+    )
+    outbound_bus = _outbound_bus(req.org_id, req.child_id) if needs_bus else None
+    result = {**care_view(events, req.type, req.care_detail, outbound_bus=outbound_bus),
+              "care_date": req.care_date or req.created_at.astimezone(KST).date()}
     if last := result["last_word"]:
         last["body"] = next(m.body for m in store.state().messages if m.id == last["message_id"])
     return result
@@ -56,6 +78,8 @@ def decision(user, request_id, body):
         snapshot = {}
         if target and req.type == "pickup" and body.decision == "confirm":
             snapshot = {k: current.get(k) for k in ("pickup_guardian_id", "pickup_name", "pickup_relation")}
+            if current.get("pickup_method") is not None:
+                snapshot["pickup_method"] = current["pickup_method"]
             if body.pickup_guardian_id is not None:
                 snapshot = validate_guardian(user, req.child_id, body.pickup_guardian_id)
         if target:
@@ -110,7 +134,7 @@ def update(user, request_id, body):
         if req.type == "pickup" and detail.get("pickup_guardian_id"):
             detail.update(validate_guardian(user, req.child_id, UUID(detail["pickup_guardian_id"])))
         identity = {k: v for k, v in detail.items() if k != "pickup_time"}
-        changed_pickup = req.type == "pickup" and not detail.get("pickup_guardian_id") and any(
+        changed_pickup = req.type == "pickup" and detail.get("pickup_method") != "bus" and not detail.get("pickup_guardian_id") and any(
             v != req.care_detail.get(k) for k, v in identity.items())
         req.care_detail = with_said_over(req.type, detail, req.care_detail, current["last_word"])
         req.care_date = body.care_date or req.care_date

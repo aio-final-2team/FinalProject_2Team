@@ -14,6 +14,7 @@ RequestType = Literal["inquiry", "consultation", "complaint", "medication", "pic
 RequestReadType = RequestType
 RequestIntent = Literal["notice", "ask"]
 ConsultMode = Literal["in_person", "video"]
+PickupMethod = Literal["person", "bus"]
 PickupCheck = Literal["guardian_call", "guardian_direct", "id_checked", "both"]
 PickupTime = Annotated[str, Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$", description="희망 귀가 시각(HH:MM, 24시간)")]
 CARE_AT_ONCE = 60  # 한 번에 만드는 투약 요청 수(약 × 날)
@@ -58,6 +59,7 @@ class RequestCreateIn(MedicationFormat):
     child_id: UUID
     previous_request_id: UUID | None = Field(default=None, description="끝난 요청을 다시 열 때(T04 2.1)")
     pickup_guardian_id: UUID | None = Field(default=None, description="귀가 요청의 등록된 인계자. 미등록이면 생략해요")
+    pickup_method: PickupMethod | None = Field(default=None, description="귀가 방법. person=직접 하원(기본), bus=통학버스 하원")
     pickup_name: str | None = Field(default=None, max_length=100)
     pickup_relation: str | None = Field(default=None, max_length=100)
     pickup_time: PickupTime | None = None
@@ -72,8 +74,11 @@ class RequestCreateIn(MedicationFormat):
     @model_validator(mode="after")
     def pickup_guardian(self):
         if self.type != "pickup" and any(v is not None for v in (
-                self.pickup_guardian_id, self.pickup_name, self.pickup_relation, self.pickup_time)):
+                self.pickup_guardian_id, self.pickup_method, self.pickup_name, self.pickup_relation, self.pickup_time)):
             raise ValueError("인계자 정보는 귀가 요청에만 보내요")
+        if self.pickup_method == "bus" and any(v is not None for v in (
+                self.pickup_guardian_id, self.pickup_name, self.pickup_relation)):
+            raise ValueError("통학버스 하원에는 데리러 오는 분을 함께 적지 않아요")
         if self.type != "medication" and any(v is not None for v in (
                 self.medication_name, self.medication_dose, self.medication_time)):
             raise ValueError("투약 정보는 투약 요청에만 보내요")
@@ -129,6 +134,7 @@ class CareUpdateIn(MedicationFormat):
 
     version: int = Field(ge=1, description="학부모가 본 care.version")
     pickup_guardian_id: UUID | None = None
+    pickup_method: PickupMethod | None = None
     pickup_name: str | None = Field(default=None, max_length=100)
     pickup_relation: str | None = Field(default=None, max_length=100)
     pickup_time: PickupTime | None = None
@@ -143,6 +149,10 @@ class CareUpdateIn(MedicationFormat):
             raise ValueError("고칠 칸을 보내 주세요")
         if "care_date" in self.model_fields_set and self.care_date is None:
             raise ValueError("할 날은 비울 수 없어요")
+        if self.pickup_method == "bus" and any(
+                v is not None and (not isinstance(v, str) or v.strip())
+                for v in (self.pickup_guardian_id, self.pickup_name, self.pickup_relation)):
+            raise ValueError("통학버스 하원에는 데리러 오는 분을 함께 적지 않아요")
         return self
 
 
@@ -171,10 +181,14 @@ class CarePickupCheck(BaseModel):
 class CareOut(BaseModel):
     version: int = Field(ge=1)
     pickup_guardian_id: UUID | None = None
+    pickup_method: PickupMethod | None = None
     pickup_name: str | None = None
     pickup_relation: str | None = None
     pickup_time: PickupTime | None = None
     unregistered_pickup: bool = False
+    bus_assigned: bool | None = Field(default=None, description="통학버스 하원일 때 하원 버스 배정 여부")
+    bus_route_name: str | None = Field(default=None, description="배정된 하원 통학버스 노선 이름")
+    bus_stop_name: str | None = Field(default=None, description="배정된 하원 통학버스 정류장 이름")
     medication_name: str | None = None
     medication_dose: str | None = None
     medication_time: str | None = None

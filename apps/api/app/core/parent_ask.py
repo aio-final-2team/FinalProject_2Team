@@ -144,7 +144,11 @@ def validate(proposal, today, opened=None, text="", previous=(), *, closed=(), j
         send = {"type": raw["type"], "date": when.isoformat() if ok else None}
         from app.modules.requests.care_read import READABLE, quoted_values  # 여기서 불러요: 모듈 맨 위에서 부르면 모의 모드도 DB 모듈을 올려요
         if raw["type"] in READABLE:  # 투약·귀가 칸은 글에 글자 그대로 있는 값만. 보낸 뒤 서버가 읽어 채우는 것과 같은 선이에요
-            send["care"] = quoted_values(text, raw.get("care"), READABLE[raw["type"]])
+            raw_care = raw.get("care")
+            if raw["type"] == "pickup" and isinstance(raw_care, dict) and raw_care.get("pickup_method") == "bus":
+                send["care"] = {"pickup_method": "bus"}
+            else:
+                send["care"] = quoted_values(text, raw_care, READABLE[raw["type"]])
             meds = [quoted_values(text, item, READABLE["medication"]) for item in raw.get("meds") or ()] if isinstance(raw.get("meds"), list) else []
             if raw["type"] == "medication" and len(meds) > 1:
                 meds = [item for i, item in enumerate(meds) if item and item not in meds[:i]]

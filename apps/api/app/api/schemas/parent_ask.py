@@ -57,6 +57,7 @@ class SendCare(BaseModel):
     medication_time: str | None = None
     pickup_name: str | None = None
     pickup_relation: str | None = None
+    pickup_method: Literal["person", "bus"] | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class SendMed(BaseModel):

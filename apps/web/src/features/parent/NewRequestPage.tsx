@@ -89,8 +89,8 @@ export function NewRequestPage() {
   const guardians = usePickupGuardians(type === "pickup" ? child?.id : undefined).data ?? [];
   const openCount = (reqs.data?.items ?? []).filter((r) => (r.type === "inquiry" || r.type === "consultation" || r.type === "complaint") && !isClosed(r.status)).length;
 
-  /* 귀가에서 등록 보호자를 고르면 이름·관계 칸은 묻지 않는다 */
-  const asks = (ASKS[type ?? "inquiry"] ?? []).filter((a) => !(care.pickup_guardian_id && (a.key === "pickup_name" || a.key === "pickup_relation")));
+  /* 귀가에서 등록 보호자나 통학버스를 고르면 이름·관계 칸은 묻지 않는다 */
+  const asks = (ASKS[type ?? "inquiry"] ?? []).filter((a) => !((care.pickup_guardian_id || care.pickup_method === "bus") && (a.key === "pickup_name" || a.key === "pickup_relation")));
   const current = type ? (ASKS[type] ? asks.find((a) => !done.includes(a.key)) : ({ key: "body", q: "", placeholder: type === "consultation" ? "예: 다음 주 오후에 상담하고 싶어요" : type === "complaint" ? "예: 오늘 아침 버스가 늦게 왔어요" : "예: 내일 준비물이 있나요?" } as Ask)) : undefined;
   const ready = !!type && !!ASKS[type] && !current;
 
@@ -126,14 +126,21 @@ export function NewRequestPage() {
     if (current.key !== "body") setText("");
   };
   const pickGuardian = (id?: string, name?: string) => {
-    setCare((c) => ({ ...c, pickup_guardian_id: id, pickup_name: name }));
+    if (id === "bus") {
+      setCare((c) => ({ ...c, pickup_method: "bus", pickup_guardian_id: undefined, pickup_name: undefined, pickup_relation: undefined }));
+      setDone((d) => [...d, "who"]);
+      return;
+    }
+    setCare((c) => ({ ...c, pickup_method: "person", pickup_guardian_id: id, pickup_name: name }));
     setDone((d) => [...d, "who"]);
   };
   const restart = () => { sent.current = false; setType(null); setCare({}); setDone([]); setText(""); setErr(""); if (thread || prev) setParams({}, { replace: true }); };
   /* 투약·귀가 마지막 말에 쓸 수 있는 한 줄(칸에 적은 것을 그대로 이어 붙임, 보호자가 눌러야 쓴다) */
   const suggestion = type === "medication"
     ? [care.medication_name, care.medication_time, care.medication_dose].filter(Boolean).join(", ") + (care.medication_name ? " 먹여 주세요" : "")
-    : type === "pickup" && (care.pickup_name || care.pickup_relation)
+    : type === "pickup" && care.pickup_method === "bus"
+      ? `${care.pickup_time ? `${care.pickup_time}에 ` : "오늘은 "}통학버스로 하원해요`
+      : type === "pickup" && (care.pickup_name || care.pickup_relation)
       ? `${care.pickup_time ? `${care.pickup_time}에 ` : "오늘은 "}${care.pickup_relation || care.pickup_name}${care.pickup_relation && care.pickup_name ? `(${care.pickup_name})` : ""}가 데리러 가요`
       : "";
 
@@ -159,7 +166,7 @@ export function NewRequestPage() {
     ).then(dropDraft, () => { /* 실패 안내는 위 onError가 한다 */ }); // 화면을 떠나도 불린다
   };
 
-  const shown = (k: string) => (k === "who" ? (care.pickup_guardian_id ? care.pickup_name : "다른 분이 와요") : k === "body" ? text : (care as Record<string, string | undefined>)[k]) || "건너뛸게요";
+  const shown = (k: string) => (k === "who" ? (care.pickup_method === "bus" ? "통학버스" : care.pickup_guardian_id ? care.pickup_name : "다른 분이 와요") : k === "body" ? text : (care as Record<string, string | undefined>)[k]) || "건너뛸게요";
 
   return (
     <div className="mx-auto max-w-[680px] px-4 pb-[200px] lg:pb-44">
@@ -215,7 +222,7 @@ export function NewRequestPage() {
               </details>
             )}
             {current && ASKS[type] && <BuddyLine live>{current.q}</BuddyLine>}
-            {current?.key === "who" && <Quick items={[...guardians.map((g) => [g.id, g.display_name] as [string, string]), ["", "다른 분이 와요"]]} onPick={(id) => { const g = guardians.find((x) => x.id === id); pickGuardian(g?.id, g?.display_name); }} />}
+            {current?.key === "who" && <Quick items={[...guardians.map((g) => [g.id, g.display_name] as [string, string]), ["bus", "통학버스"], ["", "다른 분이 와요"]]} onPick={(id) => { const g = guardians.find((x) => x.id === id); pickGuardian(id === "bus" ? "bus" : g?.id, g?.display_name); }} />}
             {current?.quick && <Quick items={current.quick.map((q) => [q, q])} onPick={answer} />}
             {current?.key === "body" && ASKS[type] && suggestion && <Quick items={[[suggestion, suggestion]]} onPick={(v) => setText(v)} />}
             {/* 보내기 직전 확인도 대화로(12/03 2A): 버디가 "이렇게 전할게요"로 요약하고 칩으로 답한다 */}

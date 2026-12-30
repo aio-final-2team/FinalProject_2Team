@@ -17,3 +17,10 @@ export const pickupCheck = ({ pickup_name, pickup_relation }: PickupWho) =>
 /** 목록 한 줄에 붙는 짧은 말 */
 export const pickupCheckShort = ({ pickup_name, pickup_relation }: PickupWho) =>
   pickup_name?.trim() ? "등록 안 된 분" : pickup_relation?.trim() ? "오는 분 이름 없음" : "오는 분 안 적힘";
+
+type BusPickup = { type?: string; pickup_method?: string | null; bus_assigned?: boolean | null };
+export const isBusPickup = (c: BusPickup) => (!c.type || c.type === "pickup") && c.pickup_method === "bus";
+export const isUnassignedBusPickup = (c: BusPickup) => isBusPickup(c) && c.bus_assigned === false;
+export const BUS_UNASSIGNED_WARN = "하원 통학버스 배정이 없는 아이예요. 보호자께 정류장과 탑승 가능 여부를 먼저 확인해 주세요.";
+export const BUS_UNASSIGNED_SHORT = "하원 버스 미배정";
+export const BUS_UNASSIGNED_CHECK = "하원 버스 미배정 아이의 탑승·정류장을 확인했어요";

@@ -1,4 +1,4 @@
-import { pickupCheck, pickupCheckShort, term } from "@/domain/wording";
+import { BUS_UNASSIGNED_CHECK, BUS_UNASSIGNED_SHORT, BUS_UNASSIGNED_WARN, isBusPickup, isUnassignedBusPickup, pickupCheck, pickupCheckShort, term } from "@/domain/wording";
 import { PICKUP_CHECK_OPTIONS, pickupCheckLine, pickupCheckPrompt, pickupCheckSummary, type PickupCheckMethod, type PickupCheckRecord } from "@/features/care/pickupCheck";
 import { RELATION_LABEL } from "@/api/account";
 import { Fail, LoadFail } from "./OnState";
@@ -34,7 +34,10 @@ export const careWhen = (c: CareItem) => c.date_unclear ? "날짜 확인" : care
 const relationOf = (x?: string | null) => (RELATION_LABEL as Record<string, string>)[x?.trim() ?? ""] ?? x?.trim() ?? "";
 export const careWhat = (c: CareItem) => {
   const v = (x?: string | null) => x?.trim() || "";
-  if (c.type === "pickup") return [v(c.pickup_name), relationOf(c.pickup_relation)].filter(Boolean).join(" · ") || c.title;
+  if (c.type === "pickup") {
+    if (isBusPickup(c)) return ["통학버스", v(c.bus_stop_name)].filter(Boolean).join(" · ");
+    return [v(c.pickup_name), relationOf(c.pickup_relation)].filter(Boolean).join(" · ") || c.title;
+  }
   /* 약 이름이나 양 한쪽만 비면 빈 쪽을 알린다. '5ml'만 보이면 무슨 약인지 모른 채 지나칠 수 있다. 둘 다 비면 보호자 글(제목)을 보인다 */
   if (!v(c.medication_name) && !v(c.medication_dose)) return c.title;
   return `${v(c.medication_name) || "약 이름 비어 있음"} · ${v(c.medication_dose) || "양 비어 있음"}`;
@@ -145,7 +148,7 @@ export default function CareV2() {
   const row = (c: CareItem) => {
     const said = careSaid(c);
     const baseNote = said ? <span className="cap num">{careWasLine(c)}</span> : !!c.changed_fields?.length && <span className="cap" style={{ color: "var(--blue-ink)", fontWeight: 700 }}>보호자가 고쳤어요</span>;
-    const unregNote = pickupCheckSummary(c, pickupCheckShort(c));
+    const unregNote = isUnassignedBusPickup(c) ? `${BUS_UNASSIGNED_SHORT} · 확인 필요` : pickupCheckSummary(c, pickupCheckShort(c));
     return (
       <ListRow key={c.id} onClick={() => setSheet(c)} name={c.child_name} childId={c.child_id} wrap title={said ? careSaidShort(said.body) : careWhat(c)}
         meta={<><span className={`when${said || careTimeOf(c) ? "" : " needs-time"}`}>{said ? SAID_LABEL : careWhen(c)}</span>{isLate(c, careTimeOf(c)) && <em className="lt">지남</em>} · {c.child_name}</>}
@@ -199,12 +202,13 @@ export function CareSheet({ c, busy, saved, fail, onClose, onAct }: { c: CareIte
   const [undo, setUndo] = useState(false);
   const [why, setWhy] = useState("");
   const [picked, setPicked] = useState<PickupCheckMethod | null>(null);
+  const [busAck, setBusAck] = useState(false);
   const [editTime, setEditTime] = useState(false);
   const [actualTime, setActualTime] = useState("");
   const [resultLine, setResultLine] = useState("");
   const sc = useSheetDrag(onClose, (reject || undo) && !!why.trim());
   useSheetBack(true, () => { void sc.close(); }, true);
-  useEffect(() => { setPicked(null); setEditTime(false); setActualTime(""); setResultLine(""); }, [c.id, c.version, c.next_action]);
+  useEffect(() => { setPicked(null); setBusAck(false); setEditTime(false); setActualTime(""); setResultLine(""); }, [c.id, c.version, c.next_action]);
   useEffect(() => { if (saved) sc.leave(); }, [saved]); // eslint-disable-line react-hooks/exhaustive-deps -- 저장이 끝난 순간 한 번만
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); void sc.close(); } };
@@ -220,11 +224,13 @@ export function CareSheet({ c, busy, saved, fail, onClose, onAct }: { c: CareIte
     ...(c.field_edits ?? []).map((e) => ({ at: e.at, text: `${hm(e.at)} 보호자가 ${fieldNames(c.type, e.fields)} 고쳤어요`, edit: true })),
   ].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
   const changed = new Set(c.changed_fields ?? []);
-  const unreg = c.type === "pickup" && !!c.unregistered_pickup;
+  const unassignedBus = isUnassignedBusPickup(c);
+  const unreg = c.type === "pickup" && !isBusPickup(c) && !!c.unregistered_pickup;
   const step = c.next_action === "confirm" ? "confirm" : c.next_action === "complete" ? "complete" : null;
   const needsCheck = unreg && !reject && !undo && step !== null;
+  const needsBusAck = unassignedBus && !reject && !undo && step !== null;
   const checks = c.pickup_checks ?? [];
-  const blockAction = busy || c.date_unclear || (needsCheck && !picked);
+  const blockAction = busy || c.date_unclear || (needsCheck && !picked) || (needsBusAck && !busAck);
   return (
     <>
           <div className="scrim" onClick={() => void sc.close()} />
@@ -248,8 +254,16 @@ export function CareSheet({ c, busy, saved, fail, onClose, onAct }: { c: CareIte
                 : <><p style={{ fontSize: 15, lineHeight: 1.55, overflowWrap: "anywhere", marginTop: 4 }}>{c.title}</p><button type="button" className="cap" style={{ color: "var(--blue-ink)", fontWeight: 700, minHeight: 32 }} onClick={() => void detail.refetch()}>글 전체를 불러오지 못했어요. 다시 불러오기</button></>}
             </section>
             {(c.care_checks ?? []).map((k) => <p key={k} className="ai"><img src="/v2/on.svg" alt="" /><span>{k === "date" && c.date_unclear ? "언제 할 일인지 아직 몰라요. 보호자에게 날짜를 확인해 주세요." : CHECK_LABEL[k] ?? k}</span></p>)}
+            {unassignedBus && <p className="uband" role="note">{BUS_UNASSIGNED_WARN}</p>}
             {unreg && <p className="uband" role="note">{pickupCheck(c)}</p>}
             {c.missing_fields.length > 0 && <p className="ai"><img src="/v2/on.svg" alt="" /><span>{c.missing_fields.map((f) => MISSING_LABEL[f] ?? f).join(", ")} 칸이 비어 있어요. 보호자 글을 보고 확인해 주세요.</span></p>}
+            {needsBusAck && (
+              <div className="rchoices" style={{ flex: "none" }}>
+                <button type="button" role="checkbox" aria-checked={busAck} className={`ropt${busAck ? " on" : ""}`} onClick={() => setBusAck((v) => !v)}>
+                  <i />{BUS_UNASSIGNED_CHECK}
+                </button>
+              </div>
+            )}
             {unreg && checks.length > 0 && (
               <section aria-label="직접 확인 기록" style={{ flex: "none", borderRadius: 12, padding: "10px 12px", boxShadow: "inset 0 0 0 1px var(--line)" }}>
                 <p className="cap" style={{ fontWeight: 700 }}>직접 확인 기록</p>
@@ -282,7 +296,7 @@ export function CareSheet({ c, busy, saved, fail, onClose, onAct }: { c: CareIte
               </div>
             ) : c.next_action === "confirm" ? (
               <>
-                <p className="cap">{needsCheck && !picked ? "직접 확인한 내용을 하나 고르면 확인할 수 있어요." : last ? "마지막 글까지 읽고 확인했으면 눌러 주세요." : "내용을 확인했으면 눌러 주세요."} {needsCheck ? "확인 기록은 원장님 화면에도 남고, 보호자에게 확인 알림이 가요." : "보호자에게 확인 알림이 가요."}</p>
+                <p className="cap">{needsBusAck && !busAck ? "탑승·정류장을 확인한 뒤 체크하면 확인할 수 있어요." : needsCheck && !picked ? "직접 확인한 내용을 하나 고르면 확인할 수 있어요." : last ? "마지막 글까지 읽고 확인했으면 눌러 주세요." : "내용을 확인했으면 눌러 주세요."} {needsCheck ? "확인 기록은 원장님 화면에도 남고, 보호자에게 확인 알림이 가요." : "보호자에게 확인 알림이 가요."}</p>
                 <div className="row" style={{ gap: 8 }}><button type="button" className="btn gray" style={{ height: 52, flex: 1 }} disabled={busy} onClick={() => setReject(true)}>{rejectLabel(c.type)}</button><button type="button" className={`b1${blockAction ? " off" : ""}`} style={{ flex: 2 }} disabled={blockAction} aria-busy={busy} onClick={() => onAct("confirm", undefined, picked ?? undefined)}>{busy ? "확인하는 중" : "확인했어요"}</button></div>
               </>
             ) : (
@@ -300,7 +314,7 @@ export function CareSheet({ c, busy, saved, fail, onClose, onAct }: { c: CareIte
                 ) : (
                   <button type="button" className="txtbtn" style={{ alignSelf: "flex-start", height: 36, fontSize: 14, padding: 0 }} onClick={() => setEditTime(true)}>+ 실제 먹인 시각 적기</button>
                 ))}
-                <p className="cap">{needsCheck && !picked ? "보내기 전에 직접 확인한 내용을 하나 고르면 인계할 수 있어요." : c.type === "medication" ? "실제로 먹인 뒤에 눌러 주세요." : "아이를 인계한 뒤에 눌러 주세요."} {needsCheck ? "확인 기록이 남고 보호자에게 완료 알림이 가요." : "누르면 보호자에게 완료 알림이 가요."}</p>
+                <p className="cap">{needsBusAck && !busAck ? "탑승·정류장을 확인한 뒤 체크하면 인계할 수 있어요." : needsCheck && !picked ? "보내기 전에 직접 확인한 내용을 하나 고르면 인계할 수 있어요." : c.type === "medication" ? "실제로 먹인 뒤에 눌러 주세요." : "아이를 인계한 뒤에 눌러 주세요."} {needsCheck ? "확인 기록이 남고 보호자에게 완료 알림이 가요." : "누르면 보호자에게 완료 알림이 가요."}</p>
                 <div className="row" style={{ gap: 8 }}><button type="button" className="btn gray" style={{ height: 52, flex: 1 }} disabled={busy} onClick={() => setReject(true)}>{rejectLabel(c.type)}</button><button type="button" className={`b1${blockAction ? " off" : ""}`} style={{ flex: 2 }} disabled={blockAction} aria-busy={busy} onClick={() => onAct("complete", undefined, picked ?? undefined, c.type === "medication" ? { actual_time: actualTime.trim() || undefined, result_line: resultLine.trim() || undefined } : undefined)}>{busy ? "기록하는 중" : c.type === "medication" ? "투약 완료 기록" : "인계했어요"}</button></div>
               </>
             )}
@@ -312,6 +326,24 @@ export function CareSheet({ c, busy, saved, fail, onClose, onAct }: { c: CareIte
 
 /** 서버가 준 칸을 그대로. 빈 칸은 비었다고만 하고 추측하지 않는다 */
 function CareFacts({ c, changed }: { c: CareItem; changed: Set<string> }) {
+  if (isBusPickup(c)) {
+    return (
+      <dl style={{ flex: "none", margin: 0, display: "grid", gridTemplateColumns: "68px 1fr", gap: "6px 10px", fontSize: 15, lineHeight: 1.45 }}>
+        <div style={{ display: "contents" }}>
+          <dt style={{ color: "var(--ink2)" }}>하원 방법</dt>
+          <dd style={{ margin: 0, fontWeight: 700 }}>통학버스{changed.has("pickup_method") && <span className="chip blue" style={{ marginLeft: 6 }}>고침</span>}</dd>
+        </div>
+        <div style={{ display: "contents" }}>
+          <dt style={{ color: "var(--ink2)" }}>배정 정류장</dt>
+          <dd style={{ margin: 0, fontWeight: 700, color: c.bus_stop_name ? undefined : "var(--danger)" }}>{c.bus_stop_name || "하원 버스 미배정"}</dd>
+        </div>
+        <div style={{ display: "contents" }}>
+          <dt style={{ color: "var(--ink2)" }}>시간</dt>
+          <dd style={{ margin: 0, fontWeight: 700, color: c.pickup_time?.trim() ? undefined : "var(--ink3)" }}>{c.pickup_time?.trim() || "비어 있어요"}{changed.has("pickup_time") && <span className="chip blue" style={{ marginLeft: 6 }}>고침</span>}</dd>
+        </div>
+      </dl>
+    );
+  }
   return (
     <dl style={{ flex: "none", margin: 0, display: "grid", gridTemplateColumns: "56px 1fr", gap: "6px 10px", fontSize: 15, lineHeight: 1.45 }}>
       {FIELDS[c.type].map(([key, label]) => (

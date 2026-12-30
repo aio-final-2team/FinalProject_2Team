@@ -25,13 +25,15 @@ from app.modules.requests.events import record
 
 log = logging.getLogger(__name__)
 PROMPT = Path(agents.llm.__file__).resolve().parent / "prompts" / "last_word.md"
-LABELS = {"pickup_name": "오는 분", "pickup_relation": "관계", "pickup_time": "시간",
+LABELS = {"pickup_method": "하원 방법", "pickup_name": "오는 분", "pickup_relation": "관계", "pickup_time": "시간",
           "medication_name": "약", "medication_dose": "양", "medication_time": "먹일 때"}
 
 
 def _shown(req_type, values):
     """선생님 화면에 보이는 칸 이름과 값이에요."""
-    return {LABELS[key]: RELATIONS.get(values.get(key), values.get(key)) or None
+    methods = {"bus": "통학버스", "person": "직접 하원"}
+    return {LABELS[key]: (methods.get(values.get(key), values.get(key)) if key == "pickup_method"
+                          else RELATIONS.get(values.get(key), values.get(key))) or None
             for key in input_detail(req_type) if key in LABELS}
 
 

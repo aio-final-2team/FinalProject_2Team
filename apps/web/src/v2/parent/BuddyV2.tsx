@@ -9,7 +9,7 @@
      전할 것도 물을 것도 없는 말("야")은 선생님께 보내지 않고 지금 상태를 답한다. AI가 답하지 못하면 첫 말과 같이 문의로 확인한다.
    - 투약 양·시간은 보호자가 쓴 그대로 보낸다(짐작하지 않음). */
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
 import { api, ApiError } from "@/api/client";
 import { useNoteReply } from "@/api/notes";
@@ -445,25 +445,33 @@ function Draft({ kind: first, body: firstBody, date, dates: firstDates, closed: 
   const said = findTime(body);
   const unread = first === "pickup" && said !== undefined && !(said && toHHMM(said));
   /* 미리 채운 칸은 지금 보낼 말에서 읽는다. 글을 고치면 고친 글에 그대로 없는 값은 빠지고(서버가 고친 글에서 다시 읽는다), 보호자가 칸에 직접 쓴 값은 그대로 둔다 */
-  const quotedCare = (told?: CareInput): CareInput => Object.fromEntries(Object.entries(told ?? {}).filter(([, v]) => v && quoted(v, body))) as CareInput;
+  const quotedCare = (told?: CareInput): CareInput => Object.fromEntries(Object.entries(told ?? {}).filter(([k, v]) => v && (k === "pickup_method" || quoted(v, body)))) as CareInput;
   /* 렌더와 읽은 직후의 검사가 같은 투영을 쓴다. 사람이 고친 칸은 항상 마지막에 겹친다. */
   const careFrom = (told?: CareInput): CareInput => {
     const c = quotedCare(told);
     if (first === "pickup") {
       /* 낱말 대역은 AI가 읽지 못했을 때만. "엄마 친구가"를 엄마로 채우면 등록된 분으로 넘어가서, 오는 분으로 바로 쓴 말("엄마가")이 하나일 때만 채운다 */
       const rel = told ? [] : ["할머니", "할아버지", "엄마", "아빠", "이모", "고모", "삼촌"].filter((w) => new RegExp(`(^|\\s)${w}(가|이|께서)`).test(body));
-      if (rel.length === 1) c.pickup_relation = rel[0];
+      if (rel.length === 1 && c.pickup_method !== "bus") c.pickup_relation = rel[0];
       const t = said ? toHHMM(said) : null;
       if (t) c.pickup_time = t;
     }
     if (first === "medication" && said && !c.medication_time) c.medication_time = said;
     /* 앞 카드 값은 새 글과 섞여도 되는 것만 잇는다. 사람이 바뀌면 앞사람의 이름·관계·등록 번호를, 시간을 다시 말했으면 앞 시간을, 새 약 값이 있으면 앞 약을 모두 뺀다 */
     const old: CareInput = first === "medication" && Object.values(c).some(Boolean) ? {} : { ...keep };
-    if (c.pickup_name || c.pickup_relation) { delete old.pickup_name; delete old.pickup_relation; delete old.pickup_guardian_id; }
+    if (c.pickup_name || c.pickup_relation || (c.pickup_method === "bus" && typed.pickup_method !== "person")) { delete old.pickup_name; delete old.pickup_relation; delete old.pickup_guardian_id; }
     if (unread) delete old.pickup_time;
-    return { ...old, ...c, ...typed };
+    const merged: CareInput = { ...old, ...c, ...typed };
+    if (merged.pickup_method === "bus") { delete merged.pickup_name; delete merged.pickup_relation; delete merged.pickup_guardian_id; }
+    return merged;
   };
   const care: CareInput = useMemo(() => careFrom(late ?? fill), [body, fill, first, keep, late, said, typed, unread]);
+  const isBus = kind === "pickup" && care.pickup_method === "bus";
+  const busInfo = useQuery({
+    queryKey: ["bus", childId],
+    enabled: isBus && !!childId,
+    queryFn: () => api<{ stops?: { name: string }[] }>(`/api/v1/children/${childId}/bus`),
+  });
   shown.current = JSON.stringify([kind, saying, mine, dropped, care, meds]);
   const changeMeds = (next: Med[]) => {
     setMedsMine(true); setErr("");
@@ -512,8 +520,9 @@ function Draft({ kind: first, body: firstBody, date, dates: firstDates, closed: 
       return reply.mutate(body.trim(), { onSuccess: (r) => onSent({ id: r.request_id, type: "inquiry", text: body.trim(), dates: [] }), onError: fail });
     }
     if (!childId) return setErr("아이 정보를 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.");
-    const allowed = [...(CARE[kind] ?? []).map((f) => f.key), ...(kind === "pickup" ? ["pickup_guardian_id"] : [])];
+    const allowed = [...(CARE[kind] ?? []).map((f) => f.key), ...(kind === "pickup" ? ["pickup_guardian_id", "pickup_method"] : [])];
     const fieldsOf = (value: CareInput): Record<string, string> => Object.fromEntries(allowed.flatMap((k) => {
+      if (value.pickup_method === "bus" && (k === "pickup_guardian_id" || k === "pickup_name" || k === "pickup_relation")) return [];
       const v = value[k as keyof CareInput]?.trim(); return v ? [[k, v]] : [];
     }));
     const visibleCard = (value: CareInput, list: Med[], dates: string[], w: When) => JSON.stringify({
@@ -572,7 +581,7 @@ function Draft({ kind: first, body: firstBody, date, dates: firstDates, closed: 
     if (asks.length || changed) return setErr([...new Set(asks)].join("\n") || "글을 다시 읽었어요. 칸을 확인하고 보내 주세요.");
 
     // 4. 카드가 그대로이고 물을 것도 없으면 읽은 바로 그 값으로 보낸다.
-    const text = body.trim() || (CARE[kind] ?? []).map((f) => fields[f.key]).filter(Boolean).join(" · ");
+    const text = body.trim() || (currentCare.pickup_method === "bus" ? ["통학버스", fields.pickup_time].filter(Boolean).join(" · ") : (CARE[kind] ?? []).map((f) => fields[f.key]).filter(Boolean).join(" · "));
     if (!text) return setErr(kind === "medication" ? "약 이름이나 보낼 말을 적어 주세요." : "오는 분이나 보낼 말을 적어 주세요.");
     const day = !CARE[kind] ? {} : now.length > 1 ? { care_dates: now } : { care_date: now[0] };
     create.mutate({ type: kind, body: text, child_id: childId, previous_request_id: prev ?? null, ...(list.length > 1 ? { medications: list.map((m) => medOf(m)!) } : fields), ...day, ...(pickMode && mode ? { consult_mode: mode } : {}) }, { onSuccess: (r) => onSent({ id: r.request.id, type: kind, text, dates: CARE[kind] ? now : [] }), onError: fail });
@@ -607,8 +616,15 @@ function Draft({ kind: first, body: firstBody, date, dates: firstDates, closed: 
           </span>
           {!mode && <p className="small" style={{ margin: "4px 0 0" }}>고르지 않으면 대면으로 신청해요</p>}
         </dd></>}
+        {kind === "pickup" && <><dt>하원 방법</dt><dd>
+          <span className="qchips" style={{ marginTop: 0 }} role="group" aria-label="하원 방법 고르기">
+            <button type="button" className={`chip${!isBus ? " on" : ""}`} aria-pressed={!isBus} onClick={() => setCare({ pickup_method: "person" })}>직접 하원</button>
+            <button type="button" className={`chip${isBus ? " on" : ""}`} aria-pressed={isBus} onClick={() => dropWho({ pickup_method: "bus", pickup_name: undefined, pickup_relation: undefined })}>통학버스</button>
+          </span>
+          {isBus && busInfo.isSuccess && !(busInfo.data?.stops?.length) && <p className="small" role="status" style={{ margin: "4px 0 0", color: "var(--danger)" }}>하원 통학버스 배정이 등록돼 있지 않아요. 선생님이 먼저 확인해요.</p>}
+        </dd></>}
         {many && <><dt>약</dt><dd><Meds meds={meds} fields={CARE.medication!} days={days.length} onChange={changeMeds} /></dd></>}
-        {!many && CARE[kind]?.map((f) => {
+        {!many && CARE[kind]?.filter((f) => !(isBus && (f.key === "pickup_name" || f.key === "pickup_relation"))).map((f) => {
           const who = f.key === "pickup_name"; /* 등록된 분은 누른 단추의 번호로만 정한다. 이름을 적거나 고치면 직접 쓴 이름이다 */
           const quick: { id: string; label: string; on: boolean; pick: () => void }[] = who
             ? people.map((p) => ({ id: p.id, label: p.label, on: care.pickup_guardian_id === p.id, pick: () => (care.pickup_guardian_id === p.id ? dropWho({ pickup_name: "" }) : pickWho(p, !!wrote && wrote !== picked?.rel)) }))
@@ -647,7 +663,7 @@ function Draft({ kind: first, body: firstBody, date, dates: firstDates, closed: 
       {err && <p className="err" role="alert" style={{ whiteSpace: "pre-line" }}>{err}</p>}
       <div className="row">
         <button type="button" className="btn ghost" style={{ flex: 1 }} disabled={busy} onClick={onCancel}>취소하기</button>
-        <button type="button" className="btn primary" style={{ flex: 2, whiteSpace: "nowrap" }} disabled={busy || (!body.trim() && !(CARE[kind] ?? []).some((f) => String(care[f.key] ?? "").trim()))} onClick={() => void send()}>{reading ? "날짜 확인하는 중" : busy ? "보내는 중" : "보내기"}</button>
+        <button type="button" className="btn primary" style={{ flex: 2, whiteSpace: "nowrap" }} disabled={busy || (!body.trim() && !isBus && !(CARE[kind] ?? []).some((f) => String(care[f.key] ?? "").trim()))} onClick={() => void send()}>{reading ? "날짜 확인하는 중" : busy ? "보내는 중" : "보내기"}</button>
       </div>
     </section>
   );

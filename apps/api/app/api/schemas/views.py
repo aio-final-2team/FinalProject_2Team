@@ -9,7 +9,7 @@ from pydantic import Field
 from app.api.schemas.base import BaseModel
 
 from app.api.schemas.common import Page, Period
-from app.api.schemas.requests import (CancellationOut, CarePickupCheck, ConsultMode, MessageOut, RequestIntent, RequestStatus, RequestType, SourceOut, BookingOut,
+from app.api.schemas.requests import (CancellationOut, CarePickupCheck, ConsultMode, MessageOut, PickupMethod, RequestIntent, RequestStatus, RequestType, SourceOut, BookingOut,
                                       RequestView, PickupTime, CareCheck, CARE_CHECKS_NOTE)
 from app.api.schemas.actions import CardKind, NoteLine
 
@@ -86,6 +86,10 @@ class CareRequestItem(RequestItem):
     care_date: date = Field(description="투약·귀가를 할 날(KST). 오늘 케어·알림장·AI 답은 이 날짜로 걸러요")
     date_unclear: bool = Field(default=False, description="분리된 부탁의 할 날을 아직 몰라요. care_date는 목록 분류 날짜이며, 확인·완료할 수 없어요")
     care_checks: list[CareCheck] = Field(default_factory=list, description=CARE_CHECKS_NOTE)
+    pickup_method: PickupMethod | None = None
+    bus_assigned: bool | None = Field(default=None, description="통학버스 하원일 때 하원 버스 배정 여부")
+    bus_route_name: str | None = Field(default=None, description="배정된 하원 통학버스 노선 이름")
+    bus_stop_name: str | None = Field(default=None, description="배정된 하원 통학버스 정류장 이름")
     pickup_name: str | None = None
     pickup_relation: str | None = None
     medication_name: str | None = None
