@@ -20,6 +20,8 @@ import { kstDate } from "@/api/staff";
 import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
 import { clockMinutes, findTime, kstMinutes, toHHMM } from "@/v2/live/careClock";
 import { nameI, type DailyNote } from "@/domain/notes";
+import { hasDirtyDraft } from "@/lib/draftGuard";
+import { useSheetBack } from "@/components/useSheetBack";
 import { Ic } from "./ParentV2Layout";
 import * as ParentData from "./data";
 import { dayFull, dayName, Found, remainingLine, spans, type Plan, type What } from "./BuddyFound";
@@ -153,6 +155,8 @@ export default function BuddyV2() {
   const [editing, setEditing] = useState<string[]>([]); /* 약·시간을 고치는 중인 요청. 그동안 입력칸은 그 칸을 받는다 */
   const [opened, setOpened] = useState<{ id: string; action?: "edit" | "cancel" | "reply" } | null>(null);
   const [dismissed, setDismissed] = useState(false);
+  const [leaveOpened, setLeaveOpened] = useState<(() => void) | null>(null);
+  useSheetBack(!!leaveOpened, () => setLeaveOpened(null));
   const requests = useMyRequests();
   const { unread, isPending: notisPending } = useUnreadRequestIds();
   const openedReq = opened ? (requests?.data?.items ?? []).find((r) => r.id === opened.id) : undefined;
@@ -174,6 +178,7 @@ export default function BuddyV2() {
   const end = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLElement>(null);
   const dock = useRef<HTMLDivElement>(null);
+  const openedBox = useRef<HTMLDivElement>(null);
   const following = useRef(!seenAt.current);
   const said = useRef<string[]>(persist ? initial.said : []); /* 이 대화에서 앞서 쓴 글(최대 3개). '그날' 같은 말을 AI가 풀 때만 쓴다 */
   const shown = useRef<{ from: string; to: string }[]>(persist ? initial.shown : []); /* 바로 앞 답에서 보여 준 기간. "사진은요?"처럼 이어 물으면 서버가 이 기간을 이어 쓴다 */
@@ -278,7 +283,7 @@ export default function BuddyV2() {
     const el = body.current, tail = end.current;
     if (!el || !tail) return;
     let frame = 0;
-    const getBar = () => (dock.current?.isConnected ? dock.current : null) ?? el.querySelector<HTMLElement>("[data-bottom-bar]");
+    const getBar = () => (dock.current?.isConnected && !dock.current.hidden ? dock.current : null) ?? el.querySelector<HTMLElement>("[data-bottom-bar]");
     const bar = getBar();
     const bottom = () => getBar()?.getBoundingClientRect().top ?? window.innerHeight;
     const measure = () => {
@@ -310,8 +315,22 @@ export default function BuddyV2() {
   }, [turns, typing, editing.length, !!opened]);
   /* 아이를 바꾸면 쓰던 대화를 새 아이 대화에 섞지 않는다 */
   const switchKid = (k: string) => { if (k === child?.id) return; following.current = true; seenAt.current = null; talk.current++; pending.current = null; emptyGroups.current = {}; setTyping(false); pick(k); setHasRestored(false); setTurns([]); setUsed([]); setKind(null); setText(""); setEditing([]); setOpened(null); setDismissed(false); said.current = []; shown.current = []; };
-  /* 열린 요청 대화에서 돌아갈 때는 쓰던 글을 그대로 둔다 */
-  const closeOpened = () => { setOpened(null); setDismissed(true); };
+  /* 열린 요청 대화에서 돌아갈 때는 쓰던 글을 그대로 둔다. 다만 열린 요청 안에서 쓰던 답장이 있으면 지울지 먼저 묻는다 */
+  const guardOpenedClose = (run: () => void) => {
+    if (openedBox.current && hasDirtyDraft(openedBox.current)) {
+      setLeaveOpened(() => run);
+      return;
+    }
+    run();
+  };
+  const backFromOpened = () => guardOpenedClose(() => { setOpened(null); void qc.invalidateQueries?.({ queryKey: ["my-requests"] }); });
+  const closeOpened = () => guardOpenedClose(() => { setOpened(null); setDismissed(true); });
+  useEffect(() => {
+    if (!leaveOpened || typeof window === "undefined") return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setLeaveOpened(null); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [leaveOpened]);
   /* '다른 내용 새로 말하기': 대화가 있던 화면을 비우면 현재 요청 카드를 다시 볼 수 있게 하고, 이미 비어 있으면 카드를 접는다 */
   const restart = () => {
     const hadTurns = turns.length > 0;
@@ -627,9 +646,9 @@ export default function BuddyV2() {
         )}
         {showCurrent && highlighted && <CurrentRequest request={highlighted} others={active.filter((r) => r.id !== highlighted.id)} onOpen={(rid, action) => setOpened({ id: rid, action })} />}
         {opened && (
-          <div className="teamfit thread">
+          <div ref={openedBox} className="teamfit thread">
             <div className="row" style={{ marginBottom: 4 }}>
-              <button type="button" className="btn ghost" onClick={() => { setOpened(null); void qc.invalidateQueries?.({ queryKey: ["my-requests"] }); }}>돌아가기</button>
+              <button type="button" className="btn ghost" onClick={backFromOpened}>돌아가기</button>
             </div>
             <RequestThread key={`${opened.id}-${opened.action ?? ""}`} requestId={opened.id} embedded onNew={closeOpened} initialAction={opened.action} />
           </div>
@@ -709,7 +728,7 @@ export default function BuddyV2() {
         <div ref={end} />
       </main>
 
-      {!editing.length && !opened && <div ref={dock} className="dock">
+      {!editing.length && <div ref={dock} className="dock" hidden={!!opened} style={opened ? { display: "none" } : undefined}>
         <div className="between" style={{ fontSize: 12.5, color: "var(--ink3)" }}>
           <span>{child ? <b style={{ color: "var(--ink2)" }}>{child.display_name}</b> : "아이"} · {md(date)}{kind ? ` · ${kind === "reply" ? "답장" : TYPE_LABEL[kind]}` : ""}</span>
           {kids.length > 1 && (
@@ -727,6 +746,20 @@ export default function BuddyV2() {
           <button type="submit" className="btn primary" style={{ width: 44, padding: 0 }} disabled={!text.trim()} aria-label="보내기" onMouseDown={(e) => e.preventDefault()}>{Ic.up}</button>
         </form>
       </div>}
+      {leaveOpened && (
+        <>
+          <div className="fixed inset-0 z-50 bg-scrim" onClick={() => setLeaveOpened(null)} />
+          <div role="alertdialog" aria-modal="true" aria-label="쓰던 글 지우기" className="fixed inset-x-0 bottom-0 z-50 rounded-t-[22px] bg-raise px-4 pb-[max(34px,env(safe-area-inset-bottom))] pt-[18px] shadow-sheet">
+            <div className="mx-auto w-full max-w-[648px]">
+              <p className="mb-2.5 text-center text-[15px] font-semibold text-ink">쓰던 글을 지우고 나갈까요?</p>
+              <div className="flex gap-2">
+                <button type="button" autoFocus className="h-11 flex-1 rounded-xl bg-tint px-3.5 text-[15px] font-bold text-accent-ink" onClick={() => setLeaveOpened(null)}>계속 쓰기</button>
+                <button type="button" className="h-11 flex-1 rounded-xl bg-[#B42318] px-3.5 text-[15px] font-bold text-white" onClick={() => { const run = leaveOpened; setLeaveOpened(null); run(); }}>지우고 나가기</button>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
     </>
   );
 }

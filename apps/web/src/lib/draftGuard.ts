@@ -31,13 +31,14 @@ export function trackDraftField(target: EventTarget | Element | null) {
   if (!tracked.has(field)) tracked.set(field, field.value);
 }
 
-export function hasDirtyDraft(): boolean {
+export function hasDirtyDraft(root?: ParentNode | null): boolean {
   let dirty = false;
   for (const [field, initial] of tracked) {
     if (!field.isConnected) {
       tracked.delete(field);
       continue;
     }
+    if (root && !root.contains(field)) continue;
     if (!field.matches?.(DRAFT_FIELD)) continue;
     if (field.value.trim() && field.value !== initial) dirty = true;
   }
