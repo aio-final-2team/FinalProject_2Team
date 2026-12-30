@@ -234,12 +234,27 @@ class CancellationOut(BaseModel):
     rescheduled: bool
 
 
+class OpenHoursOut(BaseModel):
+    opens: str
+    closes: str
+
+
+class ConsultWishOut(BaseModel):
+    text: str
+    at: datetime
+
+
 class ConsultationOut(BaseModel):
     slots: list[SlotOut]
     booking: BookingOut | None = None
     requested_mode: ConsultMode | None = Field(default=None, description="신청 때 보호자가 고른 방식. 고르지 않았으면 null")
     cancellations: list[CancellationOut] = Field(default_factory=list)
     off_wish: bool = Field(default=False, description="바란 때에 빈 시간이 없어 다른 때만 알려 드렸으면 true")
+    open_hours: OpenHoursOut | None = Field(default=None, description="원이 상담을 받는 시간(쉬는 날이 아닌 평일). 예: 09:00~18:00")
+    outside_hours: bool = Field(default=False, description="마지막으로 후보를 찾을 때 바란 때가 모두 상담 시간 밖이면 true")
+    asked_teacher: bool = Field(default=False, description="선생님께 여쭤보고 답을 기다리는 중이면 true")
+    question: str | None = Field(default=None, description="고를 시간이 없을 때 보호자에게 묻는 말. 없으면 null")
+    wishes: list[ConsultWishOut] = Field(default_factory=list, description="'맞는 시간이 없어요'로 보호자가 알린 때, 보낸 순서대로")
 
 
 class RejectionOut(BaseModel):

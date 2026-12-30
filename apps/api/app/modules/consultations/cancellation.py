@@ -58,6 +58,7 @@ def _booking(connection, user, booking_id):
 def _wish(user, booking_id, now):
     """다시 잡을 때 쓸 희망 시간이에요. AI를 기다리는 동안 DB를 붙잡지 않게 글만 꺼내고 연결을 돌려준 뒤에 읽어요."""
     from app.modules.consultations import slot_audit, slots as timetable
+    from app.modules.documents.ports import closed_spans
 
     with transaction() as connection:
         initial, first, _ = _booking(connection, user, booking_id)
@@ -66,7 +67,9 @@ def _wish(user, booking_id, now):
         # 처음 읽어 둔 희망이 있으면 다시 써요. 상담 사연이 든 글은 그 기록이 없을 때만 읽어요.
         known = slot_audit.last_wish(connection, user.org_id, first["id"], now.date())
         wanted = timetable.wish_text(connection, first)
-    return (timetable.read_preference(wanted, now) or {}) if known is None else known
+        closed = closed_spans(connection, user.org_id, unconfirmed=True)
+    wish = timetable.read_preference(wanted, now) if known is None else known
+    return timetable.settle_wish(wish, now.date(), closed) or {}
 
 
 def cancel(user, booking_id, reason, reschedule=False, *, now=None):

@@ -130,7 +130,7 @@ def test_empty_reproposal_asks_for_another_date(db_client, seeded_db):
             WHERE r.dispatch_id=(SELECT dispatch_id FROM agent_reviews WHERE card_id=:cid)
               AND r.kind='needs_info' AND c.kind='reply_draft' AND c.status='pending'
         """), dict(cid=cid)).all()
-        assert question.draft["text"] == "다른 가능한 날짜를 알려 주세요."
+        assert question.draft["text"] == "상담은 오늘부터 14일 안의 날짜로 잡을 수 있어요. 그 안에서 가능한 날짜를 알려 주세요."
     assert len(db_client.get(url, headers=auth(seed.PARENT)).json()["messages"]) == 1
     sent = decide(db_client, question.id)
     assert sent.status_code == 200 and sent.json()["request"]["status"] == "needs_info"

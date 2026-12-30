@@ -184,7 +184,9 @@ def test_question_stays_needs_info_without_booking(db_client, seeded_db):
     assert decide(db_client, cid).json()["request"]["status"] == "needs_info"
     detail = db_client.get(f"{BASE}/requests/{rid}", headers=auth(seed.PARENT)).json()
     assert detail["messages"][-1]["body"] == "[TEST] 다른 희망일은요?"
-    assert detail["consultation"] == {"booking": None, "slots": [], "requested_mode": None, "cancellations": [], "off_wish": False}
+    assert detail["consultation"] == {"booking": None, "slots": [], "requested_mode": None, "cancellations": [], "off_wish": False,
+                                      "open_hours": {"opens": "09:00", "closes": "18:00"}, "outside_hours": False,
+                                      "asked_teacher": False, "question": None, "wishes": []}
     assert detail["request"]["status"] == "needs_info"
 
 

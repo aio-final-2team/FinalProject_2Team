@@ -70,12 +70,10 @@ def test_korean_date_reaches_schedule_and_saved_proposal(seeded_db, monkeypatch,
         check_slots(conn, rid, day, messages=2 if mode == "followed" else 1)
 
 
-@pytest.mark.parametrize("mode", ["full", "weekend", "outside"])
+@pytest.mark.parametrize("mode", ["full", "outside"])
 def test_only_requested_day_then_new_parent_choice(seeded_db, monkeypatch, schedule, mode):
     day = future()
-    if mode == "weekend":
-        day += timedelta(days=(5 - day.weekday()) % 7)
-    elif mode == "full":
+    if mode == "full":
         with seeded_db.begin() as conn:
             conn.execute(text("""
                 INSERT INTO staff_busy_blocks(org_id,user_id,period,kind)

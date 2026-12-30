@@ -7,7 +7,7 @@ from typing import get_args
 from sqlalchemy import text
 
 from app.modules.consultations import bookings, slot_audit
-from app.api.labels import notice_kinds, parent_label, resolution, staff_label, timeline_stage
+from app.api.labels import CONSULT_REPLIED, notice_kinds, parent_label, resolution, staff_label, timeline_stage
 from app.api.schemas.requests import RequestType
 from app.core import config, scope
 from app.core.constants import CARE_REQUEST_TYPES, CONSULTATION_WINDOW_DAYS, MEDICATION_FIELDS
@@ -341,13 +341,14 @@ def _slot_candidates(connection, req, teacher, now, preference, count=3):
     rules = slots.slot_rules(connection, org, teacher)
     explicit = preference or {}
     ranking = slots.preferred_or_memory(explicit, load_preferences(connection, org, req["requester_id"]))
+    if explicit.get("outside_hours"):
+        from app.modules.documents.ports import closed_spans
+
+        ranking = slots.near_wish(explicit, now.date(), closed_spans(connection, org, unconfirmed=True))
     candidates = []
     for offset in range(1, CONSULTATION_WINDOW_DAYS + 1):
         day = now.date() + timedelta(days=offset)
-        iso = day.isoformat()
-        if not explicit.get("date_from", iso) <= iso <= explicit.get("date_to", iso):
-            continue
-        if explicit.get("weekdays") and day.weekday() not in explicit["weekdays"]:
+        if not slots.wants_day(explicit, day):
             continue
         candidates.extend(slots.find_consult_slots(connection, teacher, day, org_id=org, request_id=req["id"],
                                                     now=now, rules=rules, preference=ranking,
@@ -358,9 +359,10 @@ def _slot_candidates(connection, req, teacher, now, preference, count=3):
     return slot_audit.Candidates((dict(row, teacher_id=teacher) for row in ranked), explicit, ranking)
 
 
-def reoffer_candidates(connection, req, card, dispatch_ids, now, preference):
-    """A의 새 후보를 찾고, 희망 시간을 묻는 카드를 만들거나 닫아요. 카드를 잠그니 시간 후보를 잠그기 전에 불러요."""
-    from agents.graphs.role_tools import slot_question
+def reoffer_candidates(connection, req, card, dispatch_ids, now, preference, *, ask_teacher=False):
+    """A의 새 후보를 찾고, 희망 시간을 묻는 카드를 만들거나 닫아요. 카드를 잠그니 시간 후보를 잠그기 전에 불러요.
+    선생님께 여쭤보면(ask_teacher) 후보 대신 담임이 답할 카드를 만들어요."""
+    from agents.graphs.role_tools import beyond_window, outside_reply, slot_question
     from app.modules.cards import commands as cards
     from app.modules.cards.cards import touch
     from app.modules.orchestration.interfaces import CardDraft
@@ -368,8 +370,11 @@ def reoffer_candidates(connection, req, card, dispatch_ids, now, preference):
     if len(dispatch_ids) != 1:
         raise ApiError(409, "INVALID_TRANSITION")
     org, key = req["org_id"], dispatch_ids[0]
-    candidates = _slot_candidates(connection, req, card["assignee_id"], now, preference)
-    if question := slot_question(candidates):
+    outside = bool((preference or {}).get("outside_hours"))
+    candidates = [] if ask_teacher else _slot_candidates(connection, req, card["assignee_id"], now, preference)
+    ask_teacher = ask_teacher or outside and not candidates
+    question = None if ask_teacher else slot_question(candidates, beyond=beyond_window(preference, now.date()))
+    if question:
         cards.save_review(connection, org, key, CardDraft("needs_info", "consultation", {"text": question}))
     else:
         for review in cards.reviews(connection, org, key):
@@ -377,6 +382,9 @@ def reoffer_candidates(connection, req, card, dispatch_ids, now, preference):
                 old = cards.get_card(connection, org, review["card_id"], lock=True)
                 if old["status"] in ("pending", "in_review", "unassigned"):
                     touch(connection, old, "rejected")
+    if ask_teacher:
+        cards.save_review(connection, org, key, outside_reply(preference, req["consult_mode"]))
+        set_status(connection, req, "awaiting_review", action="returned", actor_type="user", actor_id=req["requester_id"])
     return candidates
 
 
@@ -394,6 +402,7 @@ def reoffer(connection, req, card, candidates, *, preference, round_no):
 def choices(user, request_id, body):
     from app.modules.consultations import slots as timetable
     from app.modules.consultations.bookings import lock_resources
+    from app.modules.documents.ports import closed_spans
     from app.modules.orchestration import store
 
     candidates = preference = None
@@ -408,12 +417,17 @@ def choices(user, request_id, body):
             if initial["type"] != "consultation" or initial["status"] not in ready:
                 raise ApiError(409, "INVALID_TRANSITION")
             wanted = timetable.nameless(connection, initial, body.preferred_times)
-        preference = timetable.read_preference(wanted, now) or {}
+            known = slot_audit.last_wish(connection, user.org_id, request_id, now.date())
+            closed = closed_spans(connection, user.org_id, unconfirmed=True)
+        # 글 없이 여쭤보면 후보를 찾을 때 읽어 둔 때를 그대로 전해요.
+        preference = timetable.settle_wish(timetable.read_preference(wanted, now) if wanted else known, now.date(), closed) or {}
     with transaction() as connection:
         scope.request_in_scope(user, request_id, connection=connection)
         is_a = store.started_design(connection, "request", request_id) == "a"
         repropose = is_a and body.none_fit
         req = _lock(connection, request_id)
+        if body.ask_teacher and not is_a:
+            raise ApiError(409, "INVALID_TRANSITION")
         if repropose:
             # 만료 처리도 카드를 잠그므로 먼저 재개 가능한 상담까지 배정 ID 순으로 잠근다.
             links = connection.execute(text("""
@@ -434,13 +448,16 @@ def choices(user, request_id, body):
         if card is None:
             raise ApiError(409, "INVALID_TRANSITION")
         # 접수 잠금 안에서 같은 카드의 직전 희망을 대조해 동시 재전송도 한 번만 반영한다.
-        repeat = repropose and body.preferred_times == connection.scalar(text("""
+        repeat = repropose and not body.ask_teacher and body.preferred_times == connection.scalar(text("""
             SELECT detail->>'preferred_times' FROM events
             WHERE request_id=:id AND card_id=:card ORDER BY id DESC LIMIT 1
         """), dict(id=request_id, card=card["id"]))
         if repropose and not repeat:
             keys = [link.dispatch_id for link in links if link.id == card["id"]]
-            candidates = reoffer_candidates(connection, req, card, keys, now, preference)
+            # 상담 시간 밖의 때를 또 바라면 날짜만 바꾼 후보를 되풀이하지 않고 선생님께 넘겨요.
+            again = preference.get("outside_hours") and slot_audit.offered_outside(connection, user.org_id, request_id)
+            candidates = reoffer_candidates(connection, req, card, keys, now, preference,
+                                            ask_teacher=body.ask_teacher or bool(again))
         current_round = connection.scalar(text("SELECT coalesce(max(round),0) FROM consultation_slots WHERE card_id=:id"),
                                           {"id": card["id"]})
         slots = connection.execute(text("""
@@ -452,8 +469,9 @@ def choices(user, request_id, body):
         elif body.none_fit:
             slots = reoffer(connection, req, card, candidates, preference=preference,
                             round_no=current_round + 1)
-            record(connection, req, "info_requested", card=card, actor_type="user", actor_id=user.id,
-                   preferred_times=body.preferred_times)
+            if body.preferred_times:
+                record(connection, req, "info_requested", card=card, actor_type="user", actor_id=user.id,
+                       preferred_times=body.preferred_times)
         else:
             selected = [row for row in slots if row["id"] in body.slot_ids]
             if len(selected) != len(body.slot_ids):
@@ -497,17 +515,21 @@ def source_note(connection, req):
 
 
 def _consult_questions(connection, org_id, requests):
-    """학부모 답을 기다리지만 고를 시간은 없는 상담이에요. 다른 날짜 등을 되물은 경우예요. 목록도 한 번만 읽어요."""
+    """학부모 답을 기다리지만 고를 시간은 없는 상담이에요. 다른 날짜 등을 되물은 경우예요. 목록도 한 번만 읽어요.
+    담임이 직접 쓴 답을 보낸 상담은 값이 "sent"라 정보를 더 달라는 말 대신 그 글을 보라고 해요."""
     ids = [str(req["id"]) for req in requests if (req["status"], req["type"]) == ("needs_info", "consultation")]
     if not ids:
-        return set()
-    return set(connection.scalars(text("""
-        SELECT r.id FROM requests r WHERE r.org_id=:org AND r.id=ANY(CAST(:ids AS uuid[]))
+        return {}
+    return dict(connection.execute(text("""
+        SELECT r.id,CASE WHEN (SELECT e.action='sent' AND EXISTS (SELECT FROM agent_reviews v WHERE v.org_id=e.org_id
+                AND v.card_id=e.card_id AND v.purpose='manual') FROM events e WHERE e.org_id=r.org_id AND e.request_id=r.id
+            AND e.to_status IS NOT NULL ORDER BY e.id DESC LIMIT 1) THEN 'sent' ELSE 'open' END
+        FROM requests r WHERE r.org_id=:org AND r.id=ANY(CAST(:ids AS uuid[]))
           AND EXISTS (SELECT FROM agent_dispatch d WHERE d.source_kind='request' AND d.source_id=r.id::text)
           AND NOT EXISTS (SELECT FROM cards c JOIN consultation_slots s ON (s.org_id,s.card_id)=(c.org_id,c.id)
             WHERE c.org_id=r.org_id AND c.request_id=r.id AND c.kind='consult_slots'
               AND c.status IN ('pending','in_review','unassigned') AND s.status='proposed')
-    """), {"org": org_id, "ids": ids}))
+    """), {"org": org_id, "ids": ids}).all())
 
 
 def _consult_starts(connection, org_id, requests):
@@ -524,6 +546,30 @@ def _consult_starts(connection, org_id, requests):
 def _child_names(connection, org_id, requests):
     return dict(connection.execute(text("SELECT id,display_name FROM children WHERE org_id=:org AND id=ANY(:ids)"),
                                    {"org": org_id, "ids": [r["child_id"] for r in requests if r["child_id"]]}).all())
+
+
+def consult_talk(connection, req, open_slots):
+    """보호자가 다시 들어와도 지금까지의 상담 조율을 알게 하는 칸이에요: 상담 시간, 알린 때, 여쭤본 상태, 아직 답하지 않은 물음."""
+    values = {"org": req["org_id"], "id": req["id"]}
+    wish = slot_audit.saved_wish(connection, req["org_id"], req["id"]) or {}
+    wishes = connection.execute(text("""
+        SELECT detail->>'preferred_times' AS text,created_at AS at FROM events
+        WHERE org_id=:org AND request_id=:id AND detail ? 'preferred_times' ORDER BY id
+    """), values).mappings().all()
+    asked = req["status"] == "awaiting_review" and connection.scalar(text("""
+        SELECT EXISTS (SELECT FROM cards WHERE org_id=:org AND request_id=:id AND kind='reply_draft'
+                       AND draft ? 'outside_hours' AND status IN ('pending','in_review','unassigned'))
+    """), values)
+    # 후보가 없을 때 앱이 정한 물음이에요. 담임이 보낸 글은 대화에 이미 있어요.
+    question = connection.scalar(text("""
+        SELECT c.draft->>'text' FROM cards c JOIN agent_reviews r ON (r.org_id,r.card_id)=(c.org_id,c.id)
+        WHERE c.org_id=:org AND c.request_id=:id AND r.kind='needs_info' AND r.purpose='consultation'
+          AND c.status IN ('pending','in_review','unassigned') ORDER BY c.created_at DESC,c.id DESC LIMIT 1
+    """), values) if req["status"] == "needs_info" and not open_slots else None
+    opens, closes = config.settings.work_hours
+    return {"open_hours": {"opens": f"{opens:%H:%M}", "closes": f"{closes:%H:%M}"},
+            "outside_hours": bool(wish.get("outside_hours")), "asked_teacher": bool(asked),
+            "question": question, "wishes": [dict(row) for row in wishes]}
 
 
 def linked(connection, req):
@@ -553,7 +599,9 @@ def detail(user, request_id):
         label = parent_label if parent else staff_label
         timeline = []
         events = connection.execute(text("""
-            SELECT action,to_status,detail,created_at FROM events WHERE request_id=:id AND org_id=:org
+            SELECT action,to_status,detail,created_at,action='sent' AND EXISTS (SELECT FROM agent_reviews v
+                WHERE v.org_id=events.org_id AND v.card_id=events.card_id AND v.purpose='manual') AS by_hand
+            FROM events WHERE request_id=:id AND org_id=:org
               AND (to_status IS NOT NULL OR (NOT :parent AND action='checked' AND detail ? 'scope_notice_kind'))
             ORDER BY id
         """), values).mappings().all()
@@ -569,7 +617,7 @@ def detail(user, request_id):
                          cancelled_by_parent=event["detail"].get("cancelled_by_parent", False),
                          consult_cancelled=event["action"] == "cancelled",
                          # 상담 카드의 글을 보낸 기록은 시간 후보가 아니라 되묻기다.
-                         **(dict(consult_question=event["action"] == "sent") if parent else {}))
+                         **(dict(consult_question="sent" if event["by_hand"] else event["action"] == "sent") if parent else {}))
             stage = timeline_stage(event["to_status"])
             if not timeline or timeline[-1]["label"] != name or timeline[-1]["stage"] != stage:
                 timeline.append({"label": name, "at": event["created_at"], "stage": stage})
@@ -587,6 +635,7 @@ def detail(user, request_id):
                             "requested_mode": req["consult_mode"],
                             "off_wish": slot_audit.off_wish(connection, user.org_id, request_id, [
                                 row for row in slots if row["status"] == "proposed"], datetime.now(KST)),
+                            **consult_talk(connection, req, slots),
                             "cancellations": cancellation.history(connection, user.org_id, request_id)}
         rejection = connection.execute(text("""
             SELECT a.reason_code,a.reason_text FROM approvals a JOIN cards c ON (c.id,c.org_id)=(a.card_id,a.org_id)
@@ -622,7 +671,7 @@ def detail(user, request_id):
                     "status_label": label(req["status"], req["type"], req["assignee_id"], req["parent_confirmed_at"],
                                           cancelled_by_parent=cancelled_by_parent,
                                           consult_cancelled=consult_cancelled,
-                                          **(dict(consult_question=req["id"] in _consult_questions(connection, user.org_id, [req])) if parent else {})),
+                                          **(dict(consult_question=_consult_questions(connection, user.org_id, [req]).get(req["id"], False)) if parent else {})),
                     "hold_until": _hold_until(connection, req), "source_note": source_note(connection, req)},
                 "messages": messages, "sources": [dict(row) for row in sources],
                 "timeline": timeline, "consultation": consultation,
@@ -654,11 +703,12 @@ def listing(user, status, page, size, sort, answered_by=None, classroom_id=None,
         starts = _consult_starts(connection, user.org_id, shown)
         for req in shown:
             action = None
-            question = req["id"] in questions
+            question = questions.get(req["id"], False)
             by_parent = (req["type"] in CARE_REQUEST_TYPES and req["status"] == "rejected"
                          and care.view(connection, req)["cancelled_by_parent"])
             if req["status"] == "needs_info":
-                action = "시간을 골라 주세요" if req["type"] == "consultation" and not question else "정보를 더 알려 주세요"
+                action = (CONSULT_REPLIED if question == "sent" else
+                          "시간을 골라 주세요" if req["type"] == "consultation" and not question else "정보를 더 알려 주세요")
             if req["type"] == "complaint" and req["status"] == "sent_or_booked" and req["parent_confirmed_at"] is None:
                 action = "답변을 확인해 주세요"
             items.append({**{key: req[key] for key in ("id", "type", "title", "status", "updated_at", "child_id", "created_at")},

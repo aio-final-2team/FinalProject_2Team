@@ -51,23 +51,36 @@ class Candidates(list):
 
 def last_wish(conn, org, request_id, today):
     """이 요청의 후보를 찾을 때 읽어 둔 희망 구조값. 기록이 없으면 None이고, 지난 날짜는 빼고 요일·시각만 돌려준다."""
-    wish = conn.scalar(text("""
+    wish = saved_wish(conn, org, request_id)
+    if wish is None:
+        return None
+
+    def ahead(one):
+        past = max(one.get("date_from", ""), one.get("date_to", ""), "") <= today.isoformat()
+        return {k: v for k, v in one.items() if not past or k not in ("date_from", "date_to")}
+
+    return ahead(wish) | ({"others": [ahead(one) for one in wish["others"]]} if "others" in wish else {})
+
+
+def saved_wish(conn, org, request_id):
+    return conn.scalar(text("""
         SELECT detail->'wish' FROM events WHERE org_id=:org AND request_id=:id AND detail ? 'wish'
         ORDER BY id DESC LIMIT 1
     """), dict(org=org, id=request_id))
-    if wish and max(wish.get("date_from", ""), wish.get("date_to", ""), "") <= today.isoformat():
-        return {k: v for k, v in wish.items() if k not in ("date_from", "date_to")}
-    return wish
+
+
+def offered_outside(conn, org, request_id):
+    """상담 시간 밖의 때를 바라 가까운 후보를 이미 한 번 드린 요청인지."""
+    return conn.scalar(text("""
+        SELECT EXISTS (SELECT FROM events WHERE org_id=:org AND request_id=:id AND detail->'wish'->>'outside_hours'='true')
+    """), dict(org=org, id=request_id))
 
 
 def off_wish(conn, org, request_id, offered, now):
     """보호자가 바란 때에 빈 시간이 하나도 없어 다른 때만 알려 드렸는지. 후보를 찾을 때 읽어 둔 희망과 견줘요."""
     from app.modules.consultations.slots import preference_key
 
-    wish = conn.scalar(text("""
-        SELECT detail->'wish' FROM events WHERE org_id=:org AND request_id=:id AND detail ? 'wish'
-        ORDER BY id DESC LIMIT 1
-    """), dict(org=org, id=request_id))
+    wish = saved_wish(conn, org, request_id)
     if not wish or not offered:
         return False
     key = preference_key(wish, now)
