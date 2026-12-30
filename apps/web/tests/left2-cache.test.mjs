@@ -10,3 +10,10 @@ test('[TEST] U72 다른 창에서 취소한 예약과 목록을 충돌 뒤 새�
   h.onError?.(new hooks.ApiError(409,'지금 단계에서는 할 수 없는 일이에요.','INVALID_TRANSITION'));
   assert.deepEqual(invalidated,[['request','r'],['consult-requests']]);
 });
+test('[TEST] U56 연결과 AI 규칙 충돌은 처리 결과를 새로 읽어요',()=>{
+  for(const [hook,keys] of [[hooks.useDecideJoinRequest,[['join-requests']]],[hooks.useRuleDecision,[['cards'],['memories']]]]){
+    globalThis.invalidated=[];hook().onError?.(new hooks.ApiError(409,'이미 처리했어요'));
+    assert.deepEqual(invalidated,keys);
+    globalThis.invalidated=[];hook().onError?.(new hooks.ApiError(500,'서버 오류'));assert.deepEqual(invalidated,[]);
+  }
+});
