@@ -1,0 +1,44 @@
+{
+  "case_id": "search_failure",
+  "commit": "58ef61983 (T47 working-tree delta)",
+  "injected_failure": "자료 검색 예외",
+  "expected": "카드 1장·빈 초안·미발송",
+  "actual": {
+    "card_count": 1,
+    "cards": [
+      {
+        "status": "pending",
+        "draft": {
+          "text": "",
+          "conflict": false,
+          "no_evidence": true
+        },
+        "check_result": {
+          "issues": [
+            {
+              "field": "출처",
+              "problem": "원 자료에서 이 질문과 관련된 내용을 하나도 찾지 못했어요."
+            }
+          ],
+          "passed": false,
+          "attempt": 0
+        }
+      }
+    ],
+    "dispatches": [
+      {
+        "seq": null,
+        "work_type": null,
+        "status": "done"
+      },
+      {
+        "seq": 1,
+        "work_type": "inquiry",
+        "status": "held"
+      }
+    ],
+    "sent": false
+  },
+  "elapsed_seconds": 0.282,
+  "passed": true
+}

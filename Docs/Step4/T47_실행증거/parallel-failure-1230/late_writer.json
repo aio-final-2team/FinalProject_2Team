@@ -1,0 +1,40 @@
+{
+  "case_id": "late_writer",
+  "commit": "58ef61983 (T47 working-tree delta)",
+  "injected_failure": "작성 응답 1초 제한 초과",
+  "expected": "ai_timeout 카드 1장 유지",
+  "actual": {
+    "card_count": 1,
+    "cards": [
+      {
+        "status": "pending",
+        "draft": {},
+        "check_result": {
+          "issues": [
+            {
+              "field": "출처",
+              "problem": "AI가 3분 안에 초안을 끝내지 못했어요."
+            }
+          ],
+          "passed": false,
+          "attempt": 0
+        }
+      }
+    ],
+    "dispatches": [
+      {
+        "seq": null,
+        "work_type": null,
+        "status": "done"
+      },
+      {
+        "seq": 1,
+        "work_type": "inquiry",
+        "status": "failed"
+      }
+    ],
+    "sent": false
+  },
+  "elapsed_seconds": 1.452,
+  "passed": true
+}

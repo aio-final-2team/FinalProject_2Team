@@ -1,0 +1,45 @@
+{
+  "case_id": "split_one_failure",
+  "commit": "58ef61983 (T47 working-tree delta)",
+  "injected_failure": "상담 항목에서 조회 예외",
+  "expected": "실패 항목만 빈 교사 카드; 다른 문의 홀드는 유지",
+  "actual": {
+    "card_count": 1,
+    "cards": [
+      {
+        "status": "pending",
+        "draft": {},
+        "check_result": {
+          "issues": [
+            {
+              "field": "출처",
+              "problem": "AI가 초안을 만드는 중에 오류가 나서 끝내지 못했어요."
+            }
+          ],
+          "passed": false,
+          "attempt": 0
+        }
+      }
+    ],
+    "dispatches": [
+      {
+        "seq": null,
+        "work_type": null,
+        "status": "done"
+      },
+      {
+        "seq": 1,
+        "work_type": "consultation",
+        "status": "failed"
+      },
+      {
+        "seq": 2,
+        "work_type": "inquiry",
+        "status": "held"
+      }
+    ],
+    "sent": false
+  },
+  "elapsed_seconds": 0.084,
+  "passed": true
+}

@@ -1,0 +1,41 @@
+{
+  "case_id": "memory_failure",
+  "commit": "58ef61983 (T47 working-tree delta)",
+  "injected_failure": "기억 조회 함수가 예외를 던짐",
+  "expected": "문서 근거 초안 유지·memory_unavailable 표시 없음",
+  "actual": {
+    "card_count": 1,
+    "cards": [
+      {
+        "status": "pending",
+        "draft": {
+          "text": "[TEST] 자료에는 물통을 챙기라고 적혀 있어요.",
+          "partial": false,
+          "conflict": false,
+          "no_evidence": false
+        },
+        "check_result": {
+          "issues": [],
+          "passed": true,
+          "attempt": 1
+        }
+      }
+    ],
+    "dispatches": [
+      {
+        "seq": null,
+        "work_type": null,
+        "status": "done"
+      },
+      {
+        "seq": 1,
+        "work_type": "inquiry",
+        "status": "done"
+      }
+    ],
+    "sent": false,
+    "memory_reader_called": true
+  },
+  "elapsed_seconds": 0.062,
+  "passed": true
+}
