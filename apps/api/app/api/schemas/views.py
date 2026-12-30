@@ -235,6 +235,8 @@ class EvidenceView(SourceOut):
     is_current: bool
     source_kind: Literal["document", "director_instruction"] = Field(
         default="document", description="원 자료 인용인지, 선생님에게만 보이는 원장님 지시인지")
+    chunk_id: int | None = Field(default=None, description="원 자료 조각 ID. 수정 발송 때 보호자에게 뺄 근거를 고를 때 써요")
+    parent_visible: bool | None = Field(default=None, description="보호자에게 공개되는 자료인지")
 
 
 class ParentChoice(BaseModel):

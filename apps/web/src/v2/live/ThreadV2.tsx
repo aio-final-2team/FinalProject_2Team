@@ -2,7 +2,7 @@ import { AGENT } from "@/domain/agentNames";
 import type { Cancellation } from "@/api/requests";
 import { Fragment, lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useSession } from "@/app/session";
-import { dropDraft, keepDraft, readDraft } from "@/lib/draft";
+import { dropDraft, dropEvidenceDraft, keepDraft, keepEvidenceDraft, readDraft, readEvidenceDraft, type EvidenceDraft } from "@/lib/draft";
 import { allowDraftLeave } from "@/lib/draftGuard";
 import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router";
 import { useAiAnswered, useRequest } from "@/api/requests";
@@ -173,6 +173,7 @@ export default function ThreadV2() {
   /* 고쳐 쓰던 답장은 이 글에만 남긴다. 받은함·사진 화면에 다녀오거나 새로 열어도 그대로고(12/30 QA), 보내거나 '처음 초안으로'를 누르거나 로그아웃하면 지운다 */
   const { user } = useSession();
   const editKey = `reply.${user?.id}.${cardId}`;
+  const evKey = `reply.ev.${user?.id}.${cardId}`;
   const [edit, setEditText] = useState(() => readDraft(editKey));
   const setEdit = (text: string | null) => { setEditText(text); keepDraft(editKey, text ?? ""); };
   const [sent, setSent] = useState(false);
@@ -181,6 +182,15 @@ export default function ThreadV2() {
   const [busy, setBusy] = useState(false);
   const [slot, setSlot] = useState<number>();
   const [typing, setTyping] = useState(false);
+  const [evDraft, setEvDraftState] = useState<EvidenceDraft>(() => readEvidenceDraft(evKey));
+  const setEvidenceDraft = (next: EvidenceDraft) => { setEvDraftState(next); keepEvidenceDraft(evKey, next); };
+  const prevEditKey = useRef(editKey);
+  useEffect(() => {
+    if (prevEditKey.current === editKey) return;
+    prevEditKey.current = editKey;
+    setEditText(readDraft(editKey));
+    setEvDraftState(readEvidenceDraft(evKey));
+  }, [editKey, evKey]);
   /* 12/23 상태별 행동: 이유 시트 */
   const [sheet, setSheet] = useState<SheetKind | null>(null);
   /* 답장하면서 앨범에 사진 보내기: 고르는 시트와, 이 글에서 앨범으로 보낸 장수 */
@@ -226,12 +236,27 @@ export default function ThreadV2() {
   const originalDraft = d.card.draft.text ?? "";
   const draft = edit ?? originalDraft;
   const changed = edit !== null && edit !== originalDraft;
+  const attachable = d.evidence.filter((e): e is Evidence & { chunk_id: number } => typeof e.chunk_id === "number" && e.parent_visible === true && e.source_kind !== "director_instruction");
+  const excluded = evDraft.excluded;
+  const dropAll = evDraft.dropAll === true;
+  const excludedSet = new Set(excluded);
+  const isExcluded = (id: number) => dropAll || excludedSet.has(id);
+  const keptAttachable = attachable.filter((e) => !isExcluded(e.chunk_id));
+  const dropEvidence = (dropAll && attachable.length > 0) || (excluded.length > 0 && keptAttachable.length < attachable.length);
+  const toggleEvidence = (id: number) => {
+    if (dropAll) {
+      setEvidenceDraft({ excluded: attachable.filter((e) => e.chunk_id !== id).map((e) => e.chunk_id), dropAll: false });
+      return;
+    }
+    const next = excluded.includes(id) ? excluded.filter((x) => x !== id) : [...excluded, id];
+    setEvidenceDraft({ excluded: next, dropAll: false });
+  };
   const choices = d.parent_choices ?? [];
   const picked = slot ?? choices[0]?.slot_id;
   /* 받은함·홈의 목록과 숫자는 30초 동안 옛것을 쓰므로, 처리한 뒤에는 모두 새로 읽는다 */
   const refresh = () => { void qc.invalidateQueries(); };
   /* 잘 됐다는 안내는 화면이 바뀌어도 위에 남는다(12/25). 기다리지 않고 바로 돌아간다 */
-  const done = (title: string, sub?: string, to = back.to) => { dropDraft(editKey); setSent(true); toast({ kind: "ok", title, sub }); refresh(); allowDraftLeave(); nav(to, to !== back.to && from ? { state: { back: from } } : undefined); };
+  const done = (title: string, sub?: string, to = back.to) => { dropDraft(editKey); dropEvidenceDraft(evKey); setSent(true); toast({ kind: "ok", title, sub }); refresh(); allowDraftLeave(); nav(to, to !== back.to && from ? { state: { back: from } } : undefined); };
   /* 409면 최신 글을 새로 불러온다(쓰던 답장은 그대로 둔다). 새로 고치라는 말만 하면 옛 판으로 계속 막힌다 */
   const failed = (error: unknown, fallback: string) => {
     if (error instanceof ApiError && error.status === 409) {
@@ -243,7 +268,12 @@ export default function ThreadV2() {
     if (lock.current) return;
     lock.current = true; setBusy(true); setSendError("");
     try {
-      await api(`/api/v1/cards/${cardId}/decisions`, { method: "POST", body: JSON.stringify({ version: d.card.version, decision: changed ? "edit_approve" : "approve", ...(changed ? { edited_content: { text: draft } } : {}) }) });
+      const edited = changed || dropEvidence;
+      const editedContent = {
+        text: draft,
+        ...(dropEvidence ? { evidence_chunk_ids: keptAttachable.map((e) => e.chunk_id) } : {}),
+      };
+      await api(`/api/v1/cards/${cardId}/decisions`, { method: "POST", body: JSON.stringify({ version: d.card.version, decision: edited ? "edit_approve" : "approve", ...(edited ? { edited_content: editedContent } : {}) }) });
       done("보호자에게 보냈어요", mixed.length ? "이 글에 이어 갈 일이 남아 있어요" : undefined);
     } catch (error) {
       failed(error, "보내지 못했어요. 쓴 글은 그대로 있어요. 다시 눌러 주세요.");
@@ -579,9 +609,36 @@ export default function ThreadV2() {
           <div className={`composer${typing ? " on" : ""}`}>
             {originalDraft && <div className="row" style={{ gap: 8, marginBottom: 4 }}>
               {originalDraft && <span className="chip ai">{changed ? "AI 초안 · 고침" : "AI 초안"}</span>}
-              {changed && <button type="button" className="cap" style={{ marginLeft: "auto", color: "var(--blue)", fontWeight: 700, background: "none", border: 0, padding: "4px 0", cursor: "pointer", flex: "none" }} onClick={() => setEdit(null)}>처음 초안으로</button>}
+              {(changed || dropEvidence) && <button type="button" className="cap" style={{ marginLeft: "auto", color: "var(--blue)", fontWeight: 700, background: "none", border: 0, padding: "4px 0", cursor: "pointer", flex: "none" }} onClick={() => { setEdit(null); setEvidenceDraft({ excluded: [], dropAll: false }); }}>처음 초안으로</button>}
               <span className="ag">{AGENT.reply}</span>
             </div>}
+            {attachable.length > 0 && (
+              <details key={cardId} className="ev-pick" style={{ marginBottom: 6 }}>
+                <summary className="cap" style={{ cursor: "pointer", minHeight: 28, display: "inline-flex", alignItems: "center", gap: 2, listStyle: "none", fontWeight: 600 }}>
+                  {`함께 보낼 근거 ${keptAttachable.length}개`}{keptAttachable.length === 0 ? " · 답장만 보내요" : ""}
+                  <span className="chev" style={{ display: "inline-flex" }}><Chev /></span>
+                </summary>
+                <div className="chips" style={{ minWidth: 0, maxWidth: "100%", marginTop: 4 }}>
+                  {attachable.map((e) => {
+                    const out = isExcluded(e.chunk_id);
+                    const label = [e.document_title ?? e.title ?? "원 자료", e.location].filter(Boolean).join(" · ");
+                    return (
+                      <button
+                        key={e.chunk_id}
+                        type="button"
+                        className="chip"
+                        aria-pressed={!out}
+                        onClick={() => toggleEvidence(e.chunk_id)}
+                        style={{ cursor: "pointer", gap: 4, maxWidth: "100%", opacity: out ? 0.5 : 1, textDecoration: out ? "line-through" : "none" }}
+                      >
+                        <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{label}</span>
+                        <span aria-hidden="true">{out ? "+" : "×"}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </details>
+            )}
             {directed && originalDraft && !changed && <p className="fn" style={{ margin: "0 0 6px" }}>AI는 원장님 지시를 보지 못해요. 답에 들어갔는지 확인해 주세요.</p>}
             {compactDraft && <p className="fn" style={{ margin: "0 0 6px" }}>{did && `${did}. `}내용을 확인하고 보내 주세요.</p>}
             <div className="row" style={{ gap: 8, alignItems: "flex-end" }}>
@@ -595,7 +652,14 @@ export default function ThreadV2() {
                 ref={grow}
                 onFocus={() => setTyping(true)}
                 onBlur={() => setTyping(false)}
-                onChange={(e) => { setEdit(e.target.value); grow(e.target); }}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  if (!next.trim() && draft.trim() && originalDraft.trim() && attachable.length > 0) {
+                    setEvidenceDraft({ excluded: attachable.map((x) => x.chunk_id), dropAll: true });
+                  }
+                  setEdit(next);
+                  grow(e.target);
+                }}
               />
               {mustEdit ? <button type="button" className="b1 send" onClick={() => barRef.current?.querySelector("textarea")?.focus()}>초안 고쳐 쓰기</button>
               /* 누르는 순간 입력창 포커스가 빠지면 글자판이 내려가며 자리가 움직여 첫 누름이 빗나갔다(12/24 실물 폰). 포커스를 두고 보낸다 */

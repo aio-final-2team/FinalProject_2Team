@@ -5,6 +5,7 @@ import { SymbolMark } from "@/components/Brand";
 import { useAiAnswered, TYPE_LABEL } from "@/api/requests";
 import { Link, Navigate, useParams, useSearchParams } from "react-router";
 import { keepPreviousData, useQueries, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { inboxReviewCount } from "@/api/cards";
 import { ApiError, api } from "@/api/client";
 import { Chev } from "./Icons";
 import { ListRow } from "./ListRow";
@@ -112,8 +113,19 @@ export default function InboxV2() {
   const tabCount = (k: "needs_review" | "in_progress") => {
     const wait = k === "in_progress", left = new Set(mixed.left.map((c) => c.id));
     const list = lists[wait ? 1 : 0].data?.items ?? [], more = side[wait ? 1 : 0].data;
-    return list.filter((c) => c.kind !== "daily_note" && !(wait && left.has(c.id))).length
-      + (more?.total ?? 0) - (more?.items ?? []).filter((c) => (wait ? left.has(c.id) : c.kind === "director_report")).length + (wait ? 0 : left.size);
+    if (!wait) {
+      return inboxReviewCount({
+        role: "teacher",
+        reviewTotal: list.length,
+        reviewItems: list,
+        uncertainTotal: more?.total ?? 0,
+        uncertainItems: more?.items ?? [],
+        excludedReports: (more?.items ?? []).filter((c) => (c.kind === "director_report")).length,
+        mixedCount: left.size,
+      });
+    }
+    return list.filter((c) => c.kind !== "daily_note" && !left.has(c.id)).length
+      + (more?.total ?? 0) - (more?.items ?? []).filter((c) => left.has(c.id)).length;
   };
   const holds = allHolds.filter((i) => !elsewhere.has(i.id));
   const [leaving, setLeaving] = useState<string[]>([]);
@@ -121,7 +133,7 @@ export default function InboxV2() {
   const [judgeErr, setJudgeErr] = useState("");
   const settle = (id: string) => {
     setLeaving((v) => [...v, id]);
-    setTimeout(() => { void qc.invalidateQueries({ queryKey: ["v2-inbox"] }); void qc.invalidateQueries({ queryKey: ["v2-urgent"] }); setLeaving((v) => v.filter((x) => x !== id)); }, 260);
+    setTimeout(() => { void qc.invalidateQueries({ queryKey: ["v2-inbox"] }); void qc.invalidateQueries({ queryKey: ["v2-urgent"] }); void qc.invalidateQueries({ queryKey: ["cards"] }); setLeaving((v) => v.filter((x) => x !== id)); }, 260);
   };
   const normal = async (j: CardItem) => {
     setJudgeErr("");

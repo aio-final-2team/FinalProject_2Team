@@ -6,7 +6,7 @@ import { TabBar, tabOn } from "@/components/TabBar";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { careToCheck, useCareRequests } from "@/api/care";
-import { useCards } from "@/api/cards";
+import { inboxReviewCount, useCards } from "@/api/cards";
 import { useNotes } from "@/api/notes";
 import { useFollowups, useReviewList } from "@/api/reviews";
 import { todayKST } from "@/domain/notes";
@@ -45,7 +45,23 @@ export function StaffLayout({ role }: { role: Exclude<Role, "parent"> }) {
     return () => { window.history.scrollRestoration = prior; };
   }, []);
   const nav = useNavigate();
-  const { data } = useCards("review");
+  const { data } = useCards("review", "all", role === "director");
+  /* 담임 받은함 배지도 InboxV2('선생님 차례')와 같은 v2-inbox 캐시·전체 페이지를 써서 목록과 숫자가 어긋나지 않게 한다 */
+  const v2Review = useQuery({
+    enabled: role === "teacher",
+    queryKey: ["v2-inbox", "all", "needs_review"],
+    refetchInterval: 30_000,
+    queryFn: async () => {
+      const first = await api<{ items: { id: string; kind: string }[]; total: number }>("/api/v1/cards?filter=needs_review&size=100&page=1");
+      const items = [...first.items];
+      for (let page = 2; page <= 100 && items.length < first.total; page++) {
+        const next = await api<{ items: { id: string; kind: string }[]; total: number }>(`/api/v1/cards?filter=needs_review&size=100&page=${page}`);
+        if (!next.items.length) break;
+        items.push(...next.items);
+      }
+      return { ...first, items };
+    },
+  });
   const today = todayKST();
   const classroomId = role === "teacher" ? user?.classroom_ids[0] : undefined;
   const notes = useNotes(classroomId, today);
@@ -61,8 +77,15 @@ export function StaffLayout({ role }: { role: Exclude<Role, "parent"> }) {
     queryFn: () => api<{ total: number }>("/api/v1/cards?filter=needs_review&kind=daily_note&size=1"),
   }).data?.total ?? 0;
   const mixed = useFollowups(role === "teacher");
-  /* 알림장 몫은 전체 수와 같은 응답에서 뺀다. 따로 읽은 batches로 빼면 그쪽만 먼저 늘어 '-1'이 된다 */
-  const review = (data?.counts.review ?? 0) - (data?.items.filter((c) => c.kind === "daily_note").length ?? 0) + mixed.left.length + (judge.data?.items.filter((c) => c.kind !== "director_report").length ?? 0);
+  const teacherReview = role === "teacher" ? v2Review.data : undefined;
+  const review = inboxReviewCount({
+    role,
+    reviewTotal: teacherReview ? teacherReview.items.length : (data?.counts.review ?? 0),
+    reviewItems: teacherReview ? teacherReview.items : (data?.items ?? []),
+    uncertainTotal: judge.data?.total,
+    uncertainItems: judge.data?.items,
+    mixedCount: mixed.left.length,
+  });
   /* 12/22 받은함 숫자 = 보호자 글 확인 필요, 홈 숫자 = AI가 확인을 기다리는 일(검토함).
      오늘 케어 요청은 홈의 '오늘 케어' 카드가 이미 세므로 홈 탭 배지에서 빼고(AgentSummary와 같은 기준), 다른 날 케어·상담 준비처럼 홈 '정해 주세요'에 뜨는 항목만 센다 */
   const reviewList = useReviewList(role === "teacher" ? undefined : false);

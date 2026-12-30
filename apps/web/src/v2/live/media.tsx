@@ -89,7 +89,7 @@ export function AiLine({ who, children }: { who?: string; children: React.ReactN
 }
 
 /** 근거 두 모양을 함께 받는다: 카드 상세 EvidenceView(document_title·effective_from·quote), /staff/ask StaffEvidence(title·effective_date, 인용 없음) */
-export type Evidence = { source_kind?: "document" | "director_instruction"; document_id?: string; document_title?: string; title?: string; location?: string | null; effective_from?: string | null; effective_date?: string | null; quote?: string | null };
+export type Evidence = { source_kind?: "document" | "director_instruction"; document_id?: string; document_title?: string; title?: string; location?: string | null; effective_from?: string | null; effective_date?: string | null; quote?: string | null; chunk_id?: number | null; parent_visible?: boolean | null };
 const evTitle = (e: Evidence) => e.document_title ?? e.title ?? "원 자료";
 const evWhere = (e: Evidence) => {
   const where = e.location?.trim();

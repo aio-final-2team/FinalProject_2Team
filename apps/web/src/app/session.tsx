@@ -94,7 +94,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const forget = (keepUserId?: string | null) => {
     qc.clear();
     if (!keepUserId) clearPick();
-    try { localStorage.removeItem(BUS_RUN_KEY); } catch { /* 저장이 막히면 남은 것도 없다 */ }
+    try {
+      localStorage.removeItem(BUS_RUN_KEY);
+      if (!keepUserId) {
+        for (const k of Object.keys(localStorage)) if (k.startsWith("yuchion.cardDraft.")) localStorage.removeItem(k);
+      }
+    } catch { /* 저장이 막히면 남은 것도 없다 */ }
     clearV2Session(keepUserId);
   };
   const acceptLogin = (r: LoginOut, clearCache = true) => {
@@ -208,8 +213,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       sessionStorage.removeItem(ACCOUNT_KEY);
       sessionStorage.removeItem(SPLASH_KEY);
       clearV2Session();
-      /* 쓰다 만 학부모 요청 글은 같은 폰의 다음 사용자에게 보이면 안 된다(QA 2차) */
-      for (const k of Object.keys(localStorage)) if (k.startsWith("yuchion.newRequest") || k.startsWith(DRAFT_PREFIX) || k.startsWith("yuchion.input.") || k.startsWith("yuchion.plainOk.")) localStorage.removeItem(k);
+      /* 쓰다 만 학부모 요청 글과 받은함 임시 글·뺀 근거는 같은 폰의 다음 사용자에게 보이면 안 된다(QA 2차) */
+      for (const k of Object.keys(localStorage)) if (k.startsWith("yuchion.newRequest") || k.startsWith(DRAFT_PREFIX) || k.startsWith("yuchion.cardDraft.") || k.startsWith("yuchion.input.") || k.startsWith("yuchion.plainOk.")) localStorage.removeItem(k);
     } catch {
       /* 무시 */
     }

@@ -88,6 +88,16 @@ def hand_over_prep(conn: Connection, org_id: UUID, booking_id: UUID, teacher_id:
     """), dict(org=org_id, key=str(booking_id), teacher=teacher_id))
 
 
+def hand_over_dispatches(conn: Connection, org_id: UUID, dispatch_ids: list[UUID], teacher_id: UUID) -> None:
+    """담당을 바꾼 카드에 연결된 배정의 담당자를 새 담당으로 갱신한다."""
+    if not dispatch_ids:
+        return
+    conn.execute(text("""
+        UPDATE agent_dispatch SET teacher_id=:target,updated_at=clock_timestamp()
+        WHERE org_id=:org AND id=ANY(:ids)
+    """), dict(org=org_id, target=teacher_id, ids=list(dispatch_ids)))
+
+
 def enqueue_document(conn: Connection, org_id: UUID, document_id: UUID, kind: str) -> UUID | None:
     """자료 한 판에 한 번 하는 일. 판은 안 바뀌어서 그 ID가 곧 사건이고, 이미 등록했으면 None이다. 반·아이·담임이 없다."""
     key = uuid5(document_id, kind)
@@ -122,6 +132,16 @@ def reopen_dispatch(conn: Connection, org_id: UUID, dispatch_id: UUID) -> bool:
     if row:
         _record(conn, row, "checked", retry_reset=True)
     return row is not None
+
+
+def close_unclaimed(conn: Connection, org_id: UUID, dispatch_ids: list[UUID]) -> None:
+    """선점되지 않은 열린 배정만 닫는다. 선점 중인 워커는 lease를 유지해 스스로 정리하게 둔다."""
+    if not dispatch_ids:
+        return
+    conn.execute(text("""
+        UPDATE agent_dispatch SET status='done',updated_at=clock_timestamp()
+        WHERE org_id=:org AND id=ANY(CAST(:ids AS uuid[])) AND status='open' AND lease_until IS NULL
+    """), dict(org=org_id, ids=list(dispatch_ids)))
 
 
 def _claimed(conn, org_id, claim):
