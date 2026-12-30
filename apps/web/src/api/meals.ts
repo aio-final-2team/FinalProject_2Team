@@ -43,7 +43,7 @@ export function useNextMeal(today: string) {
 }
 
 /** 번호가 하나도 없는 끼니. 아무 말이 없으면 알레르기 재료가 없다고 읽히니 표시가 없다고 적는다 */
-export const NO_MARK = "알레르기 표시 없음";
+export const NO_MARK = "원문에 알레르기 번호가 없어요";
 /** 표시가 없다는 말만으로는 안 들었다고 읽히니, 모르는 음식은 모른다고 적는다 */
 export const allergyLine = (a: MealAllergy) => a.answer === "yes" ? `${a.item} 들어가요 · ${a.foods.join(", ")}` : `${a.item} 아직 확인 안 됐어요 · ${a.foods.join(", ")}`;
 export const noMark = (m: Meal) => m.dishes.length > 0 && !m.dishes.some((d) => d.numbers.length > 0);
