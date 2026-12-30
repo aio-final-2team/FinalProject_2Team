@@ -491,6 +491,45 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
       security:
       - HTTPBearer: []
+  /api/v1/organization/phone:
+    put:
+      tags:
+      - 가입·원 명단
+      summary: 원 대표 전화번호 적기
+      operationId: org_phone_api_v1_organization_phone_put
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrgPhone'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrgPhone'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Unprocessable Entity
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+      - HTTPBearer: []
   /api/v1/classrooms:
     post:
       tags:
@@ -10792,6 +10831,11 @@ components:
           format: date
           title: Care Date
           description: 투약·귀가를 할 날(KST). 오늘 케어·알림장·AI 답은 이 날짜로 걸러요
+        urgent:
+          type: boolean
+          title: Urgent
+          description: 급한 글로 읽었는지. 보호자 화면은 답을 기다리지 말고 전화하라고 알려요
+          default: false
         sort_minute:
           anyOf:
           - type: integer
@@ -13774,6 +13818,12 @@ components:
             $ref: '#/components/schemas/MembershipOut'
           type: array
           title: Memberships
+        org_phone:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Org Phone
+          description: 원장이 적어 둔 원 대표 전화번호. 아직 없으면 null이에요
       type: object
       required:
       - user
@@ -15833,6 +15883,19 @@ components:
       - kind
       - problem
       title: OpenCheck
+    OrgPhone:
+      properties:
+        phone:
+          anyOf:
+          - type: string
+            pattern: ^(?:0[0-9]{1,3}-?[0-9]{3,4}-?[0-9]{4}|1[0-9]{3}-?[0-9]{4})$
+          - type: 'null'
+          title: Phone
+          description: 원 대표 전화번호. null이면 지워요
+      type: object
+      required:
+      - phone
+      title: OrgPhone
     Overview:
       properties:
         menu_tasks:
@@ -17176,6 +17239,11 @@ components:
           - type: 'null'
           title: Care Date
           description: 투약·귀가를 할 날(KST). 다른 요청은 null
+        urgent:
+          type: boolean
+          title: Urgent
+          description: 급한 글로 읽었는지. 보호자 화면은 답을 기다리지 말고 전화하라고 알려요
+          default: false
       type: object
       required:
       - id
@@ -18470,6 +18538,11 @@ components:
           - type: 'null'
           title: Care Date
           description: 투약·귀가를 할 날(KST). 다른 요청은 null
+        urgent:
+          type: boolean
+          title: Urgent
+          description: 급한 글로 읽었는지. 보호자 화면은 답을 기다리지 말고 전화하라고 알려요
+          default: false
         classroom_id:
           anyOf:
           - type: string

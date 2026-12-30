@@ -22,6 +22,7 @@ export const Ic = {
   all: <svg {...S(22)}><rect x="4" y="4" width="6.5" height="6.5" rx="1.5" /><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5" /><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5" /><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5" /></svg>,
   bell: <svg {...S(22)}><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z" /><path d="M10 20a2 2 0 0 0 4 0" /></svg>,
   bus: <svg {...S(18)}><rect x="5" y="4" width="14" height="13" rx="3" /><path d="M5 11h14M8 20v-3M16 20v-3" /></svg>,
+  call: <svg {...S(18)}><path d="M6 4h3l1.5 4.5L8.5 10a12 12 0 0 0 5.5 5.5l1.5-2L20 15v3a2 2 0 0 1-2.2 2A15.5 15.5 0 0 1 4 6.2 2 2 0 0 1 6 4z" /></svg>,
   check: <svg {...S(16, 2)}><path d="m5 12 4.5 4.5L19 7" /></svg>,
   plus: <svg {...S(20, 2)}><path d="M12 5v14M5 12h14" /></svg>,
   chev: <svg {...S(16)}><path d="m9 6 6 6-6 6" /></svg>,

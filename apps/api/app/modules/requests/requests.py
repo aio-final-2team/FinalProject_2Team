@@ -650,7 +650,7 @@ def listing(user, status, page, size, sort, answered_by=None, classroom_id=None,
                                                        consult_cancelled=req["id"] in cancelled, consult_question=question),
                           "next_action": action, "care_date": (req.get("care_date") or req["created_at"].astimezone(KST).date())
                           if req["type"] in CARE_REQUEST_TYPES else None,
-                          "hold_until": holds.get(req["id"])})
+                          "hold_until": holds.get(req["id"]), "urgent": "urgent" in (req["urgency"], req["risk_level"])})
         return {"items": items, "total": len(requests), "page": page, "size": size}
 
 
@@ -710,7 +710,7 @@ def staff_listing(user, status, page, size, sort, answered_by, classroom_id, typ
                                                       consult_cancelled=req["id"] in consult_cancelled),
                           "next_action": ("confirm" if req["status"] == "received" else
                                           "complete" if req["status"] == "assigned" else None) if is_care else None,
-                          "hold_until": holds.get(req["id"])})
+                          "hold_until": holds.get(req["id"]), "urgent": "urgent" in (req["urgency"], req["risk_level"])})
         return {"items": items, "total": len(requests), "page": page, "size": size}
 
 

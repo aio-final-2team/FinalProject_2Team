@@ -199,7 +199,8 @@ def listing(user, status, page, size, sort, answered_by=None, classroom_id=None,
                     "updated_at": r.updated_at, "created_at": r.created_at,
                     "consult_start": (b := store.confirmed_booking_of(r.id)) and b.period["start"],
                     "next_action": action, "hold_until": store.hold_until_of(r.id),
-                    "child_id": r.child_id, "child_name": _child_name(r), "care_date": (r.care_date or r.created_at.astimezone(KST).date()) if r.type in CARE_REQUEST_TYPES else None}
+                    "child_id": r.child_id, "child_name": _child_name(r), "care_date": (r.care_date or r.created_at.astimezone(KST).date()) if r.type in CARE_REQUEST_TYPES else None,
+                    "urgent": "urgent" in (r.urgency, r.risk_level)}
         return {"items": [item(r) for r in requests[(page-1)*size:page*size]], "total": len(requests), "page": page, "size": size}
 
 
@@ -243,7 +244,7 @@ def staff_listing(user, status, page, size, sort, answered_by, classroom_id, typ
                                                       consult_cancelled=req.id in cancelled),
                           "next_action": ("confirm" if req.status == "received" else
                                           "complete" if req.status == "assigned" else None) if is_care else None,
-                          "hold_until": store.hold_until_of(req.id)})
+                          "hold_until": store.hold_until_of(req.id), "urgent": "urgent" in (req.urgency, req.risk_level)})
         return {"items": items, "total": len(rows), "page": page, "size": size}
 
 

@@ -32,6 +32,7 @@ class RequestItem(BaseModel):
     child_id: UUID | None = Field(default=None, description="어느 아이의 요청인지")
     child_name: str | None = Field(default=None, description="그 아이 이름. 아이가 둘 이상인 가정에서 나눠 보여요")
     care_date: date | None = Field(default=None, description="투약·귀가를 할 날(KST). 다른 요청은 null")
+    urgent: bool = Field(default=False, description="급한 글로 읽었는지. 보호자 화면은 답을 기다리지 말고 전화하라고 알려요")
 
 
 class RequestList(Page):

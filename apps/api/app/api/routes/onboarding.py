@@ -12,7 +12,7 @@ from app.api.schemas.auth import LoginOut
 from app.api.schemas.common import errors
 from app.api.schemas.onboarding import (
     ChildIn, ChildPatch, ChildResponse, ClassroomIn, ClassroomResponse, DirectoryList,
-    DirectorIn, StaffIn, StaffResponse,
+    DirectorIn, OrgPhone, StaffIn, StaffResponse,
 )
 from app.core.account_auth import CurrentAccount, current_account, signup_account
 from app.core.auth import CurrentUser, require_roles
@@ -31,6 +31,11 @@ def directory(q: Annotated[NulFreeString, Query(max_length=100)] = "",
 def director(body: DirectorIn, account: CurrentAccount = Depends(signup_account)):
     user_id = backend.onboarding.open_director(account, body)
     return account_login(backend.accounts.get_account(account.id), user_id)
+
+
+@router.put("/organization/phone", response_model=OrgPhone, responses=errors(401, 403, 422), summary="원 대표 전화번호 적기")
+def org_phone(body: OrgPhone, user: CurrentUser = Depends(require_roles("director"))):
+    return {"phone": backend.onboarding.set_org_phone(user, body.phone)}
 
 
 @router.post("/classrooms", status_code=201, response_model=ClassroomResponse, responses=errors(401, 403, 409, 422))

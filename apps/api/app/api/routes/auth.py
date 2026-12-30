@@ -133,7 +133,9 @@ def switch(body: SwitchIn, account: CurrentAccount = Depends(current_account)):
 
 @router.get("/me", response_model=MeOut, responses=errors(401), summary="내 정보 (FR-01)")
 def me(user: CurrentUser = Depends(current_user)) -> MeOut:
-    return _me(backend.users.get_user(user.id))
+    detail = _me(backend.users.get_user(user.id))
+    detail.org_phone = backend.onboarding.org_phone(user.org_id)
+    return detail
 
 
 @router.get("/auth/kakao/authorize-url", response_model=KakaoAuthorizeOut, responses=errors(422),
