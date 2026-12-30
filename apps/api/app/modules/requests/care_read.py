@@ -137,7 +137,7 @@ def propose(req_type, body, fields, model, *, sent=None, children=(), events=(),
         # 아직 읽지 않은 분리 부탁만 'none'이라는 명시적인 답을 받으면 보낸 날로 정해요.
         # 후속 글에 날 말이 없거나 답에서 날짜가 빠졌으면 이미 정한 날·날짜 확인을 그대로 둬요.
         if said == "none" and (filled or {}).get("date_read_pending"):
-            values[DATE_FIELD] = sent
+            values[DATE_FIELD] = "check" if filled.get("date_named_before") else sent
         elif said not in (None, "none"):
             values[DATE_FIELD] = read_date(row["date"] if row and said != "unclear" else said, sent)
     if "children" in data:
@@ -200,6 +200,7 @@ def apply_read(connection, row, values):
     if unclear or day:
         detail.pop("date_read_pending", None)
         detail.pop("date_context", None)
+        detail.pop("date_named_before", None)
     for other in commands.other_days(connection, row) if many else ():
         if not empty_fields(row["type"], {k: v for k, v in other["care_detail"].items() if k != READ_MARK}):  # 빈 칸이 있는 날은 제 차례에 스스로 읽어요
             marked = {**other["care_detail"], "care_checks": sorted({*(other["care_detail"].get("care_checks") or ()), "medications"})}
