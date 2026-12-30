@@ -8,6 +8,7 @@ from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
 from app.core.constants import CARE_REQUEST_TYPES
+from app.core.care_date import care_day_sql
 from app.core.log_policy import visible_events
 from app.core.request_rules import classify, RECLASSIFY_TYPES
 from app.modules.documents.tools import DAYS_BEFORE, RECORD_DAYS
@@ -86,7 +87,7 @@ def _rows(conn, org_id, scope, types, *, day=None, since=None):
         FROM requests r WHERE org_id=:org AND classroom_id=:room AND type=ANY(:types)
           AND (CAST(:child AS uuid) IS NULL OR child_id=:child)
           AND (CAST(:parent AS uuid) IS NULL OR requester_id=:parent)
-          AND (CAST(:day AS date) IS NULL OR COALESCE(care_date,(created_at AT TIME ZONE 'Asia/Seoul')::date)=:day)
+          AND (CAST(:day AS date) IS NULL OR ({care_day_sql()})=:day)
           AND (CAST(:since AS interval) IS NULL OR created_at>=now()-CAST(:since AS interval))
           AND created_at<=now() ORDER BY created_at,id
     """), dict(org=org_id, room=scope.classroom_id, child=scope.child_id, parent=scope.guardian_id,
@@ -97,10 +98,10 @@ def _rows(conn, org_id, scope, types, *, day=None, since=None):
 def legacy_care_requests(conn, req, day):
     from app.modules.requests.care import view
 
-    rows = conn.execute(text("""
+    rows = conn.execute(text(f"""
         SELECT r.id,r.org_id,r.type,r.body,r.status,r.care_detail,r.care_date FROM requests r
         WHERE r.org_id=:org AND r.child_id=:child AND r.type IN ('medication','pickup')
-          AND COALESCE(r.care_date,(r.created_at AT TIME ZONE 'Asia/Seoul')::date)=:day
+          AND ({care_day_sql()})=:day
           AND EXISTS (SELECT 1 FROM child_guardians g WHERE (g.org_id,g.child_id,g.user_id)=(:org,:child,:parent))
         ORDER BY r.created_at DESC,r.id LIMIT 5
     """), dict(org=req["org_id"], child=req["child_id"], parent=req["requester_id"], day=day)).mappings().all()

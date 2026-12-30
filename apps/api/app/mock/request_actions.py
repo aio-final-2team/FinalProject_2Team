@@ -3,10 +3,12 @@
 from datetime import timedelta
 
 from app.core.schedule import KST
+from app.core.care_date import care_day
 from app.core.errors import ApiError
 from app.core.consents import require_complete
 from app.core.care import request_intent, together
 from app.core.constants import CARE_REQUEST_TYPES
+from app.core.request_rules import waiting_state
 from app.api.labels import notice_kinds, parent_label, resolution, staff_label, timeline_stage
 from app.api.schemas.common import Period
 from app.api.schemas.requests import (ConsultationOut, MessageOut, RequestDetailOut,
@@ -44,11 +46,43 @@ def detail(user, request_id):
                 timeline.append(TimelineItem(label=text, at=e.created_at, stage=stage))
         consultation = None
         if req.type == "consultation":
+            all_slots = store.slots_of_request(req.id)
+            visible_slots = [
+                s for s in all_slots if s.status != "discarded"
+                and (s.status != "proposed" or not store.slot_conflicts(req.org_id, s.teacher_id, s.room_id, s.period, req.consult_mode))
+            ]
+            booking = consultation_video.confirmed(req.id)
+            chosen_rows = sorted(
+                (s for s in all_slots if s.chosen_at is not None),
+                key=lambda s: (s.chosen_at, s.round, s.rank, s.id),
+                reverse=True,
+            )
+            current_chosen = [s for s in visible_slots if s.status == "chosen_by_parent"]
+            if booking:
+                confirmed_slot = next((s for s in visible_slots if s.status == "confirmed"), None)
+                group = ((confirmed_slot.card_id, confirmed_slot.round) if confirmed_slot
+                         else ((chosen_rows[0].card_id, chosen_rows[0].round) if chosen_rows else None))
+                chosen_slots = sorted(
+                    (s for s in chosen_rows if (s.card_id, s.round) == group),
+                    key=lambda s: (s.round, s.rank, s.id),
+                ) if group else []
+            elif current_chosen:
+                chosen_slots = current_chosen
+            elif req.status in ("completed", "rejected") and chosen_rows:
+                group = (chosen_rows[0].card_id, chosen_rows[0].round)
+                chosen_slots = sorted(
+                    (s for s in chosen_rows if (s.card_id, s.round) == group),
+                    key=lambda s: (s.round, s.rank, s.id),
+                )
+            else:
+                chosen_slots = []
             consultation = ConsultationOut(slots=[
                 SlotOut(id=s.id, period=Period(**s.period), room=store.room_name(s.room_id), status=s.status)
-                for s in store.slots_of_request(req.id) if s.status != "discarded"
-                and (s.status != "proposed" or not store.slot_conflicts(req.org_id, s.teacher_id, s.room_id, s.period, req.consult_mode))
-            ], booking=consultation_video.confirmed(req.id), requested_mode=req.consult_mode,
+                for s in visible_slots
+            ], chosen_slots=[
+                SlotOut(id=s.id, period=Period(**s.period), room=store.room_name(s.room_id), status=s.status)
+                for s in chosen_slots
+            ], booking=booking, requested_mode=req.consult_mode,
                 cancellations=cancellation.history(req.id), open_hours={"opens": "09:00", "closes": "18:00"},
                 wishes=[{"text": e.detail["preferred_times"], "at": e.created_at} for e in events if e.detail.get("preferred_times")])
         care_state = care.view(req) if req.type in CARE_REQUEST_TYPES else None
@@ -212,9 +246,9 @@ def create(user, *, background_tasks=None, care_dates=(), medications=(), **valu
     return {"id": req.id, "status": req.status}, created
 
 
-def listing(user, status, page, size, sort, answered_by=None, classroom_id=None, type=None):
+def listing(user, status, page, size, sort, answered_by=None, classroom_id=None, type=None, *, waiting_only=False):
     if user.role != "parent":
-        return staff_listing(user, status, page, size, sort, answered_by, classroom_id, type)
+        return staff_listing(user, status, page, size, sort, answered_by, classroom_id, type, waiting_only=waiting_only)
     with store._lock:
         store.expire()
         requests = store.requests_of(user, status)
@@ -228,6 +262,21 @@ def listing(user, status, page, size, sort, answered_by=None, classroom_id=None,
             if r.type == "complaint" and r.status == "sent_or_booked" and r.parent_confirmed_at is None:
                 action = "답변을 확인해 주세요"
             by_parent = r.type in CARE_REQUEST_TYPES and r.status == "rejected" and care.view(r)["cancelled_by_parent"]
+            booking = (store.confirmed_booking_of(r.id)
+                       or next((b for b in reversed(list(store.state().bookings.values()))
+                                if b.request_id == r.id and b.status == "done"), None))
+            consult_mode = None
+            if r.type == "consultation":
+                if booking:
+                    consult_mode = booking.mode
+                elif r.status == "rejected":
+                    cancellations = cancellation.history(r.id)
+                    last_cancelled = next((b for b in reversed(list(store.state().bookings.values()))
+                                           if b.request_id == r.id and b.status == "cancelled"), None)
+                    consult_mode = (cancellations[-1]["mode"] if cancellations
+                                    else last_cancelled.mode if last_cancelled else r.consult_mode)
+                else:
+                    consult_mode = r.consult_mode
             return {"id": r.id, "type": r.type, "title": r.title, "status": r.status,
                     "resolution": resolution(r.status, by_parent, r.id in cancelled),
                     "status_label": parent_label(r.status, r.type, r.assignee_id, r.parent_confirmed_at,
@@ -235,14 +284,16 @@ def listing(user, status, page, size, sort, answered_by=None, classroom_id=None,
                                                  consult_cancelled=r.id in cancelled, intent=r.intent,
                                                  assignee_role=owner.role if (owner := store.get_user(r.assignee_id)) else None),
                     "updated_at": r.updated_at, "created_at": r.created_at,
-                    "consult_start": (b := store.confirmed_booking_of(r.id)) and b.period["start"],
+                    "consult_start": booking.period["start"] if booking else None,
+                    "consult_mode": consult_mode,
                     "next_action": action, "hold_until": store.hold_until_of(r.id),
-                    "child_id": r.child_id, "child_name": _child_name(r), "care_date": (r.care_date or r.created_at.astimezone(KST).date()) if r.type in CARE_REQUEST_TYPES else None,
+                    "child_id": r.child_id, "child_name": _child_name(r), "care_date": care_day(vars(r)) if r.type in CARE_REQUEST_TYPES else None,
+                    "copied_from": r.care_detail.get("copied_from") if r.type in CARE_REQUEST_TYPES else None,
                     "urgent": "urgent" in (r.urgency, r.risk_level)}
         return {"items": [item(r) for r in requests[(page-1)*size:page*size]], "total": len(requests), "page": page, "size": size}
 
 
-def staff_listing(user, status, page, size, sort, answered_by, classroom_id, type):
+def staff_listing(user, status, page, size, sort, answered_by, classroom_id, type, *, waiting_only=False):
     from app.mock.card_views import requester_fields
 
     with store._lock:
@@ -259,13 +310,36 @@ def staff_listing(user, status, page, size, sort, answered_by, classroom_id, typ
                     - {c.request_id for c in store.state().cards.values() if c.kind != "director_report"})
         # 다른 반 요청도 카드를 재배정받았으면 보여요(상세 request_in_scope와 같은 예외, 기획서 2.4).
         mine = {c.request_id for c in store.state().cards.values() if c.assignee_id == user.id}
+        slots_by_card = {s.card_id for s in store.state().slots.values() if s.status == "proposed"}
+
+        def waiting_for(req):
+            in_class = user.role == "director" or req.classroom_id in classes
+            open_cards = sorted(
+                (c for c in store.cards_of(req.id) if c.kind != "director_report"
+                 and c.status in ("pending", "in_review", "unassigned", "on_hold")
+                 and (in_class or c.assignee_id == user.id)),
+                key=lambda c: (c.created_at, str(c.id)), reverse=True,
+            )
+            card_rows = [{"card_id": c.id, "kind": c.kind, "status": c.status, "assignee_id": c.assignee_id,
+                          "assignee_role": owner.role if (owner := store.get_user(c.assignee_id)) else None,
+                          "has_proposed": c.id in slots_by_card} for c in open_cards]
+            return waiting_state(user, req.type, req.status, card_rows, in_class=in_class)
+
         rows = []
+        waiting_map = {}
         for req in store.state().requests.values():
             if (req.org_id != user.org_id
                     or (user.role == "teacher" and req.classroom_id not in classes and req.id not in mine)
                     or (classroom_id is not None and req.classroom_id != classroom_id)
                     or (type is not None and req.type != type) or (status is not None and req.status != status)):
                 continue
+            if waiting_only:
+                if req.status in ("sent_or_booked", "completed", "rejected"):
+                    continue
+                wait_pair = waiting_for(req)
+                if wait_pair[0] is None:
+                    continue
+                waiting_map[req.id] = wait_pair
             answer = "agent" if req.id in agents else "staff" if req.id in staff or req.status in ("sent_or_booked", "completed") else "agent" if req.id in notified else None
             if answered_by is None or answer == answered_by:
                 rows.append((req, answer))
@@ -275,6 +349,7 @@ def staff_listing(user, status, page, size, sort, answered_by, classroom_id, typ
         for req, answer in rows[(page-1)*size:page*size]:
             is_care = req.type in CARE_REQUEST_TYPES
             cancelled_by_parent = care.view(req)["cancelled_by_parent"] if is_care and req.status == "rejected" else False
+            wait_kind, wait_card = waiting_map[req.id] if waiting_only else waiting_for(req)
             items.append({**{k: getattr(req, k) for k in ("id", "type", "title", "status", "updated_at", "classroom_id")},
                           **requester_fields(req), "answered_by": answer, "intent": request_intent(req.type, req.intent),
                           "resolution": resolution(req.status, cancelled_by_parent, req.id in cancelled),
@@ -282,7 +357,8 @@ def staff_listing(user, status, page, size, sort, answered_by, classroom_id, typ
                                                       consult_cancelled=req.id in cancelled),
                           "next_action": ("confirm" if req.status == "received" else
                                           "complete" if req.status == "assigned" else None) if is_care else None,
-                          "hold_until": store.hold_until_of(req.id), "urgent": "urgent" in (req.urgency, req.risk_level)})
+                          "hold_until": store.hold_until_of(req.id), "urgent": "urgent" in (req.urgency, req.risk_level),
+                          "waiting_state": wait_kind, "waiting_card_id": wait_card})
         return {"items": items, "total": len(rows), "page": page, "size": size}
 
 

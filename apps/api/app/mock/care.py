@@ -3,6 +3,7 @@
 from uuid import UUID
 
 from app.core.schedule import KST
+from app.core.care_date import care_day
 from app.core.care import LIST_KEYS, sort_minute, care_view, check_decision, check_parent_change, edited_title, request_intent, result_line, updated_detail, with_said_over
 from app.core.constants import CARE_REQUEST_TYPES, UNREGISTERED_PICKUP_CHECK
 from app.core.errors import ApiError
@@ -10,7 +11,9 @@ from app.mock import seed, store
 
 
 def view(req):
-    result = {**care_view([e.__dict__ for e in store.events_of(req.id)], req.type, req.care_detail), "care_date": req.care_date or req.created_at.astimezone(KST).date()}
+    result = {**care_view([e.__dict__ for e in store.events_of(req.id)], req.type, req.care_detail),
+              "care_date": care_day(vars(req)),
+              "date_unclear": bool(req.care_detail.get("split_date_unclear") and "date" in req.care_detail.get("care_checks", ()))}
     if last := result["last_word"]:
         last["body"] = next(m.body for m in store.state().messages if m.id == last["message_id"])
     return result
@@ -70,7 +73,7 @@ def decision(user, request_id, body):
                                 pickup_snapshot=snapshot)
             if body.decision == "undo":
                 req.closed_at = None
-            if body.decision in ("reject", "complete", "undo"):
+            if body.decision in ("confirm", "reject", "complete", "undo"):
                 from app.mock.notes import care_changed
                 care_changed(req, "undone" if body.decision == "undo" else target)
         return {"request": {"id": req.id, "status": req.status}, "care": view(req)}
@@ -138,6 +141,7 @@ def listing(user, classroom_id, status, page, size, sort):
                            "resolution": resolution(r.status, current["cancelled_by_parent"], False), "created_at": r.created_at, "updated_at": r.updated_at,
                            **{k: v for k, v in current.items()
                               if k in LIST_KEYS},
+                           "care_date": current["care_date"] or r.created_at.astimezone(KST).date(),
                            "sort_minute": sort_minute(current.get("pickup_time" if r.type == "pickup" else "medication_time")),
                            "intent": request_intent(r.type, r.intent),
                            "next_action": "confirm" if r.status == "received" else "complete" if r.status == "assigned" else None}

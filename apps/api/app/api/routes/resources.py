@@ -7,13 +7,13 @@ from uuid import UUID
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Path, Query, Response, UploadFile
 from pydantic import StringConstraints
 
-from app.api.schemas.actions import NoteDraftIn, NoteBatchIn, NotePatchIn, NoteCorrectIn, MemoryConfirmIn, SavedAnswerStatusIn, DocumentPatchIn, ConflictChoiceIn, ReadingLineIn
+from app.api.schemas.actions import NoteDraftIn, NoteBatchIn, NotePatchIn, NoteCorrectIn, MemoryConfirmIn, ChildAllergiesIn, SavedAnswerStatusIn, DocumentPatchIn, ConflictChoiceIn, ReadingLineIn
 from app.api.schemas.actions import NoteCloseIn, NoteRevisionIn, NoteRevisionResponse
 from app.api.schemas.auth import ChildList
 from app.api.schemas.views import (NotificationList, NotificationResponse, DraftResponse, NoteList, NoteResponse,
                                   SendResponse, DocumentResponse, DocumentDetailResponse, DocumentList,
-                                  MemoryKind, MemoryList, RegenerateResponse, MemoryConfirmation, SavedAnswerResponse,
-                                  MealDays, MenuAnswers, MenuConfirmation, MenuReviewResponse, ReadingReviewResponse)
+                                  MemoryKind, MemoryList, RegenerateResponse, MemoryConfirmation, ChildAllergiesResponse,
+                                  SavedAnswerResponse, MealDays, MenuAnswers, MenuConfirmation, MenuReviewResponse, ReadingReviewResponse)
 from app.api.schemas.base import NulFreeString
 from app.api.schemas.common import errors
 from app.core.auth import CurrentUser, current_user as note_user, require_roles as note_roles
@@ -128,9 +128,28 @@ def delete_memory(memory_id: int = Path(..., ge=1), user: CurrentUser = Depends(
 
 
 @router.post("/memories/{memory_id}/confirm", response_model=MemoryConfirmation, responses=errors(401, 403, 404, 409, 422))
-def confirm_memory(body: MemoryConfirmIn, memory_id: int = Path(..., ge=1),
+def confirm_memory(body: MemoryConfirmIn, background_tasks: BackgroundTasks, memory_id: int = Path(..., ge=1),
                    user: CurrentUser = Depends(note_roles("parent"))):
-    return backend.memories.confirm(user, memory_id, body.decision)
+    result = backend.memories.confirm(user, memory_id, body.decision)
+    if body.decision == "remember" and hasattr(backend.documents, "prepare_questions"):
+        from app.core.jobs import isolated_step
+        background_tasks.add_task(isolated_step, "menu_questions", lambda: backend.documents.prepare_questions(user.org_id))
+    return result
+
+
+@router.put("/children/{child_id}/allergies", response_model=ChildAllergiesResponse,
+            responses=errors(401, 403, 404, 409, 422),
+            summary="보호자가 아이의 등록된 알레르기를 직접 확인·수정해요")
+def save_child_allergies(child_id: UUID, body: ChildAllergiesIn, background_tasks: BackgroundTasks,
+                         user: CurrentUser = Depends(note_roles("parent"))):
+    result = backend.memories.save_allergies(
+        user, child_id, body.items,
+        clear_all=body.clear_all, base_ids=body.base_ids, remove_note_ids=body.remove_note_ids,
+    )
+    if hasattr(backend.documents, "prepare_questions"):
+        from app.core.jobs import isolated_step
+        background_tasks.add_task(isolated_step, "menu_questions", lambda: backend.documents.prepare_questions(user.org_id))
+    return result
 
 
 @router.patch("/saved-answers/{answer_id}", response_model=SavedAnswerResponse, responses=errors(401, 403, 404, 409, 422))

@@ -107,6 +107,7 @@ export default function CareV2() {
   }, [asked, q.data, setParams]);
   const isOpen = (c: CareItem) => (c.status === "received" || c.status === "assigned");
   const open = items.filter(isOpen).sort((a, b) => careOrder(a) - careOrder(b));
+  const unknown = (q.data ?? []).filter((c) => c.date_unclear && isOpen(c)).map(fresh);
   const finished = items.filter((c) => !isOpen(c));
   const toConfirm = open.filter((c) => c.next_action === "confirm").length;
   const toComplete = open.filter((c) => c.next_action === "complete").length;
@@ -148,7 +149,8 @@ export default function CareV2() {
       <main className="main care-page">
         {unavailable && <p role="alert">지워졌거나 지금은 볼 수 없는 요청이에요.</p>}
         {q.isError && <LoadFail title="오늘 케어를 불러오지 못했어요" onRetry={() => void q.refetch()} />}
-        {!q.isLoading && (!q.isError || q.data) && <>{group("medication")}{group("pickup")}{open.length === 0 && !folds.medication.length && !folds.pickup.length && <Empty title="남은 돌봄 일정이 없어요" sub="보호자가 투약·하원을 부탁하면 여기에 보여요." />}</>}
+        {!q.isLoading && (!q.isError || q.data) && <>{group("medication")}{group("pickup")}{open.length === 0 && unknown.length === 0 && !folds.medication.length && !folds.pickup.length && <Empty title="남은 돌봄 일정이 없어요" sub="보호자가 투약·하원을 부탁하면 여기에 보여요." />}</>}
+        {unknown.length > 0 && <section><p className="ihead num">날짜 확인 {unknown.length}건</p><div className="card rlist">{unknown.map(row)}</div></section>}
         <Link to="/teacher/consults" className="more" style={{ justifyContent: "center", minHeight: 44 }}>상담 일정 보기<Chev /></Link>
         {finished.length > 0 && (
           <details className="card">

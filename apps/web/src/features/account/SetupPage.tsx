@@ -1,5 +1,6 @@
 import { dayKST } from "@/domain/datetime";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { markDraftSaved } from "@/lib/draftGuard";
 import { useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/api/client";
 import { addChild, assignStaff, createClassroom, patchChild, removeStaff } from "@/api/account";
@@ -50,13 +51,14 @@ function OrgPhone() {
   const now = useOrgPhone();
   const save = useSaveOrgPhone();
   const [typed, setTyped] = useState<string | null>(null);
+  const phoneRef = useRef<HTMLInputElement>(null);
   const value = typed ?? now.data ?? "";
   const next = value.trim() || null;
   if (now.data === undefined) return null;
   return (
-    <form className="mt-4 grid gap-3 rounded-lg bg-card p-4 shadow-card" onSubmit={(e) => { e.preventDefault(); if (!save.isPending) save.mutate(next, { onSuccess: () => { setTyped(null); toast({ kind: "ok", title: next ? "원 전화번호를 저장했어요" : "원 전화번호를 지웠어요" }); } }); }}>
+    <form className="mt-4 grid gap-3 rounded-lg bg-card p-4 shadow-card" onSubmit={(e) => { e.preventDefault(); if (!save.isPending) save.mutate(next, { onSuccess: (r) => { setTyped(null); markDraftSaved(phoneRef.current, r.phone ?? ""); toast({ kind: "ok", title: next ? "원 전화번호를 저장했어요" : "원 전화번호를 지웠어요" }); } }); }}>
       <Field label="원 전화번호" hint="급할 때 보호자가 앱에서 바로 전화해요">
-        <input type="tel" value={value} onChange={(e) => setTyped(e.target.value)} maxLength={14} placeholder="예: 02-1234-5678" className={FIELD} />
+        <input ref={phoneRef} type="tel" value={value} onChange={(e) => setTyped(e.target.value)} maxLength={14} placeholder="예: 02-1234-5678" className={FIELD} />
       </Field>
       <FormError>{save.isError ? (save.error instanceof ApiError && save.error.status === 422 ? "전화번호를 다시 확인해 주세요. 예: 02-1234-5678" : errMsg(save.error)) : ""}</FormError>
       <PrimaryButton type="submit" loading={save.isPending} disabled={next === now.data}>저장</PrimaryButton>

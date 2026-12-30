@@ -92,6 +92,9 @@ class Remaining(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
 
+CancelKind = Literal["medication", "pickup", "consultation", "any"]
+
+
 class ParentAskOut(BaseModel):
     source: Literal["ai", "rule"]
     look: list[Look]
@@ -100,6 +103,8 @@ class ParentAskOut(BaseModel):
     risk_level: Literal["normal", "urgent"]
     adds_to_sent: bool = Field(default=False, exclude_if=lambda value: not value, description=(
         "just_sent에 보태는 말이에요. 화면이 그 요청의 대화에 붙여요. 새 부탁이 섞였으면 false이고 send를 줘요"))
+    cancel: CancelKind | None = Field(default=None, exclude_if=lambda value: value is None, description=(
+        "이미 보낸 부탁을 취소하려는 뜻이에요. 화면이 취소할 수 있는 부탁을 카드로 보여 주고 보호자가 단추를 눌러 취소해요"))
 
 
 class SuppliesItem(BaseModel):
@@ -110,3 +115,7 @@ class SuppliesItem(BaseModel):
 class SuppliesOut(BaseModel):
     date: dt.date
     items: list[SuppliesItem]
+    closed: bool = Field(default=False, exclude_if=lambda value: not value, description="물은 날이 확정된 쉬는 날(주말·공휴일·휴원·방학)이에요")
+    closed_name: str | None = Field(default=None, exclude_if=lambda value: value is None, description="쉬는 날의 이름(예: 겨울방학·신정). 주말이면 없어요")
+    checking: bool = Field(default=False, exclude_if=lambda value: not value, description="쉬는 날 여부가 아직 원에서 확인 중이에요")
+    next_school_day: dt.date | None = Field(default=None, exclude_if=lambda value: value is None, description="물은 날이 쉬는 날일 때 다음 등원일이에요")

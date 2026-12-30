@@ -89,6 +89,12 @@ def sync_request_note(content, checks, request, *, remove=False, existing_only=F
         return content, checks
     lines = [] if remove else care_lines([request])
     existing_only = existing_only or change == "undone"
+    if change == "assigned":
+        before_confirm = {**request, "care": {**(request.get("care") or {}), "confirmed_at": None}}
+        previous = [line["value"] for line in care_lines([before_confirm])]
+        current = [line["value"] for line in content["items"] if belongs(line)]
+        if [line["value"] for line in lines] == previous or current != previous:
+            return content, checks
     if change == "completed" and [line["value"] for line in lines] == [
             line["value"] for line in content["items"] if belongs(line)]:
         return content, checks
@@ -109,6 +115,8 @@ def sync_request_note(content, checks, request, *, remove=False, existing_only=F
         if change == "care_message":
             checks[-1].update(problem="보호자가 요청에 글을 더 남겼어요.",
                               action="새 글을 읽고 이 줄이 맞는지 확인해 주세요.")
+        elif change == "assigned":
+            checks[-1].update(problem="선생님 확인이 줄에 반영됐어요.", action="줄을 확인해 주세요.")
         elif change == "completed":
             checks[-1].update(problem="투약·귀가 완료가 줄에 반영됐어요.", action="줄을 확인해 주세요.")
         elif change == "undone":
@@ -230,6 +238,8 @@ def updated_detail(req_type, previous, body):
     if changes.pop("care_date", None):
         checks = [c for c in previous.get("care_checks") or () if c != "date"]
         previous = {**previous, "care_date_source": "screen", **({"care_checks": checks} if "care_checks" in previous else {})}
+        previous = {key: value for key, value in previous.items()
+                    if key not in ("split_date_unclear", "date_read_pending", "date_context", "date_named_before")}
     invalid = changes.keys() - allowed
     if invalid:
         raise ApiError(422, "VALIDATION_FAILED", field=sorted(invalid)[0])

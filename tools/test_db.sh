@@ -63,8 +63,8 @@ DATA_BACKEND=mock python -m pytest -q -rs tests/integration/api/test_auth.py tes
     tests/integration/api/test_consultations.py tests/integration/api/test_consultation_video.py \
     tests/integration/api/test_consultation_screen.py tests/integration/api/test_consultation_cancel.py tests/integration/api/test_consult_again.py \
     tests/integration/api/test_memories.py \
-    tests/integration/api/test_memory_learning.py tests/integration/api/test_memory_parent.py tests/integration/api/test_memory_note_evidence.py \
-    tests/integration/api/test_consultation_reminders.py tests/integration/api/test_care_requests.py \
+    tests/integration/api/test_memory_learning.py tests/integration/api/test_memory_parent.py tests/integration/api/test_allergy_memory_api.py tests/integration/api/test_memory_note_evidence.py \
+    tests/integration/api/test_consultation_reminders.py tests/integration/api/test_care_requests.py tests/integration/api/test_note_care_line_sync.py \
     tests/integration/api/test_feed.py tests/integration/api/test_consents.py \
     tests/integration/api/test_busy_blocks.py tests/integration/api/test_daily_records.py \
     tests/integration/api/test_note_replies.py \
@@ -74,10 +74,16 @@ DATA_BACKEND=mock python -m pytest -q -rs tests/integration/api/test_auth.py tes
     tests/integration/api/test_qa_sandbox.py tests/integration/api/test_optional_features.py \
     tests/integration/api/test_a_review_api.py tests/integration/api/test_document_upload_cleanup.py tests/integration/api/test_document_titles.py \
     tests/integration/api/test_fx_cns_correction.py tests/integration/api/test_fx_consent_photos.py \
-    tests/integration/api/test_photo_answers.py tests/integration/api/test_director_note.py tests/integration/api/test_org_phone.py tests/integration/api/test_stale_marks.py \
+    tests/integration/api/test_photo_answers.py tests/integration/api/test_director_note.py tests/integration/api/test_org_phone.py tests/integration/api/test_stale_marks.py tests/integration/api/test_supplies_edit_confirm.py \
     tests/integration/api/test_fx_consent_roster.py tests/integration/api/test_fx_int_correction.py \
     tests/integration/api/test_fx_qa24_correction.py tests/integration/api/test_fx_qa24_resolve.py \
     tests/integration/api/test_fx_qa24_teacher.py tests/integration/api/test_mt_base_reset.py \
     tests/integration/api/test_mt_note_uploads.py tests/integration/api/test_mt_rvw_consult.py \
     tests/integration/api/test_qa24_talk_consult.py tests/integration/api/test_qa24_talk_reasons.py \
-    tests/integration/api/test_mt_web_reviews.py tests/integration/api/test_parent_tour.py tests/integration/api/test_parent_flows.py "$@"
+    tests/integration/api/test_mt_web_reviews.py tests/integration/api/test_parent_tour.py tests/integration/api/test_parent_flows.py \
+    tests/integration/api/test_film_seen_chosen_slots.py \
+    tests/integration/api/test_staff_ask_waiting_consult.py \
+    tests/integration/api/test_staff_ask_child_recent.py \
+    tests/integration/api/test_staff_ask_consult_merge.py \
+    tests/integration/api/test_staff_ask_review_fixes.py \
+    tests/integration/api/test_daily_records_history.py "$@"

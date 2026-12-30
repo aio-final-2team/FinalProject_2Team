@@ -35,6 +35,15 @@ def planner(monkeypatch):
     return Planner
 
 
+def details(page, items):
+    """목록에 넣은 가짜 요청을 눌러 보거나 화면이 상세를 읽어도 404가 나지 않게 같은 값으로 답한다"""
+    def answer(route):
+        row = next(r for r in items() if r["id"] == route.request.url.rsplit("/", 1)[1])
+        route.fulfill(json={"request": row, "messages": [], "linked": [], "care": None, "consultation": None, "sources": []})
+    for row in items():
+        page.route(f"**/api/v1/requests/{row['id']}", answer)
+
+
 def say(page, text):
     box = page.get_by_label("유치온 친구에게 말하기")
     box.click()
@@ -268,6 +277,7 @@ def test_next_week_consultation_found_by_booked_time(tour, planner):
              {**row, "id": "00000000-0000-4000-8000-0000000000c2", "title": "[TEST] 지난 상담", "status": "completed", "consult_start": None}]
     page, seen = tour
     page.route("**/api/v1/requests?size=100", lambda r: r.fulfill(json={"items": items, "total": 2, "page": 1, "size": 100}))
+    details(page, lambda: items)
     planner.plans["상담 언제"] = {"look": [{"what": "consultation", "from": monday.isoformat(), "to": (monday + timedelta(days=6)).isoformat()}],
                                  "send": None, "risk_level": "normal"}
     page.goto("http://localhost/parent/buddy")
@@ -294,6 +304,7 @@ def test_a_past_consultation_is_found_with_its_day(tour, planner, asked):
              {**row, "id": "00000000-0000-4000-8000-0000000000d3", "title": "[TEST] 취소한 것", "status": "rejected", "status_label": "상담 취소됨", "resolution": "cancelled", "consult_start": None}]
     page, seen = tour
     page.route("**/api/v1/requests?size=100", lambda r: r.fulfill(json={"items": [] if asked == "none" else items, "total": 3, "page": 1, "size": 100}))
+    details(page, lambda: items)
     start, end = {"before": (back(30), back(8)), "elsewhere": (back(6), back(1))}.get(asked, (None, None))
     planner.plans["상담한"] = {"look": [{"what": "consultation", "from": start and str(start), "to": end and str(end)}], "send": None, "risk_level": "normal"}
     page.goto("http://localhost/parent/buddy")
@@ -370,6 +381,9 @@ def test_registered_guardian_only_when_the_parent_picks_one(tour, planner, text)
     posts = []
     page.on("request", lambda r: posts.append(json.loads(r.post_data)) if r.method == "POST" and r.url.endswith("/api/v1/requests") else None)
     for pick in (False, True):
+        if pick:
+            page.get_by_role("button", name="다른 내용 새로 말하기").click()
+            assert page.locator(".bubble.me").count() == 0
         page.goto("http://localhost/parent/buddy")
         say(page, f"[TEST] {text}")
         card = page.get_by_role("region", name="보내기 전에 확인")
@@ -445,6 +459,9 @@ def test_picked_guardian_stays_visible_after_editing_the_text(tour, planner, cli
     posts = []
     page.on("request", lambda r: posts.append(json.loads(r.post_data)) if r.method == "POST" and r.url.endswith("/api/v1/requests") else None)
     for typed in (None, "박민수"):
+        if typed:
+            page.get_by_role("button", name="다른 내용 새로 말하기").click()
+            assert page.locator(".bubble.me").count() == 0
         page.goto("http://localhost/parent/buddy")
         say(page, f"[TEST] {name} 23:59에 데리러 가요")
         card = page.get_by_role("region", name="보내기 전에 확인")
@@ -648,8 +665,12 @@ def test_same_day_medication_already_sent_is_told_on_the_card(tour, planner):
     told, fix = "같은 날 투약 요청을 이미 보냈어요.", "보낸 요청에서 고쳐 주세요"
     row = base
     page.route("**/api/v1/requests?size=100", lambda r: r.fulfill(json={"items": [row], "total": 1, "page": 1, "size": 100}))
-    for change, shown in (({}, [True, True]), ({"status": "completed"}, [True, False]), ({"status": "rejected"}, [False, False]), ({"care_date": tomorrow}, [False, False]),
-                          ({"type": "pickup"}, [False, False]), ({"child_id": "6a2e8de4-0869-4bff-85e2-bd61d036d18c"}, [False, False])):
+    details(page, lambda: [row])
+    for idx, (change, shown) in enumerate((({}, [True, True]), ({"status": "completed"}, [True, False]), ({"status": "rejected"}, [False, False]), ({"care_date": tomorrow}, [False, False]),
+                          ({"type": "pickup"}, [False, False]), ({"child_id": "6a2e8de4-0869-4bff-85e2-bd61d036d18c"}, [False, False]))):
+        if idx:
+            page.get_by_role("button", name="다른 내용 새로 말하기").click()
+            assert page.locator(".bubble.me").count() == 0
         row = {**base, **change}
         with page.expect_response("**/api/v1/requests?size=100"):
             page.goto("http://localhost/parent/buddy")
@@ -665,6 +686,8 @@ def test_same_day_medication_already_sent_is_told_on_the_card(tour, planner):
             card.get_by_text(told).wait_for()
             send_button(card).click()
             card.wait_for(state="detached")
+    page.get_by_role("button", name="다른 내용 새로 말하기").click()
+    assert page.locator(".bubble.me").count() == 0
     # 종류를 먼저 골라 아직 글을 읽지 않았으면 같은 날이라고 단정하지 않고 오늘 투약이 있다는 사실만 알린다
     row = base
     today_told = "오늘 투약 요청이 이미 있어요."

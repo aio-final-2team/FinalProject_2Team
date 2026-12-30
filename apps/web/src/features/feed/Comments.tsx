@@ -34,7 +34,7 @@ async function load(url: string) {
 
 /** 댓글과 답글(12/30 태웅: 인스타처럼 답글은 그 댓글 밑에, 하트는 댓글마다). 학부모·선생님·원장 화면이 모두 이것을 쓴다.
     onChange: 댓글 수가 바뀌었으니 글 목록을 다시 읽으라고 알린다. town: 동네에도 공개된 우리 원 글이라, 쓰기 전에 누가 보는지 알린다 */
-export function Comments({ postId, town = false, draft, setDraft, onChange }: { postId: string; town?: boolean; draft: Draft; setDraft: (d: Draft) => void; onChange: () => void }) {
+export function Comments({ postId, town = false, persisted = false, draft, setDraft, onChange }: { postId: string; town?: boolean; persisted?: boolean; draft: Draft; setDraft: (d: Draft) => void; onChange: () => void }) {
   const qc = useQueryClient();
   const key = ["feed", "comments", postId];
   const url = `/api/v1/posts/${encodeURIComponent(postId)}`;
@@ -127,7 +127,7 @@ export function Comments({ postId, town = false, draft, setDraft, onChange }: { 
       <form onSubmit={submit}>
         {town && <p className="cmt-town">동네에도 공개된 글이에요. 다른 원 보호자도 댓글을 볼 수 있어요.</p>}
         {draft.to && <p className="cmt-to"><span>{toWhom(draft.to.who)} 답글</span><button type="button" aria-label="답글 그만두기" onClick={() => setDraft({ text: draft.text })}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button></p>}
-        <input ref={input} value={draft.text} onChange={(e) => setDraft({ ...draft, text: e.target.value })} maxLength={1000} placeholder={draft.to ? "답글 쓰기" : "댓글 쓰기"} aria-label={draft.to ? "답글 쓰기" : "댓글 쓰기"} enterKeyHint="send" />
+        <input ref={input} data-nodraft={persisted ? "" : undefined} value={draft.text} onChange={(e) => setDraft({ ...draft, text: e.target.value })} maxLength={1000} placeholder={draft.to ? "답글 쓰기" : "댓글 쓰기"} aria-label={draft.to ? "답글 쓰기" : "댓글 쓰기"} enterKeyHint="send" />
         <button type="submit" disabled={!draft.text.trim() || add.isPending}>{add.isPending ? "올리는 중" : "올리기"}</button>
       </form>
       {fail && <p className="cmt-e" role="alert">{fail}</p>}

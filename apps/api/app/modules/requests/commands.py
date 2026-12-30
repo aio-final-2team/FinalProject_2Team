@@ -452,13 +452,21 @@ def create_care_split(conn: Connection, org_id: UUID, item: dict) -> UUID | None
                              child_id=req["child_id"], client_request_id="care-split:" + sha256(key.encode()).hexdigest(),
                              design=config.settings.agent_design, trace_id=item["trace_id"],
                              sent_at=dialogue[-1]["created_at"],
-                             date_unclear=item["work_type"] in CARE_REQUEST_TYPES and bool(
-                                 req["care_detail"].get("care_date_source")
-                                 or "date" in req["care_detail"].get("care_checks", ())
-                                 or req.get("care_date") and req["care_date"] != req["created_at"].astimezone(KST).date()
-                                 or (item.get("flags") or {}).get("leans_on")),
+                             date_unclear=item["work_type"] in CARE_REQUEST_TYPES,
                              **_quoted_time(dialogue, item))
     if created:
+        if item["work_type"] in CARE_REQUEST_TYPES:
+            # 나눈 글을 아직 읽지 않았어요. 앞 문장의 날을 leans_on이 빠뜨려도 AI가 원문과 함께 다시 봐요.
+            # 보호자가 날을 골랐거나 앞 문장에 날이 있던 글이면, AI가 '날 말 없음'이라고 해도 오늘로 정하지 않고 물어봐요.
+            detail = {**linked["care_detail"], "date_read_pending": True,
+                      "date_named_before": bool(
+                          req["care_detail"].get("care_date_source")
+                          or "date" in req["care_detail"].get("care_checks", ())
+                          or req.get("care_date") and req["care_date"] != req["created_at"].astimezone(KST).date()
+                          or (item.get("flags") or {}).get("leans_on")),
+                      "date_context": "\n".join(m["body"] for m in dialogue)}
+            conn.execute(text("UPDATE requests SET care_detail=CAST(:care AS jsonb) WHERE id=:id"),
+                         {"id": linked["id"], "care": json.dumps(detail)})
         record(conn, req, "checked", dispatch_id=str(item["id"]), care_split_request_id=str(linked["id"]))
     return linked["id"]
 

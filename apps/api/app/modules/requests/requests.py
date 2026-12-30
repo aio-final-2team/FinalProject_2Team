@@ -17,7 +17,7 @@ from app.core.schedule import KST
 from app.core.errors import ApiError
 from app.core.consents import require_complete
 from app.core.jobs import dispatch
-from app.core.request_rules import RECLASSIFY_TYPES
+from app.core.request_rules import RECLASSIFY_TYPES, waiting_state
 from app.modules.cards import commands as card_commands
 from app.modules.consultations import cancellation, commands as schedule
 from app.modules.requests import care, commands, ports, supervisor
@@ -528,14 +528,31 @@ def _consult_questions(connection, org_id, requests):
     """), {"org": org_id, "ids": ids}).all())
 
 
-def _consult_starts(connection, org_id, requests):
-    """확정했거나 끝난 상담의 시작 시각이에요. '다음 주 상담'도 '지난 상담'도 보낸 날이 아니라 이 시각으로 찾아요."""
+def _consult_bookings(connection, org_id, requests):
+    """확정했거나 끝난 상담의 시작 시각과 방식(대면/화상)이에요."""
     ids = [req["id"] for req in requests if req["type"] == "consultation"]
     if not ids:
         return {}
+    return {row["request_id"]: (row["start"], row["mode"]) for row in connection.execute(text("""
+        SELECT request_id, lower(period) AS start, mode FROM consultation_bookings
+        WHERE org_id=:org AND request_id=ANY(:ids) AND status IN ('confirmed','done')
+        ORDER BY (status = 'confirmed') ASC, created_at ASC, id ASC
+    """), {"org": org_id, "ids": ids}).mappings().all()}
+
+
+def _cancelled_consult_modes(connection, org_id, requests):
+    """취소로 끝난 상담에 마지막으로 잡혀 있던 방식(대면/화상)이에요. 상세 취소 이력과 같은 값을 보여 줘요."""
+    ids = [req["id"] for req in requests if req["type"] == "consultation" and req["status"] == "rejected"]
+    if not ids:
+        return {}
     return dict(connection.execute(text("""
-        SELECT request_id,lower(period) FROM consultation_bookings
-        WHERE org_id=:org AND request_id=ANY(:ids) AND status IN ('confirmed','done') ORDER BY status DESC
+        SELECT b.request_id, b.mode FROM consultation_bookings b
+        WHERE b.org_id=:org AND b.request_id=ANY(:ids) AND b.status='cancelled'
+        ORDER BY b.created_at ASC,
+                 COALESCE((SELECT max(e.id) FROM events e
+                           WHERE e.org_id=b.org_id AND e.request_id=b.request_id
+                             AND e.action='cancelled' AND e.detail->>'booking_id'=b.id::text), 0) ASC,
+                 b.id ASC
     """), {"org": org_id, "ids": ids}).all())
 
 
@@ -629,7 +646,7 @@ def detail(user, request_id):
         consultation = None
         if req["type"] == "consultation":
             slots = connection.execute(text("""
-                SELECT s.id,s.teacher_id,s.room_id,c.id AS card_id,lower(s.period) AS start,upper(s.period) AS end,r.name AS room,s.status
+                SELECT s.id,s.teacher_id,s.room_id,c.id AS card_id,s.round,s.rank,lower(s.period) AS start,upper(s.period) AS end,r.name AS room,s.status
                 FROM consultation_slots s JOIN cards c ON (c.id,c.org_id)=(s.card_id,s.org_id)
                 JOIN rooms r ON (r.id,r.org_id)=(s.room_id,s.org_id)
                 WHERE c.request_id=:id AND c.org_id=:org AND s.status<>'discarded' ORDER BY s.round,s.rank,s.id
@@ -639,9 +656,38 @@ def detail(user, request_id):
             slots = [r for r in slots if r["status"] != "proposed" or r["start"] <= datetime.now(KST) or timetable.still_available(
                 connection, dict(id=r["card_id"], org_id=user.org_id, assignee_id=r["teacher_id"]), r,
                 rules[r["teacher_id"]], mode=req["consult_mode"])]
+            booking = bookings.confirmed(connection, user.org_id, request_id)
+            chosen_rows = connection.execute(text("""
+                SELECT s.id,s.card_id,s.round,s.rank,s.chosen_at,lower(s.period) AS start,upper(s.period) AS end,r.name AS room,s.status
+                FROM consultation_slots s JOIN cards c ON (c.id,c.org_id)=(s.card_id,s.org_id)
+                JOIN rooms r ON (r.id,r.org_id)=(s.room_id,s.org_id)
+                WHERE c.request_id=:id AND c.org_id=:org AND s.chosen_at IS NOT NULL
+                ORDER BY s.chosen_at DESC,s.card_id,s.round DESC,s.rank,s.id
+            """), values).mappings().all()
+            current_chosen = [row for row in slots if row["status"] == "chosen_by_parent"]
+            if booking:
+                confirmed_slot = next((row for row in slots if row["status"] == "confirmed"), None)
+                group = ((confirmed_slot["card_id"], confirmed_slot["round"]) if confirmed_slot
+                         else ((chosen_rows[0]["card_id"], chosen_rows[0]["round"]) if chosen_rows else None))
+                chosen_slots = sorted(
+                    (row for row in chosen_rows if (row["card_id"], row["round"]) == group),
+                    key=lambda row: (row["round"], row["rank"], row["id"]),
+                ) if group else []
+            elif current_chosen:
+                chosen_slots = current_chosen
+            elif req["status"] in ("completed", "rejected") and chosen_rows:
+                group = (chosen_rows[0]["card_id"], chosen_rows[0]["round"])
+                chosen_slots = sorted(
+                    (row for row in chosen_rows if (row["card_id"], row["round"]) == group),
+                    key=lambda row: (row["round"], row["rank"], row["id"]),
+                )
+            else:
+                chosen_slots = []
             consultation = {"slots": [{"id": row["id"], "period": {"start": row["start"], "end": row["end"]},
                                        "room": row["room"], "status": row["status"]} for row in slots],
-                            "booking": bookings.confirmed(connection, user.org_id, request_id),
+                            "chosen_slots": [{"id": row["id"], "period": {"start": row["start"], "end": row["end"]},
+                                              "room": row["room"], "status": row["status"]} for row in chosen_slots],
+                            "booking": booking,
                             "requested_mode": req["consult_mode"],
                             "off_wish": slot_audit.off_wish(connection, user.org_id, request_id, [
                                 row for row in slots if row["status"] == "proposed"], datetime.now(KST),
@@ -691,9 +737,9 @@ def detail(user, request_id):
                 "care": care_state, "rejection": dict(rejection) if rejection else None}
 
 
-def listing(user, status, page, size, sort, answered_by=None, classroom_id=None, type=None):
+def listing(user, status, page, size, sort, answered_by=None, classroom_id=None, type=None, *, waiting_only=False):
     if user.role != "parent":
-        return staff_listing(user, status, page, size, sort, answered_by, classroom_id, type)
+        return staff_listing(user, status, page, size, sort, answered_by, classroom_id, type, waiting_only=waiting_only)
     from app.modules.orchestration import store
 
     with transaction() as connection:
@@ -715,7 +761,8 @@ def listing(user, status, page, size, sort, answered_by=None, classroom_id=None,
         holds = _hold_untils(connection, shown)
         questions = _consult_questions(connection, user.org_id, shown)
         names = _child_names(connection, user.org_id, shown)
-        starts = _consult_starts(connection, user.org_id, shown)
+        booked = _consult_bookings(connection, user.org_id, shown)
+        cancelled_modes = _cancelled_consult_modes(connection, user.org_id, shown)
         roles = _assignee_roles(connection, user.org_id, shown)
         for req in shown:
             action = None
@@ -727,8 +774,10 @@ def listing(user, status, page, size, sort, answered_by=None, classroom_id=None,
                           "시간을 골라 주세요" if req["type"] == "consultation" and not question else "정보를 더 알려 주세요")
             if req["type"] == "complaint" and req["status"] == "sent_or_booked" and req["parent_confirmed_at"] is None:
                 action = "답변을 확인해 주세요"
+            start, mode = booked.get(req["id"], (None, None))
             items.append({**{key: req[key] for key in ("id", "type", "title", "status", "updated_at", "child_id", "created_at")},
-                          "child_name": names.get(req["child_id"]), "consult_start": starts.get(req["id"]),
+                          "child_name": names.get(req["child_id"]), "consult_start": start,
+                          "consult_mode": (mode or cancelled_modes.get(req["id"]) or req.get("consult_mode")) if req["type"] == "consultation" else None,
                           "resolution": resolution(req["status"], by_parent, req["id"] in cancelled),
                           "status_label": parent_label(req["status"], req["type"], req["assignee_id"], req["parent_confirmed_at"],
                                                        cancelled_by_parent=by_parent,
@@ -736,16 +785,51 @@ def listing(user, status, page, size, sort, answered_by=None, classroom_id=None,
                                                        intent=req["intent"], assignee_role=roles.get(req["assignee_id"])),
                           "next_action": action, "care_date": (req.get("care_date") if req["care_detail"].get("split_date_unclear") else req.get("care_date") or req["created_at"].astimezone(KST).date())
                           if req["type"] in CARE_REQUEST_TYPES else None,
+                          "copied_from": req["care_detail"].get("copied_from") if req["type"] in CARE_REQUEST_TYPES else None,
                           "hold_until": holds.get(req["id"]), "urgent": "urgent" in (req["urgency"], req["risk_level"])})
         return {"items": items, "total": len(requests), "page": page, "size": size}
 
 
-def staff_listing(user, status, page, size, sort, answered_by, classroom_id, type):
+def _waiting_info(connection, user, shown):
+    """목록의 아직 안 끝난 요청마다 기다리는 상태와 열린 카드 번호를 한 번에 읽어요."""
+    open_reqs = [req for req in shown if req["type"] not in CARE_REQUEST_TYPES
+                 and req["status"] not in ("sent_or_booked", "completed", "rejected")]
+    if not open_reqs:
+        return {}
+    by_request = {}
+    for row in connection.execute(text("""
+        SELECT c.request_id,c.id AS card_id,c.kind,c.status,c.assignee_id,u.role AS assignee_role,
+               EXISTS (SELECT 1 FROM consultation_slots s
+                       WHERE (s.org_id,s.card_id)=(c.org_id,c.id) AND s.status='proposed') AS has_proposed
+        FROM cards c
+        JOIN requests r ON (r.id,r.org_id)=(c.request_id,c.org_id)
+        LEFT JOIN users u ON (u.id,u.org_id)=(c.assignee_id,c.org_id)
+        WHERE c.org_id=:org AND c.request_id=ANY(CAST(:ids AS uuid[]))
+          AND c.kind<>'director_report' AND c.status IN ('pending','in_review','unassigned','on_hold')
+          AND (:director OR c.assignee_id=:user OR EXISTS (
+               SELECT 1 FROM classroom_staff s WHERE s.org_id=r.org_id AND s.classroom_id=r.classroom_id
+                 AND s.user_id=:user
+                 AND (s.valid_from IS NULL OR s.valid_from<=CURRENT_DATE)
+                 AND (s.valid_to IS NULL OR s.valid_to>=CURRENT_DATE)))
+        ORDER BY c.created_at DESC,c.id DESC
+    """), {"org": user.org_id, "ids": [str(req["id"]) for req in open_reqs],
+           "user": user.id, "director": user.role == "director"}).mappings():
+        by_request.setdefault(row["request_id"], []).append(dict(row))
+    return {req["id"]: waiting_state(user, req["type"], req["status"], by_request.get(req["id"], ()),
+                                     in_class=req["in_class"])
+            for req in open_reqs}
+
+
+def staff_listing(user, status, page, size, sort, answered_by, classroom_id, type, *, waiting_only=False):
     with transaction() as connection:
         if classroom_id:
             scope.classroom_in_scope(user, classroom_id, connection=connection)
         rows = connection.execute(text("""
             SELECT r.*,c.display_name AS child_name,u.display_name AS requester_name,
+                (:director OR EXISTS (SELECT 1 FROM classroom_staff s
+                  WHERE s.org_id=r.org_id AND s.classroom_id=r.classroom_id AND s.user_id=:user
+                    AND (s.valid_from IS NULL OR s.valid_from<=CURRENT_DATE)
+                    AND (s.valid_to IS NULL OR s.valid_to>=CURRENT_DATE))) AS in_class,
                 CASE WHEN EXISTS (SELECT 1 FROM events e WHERE e.org_id=r.org_id AND e.request_id=r.id
                     AND e.action='out_of_scope_answered') THEN 'agent'
                 WHEN r.status IN ('sent_or_booked','completed') OR EXISTS (
@@ -762,6 +846,7 @@ def staff_listing(user, status, page, size, sort, answered_by, classroom_id, typ
             WHERE r.org_id=:org
               AND (CAST(:class AS uuid) IS NULL OR r.classroom_id=CAST(:class AS uuid))
               AND (CAST(:type AS text) IS NULL OR r.type=:type)
+              AND (NOT :waiting_only OR r.status NOT IN ('sent_or_booked','completed','rejected'))
               AND (:director OR EXISTS (SELECT 1 FROM classroom_staff s
                 WHERE s.org_id=r.org_id AND s.classroom_id=r.classroom_id AND s.user_id=:user
                   AND (s.valid_from IS NULL OR s.valid_from<=CURRENT_DATE)
@@ -769,7 +854,7 @@ def staff_listing(user, status, page, size, sort, answered_by, classroom_id, typ
                 -- 다른 반 요청도 카드를 재배정받았으면 보여요(상세 request_in_scope와 같은 예외, 기획서 2.4).
                 OR EXISTS (SELECT 1 FROM cards k WHERE k.org_id=r.org_id AND k.request_id=r.id AND k.assignee_id=:user))
             ORDER BY r.id
-        """), {"org": user.org_id, "class": classroom_id, "type": type,
+        """), {"org": user.org_id, "class": classroom_id, "type": type, "waiting_only": waiting_only,
                "user": user.id, "director": user.role == "director"}).mappings().all()
         requests = []
         # 요청마다 만료 조회를 따로 하지 않고, 만료될 요청만 한 번에 골라 처리해요(성주 #365 리뷰).
@@ -780,14 +865,20 @@ def staff_listing(user, status, page, size, sort, answered_by, classroom_id, typ
                 req.update(_expire(connection, req))
             if (status is None or req["status"] == status) and (answered_by is None or req["answered_by"] == answered_by):
                 requests.append(req)
+        if waiting_only:
+            waiting = _waiting_info(connection, user, requests)
+            requests = [req for req in requests if waiting.get(req["id"], (None, None))[0] is not None]
         requests.sort(key=lambda r: (r[sort.lstrip("-")], str(r["id"])), reverse=sort.startswith("-"))
         items = []
         shown = requests[(page-1)*size:page*size]
         consult_cancelled = cancellation.cancelled(connection, user.org_id, [req["id"] for req in shown])
         holds = _hold_untils(connection, shown)
+        if not waiting_only:
+            waiting = _waiting_info(connection, user, shown)
         for req in shown:
             is_care = req["type"] in CARE_REQUEST_TYPES
             cancelled = care.view(connection, req)["cancelled_by_parent"] if is_care and req["status"] == "rejected" else False
+            wait_kind, wait_card = waiting.get(req["id"], (None, None))
             items.append({**{k: req[k] for k in ("id", "type", "title", "status", "updated_at", "classroom_id",
                                                "child_id", "child_name", "requester_name", "answered_by")},
                           "intent": request_intent(req["type"], req["intent"]),
@@ -796,7 +887,8 @@ def staff_listing(user, status, page, size, sort, answered_by, classroom_id, typ
                                                       consult_cancelled=req["id"] in consult_cancelled),
                           "next_action": ("confirm" if req["status"] == "received" else
                                           "complete" if req["status"] == "assigned" else None) if is_care else None,
-                          "hold_until": holds.get(req["id"]), "urgent": "urgent" in (req["urgency"], req["risk_level"])})
+                          "hold_until": holds.get(req["id"]), "urgent": "urgent" in (req["urgency"], req["risk_level"]),
+                          "waiting_state": wait_kind, "waiting_card_id": wait_card})
         return {"items": items, "total": len(requests), "page": page, "size": size}
 
 

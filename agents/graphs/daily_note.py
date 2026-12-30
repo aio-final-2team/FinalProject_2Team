@@ -465,19 +465,28 @@ def care_lines(requests, *, existing=()) -> list[dict]:
         care = req.get("care") or {}
         if care.get("cancelled_by_parent") or care.get("rejection"):
             continue
+        completed = bool(care.get("completed_at"))
+        confirmed = bool(care.get("confirmed_at") or completed)
         complete = False
         if req["type"] == "medication":
             fields = [care.get(k) for k in MEDICATION_FIELDS]
             complete = not care.get("missing_fields") and all(fields)
             if not complete:
-                value = "투약 요청을 받았어요. 선생님이 내용을 확인하고 있어요."
+                if completed:
+                    value = "투약 요청을 선생님이 확인했어요."
+                elif confirmed:
+                    value = "투약 요청을 선생님이 확인했어요. (아직 투약 완료 표시 전이에요)"
+                else:
+                    value = "투약 요청을 받았어요. 선생님이 내용을 확인하고 있어요."
             else:
                 value = f"{fields[0]} {fields[1]}, {fields[2]}"
-            if not care.get("completed_at") and not care.get("missing_fields") and all(fields):
-                value += " 투약 요청이 있었어요(아직 투약 완료 표시 전이에요)"
+                if not completed:
+                    value += " 투약 요청이 있었어요(아직 투약 완료 표시 전이에요)"
         else:
-            name = care.get("pickup_name")
-            relation = None if care.get("pickup_guardian_id") else care.get("pickup_relation")
+            raw_name = care.get("pickup_name")
+            name = raw_name.strip() if isinstance(raw_name, str) and raw_name.strip() else None
+            raw_relation = None if care.get("pickup_guardian_id") else care.get("pickup_relation")
+            relation = raw_relation.strip() if isinstance(raw_relation, str) and raw_relation.strip() else None
             pickup_time = care.get("pickup_time")
             time_label = None
             if isinstance(pickup_time, str) and re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", pickup_time):
@@ -485,15 +494,15 @@ def care_lines(requests, *, existing=()) -> list[dict]:
                 period = "낮" if hour == 12 else "오전" if hour < 12 else "오후"
                 display_hour = hour % 12 or 12
                 time_label = f"{period} {display_hour}시" + (f" {minute}분" if minute else "")
-            complete = bool(name)
-            if name:
-                identity = f"{name}{f'({relation})' if relation else ''}"
+            identity = f"{name}({relation})" if name and relation else name or relation
+            complete = bool(identity)
+            if identity:
                 value = f"{identity} {time_label} 인계 요청이 있었어요" if time_label else f"{identity} 인계 요청이 있었어요"
             else:
-                value = "하원 요청을 받았어요. 선생님이 내용을 확인하고 있어요."
+                value = "하원 요청을 선생님이 확인했어요." if confirmed else "하원 요청을 받았어요. 선생님이 내용을 확인하고 있어요."
                 if time_label:
                     value += f" 희망 시각은 {time_label}예요."
-        if care.get("completed_at") and care.get("result_line") and not care.get("missing_fields"):
+        if completed and care.get("result_line"):
             value += f" — {care['result_line']}"
         same = next((line for line in lines if complete and line["key"] == REQUEST_KEY[req["type"]]
                      and line["value"] == value and line.get("source", {}).get("type") == "request"), None)

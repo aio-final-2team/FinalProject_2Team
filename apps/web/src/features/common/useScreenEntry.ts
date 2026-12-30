@@ -26,7 +26,7 @@ export function useScreenEntry(blocked: boolean) {
           method: "POST",
           headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
           body: JSON.stringify({ platform: Capacitor.isNativePlatform() ? "app" : "web",
-            route_kind: route?.split("-").map(Number), failed, overview }),
+            route_kind: route?.split("-").slice(1).map(Number) /* 맨 앞은 모든 화면을 감싼 겹(DraftLeaveGuard)이라 뺀다 */, failed, overview }),
         }).catch(() => {});
       }
       unsubscribe = cache.subscribe(report);

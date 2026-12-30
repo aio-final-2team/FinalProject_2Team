@@ -96,7 +96,7 @@ type Entry = { who: "me" | "buddy"; text: ReactNode; error?: boolean };
  * inline: '묻고 전하기' 대화의 한 칸으로 그릴 때. 말하는 칸은 그 화면에 하나뿐이라, 여기 입력창은 약·시간을 고치는 동안(active)만 나온다. said는 이미 대화에 보인 내 말(두 번 그리지 않는다).
  * embedded: 유치온 친구 안에서 보낸 직후 이어 붙일 때(머리 제목·상태바 없음, 아래에 '다른 내용 새로 말하기').
  */
-export function RequestThread({ requestId, embedded, inline, onNew, back, top }: { requestId?: string; embedded?: boolean; inline?: { said: string[]; active: boolean; onEdit: (on: boolean) => void; onMore: () => void }; onNew?: () => void; back?: { to: string; label: string }; top?: ReactNode }) {
+export function RequestThread({ requestId, embedded, inline, onNew, back, top, initialAction }: { requestId?: string; embedded?: boolean; inline?: { said: string[]; active: boolean; onEdit: (on: boolean) => void; onMore: () => void }; onNew?: () => void; back?: { to: string; label: string }; top?: ReactNode; initialAction?: "edit" | "cancel" | "reply" }) {
   const q = useRequest(requestId, true);
   const confirm = useConfirmRequest(requestId ?? "");
   const post = usePostMessage(requestId ?? "");
@@ -107,16 +107,16 @@ export function RequestThread({ requestId, embedded, inline, onNew, back, top }:
   /* 이번 화면에서 주고받은 말(고치기·취소 대화, 실패 안내). 새로고침하면 서버 상태로 다시 그린다 */
   const [log, setLog] = useState<Entry[]>([]);
   const add = (...e: Entry[]) => setLog((x) => [...x, ...e]);
-  const [editing, setEditing] = useState<null | "pick" | CareKey>(null);
+  const [editing, setEditing] = useState<null | "pick" | CareKey>(initialAction === "edit" ? "pick" : null);
   /* 오는 분을 바꾸는 중인 새 이름. 관계까지 들은 뒤 함께 보낸다(아직 보내지 않은 값) */
   const [newName, setNewName] = useState<string | null>(null);
   /* 고친 뒤에는 "바꿀 게 있나요?" 카드를 다시 띄우지 않고 끝난 상태를 보여 준다(12/24 QA F1). 또 고치려면 아래 한 줄로 */
   const [fixed, setFixed] = useState(false);
-  const [asking, setAsking] = useState<null | "cancel">(null);
+  const [asking, setAsking] = useState<null | "cancel">(initialAction === "cancel" ? "cancel" : null);
   /* 대화가 이어지면 새 말이 입력창 뒤에 가리지 않게 그 자리까지 내린다 */
   const [calendar, setCalendar] = useState<string | null | false>(false); /* 달력을 펴고 고른 날. 닫혀 있으면 false, 아직 안 골랐으면 null */
   const end = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (!inline && log.length) end.current?.scrollIntoView({ block: "end", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }, [log.length, editing, calendar, !!inline]);
+  useEffect(() => { if (!inline && (log.length || initialAction)) end.current?.scrollIntoView({ block: "end", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }, [log.length, editing, calendar, !!inline, initialAction, q.data?.request.id]);
 
   const d = q.data;
   const r = d?.request;
@@ -125,6 +125,7 @@ export function RequestThread({ requestId, embedded, inline, onNew, back, top }:
   const isCare = r?.type === "medication" || r?.type === "pickup";
   const care = d?.care ?? null;
   const careEditable = isCare && !!care && (r?.status === "received" || r?.status === "assigned");
+  useEffect(() => { if (initialAction === "reply" && r && !closed) box.current?.focus(); }, [initialAction, r?.id, closed]);
   const cancelled = isCare && isCancelled(r);
   const cancels = d?.consultation?.cancellations ?? [];
   const chosen = d?.consultation?.slots.filter((x) => x.status === "chosen_by_parent") ?? [];
@@ -221,7 +222,7 @@ export function RequestThread({ requestId, embedded, inline, onNew, back, top }:
           </ol>}
 
           {top}
-          {!!d.memory_candidates?.length && <MemoryCandidates items={d.memory_candidates} onSay={(t, error) => add({ who: "buddy", text: t, error })} />}
+          {(!!d.memory_candidates?.length || !!d.allergy_check) && <MemoryCandidates items={d.memory_candidates ?? []} allergyCheck={d.allergy_check} onSay={(t, error) => add({ who: "buddy", text: t, error })} />}
 
           {/* 대화 항목은 한 목록에 나란히 둔다(버디가 연달아 말하면 마지막에만 캐릭터 — chat.tsx 규칙) */}
           <div className={`${embedded ? "mt-2.5" : "mt-4"} grid gap-2.5`} aria-live="polite">
@@ -255,7 +256,7 @@ export function RequestThread({ requestId, embedded, inline, onNew, back, top }:
                       </>}
                       {care && isCare && (
                         <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-footnote">
-                          {care.care_date && <div className="contents"><dt className="text-ink2">날짜</dt><dd className="font-semibold">{careDay(care.care_date)}</dd></div>}
+                          {(care.care_date || care.date_unclear) && <div className="contents"><dt className="text-ink2">날짜</dt><dd className="font-semibold">{care.date_unclear ? "언제 할 일인지 날짜를 알려 주세요." : careDay(care.care_date!)}</dd></div>}
                           {fields.map((f) => (
                             <div key={f.key} className="contents">
                               <dt className="text-ink2">{f.label}</dt>

@@ -1658,6 +1658,15 @@ paths:
             type: string
           - type: 'null'
           title: Type
+      - name: waiting_only
+        in: query
+        required: false
+        schema:
+          type: boolean
+          description: 교직원이 지금 처리할 차례가 아니라 기다리는 중인 요청만 불러와요
+          default: false
+          title: Waiting Only
+        description: 교직원이 지금 처리할 차례가 아니라 기다리는 중인 요청만 불러와요
       responses:
         '200':
           description: Successful Response
@@ -3507,6 +3516,65 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/MemoryConfirmation'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Conflict
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unprocessable Entity
+  /api/v1/children/{child_id}/allergies:
+    put:
+      tags:
+      - 알림장·자료
+      summary: 보호자가 아이의 등록된 알레르기를 직접 확인·수정해요
+      operationId: save_child_allergies_api_v1_children__child_id__allergies_put
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: child_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Child Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChildAllergiesIn'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChildAllergiesResponse'
         '401':
           content:
             application/json:
@@ -6376,6 +6444,28 @@ paths:
           type: string
           format: date
           title: Date
+      - name: days
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 31
+          minimum: 1
+          description: date를 마지막 날로 포함하는 기간(최대 31일). 생략하면 기존 하루 조회
+          default: 1
+          title: Days
+        description: date를 마지막 날로 포함하는 기간(최대 31일). 생략하면 기존 하루 조회
+      - name: child_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          description: 특정 아이의 기록만 조회
+          title: Child Id
+        description: 특정 아이의 기록만 조회
       responses:
         '200':
           description: Successful Response
@@ -9416,6 +9506,49 @@ components:
       - size
       - items
       title: Album
+    AllergyCheckOut:
+      properties:
+        child_id:
+          type: string
+          format: uuid
+          title: Child Id
+        child_name:
+          type: string
+          title: Child Name
+        reason:
+          type: string
+          enum:
+          - silent_drop
+          - ambiguous
+          - other_child
+          - invalid_items
+          - unmatched_remove
+          title: Reason
+        message:
+          type: string
+          title: Message
+        existing_items:
+          items:
+            type: string
+          type: array
+          title: Existing Items
+        dropped_items:
+          items:
+            type: string
+          type: array
+          title: Dropped Items
+        ambiguous_items:
+          items:
+            type: string
+          type: array
+          title: Ambiguous Items
+      type: object
+      required:
+      - child_id
+      - child_name
+      - reason
+      - message
+      title: AllergyCheckOut
     AskedFood:
       properties:
         day:
@@ -10975,6 +11108,16 @@ components:
           - type: 'null'
           title: Consult Start
           description: 확정했거나 끝난 상담의 시작 시각. 상담이 아니거나 아직 안 잡혔거나 취소했으면 null
+        consult_mode:
+          anyOf:
+          - type: string
+            enum:
+            - in_person
+            - video
+          - type: 'null'
+          title: Consult Mode
+          description: 확정했거나 끝난 상담의 방식(대면/화상), 또는 예약 전에 보호자가 고른 방식. 상담이 아니거나 정해지지
+            않았으면 생략해요
         child_id:
           type: string
           format: uuid
@@ -10987,6 +11130,13 @@ components:
           format: date
           title: Care Date
           description: 투약·귀가를 할 날(KST). 오늘 케어·알림장·AI 답은 이 날짜로 걸러요
+        copied_from:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Copied From
+          description: 형제 부탁에서 함께 복사해 만든 돌봄 요청의 원래 요청 ID
         urgent:
           type: boolean
           title: Urgent
@@ -11290,6 +11440,62 @@ components:
       - line
       - value
       title: CheckingLine
+    ChildAllergiesIn:
+      properties:
+        items:
+          items:
+            type: string
+          type: array
+          maxItems: 12
+          title: Items
+        clear_all:
+          type: boolean
+          title: Clear All
+          default: false
+        base_ids:
+          anyOf:
+          - items:
+              type: integer
+            type: array
+          - type: 'null'
+          title: Base Ids
+          description: 편집 화면을 열 때 본 확인된 알레르기 기억 id 목록. 보내면 현재 목록과 다를 때 409예요
+        remove_note_ids:
+          items:
+            type: integer
+          type: array
+          title: Remove Note Ids
+          description: 보호자가 따로 지우겠다고 고른 기존 알레르기 메모 id 목록
+      type: object
+      required:
+      - items
+      title: ChildAllergiesIn
+    ChildAllergiesResponse:
+      properties:
+        child_id:
+          type: string
+          format: uuid
+          title: Child Id
+        items:
+          items:
+            type: string
+          type: array
+          title: Items
+        memory_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Memory Id
+        content:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Content
+      type: object
+      required:
+      - child_id
+      - items
+      title: ChildAllergiesResponse
     ChildCareNote:
       properties:
         id:
@@ -12169,6 +12375,12 @@ components:
             $ref: '#/components/schemas/SlotOut'
           type: array
           title: Slots
+        chosen_slots:
+          items:
+            $ref: '#/components/schemas/SlotOut'
+          type: array
+          title: Chosen Slots
+          description: 보호자가 골랐던 시간 후보(확정·취소 뒤에도 남아요)
         booking:
           anyOf:
           - $ref: '#/components/schemas/BookingOut'
@@ -12300,6 +12512,12 @@ components:
             $ref: '#/components/schemas/DailyRecordOut'
           type: array
           title: Items
+        previous_date:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Previous Date
       type: object
       required:
       - items
@@ -14555,6 +14773,42 @@ components:
         content:
           type: string
           title: Content
+        child_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Child Id
+        category:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Category
+        items:
+          anyOf:
+          - items:
+              type: string
+            type: array
+          - type: 'null'
+          title: Items
+        existing_items:
+          anyOf:
+          - items:
+              type: string
+            type: array
+          - type: 'null'
+          title: Existing Items
+        removed_items:
+          anyOf:
+          - items:
+              type: string
+            type: array
+          - type: 'null'
+          title: Removed Items
+        clear_allergy:
+          type: boolean
+          title: Clear Allergy
+          default: false
       type: object
       required:
       - id
@@ -16524,6 +16778,18 @@ components:
           description: just_sent에 보태는 말이에요. 화면이 그 요청의 대화에 붙여요. 새 부탁이 섞였으면 false이고
             send를 줘요
           default: false
+        cancel:
+          anyOf:
+          - type: string
+            enum:
+            - medication
+            - pickup
+            - consultation
+            - any
+          - type: 'null'
+          title: Cancel
+          description: 이미 보낸 부탁을 취소하려는 뜻이에요. 화면이 취소할 수 있는 부탁을 카드로 보여 주고 보호자가 단추를 눌러
+            취소해요
       type: object
       required:
       - source
@@ -17668,6 +17934,10 @@ components:
             $ref: '#/components/schemas/MemoryCandidateOut'
           type: array
           title: Memory Candidates
+        allergy_check:
+          anyOf:
+          - $ref: '#/components/schemas/AllergyCheckOut'
+          - type: 'null'
         linked:
           items:
             $ref: '#/components/schemas/LinkedRequestOut'
@@ -17757,6 +18027,16 @@ components:
           - type: 'null'
           title: Consult Start
           description: 확정했거나 끝난 상담의 시작 시각. 상담이 아니거나 아직 안 잡혔거나 취소했으면 null
+        consult_mode:
+          anyOf:
+          - type: string
+            enum:
+            - in_person
+            - video
+          - type: 'null'
+          title: Consult Mode
+          description: 확정했거나 끝난 상담의 방식(대면/화상), 또는 예약 전에 보호자가 고른 방식. 상담이 아니거나 정해지지
+            않았으면 생략해요
         child_id:
           anyOf:
           - type: string
@@ -17777,6 +18057,13 @@ components:
           - type: 'null'
           title: Care Date
           description: 투약·귀가를 할 날(KST). 다른 요청은 null
+        copied_from:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Copied From
+          description: 형제 부탁에서 함께 복사해 만든 돌봄 요청의 원래 요청 ID
         urgent:
           type: boolean
           title: Urgent
@@ -19161,6 +19448,16 @@ components:
           - type: 'null'
           title: Consult Start
           description: 확정했거나 끝난 상담의 시작 시각. 상담이 아니거나 아직 안 잡혔거나 취소했으면 null
+        consult_mode:
+          anyOf:
+          - type: string
+            enum:
+            - in_person
+            - video
+          - type: 'null'
+          title: Consult Mode
+          description: 확정했거나 끝난 상담의 방식(대면/화상), 또는 예약 전에 보호자가 고른 방식. 상담이 아니거나 정해지지
+            않았으면 생략해요
         child_id:
           anyOf:
           - type: string
@@ -19179,6 +19476,13 @@ components:
           - type: 'null'
           title: Care Date
           description: 투약·귀가를 할 날(KST). 다른 요청은 null
+        copied_from:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Copied From
+          description: 형제 부탁에서 함께 복사해 만든 돌봄 요청의 원래 요청 ID
         urgent:
           type: boolean
           title: Urgent
@@ -19212,6 +19516,27 @@ components:
           - type: 'null'
           title: Intent
           description: 감독 AI의 알림/부탁 분류. 투약·귀가는 늘 ask, 분류가 없으면 null
+        waiting_state:
+          anyOf:
+          - type: string
+            enum:
+            - choosing_slots
+            - waiting_parent
+            - director_review
+            - on_hold
+            - assigning
+            - preparing_slots
+            - other_teacher
+          - type: 'null'
+          title: Waiting State
+          description: 지금 교직원이 처리할 차례가 아니라 기다리는 중인 상태. 할 일이거나 끝났으면 생략해요
+        waiting_card_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Waiting Card Id
+          description: 기다리는 중인 요청에 열린 비-원장보고 카드 번호. 없거나 기다리는 중이 아니면 생략해요
       type: object
       required:
       - id
@@ -19337,6 +19662,12 @@ components:
           - type: 'null'
           title: Request Preview
           description: 접수 글의 맡은 구간 첫 줄을 가린 뒤 40자로 자른 요지. 정정 초안은 가린 전문
+        request_text:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Request Text
+          description: 접수 글의 맡은 구간을 가린 내용(40자 제한 없음). 알림 확인(notice)은 여러 줄까지 포함해요
         reason_note:
           anyOf:
           - type: string
@@ -19551,6 +19882,29 @@ components:
             $ref: '#/components/schemas/SuppliesItem'
           type: array
           title: Items
+        closed:
+          type: boolean
+          title: Closed
+          description: 물은 날이 확정된 쉬는 날(주말·공휴일·휴원·방학)이에요
+          default: false
+        closed_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Closed Name
+          description: '쉬는 날의 이름(예: 겨울방학·신정). 주말이면 없어요'
+        checking:
+          type: boolean
+          title: Checking
+          description: 쉬는 날 여부가 아직 원에서 확인 중이에요
+          default: false
+        next_school_day:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Next School Day
+          description: 물은 날이 쉬는 날일 때 다음 등원일이에요
       type: object
       required:
       - date

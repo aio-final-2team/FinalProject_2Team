@@ -6,7 +6,9 @@ import type { Role } from "@/domain/types";
 import { RestoreFailed } from "@/components/RestoreFailed";
 import { dropPush } from "./push";
 import { DRAFT_PREFIX } from "@/lib/draft";
+import { clearTrackedDrafts } from "@/lib/draftGuard";
 import { BUS_RUN_KEY } from "@/lib/busRun";
+import { clearPick } from "@/lib/parentChildPick";
 
 /** 로그인한 사람 (API 3.8 POST /auth/login, GET /me) */
 export type SessionUser = { id: string; role: Role; display_name: string; org_id: string; classroom_ids: string[]; consents_complete?: boolean; /** 담임 반 이름 (#439). 서버가 주기 전에는 없다 */ classrooms?: { id: string; name: string }[] };
@@ -74,16 +76,40 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setAccount(a);
   };
   /* 다음 사람에게 앞사람 자료가 보이지 않게 비운다. 운행은 서버가 기억해서 본인이 다시 들어오면 이어진다 */
-  const forget = () => {
+  const clearV2Session = (keepUserId?: string | null) => {
+    try {
+      const keys = typeof sessionStorage.length === "number" && typeof sessionStorage.key === "function"
+        ? Array.from({ length: sessionStorage.length }, (_, i) => sessionStorage.key(i)).filter((k): k is string => !!k)
+        : Object.keys(sessionStorage);
+      for (const k of keys) {
+        if (!k.startsWith("yuchion.v2.") && !k.startsWith("yuchion.ask.")) continue;
+        if (!keepUserId || !(k.includes(`.${keepUserId}.`) || k.endsWith(`.${keepUserId}`))) {
+          sessionStorage.removeItem(k);
+        }
+      }
+    } catch {
+      /* 무시 */
+    }
+  };
+  const forget = (keepUserId?: string | null) => {
     qc.clear();
+    if (!keepUserId) clearPick();
     try { localStorage.removeItem(BUS_RUN_KEY); } catch { /* 저장이 막히면 남은 것도 없다 */ }
+    clearV2Session(keepUserId);
   };
   const acceptLogin = (r: LoginOut, clearCache = true) => {
     const previous = read();
-    if (clearCache || (previous && JSON.stringify(previous.classroom_ids) !== JSON.stringify(r.user?.classroom_ids))) forget();
+    const u = (r.user as SessionUser | null) ?? null;
+    const sameSession = !!previous && !!u && previous.id === u.id && JSON.stringify(previous.classroom_ids) === JSON.stringify(u.classroom_ids);
+    const switched = !!previous && !sameSession;
+    /* 로그아웃 없이 다른 계정·소속으로 바뀌거나 담임 반이 바뀌면 이전 계정의 v2·ask 대화를 즉시 지운다 */
+    if (switched) forget();
+    else if (clearCache) {
+      forget(u?.id);
+      if (!previous) clearPick();
+    } else if (u?.id) clearV2Session(u.id);
     setToken(r.access_token);
     if (r.refresh_token !== undefined) setRefresh(r.refresh_token, r.refresh_expires_at);
-    const u = (r.user as SessionUser | null) ?? null;
     try {
       if (u) sessionStorage.setItem(KEY, JSON.stringify(u));
       else sessionStorage.removeItem(KEY);
@@ -173,6 +199,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [qc]);
   const signOut = () => {
     dropPush(); /* 토큰이 아직 살아 있을 때 서버에서 이 폰을 먼저 지운다. 실패해도 로그아웃은 된다 */
+    clearTrackedDrafts();
     forget();
     setToken(null);
     setRefresh(null);
@@ -180,7 +207,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       sessionStorage.removeItem(KEY);
       sessionStorage.removeItem(ACCOUNT_KEY);
       sessionStorage.removeItem(SPLASH_KEY);
-      for (const k of Object.keys(sessionStorage)) if (k.startsWith("yuchion.v2.")) sessionStorage.removeItem(k);
+      clearV2Session();
       /* 쓰다 만 학부모 요청 글은 같은 폰의 다음 사용자에게 보이면 안 된다(QA 2차) */
       for (const k of Object.keys(localStorage)) if (k.startsWith("yuchion.newRequest") || k.startsWith(DRAFT_PREFIX) || k.startsWith("yuchion.input.") || k.startsWith("yuchion.plainOk.")) localStorage.removeItem(k);
     } catch {

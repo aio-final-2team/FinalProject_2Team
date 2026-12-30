@@ -10,7 +10,8 @@ import { useNotes as useClassNotes } from "@/api/notes";
 import { useRequest } from "@/api/requests";
 import { findCardsOf, useCardsOf } from "@/api/reviews";
 import { NoteCorrectSheet } from "./NoteCorrectSheet";
-import { COMMON_KEYS, isCareLine, noMd, noteSections, receivedLabel, receivedLines, type DailyNote, type NoteReply } from "@/domain/notes";
+import { COMMON_KEYS, isCareLine, noMd, noteSections, receivedLabel, receivedLines, sortChildNotes, type DailyNote, type NoteReply } from "@/domain/notes";
+import { isCancelled, isNoteReplyDone } from "@/domain/status";
 import { CareLines } from "../CareLines";
 import { dayLong, Face, thisWeek, useClassId, useKids, useMealPhotos } from "./media";
 import { PAGE, SPAN, daysBefore, spanOf } from "./pastDays";
@@ -54,6 +55,10 @@ export function noteDifferences(note: Note, common: Note | null) {
     photos: note.photos?.filter((photo) => !common?.photos?.some((item) => item.photo_id === photo.photo_id)),
   };
 }
+export const hasPersonalDiff = (note: Note, common: Note | null) => {
+  const diff = noteDifferences(note, common);
+  return receivedLines(diff.content.items).length > 0 || !!diff.photos?.length;
+};
 /** 아이 줄 설명: 그 아이에게만 들어간 줄 이름만. 반 활동은 위 공통 내용에 있어 줄마다 되풀이하지 않는다(12/29 성주 정리) */
 export const whatWent = (own: { key: string; label: string }[]) => [...new Set(own.map((l) => receivedLabel(l)))].join(", ");
 
@@ -110,10 +115,15 @@ export function SentList() {
   const kid = (id: string) => kids.data?.find((k) => k.id === id);
   const common = sharedNote(list.filter((note) => note.status === "sent"));
   const deliveryInput = list.find((n) => n.sent_at && n.input_id)?.input_id;
-  const shown = list
-    .filter((n) => (f === "reply" ? (n.replies?.length ?? 0) > 0 : f === "unsent" ? !n.sent_at : true))
-    .filter((n) => !find.trim() || (kid(n.child_id)?.display_name ?? "").includes(find.trim()))
-    .sort((a, b) => Number((b.replies?.length ?? 0) > 0) - Number((a.replies?.length ?? 0) > 0) || Number(!!a.sent_at) - Number(!!b.sent_at));
+  const names = Object.fromEntries((kids.data ?? []).map((k) => [k.id, k.display_name]));
+  const hasPersonal = (n: Note) => hasPersonalDiff(n, common);
+  const shown = sortChildNotes(
+    list
+      .filter((n) => (f === "reply" ? (n.replies?.length ?? 0) > 0 : f === "unsent" ? !n.sent_at : true))
+      .filter((n) => !find.trim() || (kid(n.child_id)?.display_name ?? "").includes(find.trim())),
+    names,
+    hasPersonal,
+  ).sort((a, b) => Number((b.replies?.length ?? 0) > 0) - Number((a.replies?.length ?? 0) > 0) || Number(!!a.sent_at) - Number(!!b.sent_at));
   return (
     <>
       <Head back="보낸 알림장" to={`/teacher/notes/past${past ?? ""}`} title={`${dayLong(date).replace(/ [월화수목금토일]요일$/, "")} 알림장`} sub={sent ? `${sent}명에게 보냄` : ""} />
@@ -151,17 +161,18 @@ function KidNoteRows({ list, date, common }: { list: Note[]; date: string; commo
     const k = kids.data?.find((x) => x.id === n.child_id);
     const replies = n.replies?.length ?? 0;
     const own = noteDifferences(n, common).content.items;
+    const ownPhotos = noteDifferences(n, common).photos ?? [];
     const row = (
       <>
         <Face name={k?.display_name ?? "?"} photo={k?.profile_photo} />
-        <div className="f1"><p className="t">{k?.display_name ?? "아이"}</p>{(!n.sent_at || own.length > 0) && <p className="m">{n.sent_at ? whatWent(own) : STATUS[n.status]}</p>}</div>
+        <div className="f1"><p className="t">{k?.display_name ?? "아이"}</p>{(!n.sent_at || own.length > 0 || ownPhotos.length > 0) && <p className="m">{n.sent_at ? (whatWent(own) || "아이 사진") : STATUS[n.status]}</p>}</div>
       </>
     );
     if (!n.sent_at) return <div key={n.id} className="li">{row}</div>;
     return (
       <Link key={n.id} to={`/teacher/notes/history/${n.child_id}?date=${date}`} className="li">
         {row}
-        {!own.length && <span className="chip">반 공통 내용만</span>}
+        {!own.length && !ownPhotos.length && <span className="chip">반 공통 내용만</span>}
         {n.supplies_checked_at && <span className="chip">준비물 챙김</span>}
         {replies > 0 && <span className="chip blue">답장 {replies}</span>}
         <span className="chev"><Chev /></span>
@@ -229,7 +240,9 @@ export function SentOne() {
   const name = kids.find((k) => k.id === childId)?.display_name ?? "";
   const notes = useNotes(day);
   const note = notes.data?.find((n) => n.child_id === childId);
-  const own = note ? receivedLines(noteDifferences(note, sharedNote((notes.data ?? []).filter((n) => n.status === "sent"))).content.items) : [];
+  const difference = note ? noteDifferences(note, sharedNote((notes.data ?? []).filter((n) => n.status === "sent"))) : null;
+  const own = receivedLines(difference?.content.items ?? []);
+  const ownPhotos = difference?.photos ?? [];
   const [correcting, setCorrecting] = useState<string | null>(null);
   const sentAt = note?.sent_at ? new Date(Date.parse(note.sent_at) + 9 * 3600_000).toISOString().slice(11, 16) : null;
   return (
@@ -244,7 +257,8 @@ export function SentOne() {
           <>
             {/* 사진·반 활동·식단·준비물은 날짜별 화면의 반 공통 내용에 있다. 여기는 이 아이에게만 간 글만(12/29 성주).
                 정정해서 이 아이만 달라진 공통 줄은 공통 내용에 없으므로 여기 남는다 */}
-            {own.length ? <NoteBody items={own} child={name} date={note.note_date} /> : <section className="card nbody"><div><p className="npart-k">반 공통 내용만 보냈어요</p><p className="npart-v">{name} 이야기나 보호자 요청은 들어가지 않았어요.</p></div></section>}
+            {ownPhotos.length > 0 && <NotePics photos={ownPhotos} />}
+            {own.length ? <NoteBody items={own} child={name} date={note.note_date} /> : !ownPhotos.length && <section className="card nbody"><div><p className="npart-k">반 공통 내용만 보냈어요</p><p className="npart-v">{name} 이야기나 보호자 요청은 들어가지 않았어요.</p></div></section>}
             {!!note.replies?.length && <Replies list={note.replies} name={name} />}
             {note.corrected_at && <p className="fn num" style={{ padding: "0 4px" }}>{mdText(note.corrected_at)} {hm(note.corrected_at)}에 정정했어요</p>}
             {note.status === "sent" && (
@@ -259,8 +273,7 @@ export function SentOne() {
 }
 
 /** 보호자 답장. 여기서는 오간 글을 보여 주기만 하고, 답은 받은함에서 한다(12/28 성주).
- *  보낸 답은 받은함 대화창과 같은 말풍선으로 붙인다. 답한 뒤 상태는 sent_or_booked·completed */
-const DONE = ["sent_or_booked", "completed"];
+ *  보낸 답은 받은함 대화창과 같은 말풍선으로 붙인다. 끝남 판단은 domain/status.ts(isNoteReplyDone)를 쓴다 */
 const sentWhen = (iso: string) => `${dayWord(iso)} ${hm(iso)}`;
 function Replies({ list, name }: { list: NoteReply[]; name: string }) {
   return (
@@ -273,7 +286,7 @@ function Replies({ list, name }: { list: NoteReply[]; name: string }) {
 
 function ReplyThread({ reply, name }: { reply: NoteReply; name: string }) {
   const q = useRequest(reply.request_id); /* 알림장 응답에는 보호자 글만 있어서 우리가 보낸 답은 요청 상세의 대화에서 읽는다 */
-  const done = DONE.includes(reply.status);
+  const done = isNoteReplyDone(reply.status);
   /* 인사처럼 알려 주기만 한 글은 서버가 확인 대기로 두고 받은함 카드를 만들지 않는다. 카드가 없는 것을 확인했을 때만 버튼 대신 알린다 */
   const waiting = reply.status === "awaiting_review";
   const cards = useCardsOf(waiting ? [reply.request_id] : []);
@@ -295,12 +308,12 @@ function ReplyThread({ reply, name }: { reply: NoteReply; name: string }) {
           </div>
         );
       })}
-      {done && !answered && (q.isError
+      {done && reply.status !== "rejected" && !answered && (q.isError
         ? <LoadFailLine text="보낸 답장을 불러오지 못했어요" onRetry={() => void q.refetch()} />
         : q.data && <p className="cap">처리를 마쳤어요</p>)}
-      {reply.status === "rejected" && <p className="cap">거절한 글이에요</p>}
+      {reply.status === "rejected" && <p className="cap">{isCancelled(q.data?.request) ? "취소된 글이에요" : "거절한 글이에요"}</p>}
       {noCard && <p className="cap">받은함에 따로 답할 글이 없어요</p>}
-      {!done && !noCard && reply.status !== "rejected" && (
+      {!done && !noCard && (
         <div className="talk-next">
           <span className="cap">아직 답하지 않았어요</span>
           <OpenReplyCard requestId={reply.request_id} />

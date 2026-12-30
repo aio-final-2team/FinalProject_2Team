@@ -7,7 +7,7 @@ import { Link } from "react-router";
 import { api } from "@/api/client";
 import { useNotifications } from "@/api/notifications";
 import { useFamilyClassPhotos } from "@/api/classPhotos";
-import { kstDate } from "@/api/staff";
+import { useKstToday } from "@/lib/kstToday";
 import { AuthPhoto } from "@/components/AuthPhoto";
 import { Buddy, MainLogo } from "@/components/Brand";
 import { dateLabel, nameI, noMd, type DailyNote } from "@/domain/notes";
@@ -20,14 +20,15 @@ import { teacherPhotosOn } from "./teacherPhotos";
 import { BusCard } from "./BusLine";
 
 export default function HomeV2() {
-  const { me, today, child, note } = useChild();
+  const day = useKstToday();
+  const { me, today, child, note } = useChild(true);
   const { reqs, consult } = useTodayRequests();
   const kid = useKidPrefix();
   const booking = useTodayBooking(consult?.id, true);
   const bus = useBus(child?.id);
   const unread = (useNotifications().data?.items ?? []).some((n) => !n.read_at);
   /* 선생님이 공개한 반 사진만(12/25 #757 리뷰). 반 피드 앨범은 보호자들이 올린 사진이라 여기 쓰지 않는다 */
-  const photosToday = teacherPhotosOn(useFamilyClassPhotos().data, child?.classroom_id, kstDate(0));
+  const photosToday = teacherPhotosOn(useFamilyClassPhotos().data, child?.classroom_id, day);
   const room = child?.classroom_name ?? undefined;
 
   const busOn = bus.data?.running ? bus.data : null;
@@ -45,14 +46,14 @@ export default function HomeV2() {
             <Link className="hero-bell" to="/parent/notifications" aria-label={unread ? "알림, 새 알림 있음" : "알림"}>{Ic.bell}{unread && <span className="dot" />}</Link>
           </div>
           <h1>{child ? `${nameI(child.display_name)}의 오늘` : "오늘"}</h1>
-          <p>{[room, dateLabel(kstDate(0))].filter(Boolean).join(" · ")}</p>
+          <p>{[room, dateLabel(day)].filter(Boolean).join(" · ")}</p>
           <KidPick hero />
         </div>
       </header>
 
       <main className="body home-grid">
         {busOn && <BusCard key={child?.id} b={busOn} />}
-        {loading ? <><div className="skel" /><div className="skel" style={{ height: 80 }} /></> : me.isError || today.isError ? (
+        {loading ? <><div className="skel" /><div className="skel" style={{ height: 80 }} /></> : (me.isError && !me.data) || (today.isError && !today.data) ? (
           <BState face="sorry"><h3>오늘 소식을 불러오지 못했어요</h3><p className="muted">연결을 확인하고 다시 불러와 주세요.</p><button type="button" className="btn ghost" onClick={() => { me.refetch(); today.refetch(); }}>다시 불러오기</button></BState>
         ) : (
           <>
@@ -87,7 +88,7 @@ export default function HomeV2() {
                   </div>
                 </Link>
               )}
-              {!today.isPending && child && <PastNotes childId={child.id} />}
+              {!today.isPending && child && <PastNotes childId={child.id} today={day} />}
             </div>} />
           </>
         )}
@@ -115,9 +116,10 @@ const WD = "일월화수목금토";
 /** 날짜(YYYY-MM-DD)가 속한 주의 월요일 */
 const monday = (d: string) => { const t = new Date(`${d}T12:00:00Z`); t.setUTCDate(t.getUTCDate() - ((t.getUTCDay() + 6) % 7)); return t; };
 const mdk = (t: Date) => `${t.getUTCMonth() + 1}월 ${t.getUTCDate()}일`;
+const prevDay = (d: string) => { const t = new Date(`${d}T12:00:00Z`); t.setUTCDate(t.getUTCDate() - 1); return t.toISOString().slice(0, 10); };
 /** 최근 순 알림장을 주별로: 이번 주 · 지난주 · 그 전은 "12월 8일~12일" */
-function weeks(notes: DailyNote[]) {
-  const thisMon = monday(kstDate(0)).getTime();
+function weeks(notes: DailyNote[], today: string) {
+  const thisMon = monday(today).getTime();
   const out: { key: string; title: string; items: DailyNote[] }[] = [];
   for (const n of notes) {
     const m = monday(n.note_date);
@@ -137,12 +139,12 @@ function weeks(notes: DailyNote[]) {
 
 /** 지난 알림장: 최근 2주부터, 이전 기록이 있는 날로 건너뛰어 한 달씩 이어 읽는다. */
 const PAST_DAYS = 14;
-function PastNotes({ childId }: { childId: string }) {
+function PastNotes({ childId, today }: { childId: string; today: string }) {
   const [open, setOpen] = useState(false);
   const qc = useQueryClient();
   const qs = useInfiniteQuery({
-    queryKey: ["parent-notes", "history", childId],
-    initialPageParam: { date: kstDate(-1), days: PAST_DAYS },
+    queryKey: ["parent-notes", "history", childId, today],
+    initialPageParam: { date: prevDay(today), days: PAST_DAYS },
     queryFn: async ({ pageParam: { date, days } }) => {
       const items: DailyNote[] = [];
       let result: { items: DailyNote[]; total: number; previous_note_dates: Record<string, string> };
@@ -174,7 +176,7 @@ function PastNotes({ childId }: { childId: string }) {
       </button>
       {open && (loading && !notes.length ? <div className="skel" style={{ height: 120 }} /> : notes.length ? (
         /* 12/23 성주 A안: 주별로 묶고, 줄은 날짜(숫자·요일) + 한 줄 내용으로 높이를 맞춘다. 달은 주 제목에서 한 번만 */
-        weeks(notes).map((w) => (
+        weeks(notes, today).map((w) => (
           <div key={w.key} className="pweek">
             <p className="pweek-t">{w.title}</p>
             <div className="card rlist pnotes">

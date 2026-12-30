@@ -1,6 +1,7 @@
 import type { ProfilePhoto } from "@/components/ChildAvatar";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef } from "react";
+import { dayKST } from "@/domain/datetime";
 import type { ActivityItem, Child, DailyNote, DraftJob, MissingField, NoteItem } from "@/domain/notes";
 import { api, uuid } from "./client";
 
@@ -89,7 +90,12 @@ export function useSendNotes(classroomId?: string, date?: string) {
   return useMutation({
     mutationFn: () =>
       api<{ sent_count: number }>("/api/v1/daily-notes/send", { method: "POST", body: JSON.stringify({ classroom_id: classroomId, note_date: date }) }),
-    onSettled: () => qc.invalidateQueries({ queryKey: ["notes", classroomId, date] }),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ["v2-inbox", "note-batches", "needs_review"] });
+      void qc.invalidateQueries({ queryKey: ["v2-sum-notes"] });
+      void qc.invalidateQueries({ queryKey: ["cards"] });
+      return qc.invalidateQueries({ queryKey: ["notes", classroomId, date] });
+    },
   });
 }
 
@@ -127,7 +133,8 @@ export function useResetNotes(classroomId: string | undefined, date: string) {
     mutationFn: () => api<NoteReset>("/api/v1/qa/daily-notes/reset", { method: "POST", body: JSON.stringify({ classroom_id: classroomId, note_date: date }) }),
     onSuccess: () => {
       if (classroomId) clearInputId(classroomId, date);
-      for (const k of ["notes", "draft-job", "cards", "notifications"]) qc.invalidateQueries({ queryKey: [k] });
+      for (const k of ["notes", "draft-job", "cards", "notifications", "v2-sum-notes"]) qc.invalidateQueries({ queryKey: [k] });
+      void qc.invalidateQueries({ queryKey: ["v2-inbox", "note-batches", "needs_review"] });
       window.dispatchEvent(new Event("yuchion:notes-reset"));
     },
   });
@@ -157,7 +164,12 @@ export function useCorrectNote(classroomId?: string, date?: string) {
     onSuccess: (note) => {
       qc.setQueryData<NotePage>(["notes", classroomId, date], updateNote(note));
     },
-    onSettled: () => qc.invalidateQueries({ queryKey: ["notes", classroomId, date] }),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ["v2-inbox", "note-batches", "needs_review"] });
+      void qc.invalidateQueries({ queryKey: ["v2-sum-notes"] });
+      void qc.invalidateQueries({ queryKey: ["cards"] });
+      return qc.invalidateQueries({ queryKey: ["notes", classroomId, date] });
+    },
   });
 }
 
@@ -168,7 +180,7 @@ export function useNoteReply(noteId?: string) {
   const sent = useRef({ content: "", key: "" });
   return useMutation({
     mutationFn: (body: string) => {
-      const content = JSON.stringify([new Date().toDateString(), noteId, body]);
+      const content = JSON.stringify([dayKST(), noteId, body]);
       if (sent.current.content !== content) sent.current = { content, key: uuid() };
       return api<{ request_id: string }>(`/api/v1/daily-notes/${noteId}/replies`, { method: "POST", body: JSON.stringify({ body, client_request_id: sent.current.key }) });
     },

@@ -1,14 +1,26 @@
 """실제 DB와 같은 권한·정렬·삭제·명시 메모 우선 규칙이에요."""
 
+from datetime import date
 from uuid import uuid4
 
 from app.mock import store
 
 
-def list_records(user, classroom_id, note_date):
+def list_records(user, classroom_id, note_date, *, days=1, child_id=None):
+    start = date.fromordinal(max(1, note_date.toordinal() - days + 1))
     with store._lock:
         store.classroom_in_scope(user, classroom_id)
-        return {"items": [dict(r) for r in _rows(user.org_id, classroom_id, note_date)]}
+        active = [r for r in store.state().daily_records.values()
+                  if (r["org_id"], r["classroom_id"]) == (user.org_id, classroom_id)
+                  and r["deleted_at"] is None
+                  and (child_id is None or r["child_id"] == child_id)]
+        items = [dict(r) for r in sorted(
+            (r for r in active if start <= r["note_date"] <= note_date),
+            key=lambda r: (-r["note_date"].toordinal(), r["child_id"], r["created_at"], r["id"]),
+        )]
+        previous_date = (max((r["note_date"] for r in active if r["note_date"] < start), default=None)
+                         if (days > 1 or child_id is not None) else None)
+        return {"items": items, "previous_date": previous_date}
 
 
 def _rows(org_id, classroom_id, note_date):

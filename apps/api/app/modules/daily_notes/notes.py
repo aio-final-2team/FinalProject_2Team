@@ -15,9 +15,10 @@ from app.core.config import settings
 from app.core.db import transaction
 from app.core.photos import profile_view
 from app.core.errors import ApiError
-from app.core.note_content import corrected_meals, restore_supplies, supplies_changed, validate_content
+from app.core.note_content import corrected_meals, resolved_for_patch, restore_supplies, supplies_changed, validate_content
 from app.core.consents import require_complete
 from app.core.care import note_content, sync_request_note
+from app.core.care_date import care_day, care_day_sql
 from app.core.constants import LATE_NOTE_REQUEST_NOTICE, NOTE_REQUEST_TYPES, notification_title
 from app.core.jobs import dispatch
 from app.core.note_activities import cover_photo_ids, validate_covers
@@ -111,7 +112,7 @@ def _sync_request(connection, note, req, change="received"):
 
     content, checks = sync_request_note(note["content"], note["open_checks"],
         {"request_id": str(req["id"]), "type": req["type"], "text": req["body"], "care": care_view(connection, req)},
-        remove=change == "rejected", existing_only=change in ("care_updated", "care_message", "completed"), change=change)
+        remove=change == "rejected", existing_only=change in ("care_updated", "care_message", "assigned", "completed"), change=change)
     if (content, checks) == (note["content"], note["open_checks"]):
         return
     status = "needs_check" if checks else "draft"
@@ -122,11 +123,6 @@ def _sync_request(connection, note, req, change="received"):
     if note["status"] == "ready" or change != "received":
         record(connection, {**note, "status": status}, "returned", from_status=note["status"],
                request_id=str(req["id"]), care_change=change)
-
-
-def care_day(req):
-    """투약·귀가는 할 날(care_date), 다른 요청은 보낸 날이 그 알림장의 날이에요."""
-    return req.get("care_date") or req["created_at"].astimezone(KST).date()
 
 
 def care_changed(connection, req, change):
@@ -467,11 +463,11 @@ def pending_medications(connection, org_id, note_date, classroom_id, *, user=Non
         return sum(r["type"] == "medication" and r["status"] in ("received", "assigned")
                    for room in rooms for r in care_requests(
                        connection, review.user_scope(connection, user, room), note_date))
-    return connection.scalar(text("""
+    return connection.scalar(text(f"""
         SELECT count(*) FROM requests r
         WHERE r.org_id=:org AND r.type='medication' AND r.status IN ('received','assigned')
           AND (CAST(:class AS uuid) IS NULL OR r.classroom_id=CAST(:class AS uuid))
-          AND COALESCE(r.care_date,(r.created_at AT TIME ZONE 'Asia/Seoul')::date)=:day
+          AND ({care_day_sql()})=:day
           AND EXISTS (SELECT 1 FROM child_guardians g
                       WHERE (g.child_id,g.org_id,g.user_id)=(r.child_id,r.org_id,r.requester_id))
     """), {"org": org_id, "class": classroom_id, "day": note_date})
@@ -512,14 +508,18 @@ def patch(user, note_id, body):
         validate_content(body.content.model_dump(mode="json") if body.content is not None else note["content"])
         if not set(body.resolved_checks).issubset({c["id"] for c in note["open_checks"]}):
             raise ApiError(409, "INVALID_TRANSITION", open_checks=note["open_checks"])
-        remaining = [c for c in note["open_checks"] if c["id"] not in body.resolved_checks]
-        if body.confirm and remaining:
-            raise ApiError(409, "INVALID_TRANSITION", open_checks=remaining)
+        input_supplies = connection.scalar(text(
+            "SELECT supplies FROM daily_note_inputs WHERE id=:id"), {"id": note["input_id"]}) or ""
         content = restore_supplies(
             body.content.model_dump(mode="json", exclude_none=True) if body.content is not None else note["content"],
-            note["open_checks"], body.resolved_checks, connection.scalar(text(
-                "SELECT supplies FROM daily_note_inputs WHERE id=:id"), {"id": note["input_id"]}))
+            note["open_checks"], body.resolved_checks, input_supplies)
         validate_content(content)
+        resolved_ids = resolved_for_patch(
+            note["content"], content, note["open_checks"], body.resolved_checks,
+            input_supplies, edited=body.content is not None)
+        remaining = [c for c in note["open_checks"] if c["id"] not in resolved_ids]
+        if body.confirm and remaining:
+            raise ApiError(409, "INVALID_TRANSITION", open_checks=remaining)
         updated = connection.execute(text("""
             UPDATE daily_notes SET content=CAST(:content AS jsonb), open_checks=CAST(:checks AS jsonb),
                 status=:status, confirmed_by=:actor, confirmed_at=:at, version=version+:increment
@@ -530,7 +530,15 @@ def patch(user, note_id, body):
                "actor": user.id if body.confirm else None, "at": datetime.now(KST) if body.confirm else None}).mappings().one()
         if updated["content"] != note["content"]:
             audit.record_edit(connection, note, updated, user.id)
-        audit.resolved(connection, note, updated, user.id, body.resolved_checks)
+        audit.resolved(connection, note, updated, user.id, resolved_ids)
+        if (any(c["item_key"] == "supplies" for c in note["open_checks"])
+                and not any(c["item_key"] == "supplies" for c in remaining)
+                and review.active(connection, note["input_id"])
+                and not connection.scalar(text(
+                    "SELECT EXISTS(SELECT 1 FROM daily_notes n, jsonb_array_elements(n.open_checks) c "
+                    "WHERE n.input_id=:id AND n.org_id=:org AND c->>'item_key'='supplies')"),
+                    {"id": note["input_id"], "org": user.org_id})):
+            review.release_supplies(connection, user, note["input_id"])
         if note["status"] == "ready" and updated["status"] != "ready":
             record(connection, updated, "returned", actor_id=user.id, from_status="ready")
         if note["status"] == "needs_check" and updated["status"] == "draft":

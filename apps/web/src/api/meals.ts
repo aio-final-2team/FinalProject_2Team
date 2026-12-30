@@ -17,7 +17,7 @@ export const addDays = (iso: string, n: number) => {
 /** 그 주 월요일 */
 export const mondayOf = (day: string) => addDays(day, -((new Date(day).getUTCDay() + 6) % 7));
 
-export function useMeals(from: string, to: string, child?: string) {
+export function useMeals(from: string, to: string, child?: string, opts?: { staleTime?: number; refetchOnMount?: boolean | "always" }) {
   const { role, user } = useSession();
   const room = user?.classroom_ids?.[0];
   const target = role === "parent" ? child && `child_id=${child}` : room && `classroom_id=${room}`;
@@ -25,6 +25,7 @@ export function useMeals(from: string, to: string, child?: string) {
     enabled: !!target || role === "director",
     queryKey: ["meals", user?.id, target, from, to],
     queryFn: () => api<{ items: MealDay[] }>(`/api/v1/meals?from=${from}&to=${to}&${target ?? ""}`).then(r => r.items),
+    ...opts,
   });
   return { ...query, data: query.data ?? [] };
 }

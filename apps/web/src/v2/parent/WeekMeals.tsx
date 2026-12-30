@@ -49,6 +49,7 @@ export default function WeekMeals() {
             </section>
           </DaySlide>
         </>}
+        {child && <Link className="btn ghost" to="/parent/memory#allergy">알레르기 확인·고치기</Link>}
         {child && <MenuDocs classroom={child.classroom_id} to={(id) => `/parent/notice/${id}?from=meals`} />}
       </main>
     </>

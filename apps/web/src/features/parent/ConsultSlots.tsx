@@ -48,13 +48,27 @@ export function ConsultSlots({ requestId, status, consultation }: { requestId: s
   /* 원하는 때를 적던 중이면 그 글도 함께 여쭤본다 */
   const askTeacher = () => choose.mutate({ none_fit: true, ask_teacher: true, ...(noFit && wish.trim() ? { preferred_times: wish.trim() } : {}) }, reset);
 
-  if (consultation.booking || ["received", "classified", "completed", "rejected"].includes(status)) return null;
+  if (["received", "classified"].includes(status)) return null;
   const wishes = consultation.wishes ?? [];
   const told = wishes.length > 0 && (
     <BuddyLine>
       {wishes.map((w, i) => <span key={i} className="block">{dayWord(w.at)} {hm(w.at)}에 알린 때: “{w.text}”</span>)}
     </BuddyLine>
   );
+  const pickedBefore = consultation.chosen_slots?.length ? consultation.chosen_slots : chosen;
+  if (consultation.booking || ["completed", "rejected"].includes(status)) {
+    if (!told && !pickedBefore.length) return null;
+    return (
+      <>
+        {told}
+        {pickedBefore.length > 0 && (
+          <p className="ml-auto max-w-[80%] rounded-2xl rounded-br-sm bg-brand-fill px-3.5 py-2.5 text-callout leading-relaxed text-on-brand">
+            {pickedBefore.map((x) => slotShort(x.period)).join(", ")}{pickedBefore.length > 1 ? " 중에 상담하고 싶어요" : "에 상담하고 싶어요"}
+          </p>
+        )}
+      </>
+    );
+  }
   if (consultation.asked_teacher) return <>{told}<BuddyLine>{outside && `원 상담은 ${hours}라 원하시는 때를 `}선생님께 여쭤봤어요.</BuddyLine></>;
   if (!live.length && !allPast) return <>{told}{consultation.question && <BuddyLine live>맞는 빈 시간을 찾지 못했어요. {consultation.question}</BuddyLine>}</>;
   if (!canPick) {

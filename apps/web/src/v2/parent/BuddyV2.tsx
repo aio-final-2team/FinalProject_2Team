@@ -8,30 +8,48 @@
    - 전한 뒤에 이어 쓴 말도 AI가 먼저 읽는다(12/30). 전한 요청은 대화의 한 칸으로 남고, 새 부탁이면 다시 확인 카드, 전한 글에 보태는 말이면 그 요청에 붙이고 붙였다고 알린다.
      전할 것도 물을 것도 없는 말("야")은 선생님께 보내지 않고 지금 상태를 답한다. AI가 답하지 못하면 첫 말과 같이 문의로 확인한다.
    - 투약 양·시간은 보호자가 쓴 그대로 보낸다(짐작하지 않음). */
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
 import { api, ApiError } from "@/api/client";
 import { useNoteReply } from "@/api/notes";
 import { RequestThread } from "@/features/parent/RequestDetailPage";
 import { RELATION_LABEL } from "@/api/account";
-import { addToSent, TYPE_LABEL, useCreateRequest, useMyRequests, usePickupGuardians, type CareInput, type RequestDetail, type RequestType } from "@/api/requests";
+import { addToSent, TYPE_LABEL, useCreateRequest, useMyRequests, usePickupGuardians, type CareInput, type RequestDetail, type RequestSummary, type RequestType } from "@/api/requests";
 import { kstDate } from "@/api/staff";
 import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
 import { clockMinutes, findTime, kstMinutes, toHHMM } from "@/v2/live/careClock";
 import { nameI, type DailyNote } from "@/domain/notes";
+import { hasDirtyDraft } from "@/lib/draftGuard";
+import { useSheetBack } from "@/components/useSheetBack";
 import { Ic } from "./ParentV2Layout";
-import { BUDDY, isOpen, md, ro, useChild, useNotesOn } from "./data";
+import * as ParentData from "./data";
 import { dayFull, dayName, Found, remainingLine, spans, type Plan, type What } from "./BuddyFound";
 import { changedLine, ClosedNote, DayPick, daysOf, readDays, whenOf, type When } from "./careDays";
 import { OrgCallCard } from "./OrgCall";
+import { isReading, RequestReading } from "./RequestReading";
 import { medOf, Meds, type Med } from "./meds";
 import { guardianChips } from "./guardianChips";
 import { buddyChips, type BuddyChip } from "./buddyChips";
 import { quoted } from "./quoted";
 import { statusKind } from "./Todo";
+import {
+  clearBuddyHistory,
+  EMPTY_HISTORY,
+  historyKey,
+  readBuddyHistory,
+  saveScrollAt,
+  takeScrollAt,
+  writeBuddyHistory,
+  type BuddyTurn,
+  type DraftTurn,
+  type Kind,
+  type Sent,
+} from "./buddyHistory";
+import { CancelCard, canLinkPrev, classifyCancelTargets, irreversibleLine } from "./BuddyCancel";
+import { compareCurrentRequests, isFreshAnswer, isPastRequest, isUrgentWaiting, mergeRequestDetail, needsParentAction, useReadAnswer, useUnreadRequestIds } from "./requestState";
 
-type Kind = RequestType | "reply";
+const { BUDDY, isOpen, md, ro, useChild, useNotesOn } = ParentData;
 const KINDS: RequestType[] = ["inquiry", "consultation", "complaint", "medication", "pickup"];
 const ASK: Record<Kind, string> = {
   inquiry: "궁금한 점을 적어 주세요. 선생님이 확인하고 답해 드려요.",
@@ -66,8 +84,10 @@ const LOOKUP: { re: RegExp; what: What }[] = [
 ];
 const DOW = "월화수목금토일";
 /** 전할 것도 물을 것도 없는 말에 답하는 지금 상태 한 줄 */
-function stateLine(type: RequestType, d?: RequestDetail) {
-  const s = d?.request.status;
+function stateLine(type: RequestType, d?: RequestDetail, summary?: RequestSummary) {
+  const s = d?.request.status ?? summary?.status;
+  const res = d?.request.resolution ?? summary?.resolution;
+  if (s === "rejected" && res === "cancelled") return "취소된 부탁이에요. 더 전할 말이 있으면 적어 주세요.";
   if (s === "completed" || s === "rejected") return "앞서 전한 요청은 끝났어요. 더 전할 말이 있으면 적어 주세요.";
   if (s === "needs_info") return type === "consultation" && d?.consultation?.slots.length ? "선생님이 상담 시간을 보내 드렸어요. 위에서 골라 주세요." : "선생님이 더 알고 싶은 게 있어요. 위를 보고 적어 주세요.";
   if (s === "sent_or_booked") return type === "consultation" ? "상담 시간이 정해졌어요. 위에서 볼 수 있어요." : "선생님 답이 와 있어요. 위에서 볼 수 있어요.";
@@ -98,10 +118,7 @@ const OFFER: Record<Kind, string> = {
   reply: "선생님께 이렇게 답장할까요?",
 };
 
-type DraftTurn = When & { kind: Kind; body: string; fill?: CareInput; meds?: Med[]; question?: boolean; keep?: CareInput; parsed?: boolean; prev?: string };
-/** 이 대화에서 전한 요청 */
-type Sent = { id: string; type: RequestType; text: string; dates: string[] };
-type Turn = { id: number; me?: string; them?: ReactNode; draft?: DraftTurn; sent?: Sent };
+type Turn = BuddyTurn;
 type PendingCare = { childId?: string; kind: Kind; care: CareInput };
 
 export default function BuddyV2() {
@@ -117,47 +134,172 @@ export default function BuddyV2() {
   /* 종류를 미리 정한 경우(요청 탭의 '상담 신청' 등)에만 다음 한 마디를 그 종류로 정리한다 */
   /* 홈 하원·투약 칸의 [부탁하기](form=1): 한 마디 묻지 않고 보내기 전 확인 칸을 바로 연다(12/23 성주) */
   const form = first != null && params.get("form") === "1";
+  const todayStr = kstDate(0);
+  const persist = !first && !form && !prev;
+  const storeKey = persist && child?.id ? historyKey(child.id, noteDate) : null;
+  const [initial] = useState(() => (storeKey ? readBuddyHistory(storeKey, todayStr) : EMPTY_HISTORY));
   /* 끝난 요청의 '이어서 새로 말하기'(prev)는 앞 요청의 종류일 뿐 보호자가 고른 종류가 아니다. 다음 말은 AI가 무엇인지 판단한다
      (먹인 투약을 "취소해 주세요"가 새 투약 부탁으로 정리되던 것) */
   const [kind, setKind] = useState<Kind | null>(form || prev ? null : first);
-  const [turns, setTurns] = useState<Turn[]>(() => (form && first ? [{ id: 0, them: FORM[first] ?? ASK[first] }, { id: 1, draft: { kind: first, body: "" } }] : first ? [{ id: 0, them: ASK[first] }] : []));
-  const [used, setUsed] = useState<string[]>([]);
+  const [turns, setTurns] = useState<Turn[]>(() =>
+    form && first
+      ? [{ id: 0, text: FORM[first] ?? ASK[first], forDraft: true }, { id: 1, draft: { kind: first, body: "" } }]
+      : first
+        ? [{ id: 0, text: ASK[first] }]
+        : initial.turns,
+  );
+  const [used, setUsed] = useState<string[]>(() => (persist ? initial.used : []));
+  const [hasRestored, setHasRestored] = useState(() => persist && initial.turns.length > 0);
   const [typing, setTyping] = useState(false);
   const [text, setText] = useState("");
   const [editing, setEditing] = useState<string[]>([]); /* 약·시간을 고치는 중인 요청. 그동안 입력칸은 그 칸을 받는다 */
+  const [opened, setOpened] = useState<{ id: string; action?: "edit" | "cancel" | "reply" } | null>(null);
+  const [dismissed, setDismissed] = useState(false);
+  const [leaveOpened, setLeaveOpened] = useState<(() => void) | null>(null);
+  useSheetBack(!!leaveOpened, () => setLeaveOpened(null));
+  const requests = useMyRequests();
+  const { unread, isPending: notisPending } = useUnreadRequestIds();
+  const openedReq = opened ? (requests?.data?.items ?? []).find((r) => r.id === opened.id) : undefined;
+  useReadAnswer(openedReq);
   const qc = useQueryClient();
   const sent = turns.flatMap((t) => (t.sent ? [t.sent] : []));
   const detailOf = (rid: string) => qc.getQueryData<RequestDetail>(["request", rid]);
+  const summaryOf = (rid: string) => (requests?.data?.items ?? []).find((r) => r.id === rid);
+  const liveSent = sent.filter((s) => {
+    const st = detailOf(s.id)?.request.status ?? summaryOf(s.id)?.status;
+    return st !== "completed" && st !== "rejected";
+  });
   const pending = useRef<PendingCare | null>(null);
-  const id = useRef(2);
+  const id = useRef(Math.max(2, ...initial.turns.map((t) => t.id + 1)));
+  const loadedKey = useRef<string | null>(storeKey);
+  const dayRef = useRef(todayStr);
+  const seenAt = useRef<{ id: number; top: number } | null>(storeKey ? takeScrollAt(storeKey) : null);
+  const emptyGroups = useRef<Record<number, number>>({});
   const end = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLElement>(null);
   const dock = useRef<HTMLDivElement>(null);
-  const following = useRef(true);
-  const said = useRef<string[]>([]); /* 이 대화에서 앞서 쓴 글(최대 3개). '그날' 같은 말을 AI가 풀 때만 쓴다 */
-  const shown = useRef<{ from: string; to: string }[]>([]); /* 바로 앞 답에서 보여 준 기간. "사진은요?"처럼 이어 물으면 서버가 이 기간을 이어 쓴다 */
+  const openedBox = useRef<HTMLDivElement>(null);
+  const following = useRef(!seenAt.current);
+  const said = useRef<string[]>(persist ? initial.said : []); /* 이 대화에서 앞서 쓴 글(최대 3개). '그날' 같은 말을 AI가 풀 때만 쓴다 */
+  const shown = useRef<{ from: string; to: string }[]>(persist ? initial.shown : []); /* 바로 앞 답에서 보여 준 기간. "사진은요?"처럼 이어 물으면 서버가 이 기간을 이어 쓴다 */
   const talk = useRef(0); /* 지금 대화 번호. 아이를 바꾸거나 새로 시작하면 늘어나고, 앞 대화에서 기다리던 답은 버린다(첫째 부탁이 둘째 카드로 가지 않게) */
   const input = useRef<HTMLInputElement>(null);
   const name = child ? nameI(child.display_name) : "아이";
   const suggest = buddyChips(name, !!noteDate, used);
+  /* 진행 중이거나 아직 안 읽은 답장이 있는 요청만 고른 아이 기준으로 추린다. 요청 탭과 같은 기준(isPastRequest·useBookedConsults)을 쓴다 */
+  const isMyChild = (r: RequestSummary) => !!child && (kids.length > 1 ? r.child_id === child.id : !r.child_id || r.child_id === child.id);
+  const myItems = (requests?.data?.items ?? []).filter(isMyChild);
+  const consults = typeof ParentData.useBookedConsults === "function" ? ParentData.useBookedConsults(myItems) : null;
+  const active = myItems
+    .filter((r) => !isPastRequest(r, { unread, today: todayStr, consultOver: consults?.isOver }))
+    .sort((a, b) => compareCurrentRequests(a, b, unread));
+  const highlighted = active[0];
+  const currentLoading = notisPending || !!consults?.loading;
+  const showCurrentError = !opened && !dismissed && !noteDate && !first && !prev && !turns.length && !!requests?.isError;
+  const inTurns = !!highlighted && sent.some((s) => s.id === highlighted.id);
+  const urgentOrAction = !!highlighted && (isUrgentWaiting(highlighted) || needsParentAction(highlighted) || isFreshAnswer(highlighted, unread));
+  const showCurrent = !opened && !dismissed && !noteDate && !first && !prev && !currentLoading && !requests?.isError && !!highlighted && !inTurns && (!turns.length || (hasRestored && urgentOrAction));
+
+  /* 출처 링크를 보고 돌아오면 사용자·아이별 대화를 복원하고, 확인 카드는 빼고 저장한다(그날 것만 유지) */
+  useEffect(() => {
+    if (!storeKey) return;
+    const nowDay = kstDate(0);
+    if (loadedKey.current !== storeKey || dayRef.current !== nowDay) {
+      loadedKey.current = storeKey;
+      dayRef.current = nowDay;
+      const saved = readBuddyHistory(storeKey, nowDay);
+      id.current = Math.max(2, ...saved.turns.map((t) => t.id + 1));
+      said.current = saved.said;
+      shown.current = saved.shown;
+      seenAt.current = takeScrollAt(storeKey);
+      following.current = !seenAt.current;
+      setHasRestored(saved.turns.length > 0);
+      setTurns(saved.turns);
+      setUsed(saved.used);
+      return;
+    }
+    writeBuddyHistory(storeKey, { turns, used, said: said.current, shown: shown.current }, nowDay);
+  }, [storeKey, turns, used]);
+
+  /* 밤새 탭이 열려 있어 날이 바뀌면 포커스·복귀 시 어제 대화를 깨끗하게 비운다 */
+  useEffect(() => {
+    if (!storeKey) return;
+    const checkDay = () => {
+      const nowDay = kstDate(0);
+      if (nowDay === dayRef.current) return;
+      dayRef.current = nowDay;
+      clearBuddyHistory(storeKey);
+      following.current = true;
+      seenAt.current = null;
+      talk.current++;
+      pending.current = null;
+      emptyGroups.current = {};
+      setTyping(false);
+      setEditing([]);
+      setOpened(null);
+      setDismissed(false);
+      setHasRestored(false);
+      setTurns([]);
+      setUsed([]);
+      setKind(null);
+      said.current = [];
+      shown.current = [];
+    };
+    if (typeof window === "undefined" || typeof document === "undefined") return;
+    const onVis = () => { if (!document.hidden) checkDay(); };
+    window.addEventListener("focus", checkDay);
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      window.removeEventListener("focus", checkDay);
+      document.removeEventListener("visibilitychange", onVis);
+    };
+  }, [storeKey]);
+
+  /* 출처에서 돌아온 직후 보던 말풍선 위치로 맞춘다. 비동기 조회로 높이가 커져도 손을 대기 전까지 유지한다 */
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const stop = () => { seenAt.current = null; };
+    const events = ["wheel", "touchstart", "keydown", "pointerdown"] as const;
+    events.forEach((e) => window.addEventListener(e, stop, { passive: true }));
+    return () => events.forEach((e) => window.removeEventListener(e, stop));
+  }, []);
+  const restoreSeen = () => {
+    if (!seenAt.current || !body.current) return false;
+    const el = body.current.querySelector<HTMLElement>(`[data-turn="${seenAt.current.id}"]`);
+    if (!el) return false;
+    const scroller = document.scrollingElement;
+    if (scroller) scroller.scrollTop += el.getBoundingClientRect().top - seenAt.current.top;
+    return true;
+  };
+  const keepScroll = (e: MouseEvent) => {
+    if (!storeKey) return;
+    const target = e.target as HTMLElement;
+    const turn = target.closest("a") && target.closest<HTMLElement>("[data-turn]");
+    if (turn?.dataset.turn) saveScrollAt(storeKey, Number(turn.dataset.turn), turn.getBoundingClientRect().top);
+  };
 
   /* 입력칸·새로 말하기·아래 메뉴가 차지한 실제 자리만 비운다. 지난 말을 읽으면 따라가지 않는다. */
   useLayoutEffect(() => {
     const el = body.current, tail = end.current;
     if (!el || !tail) return;
     let frame = 0;
-    const bar = dock.current ?? el.querySelector<HTMLElement>("[data-bottom-bar]");
-    const bottom = () => bar?.getBoundingClientRect().top ?? window.innerHeight;
+    const getBar = () => (dock.current?.isConnected && !dock.current.hidden ? dock.current : null) ?? el.querySelector<HTMLElement>("[data-bottom-bar]");
+    const bar = getBar();
+    const bottom = () => getBar()?.getBoundingClientRect().top ?? window.innerHeight;
     const measure = () => {
       const covered = Math.max(0, window.innerHeight - bottom());
       el.style.setProperty("padding-bottom", `${covered}px`, "important");
       tail.style.scrollMarginBottom = `${covered}px`;
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
-        if (following.current) tail.scrollIntoView({ behavior: "auto", block: "end" });
+        if (restoreSeen()) return;
+        if (following.current && (turns.length > 0 || !!opened)) tail.scrollIntoView({ behavior: "auto", block: "end" });
       });
     };
-    const scroll = () => { following.current = tail.getBoundingClientRect().bottom <= bottom() + 24; };
+    const scroll = () => {
+      if (seenAt.current) return;
+      following.current = tail.getBoundingClientRect().bottom <= bottom() + 24;
+    };
     const observer = new ResizeObserver(measure);
     observer.observe(el, { box: "border-box" });
     if (bar) observer.observe(bar, { box: "border-box" });
@@ -170,11 +312,46 @@ export default function BuddyV2() {
       window.removeEventListener("scroll", scroll);
       window.removeEventListener("resize", measure);
     };
-  }, [turns, typing, editing.length]);
+  }, [turns, typing, editing.length, !!opened]);
   /* 아이를 바꾸면 쓰던 대화를 새 아이 대화에 섞지 않는다 */
-  const switchKid = (k: string) => { if (k === child?.id) return; following.current = true; talk.current++; pending.current = null; setTyping(false); pick(k); setTurns([]); setUsed([]); setKind(null); setText(""); setEditing([]); said.current = []; shown.current = []; };
-  /* '다른 내용 새로 말하기': 보낸 요청은 요청 탭에 남기고 대화를 새로 시작한다 */
-  const restart = () => { following.current = true; talk.current++; pending.current = null; setTyping(false); setEditing([]); setTurns([]); setUsed([]); setKind(null); setText(""); said.current = []; shown.current = []; };
+  const switchKid = (k: string) => { if (k === child?.id) return; following.current = true; seenAt.current = null; talk.current++; pending.current = null; emptyGroups.current = {}; setTyping(false); pick(k); setHasRestored(false); setTurns([]); setUsed([]); setKind(null); setText(""); setEditing([]); setOpened(null); setDismissed(false); said.current = []; shown.current = []; };
+  /* 열린 요청 대화에서 돌아갈 때는 쓰던 글을 그대로 둔다. 다만 열린 요청 안에서 쓰던 답장이 있으면 지울지 먼저 묻는다 */
+  const guardOpenedClose = (run: () => void) => {
+    if (openedBox.current && hasDirtyDraft(openedBox.current)) {
+      setLeaveOpened(() => run);
+      return;
+    }
+    run();
+  };
+  const backFromOpened = () => guardOpenedClose(() => { setOpened(null); void qc.invalidateQueries?.({ queryKey: ["my-requests"] }); });
+  const closeOpened = () => guardOpenedClose(() => { setOpened(null); setDismissed(true); });
+  useEffect(() => {
+    if (!leaveOpened || typeof window === "undefined") return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setLeaveOpened(null); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [leaveOpened]);
+  /* '다른 내용 새로 말하기': 대화가 있던 화면을 비우면 현재 요청 카드를 다시 볼 수 있게 하고, 이미 비어 있으면 카드를 접는다 */
+  const restart = () => {
+    const hadTurns = turns.length > 0;
+    if (storeKey) clearBuddyHistory(storeKey);
+    following.current = true;
+    seenAt.current = null;
+    talk.current++;
+    pending.current = null;
+    emptyGroups.current = {};
+    setTyping(false);
+    setEditing([]);
+    setOpened(null);
+    setDismissed(!hadTurns);
+    setHasRestored(false);
+    setTurns([]);
+    setUsed([]);
+    setKind(null);
+    setText("");
+    said.current = [];
+    shown.current = [];
+  };
 
   const add = (ts: Omit<Turn, "id">[]) => {
     const old = pending.current;
@@ -190,17 +367,17 @@ export default function BuddyV2() {
   };
   const later = (ts: Omit<Turn, "id">[]) => { const now = talk.current; setTyping(true); window.setTimeout(() => { if (talk.current !== now) return; setTyping(false); add(ts); }, 480); };
   const offer = async (k: Kind, body: string) => {
-    if (k !== "medication" && k !== "pickup") return later([{ them: OFFER[k] }, { draft: { kind: k, body } }]);
+    if (k !== "medication" && k !== "pickup") return later([{ text: OFFER[k], forDraft: true }, { draft: { kind: k, body } }]);
     const now = talk.current;
     setTyping(true);
     const got = child ? await readDays(child.id, k, body) : null;
     if (talk.current !== now) return;
     setTyping(false);
-    add([{ them: got?.urgent ? <>선생님이 바로 확인하실 수 있게 먼저 전해 드릴게요.<OrgCallCard /></> : OFFER[k] },
+    add([{ text: got?.urgent ? "선생님이 바로 확인하실 수 있게 먼저 전해 드릴게요." : OFFER[k], urgentCall: !!got?.urgent, forDraft: true },
       { draft: { kind: k, body, ...(got?.when ?? { unclear: true }), fill: got?.care, meds: got?.meds, parsed: true } }]);
   };
   /* 찾아봤는데 하나도 없을 때만 확인 카드를 띄운다(찾은 답 아래에는 늘 작은 '선생님께 묻기'가 있다) */
-  const empty = (q: string) => () => add([{ them: noteDate ? OFFER.reply : "앱에 있는 기록에서는 찾지 못했어요. 선생님께 여쭤볼까요?" }, { draft: { kind: noteDate ? "reply" : "inquiry", body: q } }]);
+  const empty = (q: string) => () => add([{ text: noteDate ? OFFER.reply : "앱에 있는 기록에서는 찾지 못했어요. 선생님께 여쭤볼까요?", forDraft: true }, { draft: { kind: noteDate ? "reply" : "inquiry", body: q } }]);
 
   const justSent = ({ id: rid, type, text, dates }: Sent) => {
     const d = detailOf(rid);
@@ -210,7 +387,8 @@ export default function BuddyV2() {
   /** 전한 요청에 보탠다. 그새 끝난 요청이면 앞 요청에 이어 새로 전할 카드를 연다 */
   const attach = async (q: string, to: Sent): Promise<"added" | "closed" | "failed"> => {
     try { await addToSent(to.id, q); } catch (e) { return e instanceof ApiError && e.status === 409 ? "closed" : "failed"; }
-    void qc.invalidateQueries({ queryKey: ["request"] });
+    void qc.invalidateQueries?.({ queryKey: ["request"] });
+    void qc.invalidateQueries?.({ queryKey: ["my-requests"] });
     return "added";
   };
 
@@ -234,38 +412,50 @@ export default function BuddyV2() {
   };
 
   const respond = (q: string, chipKind?: BuddyChip["kind"]) => {
-    setTurns((x) => [...x, { id: id.current++, me: q }]);
-    if (chipKind) { setKind(chipKind); return later([{ them: ASK[chipKind] }]); }
+    seenAt.current = null;
+    following.current = true;
+    setHasRestored(false);
+    const nowDay = kstDate(0);
+    const dayChanged = storeKey && dayRef.current !== nowDay;
+    if (dayChanged) {
+      dayRef.current = nowDay;
+      clearBuddyHistory(storeKey);
+      said.current = [];
+      shown.current = [];
+      setUsed([]);
+    }
+    setTurns((x) => [...(dayChanged ? [] : x), { id: id.current++, me: q }]);
+    if (chipKind) { setKind(chipKind); return later([{ text: ASK[chipKind] }]); }
     if (kind) { const k = kind; setKind(null); return void offer(k, q); }
-    if (!child) return later([{ them: "아이 정보를 불러오고 있어요. 잠시 뒤 다시 말해 주세요." }]);
+    if (!child) return later([{ text: "아이 정보를 불러오고 있어요. 잠시 뒤 다시 말해 주세요." }]);
     setTyping(true);
     const now = talk.current;
-    /* 되물은 요청이 있으면 그 요청, 없으면 마지막에 전한 요청에 잇는다. 아직 보내지 않은 카드가 열려 있으면 그 카드 이야기일 수 있어 첫 말처럼 읽는다 */
-    const open = turns.some((t) => t.draft);
-    const to = open ? undefined : [...sent].reverse().find((s) => detailOf(s.id)?.request.status === "needs_info") ?? sent[sent.length - 1];
+    /* 되물은 요청이 있으면 그 요청, 없으면 마지막에 전한 진행 중 요청(또는 첫 화면의 되물음 카드)에 잇는다. 이미 끝난 요청이나 열려 있는 확인 카드가 있으면 첫 말처럼 읽는다 */
+    const open = !dayChanged && turns.some((t) => t.draft);
+    const highlightedTarget: Sent | undefined =
+      !dayChanged && showCurrent && highlighted && highlighted.status === "needs_info" && KINDS.includes(highlighted.type as RequestType)
+        ? {
+            id: highlighted.id,
+            type: highlighted.type as RequestType,
+            text: detailOf(highlighted.id)?.request.body ?? highlighted.title ?? "",
+            dates: highlighted.care_date ? [highlighted.care_date] : [],
+          }
+        : undefined;
+    const to = dayChanged || open
+      ? undefined
+      : [...liveSent].reverse().find((s) => detailOf(s.id)?.request.status === "needs_info")
+        ?? liveSent[liveSent.length - 1]
+        ?? highlightedTarget;
     void planFor(q, to).then(async (p) => {
       if (talk.current !== now) return;
       if (!p) {
         /* 쓴 글은 입력창에 돌려주고(그사이 새로 쓴 글이 있으면 그 글을 둔다), 열려 있던 확인 카드도 그대로 둔다 */
         setTyping(false);
         setText((t) => t || q);
-        return setTurns((x) => [...x, { id: id.current++, them: "인터넷 연결을 확인하고 다시 보내 주세요." }]);
+        return setTurns((x) => [...x, { id: id.current++, text: "인터넷 연결을 확인하고 다시 보내 주세요." }]);
       }
       const out: Omit<Turn, "id">[] = [];
-      if (p.adds_to_sent && to) {
-        const done = await attach(q, to);
-        if (talk.current !== now) return;
-        if (done === "failed") {
-          setTyping(false);
-          setText((t) => t || q);
-          return setTurns((x) => [...x, { id: id.current++, them: "덧붙여 전하지 못했어요. 쓴 글은 그대로 있어요. 다시 보내 주세요." }]);
-        }
-        if (done === "closed") {
-          setTyping(false);
-          return add([{ them: "앞서 전한 요청은 끝났어요. 이어서 새로 전할까요?" }, { draft: { kind: CARE[to.type] ? "inquiry" : to.type, body: q, prev: to.id } }]);
-        }
-        out.push({ them: "선생님께 덧붙여 전했어요." });
-      }
+      let cancelDraft: DraftTurn | null = null;
       const question = p.source === "ai" && !!p.send && ["medication", "pickup"].includes(p.send.type) && !!(p.send.question || p.look.length || p.remaining?.length);
       /* 날을 늘리는 부탁은 글에 약 이름이 없을 수 있어 앞서 전한 칸을 그대로 채운다 */
       const old = p.send?.extends_sent && to ? detailOf(to.id)?.care : null;
@@ -276,34 +466,151 @@ export default function BuddyV2() {
       if (talk.current !== now) return;
       const oldMeds = more.length ? [old, ...rest].flatMap((c) => { const m = c && medOf({ medication_name: c.medication_name ?? "", medication_dose: c.medication_dose ?? "", medication_time: c.medication_time ?? "" }); return m ? [m] : []; }) : undefined;
       const send: DraftTurn | null = p.send ? { kind: p.send.type, body: q, ...whenOf(p.send), fill: p.send.care ?? undefined, meds: p.send.meds?.length ? p.send.meds : oldMeds, question, keep } : null;
-      if ((p.risk_level === "urgent" || p.source === "rule") && send) {
-        /* 다쳤다·아프다는 보여 주기보다 선생님께 먼저 전한다. AI가 답하지 못해 급한지 모를 때도 같은 말로 전한다 */
-        out.push({ them: <>선생님이 바로 확인하실 수 있게 먼저 전해 드릴게요.{p.risk_level === "urgent" && <OrgCallCard />}</> }, { draft: send });
+
+      /* 급한 글이면 전화 안내가 먼저다(취소·새 부탁이 섞여도 전화 안내가 맨 위). */
+      const urgentWithSend = (p.risk_level === "urgent" || p.source === "rule") && !!send;
+      if (urgentWithSend) {
+        out.push({ text: "선생님이 바로 확인하실 수 있게 먼저 전해 드릴게요.", urgentCall: p.risk_level === "urgent", forDraft: true });
+      }
+
+      if (p.cancel) {
+        let items: RequestSummary[] = qc.getQueryData<{ items: RequestSummary[]; total: number }>(["my-requests"])?.items ?? [];
+        try {
+          const fresh = await qc.fetchQuery?.({
+            queryKey: ["my-requests"],
+            queryFn: () => api<{ items: RequestSummary[]; total: number }>("/api/v1/requests?size=100"),
+          });
+          if (fresh?.items) items = fresh.items;
+        } catch {
+          /* 최신 목록을 못 불러오면 캐시로 본다 */
+        }
+        if (talk.current !== now) return;
+        const today = kstDate(0);
+        const lastSentId = to?.id ?? sent[sent.length - 1]?.id ?? (showCurrent ? highlighted?.id : undefined);
+        const grouped = classifyCancelTargets(items, {
+          childId: child.id,
+          multiChild: kids.length > 1,
+          kind: p.cancel,
+          justSentId: lastSentId,
+          text: q,
+          kids,
+          today,
+        });
+        const otherNames = [...new Set(grouped.otherChildrenCancelable.map((r) => r.child_name).filter((n): n is string => !!n))];
+        const otherChildrenNotice = grouped.otherChildrenCancelable.length > 0
+          ? `${otherNames.length ? `${otherNames.join(", ")}에게도` : "다른 아이에게도"} 진행 중인 부탁이 ${grouped.otherChildrenCancelable.length}건 있어요. 아이를 바꾸거나 기록에서 확인해 주세요.`
+          : undefined;
+        if (grouped.cancelable.length > 0) {
+          const doneJustSent = lastSentId ? grouped.irreversible.find((r) => r.id === lastSentId) : undefined;
+          const completedToday = !doneJustSent ? grouped.completedToday : null;
+          const irreversibleTarget = doneJustSent ?? completedToday;
+          const notice = doneJustSent
+            ? `방금 전한 ${TYPE_LABEL[doneJustSent.type] ?? doneJustSent.type}은 이미 마쳐서 취소할 수 없어요.`
+            : completedToday
+              ? `오늘(${dayFull(today)}) ${TYPE_LABEL[completedToday.type] ?? completedToday.type}은 이미 마쳐서 취소할 수 없어요. 아래 남은 부탁만 취소할 수 있어요.`
+              : undefined;
+          out.push({
+            cancel: {
+              kind: p.cancel,
+              text: q,
+              ids: grouped.cancelable.map((r) => r.id),
+              justSentId: lastSentId,
+              multiChild: kids.length > 1,
+              moreCount: grouped.moreCount,
+              ...(notice ? { notice } : {}),
+              ...(otherChildrenNotice ? { otherChildrenNotice } : {}),
+              ...(irreversibleTarget ? { irreversibleTarget: { id: irreversibleTarget.id, status: irreversibleTarget.status } } : {}),
+            },
+          });
+        } else if (grouped.otherChildrenCancelable.length > 0 && grouped.irreversible.length === 0 && grouped.openOther.length === 0 && grouped.alreadyCancelled.length === 0) {
+          const shownOther = grouped.otherChildrenCancelable.slice(0, 5);
+          out.push({
+            cancel: {
+              kind: p.cancel,
+              text: q,
+              ids: shownOther.map((r) => r.id),
+              multiChild: true,
+              moreCount: Math.max(0, grouped.otherChildrenCancelable.length - shownOther.length),
+              notice: `${child.display_name}에게는 취소할 부탁이 없고, ${otherNames.length ? `${otherNames.join(", ")}에게` : "다른 아이에게"} 진행 중인 부탁이 있어요.`,
+            },
+          });
+        } else if (grouped.irreversible.length > 0) {
+          const done = grouped.irreversible[0];
+          if (send) {
+            out.push({ text: irreversibleLine(done, true) });
+          } else {
+            out.push({ text: irreversibleLine(done), forDraft: true });
+            cancelDraft = { kind: "inquiry", body: q, ...(canLinkPrev(done) ? { prev: done.id } : {}) };
+          }
+        } else if (grouped.openOther.length > 0) {
+          if (send) {
+            out.push({ text: "이미 보낸 문의·상담 신청은 바로 취소할 수 없어요. 아래 글로 선생님께 함께 전해 주세요." });
+          } else {
+            out.push({ text: "이미 보낸 문의·상담 신청은 바로 취소할 수 없어요. 선생님께 취소 뜻을 전할까요?", forDraft: true });
+            cancelDraft = { kind: "inquiry", body: q };
+          }
+        } else if (grouped.alreadyCancelled.length > 0) {
+          if (send) {
+            out.push({ text: "앞서 말한 부탁은 이미 취소됐어요." });
+          } else {
+            out.push({ text: "이미 취소된 부탁이에요. 더 전할 말씀이 있으면 적어 주세요.", sendRaw: q });
+          }
+        } else if (send) {
+          out.push({ text: "취소할 수 있는 진행 중인 부탁은 없어요." });
+        } else {
+          out.push({ text: "취소할 수 있는 진행 중인 부탁이 없어요. 선생님께 여쭤볼까요?", forDraft: true });
+          cancelDraft = { kind: "inquiry", body: q };
+        }
+      }
+
+      if (p.adds_to_sent && to && !p.cancel) {
+        const done = await attach(q, to);
+        if (talk.current !== now) return;
+        if (done === "failed") {
+          setTyping(false);
+          setText((t) => t || q);
+          return setTurns((x) => [...x, { id: id.current++, text: "덧붙여 전하지 못했어요. 쓴 글은 그대로 있어요. 다시 보내 주세요." }]);
+        }
+        if (done === "closed") {
+          setTyping(false);
+          return add([{ text: "앞서 전한 요청은 끝났어요. 이어서 새로 전할까요?", forDraft: true }, { draft: { kind: CARE[to.type] ? "inquiry" : to.type, body: q, prev: to.id } }]);
+        }
+        out.push({ text: "선생님께 덧붙여 전했어요.", ...(p.risk_level === "urgent" ? { urgentCall: true } : {}) });
+        if (highlightedTarget && to.id === highlightedTarget.id && !sent.some((s) => s.id === to.id)) {
+          out.push({ sent: to });
+        }
+      }
+
+      if (urgentWithSend && send) {
+        out.push({ draft: send });
       } else if (p.source === "rule") {
         /* AI가 답하지 못했으면 낱말로 찾은 알림장만 보여 주고, 전할 일은 문의 카드로 확인한다 */
-        p.look.forEach((l) => out.push({ them: <Found look={l} child={child} name={name} onAsk={() => offer("inquiry", q)} /> }));
-        out.push({ them: "글을 다 알아듣지 못했어요. 선생님께 그대로 전할까요?" }, { draft: { kind: noteDate ? "reply" : "inquiry", body: q, unclear: true } });
+        p.look.forEach((l) => out.push({ look: l, q, askable: true }));
+        out.push({ text: "글을 다 알아듣지 못했어요. 선생님께 그대로 전할까요?", forDraft: true }, { draft: { kind: noteDate ? "reply" : "inquiry", body: q, unclear: true } });
       } else {
         /* 찾을 것이 여럿이면 모두 비었을 때 한 번만 확인 카드를 띄운다. 전할 일이 있으면 그 카드가 이미 있다 */
         const upcoming = (p.remaining ?? []).filter((l) => l.what === "supplies" && l.need && l.reason === "future");
         const looks = [...p.look, ...upcoming.filter((l) => !p.look.some((hit) => hit.what === "supplies" && hit.need === l.need))
           .map((l) => ({ what: l.what, from: l.need!, to: l.need!, need: l.need }))];
         const remaining = (p.remaining ?? []).filter((l) => !upcoming.includes(l));
-        let left = looks.length;
-        const each = send || p.adds_to_sent ? undefined : () => { if (--left === 0) empty(q)(); };
-        looks.forEach((l) => out.push({ them: <Found look={l} child={child} name={name} onAsk={send?.question ? undefined : () => offer("inquiry", q)} onEmpty={each} /> }));
+        const groupId = !send && !p.adds_to_sent && !p.cancel && looks.length ? ++id.current : undefined;
+        if (groupId !== undefined) emptyGroups.current[groupId] = looks.length;
+        looks.forEach((l) => out.push({ look: l, q, askable: !send?.question, emptyGroup: groupId }));
         if (remaining.length) {
-          out.push({ them: <><b>더 찾을 것</b>{remaining.map((item, i) => <span key={i}>{remainingLine(item)}</span>)}</> });
+          out.push({ remaining });
         }
-        if (send) out.push({ them: OFFER[send.kind] }, { draft: send });
-        else if (!p.look.length && !p.remaining?.length && !p.adds_to_sent && (to || open)) {
+        if (send) out.push({ text: OFFER[send.kind], forDraft: true }, { draft: send });
+        else if (cancelDraft) out.push({ draft: cancelDraft });
+        else if (!p.cancel && !p.look.length && !p.remaining?.length && !p.adds_to_sent && (to || open)) {
           /* 할 말이 없는 말. 열어 둔 카드는 그대로 두고, AI가 잘못 읽었을 때 보낼 길을 작게 남긴다(문의로 보낸다) */
           setTyping(false);
-          return setTurns((x) => [...x, { id: id.current++, them: <>
-            <span>{to ? stateLine(to.type, detailOf(to.id)) : "아직 보내지 않은 글이 있어요. 위 카드를 확인하고 보내 주세요."}</span>
-            <button type="button" className="lnk" style={{ alignSelf: "flex-start" }} onClick={() => add([{ them: OFFER.inquiry }, { draft: { kind: "inquiry", body: q } }])}>선생님께 그대로 전하기</button>
-          </> }]);
-        } else if (!p.look.length && !p.remaining?.length && !p.adds_to_sent) out.push({ them: noteDate ? OFFER.reply : "앱에 있는 기록에서는 찾을 수 없는 내용이에요. 선생님께 여쭤볼까요?" }, { draft: { kind: noteDate ? "reply" : "inquiry", body: q } });
+          return setTurns((x) => [...x, {
+            id: id.current++,
+            text: to ? stateLine(to.type, detailOf(to.id), summaryOf(to.id)) : "아직 보내지 않은 글이 있어요. 위 카드를 확인하고 보내 주세요.",
+            ...(to ? { statusFor: { id: to.id, type: to.type } } : {}),
+            sendRaw: q,
+          }]);
+        } else if (!p.cancel && !p.look.length && !p.remaining?.length && !p.adds_to_sent) out.push({ text: noteDate ? OFFER.reply : "앱에 있는 기록에서는 찾을 수 없는 내용이에요. 선생님께 여쭤볼까요?", forDraft: true }, { draft: { kind: noteDate ? "reply" : "inquiry", body: q } });
       }
       setTyping(false);
       add(out);
@@ -320,7 +627,7 @@ export default function BuddyV2() {
       <header className="top">
         <div><h1 className="ttl">묻고 전하기</h1><p className="sub">알림장을 묻거나 선생님께 전할 말을 남겨요</p></div>
       </header>
-      <main ref={body} className="body chat" role="log" aria-live="polite" aria-label="유치온 친구와 나눈 대화">
+      <main ref={body} className="body chat" role="log" aria-live="polite" aria-label="유치온 친구와 나눈 대화" onClickCapture={keepScroll}>
         <Them>
           <p className="bubble them">
             {noteDate
@@ -329,18 +636,91 @@ export default function BuddyV2() {
           </p>
         </Them>
 
-        {turns.map((t) => t.me ? <p key={t.id} className="bubble me appear">{t.me}</p> : t.sent ? (
-          <div key={t.id} className="teamfit thread"><RequestThread requestId={t.sent.id} embedded onNew={restart} inline={{ said: turns.flatMap((x) => (x.me ? [x.me] : [])), active: editing[editing.length - 1] === t.sent.id, onMore: () => input.current?.focus(),
+        {showCurrentError && (
+          <section className="card appear" aria-label="보낸 요청 불러오기 오류" style={{ marginLeft: 50, padding: "12px 14px", gap: 8 }}>
+            <p className="small" role="alert" style={{ margin: 0 }}>보낸 요청을 불러오지 못했어요.</p>
+            <div className="row">
+              <button type="button" className="btn ghost" onClick={() => void requests.refetch?.()}>다시 불러오기</button>
+            </div>
+          </section>
+        )}
+        {showCurrent && highlighted && <CurrentRequest request={highlighted} others={active.filter((r) => r.id !== highlighted.id)} onOpen={(rid, action) => setOpened({ id: rid, action })} />}
+        {opened && (
+          <div ref={openedBox} className="teamfit thread">
+            <div className="row" style={{ marginBottom: 4 }}>
+              <button type="button" className="btn ghost" onClick={backFromOpened}>돌아가기</button>
+            </div>
+            <RequestThread key={`${opened.id}-${opened.action ?? ""}`} requestId={opened.id} embedded onNew={closeOpened} initialAction={opened.action} />
+          </div>
+        )}
+        {!opened && turns.map((t) => t.me ? <p key={t.id} data-turn={t.id} className="bubble me appear">{t.me}</p> : t.sent ? (
+          <div key={t.id} data-turn={t.id} className="teamfit thread"><RequestThread requestId={t.sent.id} embedded onNew={restart} inline={{ said: turns.flatMap((x) => (x.me ? [x.me] : [])), active: editing[editing.length - 1] === t.sent.id, onMore: () => input.current?.focus(),
             onEdit: (on) => { const rid = t.sent!.id; setEditing((x) => (on === x.includes(rid) ? x : on ? [...x, rid] : x.filter((v) => v !== rid))); } }} /></div>
+        ) : t.cancel ? (
+          <div key={t.id} data-turn={t.id}>
+            <CancelCard
+              ids={t.cancel.ids}
+              text={t.cancel.text}
+              notice={t.cancel.notice}
+              multiChild={t.cancel.multiChild ?? kids.length > 1}
+              moreCount={t.cancel.moreCount}
+              moreKind={t.cancel.kind}
+              otherChildrenNotice={t.cancel.otherChildrenNotice}
+              irreversibleTarget={t.cancel.irreversibleTarget}
+              onTellTeacher={(prevId, body) => add([{ text: OFFER.inquiry, forDraft: true }, { draft: { kind: "inquiry", body, ...(prevId ? { prev: prevId } : {}) } }])}
+            />
+          </div>
         ) : t.draft ? (
           <Draft key={t.id} {...t.draft} onCare={(v) => { pending.current = v; }} prev={t.draft.prev ?? (sent.length ? null : prev)} note={note} childId={child?.id} childName={child?.display_name} others={kids.filter((k) => k.id !== child?.id).map((k) => k.display_name)}
-            onCancel={() => { pending.current = null; setTurns((x) => x.map((v) => v.id === t.id ? { id: v.id, them: "보내지 않았어요. 다시 말씀해 주시면 정리해 드릴게요." } : v)); }}
-            onSent={(s) => { pending.current = null; setTurns((x) => [...x.filter((v) => v.id !== t.id), { id: id.current++, sent: s }]); }} />
+            onCancel={() => { pending.current = null; setTurns((x) => x.map((v) => v.id === t.id ? { id: v.id, text: "보내지 않았어요. 다시 말씀해 주시면 정리해 드릴게요." } : v)); }}
+            onSent={(s, urgent) => {
+              pending.current = null;
+              setTurns((x) => {
+                const idx = x.findIndex((v) => v.id === t.id);
+                let keptUrgent = false;
+                const kept = x
+                  .filter((v) => v.id !== t.id)
+                  .map((v, i) => {
+                    if (v.urgentCall && v.forDraft && i < idx) {
+                      keptUrgent = true;
+                      return { ...v, forDraft: false };
+                    }
+                    return v;
+                  });
+                const extra: Turn[] = urgent && !keptUrgent ? [{ id: id.current++, text: "급한 일이면 답을 기다리지 말고 바로 전화해 주세요.", urgentCall: true }] : [];
+                return [...kept, ...extra, { id: id.current++, sent: s }];
+              });
+            }} />
+        ) : t.look && child ? (
+          <Them key={t.id} appear turnId={t.id}><div className="bubble them" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <Found look={t.look} child={child} name={name} restored={t.restored}
+              onAsk={t.askable ? () => offer("inquiry", t.q ?? "") : undefined}
+              onEmpty={t.restored || t.emptyGroup === undefined ? undefined : () => {
+                const g = t.emptyGroup!;
+                if (g in emptyGroups.current && --emptyGroups.current[g] === 0) {
+                  delete emptyGroups.current[g];
+                  empty(t.q ?? "")();
+                }
+              }} />
+          </div></Them>
+        ) : t.remaining ? (
+          <Them key={t.id} appear turnId={t.id}><div className="bubble them" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <b>더 찾을 것</b>{t.remaining.map((item, i) => <span key={i}>{remainingLine(item)}</span>)}
+          </div></Them>
         ) : (
-          <Them key={t.id} appear><div className="bubble them" style={{ display: "flex", flexDirection: "column", gap: 8 }}>{t.them}</div></Them>
+          <Them key={t.id} appear turnId={t.id}><div className="bubble them" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            {(() => {
+              const line = t.statusFor ? stateLine(t.statusFor.type, detailOf(t.statusFor.id), summaryOf(t.statusFor.id)) : t.text;
+              return t.urgentCall || t.sendRaw ? <>
+                <span>{line}</span>
+                {t.urgentCall && <OrgCallCard />}
+                {t.sendRaw && <button type="button" className="lnk" style={{ alignSelf: "flex-start" }} onClick={() => { const raw = t.sendRaw!; setTurns((x) => x.map((v) => (v.id === t.id ? { ...v, sendRaw: undefined } : v))); add([{ text: OFFER.inquiry, forDraft: true }, { draft: { kind: "inquiry", body: raw } }]); }}>선생님께 그대로 전하기</button>}
+              </> : line;
+            })()}
+          </div></Them>
         ))}
         {typing && <Them><span className="bubble them dots" aria-label="입력 중"><i /><i /><i /></span></Them>}
-        {showChips && !sent.length && (
+        {showChips && !liveSent.length && !opened && (
           <div className="chips sugg" role="group" aria-label={turns.length ? "이어서 물어보기" : "자주 묻는 말"}>
             {suggest.map((chip) => <button key={chip.id} type="button" className="chip" onClick={() => tap(chip)}>{chip.label}</button>)}
           </div>
@@ -348,7 +728,7 @@ export default function BuddyV2() {
         <div ref={end} />
       </main>
 
-      {!editing.length && <div ref={dock} className="dock">
+      {!editing.length && <div ref={dock} className="dock" hidden={!!opened} style={opened ? { display: "none" } : undefined}>
         <div className="between" style={{ fontSize: 12.5, color: "var(--ink3)" }}>
           <span>{child ? <b style={{ color: "var(--ink2)" }}>{child.display_name}</b> : "아이"} · {md(date)}{kind ? ` · ${kind === "reply" ? "답장" : TYPE_LABEL[kind]}` : ""}</span>
           {kids.length > 1 && (
@@ -366,16 +746,130 @@ export default function BuddyV2() {
           <button type="submit" className="btn primary" style={{ width: 44, padding: 0 }} disabled={!text.trim()} aria-label="보내기" onMouseDown={(e) => e.preventDefault()}>{Ic.up}</button>
         </form>
       </div>}
+      {leaveOpened && (
+        <>
+          <div className="fixed inset-0 z-50 bg-scrim" onClick={() => setLeaveOpened(null)} />
+          <div role="alertdialog" aria-modal="true" aria-label="쓰던 글 지우기" className="fixed inset-x-0 bottom-0 z-50 rounded-t-[22px] bg-raise px-4 pb-[max(34px,env(safe-area-inset-bottom))] pt-[18px] shadow-sheet">
+            <div className="mx-auto w-full max-w-[648px]">
+              <p className="mb-2.5 text-center text-[15px] font-semibold text-ink">쓰던 글을 지우고 나갈까요?</p>
+              <div className="flex gap-2">
+                <button type="button" autoFocus className="h-11 flex-1 rounded-xl bg-tint px-3.5 text-[15px] font-bold text-accent-ink" onClick={() => setLeaveOpened(null)}>계속 쓰기</button>
+                <button type="button" className="h-11 flex-1 rounded-xl bg-[#B42318] px-3.5 text-[15px] font-bold text-white" onClick={() => { const run = leaveOpened; setLeaveOpened(null); run(); }}>지우고 나가기</button>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
     </>
   );
 }
 
-function Them({ children, appear }: { children: ReactNode; appear?: boolean }) {
+function Them({ children, appear, turnId }: { children: ReactNode; appear?: boolean; turnId?: number }) {
   return (
-    <div className={`row${appear ? " appear" : ""}`} style={{ alignItems: "flex-start", gap: 10 }}>
+    <div data-turn={turnId} className={`row${appear ? " appear" : ""}`} style={{ alignItems: "flex-start", gap: 10 }}>
       <img src={BUDDY} alt="" style={{ width: 40, height: 40, flex: "none" }} />
       <div style={{ display: "flex", flexDirection: "column", gap: 8, minWidth: 0, maxWidth: "calc(100% - 50px)" }}>{children}</div>
     </div>
+  );
+}
+
+const shortTitle = (t?: string | null) => (t && t.length >= 40 ? `${t.trimEnd()}…` : t ?? null);
+const relLabel = (v?: string | null) => (v ? (RELATION_LABEL as Record<string, string>)[v] ?? v : v);
+const hhmm = (v?: string | null) => (v ? (/^\d{2}:\d{2}/.test(v) ? v.slice(0, 5) : v) : v);
+
+/** 이미 보낸 진행 중 요청을 작게 보여 주고, 누르면 자세한 칸과 단추를 펼친다. 선생님이 되물었거나 보호자가 답할 차례면 처음부터 펼친다. */
+function CurrentRequest({ request, others, onOpen }: { request: RequestSummary; others: RequestSummary[]; onOpen: (id: string, action?: "edit" | "cancel" | "reply") => void }) {
+  const detail = useQuery({ queryKey: ["request", request.id], queryFn: () => api<RequestDetail>(`/api/v1/requests/${request.id}`), refetchInterval: 15_000 });
+  const r = mergeRequestDetail(request, detail.data);
+  const messages = detail.data?.messages ?? [];
+  let lastParentIdx = -1;
+  for (let i = messages.length - 1; i >= 0; i--) {
+    if (messages[i].sender_role === "parent") { lastParentIdx = i; break; }
+  }
+  const sent = (lastParentIdx >= 0 ? messages[lastParentIdx].body : undefined) ?? detail.data?.request.body;
+  const received = [...messages.slice(lastParentIdx + 1)].reverse().find((m) => m.sender_type !== "system" && m.sender_role !== "parent" && (m.sender_type === "agent" || m.sender_role === "teacher" || m.sender_role === "director"));
+  const closed = statusKind(r) === "done" || statusKind(r) === "off";
+  const needsMe = needsParentAction(r);
+  const urgentWait = isUrgentWaiting(r);
+  const readingWait = !urgentWait && !closed && !needsMe && !CARE[r.type as Kind] && isReading(r);
+  const [toggled, setToggled] = useState<{ id: string; open: boolean } | null>(null);
+  const expanded = toggled?.id === request.id ? toggled.open : needsMe;
+  const care = detail.data?.care;
+  const canEditCare = !closed && !!care && (r.type === "medication" || r.type === "pickup") && (r.status === "received" || r.status === "assigned");
+  const canConfirm = !closed && !!detail.data && r.type === "complaint" && r.status === "sent_or_booked" && !detail.data.request.parent_confirmed_at;
+  const hasProposedSlots = r.type === "consultation"
+    && (detail.data ? !!detail.data.consultation?.slots?.some((s) => s.status === "proposed") : r.next_action === "시간을 골라 주세요");
+  const fields: [string, string | null | undefined][] = r.type === "medication"
+    ? [["약", care?.medication_name], ["양", care?.medication_dose], ["시간", care?.medication_time]]
+    : r.type === "pickup" ? [["오는 분", care?.pickup_name], ["관계", relLabel(care?.pickup_relation)], ["시간", hhmm(care?.pickup_time)]] : [];
+  const primaryLabel = r.status === "needs_info"
+    ? (hasProposedSlots ? "시간 고르기" : "이어서 말하기")
+    : canConfirm
+      ? "답장 확인하기"
+      : received
+        ? "답장과 대화 보기"
+        : "보낸 요청 확인";
+  const bodyText = sent || shortTitle(r.title) || "선생님께 보낸 글";
+  const replyFrom = received ? (received.sender_role === "director" ? "원장님" : received.sender_type === "agent" ? "자동 안내" : "선생님") : "";
+  const clampStyle = expanded ? { whiteSpace: "pre-wrap" as const, margin: 0, overflowWrap: "anywhere" as const } : { margin: 0, overflowWrap: "anywhere" as const, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" as const, overflow: "hidden" };
+  return (
+    <section className="card appear" aria-label="현재 보낸 요청" style={{ marginLeft: 50, padding: expanded ? 14 : "12px 14px", gap: expanded ? 10 : 8 }}>
+      <button
+        type="button"
+        aria-expanded={expanded}
+        onClick={() => setToggled({ id: request.id, open: !expanded })}
+        style={{ display: "flex", flexDirection: "column", gap: 6, width: "100%", padding: 0, border: 0, background: "transparent", color: "inherit", font: "inherit", textAlign: "left", cursor: "pointer" }}
+      >
+        <div className="between" style={{ width: "100%", alignItems: "center", gap: 8 }}>
+          <span className="small" style={{ fontWeight: 700, color: "var(--ink)" }}>{TYPE_LABEL[r.type] ?? r.type}</span>
+          <span className="row" style={{ gap: 8, flex: "none" }}>
+            <span className={`pill ${needsMe ? "now" : "gray"}`} style={needsMe ? undefined : { height: 24, padding: "0 8px" }}>{r.status_label}</span>
+            <span className="small" style={{ color: "var(--now-ink)", fontWeight: 600 }}>{expanded ? "접기" : "자세히"}</span>
+          </span>
+        </div>
+        <p style={clampStyle}>{bodyText}</p>
+        {received && (
+          <div style={{ width: "100%", borderTop: "1px solid var(--line)", paddingTop: 6 }}>
+            <b className="small" style={{ color: "var(--now-ink)" }}>{replyFrom} {r.status === "needs_info" ? "확인 요청" : "답장"}</b>
+            <p style={{ ...clampStyle, marginTop: 2 }}>{received.body}</p>
+          </div>
+        )}
+      </button>
+      {detail.isError && (
+        <div className="row" style={{ gap: 8, alignItems: "center", justifyContent: "space-between" }}>
+          <p className="small" role="alert" style={{ margin: 0 }}>자세한 내용을 불러오지 못했어요.</p>
+          <button type="button" className="btn ghost" style={{ height: 32, padding: "0 10px", fontSize: 12.5, flex: "none" }} onClick={() => void detail.refetch?.()}>다시 불러오기</button>
+        </div>
+      )}
+      {urgentWait && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          <p className="small" style={{ margin: 0, fontWeight: 700, color: "var(--ink)" }}>급한 일이면 답을 기다리지 말고 전화해 주세요</p>
+          <OrgCallCard />
+        </div>
+      )}
+      {readingWait && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          <RequestReading />
+        </div>
+      )}
+      {expanded && (
+        <>
+          {detail.isPending && <p className="small" role="status" style={{ margin: 0 }}>보낸 내용과 답장을 불러오고 있어요.</p>}
+          {care && fields.length > 0 && <dl className="kv" style={{ margin: 0 }}>
+            {care.care_date && <Fragment><dt>날짜</dt><dd>{md(care.care_date)}</dd></Fragment>}
+            {fields.map(([label, value]) => <Fragment key={label}><dt>{label}</dt><dd>{value || "비워 둠"}</dd></Fragment>)}
+          </dl>}
+          <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
+            <button type="button" className="btn primary" onClick={() => onOpen(request.id, r.status === "needs_info" && !hasProposedSlots ? "reply" : undefined)}>{primaryLabel}</button>
+            {canEditCare && <><button type="button" className="btn ghost" onClick={() => onOpen(request.id, "edit")}>고치기</button><button type="button" className="btn ghost" onClick={() => onOpen(request.id, "cancel")}>취소하기</button></>}
+            {!closed && received && r.status !== "needs_info" && <button type="button" className="btn ghost" onClick={() => onOpen(request.id, "reply")}>답장하기</button>}
+          </div>
+        </>
+      )}
+      {others.length > 0 && <details><summary className="small" style={{ cursor: "pointer" }}>진행 중인 다른 요청 {others.length}건</summary>
+        <div style={{ display: "grid", gap: 6, marginTop: 8 }}>{others.map((item) => <button key={item.id} type="button" className="btn ghost" style={{ height: "auto", minHeight: 44, padding: "10px 14px", lineHeight: 1.4, justifyContent: "space-between", textAlign: "left", gap: 8, overflowWrap: "anywhere" }} onClick={() => onOpen(item.id)}><span style={{ minWidth: 0, overflowWrap: "anywhere" }}>{TYPE_LABEL[item.type] ?? item.type} · {shortTitle(item.title) ?? "보낸 글"}</span><span style={{ flex: "none" }}>{item.status_label}</span></button>)}</div>
+      </details>}
+    </section>
   );
 }
 
@@ -400,7 +894,7 @@ const serverWhy = (e: ApiError) => {
 };
 const NO_DAY = "언제 할 일인지 날짜를 골라 주세요.", NO_WHO = "누가 오시는지 골라 주세요.";
 /** P12 '보내기 전에 확인해 주세요' */
-function Draft({ kind: first, body: firstBody, date, dates: firstDates, closed: firstClosed, more: firstMore, unclear, fill, meds: firstMeds, question, keep, onCare, parsed, prev, note, childId, childName, others = [], onCancel, onSent }: Omit<DraftTurn, "prev"> & { onCare: (v: PendingCare) => void; prev?: string | null; note?: DailyNote; childId?: string; childName?: string; others?: string[]; onCancel: () => void; onSent: (sent: Sent) => void }) {
+function Draft({ kind: first, body: firstBody, date, dates: firstDates, closed: firstClosed, more: firstMore, unclear, fill, meds: firstMeds, question, keep, onCare, parsed, prev, note, childId, childName, others = [], onCancel, onSent }: Omit<DraftTurn, "prev"> & { onCare: (v: PendingCare) => void; prev?: string | null; note?: DailyNote; childId?: string; childName?: string; others?: string[]; onCancel: () => void; onSent: (sent: Sent, urgent?: boolean) => void }) {
   const create = useCreateRequest();
   const reply = useNoteReply(note?.id);
   const kind = first;
@@ -575,7 +1069,7 @@ function Draft({ kind: first, body: firstBody, date, dates: firstDates, closed: 
     const text = body.trim() || (CARE[kind] ?? []).map((f) => fields[f.key]).filter(Boolean).join(" · ");
     if (!text) return setErr(kind === "medication" ? "약 이름이나 보낼 말을 적어 주세요." : "오는 분이나 보낼 말을 적어 주세요.");
     const day = !CARE[kind] ? {} : now.length > 1 ? { care_dates: now } : { care_date: now[0] };
-    create.mutate({ type: kind, body: text, child_id: childId, previous_request_id: prev ?? null, ...(list.length > 1 ? { medications: list.map((m) => medOf(m)!) } : fields), ...day, ...(pickMode && mode ? { consult_mode: mode } : {}) }, { onSuccess: (r) => onSent({ id: r.request.id, type: kind, text, dates: CARE[kind] ? now : [] }), onError: fail });
+    create.mutate({ type: kind, body: text, child_id: childId, previous_request_id: prev ?? null, ...(list.length > 1 ? { medications: list.map((m) => medOf(m)!) } : fields), ...day, ...(pickMode && mode ? { consult_mode: mode } : {}) }, { onSuccess: (r) => onSent({ id: r.request.id, type: kind, text, dates: CARE[kind] ? now : [] }, urgent), onError: fail });
   };
 
   return (

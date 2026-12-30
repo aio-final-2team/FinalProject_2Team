@@ -16,7 +16,7 @@ import { Sheet } from "@/components/Sheet";
 import { useToast } from "@/components/Toast";
 import { useAllCards } from "@/api/cards";
 import { careStatusText } from "@/domain/notes";
-import { NOTE_STATUS, checkTitle, dateLabel, itemLabel, nameI, noMd, todayKST, type ActivityItem, type DailyNote, type NoteItem } from "@/domain/notes";
+import { NOTE_STATUS, checkTitle, dateLabel, itemLabel, nameI, noMd, sortChildNotes, todayKST, type ActivityItem, type DailyNote, type NoteItem } from "@/domain/notes";
 import { MissingNotes } from "./MissingFields";
 import { NotePhotos } from "./NotePhotos";
 import { PickCard } from "./compose/PickCard";
@@ -266,7 +266,7 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
               <label htmlFor="note-supplies" className="flex items-baseline justify-between text-footnote">
                 <b>가정에 부탁할 준비물</b><span className="font-semibold text-ink2">선택</span>
               </label>
-              <input id="note-supplies" value={supplies} maxLength={2000} onChange={(e) => setSupplies(e.target.value)} placeholder="예: 금요일 숲 체험에 운동화를 보내 주세요" className={`${field} h-12`} />
+              <input id="note-supplies" data-nodraft="" value={supplies} maxLength={2000} onChange={(e) => setSupplies(e.target.value)} placeholder="예: 금요일 숲 체험에 운동화를 보내 주세요" className={`${field} h-12`} />
               <p className="text-footnote text-ink2">비워 두면 다음 등원일 가정통신문에서 찾아요. 준비물이 없으면 ‘없음’이라고 적어 주세요.</p>
             </li>
             <li className="flex gap-2 pt-3 text-callout">
@@ -308,7 +308,7 @@ function Compose({ onStarted }: { onStarted: (id: string) => void }) {
       {/* 12/18 성주: 페이지마다 입력칸을 줄인다. 사진이 있으면 반 활동은 포토 에이전트 후보에서 고르고, 한 줄 입력은 사진이 없거나 활동을 못 찾았을 때만 */}
       {(noPhotos || suggestFailed) && (
         <StepCard id="step-line" title="오늘 반 활동" tag="필수" tone="req">
-          <input id="note-activities" aria-label="오늘 반 활동" maxLength={2000} value={manual} onChange={(e) => setManual(e.target.value)} placeholder="예: 낙엽을 살펴보고 왕관을 만들었어요" className={`${field} h-12 ${err && !manual.trim() ? "border-danger" : ""}`} />
+          <input id="note-activities" data-nodraft="" aria-label="오늘 반 활동" maxLength={2000} value={manual} onChange={(e) => setManual(e.target.value)} placeholder="예: 낙엽을 살펴보고 왕관을 만들었어요" className={`${field} h-12 ${err && !manual.trim() ? "border-danger" : ""}`} />
         </StepCard>
       )}
       </>}
@@ -459,6 +459,7 @@ function Review({ notes }: { notes: DailyNote[] }) {
   const date = todayKST();
   const kids = useChildren(cid);
   const names = useMemo(() => Object.fromEntries((kids.data ?? []).map((k) => [k.id, k.display_name])), [kids.data]);
+  const orderedNotes = useMemo(() => sortChildNotes(notes, names), [notes, names]);
   const photos = useMemo(() => Object.fromEntries((kids.data ?? []).map((k) => [k.id, k.profile_photo])), [kids.data]);
   const { records, add } = useRecords(cid, date);
   const patch = usePatchNote(cid, date);
@@ -506,9 +507,9 @@ function Review({ notes }: { notes: DailyNote[] }) {
   notes.forEach((n) => c[n.status]++);
   const allSent = c.sent === notes.length;
   const hasChild = (n: DailyNote) => n.content.items.some((i) => i.key === "child");
-  const flagged = notes.filter((n) => n.status === "needs_check");
+  const flagged = orderedNotes.filter((n) => n.status === "needs_check");
   /* AI 검사를 통과한 알림장(draft). 훑어보기 시트에서 본문을 보고 한 번에 확인한다(보지 않고 넘기는 버튼은 두지 않는다) */
-  const clean = notes.filter((n) => n.status === "draft");
+  const clean = orderedNotes.filter((n) => n.status === "draft");
   const notReady = notes.filter((n) => n.status === "needs_check" || n.status === "draft").length;
   /* 검사 마침 = 알림장 에이전트가 쓰고 검사를 통과한 아이, 기록 없음 = 기록이 없어 반 활동만 들어간 아이(AI가 쓰지 않음) */
   /* 확인을 눌러도 숫자가 0으로 바뀌지 않게, 검사에 걸리지 않은 모든 알림장(확인 전·확인함)으로 센다 */
@@ -652,7 +653,7 @@ function Review({ notes }: { notes: DailyNote[] }) {
   const photosPublished = dayPhotos.some((p) => p.status === "published");
   const dayUsable = dayPhotos.filter((p) => p.status === "ready" || p.status === "published").length;
   const dayBlurry = dayPhotos.filter((p) => p.status === "blurry").length;
-  const peekNote = notes[Math.min(peek, notes.length - 1)];
+  const peekNote = orderedNotes[Math.min(peek, orderedNotes.length - 1)];
   return (
     <Frame title="알림장 확인" step={allSent ? 5 : notReady ? 3 : 4} stage={allSent ? "sent" : "review"} head={allSent ? { back: () => navigate("/teacher/home") } : {
       back: () => navigate("/teacher/home"),
@@ -718,7 +719,7 @@ function Review({ notes }: { notes: DailyNote[] }) {
       {!allSent && c.ready > 0 && (
         <>
           <Label right={`${c.ready}명`}>확인함</Label>
-          <ul className="overflow-hidden rounded-[22px] bg-card shadow-card">{notes.filter((n) => n.status === "ready").map((n, i) => row(n, n.content.items.find((x) => x.key === "child")?.value ?? "반 활동만 들어갔어요", undefined, i))}</ul>
+          <ul className="overflow-hidden rounded-[22px] bg-card shadow-card">{orderedNotes.filter((n) => n.status === "ready").map((n, i) => row(n, n.content.items.find((x) => x.key === "child")?.value ?? "반 활동만 들어갔어요", undefined, i))}</ul>
         </>
       )}
 
@@ -756,7 +757,7 @@ function Review({ notes }: { notes: DailyNote[] }) {
           </Dock>
           <details className="mt-4 rounded-[22px] bg-card shadow-card">
             <summary className="flex min-h-12 cursor-pointer items-center justify-between px-3.5 text-callout font-semibold">보낸 알림장 {c.sent}명 보기<Icon name="chevR" className="size-4 text-ink2" /></summary>
-            <ul className="border-t border-sep">{notes.map((n, i) => row(n, n.content.items.find((x) => x.key === "child")?.value ?? "반 활동만 들어갔어요", undefined, i))}</ul>
+            <ul className="border-t border-sep">{orderedNotes.map((n, i) => row(n, n.content.items.find((x) => x.key === "child")?.value ?? "반 활동만 들어갔어요", undefined, i))}</ul>
           </details>
         </>
       )}

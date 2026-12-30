@@ -12,6 +12,7 @@ from app.api.schemas.common import Page, Period
 from app.api.schemas.requests import (CancellationOut, ConsultMode, MessageOut, RequestIntent, RequestStatus, RequestType, SourceOut, BookingOut,
                                       RequestView, PickupTime, CareCheck, CARE_CHECKS_NOTE)
 from app.api.schemas.actions import CardKind, NoteLine
+from app.core.request_rules import WaitingState
 
 INTENT_NOTE = "감독 AI의 알림/부탁 분류. 투약·귀가는 늘 ask, 분류가 없으면 null"
 
@@ -29,9 +30,17 @@ class RequestItem(BaseModel):
     hold_until: date | None = None
     created_at: datetime | None = Field(default=None, description="보낸 때")
     consult_start: datetime | None = Field(default=None, description="확정했거나 끝난 상담의 시작 시각. 상담이 아니거나 아직 안 잡혔거나 취소했으면 null")
+    consult_mode: ConsultMode | None = Field(
+        default=None, exclude_if=lambda value: value is None,
+        description="확정했거나 끝난 상담의 방식(대면/화상), 또는 예약 전에 보호자가 고른 방식. 상담이 아니거나 정해지지 않았으면 생략해요")
     child_id: UUID | None = Field(default=None, description="어느 아이의 요청인지")
     child_name: str | None = Field(default=None, description="그 아이 이름. 아이가 둘 이상인 가정에서 나눠 보여요")
     care_date: date | None = Field(default=None, description="투약·귀가를 할 날(KST). 다른 요청은 null")
+    copied_from: UUID | None = Field(
+        default=None,
+        exclude_if=lambda value: value is None,
+        description="형제 부탁에서 함께 복사해 만든 돌봄 요청의 원래 요청 ID",
+    )
     urgent: bool = Field(default=False, description="급한 글로 읽었는지. 보호자 화면은 답을 기다리지 말고 전화하라고 알려요")
 
 
@@ -46,6 +55,12 @@ class StaffRequestItem(RequestItem):
     requester_name: str | None
     answered_by: Literal["agent", "staff"] | None
     intent: RequestIntent | None = Field(default=None, description=INTENT_NOTE)
+    waiting_state: WaitingState | None = Field(
+        default=None, exclude_if=lambda value: value is None,
+        description="지금 교직원이 처리할 차례가 아니라 기다리는 중인 상태. 할 일이거나 끝났으면 생략해요")
+    waiting_card_id: UUID | None = Field(
+        default=None, exclude_if=lambda value: value is None,
+        description="기다리는 중인 요청에 열린 비-원장보고 카드 번호. 없거나 기다리는 중이 아니면 생략해요")
 
 
 class StaffRequestList(Page):
@@ -555,6 +570,13 @@ class MemoryConfirmation(BaseModel):
     id: int
     confirm_status: Literal["confirmed", "discarded"]
     confirmed_at: datetime | None
+
+
+class ChildAllergiesResponse(BaseModel):
+    child_id: UUID
+    items: list[str]
+    memory_id: int | None = None
+    content: str | None = None
 
 
 class MemoryList(Page):

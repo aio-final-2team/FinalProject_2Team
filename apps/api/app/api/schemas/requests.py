@@ -286,6 +286,8 @@ class ConsultWishOut(BaseModel):
 
 class ConsultationOut(BaseModel):
     slots: list[SlotOut]
+    chosen_slots: list[SlotOut] = Field(default_factory=list, exclude_if=lambda value: not value,
+                                        description="보호자가 골랐던 시간 후보(확정·취소 뒤에도 남아요)")
     booking: BookingOut | None = None
     requested_mode: ConsultMode | None = Field(default=None, description="신청 때 보호자가 고른 방식. 고르지 않았으면 null")
     cancellations: list[CancellationOut] = Field(default_factory=list)
@@ -312,6 +314,22 @@ class MemoryCandidateOut(BaseModel):
     id: int
     child_name: str
     content: str
+    child_id: UUID | None = None
+    category: str | None = None
+    items: list[str] | None = None
+    existing_items: list[str] | None = None
+    removed_items: list[str] | None = None
+    clear_allergy: bool = False
+
+
+class AllergyCheckOut(BaseModel):
+    child_id: UUID
+    child_name: str
+    reason: Literal["silent_drop", "ambiguous", "other_child", "invalid_items", "unmatched_remove"]
+    message: str
+    existing_items: list[str] = Field(default_factory=list)
+    dropped_items: list[str] = Field(default_factory=list)
+    ambiguous_items: list[str] = Field(default_factory=list)
 
 
 class LinkedRequestOut(BaseModel):
@@ -335,4 +353,5 @@ class RequestDetailOut(BaseModel):
     sources: list[SourceOut] = Field(default_factory=list)
     care: CareOut | None = None
     memory_candidates: list[MemoryCandidateOut] = Field(default_factory=list)
+    allergy_check: AllergyCheckOut | None = Field(default=None, exclude_if=lambda value: value is None)
     linked: list[LinkedRequestOut] = Field(default_factory=list, description="이 요청에서 나왔거나 함께 접수한 보호자의 다른 요청. 보호자에게만 줘요")

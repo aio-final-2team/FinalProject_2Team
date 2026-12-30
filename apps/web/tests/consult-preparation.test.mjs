@@ -33,11 +33,11 @@ test('[TEST] 누르면 근거가 된 날의 원문만 보여요', () => {
   assert.match(found, /열두 번 넘었어요\./);
   assert.doesNotMatch(found, /한 번 넘었어요|그림을 그렸어요/);
 });
-test('[TEST] AI가 답하지 못하면 지난 알림장만, 이어지는 변화가 없으면 없다고 보여요', () => {
+test('[TEST] AI가 답하지 못하면 지난 알림장만, 뚜렷한 변화가 없으면 없다고 보여요', () => {
   const failed = draw({ notes, changes: null });
   assert.doesNotMatch(failed, /그동안 달라진 것/);
   assert.match(failed, /지난 알림장/);
-  assert.match(draw({ notes, changes: [] }), /이어지는 변화를 찾지 못했어요/);
+  assert.match(draw({ notes, changes: [] }), /지난 알림장에서 뚜렷한 변화는 찾지 못했어요/);
 });
 test('[TEST] 준비가 없는 상담에는 빈 카드도 그리지 않아요', () => {
   assert.equal(draw(null, { status: 404, card: true }), '');

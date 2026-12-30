@@ -5,7 +5,7 @@ from uuid import UUID
 from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response, status
 
 from app.api.schemas.common import errors
-from app.api.schemas.requests import (RequestAccepted, RequestAcceptedOut,
+from app.api.schemas.requests import (AllergyCheckOut, RequestAccepted, RequestAcceptedOut,
                                       RequestCreateIn, RequestDetailOut, MemoryCandidateOut)
 from app.core.auth import CurrentUser, current_user, require_roles
 from app.core import access_log
@@ -104,6 +104,8 @@ def get_request(request_id: UUID, user: CurrentUser = Depends(current_user)) -> 
             m.sender_role in ("teacher", "director") or m.sender_type == "agent" for m in result.messages):
         access_log.mark(resource="reply")
     result.memory_candidates = [MemoryCandidateOut.model_validate(row) for row in backend.memories.candidates_for_request(user, request_id)]
+    if check := backend.memories.allergy_check_for_request(user, request_id):
+        result.allergy_check = AllergyCheckOut.model_validate(check)
     return result
 
 
@@ -112,8 +114,10 @@ def list_requests(status: RequestStatus | None = None, page: int = Query(1, ge=1
                   sort: Literal["-created_at", "created_at", "-updated_at", "updated_at"] = "-created_at",
                   answered_by: Literal["agent", "staff"] | None = None, classroom_id: UUID | None = None,
                   type: RequestType | None = None,
+                  waiting_only: bool = Query(False, description="교직원이 지금 처리할 차례가 아니라 기다리는 중인 요청만 불러와요"),
                   user: CurrentUser = Depends(require_roles("parent", "teacher", "director"))):
-    result = backend.request_actions.listing(user, status, page, size, sort, answered_by, classroom_id, type)
+    result = backend.request_actions.listing(user, status, page, size, sort, answered_by, classroom_id, type,
+                                             waiting_only=waiting_only)
     return (RequestList if user.role == "parent" else StaffRequestList).model_validate(result)
 
 

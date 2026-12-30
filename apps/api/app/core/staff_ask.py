@@ -1,6 +1,7 @@
 """[제안] 기존 문의 답변의 인용 검증·가리기를 교직원 질문에도 적용해요."""
 
 from datetime import datetime
+import re
 
 from agents.graphs import answer as graph
 from agents import care_notes
@@ -8,6 +9,7 @@ from agents.ask import About, Door
 from agents.guardrails.sensitive import mask_nested, mask_sensitive
 from agents.llm import ModelError
 from app.core.errors import ApiError
+from app.core.care_date import care_day
 from app.core.memory_rules import mask_child_names, masked_parent
 from app.core.schedule import KST
 from app.modules.consultations.schedule_offers import ScheduleOffers
@@ -64,9 +66,9 @@ def care_answer(requests, named=None):
     if named and named.get("mine"):
         requests = [row for row in requests if row["child_name"] in named["mine"]]
     today = datetime.now(KST).date()
-
-    def on(row):  # '오늘 케어' 화면과 같이, 할 날을 안 적었으면 접수한 날이에요.
-        return row.get("care_date") or row["created_at"].astimezone(KST).date()
+    unknown = sum(care_day(row) is None for row in requests)
+    requests = [row for row in requests if care_day(row) is not None]
+    on = care_day
 
     def told(kind, rows, days=False):
         rows = sorted(rows, key=lambda row: (on(row), row.get(f"{kind}_time") or "99", row["created_at"]))
@@ -101,6 +103,8 @@ def care_answer(requests, named=None):
     parts = [*now, *([f"오늘 남은 {'·'.join(none)} 요청은 없어요."] if none else []), *past]
     if later:
         parts.append(f"앞으로 할 투약·하원 요청 {later}건은 아이 화면에서 볼 수 있어요.")
+    if unknown:
+        parts.append(f"날짜를 확인해야 할 요청 {unknown}건은 돌봄 화면에서 보호자에게 언제 할 일인지 물어봐 주세요.")
     if named and named.get("other"):
         parts.append(OTHER_CARE_NOTE)
     return "\n\n".join(parts)
@@ -123,6 +127,176 @@ def allergy_answer(rows, named=None):
 
 NO_NOTE = "보호자가 적어 준 챙길 것 가운데엔 없어요. 적지 않았을 수도 있으니 보호자께 한 번 더 확인해 주세요."
 NOTES_FAILED = "보호자가 적어 준 챙길 것을 지금 찾지 못했어요. 잠시 뒤 다시 물어봐 주세요."
+RECENT_DAYS = 31
+RECENT_SHOWN = 5
+_CHILD_SUFFIX = r"(?:이?(?:가|은|는|을|를|의|에게|한테|랑|와|과|도|만|아|야|님)|이네|이)?서?[은는도만]?"
+NOT_IN_ORG_NOTE = "물어보신 아이는 우리 원 명단에 없어요. 아이 이름을 다시 확인해 주세요."
+NOT_IN_ROOM_NOTE = "물어보신 반에서 그 아이를 찾지 못했어요. 반 이름과 아이 이름을 다시 확인해 주세요."
+TODAY_NOTE_STATUS = {
+    "needs_check": "오늘 알림장 초안: 확인이 필요해요.",
+    "ready": "오늘 알림장 초안: 보낼 준비가 됐어요.",
+    "draft": "오늘 알림장 초안: 작성 중이에요.",
+}
+
+
+def _norm_room(name):
+    return re.sub(r"\s+", "", name or "")
+
+
+def _room_aliases(name):
+    """'만 4세 별빛반'처럼 나이 접두가 붙은 반 이름은 접두를 뗀 '별빛반'까지 같은 반으로 본다. '1반'·'반' 같은 끝말은 떼지 않는다."""
+    text = (name or "").strip()
+    if not text:
+        return ()
+    aliases = [text]
+    stripped = re.sub(r"^(?:만\s*)?\d+세\s+", "", text).strip()
+    if stripped and stripped != text and stripped != "반":
+        aliases.append(stripped)
+    return tuple(aliases)
+
+
+def resolve_recent_picks(picks, roster, *, role="teacher"):
+    """AI가 고른 (child, classroom) 값을 원아 명단과 대조해요. 같은 이름이 둘이면 묻고, 맡은 반이 아니면 막아요."""
+    if not picks:
+        return {"children": [], "ambiguous": [], "other": False, "not_found": False, "not_in_room": False, "need_name": True}
+    rooms = sorted({alias for r in roster for alias in _room_aliases(r.get("classroom_name"))}, key=len, reverse=True)
+    chosen, seen_ids = [], set()
+    ambiguous, seen_amb = [], set()
+    other = not_found = not_in_room = need_name = False
+    seen_picks = set()
+    for pick in picks:
+        child_text = (pick.get("child") or "").strip()
+        room_text = (pick.get("classroom") or "").strip()
+        key = (child_text, room_text)
+        if key in seen_picks:
+            continue
+        seen_picks.add(key)
+        if not child_text:
+            need_name = True
+            continue
+        if not room_text:
+            for room in rooms:
+                if child_text.startswith(room) and len(child_text) > len(room) and child_text[len(room)].isspace():
+                    room_text = room
+                    child_text = child_text[len(room):].strip()
+                    break
+                if child_text.endswith(f"({room})") and len(child_text) > len(room) + 2:
+                    room_text = room
+                    child_text = child_text[:-(len(room) + 2)].strip()
+                    break
+        name_matches = [r for r in roster if r["display_name"] == child_text]
+        if not name_matches:
+            name_matches = [
+                r for r in roster
+                if re.fullmatch(re.escape(r["display_name"]) + _CHILD_SUFFIX, child_text)
+            ]
+        if room_text:
+            room_norm = _norm_room(room_text)
+            room_matches = [
+                r for r in name_matches
+                if any(_norm_room(alias) == room_norm for alias in _room_aliases(r.get("classroom_name")))
+            ]
+            if room_matches:
+                if role == "teacher":
+                    scoped = [r for r in room_matches if r.get("in_scope")]
+                    if not scoped:
+                        other = True
+                        continue
+                    matches = scoped
+                else:
+                    matches = room_matches
+            else:
+                if role == "teacher":
+                    other = True
+                else:
+                    not_in_room = True
+                continue
+        else:
+            if not name_matches:
+                if role == "teacher":
+                    other = True
+                else:
+                    not_found = True
+                continue
+            if role == "teacher":
+                scoped = [r for r in name_matches if r.get("in_scope")]
+                if not scoped:
+                    other = True
+                    continue
+                matches = scoped
+            else:
+                matches = name_matches
+        if len(matches) == 1:
+            row = matches[0]
+            if row["id"] not in seen_ids:
+                seen_ids.add(row["id"])
+                chosen.append(row)
+        else:
+            name = matches[0]["display_name"]
+            amb_rooms = tuple(dict.fromkeys(r["classroom_name"] for r in matches if r.get("classroom_name")))
+            amb_key = (name, amb_rooms, len(matches))
+            if amb_key not in seen_amb:
+                seen_amb.add(amb_key)
+                ambiguous.append({"name": name, "rooms": list(amb_rooms), "count": len(matches)})
+    return {
+        "children": chosen,
+        "ambiguous": ambiguous,
+        "other": other,
+        "not_found": not_found,
+        "not_in_room": not_in_room,
+        "need_name": need_name and not (chosen or ambiguous or other or not_found or not_in_room),
+    }
+
+
+def note_summary_text(content):
+    """알림장 본문에서 그 아이 모습(child)을 먼저 꺼내고, 없으면 활동 줄(day)을 꺼내요."""
+    items = content.get("items", ()) if isinstance(content, dict) else ()
+    child_lines = [item["value"].strip() for item in items if item.get("key") == "child" and isinstance(item.get("value"), str) and item["value"].strip()]
+    if child_lines:
+        return " ".join(child_lines)
+    day_lines = [item["value"].strip() for item in items if item.get("key") == "day" and isinstance(item.get("value"), str) and item["value"].strip()]
+    return " ".join(day_lines)
+
+
+def recent_answer(rows, resolved=None, *, role="teacher"):
+    """특정 아이의 최근 관찰 기록과 보낸 알림장을 코드가 그대로 정리해요. AI에 아이 기록 원문을 보내지 않아요."""
+    resolved = resolved or {}
+    blocks = []
+    for row in rows:
+        label = row["child_name"]
+        obs = row.get("observations") or []
+        sent = row.get("notes") or []
+        today_status = TODAY_NOTE_STATUS.get(row.get("today_note_status"))
+        if not obs and not sent and not today_status:
+            blocks.append(f"{label} 최근 {RECENT_DAYS}일 동안 남긴 관찰 기록이나 보낸 알림장이 아직 없어요.")
+            continue
+        parts = [f"{label} 최근 알림장과 관찰 기록이에요."]
+        if obs:
+            lines = ["관찰 기록", *(f"· {d.month}월 {d.day}일 · {body}" for d, body in obs[:RECENT_SHOWN])]
+            parts.append("\n".join(lines))
+        if sent:
+            lines = ["최근 보낸 알림장", *(f"· {d.month}월 {d.day}일 · {body}" for d, body in sent[:RECENT_SHOWN])]
+            parts.append("\n".join(lines))
+        if today_status:
+            parts.append(today_status)
+        blocks.append("\n\n".join(parts))
+    for amb in resolved.get("ambiguous") or ():
+        name, rooms, count = amb["name"], amb["rooms"], amb["count"]
+        if len(rooms) > 1:
+            blocks.append(f"‘{name}’ 이름의 아이가 {count}명 있어요({', '.join(rooms)}). 어느 반 아이의 최근 기록을 볼까요? 반 이름과 함께 다시 물어봐 주세요.")
+        else:
+            room_prefix = f"{rooms[0]}에 " if rooms else ""
+            blocks.append(f"{room_prefix}‘{name}’ 이름의 아이가 {count}명 있어요. 같은 이름이라 어느 아이인지 먼저 확인이 필요해요. 아이 화면에서 직접 골라 확인해 주세요.")
+    if resolved.get("other"):
+        blocks.append(OTHER_ALLERGY_NOTE)
+    if resolved.get("not_in_room"):
+        blocks.append(NOT_IN_ROOM_NOTE)
+    elif resolved.get("not_found"):
+        blocks.append(NOT_IN_ORG_NOTE)
+    if not blocks or resolved.get("need_name"):
+        blocks.append("어느 아이의 최근 모습을 볼까요? 맡은 반 아이 이름을 함께 알려 주세요."
+                      if role == "teacher" else "어느 아이의 최근 모습을 볼까요? 아이 이름을 함께 알려 주세요.")
+    return "\n\n".join(blocks)
 
 
 def notes_answer(question, rows, names=(), named=None):
@@ -146,7 +320,7 @@ def notes_answer(question, rows, names=(), named=None):
     return "\n".join(lines)
 
 
-def record_answer(tasks, requests, allergies, named, notes=""):
+def record_answer(tasks, requests, allergies, named, notes="", recent=lambda rows=(): [], role="teacher", roster=(), child_picks=None):
     answers = []
     if "care" in tasks:
         answers.append(care_answer(requests, named))
@@ -154,13 +328,18 @@ def record_answer(tasks, requests, allergies, named, notes=""):
         answers.append(allergy_answer(allergies(), named))
     if "child_notes" in tasks:
         answers.append(notes)
+    if "child_recent" in tasks:
+        picks = (child_picks or {}).get("child_recent", ())
+        resolved = resolve_recent_picks(picks, roster, role=role)
+        rows = recent(resolved["children"]) if resolved["children"] else []
+        answers.append(recent_answer(rows, resolved, role=role))
     if "attendance" in tasks:
         answers.append("앱에 출석 기록이 없어서 오늘 몇 명이 오는지는 알 수 없어요.")
     return "\n\n".join(dict.fromkeys(answers))
 
 
 # 원장 화면에는 반 화면으로 이어지는 받은함·알림장·상담 버튼이 없어서 그 카드를 고르지 않아요.
-DIRECTOR_TASKS = ("today", "care", "allergy", "attendance")
+DIRECTOR_TASKS = ("today", "care", "allergy", "attendance", "child_recent")
 MAX_ACTIONS = 3
 READY = "이렇게 해 드릴까요?"
 TOO_MANY = f"한 번에 {MAX_ACTIONS}개까지만 보여요. 나머지는 따로 말씀해 주세요."
@@ -190,7 +369,7 @@ def offered(toolbox, record_text="", selected=()):
 
 
 def respond(question, search, sources, writer=None, checker=None, names=(), care=lambda: [], allergies=lambda: None, notes=lambda: [],
-            named=None, offers=(), role="teacher"):
+            named=None, offers=(), role="teacher", roster=(), recent=lambda rows=(): []):
     def safe_search(kind, query):
         return [mask_nested(chunk) for chunk in search(kind, query)]
 
@@ -207,7 +386,7 @@ def respond(question, search, sources, writer=None, checker=None, names=(), care
         raise
     except Exception as error:
         raise ApiError(503, "UPSTREAM_UNAVAILABLE") from error
-    records = toolbox.records
+    records = list(toolbox.records)
     if toolbox.idle and not toolbox.stuck and draft.get("no_evidence") and "child_notes" in toolbox.cards:
         # 적힌 것이 있을지 모르는 아이 이야기는 AI가 아무 데도 찾지 않고 끝내기도 해요. 없다고 하기 전에 챙길 것은 찾아봐요.
         records = ["child_notes"]
@@ -215,26 +394,27 @@ def respond(question, search, sources, writer=None, checker=None, names=(), care
     # 알레르기 메모는 위의 알레르기 답이 빠짐없이 보여 줘서, 둘 다 물었으면 여기서 되풀이하지 않아요.
     found = notes_answer(question, [row for row in notes() if "allergy" not in records or row["category"] != "알레르기"],
                          names, named) if "child_notes" in records else ""
-    response = _response(draft, toolbox, records, requests, allergies, named, sources, writer, checker, found)
+    response = _response(draft, toolbox, records, requests, allergies, named, sources, writer, checker, found, recent, role, roster)
     if "care" in records and not (named and named.get("other") and not named.get("mine")):
         response["show_care_link"] = True
     return response
 
 
-def _response(draft, toolbox, records, requests, allergies, named, sources, writer, checker, notes=""):
+def _response(draft, toolbox, records, requests, allergies, named, sources, writer, checker, notes="", recent=lambda rows=(): [], role="teacher", roster=()):
     tasks = draft.get("tasks", ())
+    picks = getattr(toolbox, "child_picks", None)
     if toolbox.actions or toolbox.asks or toolbox.stuck:
-        return offered(toolbox, record_answer(records, requests, allergies, named, notes) if records else "",
+        return offered(toolbox, record_answer(records, requests, allergies, named, notes, recent, role, roster, picks) if records else "",
                        [task for task in TASK_LABELS if task in toolbox.opened])
     selected_cards = [task for task in tasks if task not in RECORD_TASKS]
     if records and "care" in records and selected_cards:
-        front = record_answer([task for task in records if task != "care"], requests, allergies, named, notes)
+        front = record_answer([task for task in records if task != "care"], requests, allergies, named, notes, recent, role, roster, picks)
         if named and named.get("other") and not named.get("mine"):
             care_count = OTHER_CARE_NOTE
         else:
             scoped = [row for row in requests if not named or not named.get("mine") or row["child_name"] in named["mine"]]
             today = datetime.now(KST).date()
-            scoped = [row for row in scoped if (row.get("care_date") or row["created_at"].astimezone(KST).date()) == today]
+            scoped = [row for row in scoped if care_day(row) == today]
             counts = ", ".join(f"{label} {n}건" for kind, label in CARE_LABELS.items()
                                if (n := sum(row["type"] == kind for row in scoped)))
             care_count = f"아직 안 끝난 {counts}도 있어요. ‘오늘 케어’ 화면에서 확인해 주세요." if counts else ""
@@ -244,7 +424,7 @@ def _response(draft, toolbox, records, requests, allergies, named, sources, writ
         answer = f"{front}\n\n{tail}" if front else tail
         text = "\n\n".join(part for part in (front, care_count) if part)
         return {**task_fields(selected_cards, text), "answer": answer, "evidence": [], "conflict": False}
-    record_text = record_answer(records, requests, allergies, named, notes) if records else ""
+    record_text = record_answer(records, requests, allergies, named, notes, recent, role, roster, picks) if records else ""
     if tasks:
         answer = record_text or task_answer(tasks)
         if selected_cards and record_text:

@@ -44,6 +44,7 @@ export function AllV2() {
         { to: "/parent/all/care-history", ic: "tMed", t: "하원·투약 기록", d: "지난 요청과 처리 결과" },
         ...(SHOW_OPTIONAL_FEATURES ? [{ to: "/parent/bus", ic: "bus" as const, t: "통학버스", d: "운행 중일 때는 홈 맨 위에도 떠요" }] : []),
         { to: "/parent/child", ic: "photo", t: `${name} 사진`, d: "선생님이 보낸 사진과 성장 영상" },
+        { to: "/parent/memory#allergy", ic: "shield", t: "알레르기 관리", d: "등록된 알레르기 확인하고 고치기" },
       ] },
       { name: "원", rows: [
         /* 선생님 전체와 같은 이름·순서. 원 소식은 피드 탭에 있어 여기서 뺌(12/29 성주) */
@@ -52,7 +53,7 @@ export function AllV2() {
         { to: "/parent/schedule", ic: "tConsult", t: "원 일정", d: next ? `${md(next.date)} ${next.title}` : "선생님이 확인한 원 일정" },
       ] },
       { name: "설정", rows: [
-        { to: "/parent/memory", ic: "spark", tone: "blue", t: "유치온이 기억한 내용", d: "돌봄 메모, 상담과 연락" },
+        { to: "/parent/memory", ic: "spark", tone: "blue", t: "유치온이 기억한 내용", d: "알레르기·돌봄 메모, 상담과 연락" },
         { to: "/parent/all/consents", ic: "shield", t: "보호자 동의 내역" },
         ...(child ? [{ to: `/parent/children/${child.id}/face-enrollment`, ic: "person" as const, t: "아이 얼굴 등록", d: "등록 내역 · 다시 등록 · 지우기" }] : []),
         { to: "/parent/all/me", ic: "person", t: "내 정보", d: "이름 · 소속 · 계정 관리" },
