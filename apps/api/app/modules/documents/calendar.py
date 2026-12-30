@@ -246,6 +246,9 @@ def remove(user, event_id, before=None):
               AND evidence->>'series'=CAST(:series AS text)))
         """), {"id": event_id, "org": user.org_id, "doc": now["document_id"], "open": now["status"] != "confirmed",
                "series": now["evidence"].get("series")})
+        if now["status"] == "confirmed":
+            from app.modules.documents import correction_jobs
+            correction_jobs.removed(connection, user, now)
         sync_reminders(connection, user.org_id)
 
 
