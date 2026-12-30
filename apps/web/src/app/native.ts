@@ -28,6 +28,9 @@ export function openAfterEntry(r: Pick<typeof router, "state" | "subscribe" | "n
 
 if (Capacitor.isNativePlatform()) {
   void App.addListener("backButton", () => {
+    /* 화면의 쓰던 글 확인과 열린 시트가 먼저 뒤로 가기를 가져간다 */
+    const guarded = !window.dispatchEvent(new Event("yuchion:back", { cancelable: true }));
+    if (guarded) return;
     if (backAction(window.location.pathname, window.history.state) === "back") window.history.back();
     else void App.minimizeApp();
   });

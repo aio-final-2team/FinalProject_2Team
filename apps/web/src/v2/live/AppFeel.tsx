@@ -84,7 +84,7 @@ function EdgeBack() {
     const focus = (e: FocusEvent) => { const t = e.target as Field; if (t.matches?.(TEXT) && !first.has(t)) first.set(t, t.value); };
     const dirty = () => { let d = false; for (const [n, v] of first) { if (!n.isConnected) first.delete(n); else if (n.value.trim() && n.value !== v) d = true; } return d; };
 
-    let box: HTMLElement | null = null, back: HTMLElement | null = null, x0 = 0, y0 = 0, dx = 0, on = false, t0 = 0, tp = 0, v = 0;
+    let box: HTMLElement | null = null, back: HTMLElement | null = null, allowBack: HTMLElement | null = null, x0 = 0, y0 = 0, dx = 0, on = false, t0 = 0, tp = 0, v = 0;
     let path: [number, number][] = []; /* 마지막 0.1초 동안 지나온 [시각, 자리]. 한 번 늦게 온 점 때문에 튕긴 것을 놓치지 않게 */
     const put = (x: number, anim: boolean) => {
       if (!box || reduced()) return;
@@ -97,10 +97,32 @@ function EdgeBack() {
       if (!b?.isConnected) return;
       put(w?.offsetWidth ?? innerWidth, true);
       window.setTimeout(() => {
+        allowBack = b;
         b.click();
         /* 같은 주소 안에서 단계만 돌아가는 화면은 주소가 바뀌지 않는다. 늦게 열리는 화면도 빈 채로 두지 않는다 */
         window.setTimeout(reset, b.tagName === "BUTTON" ? 0 : 700);
       }, reduced() ? 60 : 200); /* 묻는 창이 쌓은 기록이 먼저 걷힌 뒤에 옮긴다 */
+    };
+    const askBeforeLeaving = (leaveBack: () => void) => {
+      if (!dirty() || busyScreen()) return false;
+      leave.current = leaveBack;
+      setAsk(true);
+      return true;
+    };
+    /* 헤더 뒤로 단추는 Link·a·button 모두 여기서 같은 확인을 거친다 */
+    const click = (e: MouseEvent) => {
+      const target = (e.target as Element | null)?.closest<HTMLElement>(".v2.v2-in:not(.split)>.scr .hd .back:not(:disabled)");
+      if (!target) return;
+      if (allowBack === target) { allowBack = null; return; }
+      if (askBeforeLeaving(() => { back = target; box = target.closest<HTMLElement>(".v2.v2-in:not(.split)>.scr"); go(); })) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      }
+    };
+    /* native.ts는 이 취소 가능 이벤트를 먼저 보내 시트와 기존 뒤로 처리를 보존한다 */
+    const nativeBack = (e: Event) => {
+      if (busyScreen()) return;
+      askBeforeLeaving(() => window.history.back()) && e.preventDefault();
     };
     const off = () => { removeEventListener("touchmove", move); on = false; };
     const start = (e: TouchEvent) => {
@@ -139,14 +161,16 @@ function EdgeBack() {
       if (!was) return;
       const quick = v > 0.4 && dx > 40 && e.timeStamp - tp < 80 && e.timeStamp - t0 < 600;
       if (dx < innerWidth * 0.35 && !quick) { home(); return; }
-      if (dirty()) { home(); leave.current = go; setAsk(true); return; }
+      if (askBeforeLeaving(go)) { home(); return; }
       go();
     };
+    document.addEventListener("click", click, true);
+    window.addEventListener("yuchion:back", nativeBack);
     addEventListener("focusin", focus);
     addEventListener("touchstart", start, { passive: true });
     addEventListener("touchend", end);
     addEventListener("touchcancel", cancel);
-    return () => { off(); removeEventListener("focusin", focus); removeEventListener("touchstart", start); removeEventListener("touchend", end); removeEventListener("touchcancel", cancel); };
+    return () => { off(); document.removeEventListener("click", click, true); window.removeEventListener("yuchion:back", nativeBack); removeEventListener("focusin", focus); removeEventListener("touchstart", start); removeEventListener("touchend", end); removeEventListener("touchcancel", cancel); };
   }, []);
   if (!ask) return null;
   return (
