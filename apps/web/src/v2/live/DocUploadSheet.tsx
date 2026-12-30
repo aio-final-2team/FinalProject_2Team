@@ -120,6 +120,7 @@ export default function DocUploadSheet({ classroomId, noClass = false, onClose, 
           <span className="cap" style={{ fontWeight: 700 }}>적용 시작일</span>
           <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="srch" style={{ flex: "none", height: 48, padding: "0 14px", color: "var(--ink)", fontSize: 15 }} />
         </label>
+        <p className="cap">적용 시작일은 자료를 쓸 날짜예요. 공개 예약이 아니에요. 올리면 고른 공개 범위에 바로 보여요.</p>
         {file && !from && <p className="cap">적용 시작일을 고르면 올릴 수 있어요.</p>}
         <button type="button" className="b1" style={{ flex: "none" }} disabled={!file || !title.trim() || !from || up.isPending} onClick={submit}>{up.isPending ? "올리는 중이에요" : "올리기"}</button>
         {err && <Fail>{err}</Fail>}

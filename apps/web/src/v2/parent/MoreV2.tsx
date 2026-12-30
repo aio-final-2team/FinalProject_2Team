@@ -1,3 +1,4 @@
+import { calendarDate } from "@/domain/calendar";
 import { notificationPath } from "@/domain/notificationTarget";
 import { EventRow, MonthCal, ScheduleList, useSchedule } from "../MonthCal";
 import { distinctNotifications } from "@/api/notifications";
@@ -183,7 +184,7 @@ export function AlertsV2() {
 /** 원 일정(12/23 벤치마킹: Google·Apple 캘린더 목록): 달별로 묶고, 줄은 날짜·제목·남은 날. 출처는 맨 아래 한 줄로 모은다 */
 export function ScheduleV2() {
   const today = kstDate(0);
-  const s = useSchedule(today);
+  const s = useSchedule(today, calendarDate(useSearchParams()[0].get("date")));
   const rows = s.rows.map((e) => ({ e, node: (
     <EventRow key={`${e.occasion ?? e.event_id ?? e.document_id}:${e.date}`} e={e} today={today} to={`/parent/notice/${e.document_id}`}
       warn={e.conflict && e.conflict_dates?.length ? `통신문마다 날짜가 달라요(${e.conflict_dates.map(md).join(", ")}). 선생님께 확인해 주세요.` : undefined} />
