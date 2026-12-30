@@ -133,7 +133,7 @@ export default function InboxV2() {
   const [judgeErr, setJudgeErr] = useState("");
   const settle = (id: string) => {
     setLeaving((v) => [...v, id]);
-    setTimeout(() => { void qc.invalidateQueries({ queryKey: ["v2-inbox"] }); void qc.invalidateQueries({ queryKey: ["v2-urgent"] }); setLeaving((v) => v.filter((x) => x !== id)); }, 260);
+    setTimeout(() => { void qc.invalidateQueries({ queryKey: ["v2-inbox"] }); void qc.invalidateQueries({ queryKey: ["v2-urgent"] }); void qc.invalidateQueries({ queryKey: ["cards"] }); setLeaving((v) => v.filter((x) => x !== id)); }, 260);
   };
   const normal = async (j: CardItem) => {
     setJudgeErr("");

@@ -44,7 +44,23 @@ export function StaffLayout({ role }: { role: Exclude<Role, "parent"> }) {
     return () => { window.history.scrollRestoration = prior; };
   }, []);
   const nav = useNavigate();
-  const { data } = useCards("review");
+  const { data } = useCards("review", "all", role === "director");
+  /* 담임 받은함 배지도 InboxV2('선생님 차례')와 같은 v2-inbox 캐시·전체 페이지를 써서 목록과 숫자가 어긋나지 않게 한다 */
+  const v2Review = useQuery({
+    enabled: role === "teacher",
+    queryKey: ["v2-inbox", "all", "needs_review"],
+    refetchInterval: 30_000,
+    queryFn: async () => {
+      const first = await api<{ items: { id: string; kind: string }[]; total: number }>("/api/v1/cards?filter=needs_review&size=100&page=1");
+      const items = [...first.items];
+      for (let page = 2; page <= 100 && items.length < first.total; page++) {
+        const next = await api<{ items: { id: string; kind: string }[]; total: number }>(`/api/v1/cards?filter=needs_review&size=100&page=${page}`);
+        if (!next.items.length) break;
+        items.push(...next.items);
+      }
+      return { ...first, items };
+    },
+  });
   const notes = useNotes(role === "teacher" ? user?.classroom_ids[0] : undefined, todayKST());
   /* 선생님 받은함의 '선생님 차례' 숫자와 같게, 먼저 정할 글(긴급인지 정할 글)도 센다. 원장님께 올린 글은 원장님이 정한다. 캐시는 받은함·홈과 같이 쓴다 */
   const judge = useQuery({
@@ -57,10 +73,11 @@ export function StaffLayout({ role }: { role: Exclude<Role, "parent"> }) {
     queryFn: () => api<{ total: number }>("/api/v1/cards?filter=needs_review&kind=daily_note&size=1"),
   }).data?.total ?? 0;
   const mixed = useFollowups(role === "teacher");
+  const teacherReview = role === "teacher" ? v2Review.data : undefined;
   const review = inboxReviewCount({
     role,
-    reviewTotal: data?.counts.review ?? 0,
-    reviewItems: data?.items ?? [],
+    reviewTotal: teacherReview ? teacherReview.items.length : (data?.counts.review ?? 0),
+    reviewItems: teacherReview ? teacherReview.items : (data?.items ?? []),
     uncertainTotal: judge.data?.total,
     uncertainItems: judge.data?.items,
     mixedCount: mixed.left.length,

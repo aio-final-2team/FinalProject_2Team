@@ -145,10 +145,11 @@ const cardFromDetail = (data: CardDetail): CardWithReason => {
   };
 };
 
-export const useCards = (filter: InboxFilter, type: TypeFilter = "all") => {
+export const useCards = (filter: InboxFilter, type: TypeFilter = "all", enabled = true) => {
   const role = useSession().user?.role;
   const teacher = role === "teacher";
   return useQuery({
+    enabled,
     queryKey: ["cards", "list", filter, type, role],
     queryFn: async (): Promise<CardsResult> => {
       const apiFilter = UI_TO_API_FILTER[filter];
