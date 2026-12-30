@@ -152,7 +152,7 @@ def test_pickup_without_a_day_says_it_goes_as_today_before_sending(tour, planner
     say(page, "[TEST] 졸업사진 찍는 날 4시에 데리러 갈게요")
     card = page.get_by_role("region", name="보내기 전에 확인")
     card.wait_for()
-    assert "글에 다른 날이 없으면 오늘 일로 전해요" in card.inner_text(), card.inner_text()
+    assert "오늘 하루만 전해요. 다른 날도 필요하면" in card.inner_text(), card.inner_text()
     assert not seen["console"] and not seen["http"], (seen["console"], seen["http"])
 
 

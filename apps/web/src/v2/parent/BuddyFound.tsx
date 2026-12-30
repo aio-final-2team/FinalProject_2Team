@@ -18,7 +18,7 @@ import { ReqLine } from "./Todo";
 export type What = "photos" | "supplies" | "child_day" | "meal" | "medication" | "pickup" | "calendar" | "notices" | "my_requests" | "consultation" | "bus";
 export type Look = { what: What; from: string; to: string; need?: string | null };
 type Remaining = { what: What; need?: string | null; from: string | null; to: string | null; reason: "count" | "period" | "expired" | "future" | "invalid" };
-export type Plan = { remaining?: Remaining[]; source: "ai" | "rule"; look: Look[]; send: { type: RequestType; date: string | null; care?: CareInput | null; question?: boolean } | null; risk_level: "normal" | "urgent" };
+export type Plan = { remaining?: Remaining[]; source: "ai" | "rule"; look: Look[]; send: { type: RequestType; date: string | null; care?: CareInput | null; question?: boolean; dates?: string[]; closed?: string[]; more?: boolean; extends_sent?: boolean } | null; risk_level: "normal" | "urgent"; adds_to_sent?: boolean };
 
 const NOTE_KEYS: Partial<Record<What, string[]>> = { supplies: ["supplies"], child_day: ["child", "day"], meal: ["meal"], medication: ["medication"], pickup: ["pickup"] };
 const WHAT_LABEL: Record<What, string> = { photos: "사진", supplies: "준비물", child_day: "아이 이야기", meal: "식단", medication: "투약", pickup: "하원", calendar: "원 일정", notices: "안내문", my_requests: "보낸 요청", consultation: "상담", bus: "버스" };
@@ -47,6 +47,10 @@ export const dayName = (d: string) => {
   const [, m, dd] = d.split("-").map(Number);
   return `${rel ?? ""}${rel ? "(" : ""}${m}/${dd} ${weekday(d)}${rel ? ")" : ""}`;
 };
+/** "12월 30일(수)" */
+export const dayFull = (d: string) => `${md(d)}(${weekday(d)})`;
+/** 이어진 날은 묶는다: "1월 1일~3일, 1월 9일" */
+export const spans = (days: string[]) => days.reduce<[string, string][]>((out, d) => { const last = out[out.length - 1]; if (last && addDay(last[1], 1) === d) last[1] = d; else out.push([d, d]); return out; }, []).map(([a, b]) => span(a, b)).join(", ");
 const josa = (w: string) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c % 28 !== 0 ? "이" : "가"; };
 
 type Props = { look: Look; child: Child; name: string; onAsk?: () => void; onEmpty?: () => void };
