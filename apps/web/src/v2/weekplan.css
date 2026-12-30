@@ -39,6 +39,7 @@
 .wp-meals dd{margin:0;display:grid;gap:6px}
 .wp-meals dd p{margin:0;font-size:16px;font-weight:500;line-height:24px;color:var(--ink);word-break:keep-all;overflow-wrap:anywhere}
 .wp-meals dd small{margin-left:4px;font-size:13px;font-weight:400;color:var(--ink2)}
+.wp-meals dd p.wp-allergy{padding:6px 10px;border-radius:8px;background:var(--bg);font-size:14px;font-weight:700;line-height:20px}
 .wp-note{margin:0;font-size:12px;color:var(--ink2)}
 /* 식단표 원문: 접힌 한 줄, 펼치면 최신순 */
 .wp-docs{border-radius:16px;background:var(--wp-card);box-shadow:var(--shadow);overflow:hidden;color:var(--ink)}

@@ -22,9 +22,10 @@ class Outside:
 
     def json(self, system, user):
         Outside.sent.append((system, user))
-        if isinstance(Outside.answer, Exception):
-            raise Outside.answer
-        return Outside.answer
+        answer = Outside.answer.pop(0) if isinstance(Outside.answer, list) else Outside.answer
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
 
 
 @pytest.fixture
@@ -188,6 +189,44 @@ def test_fast_failure_is_tried_once_more_and_no_answer_stops_at_the_deadline():
     with pytest.raises(TimeoutError):
         parent_ask.first_answer(call, hedge_after=0.1, deadline=0.4)
     assert time.monotonic() - t < 0.7 and seen == [0, 1]
+
+
+MEAL = {"look": [{"what": "meal", "from": "2026-12-28", "to": "2026-12-31"}], "send": None, "risk_level": "normal"}
+WORDS = {"look": [{"what": "다음 주 식단", "from": "2026-12-28", "to": "2026-12-31"}], "send": None, "risk_level": "normal"}
+
+
+def test_a_kind_the_app_cannot_open_is_asked_again_not_shown_as_no_record(client, parent, outside):
+    """AI가 meal을 "다음 주 식단"으로 풀어 쓰면 그 줄을 말없이 빼서, 보호자는 식단이 없는 줄 알았어요."""
+    body = {"child_id": str(seed.CHILD), "text": "[TEST] 다음 주 식단에 달걀 들어간 날 있어요?"}
+    outside.answer = [WORDS, MEAL]
+    got = client.post(URL, headers=parent, json=body).json()
+    assert got["source"] == "ai" and [row["what"] for row in got["look"]] == ["meal"] and len(outside.sent) == 2
+    outside.answer = [WORDS, WORDS]  # 두 번 다 그러면 못 알아들었다고 하고 종류를 고르게 해요
+    assert client.post(URL, headers=parent, json=body).json()["source"] == "rule"
+    outside.answer = [dict(WORDS, risk_level="urgent")]  # 급한 말은 찾은 것을 안 쓰니 다시 묻느라 늦추지 않아요
+    assert client.post(URL, headers=parent, json=body).json()["risk_level"] == "urgent"
+
+
+def test_asking_again_stays_inside_the_screens_time_limit(monkeypatch):
+    """화면은 8초에 끊겨요. 다시 물은 답이 그 안에 안 오면 기다리지 않고 종류를 고르게 해요."""
+    import time
+
+    def model(second):
+        waits = iter((0.02, second))
+        answers = iter((WORDS, MEAL))
+
+        class Model:
+            def json(self, system, user):
+                answer = next(answers)
+                time.sleep(next(waits))
+                return answer
+        return Model()
+
+    monkeypatch.setattr(parent_ask, "DEADLINE", 0.3)
+    assert parent_ask.plan("[TEST] 다음 주 식단", today=TODAY, model=model(0.05))["look"][0]["what"] == "meal"
+    t = time.monotonic()
+    assert parent_ask.plan("[TEST] 다음 주 식단", today=TODAY, model=model(1.5))["source"] == "rule"
+    assert time.monotonic() - t < 0.8
 
 
 @pytest.mark.parametrize("decision,expected", [(False, "look"), (True, "urgent"), ("false", "review"), (None, "review")])

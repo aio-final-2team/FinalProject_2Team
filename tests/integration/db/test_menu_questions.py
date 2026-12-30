@@ -9,7 +9,7 @@ from app.core import users
 from app.core.auth import issue_token
 from app.core.schedule import KST
 from app.mock import seed
-from app.modules.documents import answer, menu_check, menu_questions
+from app.modules.documents import answer, menu_book, menu_check, menu_questions
 from app.modules.documents.menu_jobs import insert
 from tests.integration.db.test_daily_notes_runner import BASE, draft, notes
 from tests.integration.db.test_menu_allergy_checks import CHILD, flagged, open_day as open_day, remember
@@ -85,7 +85,8 @@ def test_one_sheet_is_answered_once_and_used_on_the_day(db_client, seeded_db, as
         saved = reply(db_client, question, choose)
         assert saved.status_code == 200, saved.text
         assert {f["answer"] for f in saved.json()["menu_review"]["questions"][0]["foods"]} <= {"yes", "no", "unknown"}
-        assert not waiting(db_client)
+        # 모른다고 한 음식은 알게 될 때까지 원장 할 일에 남아요
+        assert waiting(db_client) == ([(str(seed.MENU), 1)] if choose("과일화채") == "unknown" else [])
     menu_questions.sweep()
     draft(db_client, auth(seed.TEACHER))
     assert len(asked) == calls  # 잇기와 추천은 한 번씩만 불러요
@@ -111,6 +112,35 @@ def test_new_memo_adds_its_item_and_only_changed_food_is_asked_again(db_client, 
     assert waiting(db_client) == [(str(seed.MENU), 2)]
     stale = dict(kiwi, foods=[dict(kiwi["foods"][0], name="없는 음식")])
     assert reply(db_client, stale, lambda name: "no").status_code == 409
+
+
+def served(client, key, **scope):
+    """[(음식 이름, 알려 준 줄)]. 어제부터 내일까지예요."""
+    items = client.get(BASE + "/meals", headers=auth(key), params={"from": str(day(-1)), "to": str(day(1)), **scope}).json()["items"]
+    return {item["date"]: [(line["item"], line["answer"], line["foods"]) for meal in item["meals"] for line in meal.get("allergy", [])]
+            for item in items}
+
+
+def test_menu_screens_say_what_is_still_unknown_only_for_the_own_child(db_client, seeded_db, asked, monkeypatch):
+    monkeypatch.setattr(menu_book, "school_day", lambda *args: True)
+    remember(seeded_db, "달걀 알레르기", items=["달걀"])
+    book(seeded_db, lunch(-1, ("어제죽", [5])), lunch(0, ("과일화채", []), ("계란국", [1])), lunch(1, ("미역국", [5])))
+    menu_questions.refresh(seed.ORG)
+    today, tomorrow = str(day()), str(day(1))
+    mine, room = dict(child_id=str(seed.CHILD)), dict(classroom_id=str(seed.CLASS_STAR))
+    before = {str(day(-1)): [], today: [("달걀", "yes", ["계란국"]), ("키위", "unknown", ["과일화채", "계란국"])], tomorrow: [("키위", "unknown", ["미역국"])]}
+    # 이미 먹은 날은 안 알리고, 번호로 아는 것과 모르는 것을 함께 알려요
+    assert served(db_client, seed.PARENT, **mine) == served(db_client, seed.TEACHER, **room) == served(db_client, seed.DIRECTOR) == before
+    [kiwi] = [q for q in review(db_client)["questions"] if q["item"] == "키위"]
+    said = {"과일화채": "yes", "계란국": "no", "미역국": "unknown"}
+    assert reply(db_client, kiwi, said.get).status_code == 200
+    after = {str(day(-1)): [], today: [("달걀", "yes", ["계란국"]), ("키위", "yes", ["과일화채"])], tomorrow: [("키위", "unknown", ["미역국"])]}
+    assert served(db_client, seed.PARENT, **mine) == served(db_client, seed.TEACHER, **room) == after
+    with seeded_db.begin() as conn:  # 같은 반 다른 집의 품목은 보호자에게 안 보여요
+        conn.execute(text("UPDATE memories SET child_id=(SELECT id FROM children WHERE classroom_id=:room AND id<>:child LIMIT 1) WHERE child_id=:child AND kind='care_note'"),
+                     dict(room=seed.CLASS_STAR, child=seed.CHILD))
+    assert not any(served(db_client, seed.PARENT, **mine).values())
+    assert served(db_client, seed.TEACHER, **room) == after
 
 
 def test_fixing_the_menu_prepares_the_sheet_right_away_and_keeps_answers(db_client, seeded_db, asked, monkeypatch):

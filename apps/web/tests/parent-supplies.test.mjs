@@ -10,7 +10,7 @@ const mocks = {
     export const useQueries = () => [{isPending: false, isError: false, data: globalThis.notes ?? []}];`,
   '@/api/feed': 'export const useAlbum = () => ({});',
   '@/api/classPhotos': 'export const useFamilyClassPhotos = () => ({}); export const onePerFile = (x) => x;',
-  '@/api/meals': `export const NO_MARK = '알레르기 표시 없음'; export const noMark = m => m.dishes.length > 0 && !m.dishes.some(d => d.numbers.length > 0); ` + 'export const useMeals = (from, to, child) => { globalThis.menuAsked = [from, to, child]; return globalThis.menu ?? {data: []}; };',
+  '@/api/meals': `export const allergyLine = a => a.answer === 'yes' ? a.item + ' 들어가요 · ' + a.foods.join(', ') : a.item + ' 아직 확인 안 됐어요 · ' + a.foods.join(', '); export const NO_MARK = '알레르기 표시 없음'; export const noMark = m => m.dishes.length > 0 && !m.dishes.some(d => d.numbers.length > 0); ` + 'export const useMeals = (from, to, child) => { globalThis.menuAsked = [from, to, child]; return globalThis.menu ?? {data: []}; };',
   '@/api/requests': 'export const useMyRequests = () => ({});',
   '@/api/staff': 'export const kstDate = () => "2026-12-29"; export const calendarQuery = () => ({}); export const useCalendar = () => ({}); export const kstDay = x => x; export const kstHm = x => x;',
   '@/components/AuthPhoto': 'export const AuthPhoto = () => null;',

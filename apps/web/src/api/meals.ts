@@ -3,7 +3,9 @@ import { useSession } from "@/app/session";
 import { api } from "./client";
 
 export type Dish = { name: string; marks: string; numbers: number[]; names: Record<string, string | null> };
-export type Meal = { meal: string; dishes: Dish[]; status?: "confirmed" | "pending" };
+/** 우리 아이(교직원은 반)가 못 먹는 품목마다 들어간 음식(yes)과 아직 확인하지 못한 음식(unknown). 오늘부터의 식단에만 온다 */
+export type MealAllergy = { item: string; answer: "yes" | "unknown"; foods: string[] };
+export type Meal = { meal: string; dishes: Dish[]; status?: "confirmed" | "pending"; allergy?: MealAllergy[] };
 export type MealDay = { date: string; meals: Meal[]; missing: string[] };
 
 export const addDays = (iso: string, n: number) => {
@@ -42,4 +44,6 @@ export function useNextMeal(today: string) {
 
 /** 번호가 하나도 없는 끼니. 아무 말이 없으면 알레르기 재료가 없다고 읽히니 표시가 없다고 적는다 */
 export const NO_MARK = "알레르기 표시 없음";
+/** 표시가 없다는 말만으로는 안 들었다고 읽히니, 모르는 음식은 모른다고 적는다 */
+export const allergyLine = (a: MealAllergy) => a.answer === "yes" ? `${a.item} 들어가요 · ${a.foods.join(", ")}` : `${a.item} 아직 확인 안 됐어요 · ${a.foods.join(", ")}`;
 export const noMark = (m: Meal) => m.dishes.length > 0 && !m.dishes.some((d) => d.numbers.length > 0);
