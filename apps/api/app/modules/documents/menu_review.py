@@ -51,7 +51,7 @@ def view(user, doc):
                     questions=menu_questions.questions(conn, user.org_id, doc["id"]) if editable else [])
 
 
-def _manual(item, lines, positions, start, legend):
+def _manual(item, lines, positions, start, legend, dated):
     cited = [n for n, s in lines if item.when in s and item.label in s]
     if not cited and (not any(item.when in s for _, s in lines) or not any(item.label in s for _, s in lines)):
         raise ValueError("날짜와 끼니 원문")
@@ -62,7 +62,8 @@ def _manual(item, lines, positions, start, legend):
     dishes, refs = [], []
     for name, marks in item.foods:
         for n, line in lines:
-            if n == 0:
+            # 그 날짜와 끼니가 함께 적힌 줄이 있으면, 다른 날짜가 적힌 줄의 음식은 이 날 것이 아니다.
+            if n == 0 or cited and n in dated and n not in cited:
                 continue
             try:
                 value = menu_check.dish(name, marks, line, when=item.when, label=item.label, lines=[s for _, s in lines],
@@ -103,7 +104,7 @@ def confirm(user, key, change):
         try:
             src, positions, _ = menu_check.source(data["title"], data["start"], data["chunks"], data["names"], person=True, menu=True)
             lines = src["lines"]
-            legend, refs = {}, []
+            legend, refs, dated = {}, [], {n for _, n, _ in src["date_refs"]}
             for number, name in change.legend:
                 where = f"번호 풀이 {number}번 {name}"
                 at = next(n for n, s in lines if menu_check.legend_matches(number, name, s))
@@ -117,9 +118,9 @@ def confirm(user, key, change):
                 if original and (item.day, item.meal, item.foods) == (
                     original["day"], original["meal"], [(d["name"], d["marks"]) for d in original["dishes"]]
                 ):
-                    rows.append(dict(original, legend=legend))
+                    rows.append(dict(original, legend=legend, status="pending"))
                 else:
-                    rows.append(_manual(item, lines, positions, data["start"], legend))
+                    rows.append(_manual(item, lines, positions, data["start"], legend, dated))
             where = ""
             if len({(r["day"], r["meal"]) for r in rows}) != len(rows):
                 raise ValueError("중복 끼니")
