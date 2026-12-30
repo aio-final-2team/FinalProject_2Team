@@ -20,7 +20,7 @@ import { teacherPhotosOn } from "./teacherPhotos";
 import { BusCard } from "./BusLine";
 
 export default function HomeV2() {
-  const { me, today, child, note } = useChild();
+  const { me, today, child, note } = useChild(true);
   const { reqs, consult } = useTodayRequests();
   const kid = useKidPrefix();
   const booking = useTodayBooking(consult?.id, true);

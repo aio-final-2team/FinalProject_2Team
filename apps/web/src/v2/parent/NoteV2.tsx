@@ -20,7 +20,7 @@ export default function NoteV2() {
   const { date = "" } = useParams();
   const { child } = useChild();
   const back = useBackTo({ to: "/parent/home", label: "홈" });
-  const notes = useNotesOn(date, !!date);
+  const notes = useNotesOn(date, !!date, true);
   const note = notes.data?.find((n) => n.child_id === child?.id);
   const check = useSuppliesCheck(note?.id);
   const items = receivedLines(note?.content.items ?? []);
