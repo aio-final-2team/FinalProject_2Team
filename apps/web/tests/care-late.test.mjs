@@ -60,3 +60,7 @@ test('[TEST] 서버가 읽은 오전 시각으로 지남을 판단해요', () =>
   }
   assert.equal(isLate(care({sort_minute: 0}), '오전 12시', kst('00:01')), true);
 });
+
+test('[TEST] 할 날짜를 모르면 목록 분류 날짜가 오늘이어도 지남으로 보지 않아요', () => {
+  assert.equal(isLate(care({date_unclear:true,care_date:'2026-12-23'}), '16:00', kst('17:00')), false);
+});
