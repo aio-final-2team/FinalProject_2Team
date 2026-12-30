@@ -16837,6 +16837,43 @@ components:
       - text
       - at
       title: ParentWish
+    PendingAction:
+      properties:
+        kind:
+          type: string
+          enum:
+          - event_move
+          - event_add
+          - event_closed
+          - record_add
+          - busy_add
+          title: Kind
+        title:
+          type: string
+          maxLength: 300
+          minLength: 1
+          title: Title
+        before:
+          anyOf:
+          - items:
+              $ref: '#/components/schemas/ShownActionField'
+            type: array
+            maxItems: 8
+          - type: 'null'
+          title: Before
+        after:
+          items:
+            $ref: '#/components/schemas/ShownActionField'
+          type: array
+          maxItems: 8
+          title: After
+      additionalProperties: false
+      type: object
+      required:
+      - kind
+      - title
+      title: PendingAction
+      description: 아직 누르지 않은 카드의 표시만 받아요. 실행 주소·본문·ID는 받지 않아요.
     Period:
       properties:
         start:
@@ -18944,6 +18981,24 @@ components:
       - to
       title: Shown
       description: 화면이 바로 앞 답에서 보여 준 기간. 날짜만 받아요
+    ShownActionField:
+      properties:
+        key:
+          type: string
+          maxLength: 40
+          minLength: 1
+          title: Key
+        text:
+          type: string
+          maxLength: 2000
+          minLength: 1
+          title: Text
+      additionalProperties: false
+      type: object
+      required:
+      - key
+      - text
+      title: ShownActionField
     SignupIn:
       properties:
         phone_token:
@@ -19119,6 +19174,18 @@ components:
           maxLength: 2000
           minLength: 1
           title: Question
+        recent:
+          items:
+            $ref: '#/components/schemas/StaffRecent'
+          type: array
+          maxItems: 3
+          title: Recent
+        pending_actions:
+          items:
+            $ref: '#/components/schemas/PendingAction'
+          type: array
+          maxItems: 3
+          title: Pending Actions
       additionalProperties: false
       type: object
       required:
@@ -19126,6 +19193,12 @@ components:
       title: StaffAskIn
     StaffAskOut:
       properties:
+        context_answer:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Context Answer
+          description: 다음 대화에만 쓰는 가린 답이에요. 아이 기록 도구를 쓴 답은 빈 글이에요
         task_keys:
           items:
             type: string
@@ -19221,6 +19294,23 @@ components:
       - classroom_id
       - user_id
       title: StaffOut
+    StaffRecent:
+      properties:
+        question:
+          type: string
+          maxLength: 2000
+          minLength: 1
+          title: Question
+        answer:
+          type: string
+          maxLength: 2000
+          title: Answer
+          default: ''
+      additionalProperties: false
+      type: object
+      required:
+      - question
+      title: StaffRecent
     StaffRequest:
       properties:
         assignee_role:
