@@ -48,3 +48,4 @@ QUICK_OPTIONS = (
 class DailyRecordsOut(BaseModel):
     quick_options: list[QuickOption] = Field(default_factory=lambda: list(QUICK_OPTIONS))
     items: list[DailyRecordOut]
+    previous_date: date | None = None

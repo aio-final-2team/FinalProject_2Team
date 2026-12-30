@@ -1,18 +1,32 @@
 """기관·반 범위를 확인하고 기록을 저장하며 삭제 표시는 보존해요."""
 
+from datetime import date
+
 from sqlalchemy import text
 
 from app.core import scope
 from app.core.db import transaction
 
 
-def list_records(user, classroom_id, note_date):
+def list_records(user, classroom_id, note_date, *, days=1, child_id=None):
+    start = date.fromordinal(max(1, note_date.toordinal() - days + 1))
+    values = {"org": user.org_id, "class": classroom_id, "start": start, "date": note_date}
+    child_sql = ""
+    if child_id is not None:
+        child_sql = " AND child_id=:child"
+        values["child"] = child_id
     with transaction() as connection:
         scope.classroom_in_scope(user, classroom_id, connection=connection)
-        return {"items": [dict(row) for row in connection.execute(text("""
-            SELECT * FROM daily_records WHERE org_id=:org AND classroom_id=:class AND note_date=:date
-              AND deleted_at IS NULL ORDER BY child_id,created_at,id
-        """), {"org": user.org_id, "class": classroom_id, "date": note_date}).mappings()]}
+        items = [dict(row) for row in connection.execute(text(f"""
+            SELECT * FROM daily_records WHERE org_id=:org AND classroom_id=:class
+              AND note_date BETWEEN :start AND :date AND deleted_at IS NULL{child_sql}
+            ORDER BY note_date DESC,child_id,created_at,id
+        """), values).mappings()]
+        previous_date = (connection.scalar(text(f"""
+            SELECT max(note_date) FROM daily_records WHERE org_id=:org AND classroom_id=:class
+              AND note_date<:start AND deleted_at IS NULL{child_sql}
+        """), values) if (days > 1 or child_id is not None) else None)
+        return {"items": items, "previous_date": previous_date}
 
 
 def create(user, classroom_id, body):
