@@ -1,0 +1,131 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { fixture } from './render.mjs';
+const { default: Buddy } = await fixture(`export { default } from '@/v2/parent/BuddyV2';`, {
+  react: `export * from 'react'; export const useState = v => globalThis.hooks.state(v), useRef = v => globalThis.hooks.ref(v), useEffect = () => {}, useMemo = f => f();`,
+  '@tanstack/react-query': 'export const useQuery = () => ({}), useMutation = () => ({}), useQueryClient = () => ({ getQueryData: () => undefined });',
+  'react-router': 'export const useSearchParams = () => [new URLSearchParams(globalThis.params)];',
+  '@/api/client': 'export class ApiError extends Error {}; export const api = () => Promise.resolve(globalThis.plan);',
+  '@/api/notes': 'export const useNoteReply = () => ({});',
+  '@/api/requests': `export const TYPE_LABEL = {}, useMyRequests = () => ({}), usePickupGuardians = () => ({}), useCreateRequest = () => ({mutate: v => globalThis.created.push(v)}); export const addToSent = () => {};`,
+  '@/api/staff': 'export const kstDate = () => "2026-12-30";',
+  '@/features/parent/RequestDetailPage': 'export const RequestThread = () => null;',
+  '@/v2/parent/data': 'export const useChild = () => ({child:{id:"c",display_name:"나래"},kids:[]}), useNotesOn = () => ({}), md = x => x, ro = x => x, isOpen = () => true, BUDDY = "";',
+  '@/v2/parent/BuddyFound': 'export const dayFull = x => x, dayName = x => x, spans = x => x.join(), Found = () => null, remainingLine = () => "";',
+  '@/v2/parent/careDays': `export const readDays = async (...a) => {globalThis.reads.push(a); return globalThis.readResult;}, daysOf = w => w.dates ?? (w.date ? [w.date] : w.unclear ? [] : ["2026-12-30"]), whenOf = x => ({date:x.date}), changedLine = () => "날짜 확인", DayPick = () => null, ClosedNote = () => null;`,
+  '@/v2/parent/ParentV2Layout': 'export const Ic = {};',
+  '@/v2/parent/OrgCall': 'export const OrgCallCard = () => null;',
+  '@/v2/parent/Todo': 'export const statusKind = () => "on";',
+});
+const nodes = e => !e || typeof e !== 'object' ? [] : [e, ...[e.props?.children].flat(Infinity).flatMap(nodes)];
+const find = (e, pred) => nodes(e).find(pred);
+const button = (e, text) => find(e, n => n.type === 'button' && (n.props.children === text || (text === '보내기' && n.props.children === '선생님께 보내기')));
+function runner(Component, props = {}) {
+  const slots = []; let index;
+  return () => { index = 0; globalThis.hooks = {
+    state(v) { const n = index++; if (!(n in slots)) slots[n] = typeof v === 'function' ? v() : v; return [slots[n], x => {slots[n] = typeof x === 'function' ? x(slots[n]) : x;}]; },
+    ref(v) { const n = index++; return slots[n] ??= {current:v}; },
+  }; return Component(props); };
+}
+const tick = async () => { for (let i=0;i<8;i++) await Promise.resolve(); };
+const draftNode = e => find(e, n => n.props?.onCare && n.props?.onSent);
+const draft = p => { globalThis.params = '?type=medication&form=1'; const n = draftNode(runner(Buddy)()); return runner(n.type, {...n.props,...p}); };
+test('[TEST] 고른 투약도 카드 전에 AI로 읽어요', async () => {
+  globalThis.window = {setTimeout: f => f()}; globalThis.params = '?type=medication'; globalThis.reads = [];
+  globalThis.readResult = {when:{date:null},care:{medication_name:'해열제',medication_dose:'15ml',medication_time:'12시 30분'}};
+  const render = runner(Buddy); let tree = render();
+  find(tree,n => n.type === 'input').props.onChange({target:{value:'해열제, 15ml, 12시 30분'}});
+  find(render(), n => n.type === 'form').props.onSubmit({preventDefault(){}}); await tick(); tree = render();
+  assert.equal(globalThis.reads.length,1); assert.deepEqual(draftNode(tree).props.fill, globalThis.readResult.care);
+});
+test('[TEST] 카드에는 종류가 없고 취소하면 전송하지 않아요', () => {
+  globalThis.created = []; const render = draft({kind:'inquiry',body:'그대로 전해 주세요',pick:true,onCancel:() => globalThis.cancelled = true}); const tree = render();
+  assert.equal(find(tree,n => n.props?.['aria-label'] === '요청 종류'), undefined);
+  assert.equal(find(tree,n => n.type === 'dt' && n.props.children === '종류'),undefined);
+  button(tree,'취소하기').props.onClick(); assert.equal(globalThis.cancelled,true); assert.deepEqual(globalThis.created,[]);
+});
+test('[TEST] 고친 글은 채운 칸을 다시 보여 주고 손으로 고친 양을 그대로 접수해요', async () => {
+  globalThis.created = []; globalThis.reads = []; globalThis.readResult = {when:{date:null},care:{medication_name:'해열제',medication_dose:'15ml'}};
+  const render = draft({kind:'medication',body:'약 부탁해요',date:null,fill:{}});
+  find(render(),n => n.props?.['aria-label'] === '양').props.onChange({target:{value:'10ml'}});
+  find(render(),n => n.type === 'textarea').props.onChange({target:{value:'해열제 15ml 부탁해요'}});
+  await button(render(),'보내기').props.onClick(); await tick(); assert.deepEqual(globalThis.created,[]);
+  assert.equal(find(render(),n => n.props?.['aria-label'] === '약').props.value,'해열제');
+  assert.equal(find(render(),n => n.props?.['aria-label'] === '양').props.value,'10ml');
+  await button(render(),'보내기').props.onClick(); await tick();
+  assert.equal(globalThis.created[0].medication_name,'해열제'); assert.equal(globalThis.created[0].medication_dose,'10ml');
+});
+test('[TEST] 하원도 먼저 읽고 AI 실패면 빈 칸으로 카드를 열어요', async () => {
+  for (const got of [{when:{date:'2026-12-31'},care:{pickup_name:'김미영',pickup_relation:'할머니',pickup_time:'16:30'}}, null]) {
+    globalThis.params='?type=pickup';globalThis.reads=[];globalThis.readResult=got;
+    const render=runner(Buddy);
+    find(render(),n=>n.type==='input').props.onChange({target:{value:'내일 김미영 할머니가 16:30에 와요'}});
+    find(render(),n=>n.type==='form').props.onSubmit({preventDefault(){}});await tick();
+    const card=draftNode(render());assert.equal(globalThis.reads[0][1],'pickup');assert.equal(card.props.parsed,true);
+    assert.deepEqual(card.props.fill,got?.care);assert.equal(card.props.date,got?.when.date);
+  }
+});
+test('[TEST] 기다릴 때 표시하고 새로 시작한 대화에 늦은 카드를 섞지 않아요', async () => {
+  globalThis.params='?type=medication';globalThis.reads=[];
+  let resolve;globalThis.readResult=new Promise(r=>resolve=r);
+  const render=runner(Buddy);
+  find(render(),n=>n.type==='input').props.onChange({target:{value:'약 부탁해요'}});
+  find(render(),n=>n.type==='form').props.onSubmit({preventDefault(){}});
+  assert.ok(find(render(),n=>n.props?.['aria-label']==='입력 중'));
+  button(render(),'다른 내용 새로 말하기').props.onClick();resolve({when:{date:null},care:{}});await tick();
+  assert.equal(draftNode(render()),undefined);
+});
+test('[TEST] 급한 글은 한 번 읽은 뒤 바로 확인하고 투약 칸을 또 읽지 않아요', async () => {
+  globalThis.params='';globalThis.reads=[];globalThis.created=[];
+  globalThis.plan={source:'ai',look:[],risk_level:'urgent',send:{type:'medication',date:null,care:{}}};
+  const render=runner(Buddy);
+  find(render(),n=>n.type==='input').props.onChange({target:{value:'아이가 다쳤고 숨쉬기 힘들어요'}});
+  find(render(),n=>n.type==='form').props.onSubmit({preventDefault(){}});await tick();
+  const n=draftNode(render());assert.ok(n);
+  const card=runner(n.type,n.props);await button(card(),'보내기').props.onClick();await tick();
+  assert.equal(globalThis.reads.length,0);assert.equal(globalThis.created.length,1);
+});
+test('[TEST] AI 실패로 연 투약 카드는 글을 남기고 전송 때 다시 읽지 않아요', async () => {
+  globalThis.params='?type=medication';globalThis.reads=[];globalThis.readResult=null;globalThis.created=[];
+  const render=runner(Buddy);
+  find(render(),n=>n.type==='input').props.onChange({target:{value:'쓴 글 그대로 남아요'}});
+  find(render(),n=>n.type==='form').props.onSubmit({preventDefault(){}});await tick();
+  const n=draftNode(render()),card=runner(n.type,n.props);
+  assert.equal(find(card(),n=>n.type==='textarea').props.value,'쓴 글 그대로 남아요');
+  await button(card(),'보내기').props.onClick();await tick();
+  assert.equal(globalThis.reads.length,1);assert.equal(globalThis.created[0].body,'쓴 글 그대로 남아요');
+});
+test('[TEST] 처음부터 새로 말하기가 있고 고른 여러 날짜도 그대로 접수해요', async () => {
+  globalThis.params='';assert.ok(button(runner(Buddy)(),'다른 내용 새로 말하기'));
+  globalThis.created=[];const render=draft({kind:'medication',body:'약 부탁해요',dates:['2026-12-30','2026-12-31'],parsed:true});
+  await button(render(),'보내기').props.onClick();await tick();
+  assert.deepEqual(globalThis.created[0].care_dates,['2026-12-30','2026-12-31']);
+});
+test('[TEST] 여러 약을 손으로 고친 뒤 글을 다시 읽어도 약 목록을 덮지 않아요', async () => {
+  globalThis.created=[];globalThis.readResult={when:{date:null},meds:[{medication_name:'시럽'},{medication_name:'가루약'}]};
+  const render=draft({kind:'medication',body:'시럽 가루약 부탁해요',date:null,meds:[{medication_name:'시럽'},{medication_name:'가루약'}]});
+  find(render(),n=>Array.isArray(n.props?.meds)).props.onChange([{medication_name:'시럽',medication_dose:'10ml'},{medication_name:'가루약',medication_dose:'1봉'}]);
+  find(render(),n=>n.type==='textarea').props.onChange({target:{value:'시럽 가루약 부탁해요. 글을 고쳤어요'}});
+  await button(render(),'보내기').props.onClick();await tick();assert.deepEqual(globalThis.created,[]);
+  await button(render(),'보내기').props.onClick();await tick();
+  assert.deepEqual(globalThis.created[0].medications,[{medication_name:'시럽',medication_dose:'10ml'},{medication_name:'가루약',medication_dose:'1봉'}]);
+});
+test('[TEST] 읽기 연결은 8초 한도이고 오류면 값을 만들지 않아요', async () => {
+  const {readDays}=await fixture(`export {readDays} from '@/v2/parent/careDays';`, {
+    '@/api/client':'export const api = async (url, options) => { globalThis.readOptions=options; if(globalThis.readFailure) throw new Error("timeout"); return globalThis.plan; };',
+    '@/api/staff':'export const kstDate = () => "2026-12-30", calendarQuery = () => ({});',
+    '@/v2/parent/BuddyFound':'export const dayName = x => x, spans = x => x.join();',
+  });
+  globalThis.readFailure=true;
+  const timeout=AbortSignal.timeout;
+  AbortSignal.timeout=ms => { globalThis.readTimeout=ms; return new AbortController().signal; };
+  try { assert.equal(await readDays('c','medication','쓴 글'),null); } finally { AbortSignal.timeout=timeout; }
+  assert.equal(globalThis.readTimeout,8000);
+  const request=JSON.parse(globalThis.readOptions.body);
+  assert.equal(request.chosen_type,'medication');assert.equal(request.text,'쓴 글');assert.ok(globalThis.readOptions.signal instanceof AbortSignal);
+  globalThis.readFailure=false;globalThis.plan={source:'rule',send:null};
+  assert.equal(await readDays('c','pickup','쓴 글'),null);
+  globalThis.plan={source:'ai',risk_level:'urgent',send:{date:null,care:{medication_name:'해열제'}}};
+  assert.deepEqual((await readDays('c','medication','해열제')).care,{medication_name:'해열제'});
+  assert.equal((await readDays('c','medication','해열제')).urgent,true);
+});
