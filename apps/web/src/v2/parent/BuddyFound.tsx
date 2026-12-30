@@ -231,7 +231,7 @@ function CareFound({ look, child, name, onAsk, onEmpty }: Props) {
   const notes = useNoteHits(look, child, name);
   const reqs = useMyRequests();
   const day = (r: RequestSummary) => (r as RequestSummary & { care_date?: string | null }).care_date ?? kstDay(r.created_at ?? r.updated_at);
-  const rows = (reqs.data?.items ?? []).filter((r) => r.type === look.what && (!r.child_id || r.child_id === child.id) && day(r) >= look.from && day(r) <= look.to);
+  const rows = (reqs.data?.items ?? []).filter((r) => r.type === look.what && r.care_date !== null && (!r.child_id || r.child_id === child.id) && day(r) >= look.from && day(r) <= look.to);
   const ready = notes.ready && !reqs.isPending;
   const failed = reqs.isError || notes.failed;
   useEmpty(ready && !failed, rows.length + notes.hits.length, onEmpty);

@@ -156,6 +156,12 @@ def validate(proposal, today, opened=None, text="", previous=(), *, closed=(), j
             days, off, more = [when] if ok else [], [], False
             if isinstance(raw.get("days"), dict):  # 여러 날이면 날마다 하나씩 접수해요. 남은 날이 하루면 그 하루예요
                 days, off, more = care_days(raw["days"], today, closed)
+            if (just_sent and raw.get("same_time") is True and raw.get("date") is None
+                    and raw.get("days") is None and raw.get("date_unclear") is not True):
+                # 같은 날이라는 뜻은 AI가 읽고, 코드는 이미 보낸 날의 달력 범위만 확인해요.
+                days = sorted({day for day in just_sent["dates"] if today <= day <= today + timedelta(days=SEND_AHEAD_DAYS)})
+                if not days:
+                    raw = dict(raw, date_unclear=True)
             if longer:  # 이미 접수한 날을 또 넣으면 같은 약이 두 번 접수돼요. 늘어난 날을 모르면 보태는 말로 붙여요
                 days = [day for day in days if day not in just_sent["dates"]]
                 off = [day for day in off if day > max(just_sent["dates"], default=today)]

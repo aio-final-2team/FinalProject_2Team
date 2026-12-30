@@ -230,6 +230,8 @@ def updated_detail(req_type, previous, body):
     if changes.pop("care_date", None):
         checks = [c for c in previous.get("care_checks") or () if c != "date"]
         previous = {**previous, "care_date_source": "screen", **({"care_checks": checks} if "care_checks" in previous else {})}
+        previous = {key: value for key, value in previous.items()
+                    if key not in ("split_date_unclear", "date_read_pending", "date_context", "date_named_before")}
     invalid = changes.keys() - allowed
     if invalid:
         raise ApiError(422, "VALIDATION_FAILED", field=sorted(invalid)[0])

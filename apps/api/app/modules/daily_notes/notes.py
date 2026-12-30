@@ -18,6 +18,7 @@ from app.core.errors import ApiError
 from app.core.note_content import corrected_meals, restore_supplies, supplies_changed, validate_content
 from app.core.consents import require_complete
 from app.core.care import note_content, sync_request_note
+from app.core.care_date import care_day, care_day_sql
 from app.core.constants import LATE_NOTE_REQUEST_NOTICE, NOTE_REQUEST_TYPES, notification_title
 from app.core.jobs import dispatch
 from app.core.note_activities import cover_photo_ids, validate_covers
@@ -122,11 +123,6 @@ def _sync_request(connection, note, req, change="received"):
     if note["status"] == "ready" or change != "received":
         record(connection, {**note, "status": status}, "returned", from_status=note["status"],
                request_id=str(req["id"]), care_change=change)
-
-
-def care_day(req):
-    """투약·귀가는 할 날(care_date), 다른 요청은 보낸 날이 그 알림장의 날이에요."""
-    return req.get("care_date") or req["created_at"].astimezone(KST).date()
 
 
 def care_changed(connection, req, change):
@@ -467,11 +463,11 @@ def pending_medications(connection, org_id, note_date, classroom_id, *, user=Non
         return sum(r["type"] == "medication" and r["status"] in ("received", "assigned")
                    for room in rooms for r in care_requests(
                        connection, review.user_scope(connection, user, room), note_date))
-    return connection.scalar(text("""
+    return connection.scalar(text(f"""
         SELECT count(*) FROM requests r
         WHERE r.org_id=:org AND r.type='medication' AND r.status IN ('received','assigned')
           AND (CAST(:class AS uuid) IS NULL OR r.classroom_id=CAST(:class AS uuid))
-          AND COALESCE(r.care_date,(r.created_at AT TIME ZONE 'Asia/Seoul')::date)=:day
+          AND ({care_day_sql()})=:day
           AND EXISTS (SELECT 1 FROM child_guardians g
                       WHERE (g.child_id,g.org_id,g.user_id)=(r.child_id,r.org_id,r.requester_id))
     """), {"org": org_id, "class": classroom_id, "day": note_date})
