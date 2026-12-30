@@ -79,7 +79,7 @@ test('[TEST] useCareAct는 실제 먹인 시각과 한 줄 결과를 넘기고 �
   globalThis.medTimeCalls = [];
   const { act } = careV2Mod.useCareAct();
   act(baseMed, 'complete', undefined, {
-    done: () => {}, stale: () => {}, actual_time: '12:40', actual_at: '2026-12-30T12:40:00+09:00', result_line: '잘 먹었어요',
+    done: () => {}, stale: () => {}, actual_time: '12:40', actual_date: baseMed.care_date, result_line: '잘 먹었어요',
   });
   globalThis.medTimeCalls[0].callbacks.onSettled();
   act(baseMed, 'complete', undefined, { done: () => {}, stale: () => {} });
