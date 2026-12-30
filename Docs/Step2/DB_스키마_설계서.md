@@ -4,11 +4,11 @@
 | --- | --- |
 | 작업 | T09 데이터베이스 스키마 설계서 (#166) |
 | 작성 · 검토 | 태웅 · 영민 |
-| 판 | v0.64 · 2026-12-30 (판마다 바뀐 내용은 맨 끝 변경 이력에 있다) |
+| 판 | v0.65 · 2026-12-30 (판마다 바뀐 내용은 맨 끝 변경 이력에 있다) |
 | 2차 검토 링크 | `develop` 브랜치의 [DB 스키마 설계서](https://github.com/aio-final-2team/FinalProject_2Team/blob/develop/Docs/Step2/DB_스키마_설계서.md) |
 | 시연 코드 기준 커밋 | 레포 [README](../../README.md#2차-검토-문서)의 '시연 코드 기준 커밋' 한 줄을 본다(11/24 밤 기준 develop `641591f`, 흐름 고치기 #338까지 팀 서버에 배포). 팀 서버를 다시 배포하면 README 그 한 줄만 고친다 |
 | 대상 DB | PostgreSQL 16 + pgvector 0.8 (`compose.yaml`의 `pgvector/pgvector:pg16`). Supabase를 쓰지 않는 이유는 5.1에 있다 |
-| DDL | 최종 모양은 [`db_schema_draft.sql`](db_schema_draft.sql)에 있고, 실제 DB에는 `apps/api/migrations`의 0001~0038 → 0044 → 0039 → 0040 → 0041 → 0046 → 0047 → 0049 → 0050 → 0051 → 0064 → 0063 → 0062 → 0065 → 0066 → 0067 → 0068 → 0069 → 0070 → 0071 → 0072 → 0073 → 0074 → 0075 → 0076 → 0077을 차례로 적용해요(0034는 표를 바꾸지 않고 자료만 지운다). T56은 0023 상담 방식·0024 상담 기록이고, T60은 0025 동네 공개·0026 성장 영상·0027 좋아요와 댓글이고 T50은 0028 사진 정리·얼굴 확인이고 T59는 0029 반 모임·0030 읽음·0031 통학버스이며 회원가입·계정은 0032, 알림장 활동 묶음은 0033, 퇴소 시각과 원 기록 삭제 이력은 0035, A 배정·보류는 0036, A 검토·행사 점검은 0037, 상담 대본은 0038, 정정 후보는 0044, 기록·감사 이력은 0039·0040·0041·0046·0047, 보호자 얼굴 등록은 0049, 상담 방식 고르기와 녹음 상태는 0050, 확정 상담 취소 알림은 0051, 반 사진 정리 못함은 0062예요 |
+| DDL | 최종 모양은 [`db_schema_draft.sql`](db_schema_draft.sql)에 있고, 실제 DB에는 `apps/api/migrations`의 0001~0038 → 0044 → 0039 → 0040 → 0041 → 0046 → 0047 → 0049 → 0050 → 0051 → 0064 → 0063 → 0062 → 0065 → 0066 → 0067 → 0068 → 0069 → 0070 → 0071 → 0072 → 0073 → 0074 → 0075 → 0076 → 0077 → 0078을 차례로 적용해요(0034는 표를 바꾸지 않고 자료만 지운다). T56은 0023 상담 방식·0024 상담 기록이고, T60은 0025 동네 공개·0026 성장 영상·0027 좋아요와 댓글이고 T50은 0028 사진 정리·얼굴 확인이고 T59는 0029 반 모임·0030 읽음·0031 통학버스이며 회원가입·계정은 0032, 알림장 활동 묶음은 0033, 퇴소 시각과 원 기록 삭제 이력은 0035, A 배정·보류는 0036, A 검토·행사 점검은 0037, 상담 대본은 0038, 정정 후보는 0044, 기록·감사 이력은 0039·0040·0041·0046·0047, 보호자 얼굴 등록은 0049, 상담 방식 고르기와 녹음 상태는 0050, 확정 상담 취소 알림은 0051, 반 사진 정리 못함은 0062예요 |
 | 함께 보는 문서 | 기획서 11/23 develop 판(`8f45d51`, #319) 3장(FR-01~FR-13)·4장(NFR)·6장(공통 상태)·7장, T04 흐름·권한 명세, [입출력 계약표 v0.22](입출력_계약표_초안.md), [API 설계 문서 v0.21](API_설계_문서.md) |
 
 **1차 검토 뒤 보완.** 1차 검토 뒤에 바뀐 내용과 그 내용을 지키는 시험을 표 하나에 모았다. 시험은 모두 시연 코드 기준 커밋에서 `tools/test_db.sh`로 다시 돌려 통과했다. 표의 시험 파일은 모두 `tests/integration/`(DB는 `db/`, HTTP는 `api/`) 아래에 있고, `api/` 시험은 모의·시험 PG 두 모드에서 모두 돈다. 반영 커밋 칸에는 develop에 합쳐진 커밋을 적었다.
@@ -33,7 +33,7 @@
 | DB 2 | 검사를 통과한 아이별 초안만 복구 성공으로 세고, 사람에게 넘김·재시도 진입 실패를 따로 센다 | DB 2.6 'T58 복구 집계 기준' | `db/test_daily_note_recovery.py`의 현재 집계와 T58 기준 차이 기록, `daily_note_drafted` 저장 코드·0001/0003 DDL 확인 | 이 PR |
 | DB 3 | 시험 수치마다 커밋·날짜·alembic 판·범위·명령을 붙이고 권한·마이그레이션을 다시 확인한다 | API 2.2, DB 4.4·6.2·9.2 | `db/test_scope.py`, `db/test_scope_cases.py`, `db/test_migrations.py`, `db/test_feed_migration.py`, `db/test_request_risk_types.py` | 이 PR |
 
-이 문서는 0077까지 적용한 유치온 DB의 표 75개, 뷰 2개, 트리거 4개를 설명해요(FK 167개·컬럼 730개). Alembic 관리 표와 확장 객체는 이 수에서 빼요. 1~6장은 강사님의 'DB 스키마 설계서 작성법'에 나온 여섯 가지 순서를 따른다. 7장부터는 이 서비스에만 있는 범위·원칙·상태 값·시험 결과를 덧붙였다. 본문의 이전 판 시험 숫자는 당시 기록이며 현재 카탈로그와 구분한다.
+이 문서는 0078까지 적용한 유치온 DB의 표 76개, 뷰 2개, 트리거 4개를 설명해요(FK 172개·컬럼 736개). Alembic 관리 표와 확장 객체는 이 수에서 빼요. 1~6장은 강사님의 'DB 스키마 설계서 작성법'에 나온 여섯 가지 순서를 따른다. 7장부터는 이 서비스에만 있는 범위·원칙·상태 값·시험 결과를 덧붙였다. 본문의 이전 판 시험 숫자는 당시 기록이며 현재 카탈로그와 구분한다.
 
 **목차.** 1. ERD와 관계 명세 · 2. 엔터티 정의 · 3. pgvector 스키마 · 4. 권한 정책(RLS 대신 API 검사) · 5. 세션·캐시 설계 · 6. 인덱스와 쿼리 최적화 · 7. 범위와 설계 원칙 · 8. 상태 값과 세 흐름 대조 · 9. DB가 막는 것과 확인 결과 · 10. LangGraph 체크포인트 · 11. 나중에 더하는 표 · T54 피드·앨범 표 · T50 교사 사진과 원별 얼굴 모음 · T60 동네 공개·성장 영상·반응 · 아이 프로필 사진·급식 참고 사진(0021) · T59 반 모임·놓친 얘기·통학버스 · 회원가입(0032) · 알림장 사진 활동(0033) · A 배정과 검토(0036·0037) · 변경 이력 · 부록. 가이드 제출 전 체크리스트
 
@@ -41,7 +41,7 @@
 
 ### 1.1 영역과 그리는 방법
 
-0077 기준 업무 표 75개·컬럼 730개·FK 167개예요. Alembic 관리 표와 LangGraph의 checkpoint 표·확장 객체는 빼요. 아래 17개 영역의 주인 표를 1.2에 모두 그려요. 다른 영역의 부모는 이름만 되풀이해요. 상자에는 PK·FK·UK만 넣고 모든 컬럼의 최종 정의는 설계 SQL에 있어요.
+0078 기준 업무 표 76개·컬럼 736개·FK 172개예요. Alembic 관리 표와 LangGraph의 checkpoint 표·확장 객체는 빼요. 아래 17개 영역의 주인 표를 1.2에 모두 그려요. 다른 영역의 부모는 이름만 되풀이해요. 상자에는 PK·FK·UK만 넣고 모든 컬럼의 최종 정의는 설계 SQL에 있어요.
 
 선 하나는 FK 제약 하나예요. 기관·판·순번을 묶은 FK도 한 선으로 세고, 선 이름은 자식의 FK 컬럼이에요. `||--o{`는 필수 참조, `|o--o{`는 빈 참조 허용이에요. 자식의 참조 키가 UNIQUE이면 끝이 `o|`예요. 부분 유일 인덱스는 모든 행의 1:1 관계로 보지 않아요.
 
@@ -55,7 +55,7 @@
 | ⑥ 알림장 | `daily_records` `daily_note_inputs` `daily_notes` `daily_note_sent_versions` | 10 |
 | ⑦ 처리 이력 | `events` | 5 |
 | ⑧ 알림·평가 | `notifications` `eval_runs` `push_devices` | 6 |
-| ⑨ 피드 | `feed_posts` `feed_photos` `feed_photo_children` `feed_likes` `feed_comments` | 12 |
+| ⑨ 피드 | `feed_posts` `feed_photos` `feed_photo_children` `feed_likes` `feed_comments` `feed_comment_likes` | 17 |
 | ⑩ 급식 사진·성장 영상 | `growth_videos` `meal_photos` | 4 |
 | ⑪ AI 배정·보류·행사 점검 | `agent_dispatch` `agent_holds` `event_checks` | 9 |
 | ⑫ AI 검토·정정 후보 | `agent_reviews` `daily_note_revisions` | 8 |
@@ -285,7 +285,8 @@ erDiagram
     feed_photos { uuid id PK uuid org_id FK uuid post_id FK text storage_path UK }
     feed_photo_children { uuid org_id FK uuid photo_id PK,FK uuid child_id PK,FK }
     feed_likes { uuid org_id FK uuid post_id FK uuid user_id FK }
-    feed_comments { uuid id PK uuid org_id FK uuid post_id FK uuid author_id FK }
+    feed_comments { uuid id PK uuid org_id FK uuid post_id FK uuid author_id FK uuid parent_id FK uuid reply_to_id FK }
+    feed_comment_likes { uuid org_id FK uuid comment_id FK uuid user_id FK }
     children
     classrooms
     organizations
@@ -302,6 +303,11 @@ erDiagram
     organizations ||--o{ feed_comments : "org_id"
     feed_posts ||--o{ feed_comments : "post_id"
     users ||--o{ feed_comments : "author_id,org_id"
+    feed_comments |o--o{ feed_comments : "parent_id"
+    feed_comments |o--o{ feed_comments : "reply_to_id"
+    organizations ||--o{ feed_comment_likes : "org_id"
+    feed_comments ||--o{ feed_comment_likes : "comment_id"
+    users ||--o{ feed_comment_likes : "user_id,org_id"
 ```
 
 **⑩ 급식 사진·성장 영상**
@@ -648,8 +654,13 @@ erDiagram
 | 165 | `daily_notes` | 0..1 : N | `requests` | `requests.(source_note_id, org_id)` → `daily_notes.(id, org_id)` |
 | 166 | `class_meetup_slots` | 0..1 : 0..1 | `class_meetups` | `class_meetups.(fixed_slot_id, id, org_id)` → `class_meetup_slots.(id, meetup_id, org_id)` |
 | 167 | `agent_dispatch` | 0..1 : 0..1 | `consultation_notes` | `consultation_notes.(dispatch_id, org_id)` → `agent_dispatch.(id, org_id)` · 부모 삭제 때 함께 지워요 |
+| 168 | `feed_comments` | 0..1 : N | `feed_comments` | `feed_comments.(parent_id)` → `feed_comments.(id)` · 부모 행이 없어지면 비워요 |
+| 169 | `feed_comments` | 0..1 : N | `feed_comments` | `feed_comments.(reply_to_id)` → `feed_comments.(id)` · 부모 행이 없어지면 비워요 |
+| 170 | `organizations` | 1 : N | `feed_comment_likes` | `feed_comment_likes.(org_id)` → `organizations.(id)` |
+| 171 | `feed_comments` | 1 : N | `feed_comment_likes` | `feed_comment_likes.(comment_id)` → `feed_comments.(id)` · 부모 삭제 때 함께 지워요 |
+| 172 | `users` | 1 : N | `feed_comment_likes` | `feed_comment_likes.(user_id, org_id)` → `users.(id, org_id)` · 부모 삭제 때 함께 지워요 |
 
-**1.2의 ERD 선 167개 = 이 표 167행 = 설계 SQL의 FK 167개예요.** 새 표와 참조는 0064 재발급 토큰·0065 알림 기기·0068 버스 시간표·0070/0076 원 일정·0074 식단·0075 자료 비교까지 포함해요.
+**1.2의 ERD 선 172개 = 이 표 172행 = 설계 SQL의 FK 172개예요.** 새 표와 참조는 0064 재발급 토큰·0065 알림 기기·0068 버스 시간표·0070/0076 원 일정·0074 식단·0075 자료 비교까지 포함해요.
 
 ### 1.4 정규화
 
@@ -2007,13 +2018,29 @@ events.action에 class_photo_uploaded·class_photo_face_decided·class_photo_pub
 | feed_comments.body·created_at·deleted_at | body는 text NOT NULL, 1~1000자·빈/공백 문자열 금지 CHECK다. created_at은 timestamptz NOT NULL DEFAULT now(), deleted_at은 nullable timestamptz다. 댓글 삭제는 시각만 채우고 목록과 건수에서 뺀다. API는 공백만 있는 본문도 거부한다. |
 | feed_comments_post_time_idx | (post_id,created_at,id), deleted_at IS NULL 부분 인덱스. 오래된 댓글부터 페이지를 읽는다. |
 | events.action | feed_liked·feed_unliked·feed_comment_created·feed_comment_deleted를 허용한다. 실제 변경 때만 글 ID·댓글 ID(댓글 동작)·trace_id를 남기며 댓글 본문을 복사하지 않는다. |
-| notifications.kind·subject_type·subject_id | kind=feed_comment, subject_type=feed_post, subject_id=글 ID를 더한다. 알림의 원·수신자는 글쓴이 기준이며 기존 알림 시간·중복 키 저장을 따른다. 제목은 '내 글에 새 댓글이 달렸어요', body는 NULL이다. 댓글 본문이나 다른 원 사람 이름을 알림에 복사하지 않는다. |
+| notifications.kind·subject_type·subject_id | kind=feed_comment, subject_type=feed_post, subject_id=글 ID를 더한다. 알림의 원·수신자는 글쓴이 기준이며 기존 알림 시간·중복 키 저장을 따른다. 제목은 '새 댓글이 달렸어요'이고 body는 글쓴이에게는 NULL, 답글을 받은 사람에게는 '내 댓글에 답글이 달렸어요'다(0078). 댓글 본문이나 다른 원 사람 이름을 알림에 복사하지 않는다. |
 
 반·원·동네 목록과 글 상세는 like_count·liked_by_me·comment_count를 매번 집계한다. 반응과 댓글 삭제도 현재 글 권한을 먼저 확인하며, 글이 숨겨지거나 삭제되면 404다. 공개 해제 뒤 다른 원 보호자의 접근도 404다. 댓글 이름은 읽는 사람과 같은 원이면 표시 이름, 다른 원이면 원 이름 학부모로 계산하고 사용자 ID는 돌려주지 않는다. 삭제는 본인 또는 글이 속한 원 원장만 허용한다.
 
 QA 초기화의 DELETE_ORDER는 feed_likes·feed_comments를 feed_posts·users보다 먼저 지운다. 다른 원의 반응이 초기화 대상 글을 참조하면 글 FK의 CASCADE로 함께 정리한다. 퇴소는 기존처럼 계정·피드 기록을 유지하고 보호자 연결을 끝내므로, 다른 아이 연결이 없는 보호자의 다음 반응 요청이 닫힌다. 계정을 실제 정리하면 사용자 FK가 그 계정 반응을 함께 지운다.
 
 0027 downgrade는 새 댓글 알림·새 반응 이력을 지우고 이전 events.action·notifications.kind·subject_type CHECK를 복원한 뒤 새 두 표를 지운다. 기존 피드 글과 사진은 유지한다. 설계 DDL과 마이그레이션 왕복·기관 FK·중복·삭제 연동은 test_migrations.py에서, 권한·동시 반응·알림은 test_feed.py에서, QA 정리는 test_qa_sandbox.py에서 확인한다.
+
+### 답글과 댓글 좋아요 (0078)
+
+댓글에 답하면 그 댓글 바로 밑에 붙고, 댓글과 답글마다 좋아요를 누른다(API 3.50). 깊이는 한 단계다.
+
+| 표·칸 | 저장 내용·제약 |
+| --- | --- |
+| feed_comments.parent_id | nullable uuid. 답글이면 원댓글이다. 언제나 맨 위 댓글을 가리키도록 API가 글 행을 잠근 채 정하고, 같은 글의 댓글인지도 그때 확인한다. NULL이면 원댓글이며 0078 전의 댓글은 모두 NULL이다. |
+| feed_comments.reply_to_id | nullable uuid. 답글에 답했을 때 그 답글이다. 원댓글에 바로 답하면 NULL이다. 받은 사람 이름은 저장하지 않고 볼 때 계산한다. |
+| 두 칸의 FK | feed_comments(id) ON DELETE SET NULL. 탈퇴·원 삭제로 댓글 행이 없어져도 남이 쓴 답글은 남는다. NULL이 아닌 행만 담는 feed_comments_parent_idx·feed_comments_reply_to_idx를 둔다. |
+| feed_comment_likes.org_id·comment_id·user_id·created_at | feed_likes와 같은 모양이다. UNIQUE(comment_id,user_id), 원 FK, users(user_id,org_id) 복합 FK, 댓글·사용자 FK는 ON DELETE CASCADE다. |
+| events.action | 새 종류를 더하지 않는다. 댓글 좋아요도 feed_liked·feed_unliked로 남기고 detail에 comment_id를 더 적는다. |
+
+지운 댓글은 좋아요 행을 지우고 본문을 '(지운 글)'로 바꾼다. 살아 있는 답글이 있는 원댓글만 목록에 자리가 남고 화면에는 "지운 댓글이에요"로 보인다. 글을 지우면 다른 원 사람이 쓴 것까지 그 글의 댓글·답글 본문과 좋아요를 모두 지운다. 탈퇴하면 내 댓글 행을 지우되, 남의 답글이 달린 원댓글은 본문만 지우고 자리를 남긴다. comment_count는 지우지 않은 댓글과 답글의 수다. DELETE_ORDER는 feed_comment_likes를 feed_comments보다 먼저 지운다.
+
+0078 downgrade는 feed_comment_likes와 두 칸을 지운다. 답글은 보통 댓글로 남고 글과 다른 댓글은 그대로다.
 
 ### 성장 영상 작업 표 (0026)
 
@@ -2101,7 +2128,7 @@ QA 초기화의 DELETE_ORDER는 feed_likes·feed_comments를 feed_posts·users�
 | 되살아나는 것 | export가 찾는 곳 | apply가 하는 일 |
 | --- | --- | --- |
 | 지운 글 | `feed_posts.deleted_at` | 같은 `deleted_at`을 채우고 글 본문·댓글 본문·좋아요·사진 행(얼굴·학습 자료 포함)을 다시 지운다 |
-| 지운 댓글 | `feed_comments.deleted_at` | 본문을 '(지운 글)'로 바꾸고 `deleted_at`을 채운다 |
+| 지운 댓글 | `feed_comments.deleted_at` | 본문을 '(지운 글)'로 바꾸고 `deleted_at`을 채우며 그 댓글의 좋아요를 지운다 |
 | 지운 관찰 기록 | `daily_records.deleted_at` | 본문을 비우고 `deleted_at`을 채운다 |
 | 탈퇴 | `accounts.deleted_at` | 탈퇴 작업을 본인 확인 없이 다시 돌린다(이력 `member_withdrawn`은 새로 남는다) |
 | 숨긴 글 | `feed_post_hidden` 이력 | `status = 'hidden'` |
@@ -2598,14 +2625,15 @@ events.action CHECK에 `note_activities_suggested`를 더해요. 성공 이력 d
 | v0.62 | 2026-12-29 | [제안] 0075에서 `event_checks`에 자료끼리 다르게 적힌 곳을 담아요. `classroom_id`가 NULL을 받고 고른 쪽 `choice`(1열)와 배정 FK 1개를 더해요. 맞춰 보기 배정 `doc_compare`도 반이 없어요(표 75·FK 167·컬럼 726). head가 0075가 돼요 | 태웅 |
 | v0.63 | 2026-12-29 | [제안] 0076에서 `org_events`에 상태·종류·행사 번호·원문 자리 4열을 더해 AI가 자료에서 옮긴 확인 전 일정도 담아요. `confirmed_by`·`confirmed_at`은 NULL을 받고, 일정 읽기 배정 `event_read`도 반이 없어요(표 75·FK 167·컬럼 730). head가 0076이 돼요 | 태웅 |
 | v0.64 | 2026-12-30 | [제안] 0077에서 알림 종류 `org_post`(알림을 켠 원 소식 → 보호자)를 더해요. 표 75·컬럼 730·FK 167은 그대로예요. head가 0077이 돼요 | 태웅 |
+| v0.65 | 2026-12-30 | [제안] 0078에서 `feed_comments`에 원댓글 `parent_id`와 답한 답글 `reply_to_id`(2열·FK 2)를, 댓글 좋아요 `feed_comment_likes`(1표·4열·FK 3)를 더해요. 있던 댓글은 그대로 원댓글이에요(표 76·FK 172·컬럼 736). head가 0078이 돼요 | 태웅 |
 
 ## 부록. 가이드 제출 전 체크리스트
 
 | 체크리스트(가이드 22쪽) | 이 문서 |
 | --- | --- |
-| ERD 그림과 관계 명세 표가 서로 일치한다 | 1.1~1.3의 17개 영역·75개 주인 표·167개 FK를 설계 SQL과 맞췄어요 |
-| 모든 컬럼에 타입·제약·의미가 적혀 있다 | 0077 기준 730컬럼이에요. 2장·업무별 절과 연결한 설계 DDL을 함께 봐요. care_date·A 배정의 개별 칸도 아래 보완표에 적어요 |
-| 모든 테이블에 기본키와 시각의 의미가 있다 | 2장·사진 표. feed_likes만 기본키 대신 UNIQUE(post_id,user_id)를 쓴다. 필수 동의 시각은 agreed_at이며, feed_photo_children에는 created_at이 없다. class_photo_faces는 decided_at을 쓰고 별도 created_at은 없다 |
+| ERD 그림과 관계 명세 표가 서로 일치한다 | 1.1~1.3의 17개 영역·76개 주인 표·172개 FK를 설계 SQL과 맞췄어요 |
+| 모든 컬럼에 타입·제약·의미가 적혀 있다 | 0078 기준 736컬럼이에요. 2장·업무별 절과 연결한 설계 DDL을 함께 봐요. care_date·A 배정의 개별 칸도 아래 보완표에 적어요 |
+| 모든 테이블에 기본키와 시각의 의미가 있다 | 2장·사진 표. feed_likes와 feed_comment_likes만 기본키 대신 UNIQUE(글 또는 댓글, 사람)를 쓴다. 필수 동의 시각은 agreed_at이며, feed_photo_children에는 created_at이 없다. class_photo_faces는 decided_at을 쓰고 별도 created_at은 없다 |
 | API 설계 문서와 필드명·ID 형식이 같다 | 2.0 ID 형식 표. 필드와 DB 컬럼 대응표는 API 설계 문서 7장 |
 | 벡터 차원, 인덱스 연산자, 임베딩 모델이 적혀 있다 | 3장 |
 | 테이블마다 역할별 권한 표가 있다 | 4.2. PostgreSQL RLS 대신 API가 검사함(4.1) |
