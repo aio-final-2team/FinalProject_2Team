@@ -105,7 +105,8 @@ def owner_ports(note_review=None, *, consult_body=None):
         from app.modules.requests.requests import _slot_candidates
 
         # 하루로 정해진 희망은 그날에서, 나머지는 내일부터 14일 안에서 희망에 맞는 후보를 찾는다.
-        if day != scope.today or wish and wish.get("date_from") == wish.get("date_to") == day.isoformat():
+        one_day = wish and not wish.keys() & {"others", "outside_hours"} and wish.get("date_from") == wish.get("date_to") == day.isoformat()
+        if day != scope.today or one_day:
             return slots.consult_slots(conn, org, scope, day, rid, wish)
         req = commands.get_request(conn, org, rid)
         if (req["classroom_id"], req["child_id"], req["requester_id"], req["assignee_id"]) != (

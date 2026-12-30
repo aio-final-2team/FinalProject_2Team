@@ -248,7 +248,7 @@ def plan(text, recent=(), opened=None, *, names=(), today=None, model=None, prev
     system = PROMPT.read_text(encoding="utf-8") + f"\n오늘은 {today.isoformat()}({WEEKDAYS[today.weekday()]})이다."
     try:
         user = json.dumps(model_input(text, list(recent), opened, today, events, just_sent, chosen), ensure_ascii=False)
-        proposal = first_answer(lambda: _known(door.json(system, user)), deadline=DEADLINE, hedge_after=min(HEDGE_AFTER, DEADLINE))
+        proposal = first_answer(lambda: door.json(system, user) if chosen else _known(door.json(system, user)), deadline=DEADLINE, hedge_after=min(HEDGE_AFTER, DEADLINE))
     except Exception:  # 시간 초과·연결·형식 오류 모두 지금 방식으로 내려가요(ModelError 포함)
         return rule_plan(text)
     if not isinstance(proposal, dict):

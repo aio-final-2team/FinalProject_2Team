@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { ApiError } from "@/api/client";
 import { useChooseSlots, type RequestDetail } from "@/api/requests";
-import { Decide } from "./chat";
+import { BuddyLine, Decide } from "./chat";
+import { dayWord, hm } from "@/v2/live/when";
 
 /** 칩에 쓰는 짧은 시간: "12월 7일(월) 14:00" */
 export const slotShort = (p: { start: string }) => {
@@ -18,6 +19,7 @@ const pill = "inline-flex h-10 items-center rounded-full px-4 text-footnote font
  * 상담 시간 고르기 (API 8)를 대화로(12/03 성주): 버디가 후보가 왔다고 말하고, 시간은 칩으로 1~3개 고른다.
  * 고르면 내 말풍선에 고른 시간이 남는다(서버 상태 chosen_by_parent에서 그린다). 맞는 시간이 없으면 원하는 때를 적어 새 후보를 받는다.
  * 확정되면 이 부품은 숨고, 확정 안내는 버디가 한다.
+ * 12/30: 바란 때가 원이 상담하는 시간 밖이면 까닭과 [선생님께 여쭤보기]를 함께 보여 준다. 알린 때는 서버에서 읽어 다시 들어와도 보인다.
  */
 export function ConsultSlots({ requestId, status, consultation, onSay }: { requestId: string; status: string; consultation: NonNullable<RequestDetail["consultation"]>; onSay: (text: string, error?: boolean) => void }) {
   const choose = useChooseSlots(requestId);
@@ -31,6 +33,8 @@ export function ConsultSlots({ requestId, status, consultation, onSay }: { reque
   /* 후보가 모두 지났으면 고를 것이 없으니 바로 원하는 때를 묻는다 */
   const allPast = canPick && !live.length && consultation.slots.some((s) => s.status === "proposed");
   const noFit = wantOther || allPast;
+  const outside = !!consultation.outside_hours;
+  const hours = consultation.open_hours ? `평일 ${consultation.open_hours.opens}부터 ${consultation.open_hours.closes}까지` : "원이 여는 시간";
 
   /* 대화 화면이라 아래 토스트 대신 버디가 대화 안에서 알려 준다(12/03) */
   const fail = (e: unknown) => {
@@ -38,22 +42,30 @@ export function ConsultSlots({ requestId, status, consultation, onSay }: { reque
     onSay(code === "SLOT_TAKEN" ? "그 시간은 방금 다른 분이 골랐어요. 다른 시간을 골라 주세요." : code === "SLOT_PAST" ? "이미 시작한 시간이에요. 다른 시간을 골라 주세요." : code === "INVALID_TRANSITION" ? "지금은 시간을 고를 수 없어요. 상담 상태가 바뀌었는지 확인해 주세요." : "시간을 보내지 못했어요. 다시 눌러 주세요.", true);
     setPicked([]);
   };
-  const submit = () =>
-    choose.mutate(noFit ? { none_fit: true, preferred_times: wish.trim() } : { slot_ids: picked }, {
-      onSuccess: () => { if (noFit) onSay(`‘${wish.trim()}’로 원하는 때를 알렸어요. 새 후보가 오면 다시 골라 주세요.`); setPicked([]); setNoFit(false); setWish(""); },
-      onError: fail,
-    });
+  const reset = { onSuccess: () => { setPicked([]); setNoFit(false); setWish(""); }, onError: fail };
+  const submit = () => choose.mutate(noFit ? { none_fit: true, preferred_times: wish.trim() } : { slot_ids: picked }, reset);
+  /* 원하는 때를 적던 중이면 그 글도 함께 여쭤본다 */
+  const askTeacher = () => choose.mutate({ none_fit: true, ask_teacher: true, ...(noFit && wish.trim() ? { preferred_times: wish.trim() } : {}) }, reset);
 
-  if (consultation.booking || (!live.length && !allPast)) return null;
+  if (consultation.booking || ["received", "classified", "completed", "rejected"].includes(status)) return null;
+  const wishes = consultation.wishes ?? [];
+  const told = wishes.length > 0 && (
+    <BuddyLine>
+      {wishes.map((w, i) => <span key={i} className="block">{dayWord(w.at)} {hm(w.at)}에 알린 때: “{w.text}”</span>)}
+    </BuddyLine>
+  );
+  if (consultation.asked_teacher) return <>{told}<BuddyLine>{outside && `원 상담은 ${hours}라 원하시는 때를 `}선생님께 여쭤봤어요.</BuddyLine></>;
+  if (!live.length && !allPast) return <>{told}{consultation.question && <BuddyLine live>맞는 빈 시간을 찾지 못했어요. {consultation.question}</BuddyLine>}</>;
   if (!canPick) {
     return chosen.length ? (
-      <p className="ml-auto max-w-[80%] rounded-2xl rounded-br-sm bg-brand-fill px-3.5 py-2.5 text-callout leading-relaxed text-on-brand">{chosen.map((x) => slotShort(x.period)).join(", ")}{chosen.length > 1 ? " 중에 상담하고 싶어요" : "에 상담하고 싶어요"}</p>
-    ) : null;
+      <>{told}<p className="ml-auto max-w-[80%] rounded-2xl rounded-br-sm bg-brand-fill px-3.5 py-2.5 text-callout leading-relaxed text-on-brand">{chosen.map((x) => slotShort(x.period)).join(", ")}{chosen.length > 1 ? " 중에 상담하고 싶어요" : "에 상담하고 싶어요"}</p></>
+    ) : <>{told}</>;
   }
   return (
     <>
+      {told}
       {/* 12/24 성주: 위 상태(시간을 골라 주세요)·버디 줄·카드 제목이 같은 말을 되풀이해 카드 하나로 */}
-      <Decide q={noFit ? "원하는 때를 적어 주세요" : "고를 수 있는 시간이에요. 1~3개 골라 주세요"} sub={allPast ? "알려 드린 시간이 모두 지났어요. 적어 주신 때를 보고 다시 알려 드려요." : noFit ? "적어 주신 때를 보고 고를 수 있는 시간을 다시 알려 드려요." : consultation.off_wish ? "부탁하신 때에는 빈 시간이 없어 가까운 시간을 알려 드려요. 고르시면 선생님이 하나로 확정해요." : "선생님이 그중 하나로 확정해요."} label="상담 시간 고르기"><div data-quick className="grid gap-2">
+      <Decide q={noFit ? "원하는 때를 적어 주세요" : "고를 수 있는 시간이에요. 1~3개 골라 주세요"} sub={allPast ? "알려 드린 시간이 모두 지났어요. 적어 주신 때를 보고 다시 알려 드려요." : noFit ? "적어 주신 때를 보고 고를 수 있는 시간을 다시 알려 드려요." : outside ? `원 상담은 ${hours}예요. 원하시는 때는 여기서 고를 수 없어요. 가까운 시간에서 고르거나 선생님께 여쭤보세요.` : consultation.off_wish ? "부탁하신 때에는 빈 시간이 없어 가까운 시간을 알려 드려요. 고르시면 선생님이 하나로 확정해요." : "선생님이 그중 하나로 확정해요."} label="상담 시간 고르기"><div data-quick className="grid gap-2">
         {!noFit && (
           <div className="flex flex-wrap gap-1.5" role="group" aria-label="후보 시간">
             {live.map((s) => {
@@ -75,8 +87,9 @@ export function ConsultSlots({ requestId, status, consultation, onSay }: { reque
           <button type="button" disabled={choose.isPending || (noFit ? !wish.trim() : picked.length === 0)} onClick={submit} data-tone="main" className={`${pill} bg-brand-fill text-on-brand`}>
             {choose.isPending ? "보내는 중" : noFit ? "이때로 알리기" : `이 시간으로 보내기${picked.length ? ` (${picked.length})` : ""}`}
           </button>
+          {outside && <button type="button" disabled={choose.isPending} onClick={askTeacher} data-tone="act" className={`${pill} bg-fill text-ink`}>선생님께 여쭤보기</button>}
           {live.length > 0 && (
-            <button type="button" onClick={() => { setNoFit((v) => !v); setPicked([]); }} data-tone="quiet" className={`${pill} bg-fill text-ink`}>{noFit ? "후보에서 고를게요" : "맞는 시간이 없어요"}</button>
+            <button type="button" onClick={() => { setNoFit((v) => !v); setPicked([]); }} data-tone="quiet" className={`${pill} bg-fill text-ink`}>{noFit ? "후보에서 고를게요" : outside ? "다른 때 적기" : "맞는 시간이 없어요"}</button>
           )}
         </div>
       </div></Decide>

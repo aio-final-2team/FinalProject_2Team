@@ -48,7 +48,8 @@ def detail(user, request_id):
                 SlotOut(id=s.id, period=Period(**s.period), room=store.room_name(s.room_id), status=s.status)
                 for s in store.slots_of_request(req.id) if s.status != "discarded"
             ], booking=consultation_video.confirmed(req.id), requested_mode=req.consult_mode,
-                cancellations=cancellation.history(req.id))
+                cancellations=cancellation.history(req.id), open_hours={"opens": "09:00", "closes": "18:00"},
+                wishes=[{"text": e.detail["preferred_times"], "at": e.created_at} for e in events if e.detail.get("preferred_times")])
         care_state = care.view(req) if req.type in CARE_REQUEST_TYPES else None
         by_parent = bool(care_state and care_state["cancelled_by_parent"])
         consult_cancelled = cancellation.is_cancelled(req)
@@ -125,6 +126,8 @@ def choices(user, request_id, body):
         round_no = max((s.round for s in store.slots_of_request(req.id) if s.card_id == card.id), default=0)
         slots = [s for s in store.slots_of_request(req.id) if s.card_id == card.id
                  and s.status in ("proposed", "chosen_by_parent")]
+        if body.ask_teacher:  # 선생님께 여쭤보기는 DB판에만 있어요
+            raise ApiError(409, "INVALID_TRANSITION")
         if body.none_fit:
             for slot in slots:
                 slot.status = "discarded"

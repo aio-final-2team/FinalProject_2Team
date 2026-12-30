@@ -129,7 +129,7 @@ def test_two_distinct_dates_are_offered_in_their_own_requests(seeded_db, monkeyp
     second = f"{later}에도 별도 상담을 신청합니다."
     rid = request(seeded_db, first, second, kind="consultation")
 
-    def read_preference(body, now, fallback=None):
+    def read_preference(body, now, fallback=None, **_):
         wished = str({first: day, second: later}[body.strip()])
         return slots.checked_preference(dict(date_from=wished, date_to=wished))
 

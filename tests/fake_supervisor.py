@@ -29,7 +29,7 @@ def judged(request_type, body):
     return validate_proposal(request_type, body, proposal(request_type, body))
 
 
-def rule_preference(value, now, model=None, fallback=None):
+def rule_preference(value, now, model=None, fallback=None, **_):
     """상담 희망을 읽는 AI가 없을 때예요. 먼저 읽어 둔 값이 있으면 그 값을 써요."""
     from app.modules.consultations.slots import fallback_preference
 

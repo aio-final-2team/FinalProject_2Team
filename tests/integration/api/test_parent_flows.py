@@ -57,7 +57,9 @@ def test_consultation_no_time_fits_sends_wish(tour, client, parent, teacher, con
     page.get_by_role("button", name="맞는 시간이 없어요").click()
     page.get_by_label("원하는 때").fill("[TEST] 다음 주 화요일 오후")
     page.get_by_role("button", name="이때로 알리기").click()
-    page.get_by_text("원하는 때를 알렸어요").wait_for()
+    page.get_by_text("에 알린 때: “[TEST] 다음 주 화요일 오후”").wait_for()
+    page.reload()
+    page.get_by_text("에 알린 때: “[TEST] 다음 주 화요일 오후”").wait_for()  # 다시 들어와도 남아 있다
     assert not seen["console"] and not seen["http"], (seen["console"], seen["http"])
 
 

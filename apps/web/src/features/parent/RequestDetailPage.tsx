@@ -131,7 +131,6 @@ export function RequestThread({ requestId, embedded, inline, onNew, back, top }:
   const thinking = !!r && !isCare && (r.status === "received" || r.status === "classified");
   const canConfirm = r?.type === "complaint" && r.status === "sent_or_booked" && !r.parent_confirmed_at;
   const confirmed = r?.type === "complaint" && !!r.parent_confirmed_at;
-  const pickSlots = r?.type === "consultation" && !!d?.consultation?.slots.length;
   const stepAt = progressTimes(r?.created_at, d?.timeline);
   /* 취소한 투약·하원은 취소하기 전 단계에서 멈춘다. 끝까지 간 것처럼 '완료'에 시각과 점을 찍지 않는다 */
   const step = !r ? 0 : cancelled ? (stepAt[1] ? 1 : 0) : STEP_OF[r.status] ?? 1;
@@ -241,7 +240,7 @@ export function RequestThread({ requestId, embedded, inline, onNew, back, top }:
                   )}
                   {firstMine && !thinking && (
                     <BuddyLine live={!closed && step < 2 && r.status !== "needs_info" && !canConfirm && !editing && !asking}>
-                      <b className="font-semibold">{TYPE_LABEL[r.type]}{ro(TYPE_LABEL[r.type] ?? "")} 선생님께 전했어요.</b>
+                      <b className="font-semibold">{d.consultation?.requested_mode ? { video: "화상 ", in_person: "대면 " }[d.consultation.requested_mode] : ""}{TYPE_LABEL[r.type]}{ro(TYPE_LABEL[r.type] ?? "")} 선생님께 전했어요.</b>
                       {embedded && r.status !== "rejected" && <>
                         <span aria-label={`진행 단계 ${step + 1}/4`} className="mt-2 flex items-center gap-1">
                           {STEPS.map((_, i) => <span key={i} className={`h-1.5 flex-1 rounded-full ${i <= step ? "bg-accent" : "bg-fill2"}`} />)}
@@ -281,7 +280,7 @@ export function RequestThread({ requestId, embedded, inline, onNew, back, top }:
             {booking && <BuddyLine>{confirmedLine(booking, slotLabel(booking.period))}</BuddyLine>}
 
             {/* 선생님이 더 알고 싶어 할 때(상담 시간 고르기 제외) */}
-            {r.status === "needs_info" && !pickSlots && !post.isPending && <BuddyLine live>선생님이 더 알고 싶은 게 있어요. 아래에 이어서 적어 주세요.</BuddyLine>}
+            {r.status === "needs_info" && r.type !== "consultation" && !post.isPending && <BuddyLine live>선생님이 더 알고 싶은 게 있어요. 아래에 이어서 적어 주세요.</BuddyLine>}
             {/* 문의 답이 오면 이어서 물어볼 수 있다고 알려 준다 */}
             {r.type === "inquiry" && r.status === "sent_or_booked" && !post.isPending && <BuddyLine live>더 궁금한 게 있으면 이어서 물어보세요.</BuddyLine>}
 

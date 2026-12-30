@@ -204,6 +204,8 @@ def _slot_args(pref, today, args):
     """희망이 하루면 그날을 찾는다. 상담을 잡을 수 없는 날이면 다른 날을 묻는다."""
     if pref.get("invalid_date"):
         return None
+    if pref.keys() & {"others", "outside_hours"}:
+        return {}  # 바란 때가 여럿이거나 상담 시간 밖이면 두 주 안에서 가까운 때를 찾는다
     day = pref.get("date_from")
     if not day or day != pref.get("date_to"):
         return args

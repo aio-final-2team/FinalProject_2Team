@@ -216,7 +216,8 @@ def notify_event(connection, event, req, card):
         enqueue(connection, event, req, req["requester_id"], "completed")
     elif to in parent_kinds:
         kind = parent_kinds[to]
-        body = parent_label(to, req["type"], req["assignee_id"], req["parent_confirmed_at"], consult_question=action == "sent")
+        by_hand = action == "sent" and card and any(r["purpose"] == "manual" for r in card.get("links") or ())
+        body = parent_label(to, req["type"], req["assignee_id"], req["parent_confirmed_at"], consult_question="sent" if by_hand else action == "sent")
         if to == "sent_or_booked" and req["type"] == "consultation":
             booking = connection.execute(text("""
                 SELECT lower(period) AS start,upper(period) AS end,mode FROM consultation_bookings

@@ -37,11 +37,15 @@ class SlotChoicesIn(BaseModel):
     slot_ids: list[int] | None = Field(default=None, min_length=1, max_length=3)
     none_fit: bool = False
     preferred_times: str | None = Field(default=None, min_length=1, max_length=200)
+    ask_teacher: bool = Field(default=False, description="none_fit과 함께 true면 후보를 다시 찾지 않고 선생님께 여쭤봐요. preferred_times는 없어도 돼요")
 
     @model_validator(mode="after")
     def choices(self):
+        if self.ask_teacher and not self.none_fit:
+            raise ValueError("ask_teacher는 none_fit과 함께 보내요")
         if self.none_fit:
-            if self.slot_ids is not None or not self.preferred_times or not self.preferred_times.strip():
+            if self.slot_ids is not None or not (self.preferred_times or "").strip() and (
+                    self.preferred_times is not None or not self.ask_teacher):
                 raise ValueError("preferred_times가 필요하고 slot_ids는 함께 보낼 수 없어요")
         elif not self.slot_ids or len(set(self.slot_ids)) != len(self.slot_ids):
             raise ValueError("서로 다른 slot_ids 1~3개가 필요해요")
