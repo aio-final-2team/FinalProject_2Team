@@ -2,12 +2,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { fixture } from './render.mjs';
 const { default: Buddy } = await fixture(`export { default } from '@/v2/parent/BuddyV2';`, {
-  react: `export * from 'react'; export const useState = v => globalThis.hooks.state(v), useRef = v => globalThis.hooks.ref(v), useEffect = () => {}, useMemo = f => f();`,
+  react: `export * from 'react'; export const useState = v => globalThis.hooks.state(v), useRef = v => globalThis.hooks.ref(v), useEffect = () => {}, useLayoutEffect = () => {}, useMemo = f => f();`,
   '@tanstack/react-query': 'export const useQuery = () => ({}), useMutation = () => ({}), useQueryClient = () => ({ getQueryData: () => undefined });',
   'react-router': 'export const useSearchParams = () => [new URLSearchParams(globalThis.params)];',
   '@/api/client': 'export class ApiError extends Error {}; export const api = () => Promise.resolve(globalThis.plan);',
   '@/api/notes': 'export const useNoteReply = () => ({});',
-  '@/api/requests': `export const TYPE_LABEL = {}, useMyRequests = () => ({}), usePickupGuardians = () => ({}), useCreateRequest = () => ({mutate: v => globalThis.created.push(v)}); export const addToSent = () => {};`,
+  '@/api/requests': `export const TYPE_LABEL = {}, useMyRequests = () => ({}), usePickupGuardians = () => ({}), useCreateRequest = () => ({mutate: (v, callbacks) => {globalThis.created.push(v); globalThis.sendCallbacks = callbacks;}}); export const addToSent = () => {};`,
   '@/api/staff': 'export const kstDate = () => "2026-12-30";',
   '@/features/parent/RequestDetailPage': 'export const RequestThread = () => null;',
   '@/v2/parent/data': 'export const useChild = () => ({child:{id:"c",display_name:"나래"},kids:[]}), useNotesOn = () => ({}), md = x => x, ro = x => x, isOpen = () => true, BUDDY = "";',
@@ -43,6 +43,30 @@ test('[TEST] 카드에는 종류가 없고 취소하면 전송하지 않아요',
   assert.equal(find(tree,n => n.props?.['aria-label'] === '요청 종류'), undefined);
   assert.equal(find(tree,n => n.type === 'dt' && n.props.children === '종류'),undefined);
   button(tree,'취소하기').props.onClick(); assert.equal(globalThis.cancelled,true); assert.deepEqual(globalThis.created,[]);
+});
+test('[TEST] 취소한 카드 자리에 보내지 않았다는 말을 남겨요', () => {
+  globalThis.params='?type=medication&form=1';globalThis.created=[];
+  const render=runner(Buddy);
+  draftNode(render()).props.onCancel();
+  assert.equal(draftNode(render()),undefined);
+  assert.ok(find(render(),n=>n.props?.children==='보내지 않았어요. 다시 말씀해 주시면 정리해 드릴게요.'));
+  assert.deepEqual(globalThis.created,[]);
+});
+test('[TEST] 접수 실패 뒤 고친 글과 약의 양을 보존하고 그 자리에서 다시 보내요', async () => {
+  globalThis.created=[];
+  const render=draft({kind:'medication',body:'해열제 15ml 부탁해요',date:null,parsed:true});
+  find(render(),n=>n.type==='textarea').props.onChange({target:{value:'해열제 15ml 부탁해요. 잘 부탁드려요'}});
+  find(render(),n=>n.props?.['aria-label']==='양').props.onChange({target:{value:'10ml'}});
+  globalThis.readResult={when:{date:null},care:{medication_name:'해열제',medication_dose:'15ml'}};
+  await button(render(),'보내기').props.onClick();await tick();
+  await button(render(),'보내기').props.onClick();await tick();
+  globalThis.sendCallbacks.onError(new Error('offline'));
+  assert.equal(find(render(),n=>n.type==='textarea').props.value,'해열제 15ml 부탁해요. 잘 부탁드려요');
+  assert.equal(find(render(),n=>n.props?.['aria-label']==='양').props.value,'10ml');
+  assert.ok(find(render(),n=>n.props?.role==='alert'));
+  await button(render(),'보내기').props.onClick();await tick();
+  assert.equal(globalThis.created.length,2);
+  assert.deepEqual(globalThis.created[1],globalThis.created[0]);
 });
 test('[TEST] 고친 글은 채운 칸을 다시 보여 주고 손으로 고친 양을 그대로 접수해요', async () => {
   globalThis.created = []; globalThis.reads = []; globalThis.readResult = {when:{date:null},care:{medication_name:'해열제',medication_dose:'15ml'}};

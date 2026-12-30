@@ -8,7 +8,7 @@
    - 전한 뒤에 이어 쓴 말도 AI가 먼저 읽는다(12/30). 전한 요청은 대화의 한 칸으로 남고, 새 부탁이면 다시 확인 카드, 전한 글에 보태는 말이면 그 요청에 붙이고 붙였다고 알린다.
      전할 것도 물을 것도 없는 말("야")은 선생님께 보내지 않고 지금 상태를 답한다. AI가 답하지 못하면 첫 말과 같이 문의로 확인한다.
    - 투약 양·시간은 보호자가 쓴 그대로 보낸다(짐작하지 않음). */
-import { Fragment, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
 import { api, ApiError } from "@/api/client";
@@ -131,6 +131,9 @@ export default function BuddyV2() {
   const pending = useRef<PendingCare | null>(null);
   const id = useRef(2);
   const end = useRef<HTMLDivElement>(null);
+  const body = useRef<HTMLElement>(null);
+  const dock = useRef<HTMLDivElement>(null);
+  const following = useRef(true);
   const said = useRef<string[]>([]); /* 이 대화에서 앞서 쓴 글(최대 3개). '그날' 같은 말을 AI가 풀 때만 쓴다 */
   const shown = useRef<{ from: string; to: string }[]>([]); /* 바로 앞 답에서 보여 준 기간. "사진은요?"처럼 이어 물으면 서버가 이 기간을 이어 쓴다 */
   const talk = useRef(0); /* 지금 대화 번호. 아이를 바꾸거나 새로 시작하면 늘어나고, 앞 대화에서 기다리던 답은 버린다(첫째 부탁이 둘째 카드로 가지 않게) */
@@ -138,11 +141,40 @@ export default function BuddyV2() {
   const name = child ? nameI(child.display_name) : "아이";
   const suggest = buddyChips(name, !!noteDate, used);
 
-  useEffect(() => { end.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [turns.length, turns[turns.length - 1]?.id, typing]);
+  /* 입력칸·새로 말하기·아래 메뉴가 차지한 실제 자리만 비운다. 지난 말을 읽으면 따라가지 않는다. */
+  useLayoutEffect(() => {
+    const el = body.current, tail = end.current;
+    if (!el || !tail) return;
+    let frame = 0;
+    const bar = dock.current ?? el.querySelector<HTMLElement>("[data-bottom-bar]");
+    const bottom = () => bar?.getBoundingClientRect().top ?? window.innerHeight;
+    const measure = () => {
+      const covered = Math.max(0, window.innerHeight - bottom());
+      el.style.setProperty("padding-bottom", `${covered}px`, "important");
+      tail.style.scrollMarginBottom = `${covered}px`;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        if (following.current) tail.scrollIntoView({ behavior: "auto", block: "end" });
+      });
+    };
+    const scroll = () => { following.current = tail.getBoundingClientRect().bottom <= bottom() + 24; };
+    const observer = new ResizeObserver(measure);
+    observer.observe(el, { box: "border-box" });
+    if (bar) observer.observe(bar, { box: "border-box" });
+    window.addEventListener("scroll", scroll, { passive: true });
+    window.addEventListener("resize", measure);
+    measure();
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", scroll);
+      window.removeEventListener("resize", measure);
+    };
+  }, [turns, typing, editing.length]);
   /* 아이를 바꾸면 쓰던 대화를 새 아이 대화에 섞지 않는다 */
-  const switchKid = (k: string) => { if (k === child?.id) return; talk.current++; pending.current = null; setTyping(false); pick(k); setTurns([]); setUsed([]); setKind(null); setText(""); setEditing([]); said.current = []; shown.current = []; };
+  const switchKid = (k: string) => { if (k === child?.id) return; following.current = true; talk.current++; pending.current = null; setTyping(false); pick(k); setTurns([]); setUsed([]); setKind(null); setText(""); setEditing([]); said.current = []; shown.current = []; };
   /* '다른 내용 새로 말하기': 보낸 요청은 요청 탭에 남기고 대화를 새로 시작한다 */
-  const restart = () => { talk.current++; pending.current = null; setTyping(false); setEditing([]); setTurns([]); setUsed([]); setKind(null); setText(""); said.current = []; shown.current = []; };
+  const restart = () => { following.current = true; talk.current++; pending.current = null; setTyping(false); setEditing([]); setTurns([]); setUsed([]); setKind(null); setText(""); said.current = []; shown.current = []; };
 
   const add = (ts: Omit<Turn, "id">[]) => {
     const old = pending.current;
@@ -288,7 +320,7 @@ export default function BuddyV2() {
       <header className="top">
         <div><h1 className="ttl">묻고 전하기</h1><p className="sub">알림장을 묻거나 선생님께 전할 말을 남겨요</p></div>
       </header>
-      <main className="body chat" role="log" aria-live="polite" aria-label="유치온 친구와 나눈 대화" style={{ paddingBottom: "calc(230px + env(safe-area-inset-bottom))" }}>
+      <main ref={body} className="body chat" role="log" aria-live="polite" aria-label="유치온 친구와 나눈 대화">
         <Them>
           <p className="bubble them">
             {noteDate
@@ -302,7 +334,7 @@ export default function BuddyV2() {
             onEdit: (on) => { const rid = t.sent!.id; setEditing((x) => (on === x.includes(rid) ? x : on ? [...x, rid] : x.filter((v) => v !== rid))); } }} /></div>
         ) : t.draft ? (
           <Draft key={t.id} {...t.draft} onCare={(v) => { pending.current = v; }} prev={t.draft.prev ?? (sent.length ? null : prev)} note={note} childId={child?.id} childName={child?.display_name} others={kids.filter((k) => k.id !== child?.id).map((k) => k.display_name)}
-            onCancel={() => { pending.current = null; setTurns((x) => x.filter((v) => v.id !== t.id)); }}
+            onCancel={() => { pending.current = null; setTurns((x) => x.map((v) => v.id === t.id ? { id: v.id, them: "보내지 않았어요. 다시 말씀해 주시면 정리해 드릴게요." } : v)); }}
             onSent={(s) => { pending.current = null; setTurns((x) => [...x.filter((v) => v.id !== t.id), { id: id.current++, sent: s }]); }} />
         ) : (
           <Them key={t.id} appear><div className="bubble them" style={{ display: "flex", flexDirection: "column", gap: 8 }}>{t.them}</div></Them>
@@ -313,11 +345,10 @@ export default function BuddyV2() {
             {suggest.map((chip) => <button key={chip.id} type="button" className="chip" onClick={() => tap(chip)}>{chip.label}</button>)}
           </div>
         )}
-        {/* 입력칸이 화면 아래를 덮는다. 그만큼 더 올려야 마지막 말이 보인다 */}
-        <div ref={end} style={{ scrollMarginBottom: "calc(170px + env(safe-area-inset-bottom))" }} />
+        <div ref={end} />
       </main>
 
-      {!editing.length && <div className="dock">
+      {!editing.length && <div ref={dock} className="dock">
         <div className="between" style={{ fontSize: 12.5, color: "var(--ink3)" }}>
           <span>{child ? <b style={{ color: "var(--ink2)" }}>{child.display_name}</b> : "아이"} · {md(date)}{kind ? ` · ${kind === "reply" ? "답장" : TYPE_LABEL[kind]}` : ""}</span>
           {kids.length > 1 && (
