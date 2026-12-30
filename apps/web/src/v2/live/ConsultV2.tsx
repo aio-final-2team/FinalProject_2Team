@@ -101,13 +101,14 @@ export function ConsultsV2() {
   const planning = live.filter((i) => !i.booking && !i.loading && !i.failed && i.req.status !== "completed");
   /* 지난 2주 상담은 기록 상태를 보고 할 일로 올린다 */
   const recent = past.filter((i) => span(i.booking!).e > now - 14 * DAY);
+  const visibleNotes = showPast ? past : recent;
   const notes = useQueries({
-    queries: recent.map((i) => ({
+    queries: visibleNotes.map((i) => ({
       queryKey: ["consult-note", i.booking!.id],
       queryFn: () => api<ConsultNote>(`/api/v1/consultations/${i.booking!.id}/note`).catch((e) => { if (e instanceof ApiError && e.status === 404) return null; throw e; }),
     })),
   });
-  const noteOf = (id: string) => notes[recent.findIndex((i) => i.booking!.id === id)]?.data;
+  const noteOf = (id: string) => notes[visibleNotes.findIndex((i) => i.booking!.id === id)]?.data;
   const todoRec = recent.flatMap((i) => {
     const n = noteOf(i.booking!.id);
     if (!n || n.status === "confirmed") return []; /* 녹음 안 한 상담은 끝난 일(12/22) */
