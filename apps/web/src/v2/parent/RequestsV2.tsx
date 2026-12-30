@@ -5,7 +5,7 @@ import { TYPE_LABEL, useRequest, type RequestSummary, reqTitle } from "@/api/req
 import { RequestThread } from "@/features/parent/RequestDetailPage";
 import { Ic, Top, useBackTo } from "./ParentV2Layout";
 import { useBookedConsults, useTodayRequests, when } from "./data";
-import { isAnsweredInquiry, isFreshAnswer, isPastRequest, useReadAnswer, useUnreadRequestIds } from "./requestState";
+import { isAnsweredInquiry, isFreshAnswer, isPastRequest, isUrgentWaiting, useReadAnswer, useUnreadRequestIds } from "./requestState";
 import { term } from "@/domain/wording";
 import { noMd } from "@/domain/notes";
 import { ConsultLine, KidName, ReqLine, statusKind, typeIcon } from "./Todo";
@@ -78,13 +78,13 @@ export function RequestsV2() {
               </TabRow>
             )}
             {/* 급한 글이 답을 기다리는 동안은 전화가 먼저다. "따로 하실 일은 없어요"라고 하지 않는다(12/30) */}
-            {wait.some((r) => r.urgent) && (
+            {wait.some(isUrgentWaiting) && (
               <section className="grp" aria-labelledby="rq-call">
                 <h2 className="sec" id="rq-call">급한 일이면 답을 기다리지 말고 전화해 주세요</h2>
                 <OrgCallCard />
               </section>
             )}
-            {reading && !wait.some((r) => r.urgent) && <section className="grp"><RequestReading /></section>}
+            {reading && !wait.some(isUrgentWaiting) && <section className="grp"><RequestReading /></section>}
             {fresh.length > 0 && (
               <section className="grp" aria-labelledby="rq-fresh">
                 <h2 className="sec" id="rq-fresh">답이 왔어요 <span className="n">{fresh.length}</span></h2>
@@ -120,7 +120,7 @@ export function RequestsV2() {
             )}
             {wait.length > 0 && (
               <section className="grp" aria-labelledby="rq-wait">
-                <h2 className="sec" id="rq-wait">선생님이 보고 있어요 <span className="n">{wait.length}</span>{!reading && !wait.some((r) => r.urgent) && <span className="hint">따로 하실 일은 없어요</span>}</h2>
+                <h2 className="sec" id="rq-wait">선생님이 보고 있어요 <span className="n">{wait.length}</span>{!reading && !wait.some(isUrgentWaiting) && <span className="hint">따로 하실 일은 없어요</span>}</h2>
                 <div className="card rlist">
                   {(more.wait ? wait : wait.slice(0, WAIT_N)).map(line)}
                   {!more.wait && wait.length > WAIT_N && <button type="button" className="rmore" onClick={() => open("wait")}>{wait.length - WAIT_N}건 더 보기</button>}

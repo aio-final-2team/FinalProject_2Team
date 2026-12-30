@@ -21,16 +21,19 @@ import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
 import { clockMinutes, findTime, kstMinutes, toHHMM } from "@/v2/live/careClock";
 import { nameI, type DailyNote } from "@/domain/notes";
 import { Ic } from "./ParentV2Layout";
-import { BUDDY, isOpen, md, ro, useChild, useNotesOn } from "./data";
+import * as ParentData from "./data";
 import { dayFull, dayName, Found, remainingLine, spans, type Plan, type What } from "./BuddyFound";
 import { changedLine, ClosedNote, DayPick, daysOf, readDays, whenOf, type When } from "./careDays";
 import { OrgCallCard } from "./OrgCall";
+import { isReading, RequestReading } from "./RequestReading";
 import { medOf, Meds, type Med } from "./meds";
 import { guardianChips } from "./guardianChips";
 import { buddyChips, type BuddyChip } from "./buddyChips";
 import { quoted } from "./quoted";
 import { statusKind } from "./Todo";
-import { isFreshAnswer, isPastRequest, useReadAnswer, useUnreadRequestIds } from "./requestState";
+import { compareCurrentRequests, isPastRequest, isUrgentWaiting, mergeRequestDetail, needsParentAction, useReadAnswer, useUnreadRequestIds } from "./requestState";
+
+const { BUDDY, isOpen, md, ro, useChild, useNotesOn } = ParentData;
 
 type Kind = RequestType | "reply";
 const KINDS: RequestType[] = ["inquiry", "consultation", "complaint", "medication", "pickup"];
@@ -147,19 +150,16 @@ export default function BuddyV2() {
   const input = useRef<HTMLInputElement>(null);
   const name = child ? nameI(child.display_name) : "아이";
   const suggest = buddyChips(name, !!noteDate, used);
-  /* 진행 중이거나 아직 안 읽은 답장이 있는 요청만 고른 아이 기준으로 추린다. 요청 탭과 같은 기준(isPastRequest)을 쓴다 */
+  /* 진행 중이거나 아직 안 읽은 답장이 있는 요청만 고른 아이 기준으로 추린다. 요청 탭과 같은 기준(isPastRequest·useBookedConsults)을 쓴다 */
   const isMyChild = (r: RequestSummary) => !!child && (kids.length > 1 ? r.child_id === child.id : !r.child_id || r.child_id === child.id);
+  const myItems = (requests?.data?.items ?? []).filter(isMyChild);
+  const consults = typeof ParentData.useBookedConsults === "function" ? ParentData.useBookedConsults(myItems) : null;
   const todayStr = kstDate(0);
-  const active = (requests?.data?.items ?? [])
-    .filter((r) => isMyChild(r) && !isPastRequest(r, { unread, today: todayStr }))
-    .sort((a, b) => {
-      const urgent = (r: RequestSummary) => (r.urgent ? 0 : 1);
-      const myTurn = (r: RequestSummary) => (statusKind(r) === "me" || r.status === "needs_info" ? 0 : 1);
-      const fresh = (r: RequestSummary) => (isFreshAnswer(r, unread) ? 0 : 1);
-      return urgent(a) - urgent(b) || myTurn(a) - myTurn(b) || fresh(a) - fresh(b) || b.updated_at.localeCompare(a.updated_at);
-    });
+  const active = myItems
+    .filter((r) => !isPastRequest(r, { unread, today: todayStr, consultOver: consults?.isOver }))
+    .sort((a, b) => compareCurrentRequests(a, b, unread));
   const highlighted = active[0];
-  const showCurrent = !opened && !dismissed && !noteDate && !turns.some((t) => t.me || t.draft || t.sent) && !!highlighted;
+  const showCurrent = !opened && !dismissed && !noteDate && !first && !prev && !turns.length && !!highlighted;
 
   /* 입력칸·새로 말하기·아래 메뉴가 차지한 실제 자리만 비운다. 지난 말을 읽으면 따라가지 않는다. */
   useLayoutEffect(() => {
@@ -233,7 +233,8 @@ export default function BuddyV2() {
   /** 전한 요청에 보탠다. 그새 끝난 요청이면 앞 요청에 이어 새로 전할 카드를 연다 */
   const attach = async (q: string, to: Sent): Promise<"added" | "closed" | "failed"> => {
     try { await addToSent(to.id, q); } catch (e) { return e instanceof ApiError && e.status === 409 ? "closed" : "failed"; }
-    void qc.invalidateQueries({ queryKey: ["request"] });
+    void qc.invalidateQueries?.({ queryKey: ["request"] });
+    void qc.invalidateQueries?.({ queryKey: ["my-requests"] });
     return "added";
   };
 
@@ -356,7 +357,7 @@ export default function BuddyV2() {
         {opened && (
           <div className="teamfit thread">
             <div className="row" style={{ marginBottom: 4 }}>
-              <button type="button" className="btn ghost" onClick={() => setOpened(null)}>돌아가기</button>
+              <button type="button" className="btn ghost" onClick={() => { setOpened(null); void qc.invalidateQueries?.({ queryKey: ["my-requests"] }); }}>돌아가기</button>
             </div>
             <RequestThread key={`${opened.id}-${opened.action ?? ""}`} requestId={opened.id} embedded onNew={closeOpened} initialAction={opened.action} />
           </div>
@@ -418,13 +419,14 @@ const hhmm = (v?: string | null) => (v ? (/^\d{2}:\d{2}/.test(v) ? v.slice(0, 5)
 /** 이미 보낸 진행 중 요청을 작게 보여 주고, 누르면 자세한 칸과 단추를 펼친다. 선생님이 되물었거나 보호자가 답할 차례면 처음부터 펼친다. */
 function CurrentRequest({ request, others, onOpen }: { request: RequestSummary; others: RequestSummary[]; onOpen: (id: string, action?: "edit" | "cancel" | "reply") => void }) {
   const detail = useQuery({ queryKey: ["request", request.id], queryFn: () => api<RequestDetail>(`/api/v1/requests/${request.id}`), refetchInterval: 15_000 });
-  const r = detail.data?.request ?? request;
+  const r = mergeRequestDetail(request, detail.data);
   const messages = detail.data?.messages ?? [];
   const sent = messages.find((m) => m.sender_role === "parent")?.body ?? detail.data?.request.body;
   const received = [...messages].reverse().find((m) => m.sender_type !== "system" && m.sender_role !== "parent" && (m.sender_type === "agent" || m.sender_role === "teacher" || m.sender_role === "director"));
   const closed = statusKind(r) === "done" || statusKind(r) === "off";
-  const needsMe = statusKind(r) === "me" || r.status === "needs_info";
-  const urgentWait = !!(request.urgent || r.urgent) && statusKind(r) === "wait";
+  const needsMe = needsParentAction(r);
+  const urgentWait = isUrgentWaiting(r);
+  const readingWait = !urgentWait && !closed && !needsMe && !CARE[r.type as Kind] && isReading(r);
   const [toggled, setToggled] = useState<{ id: string; open: boolean } | null>(null);
   const expanded = toggled?.id === request.id ? toggled.open : needsMe;
   const care = detail.data?.care;
@@ -464,6 +466,11 @@ function CurrentRequest({ request, others, onOpen }: { request: RequestSummary; 
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           <p className="small" style={{ margin: 0, fontWeight: 700, color: "var(--ink)" }}>급한 일이면 답을 기다리지 말고 전화해 주세요</p>
           <OrgCallCard />
+        </div>
+      )}
+      {readingWait && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          <RequestReading />
         </div>
       )}
       {expanded && (

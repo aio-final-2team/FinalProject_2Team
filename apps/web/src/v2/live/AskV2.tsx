@@ -413,7 +413,7 @@ function ConsultRow({ row }: { row: Row }) {
     && mine.data !== undefined && mine.data !== null && !mine.isFetching && !mine.isError
     && !reviews.isFetching && !reviews.isError && !review;
   const consultTo = d?.request?.id ? `/teacher/consults/${d.request.id}` : to;
-  const reproposed = !!d && !choices.length && d.request?.status === "needs_info" && lastErrCode === "SLOT_TAKEN";
+  const reproposed = !!d && d.request?.status === "needs_info" && lastErrCode === "SLOT_TAKEN";
 
   const book = async () => {
     if (!canBook || picked === undefined || lock.current || busy || !d) return;
@@ -497,7 +497,7 @@ function ConsultRow({ row }: { row: Row }) {
     : held ? "원장님 지시를 기다리고 있어요."
     : paused ? "보류해 둔 상담이에요. 보류가 끝나면 확정할 수 있어요."
     : notMine ? "담당 선생님만 시간을 확정할 수 있어요."
-    : d.request?.status === "needs_info" && lastErrCode === "SLOT_TAKEN" ? "보호자에게 다른 상담 시간을 다시 제안했어요. 상태를 확인해 주세요."
+    : reproposed ? "보호자에게 다른 상담 시간을 다시 제안했어요. 상태를 확인해 주세요."
     : "현재 상태를 확인한 뒤 시간을 확정할 수 있어요.";
   return <>{head}<div className="col" style={{ gap: 10, padding: "8px 0 12px" }}>
     {note}

@@ -129,7 +129,10 @@ export function usePostMessage(id: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (body: string) => api(`/api/v1/requests/${id}/messages`, { method: "POST", body: JSON.stringify({ body }) }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["request", id] }),
+    onSuccess: () => Promise.all([
+      qc.invalidateQueries({ queryKey: ["request", id] }),
+      qc.invalidateQueries({ queryKey: ["my-requests"] }),
+    ]),
   });
 }
 
