@@ -1899,7 +1899,7 @@ DB 그래프 실행은 writer·checker를 부르기 직전마다 입력 행의 `
 | 35 `GET /care-requests` | classroom_id·status(received·assigned·completed·rejected)는 선택이다. page=1·size=20(최대 100)이고, sort는 -created_at(기본)·created_at·-updated_at·updated_at이다. | CareRequestList. 기존 RequestList 항목에 child_id(UUID)·child_name(string)·created_at(접수 시각, date-time)·version·unregistered_pickup·missing_fields·medication_time·pickup_time·completed_at·result_line·intent를 더한다. 투약·귀가의 intent는 늘 ask다. child_name은 children.display_name의 현재 이름이며 두 아이를 구분할 때 쓴다. 담임은 현재 반, 원장은 기관 전체를 본다. next_action은 confirm·complete·null 중 하나다. |
 | 36 `POST /requests/{request_id}/care-decisions` | `{decision:"confirm"|"complete"|"reject", version:1, pickup_guardian_id?:UUID, reason_text?:string, result_line?:string}` 형식이다. version은 필수이며 양의 정수다. result_line(200자 이하)은 complete에만 받는다. | 200 `{request:{id,status},care:CareOut}`. 배정 기간 안의 담임과 같은 기관 원장만 실제 확인을 기록할 수 있다. |
 | 50 `POST /requests/{request_id}/cancel` | 본문 없이 호출한다. | 200 `{request:{id,status},care:CareOut}`. 자기 투약·귀가 요청만 가능하며 completed·rejected면 409다. |
-| 51 `PATCH /requests/{request_id}/care` | version(양의 정수)과 고칠 투약/인계자/희망 귀가 시각(pickup_time) 칸을 하나 이상 보낸다. 생략한 칸은 유지하고 null은 비운다. | 200 `{request:{id,status},care:CareOut}`. 자기 요청의 received·assigned에서만 가능하다. |
+| 51 `PATCH /requests/{request_id}/care` | version(양의 정수)과 고칠 투약/인계자/희망 귀가 시각(pickup_time) 칸을 하나 이상 보낸다. 생략한 칸은 유지하고 null은 비운다. 할 날(`care_date`)도 고칠 수 있다. 오늘~31일 뒤만 받고 비울 수 없다. 함께 접수한 다른 날과 같은 날이면 422다(같은 약이 두 번 가지 않게). | 200 `{request:{id,status},care:CareOut}`. 자기 요청의 received·assigned에서만 가능하다. |
 
 `GET /care-requests`의 `items[].medication_time`은 상세 `CareOut.medication_time`과 같은 string 또는 null이며, 투약 시간이 없거나 귀가 요청이면 null이다.
 
@@ -3197,6 +3197,8 @@ AI 에이전트가 사람에게 확인을 청한 일을 담임·원장이 모아
 
 투약·귀가를 여러 날 부탁했으면 `send.date`는 null이고 `send.dates[]`에 원이 여는 날을 모두 담는다. AI에는 코드가 만든 달력 표(지난 이틀이나 이번 주 월요일부터 다음 주 일요일까지, "내일, 이번 주 목요일"과 그 날짜)를 함께 준다. AI는 글이 말한 기간·날수·날짜만 읽고, 날을 세고 쉬는 날(주말·공휴일·확인한 휴원과 방학)을 빼는 일은 코드가 한다. "3일간"은 달력으로 3일이다. 쉬어서 뺀 날은 `send.closed[]`, 31일 뒤의 날도 적혀 있었으면 `send.more`가 true다. 남은 날이 하루면 `send.date`에 담는다. 끝날을 정할 수 없으면 모두 비고, 화면은 하루만 전한다고 알린다.
 
+확인 카드에서 종류를 이미 골랐으면 화면이 `chosen_type`(`medication`·`pickup`)을 함께 보낸다. 이때는 할 날만 읽는다. `send.type`은 늘 고른 종류이고 `look`은 비어 있다. `send`에 날이 없으면 두 가지를 가른다. `date_unclear`가 true면 글에 날 이야기가 있는데 며칠인지 못 정한 것이라 화면이 날을 비우고 보호자에게 묻는다. `date_unclear`가 없으면 날 이야기가 없는 것이라 오늘로 본다. 받을 수 없는 날(지난 날, 31일 뒤)도 `date_unclear`다. `source`가 `rule`이면 AI가 읽지 못한 것이라 역시 묻는다.
+
 전한 뒤에 이어 쓴 글이면 화면이 `just_sent`(`type`, `text`, 접수한 날 `dates[]`, 선생님이 되물은 상태인지 `teacher_asked`)를 함께 보낸다. 글에서 이름과 연락처를 가려 AI에 준다. 응답의 `adds_to_sent`가 true면 방금 전한 요청에 보태는 말이다. 화면은 `POST /requests/{id}/messages`로 그 요청에 붙인다. 새 부탁이 섞였으면 `adds_to_sent` 없이 `send`를 준다. 날을 늘려 달라는 말이면 `send.extends_sent`가 true이고 이미 접수한 날은 빠진다. 늘어난 날을 알 수 없으면 보태는 말이다. `look`·`send`가 모두 비고 `adds_to_sent`도 없으면 전할 것도 물을 것도 없는 말이고, 화면이 지금 상태를 답한다.
 
 ### 여러 날 투약·귀가 접수와 이어진 요청
@@ -4163,6 +4165,7 @@ MVP 설정값은 서버 설정(`.env`)으로 관리한다. `.env.example`에는 
 | v0.22.65 | 2026-12-30 | 칸만 더해요. `GET /staff/teachers`(원장)에 맡은 선생님이 없는 반까지 담은 `classrooms[]`(id·name), 반 사진·피드 사진 응답에 `same_file_key`(같은 원에서 파일이 같으면 같은 값, 앨범에서 한 번만 보이는 데 씀), 요청 상세의 `consultation`에 `off_wish`(바란 때에 빈 시간이 없어 다른 때만 알려 드렸으면 true). 3.11 알림 종류에 `org_post`(알림을 켠 원 소식 → 보호자)가 있어요. 주소는 그대로예요 | 태웅 |
 | v0.22.66 | 2026-12-30 | 칸만 더해요. `POST /parent/ask` 응답의 `send`에 `question`(투약·귀가 글에 선생님께 묻는 말이 따로 있으면 true). |
 | v0.22.67 | 2026-12-30 | 칸만 더해요. `POST /parent/ask` 요청에 `just_sent`, 응답에 `adds_to_sent`와 `send`의 `dates[]`·`closed[]`·`more`·`extends_sent`. `POST /requests`에 `care_dates[]`(날마다 요청 하나), `POST /requests/{id}/messages`에 `all_days`, 요청 상세에 `linked[]`(보호자만). DB는 그대로예요. | 태웅 |
+| v0.22.68 | 2026-12-30 | 칸만 더해요. `POST /parent/ask` 요청에 `chosen_type`, 응답의 `send`에 `date_unclear`. `PATCH /requests/{id}/care`에 `care_date`(할 날 고치기). 교직원 케어 목록의 `care_checks`에 `medications`(글에 약이 둘 이상). DB는 그대로예요. | 태웅 |
 
 장부에 아직 없는 새 일정도 이름 글자를 원문에서 다시 찾지 않아요. 인용이 고른 자료 조각에 있는지만 차단 조건으로 확인해요. 시작 날짜를 못 찾거나 요일이 다르거나 이름이 원문 그대로가 아니면 확인 카드의 기존 안내 칸(note)에 원문 문장을 함께 보여 주고 사람이 정해요. 날짜·요일은 공백을 지우지 않은 인용에서 일정 추출과 같은 날짜 대조 함수로 의심만 확인해요. 표의 다른 칸이나 윗줄 날짜가 인용에 없더라도 카드를 만들 수 있어요. API 응답 칸은 그대로예요.
 

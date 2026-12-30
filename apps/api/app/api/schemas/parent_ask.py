@@ -37,6 +37,8 @@ class ParentAskIn(BaseModel):
     recent: list[Said] = Field(default_factory=list, max_length=3)
     opened_note_date: dt.date | None = None
     previous_look: list[Shown] = Field(default_factory=list, max_length=MAX_LOOK, description="바로 앞 답에서 보여 준 기간. 이어 묻는 말이면 이 기간을 이어 써요")
+    chosen_type: Literal["medication", "pickup"] | None = Field(default=None, description=(
+        "확인 카드에서 종류를 이미 골랐으면 그 종류. 글에서 할 날만 읽어 send로 주고, look은 비워요"))
     just_sent: JustSent | None = Field(default=None, description="전한 뒤에 이어 쓴 글이면 방금 전한 요청. 첫 글이면 생략해요")
 
 
@@ -61,6 +63,8 @@ class Send(BaseModel):
     type: Literal["inquiry", "consultation", "complaint", "medication", "pickup"]
     date: dt.date | None = None
     care: SendCare | None = Field(default=None, description="투약·귀가일 때만. 글에 없던 칸은 비워요")
+    date_unclear: bool = Field(default=False, exclude_if=lambda value: not value, description=(
+        "투약·귀가 글에 날 이야기가 있는데 며칠인지 못 정했어요. 보호자가 카드에서 날을 골라야 해요. 날 이야기가 없으면 이 칸도 없고 오늘 일로 봐요"))
     dates: list[dt.date] = Field(default_factory=list, exclude_if=lambda value: not value,
                                  description="투약·귀가를 여러 날 부탁했으면 원이 여는 날 모두. 이때 date는 null이고, 접수할 때 care_dates로 보내요")
     closed: list[dt.date] = Field(default_factory=list, exclude_if=lambda value: not value,

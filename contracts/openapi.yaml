@@ -10693,10 +10693,12 @@ components:
             - date
             - sibling
             - other_child
+            - medications
           type: array
           title: Care Checks
           description: 선생님이 확인할 것. date=날짜를 못 정했거나 여러 날이라 보낸 날에 뒀어요, sibling=형제 요청
-            글에서 함께 적혀 이 아이 칸에도 만들었어요, other_child=다른 집 아이 이름이 같이 적혔어요
+            글에서 함께 적혀 이 아이 칸에도 만들었어요, other_child=다른 집 아이 이름이 같이 적혔어요, medications=글에
+            약이 둘 이상이라 약 칸을 믿지 말고 글을 봐야 해요
         undone:
           anyOf:
           - $ref: '#/components/schemas/CareUndone'
@@ -10851,10 +10853,12 @@ components:
             - date
             - sibling
             - other_child
+            - medications
           type: array
           title: Care Checks
           description: 선생님이 확인할 것. date=날짜를 못 정했거나 여러 날이라 보낸 날에 뒀어요, sibling=형제 요청
-            글에서 함께 적혀 이 아이 칸에도 만들었어요, other_child=다른 집 아이 이름이 같이 적혔어요
+            글에서 함께 적혀 이 아이 칸에도 만들었어요, other_child=다른 집 아이 이름이 같이 적혔어요, medications=글에
+            약이 둘 이상이라 약 칸을 믿지 말고 글을 봐야 해요
         pickup_name:
           anyOf:
           - type: string
@@ -11011,6 +11015,13 @@ components:
             maxLength: 100
           - type: 'null'
           title: Medication Time
+        care_date:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Care Date
+          description: 할 날. 오늘부터 31일 뒤까지이고 비울 수 없어요. 함께 접수한 다른 날과 같으면 422예요
       additionalProperties: false
       type: object
       required:
@@ -15994,6 +16005,15 @@ components:
           maxItems: 4
           title: Previous Look
           description: 바로 앞 답에서 보여 준 기간. 이어 묻는 말이면 이 기간을 이어 써요
+        chosen_type:
+          anyOf:
+          - type: string
+            enum:
+            - medication
+            - pickup
+          - type: 'null'
+          title: Chosen Type
+          description: 확인 카드에서 종류를 이미 골랐으면 그 종류. 글에서 할 날만 읽어 send로 주고, look은 비워요
         just_sent:
           anyOf:
           - $ref: '#/components/schemas/JustSent'
@@ -18007,6 +18027,12 @@ components:
           - $ref: '#/components/schemas/SendCare'
           - type: 'null'
           description: 투약·귀가일 때만. 글에 없던 칸은 비워요
+        date_unclear:
+          type: boolean
+          title: Date Unclear
+          description: 투약·귀가 글에 날 이야기가 있는데 며칠인지 못 정했어요. 보호자가 카드에서 날을 골라야 해요. 날 이야기가
+            없으면 이 칸도 없고 오늘 일로 봐요
+          default: false
         dates:
           items:
             type: string

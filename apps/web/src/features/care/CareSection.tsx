@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ApiError } from "@/api/client";
 import { MISSING_LABEL, useCareDecision, useCareRequests, type CareItem, type CareType } from "@/api/care";
 import { careOrder } from "@/v2/live/careClock";
+import { isCancelled } from "@/domain/status";
 import { pickupCheck, pickupCheckShort } from "@/domain/wording";
 import { useRequest } from "@/api/requests";
 import { Button } from "@/components/Button";
@@ -44,9 +45,10 @@ export function CareSection({ classroomId, all, initialType = "pickup", request 
   const list = everything.filter((c) => c.type === tab);
   const open = list.filter(isOpen);
   const closed = list.filter((c) => c.status === "completed" || c.status === "rejected");
+  const handled = closed.filter((c) => !isCancelled(c)).length; /* 보호자가 취소한 것은 처리한 수에 넣지 않는다 */
   const toConfirm = open.filter((c) => c.next_action === "confirm");
   const toDo = open.filter((c) => c.next_action === "complete").sort((a, b) => careOrder(a) - careOrder(b));
-  const warn = (c: CareItem) => (c.type === "pickup" && c.unregistered_pickup ? pickupCheckShort(c) : c.type === "medication" && c.missing_fields.length ? `빠진 정보: ${c.missing_fields.map((f) => MISSING_LABEL[f] ?? f).join(", ")}` : null);
+  const warn = (c: CareItem) => (c.type === "pickup" && c.unregistered_pickup ? pickupCheckShort(c) : c.care_checks?.includes("medications") ? "글에 약이 둘 이상이에요. 글을 보고 모두 확인해 주세요" : c.type === "medication" && c.missing_fields.length ? `빠진 정보: ${c.missing_fields.map((f) => MISSING_LABEL[f] ?? f).join(", ")}` : null);
   const count = (t: "pickup" | "medication") => everything.filter((c) => c.type === t && isOpen(c)).length;
   const flagged = (t: "pickup" | "medication") => everything.some((c) => c.type === t && isOpen(c) && !!warn(c));
   const TABS = [
@@ -117,6 +119,7 @@ export function CareSection({ classroomId, all, initialType = "pickup", request 
             <span className="mt-0.5 block text-footnote text-ink">{c.title}</span>
             {w && <span className="mt-1.5 inline-flex h-6 items-center rounded-full bg-[color-mix(in_oklab,var(--danger)_14%,transparent)] px-2 text-caption font-bold text-danger">{w}</span>}
             {c.result_line && <span className="mt-1 block text-footnote font-semibold text-ok">{c.result_line}</span>}
+            {c.status === "rejected" && <span className="mt-1 block text-footnote font-semibold text-ink2">{isCancelled(c) ? "보호자가 취소했어요" : "거절했어요"}</span>}
           </span>
         </div>
         {action}
@@ -146,7 +149,7 @@ export function CareSection({ classroomId, all, initialType = "pickup", request 
       </div>
       <QueryState queries={[q]} skeleton={2} errorTitle="귀가·투약 요청을 불러오지 못했어요">
         {open.length === 0 && (
-          <p className="mt-4 rounded-2xl bg-card p-4 text-center text-callout text-ink2 shadow-card">{closed.length ? `${TYPE[tab].label} 요청 ${closed.length}건을 모두 처리했어요` : `들어온 ${TYPE[tab].label} 요청이 없어요`}</p>
+          <p className="mt-4 rounded-2xl bg-card p-4 text-center text-callout text-ink2 shadow-card">{handled ? `${TYPE[tab].label} 요청 ${handled}건을 모두 처리했어요` : closed.length ? `남은 ${TYPE[tab].label} 요청이 없어요` : `들어온 ${TYPE[tab].label} 요청이 없어요`}</p>
         )}
         {group("확인할 요청", toConfirm, `${toConfirm.length}건`, (c) =>
           row(c, (

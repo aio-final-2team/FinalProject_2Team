@@ -15,9 +15,10 @@ RequestReadType = RequestType
 RequestIntent = Literal["notice", "ask"]
 ConsultMode = Literal["in_person", "video"]
 PickupTime = Annotated[str, Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$", description="희망 귀가 시각(HH:MM, 24시간)")]
-CareCheck = Literal["date", "sibling", "other_child"]
+CareCheck = Literal["date", "sibling", "other_child", "medications"]
 CARE_CHECKS_NOTE = ("선생님이 확인할 것. date=날짜를 못 정했거나 여러 날이라 보낸 날에 뒀어요, "
-                    "sibling=형제 요청 글에서 함께 적혀 이 아이 칸에도 만들었어요, other_child=다른 집 아이 이름이 같이 적혔어요")
+                    "sibling=형제 요청 글에서 함께 적혀 이 아이 칸에도 만들었어요, other_child=다른 집 아이 이름이 같이 적혔어요, "
+                    "medications=글에 약이 둘 이상이라 약 칸을 믿지 말고 글을 봐야 해요")
 RequestStatus = Literal["received", "classified", "needs_info", "assigned", "awaiting_review", "approved",
                         "sent_or_booked", "completed", "on_hold", "escalated", "rejected"]
 
@@ -87,11 +88,14 @@ class CareUpdateIn(BaseModel):
     medication_name: str | None = Field(default=None, max_length=100)
     medication_dose: str | None = Field(default=None, max_length=100)
     medication_time: str | None = Field(default=None, max_length=100)
+    care_date: date | None = Field(default=None, description="할 날. 오늘부터 31일 뒤까지이고 비울 수 없어요. 함께 접수한 다른 날과 같으면 422예요")
 
     @model_validator(mode="after")
     def changed_fields(self):
         if not self.model_fields_set - {"version"}:
             raise ValueError("고칠 칸을 보내 주세요")
+        if "care_date" in self.model_fields_set and self.care_date is None:
+            raise ValueError("할 날은 비울 수 없어요")
         return self
 
 

@@ -151,8 +151,8 @@ def care_view(events, req_type, care_detail):
         if detail.get("care_message") or event["action"] == "care_updated":
             result["version"] += 1
             result["confirmed_at"] = None
+            result.update(fields)  # 확인이 풀리면 확인할 때 찍어 둔 인계자도 놓고 지금 저장된 사람을 보여요
             if event["action"] == "care_updated":
-                result.update(fields)
                 result["changed_fields"] = sorted({*result["changed_fields"], *(detail.get("fields") or ())})
         elif detail.get("care_decision") == "confirm":
             result.update(detail.get("pickup_snapshot", {}))
@@ -208,15 +208,19 @@ def check_parent_change(req_type, status, care, version=None):
 
 
 def updated_detail(req_type, previous, body):
+    """(새 care_detail, 고친 칸 이름). 할 날(care_date)은 요청의 열이라 부른 쪽이 저장하고, 여기는 사람이 고른 날이라고만 적어요."""
     changes = body.model_dump(exclude_unset=True, exclude={"version"}, mode="json")
-    allowed = set(input_detail(req_type))
+    fields, allowed = list(changes), set(input_detail(req_type))
+    if changes.pop("care_date", None):
+        checks = [c for c in previous.get("care_checks") or () if c != "date"]
+        previous = {**previous, "care_date_source": "screen", **({"care_checks": checks} if "care_checks" in previous else {})}
     invalid = changes.keys() - allowed
     if invalid:
         raise ApiError(422, "VALIDATION_FAILED", field=sorted(invalid)[0])
     # 등록 인계자를 바꾸면 이전 사람의 이름·관계를 새 사람에게 붙이지 않아요.
     if "pickup_guardian_id" in changes and changes["pickup_guardian_id"] != previous.get("pickup_guardian_id"):
         previous = {**previous, "pickup_name": None, "pickup_relation": None}
-    return {**previous, **changes}, list(changes)
+    return {**previous, **changes}, fields
 
 
 RELATIONS = {"mother": "엄마", "father": "아빠", "grandparent": "조부모", "other": None}  # 등록된 보호자의 관계 값. 직접 적은 관계는 그대로 써요

@@ -15,6 +15,7 @@ export type CareItem = {
   status: CareStatus;
   sort_minute?: number | null;
   status_label: string;
+  resolution?: "cancelled" | "rejected";
   updated_at: string;
   next_action: "confirm" | "complete" | null;
   version: number;
@@ -37,8 +38,8 @@ export type CareItem = {
   completed_at?: string | null;
   /** 투약·하원을 할 날 YYYY-MM-DD(KST). 오늘 케어는 이 날짜로 거른다 */
   care_date?: string;
-  /** 선생님이 확인할 것: date(날짜를 못 정해 보낸 날에 둠) · sibling(형제 글에서 함께 만든 칸) · other_child(다른 집 아이 이름이 같이 적힘) */
-  care_checks?: ("date" | "sibling" | "other_child")[];
+  /** 선생님이 확인할 것: date(날짜를 못 정해 보낸 날에 둠) · sibling(형제 글에서 함께 만든 칸) · other_child(다른 집 아이 이름이 같이 적힘) · medications(글에 약이 둘 이상) */
+  care_checks?: ("date" | "sibling" | "other_child" | "medications")[];
   pickup_name?: string | null;
   pickup_relation?: string | null;
   medication_name?: string | null;
@@ -51,7 +52,7 @@ export type CareItem = {
 export const careDay = (c: Pick<CareItem, "care_date" | "created_at" | "updated_at">) => c.care_date ?? new Date(Date.parse(c.created_at ?? c.updated_at) + 9 * 3600_000).toISOString().slice(0, 10);
 /** 오늘 할 요청 가운데 선생님이 아직 확인하지 않은 것 */
 export const careToCheck = (c: CareItem, today: string) => c.status === "received" && careDay(c) === today;
-export const CHECK_LABEL: Record<string, string> = { date: "날짜를 못 정해 보낸 날에 뒀어요. 보호자 글을 보고 날짜를 확인해 주세요.", sibling: "형제 요청 글에 함께 적혀 이 아이 칸에도 올렸어요. 맞는지 확인해 주세요.", other_child: "다른 집 아이 이름이 함께 적혀 있어요. 그 아이 칸에는 올리지 않았으니 확인해 주세요." };
+export const CHECK_LABEL: Record<string, string> = { date: "날짜를 못 정해 보낸 날에 뒀어요. 보호자 글을 보고 날짜를 확인해 주세요.", sibling: "형제 요청 글에 함께 적혀 이 아이 칸에도 올렸어요. 맞는지 확인해 주세요.", other_child: "다른 집 아이 이름이 함께 적혀 있어요. 그 아이 칸에는 올리지 않았으니 확인해 주세요.", medications: "글에 약이 둘 이상 적혀 있어요. 위 칸만 보지 말고 보호자 글을 보고 모두 확인해 주세요." };
 
 export const MISSING_LABEL: Record<string, string> = { medication_name: "약 이름", medication_dose: "용량", medication_time: "먹일 시간" };
 

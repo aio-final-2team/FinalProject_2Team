@@ -93,7 +93,7 @@ def test_send_keeps_date_and_urgent_signal_goes_to_teacher_first():
     odd = parent_ask.validate({"look": [{"what": "secrets"}, "x"], "send": {"type": "refund", "date": "2026-12-25"}, "risk_level": "bad"}, TODAY)
     assert odd == {"source": "ai", "look": [], "send": None, "risk_level": "normal"}
     far = parent_ask.validate({"send": {"type": "pickup", "date": "2027-06-01"}}, TODAY)
-    assert far["send"] == {"type": "pickup", "date": None, "care": {}}
+    assert far["send"] == {"type": "pickup", "date": None, "care": {}, "date_unclear": True}  # 받을 수 없는 날을 오늘로 두지 않아요
 
 
 @pytest.mark.parametrize("what,start,end,opened,want", [
@@ -283,12 +283,33 @@ def care(**send):
     ({"from": "2026-12-31", "count": 2}, dict(date="2026-12-31", closed=["2027-01-01"])),  # 하루만 남으면 그 하루예요
     ({"dates": ["2027-01-02", "2027-01-03"]}, dict(date=None, closed=["2027-01-02", "2027-01-03"])),
     ({"from": "2027-01-29", "to": "2027-02-05"}, dict(date=None, dates=["2027-01-29", "2027-01-30"], more=True)),
-    ({"from": "2026-12-30"}, dict(date=None)),
-    ("3일", dict(date=None)),
+    ({"from": "2026-12-30"}, dict(date=None, date_unclear=True)),  # 날 이야기는 있는데 못 정했으면 화면이 언제인지 물어요
+    ("3일", dict(date=None, date_unclear=True)),
 ])
 def test_several_days_are_spread_on_the_school_calendar(days, want):
     send = parent_ask.validate(care(days=days), WED, closed=OFF)["send"]
     assert {k: v for k, v in send.items() if k not in ("type", "care")} == want
+
+
+@pytest.mark.parametrize("answer,want", [
+    (care(), {}),  # 날 이야기가 없으면 오늘 일이에요
+    (care(date_unclear=True), {"date_unclear": True}),
+    (care(date="2027-01-04", date_unclear=True), {}),  # 날을 적었으면 정한 거예요
+    ({"look": [{"what": "calendar"}], "send": None}, {"date_unclear": True}),  # 고른 종류로 읽지 못했으면 날도 몰라요
+    ({"look": [], "send": {"type": "pickup", "date": "2027-01-04"}}, {"date_unclear": True}),
+])
+def test_a_card_with_a_chosen_type_only_asks_for_the_day(answer, want):
+    plan = parent_ask.validate(answer, WED, closed=OFF, chosen="medication")
+    assert plan["look"] == [] and "remaining" not in plan and plan["send"]["type"] == "medication"
+    assert {k: v for k, v in plan["send"].items() if k == "date_unclear"} == want
+
+
+def test_the_chosen_type_goes_to_the_model(client, parent, outside):
+    outside.answer = care(date_unclear=True)
+    body = {"child_id": str(seed.CHILD), "text": "[TEST] 조만간 기침약이요", "chosen_type": "medication"}
+    out = client.post("/api/v1/parent/ask", headers=parent, json=body).json()
+    assert json.loads(outside.sent[-1][1])["chosen_type"] == "medication" and out["send"]["date_unclear"] is True
+    assert client.post("/api/v1/parent/ask", headers=parent, json=dict(body, chosen_type="inquiry")).status_code == 422
 
 
 @pytest.mark.parametrize("today,said,day", [

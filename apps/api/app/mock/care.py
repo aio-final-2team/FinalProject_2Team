@@ -90,13 +90,18 @@ def update(user, request_id, body):
         req = store.request_in_scope(user, request_id)
         current = view(req)
         check_parent_change(req.type, req.status, current, body.version)
+        if body.care_date is not None and body.care_date != current["care_date"]:
+            from app.mock.request_actions import day_group
+            if not 0 <= (body.care_date - store.now().astimezone(KST).date()).days <= 31 or any(
+                    r.care_date == body.care_date and r.status != "rejected" for r in day_group(req)):
+                raise ApiError(422, "VALIDATION_FAILED", field="care_date")
         detail, fields = updated_detail(req.type, req.care_detail, body)
         if req.type == "pickup" and detail.get("pickup_guardian_id"):
             detail.update(validate_guardian(user, req.child_id, UUID(detail["pickup_guardian_id"])))
         identity = {k: v for k, v in detail.items() if k != "pickup_time"}
         changed_pickup = req.type == "pickup" and not detail.get("pickup_guardian_id") and any(
             v != req.care_detail.get(k) for k, v in identity.items())
-        req.care_detail = detail
+        req.care_detail, req.care_date = detail, body.care_date or req.care_date
         req.title = edited_title(req.type, detail, req.title)
         req.missing_fields = care_view([], req.type, detail)["missing_fields"]
         store.set_request_status(req, "received", action="care_updated", actor_type="user", actor_id=user.id,

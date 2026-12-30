@@ -88,14 +88,14 @@ def photo(page):
 def test_pickup_keeps_unsent_fields_and_prefers_new_server_values(scene):
     page, state = scene
     card = open_card(page)
-    card.get_by_role("button", name="[TEST] 김봄", exact=True).click()
+    card.get_by_role("button", name="[TEST] 김봄 · 엄마", exact=True).click()
     card.get_by_label("관계", exact=True).fill("엄마")
     card.get_by_label("시간", exact=True).fill("23:50")
     card = say(page, "[TEST] 하원 부탁을 덧붙여요")
     photo(page)
     assert card.get_by_label("오는 분", exact=True).input_value() == "[TEST] 김봄"
     assert card.get_by_label("시간", exact=True).input_value() == "23:50"
-    assert card.get_by_role("button", name="[TEST] 김봄", exact=True).get_attribute("aria-pressed") == "true"
+    assert card.get_by_role("button", name="[TEST] 김봄 · 엄마", exact=True).get_attribute("aria-pressed") == "true"
     state["care"] = dict(pickup_time="23:55", pickup_relation="")
     card = say(page, "[TEST] 23:55로 부탁해요")
     assert card.get_by_label("시간", exact=True).input_value() == "23:55"
@@ -103,7 +103,7 @@ def test_pickup_keeps_unsent_fields_and_prefers_new_server_values(scene):
     state["care"] = dict(pickup_name="[TEST] 이가을")
     card = say(page, "[TEST] 이가을이 가요")
     assert card.get_by_label("오는 분", exact=True).input_value() == "[TEST] 이가을"
-    assert card.get_by_role("button", name="[TEST] 김봄", exact=True).get_attribute("aria-pressed") == "false"
+    assert card.get_by_role("button", name="[TEST] 김봄 · 엄마", exact=True).get_attribute("aria-pressed") == "false"
     assert card.get_by_label("관계", exact=True).input_value() == ""  # 앞사람의 관계는 새 사람에게 붙지 않는다
     state["care"] = dict(pickup_relation="할머니")
     card = say(page, "[TEST] 할머니가 가요")
