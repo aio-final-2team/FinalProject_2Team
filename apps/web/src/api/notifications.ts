@@ -27,6 +27,8 @@ export const useNotifications = () =>
     queryKey: ["notifications"],
     queryFn: () => api<{ items: Notification[]; total: number }>("/api/v1/notifications?size=50"),
     refetchInterval: 20_000,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: "always",
   });
 
 export function useReadNotification() {
