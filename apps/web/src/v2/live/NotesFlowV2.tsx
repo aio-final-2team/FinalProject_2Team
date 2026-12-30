@@ -6,7 +6,7 @@ import { AddButton } from "./HomeParts";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "@/api/client";
-import { fetchNotes, loadInputId, notesQueryOptions, replaceNote, saveInputId, type NotePage } from "@/api/notes";
+import { clearInputId, fetchNotes, loadInputId, notesQueryOptions, replaceNote, saveInputId, type NotePage } from "@/api/notes";
 import type { ActivityItem, DailyNote, DraftJob } from "@/domain/notes";
 import { careDay, useCareRequests } from "@/api/care";
 import { usePhotoUrl } from "@/api/feed";
@@ -66,6 +66,7 @@ export default function NotesFlowV2() {
   const { today } = thisWeek();
   const notes = useTodayNotes();
   const [job, setJob] = useState<string | null>(null);
+  const [draftGone, setDraftGone] = useState(false);
   const [params, setParams] = useSearchParams();
   /* 얼굴 확인에서 돌아오면 활동 단계로(?step=activity, 12/21) */
   const [step, setStep] = useState<"source" | "activity">(() => (params.get("step") === "activity" ? "activity" : "source"));
@@ -78,6 +79,7 @@ export default function NotesFlowV2() {
   const redo = list.length ? list.find((n) => n.input_id)?.input_id ?? loadInputId(cls, today) ?? "" : null;
   const want = params.get("step");
   const started = (id: string) => {
+    setDraftGone(false);
     saveInputId(cls, today, id);
     try { sessionStorage.setItem(pendingDraftKey(cls, today), id); } catch { /* 저장 안 되면 현재 화면에서 계속 확인한다. */ }
     setJob(id);
@@ -85,11 +87,12 @@ export default function NotesFlowV2() {
   };
   if (!activeJob && redo !== null && want === "source") return <SourceStep redoInput={redo} onNext={() => navigate("/teacher/notes/check")} onStarted={started} />;
   if (!activeJob && redo !== null && (want !== "activity" || !redo)) return <Navigate to="/teacher/notes/check" replace />;
-  if (!activeJob && redo === null && step === "source") return <SourceStep onNext={() => setStep("activity")} />;
+  if (!activeJob && redo === null && step === "source") return <SourceStep onNext={() => setStep("activity")} notice={draftGone ? "이전 초안이 없어져서 처음부터 다시 만들어요." : undefined} />;
   return (
     <ActivityStep
       redoInput={redo ?? undefined}
       inputId={activeJob}
+      onDraftGone={() => { setJob(null); setStep("source"); setDraftGone(true); }}
       onBack={() => redo ? setParams({ step: "source" }) : setStep("source")}
       onStarted={started}
     />
@@ -122,12 +125,13 @@ const I_PEN = <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke
 
 /* ① 자료 */
 /** redoInput: 초안이 이미 있을 때 돌아온 자료 화면. 서버는 활동·준비물을 처음 쓴 대로 두고 관찰 기록·보호자 요청·식단만 새로 읽는다(API 3.26) */
-function SourceStep({ onNext, redoInput, onStarted }: { onNext: () => void; redoInput?: string; onStarted?: (inputId: string) => void }) {
+function SourceStep({ onNext, redoInput, onStarted, notice }: { onNext: () => void; redoInput?: string; onStarted?: (inputId: string) => void; notice?: string }) {
   const redo = redoInput !== undefined;
   const again = useMutation({ mutationFn: () => api<DraftJob>(`/api/v1/daily-notes/drafts/${redoInput}/regenerate`, { method: "POST" }), onSuccess: (r) => onStarted?.(r.input_id) });
   const photos = useDayPhotos();
   const records = useDayRecords();
-  const care = useCareRequests(useClassId());
+  const cls = useClassId();
+  const care = useCareRequests(cls);
   const kids = useKids().data ?? [];
   const { today } = thisWeek();
   const [recOpen, setRecOpen] = useState(false);
@@ -137,8 +141,8 @@ function SourceStep({ onNext, redoInput, onStarted }: { onNext: () => void; redo
   );
   const loading = photos.isLoading || records.isLoading || care.isLoading;
   const unavailable = photos.isError || records.isError || care.isError;
-  const [supplies, setSuppliesRaw] = useState(() => loadSup(today));
-  const setSupplies = (v: string) => { setSuppliesRaw(v); try { sessionStorage.setItem(SUP_KEY(today), v); } catch { /* 목데이터 */ } };
+  const [supplies, setSuppliesRaw] = useState(() => loadSup(cls, today));
+  const setSupplies = (v: string) => { setSuppliesRaw(v); try { sessionStorage.setItem(SUP_KEY(cls, today), v); } catch { /* 목데이터 */ } };
   const recs = records.data ?? [];
   const recorded = new Set(recs.map((r) => r.child_id));
   const noRec = kids.filter((k) => !recorded.has(k.id));
@@ -149,6 +153,7 @@ function SourceStep({ onNext, redoInput, onStarted }: { onNext: () => void; redo
       <NotesHeader back={redo ? { to: "/teacher/notes/check", label: "알림장 확인" } : undefined} />
       <main className="main bb">
         <NoteSteps at={0} />
+        {notice && <AiLine who={AGENT.note}>{notice}</AiLine>}
         {redo ? <AiLine who={AGENT.note}>관찰 기록을 더하고 초안을 다시 만들면 새 기록으로 써요. 확인했거나 고친 알림장은 그대로 둬요.</AiLine>
           : <AiLine>오늘 사진과 관찰 기록, 보호자 요청을 모아 알림장 초안을 준비해요. 등록된 오늘 식단도 들어가요.</AiLine>}
         {/* 숫자 칸 3개(B안, 12/21): 누르는 곳이 아니라 오늘 모인 양만 보여 준다 */}
@@ -197,14 +202,15 @@ function SourceStep({ onNext, redoInput, onStarted }: { onNext: () => void; redo
 /* ② 활동 고르기 */
 const MAX_COVERS = 3;
 /* 준비물(선택, ① 자료에서 입력): 비우면 서버가 다음 등원일의 확정 가정통신문을 읽고 찾아 넣는다. "없음"이면 줄을 빼고, 쓰면 쓴 대로 */
-const SUP_KEY = (d: string) => `yuchion.v2.noteSup.${d}`;
-const loadSup = (d: string) => { try { return sessionStorage.getItem(SUP_KEY(d)) ?? ""; } catch { return ""; } };
-const PICK_KEY = (d: string) => `yuchion.v2.notePick.${d}`;
-const loadPick = (d: string): { acts: Activity[]; picked: number[] } | null => { try { return JSON.parse(sessionStorage.getItem(PICK_KEY(d)) ?? "null"); } catch { return null; } };
+const SUP_KEY = (cls: string, d: string) => `yuchion.v2.noteSup.${cls}.${d}`;
+const loadSup = (cls: string, d: string) => { try { return sessionStorage.getItem(SUP_KEY(cls, d)) ?? ""; } catch { return ""; } };
+const PICK_KEY = (cls: string, d: string) => `yuchion.v2.notePick.${cls}.${d}`;
+const loadPick = (cls: string, d: string): { acts: Activity[]; picked: number[] } | null => { try { return JSON.parse(sessionStorage.getItem(PICK_KEY(cls, d)) ?? "null"); } catch { return null; } };
 
-function ActivityStep({ onBack, onStarted, redoInput, inputId }: {
+function ActivityStep({ onBack, onStarted, onDraftGone, redoInput, inputId }: {
   onBack: () => void;
   onStarted: (inputId: string) => void;
+  onDraftGone: () => void;
   redoInput?: string;
   inputId: string | null;
 }) {
@@ -221,7 +227,7 @@ function ActivityStep({ onBack, onStarted, redoInput, inputId }: {
   const pending = useMemo(() => new Set((photos.data?.review ?? []).map((r) => r.photo_id)), [photos.data]);
   const coverOf = (a?: Activity) => (a?.cover_photo_id && !pending.has(a.cover_photo_id) ? a.cover_photo_id : null);
   const suggest = useMutation({ mutationFn: () => api<{ activities: Activity[]; skipped_photos?: { photo_id: string; reason: string }[] }>(`/api/v1/classrooms/${cls}/note-activities/suggest`, { method: "POST", body: JSON.stringify({ note_date: today, photo_ids: suggestionPhotos, teacher_text: null }) }) });
-  const saved = useMemo(() => loadPick(today), [today]);
+  const saved = useMemo(() => loadPick(cls, today), [cls, today]);
   const [acts, setActs] = useState<Activity[]>(saved?.acts ?? []);
   const [picked, setPicked] = useState<number[]>(saved?.picked.filter((index) => !!saved.acts[index]) ?? [0]);
   const [editing, setEditing] = useState<number | null>(null);
@@ -242,12 +248,12 @@ function ActivityStep({ onBack, onStarted, redoInput, inputId }: {
   const create = useMutation({
     mutationFn: () => {
       if (redoInput) return api<DraftJob>(`/api/v1/daily-notes/drafts/${redoInput}/regenerate`, { method: "POST" });
-      const supplies = loadSup(today);
+      const supplies = loadSup(cls, today);
       const items = manualOpen ? [] : [...picked]
         .sort((a, b) => a - b)
         .map((index) => acts[index])
         .map(({ check_note: _checkNote, ...activity }) => ({ ...activity, cover_photo_id: coverOf(activity), text: activity.text.trim(), confirmed: true }));
-      try { sessionStorage.setItem(PICK_KEY(today), JSON.stringify({ acts, picked })); } catch { /* 다음에 처음부터 고르면 된다 */ }
+      try { sessionStorage.setItem(PICK_KEY(cls, today), JSON.stringify({ acts, picked })); } catch { /* 다음에 처음부터 고르면 된다 */ }
       /* 아이별 관찰 기록은 서버가 날짜·반 기준으로 전부 읽어 쓴다(daily_records.with_record_memos). 웹이 이어 붙여 보내면 500자에서 잘려 서버가 읽은 전체 기록을 덮으므로 보내지 않는다 */
       const child_memos: never[] = [];
       return api<DraftJob>("/api/v1/daily-notes/drafts", {
@@ -276,13 +282,13 @@ function ActivityStep({ onBack, onStarted, redoInput, inputId }: {
       <header className="hd sm"><div className="f1"><button type="button" className="back" disabled={working} onClick={onBack}><Back />알림장 자료</button><h1>{working ? "초안 만드는 중" : redoInput ? "초안 다시 만들기" : "활동 고르기"}</h1></div></header>
       <main className="main bb">
         <NoteSteps at={inputId ? 2 : 1} onStep={working ? undefined : (i) => { if (i === 0) onBack(); }} />
-        {inputId && <DraftProgress inputId={inputId} />}
+        {inputId && <DraftProgress inputId={inputId} onGone={onDraftGone} />}
         {redoInput && !inputId && <AiLine who={AGENT.note}>처음에 쓴 활동과 관찰 기록, 준비물로 초안을 다시 만들어요. 문장을 바꾸려면 확인 화면의 아이별 알림장에서 고칠 수 있어요.</AiLine>}
         {sorting && !suggest.isPending && !acts.length && <AiLine who={AGENT.photo}>사진을 정리하고 있어요. 끝나면 활동 후보를 찾아 드려요.</AiLine>}
         {suggest.isPending && <AiLine who={AGENT.photo}>오늘 사진으로 활동 후보를 찾고 있어요.</AiLine>}
         {skipNotice && !redoInput && !inputId && <AiLine who={AGENT.photo} tone="warn">{skipNotice}</AiLine>}
         {faceless && !redoInput && !inputId && (
-          <Link to="/teacher/photos?return=notes" onClick={() => { try { sessionStorage.setItem(PICK_KEY(today), JSON.stringify({ acts, picked })); } catch { /* 처음부터 고르면 된다 */ } }} className="m" style={{ display: "block", color: "var(--blue)", fontWeight: 700 }}>사진 화면에서 아이 없는 사진 확인하기 ›</Link>
+          <Link to="/teacher/photos?return=notes" onClick={() => { try { sessionStorage.setItem(PICK_KEY(cls, today), JSON.stringify({ acts, picked })); } catch { /* 처음부터 고르면 된다 */ } }} className="m" style={{ display: "block", color: "var(--blue)", fontWeight: 700 }}>사진 화면에서 아이 없는 사진 확인하기 ›</Link>
         )}
         {!redoInput && !manualOpen && acts.length > 0 && (() => {
           /* 서버 문구가 아니라 suggest 응답(activities·사진)으로 만든 안내(가안) */
@@ -332,7 +338,7 @@ function ActivityStep({ onBack, onStarted, redoInput, inputId }: {
                       </span>
                       <span aria-hidden="true" className="act-c">{on && <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5" /></svg>}</span>
                     </label>
-                    {waitFace && <Link to="/teacher/photos/faces?return=notes" onClick={() => { /* 얼굴 확인하고 돌아와도 고른 활동이 남게 */ try { sessionStorage.setItem(PICK_KEY(today), JSON.stringify({ acts, picked })); } catch { /* 처음부터 고르면 된다 */ } }} className="m" style={{ color: "var(--blue)", fontWeight: 700 }}>얼굴 확인 뒤 대표로 써요 ›</Link>}
+                    {waitFace && <Link to="/teacher/photos/faces?return=notes" onClick={() => { /* 얼굴 확인하고 돌아와도 고른 활동이 남게 */ try { sessionStorage.setItem(PICK_KEY(cls, today), JSON.stringify({ acts, picked })); } catch { /* 처음부터 고르면 된다 */ } }} className="m" style={{ color: "var(--blue)", fontWeight: 700 }}>얼굴 확인 뒤 대표로 써요 ›</Link>}
                     {on && !working && editing !== i && <button type="button" className="btn gray sm" onClick={() => setEditing(i)} style={{ alignSelf: "flex-start" }}>{I_PEN} 문장 고치기</button>}
                     {on && (editing === i ? (
                       <>
@@ -371,7 +377,7 @@ function ActPhoto({ url }: { url?: string }) {
 }
 
 /* ③ 초안 만드는 중: GET /daily-notes/drafts/{input_id}를 1.5초마다 본다 */
-function DraftProgress({ inputId }: { inputId: string }) {
+function DraftProgress({ inputId, onGone }: { inputId: string; onGone: () => void }) {
   const cls = useClassId();
   const { today } = thisWeek();
   const qc = useQueryClient();
@@ -384,6 +390,13 @@ function DraftProgress({ inputId }: { inputId: string }) {
     onSuccess: (result) => qc.setQueryData(["v2-draft", inputId, startedAt], result),
   });
   const st = job.data?.draft_status;
+  const gone = job.error instanceof ApiError && job.error.status === 404;
+  useEffect(() => {
+    if (!gone) return;
+    clearInputId(cls, today);
+    try { sessionStorage.removeItem(pendingDraftKey(cls, today)); } catch { /* 저장소를 쓸 수 없으면 부모 상태만 초기화한다. */ }
+    onGone();
+  }, [gone, cls, today, onGone]);
   useEffect(() => {
     if (st !== "succeeded") return;
     let current = true;
@@ -394,6 +407,7 @@ function DraftProgress({ inputId }: { inputId: string }) {
     });
     return () => { current = false; };
   }, [st, cls, today, qc, nav]);
+  if (gone) return <AiLine who={AGENT.note}>이전 초안이 없어져서 처음부터 다시 만들어요.</AiLine>;
   if (st === "failed" || job.isError) return (
     <section className="card">
       <AiLine who={AGENT.note} tone="warn">{job.data?.error?.message ?? "초안을 준비하지 못했어요."}{st === "failed" && " 다시 시도해 주세요."}</AiLine>

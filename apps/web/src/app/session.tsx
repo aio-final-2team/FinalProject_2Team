@@ -160,8 +160,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       sessionStorage.removeItem(KEY);
       sessionStorage.removeItem(ACCOUNT_KEY);
       sessionStorage.removeItem(SPLASH_KEY);
+      for (const k of Object.keys(sessionStorage)) if (k.startsWith("yuchion.v2.")) sessionStorage.removeItem(k);
       /* 쓰다 만 학부모 요청 글은 같은 폰의 다음 사용자에게 보이면 안 된다(QA 2차) */
-      for (const k of Object.keys(localStorage)) if (k.startsWith("yuchion.newRequest") || k.startsWith(DRAFT_PREFIX)) localStorage.removeItem(k);
+      for (const k of Object.keys(localStorage)) if (k.startsWith("yuchion.newRequest") || k.startsWith(DRAFT_PREFIX) || k.startsWith("yuchion.input.") || k.startsWith("yuchion.plainOk.")) localStorage.removeItem(k);
     } catch {
       /* 무시 */
     }
