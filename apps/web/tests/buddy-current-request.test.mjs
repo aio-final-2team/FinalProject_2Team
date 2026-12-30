@@ -6,7 +6,7 @@ import { fixture } from './render.mjs';
 
 const { default: Buddy } = await fixture(`export { default } from '@/v2/parent/BuddyV2';`, {
   react: `export * from 'react'; export const useState = v => globalThis.hooks.state(v), useRef = v => globalThis.hooks.ref(v), useEffect = () => {}, useLayoutEffect = () => {}, useMemo = f => f();`,
-  '@tanstack/react-query': `export const useQuery = (opts) => (globalThis.queryFn ? globalThis.queryFn(opts) : ({ data: undefined, isPending: false, isError: false })); export const useMutation = () => ({}); export const useQueryClient = () => ({ getQueryData: () => undefined });`,
+  '@tanstack/react-query': `export const useQuery = (opts) => (globalThis.queryFn ? globalThis.queryFn(opts) : ({ data: undefined, isPending: false, isError: false })); export const useMutation = () => ({ mutate: (id) => { (globalThis.readNotifications ??= []).push(id); } }); export const useQueryClient = () => ({ getQueryData: () => undefined });`,
   'react-router': 'export const useSearchParams = () => [new URLSearchParams(globalThis.params ?? "")];',
   '@/api/client': 'export class ApiError extends Error {}; export const api = () => new Promise(() => {});',
   '@/api/notes': 'export const useNoteReply = () => ({});',
@@ -17,7 +17,7 @@ const { default: Buddy } = await fixture(`export { default } from '@/v2/parent/B
   '@/v2/parent/BuddyFound': 'export const dayFull = x => x, dayName = x => x, spans = x => x.join(), Found = () => null, remainingLine = () => "";',
   '@/v2/parent/careDays': 'export const readDays = async () => null, daysOf = () => ["2026-12-30"], whenOf = () => ({}), changedLine = () => "", DayPick = () => null, ClosedNote = () => null;',
   '@/v2/parent/ParentV2Layout': 'export const Ic = { up: null };',
-  '@/v2/parent/OrgCall': 'export const OrgCallCard = () => null;',
+  '@/v2/parent/OrgCall': 'export const OrgCallCard = () => ({ type: "a", props: { href: "tel:0200009202", children: "원에 전화하기" } });',
   '@/v2/parent/Todo': `const ENDED = new Set(["rejected", "cancelled"]); export const statusKind = (r) => ENDED.has(r.status) ? "off" : r.status === "completed" ? "done" : r.next_action ? "me" : "wait";`,
 });
 
@@ -52,12 +52,17 @@ function reset(overrides = {}) {
   globalThis.kids = overrides.kids ?? [{ id: 'c1', display_name: '하늘' }];
   globalThis.myRequests = overrides.myRequests ?? [];
   globalThis.details = overrides.details ?? {};
+  globalThis.notifications = overrides.notifications ?? [];
+  globalThis.readNotifications = [];
   globalThis.openedThread = undefined;
   globalThis.pickedKid = undefined;
   globalThis.queryFn = ({ queryKey }) => {
     if (queryKey[0] === 'request') {
       const d = globalThis.details[queryKey[1]];
       return { data: d, isPending: false, isError: false };
+    }
+    if (queryKey[0] === 'notifications') {
+      return { data: { items: globalThis.notifications, total: globalThis.notifications.length }, isPending: false, isError: false };
     }
     return { data: undefined, isPending: false, isError: false };
   };
@@ -119,8 +124,23 @@ test('[TEST] 고른 아이의 진행 중 요청에서 보낸 글, 상태, 한글
   });
   const cardEl = currentCard(runner(Buddy)());
   assert.ok(cardEl, '현재 보낸 요청 카드가 보여야 해요');
-  const cardInner = runner(cardEl.type, cardEl.props)();
+  const cardRender = runner(cardEl.type, cardEl.props);
+  const collapsed = cardRender();
+  const collapsedText = textOf(collapsed);
+  const toggleBtn = find(collapsed, (n) => n.type === 'button' && n.props?.['aria-expanded'] === false);
+  assert.ok(toggleBtn, '일반 진행 중 요청은 처음에 접혀 있어야 해요');
+  assert.match(collapsedText, /하원/);
+  assert.match(collapsedText, /선생님 확인함/);
+  assert.match(collapsedText, /오늘 오후 4시 30분에 할머니가 데리러 가요\./);
+  assert.match(collapsedText, /네, 4시 30분에 맞춰 준비할게요\./);
+  assert.equal(collapsedText.split('오늘 오후 4시 30분에 할머니가 데리러 가요.').length - 1, 1, '쓴 글은 한 번만 보여야 해요');
+  assert.equal(find(collapsed, (n) => n.type === 'button' && textOf(n) === '고치기'), undefined, '접힌 상태엔 고치기 단추가 숨겨져야 해요');
+
+  // 카드를 눌러 펼치면 자세한 돌봄 칸과 단추가 보여요
+  toggleBtn.props.onClick();
+  const cardInner = cardRender();
   const text = textOf(cardInner);
+  assert.ok(find(cardInner, (n) => n.type === 'button' && n.props?.['aria-expanded'] === true));
   assert.match(text, /오늘 오후 4시 30분에 할머니가 데리러 가요\./);
   assert.match(text, /선생님 확인함/);
   assert.match(text, /12월 30일/);
@@ -158,6 +178,7 @@ test('[TEST] 진행 중 요청이 둘이면 보호자 차례/되물은 요청을
   assert.equal(cardEl.props.request.id, 'r-asked');
   assert.deepEqual(cardEl.props.others.map((o) => o.id), ['r-wait']);
   const cardInner = runner(cardEl.type, cardEl.props)();
+  assert.ok(find(cardInner, (n) => n.type === 'button' && n.props?.['aria-expanded'] === true), '선생님이 되물은 요청은 처음부터 펼쳐져야 해요');
   assert.match(textOf(cardInner), /진행 중인 다른 요청 1건/);
 });
 
@@ -187,7 +208,10 @@ test('[TEST] 고치기/취소하기/답장하기가 RequestThread를 열고 새�
     const r = runner(Buddy);
     const t = r();
     const cardEl = currentCard(t);
-    const inner = runner(cardEl.type, cardEl.props)();
+    const cr = runner(cardEl.type, cardEl.props);
+    const first = cr();
+    find(first, (n) => n.type === 'button' && n.props?.['aria-expanded'] === false).props.onClick();
+    const inner = cr();
     const btn = find(inner, (n) => n.type === 'button' && textOf(n) === label);
     assert.ok(btn, `${label} 버튼이 있어야 해요`);
     btn.props.onClick();
@@ -201,4 +225,119 @@ test('[TEST] 고치기/취소하기/답장하기가 RequestThread를 열고 새�
   find(tree, (n) => n.type === 'button' && textOf(n) === '다른 내용 새로 말하기').props.onClick();
   tree = render();
   assert.equal(currentCard(tree), undefined);
+});
+
+test('[TEST] E·F·키보드: 쓰던 글 유지, 불러오기 실패 시 돌아가기 단추, 새로 말하기 포커스 미부여', () => {
+  const req = { id: 'r-med2', child_id: 'c1', type: 'medication', title: '감기 시럽', status: 'assigned', status_label: '확인함', care_date: '2026-12-30', updated_at: '2026-12-30T09:00:00+09:00', next_action: null, hold_until: null };
+  reset({ myRequests: [req] });
+  const r = runner(Buddy);
+  let tree = r();
+  const input = find(tree, (n) => n.type === 'input' && n.props?.['aria-label'] === '유치온 친구에게 말하기');
+  let focused = 0;
+  input.props.ref.current = { focus: () => { focused += 1; } };
+  input.props.onChange({ target: { value: '내일 소풍 도시락 질문' } });
+
+  // 카드에서 대화를 연 뒤 RequestThread의 onNew를 눌러도 쓰던 글이 남아야 함 (E)
+  const cardEl = currentCard(r());
+  cardEl.props.onOpen('r-med2', 'edit');
+  tree = r();
+  const backBtn = find(tree, (n) => n.type === 'button' && textOf(n) === '돌아가기');
+  assert.ok(backBtn, '열린 대화 위에 돌아가기 단추가 항상 보여야 해요 (F)');
+  const thread = find(tree, (n) => n.props?.requestId === 'r-med2');
+  thread.props.onNew();
+  tree = r();
+  assert.equal(find(tree, (n) => n.type === 'input' && n.props?.['aria-label'] === '유치온 친구에게 말하기').props.value, '내일 소풍 도시락 질문');
+  assert.equal(currentCard(tree), undefined);
+
+  // 돌아가기 버튼으로도 열린 대화를 닫고 쓰던 글을 유지해요 (E·F)
+  reset({ myRequests: [req] });
+  const r2 = runner(Buddy);
+  find(r2(), (n) => n.type === 'input').props.onChange({ target: { value: '유지할 글' } });
+  currentCard(r2()).props.onOpen('r-med2');
+  find(r2(), (n) => n.type === 'button' && textOf(n) === '돌아가기').props.onClick();
+  const afterBack = r2();
+  assert.equal(find(afterBack, (n) => n.props?.requestId === 'r-med2'), undefined);
+  assert.equal(find(afterBack, (n) => n.type === 'input').props.value, '유지할 글');
+
+  // 다른 내용 새로 말하기는 입력칸에 강제 포커스를 주지 않아요 (키보드 참고)
+  const r3 = runner(Buddy);
+  const inp3 = find(r3(), (n) => n.type === 'input');
+  inp3.props.ref.current = { focus: () => { focused += 1; } };
+  const origRaf = globalThis.requestAnimationFrame;
+  globalThis.requestAnimationFrame = (fn) => fn();
+  try {
+    find(r3(), (n) => n.type === 'button' && textOf(n) === '다른 내용 새로 말하기').props.onClick();
+  } finally {
+    globalThis.requestAnimationFrame = origRaf;
+  }
+  assert.equal(focused, 0, '새로 말하기는 입력칸에 포커스를 주지 않아야 해요');
+});
+
+test('[TEST] A: 읽은 문의·어제 투약·지난 상담은 빼고, 안 읽은 문의는 읽은 뒤 빠져요', () => {
+  const base = { child_id: 'c1', next_action: null, hold_until: null, updated_at: '2026-12-29T10:00:00+09:00' };
+  const readInq = { ...base, id: 'r-inq-read', type: 'inquiry', title: '지난 답장 문의', status: 'sent_or_booked', status_label: '답변 도착' };
+  const yesterdayMed = { ...base, id: 'r-med-old', type: 'medication', title: '어제 약', status: 'assigned', status_label: '선생님 확인함', care_date: '2026-12-29' };
+  const pastConsult = { ...base, id: 'r-con-past', type: 'consultation', title: '지난 상담', status: 'sent_or_booked', status_label: '상담 확정', consult_start: '2020-01-01T01:00:00Z' };
+  reset({ myRequests: [readInq, yesterdayMed, pastConsult], notifications: [] });
+  assert.equal(currentCard(runner(Buddy)()), undefined, '끝난 요청만 있으면 카드를 그리지 않아야 해요');
+
+  const unreadInq = { ...base, id: 'r-inq-unread', type: 'inquiry', title: '새 답장 문의', status: 'sent_or_booked', status_label: '답변 도착', updated_at: '2026-12-30T09:00:00+09:00' };
+  reset({
+    myRequests: [unreadInq],
+    notifications: [{ id: 10, request_id: 'r-inq-unread', read_at: null }],
+  });
+  const cardEl = currentCard(runner(Buddy)());
+  assert.equal(cardEl?.props.request.id, 'r-inq-unread', '안 읽은 답장 문의는 먼저 보여야 해요');
+
+  reset({
+    myRequests: [unreadInq],
+    notifications: [{ id: 10, request_id: 'r-inq-unread', read_at: '2026-12-30T10:00:00Z' }],
+  });
+  assert.equal(currentCard(runner(Buddy)()), undefined, '알림을 읽은 뒤에는 빠져야 해요');
+});
+
+test('[TEST] C: 급한 글이 답을 기다리는 동안은 맨 앞에 오고 작은 카드에서도 전화 안내가 바로 보여요', () => {
+  const urgentInq = {
+    id: 'r-urgent',
+    child_id: 'c1',
+    type: 'inquiry',
+    title: '열이 많이 나요',
+    status: 'assigned',
+    status_label: '원장님 확인 중',
+    urgent: true,
+    updated_at: '2026-12-30T08:00:00+09:00',
+    next_action: null,
+    hold_until: null,
+  };
+  const laterMed = {
+    id: 'r-med-new',
+    child_id: 'c1',
+    type: 'medication',
+    title: '비염약 2ml',
+    status: 'received',
+    status_label: '선생님 확인 대기',
+    care_date: '2026-12-30',
+    urgent: false,
+    updated_at: '2026-12-30T10:00:00+09:00',
+    next_action: null,
+    hold_until: null,
+  };
+  reset({
+    myRequests: [laterMed, urgentInq],
+    details: {
+      // 상세 API 응답에는 urgent 필드가 빠져 있어도 목록 요약의 urgent를 지켜야 해요
+      'r-urgent': {
+        request: { ...urgentInq, urgent: undefined, body: '열이 많이 나요', missing_fields: [], parent_confirmed_at: null, created_at: '2026-12-30T08:00:00+09:00' },
+        messages: [{ id: 1, sender_type: 'user', sender_role: 'parent', body: '열이 많이 나요', created_at: '2026-12-30T08:00:00+09:00' }],
+        timeline: [],
+      },
+    },
+  });
+  const cardEl = currentCard(runner(Buddy)());
+  assert.ok(cardEl);
+  assert.equal(cardEl.props.request.id, 'r-urgent', '급한 글이 나중에 보낸 투약보다 앞에 와야 해요');
+  const cardInner = runner(cardEl.type, cardEl.props)();
+  const text = textOf(cardInner);
+  assert.match(text, /급한 일이면 답을 기다리지 말고 전화해 주세요/, '작은 카드에도 전화 안내 문구가 보여야 해요');
+  assert.ok(find(cardInner, (n) => n.props?.href === 'tel:0200009202' || n.type?.name === 'OrgCallCard'), '작은 카드에도 전화 링크(OrgCallCard)가 바로 보여야 해요');
 });

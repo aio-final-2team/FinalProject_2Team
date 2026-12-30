@@ -83,7 +83,7 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, still() ? 0 : ms))
 function useToday(tasks: Task[]) {
   const cls = useClassId();
   const { today } = thisWeek();
-  const cards = useQuery({ enabled: tasks.includes("consult"), queryKey: ["ask-cards"], refetchOnMount: "always", queryFn: async () => {
+  const cards = useQuery({ enabled: tasks.includes("consult"), queryKey: ["ask-cards"], refetchOnMount: "always", refetchOnWindowFocus: false, refetchOnReconnect: false, queryFn: async () => {
     const path = "/api/v1/cards?filter=needs_review&size=100";
     const first = await api<{ items: CardItem[]; total: number }>(`${path}&page=1`);
     const items = [...first.items];
@@ -358,7 +358,8 @@ async function readAllPages<T extends { id: string }>(url: string, signal?: Abor
   return [...rows.values()];
 }
 
-function ConsultChoice({ id, to }: { id: string; to: string }) {
+function ConsultRow({ row }: { row: Row }) {
+  const { id, to } = row;
   const qc = ReactQuery.useQueryClient?.();
   const { user } = useSession();
   const detail = useQuery({ queryKey: ["v2-card", id], queryFn: () => api<ConsultCard>(`/api/v1/cards/${id}`), refetchOnMount: "always" });
@@ -406,12 +407,13 @@ function ConsultChoice({ id, to }: { id: string; to: string }) {
   const bookedAlready = !!d && !dropped && (d.card.status === "done" || ["sent_or_booked", "completed"].includes(d.request?.status ?? ""));
   const held = !!d && d.request?.status === "escalated";
   const paused = !!d && d.card.status === "on_hold";
-  const notMine = !!d && (d.card.my_turn === false || d.card.assignee?.role === "director" || mine.data === null);
+  const notMine = !!d && (d.card.my_turn === false || d.card.assignee?.role === "director" || user?.role !== "teacher" || mine.data === null);
   const canBook = !!d && choices.length > 0 && !done && !closed && !held && !paused && !notMine
     && d.card.kind === "consult_slots" && d.card.status === "pending" && d.request?.status === "awaiting_review"
     && mine.data !== undefined && mine.data !== null && !mine.isFetching && !mine.isError
     && !reviews.isFetching && !reviews.isError && !review;
   const consultTo = d?.request?.id ? `/teacher/consults/${d.request.id}` : to;
+  const reproposed = !!d && !choices.length && d.request?.status === "needs_info" && lastErrCode === "SLOT_TAKEN";
 
   const book = async () => {
     if (!canBook || picked === undefined || lock.current || busy || !d) return;
@@ -434,6 +436,7 @@ function ConsultChoice({ id, to }: { id: string; to: string }) {
       if (err.status === 409) {
         if (err.details?.director_instruction) setError(err.message || "원장님 지시를 먼저 확인해 주세요.");
         else if (err.code === "CARD_VERSION_CONFLICT") setError("그사이 글이 바뀌어서 최신 상태를 불러왔어요.");
+        else if (err.code === "ALREADY_DECIDED" || err.message === "이미 결정한 카드예요.") setError("다른 분이 먼저 정했어요.");
         else setError(err.message || "시간을 확정하지 못했어요. 최신 상태를 확인해 주세요.");
         void detail.refetch();
         void mine.refetch();
@@ -451,25 +454,44 @@ function ConsultChoice({ id, to }: { id: string; to: string }) {
     }
   };
 
-  if (detail.isError) return <p role="alert" className="fn">시간을 불러오지 못했어요. <button type="button" className="pill chipb" onClick={() => void detail.refetch()}>다시 불러오기</button></p>;
-  if (!d) return <p className="fn">보호자가 고른 시간을 불러오고 있어요.</p>;
+  const rowLine = done ? "상담 시간을 확정했어요"
+    : bookedAlready ? "이미 확정된 상담이에요"
+    : dropped ? "진행하지 않는 상담이에요"
+    : reproposed ? "다른 시간을 다시 제안했어요"
+    : row.line;
+  const rowTo = done || bookedAlready ? consultTo : to;
+  const lineStyle = done || bookedAlready ? { fontSize: 14, lineHeight: 1.45 } : { fontSize: 14, color: "var(--ink2)", lineHeight: 1.45 };
+  const head = (
+    <Link to={rowTo} state={BACK} className="li" style={{ minHeight: 56, gap: 10, padding: "8px 0" }}>
+      <span className="f1" style={{ minWidth: 0 }}>
+        <b style={{ display: "block", fontSize: 15, fontWeight: 700, overflowWrap: "anywhere" }}>{row.title}</b>
+        <span className={done || bookedAlready ? "s-ok" : undefined} style={lineStyle}>{rowLine}</span>
+      </span>
+      <span className="chev"><Chev /></span>
+    </Link>
+  );
+
+  if (detail.isError) return <>{head}<p role="alert" className="fn" style={{ margin: "0 0 8px" }}>시간을 불러오지 못했어요. <button type="button" className="pill chipb" onClick={() => void detail.refetch()}>다시 불러오기</button></p></>;
+  if (!d) return <>{head}<p className="fn" style={{ margin: "0 0 8px" }}>보호자가 고른 시간을 불러오고 있어요.</p></>;
   const note = d.director_instruction?.text ? <p className="fn" style={{ margin: 0, whiteSpace: "pre-wrap" }}><b>원장님 지시</b> · {d.director_instruction.text}</p> : null;
-  if (done) return <div className="col" style={{ gap: 6, padding: "4px 0 8px" }}>
-    <p role="status" className="fn" style={{ margin: 0 }}>상담 시간을 확정했어요.{bookedPeriod ? ` (${formatSlot(bookedPeriod)})` : ""} <Link to={consultTo} state={BACK}>상담 보기</Link></p>
-  </div>;
+  if (done) return <>{head}<div className="col" style={{ gap: 8, padding: "4px 0 12px" }}>
+    <p role="status" className="fn" style={{ margin: 0 }}>{bookedPeriod ? `${formatSlot(bookedPeriod)}으로 확정했어요.` : "상담 시간을 확정했어요."}</p>
+    <Link to={consultTo} state={BACK} className="btn gray">상담 보기</Link>
+  </div></>;
   if (!choices.length || bookedAlready || dropped) {
-    const statusMsg = bookedAlready ? <>이미 상담 시간이 확정된 글이에요. <Link to={consultTo} state={BACK}>상담 보기</Link></>
-      : dropped ? <>진행하지 않는 상담이에요. <Link to={to} state={BACK}>글 보기</Link></>
-      : d.request?.status === "needs_info" && lastErrCode === "SLOT_TAKEN" ? <>보호자에게 다른 상담 시간을 다시 제안했어요. 보호자가 새 시간을 고르면 다시 확정할 수 있어요. <Link to={to} state={BACK}>글 보기</Link></>
-      : held ? <>원장님 지시를 기다리고 있어요. <Link to={to} state={BACK}>글 보기</Link></>
-      : paused ? <>보류해 둔 상담이에요. <Link to={to} state={BACK}>글 보기</Link></>
-      : notMine ? <>담당 선생님만 시간을 확정할 수 있어요. <Link to={to} state={BACK}>글 보기</Link></>
-      : <>아직 보호자가 고른 시간이 없어요. <Link to={to} state={BACK}>글 보기</Link></>;
-    return <div className="col" style={{ gap: 6, padding: "4px 0 8px" }}>
+    const statusMsg = bookedAlready ? "이미 상담 시간이 확정된 글이에요."
+      : dropped ? "진행하지 않는 상담이에요."
+      : reproposed ? "보호자에게 다른 상담 시간을 다시 제안했어요. 보호자가 새 시간을 고르면 다시 확정할 수 있어요."
+      : held ? "원장님 지시를 기다리고 있어요."
+      : paused ? "보류해 둔 상담이에요."
+      : notMine ? "담당 선생님만 시간을 확정할 수 있어요."
+      : "아직 보호자가 고른 시간이 없어요.";
+    return <>{head}<div className="col" style={{ gap: 8, padding: "4px 0 12px" }}>
       {note}
       {error && <p role="alert" className="fn" style={{ margin: 0 }}>{error}</p>}
       <p className="fn" style={{ margin: 0 }}>{statusMsg}</p>
-    </div>;
+      <Link to={bookedAlready ? consultTo : to} state={BACK} className={bookedAlready ? "btn gray" : "btn sm gray"} style={bookedAlready ? undefined : { alignSelf: "flex-start" }}>{bookedAlready ? "상담 보기" : "글 보기"}</Link>
+    </div></>;
   }
   const reason = review ? "시간을 확정하기 전에 확인할 일이 있어요."
     : held ? "원장님 지시를 기다리고 있어요."
@@ -477,7 +499,7 @@ function ConsultChoice({ id, to }: { id: string; to: string }) {
     : notMine ? "담당 선생님만 시간을 확정할 수 있어요."
     : d.request?.status === "needs_info" && lastErrCode === "SLOT_TAKEN" ? "보호자에게 다른 상담 시간을 다시 제안했어요. 상태를 확인해 주세요."
     : "현재 상태를 확인한 뒤 시간을 확정할 수 있어요.";
-  return <div className="col" style={{ gap: 10, padding: "8px 0 12px" }}>
+  return <>{head}<div className="col" style={{ gap: 10, padding: "8px 0 12px" }}>
     {note}
     <div role="radiogroup" aria-label="보호자가 고른 상담 시간" className="col" style={{ gap: 8 }}>
       {choices.map((c) => <label key={c.slot_id} className="row" style={{ gap: 10, alignItems: "center", minHeight: 44 }}>
@@ -486,9 +508,12 @@ function ConsultChoice({ id, to }: { id: string; to: string }) {
       </label>)}
     </div>
     {canBook && <button type="button" className="btn pri" disabled={busy} onClick={() => void book()}>{busy ? "확정 중이에요" : "이 시간으로 확정"}</button>}
-    {!canBook && <p className="fn" style={{ margin: 0 }}>{reason} <Link to={to} state={BACK}>글에서 확인</Link></p>}
+    {!canBook && <div className="col" style={{ gap: 8 }}>
+      <p className="fn" style={{ margin: 0 }}>{reason}</p>
+      <Link to={to} state={BACK} className="btn sm gray" style={{ alignSelf: "flex-start" }}>글에서 확인</Link>
+    </div>}
     {error && <p role="alert" className="fn" style={{ margin: 0 }}>{error}</p>}
-  </div>;
+  </div></>;
 }
 
 /**
@@ -576,14 +601,13 @@ function TaskReply({ tasks }: { tasks: Task[] }) {
       {results.map((r, i) => (r.title ? (
         <section key={r.key} className="card in oncard" aria-label={r.title} style={{ width: "100%", animationDelay: `${i * 120}ms` }}>
           {!r.rows && <p className="ct" style={{ margin: 0 }}>{r.title}</p>}
-          {r.rows && <div className="list">{r.rows.map((x) => (
-            <div key={x.id}>
-              <Link to={x.to} state={BACK} className="li" style={{ minHeight: 56, gap: 10, padding: "8px 0" }}>
-                <span className="f1" style={{ minWidth: 0 }}><b style={{ display: "block", fontSize: 15, fontWeight: 700, overflowWrap: "anywhere" }}>{x.title}</b><span style={{ fontSize: 14, color: "var(--ink2)", lineHeight: 1.45 }}>{x.line}</span></span>
-                <span className="chev"><Chev /></span>
-              </Link>
-              {x.consultSlots && <ConsultChoice id={x.id} to={x.to} />}
-            </div>
+          {r.rows && <div className="list">{r.rows.map((x) => x.consultSlots ? (
+            <ConsultRow key={x.id} row={x} />
+          ) : (
+            <Link key={x.id} to={x.to} state={BACK} className="li" style={{ minHeight: 56, gap: 10, padding: "8px 0" }}>
+              <span className="f1" style={{ minWidth: 0 }}><b style={{ display: "block", fontSize: 15, fontWeight: 700, overflowWrap: "anywhere" }}>{x.title}</b><span style={{ fontSize: 14, color: "var(--ink2)", lineHeight: 1.45 }}>{x.line}</span></span>
+              <span className="chev"><Chev /></span>
+            </Link>
           ))}</div>}
           {r.lines?.map((x, k) => <p key={k} style={{ margin: 0, fontSize: 15 }}>{x}</p>)}
           {r.facts && <Facts rows={r.facts} />}

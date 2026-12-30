@@ -12,7 +12,7 @@ const mocks = {
     export const useEffect = () => {};`,
   '@tanstack/react-query': `export const useQuery = (opts) => {
     const k = opts.queryKey?.[0];
-    if (k === 'ask-cards') return { data: opts.enabled ? (globalThis.__cards ?? []) : undefined, isFetching: false, isError: false, isSuccess: true, refetch: () => {} };
+    if (k === 'ask-cards') { globalThis.__askCardsOpts = opts; return { data: opts.enabled ? (globalThis.__cards ?? []) : undefined, isFetching: false, isError: false, isSuccess: true, refetch: () => {} }; }
     if (k === 'v2-card') return { data: globalThis.__detail, isFetching: false, isLoading: false, isError: !!globalThis.__detailError, refetch: globalThis.__refetchDetail ?? (() => Promise.resolve()) };
     if (k === 'cards' && opts.queryKey?.[3] === 'assignee') return { data: opts.enabled ? globalThis.__mine : undefined, isFetching: false, isError: false, refetch: globalThis.__refetchMine ?? (() => Promise.resolve()) };
     if (k === 'cards' && opts.queryKey?.[1] === 'detail') return { data: opts.enabled ? (globalThis.__reviews ?? []) : undefined, isFetching: false, isError: false, refetch: globalThis.__refetchReviews ?? (() => Promise.resolve()) };
@@ -28,7 +28,7 @@ const mocks = {
   };`,
   '@/api/reviews': `export const useFollowups = () => ({ mixed: [], cardOf: () => undefined, loading: false, failed: false, refetch: () => {} });`,
   '@/api/staff': `export const useStaffAsk = () => ({});`,
-  '@/app/session': `export const useSession = () => ({ user: { id: "t1", org_id: "o1", role: "teacher" }, role: "teacher" });`,
+  '@/app/session': `export const useSession = () => ({ user: globalThis.__user ?? { id: "t1", org_id: "o1", role: "teacher" }, role: (globalThis.__user?.role ?? "teacher") });`,
   '@/v2/live/ActionCards': `export const ActionCards = () => null;`,
   '@/v2/live/AskV2.css': '',
   '@/v2/live/Icons': `export const Chev = () => null; export const Send = () => null;`,
@@ -77,8 +77,10 @@ const baseDetail = (overrides = {}) => ({
 function setupConsult({ detail, mine = 1, reviews = [], apiImpl, refetchDetail } = {}) {
   globalThis.window = globalThis;
   globalThis.sessionStorage = { getItem: (k) => (k.endsWith('.at') ? null : JSON.stringify([{ id: 1, q: '상담 요청 확인해 줘', tasks: ['consult'] }])) };
+  globalThis.__user = undefined;
   globalThis.__cards = [{ id: 'c0', kind: 'consult_slots', child_name: '하늘', title: '친구 관계 상담' }];
   globalThis.__detail = detail;
+  globalThis.__askCardsOpts = undefined;
   globalThis.__detailError = false;
   globalThis.__mine = mine;
   globalThis.__reviews = reviews;
@@ -95,8 +97,8 @@ function getChoiceElement() {
   const taskEl = find(root, (n) => Array.isArray(n.props?.tasks) && n.props.tasks.includes('consult'));
   assert.ok(taskEl, 'TaskReply가 있어야 해요');
   const taskTree = taskEl.type(taskEl.props);
-  const choiceEl = find(taskTree, (n) => typeof n.type === 'function' && n.props?.id === 'c0' && n.props?.to === '/teacher/inbox/c0');
-  assert.ok(choiceEl, '상담 카드 안에 ConsultChoice가 있어야 해요');
+  const choiceEl = find(taskTree, (n) => typeof n.type === 'function' && n.props?.row?.id === 'c0' && n.props?.row?.to === '/teacher/inbox/c0');
+  assert.ok(choiceEl, '상담 카드 안에 ConsultRow가 있어야 해요');
   return choiceEl;
 }
 
@@ -126,8 +128,10 @@ test('[TEST] 담당 상담은 시간 선택과 확정 단추를 보이고 눌러
   const after = r();
   const afterTxt = textOf(after);
   assert.match(afterTxt, /상담 시간을 확정했어요/);
-  const link = find(after, (n) => n.props?.to === '/teacher/consults/req-1');
+  assert.doesNotMatch(afterTxt, /보호자가 고른 시간을 확정해 주세요/, '확정 뒤에는 요청 문구가 사라져야 해요');
+  const link = find(after, (n) => n.props?.to === '/teacher/consults/req-1' && textOf(n) === '상담 보기');
   assert.ok(link, '확정 후 상담 보기 링크는 /teacher/consults/{requestId}여야 해요');
+  assert.match(link.props.className ?? '', /\bbtn\b/, '상담 보기는 누르는 단추 모양이어야 해요');
   assert.ok(!globalThis.__invalidated.some((k) => k?.[0] === 'ask-cards'), '완료 안내가 사라지지 않게 ask-cards를 즉시 무효화하지 않아요');
 });
 
@@ -160,8 +164,11 @@ test('[TEST] 409 ALREADY_DECIDED 뒤 재조회해 후보가 비어도 오류가 
   find(r(), (n) => n.type === 'button' && textOf(n) === '이 시간으로 확정').props.onClick();
   await flush();
   const afterTxt = textOf(r());
-  assert.match(afterTxt, /이미 결정한 카드예요\./);
+  assert.match(afterTxt, /다른 분이 먼저 정했어요\./);
+  assert.doesNotMatch(afterTxt, /이미 결정한 카드예요\./);
+  assert.match(afterTxt, /이미 확정된 상담이에요/);
   assert.match(afterTxt, /이미 상담 시간이 확정된 글이에요/);
+  assert.doesNotMatch(afterTxt, /보호자가 고른 시간을 확정해 주세요/);
   assert.doesNotMatch(afterTxt, /아직 보호자가 고른 시간이 없어요/);
 });
 
@@ -234,4 +241,34 @@ test('[TEST] 원장님 지시가 있으면 대화 카드 안에서 함께 보여
   const html = renderHtml();
   assert.match(html, /원장님 지시/);
   assert.match(html, /면담 전 학부모 안내문 확인 부탁드려요\./);
+});
+
+test('[TEST] B: ask-cards는 창 포커스나 재연결 시 자동 재조회하지 않아요', () => {
+  setupConsult({ detail: baseDetail() });
+  const root = AskV2();
+  const taskEl = find(root, (n) => Array.isArray(n.props?.tasks) && n.props.tasks.includes('consult'));
+  assert.ok(taskEl);
+  taskEl.type(taskEl.props);
+  assert.equal(globalThis.__askCardsOpts?.refetchOnWindowFocus, false);
+  assert.equal(globalThis.__askCardsOpts?.refetchOnReconnect, false);
+});
+
+test('[TEST] G: 상담 목록 줄은 wrapper div 없이 바로 그려 구분선이 살아 있어요', () => {
+  setupConsult({ detail: baseDetail() });
+  globalThis.__cards = [
+    { id: 'c0', kind: 'consult_slots', child_name: '하늘', title: '상담 1' },
+    { id: 'c1', kind: 'consult_summary', child_name: '노을', title: '상담 2' },
+  ];
+  const html = renderHtml();
+  assert.match(html, /class="list"><a class="li"/);
+  assert.doesNotMatch(html, /class="list"><div><a class="li"/);
+});
+
+test('[TEST] H: 원장님에게는 담당 선생님만 확정할 수 있다는 까닭을 보여 줘요', () => {
+  setupConsult({ detail: baseDetail(), mine: undefined });
+  globalThis.__user = { id: 'd1', org_id: 'o1', role: 'director' };
+  const html = renderHtml();
+  assert.doesNotMatch(html, /이 시간으로 확정/);
+  assert.match(html, /담당 선생님만 시간을 확정할 수 있어요/);
+  assert.doesNotMatch(html, /현재 상태를 확인한 뒤/);
 });

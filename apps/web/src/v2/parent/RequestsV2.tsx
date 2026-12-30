@@ -1,11 +1,11 @@
 /* 학부모 v2 · 요청 탭 = 보낸 요청의 현황 보기(P6 목록, 상세는 팀 흐름). 요청을 새로 보내는 곳은 '묻고 전하기'(12/22 성주). */
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { TYPE_LABEL, useRequest, type RequestSummary, reqTitle } from "@/api/requests";
-import { useNotifications, useReadNotification } from "@/api/notifications";
 import { RequestThread } from "@/features/parent/RequestDetailPage";
 import { Ic, Top, useBackTo } from "./ParentV2Layout";
 import { useBookedConsults, useTodayRequests, when } from "./data";
+import { isAnsweredInquiry, isFreshAnswer, isPastRequest, useReadAnswer, useUnreadRequestIds } from "./requestState";
 import { term } from "@/domain/wording";
 import { noMd } from "@/domain/notes";
 import { ConsultLine, KidName, ReqLine, statusKind, typeIcon } from "./Todo";
@@ -18,20 +18,6 @@ import { TabRow } from "./TabRow";
 /* 12/22 성주: 투약·귀가는 요청 탭에서 빼고 홈 '오늘 확인할 일'에서 본다(고치기·취소는 그 칸을 눌러 상세에서) */
 const TYPES = ["inquiry", "consultation", "complaint"] as const;
 const CARE = new Set(["medication", "pickup"]);
-/* 답변이 온 문의: 읽기만 하면 된다 */
-const answered = (r: Pick<RequestSummary, "type" | "status">) => r.type === "inquiry" && r.status === "sent_or_booked";
-
-/** 답이 온 문의를 열면 그 요청의 알림을 읽음으로 바꾼다(12/24 #740). 알림을 거치지 않고 요청 탭에서 바로 열어도 '답이 왔어요'에서 내려간다 */
-function useReadAnswer(r?: Pick<RequestSummary, "id" | "type" | "status">) {
-  const items = useNotifications().data?.items;
-  const { mutate } = useReadNotification();
-  const sent = useRef(new Set<number>());
-  const id = r && answered(r) ? r.id : null;
-  useEffect(() => {
-    if (!id) return;
-    items?.filter((n) => n.request_id === id && !n.read_at && !sent.current.has(n.id)).forEach((n) => { sent.current.add(n.id); mutate(n.id); });
-  }, [id, items, mutate]);
-}
 
 export function RequestsV2() {
   const { reqs, items: mixed } = useTodayRequests();
@@ -47,11 +33,10 @@ export function RequestsV2() {
   /* 12/22 성주 A안: 내가 할 일 / 선생님이 보고 있어요 / 지난 기록(접기).
      12/24 #740: 답이 온 문의는 열어 보기 전까지 맨 위 '답이 왔어요', 열어 본 뒤에는 지난 기록. 열어 봤는지는 그 요청 알림의 read_at으로 안다.
      할 일 자체(시간 고르기 등)는 요청 대화 안에서 한다. 여기서는 그 대화로 데려가기만 한다 */
-  const notis = useNotifications();
-  const unread = useMemo(() => new Set((notis.data?.items ?? []).filter((n) => n.request_id && !n.read_at).map((n) => n.request_id)), [notis.data]);
+  const { unread, isPending: notisPending } = useUnreadRequestIds();
   /* 웹 두 칸에서는 읽는 동안 줄이 사라지지 않게, 다른 요청을 고를 때까지 제자리에 둔다 */
   const [held, setHeld] = useState<string | null>(null);
-  const isFresh = (r: RequestSummary) => statusKind(r) === "wait" && answered(r) && (unread.has(r.id) || r.id === held);
+  const isFresh = (r: RequestSummary) => isFreshAnswer(r, unread, held);
   const fresh = items.filter(isFresh);
   const mine = items.filter((r) => statusKind(r) === "me");
   /* 12/25: 확정된 상담은 선생님이 보는 중이 아니라 약속이라 따로, 끝난 상담은 지난 기록으로 */
@@ -62,12 +47,12 @@ export function RequestsV2() {
     const p = { r, tab: true, to: href(r), sel: sel === r.id, onPick: (e: React.MouseEvent) => pick(e, r) };
     return r.type === "consultation" ? <ConsultLine key={r.id} {...p} showWhen start={consults.start(r.id)} over={consults.isOver(r.id)} /> : <ReqLine key={r.id} {...p} />;
   };
-  const wait = items.filter((r) => statusKind(r) === "wait" && !answered(r) && !isBooked(r) && !consults.isOver(r.id));
-  const past = items.filter((r) => statusKind(r) === "done" || statusKind(r) === "off" || consults.isOver(r.id) || (statusKind(r) === "wait" && answered(r) && !isFresh(r)));
+  const wait = items.filter((r) => statusKind(r) === "wait" && !isAnsweredInquiry(r) && !isBooked(r) && !consults.isOver(r.id));
+  const past = items.filter((r) => isPastRequest(r, { unread, held, consultOver: consults.isOver }));
   const open = (k: keyof typeof more) => setMore((m) => ({ ...m, [k]: true }));
   const MINE_N = 3, WAIT_N = 5;
   const picked = search.get("id");
-  const first = notis.isPending || consults.loading ? undefined : fresh[0] ?? mine[0] ?? booked[0] ?? wait[0] ?? past[0]; /* 알림·상담 시각을 받기 전에 고르면 열린 대화가 바뀐다 */
+  const first = notisPending || consults.loading ? undefined : fresh[0] ?? mine[0] ?? booked[0] ?? wait[0] ?? past[0]; /* 알림·상담 시각을 받기 전에 고르면 열린 대화가 바뀐다 */
   const sel = wide ? (picked && all.some((r) => r.id === picked) ? picked : held && items.some((r) => r.id === held) ? held : first?.id ?? null) : null;
   const selFresh = !!sel && all.some((r) => r.id === sel && isFresh(r));
   useEffect(() => { setHeld(selFresh ? sel : null); }, [sel, selFresh]);
