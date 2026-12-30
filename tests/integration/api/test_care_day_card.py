@@ -230,7 +230,13 @@ def test_a_chosen_form_reads_who_comes_before_it_is_sent(form):
     tap(box, "오는 분 고르기", "라온 보호자 · 아빠")
     press(box)
     box.get_by_text("라온 보호자님은 아빠로 등록돼 있어요. 누가 오시나요?").wait_for()
-    assert not sent and who(box) == ["라온 보호자", "엄마"]
+    # 카드에는 보호자가 고른 분을 그대로 두고, 글의 엄마와 고른 아빠를 나란히 물어요
+    assert not sent and who(box) == ["라온 보호자", "아빠"]
+    choices = box.get_by_role("group", name="누가 오시나요").get_by_role("button")
+    assert choices.all_inner_texts() == ["엄마", "라온 보호자 · 아빠"]
+    press(box)
+    box.get_by_text("누가 오시는지 골라 주세요.").wait_for()
+    assert not sent, "답하지 않고 다시 눌러도 보내지 않아요"
 
 
 def test_everything_to_ask_comes_at_once(form):

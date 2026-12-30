@@ -393,6 +393,11 @@ function Skipped({ closed, more }: { closed: string[]; more?: boolean }) {
     {more && <p className="small" style={{ margin: "4px 0 0" }}>한 번에 31일 뒤까지 전할 수 있어요. 그 뒤는 가까워지면 다시 적어 주세요.</p>}
   </>;
 }
+/** 서버가 칸마다 적어 준 까닭("먹일 양이 0 이하예요…"). 형식 검사의 영어 안내와 뭉뚱그린 문장은 쓰지 않는다 */
+const serverWhy = (e: ApiError) => {
+  const fields = (e.details as { fields?: { problem?: string }[] } | undefined)?.fields ?? [];
+  return fields.flatMap(({ problem = "" }) => (problem.startsWith("Value error, ") && /[가-힣]/.test(problem) ? [problem.slice(13)] : []))[0];
+};
 const NO_DAY = "언제 할 일인지 날짜를 골라 주세요.", NO_WHO = "누가 오시는지 골라 주세요.";
 /** P12 '보내기 전에 확인해 주세요' */
 function Draft({ kind: first, body: firstBody, date, dates: firstDates, closed: firstClosed, more: firstMore, unclear, fill, meds: firstMeds, question, keep, onCare, parsed, prev, note, childId, childName, others = [], onCancel, onSent }: Omit<DraftTurn, "prev"> & { onCare: (v: PendingCare) => void; prev?: string | null; note?: DailyNote; childId?: string; childName?: string; others?: string[]; onCancel: () => void; onSent: (sent: Sent) => void }) {
@@ -498,7 +503,7 @@ function Draft({ kind: first, body: firstBody, date, dates: firstDates, closed: 
   const dropWho = (v: CareInput) => { setSure(null); whoDone(); setTyped(({ pickup_relation: r, ...t }) => ({ ...t, ...(r !== undefined && r !== picked?.rel ? { pickup_relation: r } : {}), pickup_guardian_id: undefined, ...v })); };
   const [err, setErr] = useState("");
   const busy = create.isPending || reply.isPending || reading;
-  const fail = (e: unknown) => setErr(e instanceof ApiError && e.status === 403 ? "먼저 필수 동의가 필요해요. 전체 › 보호자 동의 내역에서 확인해 주세요." : e instanceof ApiError && e.status === 422 ? (e.message.trim() || (body.trim().length > 2000 ? "글이 너무 길어요. 2000자 안으로 줄여 주세요." : "적은 내용 중 맞지 않는 칸이 있어요. 약·시간 칸을 확인해 주세요.")) : "보내지 못했어요. 내용은 그대로 두었어요. 다시 눌러 주세요.");
+  const fail = (e: unknown) => setErr(e instanceof ApiError && e.status === 403 ? "먼저 필수 동의가 필요해요. 전체 › 보호자 동의 내역에서 확인해 주세요." : e instanceof ApiError && e.status === 422 ? serverWhy(e) ?? (body.trim().length > 2000 ? "글이 너무 길어요. 2000자 안으로 줄여 주세요." : "적은 내용 중 맞지 않는 칸이 있어요. 약·시간 칸을 확인해 주세요.") : "보내지 못했어요. 내용은 그대로 두었어요. 다시 눌러 주세요.");
 
   const send = async () => {
     setErr("");
