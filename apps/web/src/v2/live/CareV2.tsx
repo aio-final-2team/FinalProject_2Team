@@ -65,7 +65,7 @@ export function useCareAct() {
     decide.mutate({ id: c.id, decision, version: c.version, type: c.type, reason_text }, {
       onSettled: () => { saving.current = false; },
       onSuccess: () => {
-        toast({ kind: "ok", title: decision === "confirm" ? "확인했다고 남겼어요" : decision === "reject" ? `${rejectLabel(c.type)}으로 남겼어요` : decision === "undo" ? "완료를 되돌렸어요" : c.type === "medication" ? "투약 완료를 기록했어요" : "인계를 기록했어요" });
+        toast({ kind: "ok", title: decision === "confirm" ? "확인했다고 남겼어요" : decision === "reject" ? (c.type === "medication" ? "투약하지 않음으로 남겼어요" : "거절했어요") : decision === "undo" ? "완료를 되돌렸어요" : c.type === "medication" ? "투약 완료를 기록했어요" : "인계를 기록했어요" });
         done();
       },
       onError: (e) => {
@@ -75,7 +75,7 @@ export function useCareAct() {
         /* 판 번호가 바뀐 때만 보호자가 고친 것이다. 이미 처리된 요청 같은 다른 409는 서버 문구를 그대로 보인다 */
         if (conflict) toast({ kind: "error", title: e.code === "CARD_VERSION_CONFLICT" ? "보호자가 방금 내용을 바꿨어요" : e.message, sub: `최신 내용으로 다시 불러왔어요.\n${decision === "undo" ? "지금 상태를 확인해 주세요" : "확인하고 다시 눌러 주세요"}` });
         else if (e instanceof ApiError && (e.status === 422 || decision === "undo" && e.status < 500)) setFail((e.details as { problem?: string } | undefined)?.problem ?? e.message);
-        else setFail(`${{ confirm: "확인", complete: "완료", reject: "거절", undo: "되돌린" }[decision]} 기록을 남기지 못했어요. 다시 눌러 주세요.`);
+        else setFail(`${{ confirm: "확인", complete: "완료", reject: rejectLabel(c.type), undo: "되돌린" }[decision]} 기록을 남기지 못했어요. 다시 눌러 주세요.`);
       },
     });
   };
@@ -251,7 +251,7 @@ function CareFacts({ c, changed }: { c: CareItem; changed: Set<string> }) {
 function RejectBox({ kind, busy, why, setWhy, onCancel, onDone }: { kind: "medication" | "pickup"; busy: boolean; why: string; setWhy: (v: string) => void; onCancel: () => void; onDone: (why: string) => void }) {
   return (
     <>
-      <p className="cap" style={{ fontWeight: 600 }}>{rejectLabel(kind)} 사유 · 보호자에게 그대로 전해져요</p>
+      <p className="cap" style={{ fontWeight: 600 }}>{kind === "medication" ? "투약하지 않은 이유" : "거절 사유"} · 보호자에게 그대로 전해져요</p>
       <textarea className="field" style={{ minHeight: 84, padding: 12, borderRadius: 12, background: "var(--card)", font: "inherit" }} placeholder={kind === "medication" ? "예: 약 이름이 가방에 적혀 있지 않아 먹이지 못했어요" : "예: 등록된 분이 아니어서 원에 먼저 연락 부탁드려요"} value={why} maxLength={1000} onChange={(e) => setWhy(e.target.value)} />
       {why.length >= 900 && <p className="cap num" role="status">{why.length} / 1,000자</p>}
       <div className="row" style={{ gap: 8 }}><button type="button" className="btn gray" style={{ height: 52, flex: 1 }} onClick={onCancel}>취소</button><button type="button" className={`b1${why.trim() ? "" : " off"}`} style={{ flex: 2 }} disabled={busy || !why.trim()} onClick={() => onDone(why.trim())}>{rejectLabel(kind)} 기록</button></div>
