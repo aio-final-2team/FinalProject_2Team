@@ -55,15 +55,22 @@ def run(engine, rid, supervisor=None):
     with engine.connect() as conn:
         root = next(r for r in dispatches(conn, rid) if r["seq"] is None and r["status"] == "open")
     # 작업자는 반환값을 버리므로 기존 시험에서 검사할 담당 결과만 받아 둔다.
-    execute = entry._Run.execute
+    execute, save = entry._Run.execute, entry._save
     results = []
 
     def capture(run, row):
         result = execute(run, row)
-        results.append(result)
+        if row["seq"] is None and result is not None:
+            results.extend(result)
         return result
 
-    with patch.object(entry._Run, "execute", capture), patch.dict("os.environ", LLM_MODEL_SUPERVISOR=""):
+    def capture_save(ports, event, claim, result, inputs):
+        saved = save(ports, event, claim, result, inputs)
+        if result.item.seq is not None:
+            results.append(result)
+        return saved
+
+    with patch.object(entry, "_save", capture_save), patch.object(entry._Run, "execute", capture), patch.dict("os.environ", LLM_MODEL_SUPERVISOR=""):
         if supervisor:
             with patch.dict("os.environ", LLM_MODEL_SUPERVISOR="test", OPENAI_API_KEY="test"), \
                     patch("agents.ask.OpenAIModel", side_effect=only_supervisor(supervisor)):
@@ -71,7 +78,7 @@ def run(engine, rid, supervisor=None):
         else:
             entry.run_dispatch(root["id"])
     # 분리 실행은 자식마다 결과가 있고 분류 입구 자체의 반환은 None이에요.
-    return tuple(result for group in results if group for result in group)
+    return tuple(results)
 
 
 def model(monkeypatch, write):
