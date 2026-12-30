@@ -159,7 +159,7 @@ export function GrowthVideoCard({
     <p className="mt-1 text-footnote text-ink2">우리 반·원 소식에 올라온 {nameI(childName)} 사진 최근 {MIN_VIDEO_PHOTOS}~{MAX_VIDEO_PHOTOS}장으로 만들어요.</p>
     {canCreate && (
       sourceError ? (
-        <div className="mt-2 grid gap-2">
+        <div className="mt-2 grid grid-cols-1 gap-2">
           <p role="alert" className="text-footnote text-danger">소식 사진 목록을 불러오지 못했어요. 다시 불러오거나 바로 만들기를 눌러 확인할 수 있어요.</p>
           {onRetrySources && <div><Button type="button" variant="gray" size="sm" onClick={onRetrySources}>다시 불러오기</Button></div>}
         </div>
@@ -193,7 +193,7 @@ export function GrowthVideoCard({
         )}
       </>
     )}
-    {status === "done" && <div className="mt-3 grid gap-2">
+    {status === "done" && <div className="mt-3 grid grid-cols-1 gap-2">
       {current?.photos === undefined && <p className="text-footnote text-ink2">사용한 사진 목록을 확인할 수 없어요. 영상은 그대로 볼 수 있어요.</p>}
       {usedPhotos.length > 0 && (
         <div>
