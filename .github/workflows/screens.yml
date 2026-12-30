@@ -8,14 +8,14 @@ permissions:
   contents: read
 
 concurrency:
-  group: screens-1393909b7
+  group: screens-ec8760b55
   cancel-in-progress: true
 
 jobs:
   screens:
     name: ${{ matrix.side }} ${{ matrix.part }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 14
     strategy:
       fail-fast: false
       matrix:
@@ -23,7 +23,7 @@ jobs:
         part: [0, 1, 2, 3, 4, 5]
         include:
           - side: all
-            ref: 1393909b7aaf25b6d292ab1e88e929ad61c2584f
+            ref: ec8760b554505c2b9ce357b2834380783bd53c9a
     services:
       postgres:
         image: pgvector/pgvector:pg16
