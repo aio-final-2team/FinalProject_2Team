@@ -9,12 +9,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "@/api/client";
 import { clearInputId, fetchNotes, loadInputId, notesQueryOptions, replaceNote, saveInputId, type NotePage } from "@/api/notes";
 import type { ActivityItem, DailyNote, DraftJob } from "@/domain/notes";
+import { sortChildNotes } from "@/domain/notes";
 import { careDay, useCareRequests } from "@/api/care";
 import { usePhotoUrl } from "@/api/feed";
 import { useSession } from "@/app/session";
 import { Back } from "./Icons";
 import { AiLine, EditField, lenOf, thisWeek, useClassId, useKids } from "./media";
-import { CommonNote, noteDifferences, NotePreview, sharedNote } from "./SentNotesV2";
+import { CommonNote, hasPersonalDiff, noteDifferences, NotePreview, sharedNote } from "./SentNotesV2";
 import { Sheet } from "./ThreadActions";
 
 /**
@@ -511,13 +512,15 @@ export function SendPreview({ notes }: { notes: TodayNote[] }) {
     },
   });
   const common = sharedNote(notes);
+  const orderedNotes = sortChildNotes(notes, Object.fromEntries(kids.map((kid) => [kid.id, kid.display_name])),
+    (note) => hasPersonalDiff(note, common));
   return (
     <section className="col" aria-label="보내기 전 미리보기" style={{ gap: 12 }}>
       {common && (common.content.items.length > 0 || notes.some((n) => n.photos?.length)) ? <CommonNote note={common} notes={notes} /> :
         <p className="cap">가정별 내용은 아래에서 확인할 수 있어요.</p>}
       <details className="card">
         <summary className="sh" style={{ cursor: "pointer" }}><span className="hl">아이별 내용 보기 · {notes.length}명</span></summary>
-        {notes.map((note) => {
+        {orderedNotes.map((note) => {
           const name = kids.find((kid) => kid.id === note.child_id)?.display_name ?? "아이";
           const differences = noteDifferences(note, common);
           const isEditing = editing?.noteId === note.id;

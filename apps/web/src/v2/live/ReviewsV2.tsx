@@ -40,6 +40,36 @@ export const reviewLine = (r: StaffReview, type?: string | null) => {
 export const rowLine = (r: StaffReview) => (r.target.work_type === "correction" && r.request_preview) || reasonText(r);
 const workLink = (r: StaffReview) => original("teacher", r)?.to ?? null;
 
+/** 사진마다 같은 상태가 반복되면 상태별 장수로 묶는다. 다른 형식은 원문을 그대로 보인다. */
+function compactPhotoLines(text: string): string {
+  const lines = text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  const states = lines.map((line) => /^사진 \d+\s*[—–-]\s*(.+)$/.exec(line)?.[1]);
+  if (!states.some(Boolean)) return text;
+  const counts = new Map<string, number>();
+  states.forEach((state) => { if (state) counts.set(state, (counts.get(state) ?? 0) + 1); });
+  return [...[...counts].map(([state, count]) => `사진 ${count}장: ${state}`),
+    ...lines.filter((_, i) => !states[i])].join("\n");
+}
+export const reviewPreview = (r: StaffReview): string | null => r.request_preview
+  ? r.target.work_type === "photo" ? compactPhotoLines(r.request_preview) : r.request_preview : null;
+
+export function reviewReason(r: StaffReview): string {
+  if (r.target.work_type !== "photo" || !r.reason_note) return reasonText(r);
+  const compacted = compactPhotoLines(r.reason_note);
+  if (compacted === r.reason_note) return reasonText(r);
+  return [compacted, ...holdMessages(r)].join("\n");
+}
+
+/** 서버가 같은 관찰 문장을 여러 번 담아도 화면에서는 한 번만 보여 준다. */
+export function uniquePreparationLines(lines: string[]): string[] {
+  const seen = new Set<string>();
+  return lines.flatMap((text) => text.split(/\r?\n/).map((line) => line.trim()).filter((line) => {
+    if (!line || seen.has(line)) return false;
+    seen.add(line);
+    return true;
+  }));
+}
+
 /** '확인을 기다리는 일' 목록은 없앴다(12/28 성주: 한 가지 일은 한 화면에서만). 옛 주소는 그 일을 하는 곳으로 보낸다 */
 export function ReviewRedirect() {
   const { reviewId } = useParams();
@@ -116,7 +146,7 @@ function ReviewDetail({ ids, also, reviewId, onPick, onClose }: { ids: string[];
       <section className="card flush" aria-label="확인할 일">
         <div className="list">
           {also && (
-            <Link to={also.to} className="li" style={{ gap: 10, minHeight: 64 }}>
+            <Link to={also.to} replace className="li" style={{ gap: 10, minHeight: 64 }}>
               <div className="f1" style={{ minWidth: 0 }}><p className="t">{also.line}</p><p className="m">{also.place}에서 볼 수 있어요</p></div>
               <span className="chev"><Chev /></span>
             </Link>
@@ -145,6 +175,11 @@ function ReviewDetail({ ids, also, reviewId, onPick, onClose }: { ids: string[];
   const go = workLink(item);
   const conflicts = eventConflictLines(item);
   const label = original("teacher", item)?.label ?? "업무";
+  const preview = reviewPreview(item);
+  const preparationRows = item.preparation && ([
+    ["이전 상담", uniquePreparationLines(item.preparation.summaries)],
+    ["요즘 관찰", uniquePreparationLines(item.preparation.observations)],
+  ] as const);
   const actedThisVersion = decide.isSuccess && decide.variables.id === item.id && decide.variables.version === item.version;
   const actions = (actedThisVersion ? [] : reviewActions(item)).filter((a) => Object.hasOwn(ACTION, a))
     .sort((a, b) => Number(b === "create_followup") - Number(a === "create_followup"));
@@ -152,10 +187,10 @@ function ReviewDetail({ ids, also, reviewId, onPick, onClose }: { ids: string[];
     <section className="card" aria-label={heading(item)} style={{ gap: 14 }}>
       <div>
         <h2 className="hl">{heading(item)}</h2>
-        {item.request_preview && <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", marginTop: 8 }}>{item.request_preview}</p>}
+        {preview && <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", marginTop: 8 }}>{preview}</p>}
       </div>
       {item.target.work_type === "consult_prep" && <Preparation sourceId={item.target.source_id} />}
-      <p className="fn" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{reasonText(item)}</p>
+      <p className="fn" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{reviewReason(item)}</p>
       {conflicts.length > 0 && <ul aria-label="일정이 어긋난 까닭" className="fn" style={{ display: "grid", gap: 8 }}>
         {conflicts.map((line, i) => <li key={i}>{line}</li>)}
       </ul>}
@@ -166,14 +201,11 @@ function ReviewDetail({ ids, also, reviewId, onPick, onClose }: { ids: string[];
         </div>
       )}
       {item.target.work_type === "consult_prep" && <MissingHint fields={item.missing_fields} consultation />}
-      {item.preparation && ([
-        ["이전 상담", item.preparation.summaries],
-        ["요즘 관찰", item.preparation.observations],
-      ] as const).map(([label, lines]) => lines.length > 0 && (
+      {preparationRows && preparationRows.map(([label, lines]) => lines.length > 0 && (
         <div key={label}><p className="cap">{label}</p>{lines.map((line, i) =>
           <p key={i} className="fn" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{line}</p>)}</div>
       ))}
-      {go && <Link to={go} className="btn gray">{label.endsWith("보기") ? label : label + " 열기"} <Chev /></Link>}
+      {go && <Link to={go} replace className="btn gray">{label.endsWith("보기") ? label : label + " 열기"} <Chev /></Link>}
       {/* 다시 읽는 중에는 남았는지 모르니 말하지 않는다 */}
       {last === item.id && done && !(done === ACTION.confirm.done && list.isFetching) && <p className="fn" role="status">{done === ACTION.confirm.done ? STAYS : done}</p>}
       {actions.length > 0 ? (

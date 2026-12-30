@@ -37,11 +37,11 @@ export function Preparation({ sourceId, card }: { sourceId: string; card?: boole
   return wrap(
     <>
       {!changes && found.isPending && <p className="fn" role="status">AI가 지난 알림장을 읽고 달라진 것을 찾고 있어요.</p>}
-      {changes && (
+      {changes?.length === 0 && <p className="fn">지난 알림장에서 뚜렷한 변화는 찾지 못했어요.</p>}
+      {changes && changes.length > 0 && (
         <section aria-label="그동안 달라진 것">
           <p className="hl">그동안 달라진 것</p>
-          {changes.length > 0 ? <p className="cap">AI가 보낸 알림장에서 골랐어요. 누르면 그날 쓴 글이 나와요.</p>
-            : <p className="fn">알림장에서 이어지는 변화를 찾지 못했어요.</p>}
+          <p className="cap">AI가 보낸 알림장에서 골랐어요. 누르면 그날 쓴 글이 나와요.</p>
           <div className="list">{changes.map((c) => (
             <Fold key={c.text} title={c.text} note={`${mdText(c.dates[0])} ~ ${mdText(c.dates[c.dates.length - 1])} · 알림장 ${c.dates.length}개`}>
               {notes.filter((n) => c.dates.includes(n.date)).map((n) => <Day key={n.date} {...n} />)}

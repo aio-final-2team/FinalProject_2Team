@@ -94,6 +94,16 @@ export type DailyNote = {
   /** 포토 에이전트가 연결되면 알림장에 확정된 사진만 내려준다. 연결 전 서버 응답에는 이 칸이 없어도 된다. */
   photos?: DailyNotePhoto[];
 };
+
+/** 아이별 정보가 있는 알림장을 먼저, 반 공통 내용만 있는 알림장을 마지막에 둔다. 같은 묶음은 이름순이다. */
+export function sortChildNotes<T extends Pick<DailyNote, "child_id" | "content">>(notes: T[], names: Record<string, string>, hasPersonalContent = (note: T) =>
+  note.content.items.some((item) => !COMMON_KEYS.includes(item.key) && item.value.trim())): T[] {
+  return [...notes].sort((a, b) =>
+    Number(hasPersonalContent(b)) - Number(hasPersonalContent(a))
+    || (names[a.child_id] ?? "").localeCompare(names[b.child_id] ?? "", "ko")
+    || a.child_id.localeCompare(b.child_id),
+  );
+}
 export type NoteReply = { request_id: string; body: string; status: string; created_at: string };
 export type DailyNotePhoto = {
   photo_id: string;
