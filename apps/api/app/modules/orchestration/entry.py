@@ -501,6 +501,13 @@ pickup은 누가·언제 아이를 데려가는지 알리거나 바꾸는 말이
 그런 뜻이면 항목으로 따로 나누고, 면담을 말했어도 시간을 잡아 달라는 뜻이 없으면 나누지 않는다. 함께 있는 문의는 inquiry로 남긴다.
 inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medication(투약)만 쓴다. 복합 글은 유형별로 묶고 단일 문의의 여러 질문은 따로 나눈다.
 답이나 처리를 따로 바라지 않는 인사·감사·배경·상태 설명과 상담에서 나눌 걱정은 새 업무로 나누지 않고, 그 말이 뒷받침하는 업무의 quote에 넣는다.
+글 전체의 위험 분류와 보호자가 부탁한 업무 목록은 별개다. 긴급이면 서버가 글 전체를 원장에게 보고하고, 함께 부탁한 업무는 담임이 이어서 확인한다.
+따라서 긴급한 사고나 불만이 있어도 만나거나 통화하고 싶다는 부탁을 items에서 빠뜨리지 않는다. handoff만 적어서는 담임의 상담 항목으로 남지 않는다.
+각 원문 구절은 items 안에서 한 번만 인용한다. 한 항목의 배경으로 넣은 구절을 다른 항목에 다시 넣으면 원문을 순서대로 나눌 수 없어 계획 전체가 거부된다.
+상담 부탁과 그 이유만 있으면 이유까지 한 consultation 항목으로 둔다. 이유가 사고·불만이어도 같은 이유를 complaint 항목으로 거듭 만들지 않는다.
+상담과 별개로 지금 답하거나 확인해 달라는 부탁도 있으면 그 질문과 상담 부탁을 겹치지 않는 원문 구절로 나눈다.
+items가 있어도 최상위 topic_key, urgency, risk_level, risk_category, risk_reason, out_of_scope_kind, intent, child_info를 모두 적는다.
+사고의 위험은 상담 여부와 별개로 글 전체에서 판단한다. 항목의 위험 분류만 적고 최상위 위험 분류를 생략하지 않는다.
 pickup 항목에는 pickup_relation·pickup_time, medication 항목에는 medication_name·medication_dose·medication_time 칸을 꼭 적는다. 값은 글 그대로 인용하고 글에 없으면 null이다.
 최상위 intent도 위 분류 규칙대로 빠짐없이 적는다."""
             if self.event.request_type in supervisor.RISK_TYPES:
