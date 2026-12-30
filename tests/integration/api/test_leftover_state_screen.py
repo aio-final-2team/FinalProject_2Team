@@ -75,7 +75,11 @@ def test_teacher_without_a_class_is_told_when_they_can_upload(live, client):
     page, open_page, _ = live
     page.route("**/api/v1/documents?*", lambda r: r.fulfill(json={"items": [], "total": 0, "page": 1, "size": 100}))
     open_page("teacher", "/teacher/notices")
-    page.add_init_script("const u = JSON.parse(sessionStorage.getItem('yuchion.user')); u.classroom_ids = []; u.classrooms = []; sessionStorage.setItem('yuchion.user', JSON.stringify(u));")
+    # 서버의 최신 /me가 반 배정을 복구하므로 실제 반 없는 교사로 로그인해요.
+    login = client.post(f"{BASE}/auth/login", json={"login_id": "teacher03", "password": seed.DEMO_PASSWORD}).json()
+    assert login["user"]["classroom_ids"] == []
+    page.add_init_script(f"sessionStorage.setItem('yuchion.user', JSON.stringify({json.dumps(login['user'])}));"
+                         f"sessionStorage.setItem('yuchion.token', {json.dumps(login['access_token'])});")
     page.reload()
     page.get_by_role("button", name="자료 올리기").click()
     sheet = page.get_by_role("dialog", name="자료 올리기")

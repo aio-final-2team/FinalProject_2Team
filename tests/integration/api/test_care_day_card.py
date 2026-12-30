@@ -56,10 +56,16 @@ def test_a_day_in_the_text_is_shown_before_it_is_sent(form):
     assert sent[-1]["care_date"] == day(5) and len(asked) == 1
 
 
-def test_no_day_in_the_text_goes_as_today_with_one_press(form):
+def test_undated_edited_card_goes_as_today_after_one_read_and_confirmation(form):
+    """#937: 빈 카드에서 새로 쓴 글은 한 번 읽고 칸을 보여 준 뒤 확인한 값으로 접수한다."""
     page, planner, open_form, sent, asked = form
     planner.plans["콧물약"] = ask("medication")
-    open_form("medication", "[TEST] 콧물약 5ml 먹여 주세요")
+    box = open_form("medication", "[TEST] 콧물약 5ml 먹여 주세요")
+    press(box)
+    box.get_by_text("글을 다시 읽었어요. 칸을 확인하고 보내 주세요.", exact=True).wait_for()
+    assert not sent and len(asked) == 1
+    assert asked[0]["chosen_type"] == "medication"
+    assert box.get_by_role("button", name="오늘(").get_attribute("aria-pressed") == "true"
     send(page)
     assert sent[-1]["care_date"] == day(0) and len(asked) == 1
 
