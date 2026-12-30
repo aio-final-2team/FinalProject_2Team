@@ -8,14 +8,14 @@ permissions:
   contents: read
 
 concurrency:
-  group: screens-fd5ff9a74
+  group: screens-d969d003f
   cancel-in-progress: true
 
 jobs:
   screens:
     name: ${{ matrix.side }} ${{ matrix.part }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 14
+    timeout-minutes: 22
     strategy:
       fail-fast: false
       matrix:
@@ -23,7 +23,7 @@ jobs:
         part: [0, 1, 2, 3, 4, 5]
         include:
           - side: all
-            ref: fd5ff9a74c26de7bf861dc65cbf578fa1416f60e
+            ref: d969d003f073a443c977522f7ae093698298b305
     services:
       postgres:
         image: pgvector/pgvector:pg16
@@ -72,6 +72,7 @@ jobs:
           docker exec "${{ job.services.postgres.id }}" psql -U yuchion -d yuchion_test -q \
             -c "ALTER SYSTEM SET fsync = off" -c "ALTER SYSTEM SET synchronous_commit = off" \
             -c "ALTER SYSTEM SET full_page_writes = off" -c "SELECT pg_reload_conf()"
+          printf "Acquire::Retries \"5\";\nAcquire::http::Timeout \"15\";\nAcquire::https::Timeout \"15\";\n" | sudo tee /etc/apt/apt.conf.d/80quick >/dev/null
           sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk >/dev/null
           python -m pip install -q -r src/apps/api/requirements-dev.txt pytest-xdist playwright
           python -m playwright install --with-deps --only-shell chromium >/dev/null
