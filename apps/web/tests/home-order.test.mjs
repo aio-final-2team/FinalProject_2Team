@@ -10,6 +10,7 @@ const { draw } = await fixture(`
   export const draw = (items, noted) => { globalThis.reqs = items; return renderToStaticMarkup(<MemoryRouter><TodayTodo noted={noted} note={<h2>오늘 알림장</h2>} /></MemoryRouter>); };
 `, {
   '@/api/requests': `export const TYPE_LABEL = { consultation: '상담', pickup: '하원', medication: '투약' }; export const reqTitle = (t) => t; export const useRequest = () => ({});`,
+  '@/api/orgPhone': 'export const useOrgPhone = () => ({ data: undefined });',
   '@/api/account': 'export const RELATION_LABEL = {};',
   '@/api/staff': `export const kstDate = () => '2026-12-29'; export const kstDay = (d) => d.slice(0, 10); export const useCalendar = () => ({}); export const useChecking = () => [];`,
   '@/v2/parent/ParentV2Layout': 'export const Ic = {};',
