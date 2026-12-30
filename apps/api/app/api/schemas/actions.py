@@ -119,6 +119,10 @@ class MemoryConfirmIn(BaseModel):
     decision: Literal["remember", "discard"]
 
 
+class ChildAllergiesIn(BaseModel):
+    items: list[NulFreeString] = Field(default_factory=list, max_length=12)
+
+
 class SavedAnswerStatusIn(BaseModel):
     status: Literal["off", "active"]
 

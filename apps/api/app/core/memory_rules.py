@@ -86,12 +86,74 @@ def needs_review(content, body):
         for line in re.split(r"[.!?。！？\r\n]", body))
 
 
+ALLERGY_ITEM_RE = re.compile(r"[가-힣a-zA-Z][가-힣a-zA-Z0-9 ·-]{0,15}")
+ALLERGY_MAX_ITEMS = 12
+
+
+def valid_allergy_item(value, *, names=()):
+    """알레르기 품목 한 개의 모양·개인정보·아이 이름만 확인해요."""
+    return (isinstance(value, str) and value.strip() == value
+            and bool(ALLERGY_ITEM_RE.fullmatch(value))
+            and not SENSITIVE.search(value) and "[비공개]" not in value
+            and (not names or mask_child_names(value, names) == value))
+
+
+def format_allergy_content(items):
+    """알레르기 품목 전체를 담임·보호자·식단 대조가 함께 읽을 수 있는 한 줄로 만들어요."""
+    if not items:
+        return None
+    joined = ", ".join(items)
+    full = f"{joined} 알레르기가 있어요."
+    if len(full) <= TONE_MAX_LENGTH:
+        return full
+    short = f"{joined} 알레르기"
+    return short if len(short) <= TONE_MAX_LENGTH else None
+
+
+def format_clear_allergy_content(removed):
+    joined = ", ".join(removed)
+    full = f"등록된 알레르기({joined})를 모두 지워요."
+    return full if len(full) <= TONE_MAX_LENGTH else "등록된 알레르기를 모두 지워요."
+
+
+def clean_allergy_items(values, *, names=()):
+    """보호자 직접 알레르기 편집 입력의 모양과 길이를 확인해요."""
+    def invalid(problem):
+        return ApiError(422, "VALIDATION_FAILED", fields=[{"field": "items", "problem": problem}])
+    if not isinstance(values, list) or len(values) > ALLERGY_MAX_ITEMS:
+        raise invalid(f"최대 {ALLERGY_MAX_ITEMS}개까지 적을 수 있어요")
+    cleaned = []
+    for raw in values:
+        if not isinstance(raw, str):
+            raise invalid("음식 이름을 글자로 적어 주세요")
+        item = " ".join(raw.split())
+        if not valid_allergy_item(item, names=names):
+            raise invalid("음식 이름만 1~16자로 적어 주세요")
+        if item not in cleaned:
+            cleaned.append(item)
+    if cleaned and format_allergy_content(cleaned) is None:
+        raise invalid("항목이 너무 길어요. 줄여서 적어 주세요")
+    return cleaned
+
+
+def allergy_check_message(reason, dropped=(), ambiguous=()):
+    """조용한 누락·애매한 말·형제 이름 혼입 시 보호자에게 보여 줄 확인 문구예요."""
+    if reason == "other_child":
+        return "다른 아이 이름이 함께 적혀 있어 바로 저장하지 않았어요. 아이별로 알레르기 목록에서 확인해 주세요."
+    if reason == "ambiguous":
+        if ambiguous:
+            return f"{', '.join(ambiguous)} 내용이 분명하지 않아 알레르기를 바꾸지 않았어요. 알레르기 목록에서 직접 확인해 주세요."
+        return "알레르기 변경 내용이 분명하지 않아 바로 저장하지 않았어요. 알레르기 목록에서 직접 확인해 주세요."
+    if dropped:
+        return f"기존 알레르기({', '.join(dropped)})가 빠질 수 있어 바로 저장하지 않았어요. 알레르기 목록에서 직접 확인해 주세요."
+    return "기존 알레르기 정보가 바뀔 수 있어 바로 저장하지 않았어요. 알레르기 목록에서 직접 확인해 주세요."
+
+
 def allergy_items(values, content):
     """메모에 적힌 품목 전체를 확인해요. 일부만 확인되면 나머지를 놓칠 수 있어 미정이에요."""
-    if not isinstance(values, list) or not 1 <= len(values) <= 12:
+    if not isinstance(values, list) or not 1 <= len(values) <= ALLERGY_MAX_ITEMS:
         return None
-    if any(not isinstance(v, str) or not re.fullmatch(r"[가-힣a-zA-Z][가-힣a-zA-Z0-9 ·-]{0,15}", v)
-           or v.strip() != v or v not in content or SENSITIVE.search(v) for v in values):
+    if any(not valid_allergy_item(v) or v not in content for v in values):
         return None
     return list(dict.fromkeys(values))
 
@@ -120,26 +182,179 @@ def time_fields(raw):
     return data
 
 
-def parent_candidates(candidates, body, names, existing=(), *, review=None):
+def existing_allergy_snapshot(existing=(), existing_allergies=None):
+    """지금 등록된 알레르기 기억의 (품목 목록, 품목 확인된 id 목록, 전체 알레르기 id 집합)을 뽑아요."""
+    sources = list(existing_allergies) if existing_allergies is not None else [
+        row for row in existing if isinstance(row, dict) and row.get("kind") == "care_note"
+        and ((row.get("structured") or {}).get("category") == "알레르기" or row.get("category") == "알레르기")
+    ]
+    items, known_ids, all_ids = [], [], set()
+    for row in sources:
+        mid = row.get("id")
+        if type(mid) is int:
+            all_ids.add(mid)
+        raw_items = row.get("items") if "items" in row else (row.get("structured") or {}).get("items")
+        content = row.get("content") if isinstance(row.get("content"), str) else ""
+        parsed = allergy_items(raw_items, content) if content else (
+            list(dict.fromkeys(raw_items)) if isinstance(raw_items, list) and raw_items
+            and all(valid_allergy_item(v) for v in raw_items) else None
+        )
+        if parsed:
+            if type(mid) is int and mid not in known_ids:
+                known_ids.append(mid)
+            for food in parsed:
+                if food not in items:
+                    items.append(food)
+    return items, known_ids, all_ids
+
+
+def _strip_masked_prefix(text):
+    return re.sub(r"^(?:우리 )?○○\S* ", "", " ".join(text.split())) if isinstance(text, str) else ""
+
+
+def _needs_item_review(new_items, existing_items, body):
+    added = [food for food in new_items if food not in existing_items]
+    return any(needs_review(food, body) for food in added)
+
+
+def _allergy_candidate(item, raw, body, flat, names, existing_items, known_ids, all_ids, *, review=None, alerts=None):
+    """알레르기 후보는 기존 품목과 대조해 말없이 빠진 항목이 있으면 저장하지 않고 보호자 확인 안내를 남겨요."""
+    def warn(reason, **extra):
+        if alerts is not None:
+            alerts.append({"reason": reason, "existing_items": list(existing_items), **extra})
+
+    old = item.get("replaces")
+    if raw.get("category") != "알레르기":
+        # 기존 알레르기 행을 알레르기가 아닌 메모로 덮어쓰려 하면 조용한 누락으로 막아요.
+        warn("silent_drop", dropped_items=list(existing_items), proposed_items=[])
+        return None
+
+    raw_ambiguous = raw.get("ambiguous")
+    if raw.get("needs_check") is True or (isinstance(raw_ambiguous, list) and raw_ambiguous):
+        amb = [v for v in (raw_ambiguous if isinstance(raw_ambiguous, list) else [])
+               if valid_allergy_item(v, names=names) and (v in existing_items or v in flat)]
+        warn("ambiguous", ambiguous_items=list(dict.fromkeys(amb)))
+        return None
+
+    raw_items = raw.get("items")
+    if not isinstance(raw_items, list):
+        # 품목 미정으로 기존 알레르기를 대체하면 기존 품목이 사라지므로 차단해요.
+        if existing_items and type(old) is int and old in all_ids:
+            warn("silent_drop", dropped_items=list(existing_items), proposed_items=[])
+            return None
+        return "verbatim"
+
+    # 새 품목은 기존 등록 품목이거나 보호자 원문에 글자 그대로 있는 음식만 받아요.
+    if len(raw_items) > ALLERGY_MAX_ITEMS or any(
+        not valid_allergy_item(v, names=names) or (v not in existing_items and v not in flat) for v in raw_items
+    ):
+        if existing_items:
+            warn("invalid_items", dropped_items=list(existing_items), proposed_items=[])
+            return None
+        return "verbatim"
+
+    # 순서를 기존 항목 우선 + 새 항목 등장 순으로 고정해 중복 비교가 흔들리지 않게 해요.
+    raw_set = list(dict.fromkeys(raw_items))
+    new_items = [x for x in existing_items if x in raw_set] + [x for x in raw_set if x not in existing_items]
+    missing = [x for x in existing_items if x not in new_items]
+
+    raw_removed = raw.get("removed")
+    declared_removed = [x for x in (raw_removed if isinstance(raw_removed, list) else [])
+                        if isinstance(x, str) and x in existing_items]
+    removed_quote = _strip_masked_prefix(raw.get("removed_quote"))
+    quote_valid = (bool(removed_quote) and removed_quote in flat
+                   and not SENSITIVE.search(removed_quote) and "[비공개]" not in removed_quote
+                   and mask_child_names(removed_quote, names) == removed_quote)
+
+    if missing:
+        silent_dropped = [x for x in missing if x not in declared_removed]
+        if silent_dropped or not quote_valid:
+            warn("silent_drop", dropped_items=silent_dropped or missing, proposed_items=new_items)
+            return None
+
+    if not new_items:
+        if not existing_items:
+            return None
+        content = format_clear_allergy_content(existing_items)
+        data = {
+            "category": "알레르기", "items": [], "removed": list(missing),
+            "removed_quote": removed_quote, "existing_items": list(existing_items), "clear_allergy": True,
+        }
+        candidate = {"kind": "care_note", "content": content, "structured": data}
+        if known_ids:
+            candidate["replaces"] = known_ids[0]
+            if len(known_ids) > 1:
+                data["replaces_ids"] = list(known_ids)
+        return candidate
+
+    raw_content = _strip_masked_prefix(item.get("content"))
+    verbatim_ok = (bool(raw_content) and len(raw_content) <= TONE_MAX_LENGTH and raw_content in flat
+                   and not SENSITIVE.search(raw_content) and "[비공개]" not in raw_content
+                   and mask_child_names(raw_content, names) == raw_content
+                   and all(food in raw_content for food in new_items)
+                   and not missing)
+    if verbatim_ok:
+        content = raw_content
+        joined = re.search(r"[.!?。！？].*\S", content)
+        if joined or needs_review(content, body):
+            if review is None or not review("care_note", content):
+                return None
+    else:
+        content = format_allergy_content(new_items)
+        if not content:
+            if existing_items:
+                warn("invalid_items", dropped_items=list(existing_items), proposed_items=new_items)
+            return None
+        if _needs_item_review(new_items, existing_items, body):
+            if review is None or not review("care_note", content):
+                return None
+
+    data = {"category": "알레르기", "items": new_items}
+    if existing_items:
+        data["existing_items"] = list(existing_items)
+    if missing:
+        data["removed"] = list(missing)
+        data["removed_quote"] = removed_quote
+    candidate = {"kind": "care_note", "content": content, "structured": data}
+    if known_ids:
+        candidate["replaces"] = known_ids[0]
+        if len(known_ids) > 1:
+            data["replaces_ids"] = list(known_ids)
+    return candidate
+
+
+def parent_candidates(candidates, body, names, existing=(), *, review=None, existing_allergies=None, alerts=None):
     """기억 AI가 고른 후보에서 선만 지켜요. 반복인지·어떤 종류인지는 AI 판단을 따라요.
 
     원문 구절인지 확인하고, 돌봄을 선호로 저장할 우려가 있거나 이어진 두 문장을 함께 고른 후보는 한 번 더 물어요.
+    알레르기는 기존 등록 품목과 견줘 말없이 빠진 항목이 있으면 저장하지 않고 alerts에 확인 안내를 남겨요.
     덧붙인 칸이나 모양이 틀린 칸은 그 칸만 빼요. 칸 때문에 보호자의 부탁을 버리지 않아요.
     """
     if not isinstance(candidates, list) or len(candidates) > 2:
         raise ValueError("보호자 기억 후보 형식 오류")
     flat = " ".join(body.split())
+    existing_items, known_ids, allergy_ids = existing_allergy_snapshot(existing, existing_allergies)
     for item in candidates:
         if not isinstance(item, dict) or item.get("kind") not in ("preference", "care_note"):
             continue
-        content = item.get("content")
-        content = " ".join(content.split()) if isinstance(content, str) else ""
-        content = re.sub(r"^(?:우리 )?○○\S* ", "", content)  # AI가 본 글의 가린 이름이에요. 떼어 낸 나머지로 원문을 대조해요
+        raw = item.get("structured") if isinstance(item.get("structured"), dict) else {}
+        old = item.get("replaces")
+        if item["kind"] == "care_note" and (raw.get("category") == "알레르기" or (type(old) is int and old in allergy_ids)):
+            checked = _allergy_candidate(
+                item, raw, body, flat, names, existing_items, known_ids, allergy_ids, review=review, alerts=alerts)
+            if checked is None:
+                continue
+            if checked != "verbatim":
+                if "replaces" not in checked and type(old) is int and any(
+                        m["id"] == old and m["kind"] == "care_note" for m in existing):
+                    checked["replaces"] = old
+                yield checked
+                continue
+        content = _strip_masked_prefix(item.get("content"))
         if (not content or len(content) > TONE_MAX_LENGTH
                 or content not in flat or SENSITIVE.search(content) or "[비공개]" in content
                 or mask_child_names(content, names) != content):
             continue
-        raw = item.get("structured") if isinstance(item.get("structured"), dict) else {}
         data = time_fields(raw)
         if item["kind"] == "care_note":
             try:
@@ -153,7 +368,6 @@ def parent_candidates(candidates, body, names, existing=(), *, review=None):
             if review is None or not review(item["kind"], content):
                 continue
         candidate = {"kind": item["kind"], "content": content, "structured": data}
-        old = item.get("replaces")
         if type(old) is int and any(m["id"] == old and m["kind"] == item["kind"] for m in existing):
             candidate["replaces"] = old
         yield candidate

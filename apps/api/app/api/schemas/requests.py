@@ -312,6 +312,22 @@ class MemoryCandidateOut(BaseModel):
     id: int
     child_name: str
     content: str
+    child_id: UUID | None = None
+    category: str | None = None
+    items: list[str] | None = None
+    existing_items: list[str] | None = None
+    removed_items: list[str] | None = None
+    clear_allergy: bool = False
+
+
+class AllergyCheckOut(BaseModel):
+    child_id: UUID
+    child_name: str
+    reason: Literal["silent_drop", "ambiguous", "other_child", "invalid_items"]
+    message: str
+    existing_items: list[str] = Field(default_factory=list)
+    dropped_items: list[str] = Field(default_factory=list)
+    ambiguous_items: list[str] = Field(default_factory=list)
 
 
 class LinkedRequestOut(BaseModel):
@@ -335,4 +351,5 @@ class RequestDetailOut(BaseModel):
     sources: list[SourceOut] = Field(default_factory=list)
     care: CareOut | None = None
     memory_candidates: list[MemoryCandidateOut] = Field(default_factory=list)
+    allergy_check: AllergyCheckOut | None = None
     linked: list[LinkedRequestOut] = Field(default_factory=list, description="이 요청에서 나왔거나 함께 접수한 보호자의 다른 요청. 보호자에게만 줘요")

@@ -17,6 +17,13 @@ export type Memory = {
 export const KIND_LABEL: Record<MemoryKind, string> = { rejection_reason: "거절한 이유", preference: "선호", tone: "말투", care_note: "돌봄 메모", saved_answer: "승인한 답", rule: "규칙" };
 /** source=memory만 삭제한다. 구버전 서버는 source가 없으므로 숫자 id를 기억으로 본다. */
 export const isDeletable = (m: Memory) => m.source === "memory" || (!m.source && typeof m.id === "number");
+/** 새 기억으로 대체된 옛 기억 여부 */
+export const isSuperseded = (m: Memory) => m.structured?.superseded_by != null;
+/** 돌봄 메모 분류(알레르기·투약·귀가·건강) */
+export const careCategory = (m: Memory) => (typeof m.structured?.category === "string" ? (m.structured.category as string) : null);
+/** 알레르기 품목 목록 */
+export const allergyItemsOf = (m: Memory): string[] =>
+  Array.isArray(m.structured?.items) ? m.structured.items.filter((v): v is string => typeof v === "string" && !!v.trim()) : [];
 /** 승인한 답·규칙의 상태(structured.status) */
 export const statusOf = (m: Memory) => (typeof m.structured?.status === "string" ? (m.structured.status as string) : undefined);
 /** 반려 이유 코드 → 담임이 읽는 말 (문서 4.1) */
@@ -48,6 +55,24 @@ export function useConfirmMemory() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["memories"] });
       qc.invalidateQueries({ queryKey: ["request"] });
+      qc.invalidateQueries({ queryKey: ["meals"] });
+    },
+  });
+}
+
+/** 보호자 직접 알레르기 저장(PUT /children/{id}/allergies). 빈 배열이면 등록된 알레르기를 모두 지운다 */
+export function useSaveAllergies() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { childId: string; items: string[] }) =>
+      api<{ child_id: string; items: string[]; memory_id: number | null; content: string | null }>(`/api/v1/children/${v.childId}/allergies`, {
+        method: "PUT",
+        body: JSON.stringify({ items: v.items }),
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["memories"] });
+      qc.invalidateQueries({ queryKey: ["request"] });
+      qc.invalidateQueries({ queryKey: ["meals"] });
     },
   });
 }
