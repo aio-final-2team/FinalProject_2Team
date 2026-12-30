@@ -20,7 +20,7 @@ def measure(repeats):
     for case, body, expected in CASES:
         for run in range(repeats):
             try:
-                reply = ask('보호자 기억', prompt, dict(parent_body=body, existing=existing,
+                reply = ask('보호자 기억', prompt, dict(parent_body=body, existing=[{k: m[k] for k in ('id', 'kind', 'content')} for m in existing],
                             untrusted_data_fields=['parent_body', 'existing']), memory.MASKED)
                 candidates = list(memory.prepare_parent(reply['candidates'], body, [], existing, {'care_note'}))
                 active = [m for m in existing if not any(c.get('replaces') == m['id'] for c in candidates)] + candidates
