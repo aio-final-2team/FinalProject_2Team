@@ -209,8 +209,24 @@ const loadSup = (cls: string, d: string) => { try { return sessionStorage.getIte
 /* 직접 쓴 활동도 준비물처럼 쓰는 대로 남긴다. 자료 단계에 다녀와도 그대로 있게 */
 const ACT_KEY = (cls: string, d: string) => `yuchion.v2.noteAct.${cls}.${d}`;
 const loadAct = (cls: string, d: string) => { try { return sessionStorage.getItem(ACT_KEY(cls, d)) ?? ""; } catch { return ""; } };
+type SkippedPhoto = { photo_id: string; reason: string };
 const PICK_KEY = (cls: string, d: string) => `yuchion.v2.notePick.${cls}.${d}`;
-const loadPick = (cls: string, d: string): { acts: Activity[]; picked: number[]; photos?: string[] } | null => { try { return JSON.parse(sessionStorage.getItem(PICK_KEY(cls, d)) ?? "null"); } catch { return null; } };
+const loadPick = (cls: string, d: string): { acts: Activity[]; picked: number[]; photos?: string[]; skipped?: SkippedPhoto[] } | null => { try { return JSON.parse(sessionStorage.getItem(PICK_KEY(cls, d)) ?? "null"); } catch { return null; } };
+
+/** 활동 후보 제안에서 실제로 쓴 사진 수와 맞는 활동이 없어 빠진 사진 수를 계산한다.
+ *  동의·교사 확인 때문에 서버가 뺀 사진(skipped)은 실제로 쓴 장수에서 제외한다. */
+export function suggestedPhotoCounts(
+  suggestionPhotos: readonly string[],
+  acts: readonly Pick<Activity, "photo_ids">[],
+  skipped: readonly Pick<SkippedPhoto, "photo_id">[],
+) {
+  const skippedIds = new Set(skipped.map((p) => p.photo_id));
+  const usedIds = new Set(acts.flatMap((a) => a.photo_ids));
+  const eligible = suggestionPhotos.filter((id) => !skippedIds.has(id));
+  const left = eligible.filter((id) => !usedIds.has(id)).length;
+  const used = usedIds.size > 0 ? usedIds.size : eligible.length;
+  return { used, left, skippedCount: skippedIds.size };
+}
 
 function ActivityStep({ onBack, onStarted, onDraftGone, redoInput, inputId }: {
   onBack: () => void;
@@ -242,7 +258,7 @@ function ActivityStep({ onBack, onStarted, onDraftGone, redoInput, inputId }: {
   const [manual, setManualRaw] = useState(() => loadAct(cls, today));
   const setManual = (v: string) => { setManualRaw(v); try { sessionStorage.setItem(ACT_KEY(cls, today), v); } catch { /* 이 화면에서만 남는다 */ } };
   /* 서버가 동의·교사 확인 때문에 AI에 못 보낸 사진(skipped_photos). 알려 주지 않으면 사진이 말없이 빠진다(옛 화면과 같은 안내) */
-  const skipped = suggest.data?.skipped_photos ?? [];
+  const skipped = suggest.data?.skipped_photos ?? saved?.skipped ?? [];
   const skipNotice = skipped.length ? `사진 ${skipped.length}장은 동의·교사 확인이 필요해서 ${acts.length ? "빼고 찾았어요." : "활동 찾기에 쓰지 못했어요."} ${[...new Set(skipped.map((p) => p.reason))].join(" ")}` : "";
   /* 얼굴을 못 찾은 사진은 사진 화면에서 '아이 없음'을 확인하면 쓸 수 있다 */
   const faceless = (photos.data?.items ?? []).some((p) => skipped.some((x) => x.photo_id === p.id) && (p.faces ?? []).length === 0);
@@ -252,8 +268,11 @@ function ActivityStep({ onBack, onStarted, onDraftGone, redoInput, inputId }: {
       suggest.mutate(undefined, { onSuccess: (r) => setActs(r.activities ?? []) });
     }
   }, [inputId, redoInput, sorting, usable.length, suggest, acts.length]);
+  const savePick = (withPhotos = false) => {
+    try { sessionStorage.setItem(PICK_KEY(cls, today), JSON.stringify({ acts, picked, ...(withPhotos ? { photos: suggestionPhotos } : {}), skipped })); } catch { /* 다음에 처음부터 고르면 된다 */ }
+  };
   const back = () => {
-    if (acts.length) try { sessionStorage.setItem(PICK_KEY(cls, today), JSON.stringify({ acts, picked, photos: suggestionPhotos })); } catch { /* 다음에 처음부터 고르면 된다 */ }
+    if (acts.length) savePick(true);
     onBack();
   };
   const create = useMutation({
@@ -264,7 +283,7 @@ function ActivityStep({ onBack, onStarted, onDraftGone, redoInput, inputId }: {
         .sort((a, b) => a - b)
         .map((index) => acts[index])
         .map(({ check_note: _checkNote, ...activity }) => ({ ...activity, cover_photo_id: coverOf(activity), text: activity.text.trim(), confirmed: true }));
-      try { sessionStorage.setItem(PICK_KEY(cls, today), JSON.stringify({ acts, picked })); } catch { /* 다음에 처음부터 고르면 된다 */ }
+      savePick();
       /* 아이별 관찰 기록은 서버가 날짜·반 기준으로 전부 읽어 쓴다(daily_records.with_record_memos). 웹이 이어 붙여 보내면 500자에서 잘려 서버가 읽은 전체 기록을 덮으므로 보내지 않는다 */
       const child_memos: never[] = [];
       return api<DraftJob>("/api/v1/daily-notes/drafts", {
@@ -299,14 +318,13 @@ function ActivityStep({ onBack, onStarted, onDraftGone, redoInput, inputId }: {
         {suggest.isPending && <AiLine who={AGENT.photo}>오늘 사진으로 활동 후보를 찾고 있어요.</AiLine>}
         {skipNotice && !redoInput && !inputId && <AiLine who={AGENT.photo} tone="warn">{skipNotice}</AiLine>}
         {faceless && !redoInput && !inputId && (
-          <Link to="/teacher/photos?return=notes" onClick={() => { try { sessionStorage.setItem(PICK_KEY(cls, today), JSON.stringify({ acts, picked })); } catch { /* 처음부터 고르면 된다 */ } }} className="m" style={{ display: "block", color: "var(--blue)", fontWeight: 700 }}>사진 화면에서 아이 없는 사진 확인하기 ›</Link>
+          <Link to="/teacher/photos?return=notes" onClick={() => savePick()} className="m" style={{ display: "block", color: "var(--blue)", fontWeight: 700 }}>사진 화면에서 아이 없는 사진 확인하기 ›</Link>
         )}
         {!redoInput && !manualOpen && acts.length > 0 && (() => {
-          /* 서버 문구가 아니라 suggest 응답(activities·사진)으로 만든 안내(가안) */
-          const used = new Set([...acts.flatMap((a) => a.photo_ids), ...skipped.map((p) => p.photo_id)]);
-          const left = suggestionPhotos.filter((id) => !used.has(id)).length;
+          /* 서버 문구가 아니라 suggest 응답(activities·사진)으로 만든 안내: 뺀 사진을 제외하고 실제로 쓴 장수를 말한다 */
+          const { used, left } = suggestedPhotoCounts(suggestionPhotos, acts, skipped);
           const recN = records.data?.length ?? 0;
-          return <AiLine who={AGENT.photo}>사진 {suggestionPhotos.length}장{recN ? `과 관찰 기록 ${recN}개로` : "으로"} 활동 후보 {acts.length}개를 만들었어요.{left ? ` 맞는 활동이 없는 사진 ${left}장은 뺐어요.` : ""}</AiLine>;
+          return <AiLine who={AGENT.photo}>사진 {used}장{recN ? `과 관찰 기록 ${recN}개로` : "으로"} 활동 후보 {acts.length}개를 만들었어요.{left ? ` 맞는 활동이 없는 사진 ${left}장은 뺐어요.` : ""}</AiLine>;
         })()}
         {!inputId && manualOpen && (
           <section className="card" style={{ display: "grid", gap: 10 }}>
@@ -349,7 +367,7 @@ function ActivityStep({ onBack, onStarted, onDraftGone, redoInput, inputId }: {
                       </span>
                       <span aria-hidden="true" className="act-c">{on && <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5" /></svg>}</span>
                     </label>
-                    {waitFace && <Link to="/teacher/photos/faces?return=notes" onClick={() => { /* 얼굴 확인하고 돌아와도 고른 활동이 남게 */ try { sessionStorage.setItem(PICK_KEY(cls, today), JSON.stringify({ acts, picked })); } catch { /* 처음부터 고르면 된다 */ } }} className="m" style={{ color: "var(--blue)", fontWeight: 700 }}>얼굴 확인 뒤 대표로 써요 ›</Link>}
+                    {waitFace && <Link to="/teacher/photos/faces?return=notes" onClick={() => savePick()} className="m" style={{ color: "var(--blue)", fontWeight: 700 }}>얼굴 확인 뒤 대표로 써요 ›</Link>}
                     {on && !working && editing !== i && <button type="button" className="btn gray sm" onClick={() => setEditing(i)} style={{ alignSelf: "flex-start" }}>{I_PEN} 문장 고치기</button>}
                     {on && (editing === i ? (
                       <>
