@@ -115,11 +115,10 @@ def settle(connection, org, check):
     if check["choice"] in ("new", "old") and won:
         occasions = sorted({str(by_id[key]["occasion"]) for key in won if by_id[key].get("occasion")})
         if occasions:
+            from app.modules.consultations import ports as checks
+
             patch = {"occasions": occasions, **({"occasion": occasions[0]} if len(occasions) == 1 else {})}
-            connection.execute(text("""
-                UPDATE event_checks SET conflicts=jsonb_set(conflicts,'{0}',(conflicts->0)||CAST(:patch AS jsonb))
-                WHERE org_id=:org AND id=:id
-            """), dict(org=org, id=check["id"], patch=json.dumps(patch)))
+            checks.patch_document_check(connection, org, check["id"], patch)
     return [by_id[key] for key in lost]
 
 

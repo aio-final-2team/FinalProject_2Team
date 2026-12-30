@@ -137,3 +137,21 @@ def document_notice(conn, org, check, notice):
     conn.execute(text("UPDATE event_checks SET conflicts=jsonb_set(conflicts,'{0}',CAST(:about AS jsonb)) WHERE org_id=:org AND id=:id"),
                  dict(org=org, id=check["id"], about=json.dumps(about, ensure_ascii=False)))
     return about["notice"]
+
+
+def patch_document_check(conn, org_id, check_id, patch):
+    """호출자가 잠근 자료 엇갈림 행의 conflicts[0]에 키를 합친다."""
+    conn.execute(text("""
+        UPDATE event_checks SET conflicts=jsonb_set(conflicts,'{0}',(conflicts->0)||CAST(:patch AS jsonb))
+        WHERE org_id=:org AND id=:id
+    """), dict(org=org_id, id=check_id, patch=json.dumps(patch, ensure_ascii=False)))
+
+
+def cancel_document_checks(conn, org_id, check_ids):
+    """호출자가 잠근 자료 엇갈림 행들에 cancelled=true를 기록한다."""
+    if not check_ids:
+        return
+    conn.execute(text("""
+        UPDATE event_checks SET conflicts=jsonb_set(conflicts,'{0,cancelled}','true'::jsonb)
+        WHERE org_id=:org AND id=ANY(CAST(:ids AS uuid[]))
+    """), dict(org=org_id, ids=list(check_ids)))

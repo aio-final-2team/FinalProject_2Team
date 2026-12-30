@@ -955,10 +955,9 @@ def reassign(user, card_id, body):
             req["assignee_id"] = target["id"]
             intake.assign(connection, user.org_id, req["id"], target["id"])
         if card["links"]:
-            connection.execute(text("""
-                UPDATE agent_dispatch SET teacher_id=:target,updated_at=clock_timestamp()
-                WHERE org_id=:org AND id=ANY(:ids)
-            """), dict(org=user.org_id, target=target["id"], ids=sorted({r["dispatch_id"] for r in card["links"]})))
+            store.hand_over_dispatches(
+                connection, user.org_id, sorted({r["dispatch_id"] for r in card["links"]}), target["id"]
+            )
         # 멈춘 상태(agent_holds)는 풀지 않고 새 담당에게 그대로 이어져요.
         reset = _move(connection, card, req, target["id"])
         if left:

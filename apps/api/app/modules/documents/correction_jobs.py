@@ -92,16 +92,9 @@ def _close_dispatches(conn, org, check_ids):
     """), dict(org=org, ids=[str(cid) for cid in check_ids])).mappings().all()
     dispatch_ids = sorted({r["dispatch_id"] for r in dispatch_links})
     if dispatch_ids:
-        conn.execute(text("""
-            UPDATE agent_reviews SET status='rejected',version=version+1,updated_at=clock_timestamp()
-            WHERE org_id=:org AND dispatch_id=ANY(CAST(:ids AS uuid[]))
-              AND status IN ('pending','in_review','unassigned','on_hold')
-        """), dict(org=org, ids=dispatch_ids))
+        cards.reject_dispatches(conn, org, dispatch_ids)
         # 선점 중인 워커는 lease를 유지해 run()이 cancelled를 확인하고 빈 결과로 정상 종료하게 둔다.
-        conn.execute(text("""
-            UPDATE agent_dispatch SET status='done',updated_at=clock_timestamp()
-            WHERE org_id=:org AND id=ANY(CAST(:ids AS uuid[])) AND status='open' AND lease_until IS NULL
-        """), dict(org=org, ids=dispatch_ids))
+        store.close_unclaimed(conn, org, dispatch_ids)
     return dispatch_ids, {r["dispatch_id"]: r["check_id"] for r in dispatch_links}
 
 
@@ -141,10 +134,7 @@ def removed(conn, user, event):
     conn.execute(text("""
         SELECT id FROM event_checks WHERE org_id=:org AND id=ANY(CAST(:ids AS uuid[])) FOR UPDATE
     """), dict(org=org, ids=matched_ids)).all()
-    conn.execute(text("""
-        UPDATE event_checks SET conflicts=jsonb_set(conflicts,'{0,cancelled}','true'::jsonb)
-        WHERE org_id=:org AND id=ANY(CAST(:ids AS uuid[]))
-    """), dict(org=org, ids=matched_ids))
+    checks.cancel_document_checks(conn, org, matched_ids)
 
     dispatch_ids, check_of_dispatch = _close_dispatches(conn, org, matched_ids)
     room_last_check = {}
@@ -226,10 +216,7 @@ def reconfirmed(conn, user, body, occasion):
                title=body["title"], day=str(body["date"]))).scalars().all()
     if not rows:
         return
-    conn.execute(text("""
-        UPDATE event_checks SET conflicts=jsonb_set(conflicts,'{0,cancelled}','true'::jsonb)
-        WHERE org_id=:org AND id=ANY(CAST(:ids AS uuid[]))
-    """), dict(org=org, ids=rows))
+    checks.cancel_document_checks(conn, org, rows)
     _close_dispatches(conn, org, rows)
 
 
