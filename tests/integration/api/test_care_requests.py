@@ -244,7 +244,7 @@ def test_note_lines_show_current_care_state_and_sync_completion(client, parent, 
         return note, next(line for line in note["content"]["items"] if line["source"]["request_id"] == rid)
     original, line = note_line()
     assert line["key"] == kind and line["request_status"] == "received"
-    expected = ("투약 요청이 있어요. 정보를 확인해 주세요." if kind == "medication" else
+    expected = ("투약 요청을 받았어요. 선생님이 내용을 확인하고 있어요." if kind == "medication" else
                 "하늘이 보호자 인계 요청이 있었어요")
     assert line["value"] == expected
     before = line["value"]
@@ -901,7 +901,7 @@ def test_legacy_pickup_time_is_null_without_extracting_body_or_changing_note(
     assert request["care"]["pickup_time"] is None
     legacy = {**request, "care": {k: v for k, v in request["care"].items() if k != "pickup_time"}}
     assert care_lines([request]) == care_lines([legacy])
-    assert care_lines([request])[0]["value"] == "귀가 요청이 있어요. 정보를 확인해 주세요."
+    assert care_lines([request])[0]["value"] == "하원 요청을 받았어요. 선생님이 내용을 확인하고 있어요."
 
 
 @pytest.mark.parametrize("changed", [False, True])
