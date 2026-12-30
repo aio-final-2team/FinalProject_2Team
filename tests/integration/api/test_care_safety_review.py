@@ -217,3 +217,18 @@ def test_actual_time_must_match_the_date_the_staff_saw_even_if_ai_moved_it_witho
     done = call(client, teacher, rid, "complete", actual_time="12:40")
     assert done.status_code == 200, done.text
     assert done.json()["care"]["actual_at"].startswith(str(yesterday) + "T12:40")
+
+
+def test_midnight_does_not_treat_yesterdays_late_time_as_todays_future(
+    client, parent, care_backend, clock, monkeypatch
+):
+    from app.core.errors import ApiError
+
+    at = clock.replace(hour=0, minute=10)
+    monkeypatch.setattr(core_care, "care_now", lambda: at)
+    yesterday = at.date() - timedelta(days=1)
+    assert core_care.medication_actual_at({"care_date": yesterday}, "23:50", yesterday).startswith(
+        str(yesterday) + "T23:50"
+    )
+    with pytest.raises(ApiError):
+        core_care.medication_actual_at({"care_date": at.date()}, "23:50", at.date())
