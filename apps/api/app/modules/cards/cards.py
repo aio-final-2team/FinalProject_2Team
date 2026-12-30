@@ -66,6 +66,15 @@ def _lock_items(conn, card, req, decision):
                                current_version=card["version"])
             raise ApiError(409, "CARD_VERSION_CONFLICT", current_version=card["version"])
     if decision == "reassign":
+        # 같은 글의 다른 질문(형제 배정)을 아직 AI가 읽는 중이면 담당이 갈라지지 않게 막아요.
+        if conn.scalar(text("""
+            SELECT EXISTS (
+                SELECT FROM agent_dispatch d
+                JOIN agent_dispatch o ON (o.org_id,o.incident_id,o.input_version)=(d.org_id,d.incident_id,d.input_version)
+                WHERE d.org_id=:org AND d.id=ANY(:ids) AND o.id<>d.id AND o.seq IS NOT NULL AND o.status='open'
+            )
+        """), dict(org=org, ids=ids)):
+            raise ApiError(409, "INVALID_TRANSITION", "AI가 글을 확인하는 중이에요. 잠시 뒤 다시 눌러 주세요.")
         # 보내기를 막는 보류는 그대로 두고 담당만 바꿔요. 멈춘 상태는 새 담당에게 그대로 이어져요.
         return [dict(row) for row in links], []
     # shortcut: 배정 주인이 미해제 사유 조회를 제공하면 이 읽기만 교체한다. escalated에도 보류가 남을 수 있다.
@@ -932,6 +941,11 @@ def reassign(user, card_id, body):
         if req:
             req["assignee_id"] = target["id"]
             intake.assign(connection, user.org_id, req["id"], target["id"])
+        if card["links"]:
+            connection.execute(text("""
+                UPDATE agent_dispatch SET teacher_id=:target,updated_at=clock_timestamp()
+                WHERE org_id=:org AND id=ANY(:ids)
+            """), dict(org=user.org_id, target=target["id"], ids=sorted({r["dispatch_id"] for r in card["links"]})))
         # 멈춘 상태(agent_holds)는 풀지 않고 새 담당에게 그대로 이어져요.
         reset = _move(connection, card, req, target["id"])
         if left:

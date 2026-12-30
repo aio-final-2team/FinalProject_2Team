@@ -21,7 +21,7 @@ export function Reassign({ c }: { c: Card }) {
   const [pick, setPick] = useState<string>();
   const [reason, setReason] = useState("");
 
-  const current = all.find((x) => x.id === c.id)?.assignee;
+  const current = c.assignee ?? all.find((x) => x.id === c.id)?.assignee;
   const list = useTeachers(open);
   /* 지금 담당과 나는 빼고, 이름 옆에 지금 맡은 반을 붙인다 */
   const teachers = useMemo(
