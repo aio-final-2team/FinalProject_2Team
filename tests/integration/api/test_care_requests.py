@@ -1,5 +1,6 @@
 """T46 팀 확인 전 초안: 보호자 요청부터 실제 확인·완료와 알림장까지 두 모드로 검사해요."""
 
+from datetime import timedelta
 from uuid import UUID, uuid4
 
 import pytest
@@ -336,6 +337,22 @@ def notices(mode, rid):
     with transaction() as connection:
         return [dict(n) for n in connection.execute(text("SELECT * FROM notifications WHERE request_id=:id ORDER BY id"),
                                                    {"id": rid}).mappings()]
+
+
+def test_notice_names_the_day_when_a_past_request_is_finished_today(client, parent, teacher, care_backend):
+    """6일 전 하원을 오늘 마치면 보호자 알림에 그날 날짜가 적혀요. 오늘 것은 전과 같아요."""
+    past = store.now().date() - timedelta(days=6)
+    for day, bodies in ((None, ["선생님 확인 완료", "인계 완료"]),
+                        (past, [f"{past.month}월 {past.day}일 요청 · {label}" for label in ("선생님 확인 완료", "인계 완료")])):
+        rid = create(client, parent, "pickup").json()["request"]["id"]
+        if day and care_backend == "mock":
+            store.state().requests[UUID(rid)].care_date = day
+        elif day:
+            with transaction() as connection:
+                connection.execute(text("UPDATE requests SET care_date=:day WHERE id=:id"), {"day": day, "id": rid})
+        for step in ("confirm", "complete"):
+            assert decide(client, teacher, rid, step, pickup_guardian_id=str(seed.PARENT)).status_code == 200
+        assert [n["body"] for n in notices(care_backend, rid) if n["kind"] in ("care_confirmed", "completed")] == bodies
 
 
 def test_unregistered_pickup_is_marked_and_director_notified_once(client, parent, teacher, care_backend):

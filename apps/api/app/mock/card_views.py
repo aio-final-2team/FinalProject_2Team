@@ -85,6 +85,12 @@ def item(card):
             "finished_at": finished_at(card.status, card.closed_at, req and req.status, req and req.closed_at)}
 
 
+def finished_report(card):
+    """지시를 마쳐 같은 글의 답장 카드가 이어받은 보고(DB의 without_finished_reports와 같아요)."""
+    return card.kind == "director_report" and card.status == "done" and any(
+        c.kind != "director_report" and c.status != "rejected" for c in store.cards_of(card.request_id))
+
+
 def listing(user, filter, request_type, risk_level, kind, assignee, page, size):
     def bucket(card):  # 담당이 바뀐 글은 옛 담임에게 '대기 중'이에요(DB와 같은 판정)
         found = inbox_filter(card)
@@ -99,7 +105,7 @@ def listing(user, filter, request_type, risk_level, kind, assignee, page, size):
         store.expire()
         candidates = []
         for card in store.state().cards.values():
-            if not cards.visible_to(user, card):
+            if not cards.visible_to(user, card) or finished_report(card):
                 continue
             row = item(card)
             if ((risk_level and row["risk_level"] != risk_level)
@@ -198,7 +204,8 @@ def overview(user):
         unconfirmed = [store.state().requests[rid] for rid in completed]
         return {"unassigned": sum(inbox_filter(c) == "unassigned" for c in all_cards), "waiting": len(waiting),
                 "delayed": sum(bool(c.due_at and c.due_at < store.now()) for c in waiting),
-                "done_today": sum(c.status == "done" and c.closed_at is not None and c.closed_at.date() == store.now().date() for c in all_cards),
+                "done_today": sum(c.status == "done" and c.closed_at is not None and c.closed_at.date() == store.now().date()
+                                  and not finished_report(c) for c in all_cards),
                 "completed_unconfirmed": sum(r.type == "complaint" and r.status == "completed" and r.parent_confirmed_at is None for r in unconfirmed),
                 "reassignments": [{"card_id": e.card_id, **e.detail, "at": e.created_at} for e in store.state().events
                                   if e.org_id == user.org_id and e.action == "reassigned"

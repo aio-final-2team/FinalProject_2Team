@@ -137,6 +137,7 @@ const cardFromDetail = (data: CardDetail): CardWithReason => {
       id: data.card.assignee.id, name: data.card.assignee.display_name, role: data.card.assignee.role,
     } : undefined,
     parentConfirmedAt: req?.parent_confirmed_at ?? undefined, slots, directorNote: data.director_instruction?.text, history,
+    closed: ["done", "rejected"].includes(data.card.status),
   };
 };
 
@@ -244,3 +245,9 @@ export function useCardAction(id: string, _role: Role) {
 }
 
 export const newKey = () => uuid();
+
+/** 화면을 열어 둔 사이 원장이 말을 남겨 막힌 것이면 서버가 준 안내. 그냥 '바뀌었어요'라고 하면 그 말을 못 보고 답을 보낸다 */
+export const directorSpoke = (e: unknown) => {
+  const { details, message } = (e ?? {}) as { details?: { director_instruction?: boolean }; message?: string };
+  return details?.director_instruction ? message : undefined;
+};

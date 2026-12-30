@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
+import { RELATION_LABEL, type Relation } from "@/api/account";
 import { ApiError } from "@/api/client";
-import { MISSING_LABEL, useCareDecision, useCareRequests, type CareItem, type CareType } from "@/api/care";
+import { MISSING_LABEL, careByDay, careDay, useCareDecision, useCareRequests, type CareItem, type CareType } from "@/api/care";
 import { careOrder } from "@/v2/live/careClock";
+import { dateLabel, todayKST } from "@/domain/notes";
 import { pickupCheck, pickupCheckShort } from "@/domain/wording";
 import { useRequest } from "@/api/requests";
 import { Button } from "@/components/Button";
@@ -25,6 +27,8 @@ export function CareSection({ classroomId, all, initialType = "pickup", request 
   const toast = useToast();
   const [confirming, setConfirming] = useState<CareItem | null>(null);
   const [giving, setGiving] = useState<CareItem | null>(null);
+  const [handing, setHanding] = useState<CareItem | null>(null);
+  const [pastOpen, setPastOpen] = useState(false);
   const [lineOpen, setLineOpen] = useState<string | null>(null);
   const [done, setDone] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -39,16 +43,17 @@ export function CareSection({ classroomId, all, initialType = "pickup", request 
       document.getElementById(`care-request-${target}`)?.scrollIntoView({ block: "nearest" });
     }
   }, [target, q.data]);
-  const isOpen = (c: CareItem) => c.status === "received" || c.status === "assigned";
   const everything = q.data ?? [];
   const list = everything.filter((c) => c.type === tab);
-  const open = list.filter(isOpen);
+  const today = todayKST();
+  /* 오늘 할 것만 '오늘 할 일'에 둔다(담임 오늘 케어와 같은 기준). 지난 날·다음 날 것은 날짜를 붙여 아래에 따로 둔다 */
+  const { now: open, past, next } = careByDay(list, today);
   const closed = list.filter((c) => c.status === "completed" || c.status === "rejected");
   const toConfirm = open.filter((c) => c.next_action === "confirm");
   const toDo = open.filter((c) => c.next_action === "complete").sort((a, b) => careOrder(a) - careOrder(b));
   const warn = (c: CareItem) => (c.type === "pickup" && c.unregistered_pickup ? pickupCheckShort(c) : c.type === "medication" && c.missing_fields.length ? `빠진 정보: ${c.missing_fields.map((f) => MISSING_LABEL[f] ?? f).join(", ")}` : null);
-  const count = (t: "pickup" | "medication") => everything.filter((c) => c.type === t && isOpen(c)).length;
-  const flagged = (t: "pickup" | "medication") => everything.some((c) => c.type === t && isOpen(c) && !!warn(c));
+  const count = (t: "pickup" | "medication") => careByDay(everything, today).now.filter((c) => c.type === t).length;
+  const flagged = (t: "pickup" | "medication") => careByDay(everything, today).now.some((c) => c.type === t && !!warn(c));
   const TABS = [
     { k: "pickup", label: "귀가", n: count("pickup"), dot: flagged("pickup") },
     { k: "medication", label: "투약", n: count("medication"), dot: flagged("medication") },
@@ -111,6 +116,7 @@ export function CareSection({ classroomId, all, initialType = "pickup", request 
           <span className="min-w-0 flex-1">
             <span className="flex items-baseline gap-2">
               {c.child_name && <b className="text-callout">{c.child_name}</b>}
+              {careDay(c) !== today && <span className="text-footnote font-semibold tabular-nums text-ink2">{dateLabel(careDay(c))}</span>}
               {c.medication_time && <span className="text-footnote font-semibold tabular-nums text-ink2">{c.medication_time}</span>}
               {c.type === "pickup" && c.pickup_time && <span className="text-footnote font-semibold tabular-nums text-ink2">{c.pickup_time} 희망</span>}
             </span>
@@ -123,6 +129,30 @@ export function CareSection({ classroomId, all, initialType = "pickup", request 
       </li>
     );
   };
+  const confirmRow = (c: CareItem) => row(c, (
+    <div className="grid grid-cols-[1fr_2fr] gap-2">
+      <button type="button" disabled={busyId === c.id} onClick={() => { setReason(""); setRejecting(c); }} className="h-10 rounded-lg bg-fill text-footnote font-semibold text-ink active:scale-[.97] disabled:opacity-50">거절</button>
+      <button type="button" disabled={busyId === c.id} onClick={() => setConfirming(c)} className="h-10 rounded-lg bg-tint text-footnote font-semibold text-accent-ink active:scale-[.97] disabled:opacity-50">확인했어요</button>
+    </div>
+  ));
+  const doRow = (c: CareItem) => row(c, c.type === "medication" ? (
+    <button type="button" disabled={busyId === c.id} onClick={() => setGiving(c)} className="h-10 rounded-lg bg-tint text-footnote font-semibold text-accent-ink active:scale-[.97] disabled:opacity-50">투약했어요</button>
+  ) : (
+    <div className="grid gap-2">
+      {lineOpen === c.id ? (
+        <input autoFocus value={results[c.id] ?? ""} onChange={(e) => setResults((r) => ({ ...r, [c.id]: e.target.value }))} maxLength={200} aria-label="알림장에 남길 한 줄" placeholder="비우면 “귀가 요청을 완료 처리했어요”" className="h-10 rounded-lg border-[1.5px] border-line bg-card px-3 text-body outline-none focus:border-accent" />
+      ) : (
+        <button type="button" onClick={() => setLineOpen(c.id)} className="h-8 w-fit text-footnote font-semibold text-accent-ink">+ 알림장에 한 줄 남기기</button>
+      )}
+      <div className="grid grid-cols-[1fr_2fr] gap-2">
+        <button type="button" disabled={busyId === c.id} onClick={() => { setReason(""); setRejecting(c); }} className="h-10 rounded-lg bg-fill text-footnote font-semibold text-ink active:scale-[.97] disabled:opacity-50">내용과 달라요</button>
+        <button type="button" disabled={busyId === c.id} onClick={() => (careDay(c) === today ? run(c, () => setLineOpen(null)) : setHanding(c))} className="h-10 rounded-lg bg-tint text-footnote font-semibold text-accent-ink active:scale-[.97] disabled:opacity-50">인계했어요</button>
+      </div>
+    </div>
+  ));
+  const anyRow = (c: CareItem) => (c.next_action === "confirm" ? confirmRow(c) : doRow(c));
+
+  const showPast = pastOpen || past.some((c) => c.id === target);
   const group = (title: string, items: CareItem[], sub: string, render: (c: CareItem) => React.ReactNode) =>
     items.length > 0 && (
       <div className="mt-4">
@@ -146,32 +176,20 @@ export function CareSection({ classroomId, all, initialType = "pickup", request 
       </div>
       <QueryState queries={[q]} skeleton={2} errorTitle="귀가·투약 요청을 불러오지 못했어요">
         {open.length === 0 && (
-          <p className="mt-4 rounded-2xl bg-card p-4 text-center text-callout text-ink2 shadow-card">{closed.length ? `${TYPE[tab].label} 요청 ${closed.length}건을 모두 처리했어요` : `들어온 ${TYPE[tab].label} 요청이 없어요`}</p>
+          <p className="mt-4 rounded-2xl bg-card p-4 text-center text-callout text-ink2 shadow-card">{closed.some((c) => careDay(c) === today) ? `오늘 ${TYPE[tab].label} 요청을 모두 처리했어요` : `오늘 할 ${TYPE[tab].label} 요청이 없어요`}</p>
         )}
-        {group("확인할 요청", toConfirm, `${toConfirm.length}건`, (c) =>
-          row(c, (
-            <div className="grid grid-cols-[1fr_2fr] gap-2">
-              <button type="button" disabled={busyId === c.id} onClick={() => { setReason(""); setRejecting(c); }} className="h-10 rounded-lg bg-fill text-footnote font-semibold text-ink active:scale-[.97] disabled:opacity-50">거절</button>
-              <button type="button" disabled={busyId === c.id} onClick={() => setConfirming(c)} className="h-10 rounded-lg bg-tint text-footnote font-semibold text-accent-ink active:scale-[.97] disabled:opacity-50">확인했어요</button>
-            </div>
-          )),
-        )}
-        {group("오늘 할 일", toDo, tab === "medication" ? "시각 순" : "희망 시각 순", (c) =>
-          row(c, c.type === "medication" ? (
-            <button type="button" disabled={busyId === c.id} onClick={() => setGiving(c)} className="h-10 rounded-lg bg-tint text-footnote font-semibold text-accent-ink active:scale-[.97] disabled:opacity-50">투약했어요</button>
-          ) : (
-            <div className="grid gap-2">
-              {lineOpen === c.id ? (
-                <input autoFocus value={results[c.id] ?? ""} onChange={(e) => setResults((r) => ({ ...r, [c.id]: e.target.value }))} maxLength={200} aria-label="알림장에 남길 한 줄" placeholder="비우면 “귀가 요청을 완료 처리했어요”" className="h-10 rounded-lg border-[1.5px] border-line bg-card px-3 text-body outline-none focus:border-accent" />
-              ) : (
-                <button type="button" onClick={() => setLineOpen(c.id)} className="h-8 w-fit text-footnote font-semibold text-accent-ink">+ 알림장에 한 줄 남기기</button>
-              )}
-              <div className="grid grid-cols-[1fr_2fr] gap-2">
-                <button type="button" disabled={busyId === c.id} onClick={() => { setReason(""); setRejecting(c); }} className="h-10 rounded-lg bg-fill text-footnote font-semibold text-ink active:scale-[.97] disabled:opacity-50">내용과 달라요</button>
-                <button type="button" disabled={busyId === c.id} onClick={() => run(c, () => setLineOpen(null))} className="h-10 rounded-lg bg-tint text-footnote font-semibold text-accent-ink active:scale-[.97] disabled:opacity-50">인계했어요</button>
-              </div>
-            </div>
-          )),
+        {group("확인할 요청", toConfirm, `${toConfirm.length}건`, confirmRow)}
+        {group("오늘 할 일", toDo, tab === "medication" ? "시각 순" : "희망 시각 순", doRow)}
+        {group("다음 날 할 일", next, `${next.length}건`, anyRow)}
+
+        {past.length > 0 && (
+          <div className="mt-5">
+            <button type="button" aria-expanded={showPast} onClick={() => setPastOpen((v) => !v)} className="flex w-full items-center justify-between px-1 text-headline font-bold">
+              <span>지난 날 못 마친 요청 <span className="text-footnote font-semibold text-danger">{past.length}건</span></span>
+              <Icon name="chevR" className={`size-4 text-ink2 transition-transform ${showPast ? "rotate-90" : ""}`} />
+            </button>
+            {showPast && <ul className="mt-2 overflow-hidden rounded-2xl bg-card shadow-card">{past.map(anyRow)}</ul>}
+          </div>
         )}
 
         {closed.length > 0 && (
@@ -187,6 +205,17 @@ export function CareSection({ classroomId, all, initialType = "pickup", request 
 
       {confirming && <ConfirmSheet c={confirming} busy={busyId === confirming.id} onClose={() => setConfirming(null)} onReject={() => { const c = confirming; setConfirming(null); setReason(""); setRejecting(c); }} onConfirm={() => run(confirming, () => setConfirming(null))} />}
       {giving && <GiveSheet onMissed={() => { const c = giving; setGiving(null); setReason(""); setRejecting(c); }} c={giving} busy={busyId === giving.id} line={results[giving.id] ?? ""} setLine={(v) => setResults((r) => ({ ...r, [giving.id]: v }))} onClose={() => setGiving(null)} onDone={() => run(giving, () => setGiving(null))} />}
+
+      {handing && (
+        <Sheet open onClose={() => setHanding(null)} title={`${handing.child_name ?? ""} 귀가`.trim()}>
+          <OtherDay c={handing} />
+          <Original id={handing.id} type="pickup" />
+          <div className="grid grid-cols-[1fr_2fr] gap-2">
+            <Button variant="plain" onClick={() => setHanding(null)}>닫기</Button>
+            <Button loading={busyId === handing.id} onClick={() => run(handing, () => { setHanding(null); setLineOpen(null); })}>인계했어요</Button>
+          </div>
+        </Sheet>
+      )}
 
       <Sheet open={!!rejecting} onClose={() => setRejecting(null)} title={COPY.title}>
         <p className="text-footnote text-ink2">{rejecting?.child_name ? `${rejecting.child_name}의 ` : ""}{rejecting ? TYPE[rejecting.type].label : ""} 요청이에요. 적은 사유가 보호자에게 전달돼요.</p>
@@ -208,12 +237,19 @@ export function CareSection({ classroomId, all, initialType = "pickup", request 
   );
 }
 
+/** 오늘이 아닌 날의 요청을 처리할 때만 보인다. 누르면 보호자께 알림이 지금 가니 날짜부터 알린다 */
+function OtherDay({ c }: { c: CareItem }) {
+  const day = careDay(c);
+  if (day === todayKST()) return null;
+  return <p role="note" className="text-callout font-semibold">{dateLabel(day)} 요청이에요. {c.next_action === "complete" && `실제로 ${c.type === "medication" ? "먹였을" : "인계했을"} 때만 눌러 주세요. `}보호자께는 지금 알림이 가요.</p>;
+}
+
 /** 보호자가 적은 원문(상세 API). AI가 고치지 않은 값 그대로 보여 준다(NFR-03) */
 function Original({ id, type }: { id: string; type: CareItem["type"] }) {
   const d = useRequest(id).data?.care;
   const rows = type === "medication"
     ? [["약", d?.medication_name], ["양", d?.medication_dose], ["시각", d?.medication_time]]
-    : [["데리러 오는 분", d?.pickup_name], ["관계", d?.pickup_relation]];
+    : [["데리러 오는 분", d?.pickup_name], ["관계", RELATION_LABEL[d?.pickup_relation as Relation] ?? d?.pickup_relation]];
   return (
     <div className="rounded-xl bg-g px-3 py-2.5 text-footnote">
       <span className="text-caption font-semibold text-ink2">보호자가 적은 내용 그대로예요</span>
@@ -234,6 +270,7 @@ function ConfirmSheet({ c, busy, onClose, onConfirm, onReject }: { c: CareItem; 
   const unregistered = c.type === "pickup" && c.unregistered_pickup;
   return (
     <Sheet open onClose={onClose} title={`${c.child_name ?? ""} ${TYPE[c.type].label} 요청 확인`.trim()}>
+      <OtherDay c={c} />
       <Original id={c.id} type={c.type} />
       {unregistered && (
         <>
@@ -256,6 +293,7 @@ function GiveSheet({ c, busy, line, setLine, onClose, onDone, onMissed }: { onMi
   return (
     <Sheet open onClose={onClose} title={`${c.child_name ?? ""} 투약`.trim()}>
       <p className="-mt-1 text-footnote text-ink2">투약 전에 보호자 원문을 한 번 더 봐 주세요</p>
+      <OtherDay c={c} />
       <Original id={c.id} type="medication" />
       <label className="grid gap-1.5">
         <span className="text-footnote font-semibold">알림장에 남길 한 줄 (선택)</span>

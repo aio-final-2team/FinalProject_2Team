@@ -139,6 +139,30 @@ def test_instruction_stays_when_follow_up_comes_before_any_answer(db_client, see
     assert [e["location"] for e in detail["evidence"]] == ["원장님 지시"]
 
 
+def test_note_left_on_a_reply_card_never_reaches_the_ai(db_client, seeded_db, monkeypatch):
+    """원장이 답장 카드에 바로 남긴 말도 AI에는 가지 않고, 이어 물은 뒤의 새 카드에 그대로 보여요. AI 재점검도 막지 않아요."""
+    upload(f"[TEST] 방학 중 돌봄 안내 {QUOTE}")
+    model(monkeypatch, _write)
+    with seeded_db.begin() as conn:
+        req, _ = commands.intake(conn, users.get_user(seed.PARENT), type="inquiry", child_id=seed.CHILD,
+                                 body=VACATION + CARE, client_request_id=str(uuid4()), trace_id="[TEST]", design="a")
+    rid = req["id"]
+    run_all(seeded_db, rid, Planner(VACATION + CARE))
+    first, = _open_cards(seeded_db, rid)
+    said = db_client.post(f"{BASE}/cards/{first['id']}/instructions", headers=auth(seed.DIRECTOR),
+                          json=dict(version=first["version"], instruction=INSTRUCTION))
+    assert said.status_code == 200, said.text
+    with seeded_db.begin() as conn:  # 원장 말로 오른 판은 사람이 초안을 고친 것이 아니에요
+        cards.update_card(conn, ORG, first["id"], first["version"] + 1, {"draft": {"text": "[TEST] 다시 점검한 초안"}})
+        assert cards.get_card(conn, ORG, first["id"])["draft"]["text"] == "[TEST] 다시 점검한 초안"
+    seen = _spy(monkeypatch)
+    assert db_client.post(f"{BASE}/requests/{rid}/messages", headers=auth(seed.PARENT), json={"body": SHOES}).status_code == 201
+    run_all(seeded_db, rid, Planner(SHOES))
+    card, _ = _open_cards(seeded_db, rid)
+    assert _detail(db_client, card["id"])["director_instruction"]["text"] == INSTRUCTION
+    assert any("돌봄 되는지도요" in text_ for text_ in seen) and not any("행정실" in text_ for text_ in seen)
+
+
 TRIP = f"{EVENT} 준비물이랑 출발 시각 알려 주세요"
 THANKS = "[TEST] 네 감사합니다"
 

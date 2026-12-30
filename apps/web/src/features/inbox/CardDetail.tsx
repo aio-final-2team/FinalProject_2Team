@@ -2,7 +2,7 @@ import { showText } from "@/domain/wording";
 import { AGENT } from "@/domain/agentNames";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router";
-import { newKey, useCard, useCardAction } from "@/api/cards";
+import { directorSpoke, newKey, useAllCards, useCard, useCardAction } from "@/api/cards";
 import { useMyConsultation, useReviewList, type StaffReview } from "@/api/reviews";
 import { useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/api/client";
@@ -21,6 +21,7 @@ import type { Card, CardAction, RejectionCode, RiskCategory, Role } from "@/doma
 import { dayKST, fmtDateTime } from "@/domain/datetime";
 import { dateLabel, todayKST } from "@/domain/notes";
 import { WARNING } from "@/domain/cardWarnings";
+import { turnLine } from "@/domain/turn";
 import { BackLink } from "./InboxPage";
 import { useSession } from "@/app/session";
 
@@ -118,6 +119,10 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
   const directorReply = director && c?.kind === "reply_draft" && c.assignee?.id === user?.id;
   const reviewConsult = !director && c?.kind === "consult_slots" && c.risk === "judge"
     && (c.hasDispatch || state?.reviewCard === id);
+  /* 원장이 남의 글을 읽는 화면. 담임이 할 일("직접 답을 써 주세요")을 원장에게 시키지 않는다 */
+  const reading = director && !directorReply;
+  /* 급한지 못 정해 올라온 보고는 원장이 정해야 담임이 답할 수 있다. 지시보다 먼저 고르게 한다 */
+  const judging = reading && c?.kind === "director_report" && c.risk === "judge" && c.status === "escalated" && !c.closed;
   const active = c && !["completed", "rejected", "sent_or_booked"].includes(c.status);
   const checking = reviewConsult && !!active;
   const reviews = useReviewList(checking ? id : false);
@@ -156,7 +161,7 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
     setReason("");
     setReasonCode(undefined);
     setRiskCode(undefined);
-    setText("");
+    setText(k === "note" ? c?.directorNote ?? "" : ""); /* 고칠 때는 앞서 남긴 지시에서 이어 쓴다 */
     setSheet(k);
   };
   /** 실패 처리: 판 충돌·이미 처리됨은 최신 상세를 다시 불러오고, 그 밖의 실패는 다시 시도를 준다 */
@@ -168,8 +173,10 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
       return;
     }
     if (error instanceof ApiError && (error.code === "CARD_VERSION_CONFLICT" || error.code === "ALREADY_DECIDED")) {
-      setSheet(null);
+      if (sheet !== "note") setSheet(null); /* 원장이 쓰던 말은 그대로 두고 다시 누르게 한다 */
       qc.invalidateQueries({ queryKey: ["cards"] });
+      const spoke = director ? undefined : directorSpoke(error);
+      if (spoke) return toast({ kind: "error", title: "원장님이 말을 남겼어요", sub: "새로 불러왔어요.\n읽어 보고 다시 눌러 주세요" });
       toast({ kind: "error", title: error.code === "ALREADY_DECIDED" ? "이미 처리된 카드예요" : "카드가 방금 바뀌었어요", sub: "최신 내용으로 다시 불러왔어요.\n확인하고 다시 처리해 주세요" });
       return;
     }
@@ -177,6 +184,13 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
     if (sending && error instanceof ApiError && error.code === "INVALID_TRANSITION") {
       refresh();
       toast({ kind: "error", title: "이대로는 보낼 수 없어요", sub: "확인한 내용으로 고쳐 쓰면 보낼 수 있어요", action: { label: "고쳐 쓰기", run: editNow } });
+      return;
+    }
+    /* 끝난 글처럼 다시 눌러도 안 되는 것은 서버가 준 까닭을 그대로 알린다 */
+    if (sheet === "note" && error instanceof ApiError && error.code === "INVALID_TRANSITION") {
+      setSheet(null);
+      qc.invalidateQueries({ queryKey: ["cards"] });
+      toast({ kind: "error", title: "말을 남기지 못했어요", sub: error.message });
       return;
     }
     toast({ kind: "error", title: "처리하지 못했어요", sub: error instanceof ApiError ? "서버에서 처리하지 못했어요.\n잠시 뒤 다시 눌러 주세요" : "연결을 확인하고 다시 눌러 주세요", action: { label: "다시 시도", run: retry } });
@@ -310,7 +324,7 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
             <br />
             {/* 슈퍼바이저 에이전트가 준 이유 한 줄이 있으면 그 문장, 없으면 예전 기본 문구 */}
             {reviewConsult ? c.riskReason || "AI 판단이 확실하지 않아 선생님 확인이 필요해요" : (
-              <>{c.riskReason ? `${c.riskReason.replace(/[\s.!?]+$/, "")}.` : "AI가 급한 일인지 정하지 못했어요."} 일반이나 긴급으로 다시 분류해 주세요.</>
+              <>{c.riskReason ? `${c.riskReason.replace(/[\s.!?]+$/, "")}.` : "AI가 급한 일인지 정하지 못했어요."} {reading && !judging ? "담임이 일반인지 긴급인지 정해요." : "일반이나 긴급으로 다시 분류해 주세요."}</>
             )}
           </p>
         </div>
@@ -350,9 +364,10 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
       )}
       {/* 12/18 성주·캔버스 V2T13: 맨 위는 맡은 AI가 '확인할 것' 한 문장. 나머지 경고는 같은 칸 아래 작은 줄, AI 과정은 맨 아래 처리 기록 */}
       {!reportOnly && c.kind !== "rule_proposal" && c.risk !== "urgent" && isOpen && (() => {
-        const issues = [...(c.warnings ?? []).map((w) => WARNING[w] ?? w), ...(c.check && !c.check.passed ? c.check.issues ?? [] : [])];
+        if (reading && c.closed) return null;
+        const issues = [...(reading ? [] : c.warnings ?? []).map((w) => WARNING[w] ?? w), ...(c.check && !c.check.passed ? c.check.issues ?? [] : [])];
         const who = c.type === "consult" ? AGENT.schedule : AGENT.reply;
-        const line = issues[0] ?? (c.slots ? "보호자가 고른 시간 중 하나를 확정해 주세요." : !c.draft ? "근거 자료를 찾지 못했어요. 직접 답을 써 주세요." : "초안이 근거와 맞는지 확인하고 보내 주세요.");
+        const line = issues[0] ?? (reading ? (c.slots ? "보호자가 고른 시간 중 하나를 담임이 정해요." : !c.draft ? "근거 자료를 찾지 못해 담임이 직접 답을 써요." : "담임이 초안을 확인하고 보내요.") : c.slots ? "보호자가 고른 시간 중 하나를 확정해 주세요." : !c.draft ? "근거 자료를 찾지 못했어요. 직접 답을 써 주세요." : "초안이 근거와 맞는지 확인하고 보내 주세요.");
         return (
           <CheckLine who={who} more={issues.length > 1 ? <ul className="mt-1.5 grid gap-1 text-footnote text-ink2">{issues.slice(1).map((t) => <li key={t}>· {t}</li>)}</ul> : undefined}>
             {line}
@@ -408,14 +423,14 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
       {c.risk === "normal" && !!c.draft && (
         <div className="grid gap-1.5">
           <div className="ml-auto grid w-[92%] gap-1.5 rounded-2xl rounded-br-sm border-[1.5px] border-lav bg-card px-4 py-3">
-            <span className="text-footnote font-bold text-lav">{c.status === "awaiting_review" || c.status === "escalated" ? "AI 초안 · 고칠 수 있어요" : "보낸 답"}</span>
-            {newer && isOpen && !director && (
+            <span className="text-footnote font-bold text-lav">{reading && active && !c.closed ? "AI 초안 · 아직 안 보냈어요" : c.status === "awaiting_review" || c.status === "escalated" ? "AI 초안 · 고칠 수 있어요" : "보낸 답"}</span>
+            {newer && isOpen && !reading && (
               <p className="flex items-center justify-between gap-2 rounded-lg bg-card px-2.5 py-1.5 text-footnote">
                 {draftAgent ? `${draftAgent}가 새 초안을 썼어요` : "새 초안이 도착했어요"}
                 <button type="button" onClick={() => { setDraft(c.draft ?? ""); base.current = c.draft; setNewer(false); }} className="font-semibold text-accent-ink">새 초안으로 바꾸기</button>
               </p>
             )}
-            {isOpen && !director && c.status !== "sent_or_booked" ? (
+            {isOpen && !reading && c.status !== "sent_or_booked" ? (
               <textarea ref={answer} value={draft} onChange={(e) => editDraft(e.target.value)} rows={4} className="w-full resize-y bg-transparent text-[15px] leading-relaxed outline-none" aria-label={`${draftLabel} 고치기`} />
             ) : (
               <p className="text-[15px] leading-relaxed">{c.draft}</p>
@@ -463,15 +478,15 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
       )}
 
       {/* 아래 고정 행동 칸 */}
-      {(isOpen || unowned) && !reportOnly && (
+      {(isOpen || unowned || (reading && c.requestId !== "-")) && !reportOnly && !(reading && c.kind === "rule_proposal") && (
         <div data-bottom-bar className={`glass fixed inset-x-0 z-20 bottom-[calc(64px+env(safe-area-inset-bottom))] bg-bar px-4 pb-[calc(12px+var(--tab-lift,0px))] pt-3 shadow-[0_-1px_0_var(--sep)] backdrop-blur-xl backdrop-saturate-[1.8] lg:sticky lg:bottom-4 lg:mx-0 lg:rounded-2xl lg:shadow-[0_8px_30px_rgba(11,31,58,.12),0_0_0_.5px_var(--sep)]`}>
           <div className="mx-auto grid max-w-[720px] gap-2">
-            {unowned ? <Reassign c={c} /> : director && !directorReply ? <DirectorActions c={c} open={open} /> : reviewConsult && !resume
+            {unowned ? <Reassign c={c} /> : reading && !judging ? <DirectorActions c={c} open={open} /> : reviewConsult && !resume
               ? <ReviewedConsultation loading={loading} failed={reviews.isError || mine.isError}
                   pending={pending ?? []} count={mine.data} refresh={refresh} ready={ready}>
                   <ConsultActions open={open} slot={slot} />
                 </ReviewedConsultation>
-              : <TeacherActions c={c} open={open} draft={draft} editNow={editNow} slot={slot} pending={pendingSend || act.isPending} run={run} directorReply={directorReply} />}
+              : <TeacherActions c={c} open={open} draft={draft} editNow={editNow} slot={slot} pending={pendingSend || act.isPending} run={run} directorReply={director} />}
           </div>
         </div>
       )}
@@ -533,16 +548,16 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
         <Button variant="plain" size="sm" onClick={() => setSheet(null)}>취소</Button>
       </Sheet>
 
-      <Sheet open={sheet === "note"} onClose={() => setSheet(null)} title="담임에게 지시 남기기">
+      <Sheet open={sheet === "note"} onClose={() => setSheet(null)} title={c.directorNote ? "담임에게 남긴 지시 고치기" : "담임에게 지시 남기기"}>
         <textarea value={text} onChange={(e) => setText(e.target.value)} rows={4} placeholder="예: 규정은 유지하되 개별 기상 시간 조정은 허용해 주세요." className="rounded-xl bg-g px-3.5 py-3 text-[15px] outline-none focus:shadow-[0_0_0_4px_var(--tint)]" />
-        <Button loading={act.isPending} lockedReason={text.trim().length < 2 ? "지시 내용을 써 주세요" : undefined} onClick={() => run({ action: "note", text }, { title: "지시를 남겼어요", sub: "담임 카드에 보여요" })}>남기기</Button>
+        <Button loading={act.isPending} lockedReason={text.trim().length < 2 ? "지시 내용을 써 주세요" : text.trim() === c.directorNote ? "고칠 말을 써 주세요" : undefined} onClick={() => run({ action: "note", text }, { title: c.directorNote ? "지시를 고쳤어요" : "지시를 남겼어요", sub: c.assignee ? "담임이 이 글에서 볼 수 있어요" : "담당을 정하면 그 선생님이 볼 수 있어요" })}>남기기</Button>
         <Button variant="plain" size="sm" onClick={() => setSheet(null)}>취소</Button>
       </Sheet>
 
       <Sheet open={sheet === "reclassify"} onClose={() => setSheet(null)} title="긴급 사유를 골라 주세요">
         <ReasonChips<RiskCategory> options={RISK_REASONS} value={riskCode} onChange={setRiskCode} />
         <Button loading={act.isPending} lockedReason={riskCode ? undefined : "긴급 사유를 골라 주세요"} onClick={() => {
-          if (riskCode) run({ action: "reclassify", risk: "urgent", riskCategory: riskCode, reason: `담임 판단 · ${RISK_REASONS[riskCode]}` }, { title: "긴급으로 분류했어요", sub: "원장님께도 알렸어요" });
+          if (riskCode) run({ action: "reclassify", risk: "urgent", riskCategory: riskCode, reason: `${director ? "원장" : "담임"} 판단 · ${RISK_REASONS[riskCode]}` }, { title: "긴급으로 분류했어요", sub: director ? "지시를 남기면 담임이 이어서 답해요" : "원장님께도 알렸어요" });
         }}>긴급으로 분류</Button>
         <Button variant="plain" size="sm" onClick={() => setSheet(null)}>취소</Button>
       </Sheet>
@@ -595,7 +610,7 @@ function TeacherActions({ c, open, draft, editNow, slot, pending, run, directorR
       <>
         <p className="text-center text-sub text-ink2">일반이나 긴급으로 다시 분류해 주세요</p>
         <div className="grid grid-cols-2 gap-2">
-          <Button variant="tinted" loading={pending} onClick={() => run({ action: "reclassify", risk: "normal", reason: directorReply ? "원장 판단" : "담임 판단" }, { title: "일반으로 분류했어요", sub: "확인 필요로 옮겼어요" })}>일반으로</Button>
+          <Button variant="tinted" loading={pending} onClick={() => run({ action: "reclassify", risk: "normal", reason: directorReply ? "원장 판단" : "담임 판단" }, { title: "일반으로 분류했어요", sub: directorReply ? "이제 담임이 답할 수 있어요" : "확인 필요로 옮겼어요" })}>일반으로</Button>
           <Button variant="navy" loading={pending} onClick={() => open("reclassify")}>긴급으로</Button>
         </div>
       </>
@@ -627,13 +642,25 @@ function TeacherActions({ c, open, draft, editNow, slot, pending, run, directorR
 }
 
 function DirectorActions({ c, open }: { c: Card; open: (k: SheetKind) => void }) {
+  const all = useAllCards();
+  if (c.requestId === "-") return <Reassign c={c} />; /* 보호자 글이 아닌 카드(반 알림장)는 담당만 바꾼다 */
+  const others = all.filter((x) => x.requestId === c.requestId && x.id !== c.id && x.inboxFilter !== "done");
+  /* 담임이 보고의 지시를 기다리는 동안 답장 카드에 남긴 말은 담임을 풀어 주지 못한다. 보고로 보낸다 */
+  const report = c.kind !== "director_report" && c.status === "escalated" ? others.find((x) => x.kind === "director_report") : undefined;
+  const next = c.closed ? others.find((x) => x.kind !== "director_report") : undefined;
+  const over = ["sent_or_booked", "completed", "rejected"].includes(c.status);
+  const rule = over || c.status === "needs_info" ? "" : c.type === "consult" ? "상담 시간은 담임이 정해요." : c.type === "complaint" ? "민원 답은 담임이 확인한 뒤에 나가요." : c.kind === "director_report" && c.status !== "escalated" ? "" : "답은 담임이 확인한 뒤에 나가요.";
+  const link = "flex min-h-11 items-center justify-center rounded-xl bg-tint px-3 font-semibold text-accent-ink";
   return (
     <>
-      <p className="text-center text-sub text-ink2">민원 회신은 담임 승인으로만 나가요</p>
-      <div className="grid grid-cols-2 gap-2">
-        <Reassign c={c} />
-        <Button onClick={() => open("note")}>{c.directorNote ? "지시 고치기" : "지시 남기기"}</Button>
-      </div>
+      <p role="status" className="text-center text-sub text-ink2"><b className="text-ink">{turnLine(c, next)}</b>{rule && <><br />{rule}</>}</p>
+      {next ? <Link to={`/director/inbox/${next.id}`} className={link}>담임 글에서 지시 고치기</Link> : !c.closed && !over && (
+        <div className="grid grid-cols-2 gap-2">
+          <Reassign c={c} />
+          {report ? <Link to={`/director/inbox/${report.id}`} className={link}>원장 보고에서 지시하기</Link>
+            : <Button onClick={() => open("note")}>{c.directorNote ? "지시 고치기" : "지시 남기기"}</Button>}
+        </div>
+      )}
     </>
   );
 }

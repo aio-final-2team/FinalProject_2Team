@@ -4,10 +4,11 @@ from sqlalchemy import text
 
 from app.api.labels import parent_label
 from app.core.care import unregistered_pickup_key
-from app.core.constants import (CARE_REQUEST_TYPES, CARE_MESSAGE_NOTICE, CARE_UPDATED_NOTICE, UNREGISTERED_PICKUP_CHECK,
-                                care_report_body, care_undone_body, consultation_booking_body, notification_title,
+from app.core.constants import (CARE_REQUEST_TYPES, CARE_MESSAGE_NOTICE, CARE_UPDATED_NOTICE, DIRECTOR_NOTE_NOTICE,
+                                UNREGISTERED_PICKUP_CHECK,
+                                care_done_body, care_report_body, care_undone_body, consultation_booking_body, notification_title,
                                 rejection_body)
-from app.core.schedule import IMMEDIATE_KINDS, deliver_after
+from app.core.schedule import IMMEDIATE_KINDS, KST, deliver_after
 from app.modules.notifications import audit
 
 
@@ -111,6 +112,11 @@ def notify_event(connection, event, req, card):
             enqueue(connection, event, None, card["assignee_id"], "new_card")
         return
     to, action = event["to_status"], event["action"]
+    if action == "instructed" and to is None:  # 원장이 말만 남긴 글이에요. 말의 내용은 알림에 싣지 않아요.
+        teacher = req["assignee_id"] if card["kind"] == "director_report" else card["assignee_id"]
+        if teacher and teacher != event["actor_id"]:
+            enqueue(connection, event, req, teacher, "new_card", DIRECTOR_NOTE_NOTICE)
+        return
     if req.get("type") == "consultation" and action == "cancelled":
         # 상담 취소는 상태 알림(반려·정보 요청)과 겹치지 않게 취소 알림 하나만 보내요.
         from app.modules.consultations import cancellation
@@ -168,7 +174,9 @@ def notify_event(connection, event, req, card):
             enqueue(connection, event, req, recipient, "care_requested")
         elif event["detail"].get("care_decision") in ("confirm", "complete"):
             enqueue(connection, event, req, req["requester_id"],
-                    "care_confirmed" if to == "assigned" else "completed", parent_label(to, req["type"], req["assignee_id"]))
+                    "care_confirmed" if to == "assigned" else "completed",
+                    care_done_body(parent_label(to, req["type"], req["assignee_id"]),
+                                   req.get("care_date") or req["created_at"].astimezone(KST).date(), event["created_at"]))
         return
     if action == "message_added":
         from app.modules.orchestration import store

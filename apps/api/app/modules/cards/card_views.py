@@ -197,11 +197,17 @@ def _bucket(connection, user, card, req):
     return "in_progress" if moved and bucket in ("needs_review", "uncertain") else bucket
 
 
+def without_finished_reports(cards):
+    """지시를 마친 보고는 같은 글의 답장 카드가 이어받아요. 한 글이 '완료'와 '확인 필요'에 함께 보이지 않게 그 카드만 남겨요."""
+    others = {c["request_id"] for c in cards if c["kind"] != "director_report" and c["status"] != "rejected"}
+    return [c for c in cards if c["kind"] != "director_report" or c["status"] != "done" or c["request_id"] not in others]
+
+
 def listing(user, filter, request_type, risk_level, kind, assignee, page, size):
     with transaction() as connection:
         cards = [
             card
-            for card in _expire_visible(connection, user)
+            for card in without_finished_reports(_expire_visible(connection, user))
             if (not kind or card["kind"] == kind) and (not assignee or card["assignee_id"] == user.id)
         ]
         # 건수를 세려고 카드를 다 만들어요. 카드마다 요청을 따로 읽으면 사진이 몰려 CPU가 모자랄 때 받은함부터 느려져요.
@@ -420,6 +426,12 @@ def overview(user):
         result["unassigned"] += connection.scalar(text("""
             SELECT count(*) FROM staff_inbox WHERE org_id=:org AND assignee_id IS NULL
               AND (inbox_filter='on_hold' OR kind='consult_slots' AND card_status='done' AND request_status='sent_or_booked')
+        """), {"org": user.org_id})
+        # 답장이 이어받은 보고는 끝낸 글로 세지 않아요(without_finished_reports).
+        result["done_today"] -= connection.scalar(text("""
+            SELECT count(*) FROM cards c WHERE c.org_id=:org AND c.kind='director_report' AND c.status='done'
+              AND c.closed_at>=date_trunc('day',now()) AND EXISTS (SELECT FROM cards o WHERE o.org_id=c.org_id
+                AND o.request_id=c.request_id AND o.kind<>'director_report' AND o.status<>'rejected')
         """), {"org": user.org_id})
         from app.modules.documents import compare_review, event_review, menu_book
         result["menu_tasks"] = menu_book.overview(connection, user.org_id)

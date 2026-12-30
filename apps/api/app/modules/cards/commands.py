@@ -163,6 +163,15 @@ def save_card(conn: Connection, org_id: UUID, dispatch_id: UUID, draft: CardDraf
         return card["id"]
 
 
+def _drafted_version(conn, card):
+    """원장이 말만 남겨 오른 판은 빼고 세요. 초안은 아무도 손대지 않아서 AI가 다시 점검해 채울 수 있어요."""
+    notes = set(conn.scalars(text("SELECT card_version FROM approvals WHERE org_id=:org_id AND card_id=:id AND decision='instruct'"), card))
+    version = card["version"]
+    while version - 1 in notes:
+        version -= 1
+    return version
+
+
 def _replace(conn, org_id, card_id, expected, changes, *, scope=None):
     from app.modules.cards.cards import version
     from app.modules.requests.redraft import _reopened
@@ -178,10 +187,11 @@ def _replace(conn, org_id, card_id, expected, changes, *, scope=None):
     if expected is not None:
         version(conn, card, expected, approval=False)
     args = dict(org=org_id, id=card_id, version=card["version"])
-    untouched = card["version"] == 1 or _reopened(card) or conn.scalar(text("""
+    drafted = _drafted_version(conn, card)
+    untouched = drafted == 1 or _reopened(card) or conn.scalar(text("""
         SELECT EXISTS (SELECT 1 FROM events WHERE org_id=:org AND card_id=:id AND action='drafted'
                        AND actor_type='agent' AND detail->>'card_version'=CAST(:version AS text))
-    """), args)
+    """), dict(args, version=drafted))
     protected = conn.scalar(text("""
         SELECT EXISTS (SELECT 1 FROM agent_reviews WHERE org_id=:org AND card_id=:id
                        AND status NOT IN ('pending','unassigned','rejected'))

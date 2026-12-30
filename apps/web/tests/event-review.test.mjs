@@ -15,7 +15,7 @@ const { draw, overview } = await fixture(`
   '@/api/client': 'export class ApiError extends Error {}; export const api = (path, init) => { (globalThis.sent ??= []).push([init.method, path, init.body && JSON.parse(init.body)]); };',
   '@/api/documents': 'export const useDocument = () => ({ data: globalThis.doc });',
   '@/api/overview': 'export const useOverview = () => ({ data: { document_tasks: globalThis.tasks, reassignments: [], eval: [] } });',
-  '@/api/care': 'export const useCareRequests = () => ({ data: [] });', '@/api/cards': 'export const useCards = () => ({ data: [] });',
+  '@/api/care': 'export const useCareRequests = () => ({ data: [] }); export const careByDay = () => ({ now: [], past: [], next: [] });', '@/api/cards': 'export const useCards = () => ({ data: [] });',
   '@/app/session': 'export const useSession = () => ({ role: globalThis.role });',
   '@/components/StateView': 'export const StateView = () => null;', '@/components/QueryState': 'export const QueryState = ({ children }) => <>{children}</>;',
   '@/components/ScreenTop': 'export const ScreenTop = () => null;', '@/components/Icon': 'export const Icon = () => null;',

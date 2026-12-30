@@ -130,12 +130,13 @@ def run_claimed_review(conn, event, claim, *, lease_until, inputs=None, note_rev
 
 # 앞 판들에서 나눈 항목. 검토 기록이나 따로 만든 투약·귀가 요청이 있거나 답을 바라지 않는 알림이면 끝난 항목(done)이다.
 # 원장이 정하기 전에 새 글에 밀려 닫힌 보고만 있으면 끝난 것이 아니다. 아무도 보지 못했으니 새 판에서 다시 보고한다.
+# 지시로 정한 보고는 done이라 앞에서 걸린다. 밀려 닫힌 보고에 남은 instruct는 원장이 말만 한 것이다.
 _ITEMS = """
     SELECT d.*,f.flags,f.flags->>'intent'='notice' IS TRUE
            OR EXISTS (SELECT FROM agent_reviews r LEFT JOIN cards c ON (c.org_id,c.id)=(r.org_id,r.card_id)
                       WHERE (r.org_id,r.dispatch_id)=(d.org_id,d.id) AND (c.status IS DISTINCT FROM 'rejected'
                         OR r.kind<>'director_report'
-                        OR EXISTS (SELECT FROM approvals a WHERE a.card_id=c.id AND a.decision NOT IN ('hold','resume'))))
+                        OR EXISTS (SELECT FROM approvals a WHERE a.card_id=c.id AND a.decision NOT IN ('hold','resume','instruct'))))
            OR EXISTS (SELECT FROM events e WHERE e.org_id=d.org_id AND e.request_id=:id
                         AND e.detail->>'dispatch_id'=d.id::text AND e.detail ? 'care_split_request_id') AS done
     FROM agent_dispatch d LEFT JOIN LATERAL (
