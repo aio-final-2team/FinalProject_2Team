@@ -53,6 +53,7 @@ PROBLEM = {
     "draft_failed": "이 아이 초안을 만들지 못했어요.",
     "check_failed": "메모와 대조하는 검사가 끝나지 않았어요.",
     "care_memo_unsure": "메모에 투약·귀가 말고 알릴 내용이 있는지 확인하지 못했어요.",
+    "care_memo_only": "선생님 메모를 투약·귀가 처리로만 보고 아이 줄에 넣지 않았어요.",
     "return_limit": "AI가 두 번 고쳐도 남은 문제가 있어요.",
     "return_limit_memo": "선생님 메모 내용이 아이 줄에서 빠졌어요.",
     "return_limit_held": "선생님 메모를 알림장에 옮기지 않았어요.",
@@ -77,6 +78,7 @@ ACTION = {
     "draft_failed": "다시 만들거나 직접 써 주세요.",
     "check_failed": "직접 읽고 확인해 주세요.",
     "care_memo_unsure": "메모를 보고 알릴 내용이 있으면 직접 써 주세요.",
+    "care_memo_only": "메모에 투약·귀가 말고 알릴 내용이 있으면 직접 써 주세요. 없으면 그대로 확인해요.",
     "return_limit": "직접 확인해 주세요.",
     "return_limit_memo": "메모를 보고 직접 넣어 주세요.",
     "return_limit_held": "보호자에게 알릴 내용이면 직접 써 주세요.",
@@ -409,6 +411,10 @@ def draft_child(payload, child, common, writer, checker, *, toolbox=None, gather
             missing_memo = beyond_care
             if not beyond_care and None in answers:
                 found.append(new_check("child", "check_failed", why="care_memo_unsure"))
+            elif not beyond_care:
+                # 두 검사가 모두 '처리뿐'이라고 해도 메모가 아이 줄에 안 들어간 것은 선생님이 보게 한다(T38 V2-07).
+                # 검사 AI가 두 번 다 잘못 읽으면 관찰이 말없이 빠지므로, 다시 쓰지는 않고 확인 한 번만 남긴다.
+                found.append(new_check("child", GENERAL_KIND, why="care_memo_only"))
         found = unique(found)
         # 검사 AI가 까닭이 있는 확인(가정사·다친 일 등)을 남겼는데 한 번 다시 써도 아이 줄이 비면 일부러 비운 것으로 보고 그만 쓴다.
         # 선생님이 모르고 지나치지 않게, 메모가 알림장에 안 들어갔다는 것은 꼭 함께 알린다.
