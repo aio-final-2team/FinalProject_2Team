@@ -259,6 +259,8 @@ def test_note_lines_show_current_care_state_and_sync_completion(client, parent, 
         current, line = note_line()
         assert line["request_status"] == expected
         value = before + " — " + response.json()["care"]["result_line"] if kind == "pickup" and action == "complete" else before
+        if kind == "medication" and action == "complete":
+            value = "[TEST] 시럽 2mL, 점심 뒤 — 투약 완료 처리했어요"
         assert line["value"] == value
     # 알림장 확인·발송은 요청의 실제 완료를 대신하지 않아요. 읽기용 상태를 저장하지 않아요.
     result = client.patch(f"{BASE}/daily-notes/{original['id']}", headers=teacher,
