@@ -23,8 +23,10 @@ export function StatusPill({ status, role }: { status: Status; role: "parent" | 
 /** 요청 종류 이름표: 문의 블루 · 상담 민트 · 민원 라벤더 */
 const TYPE_STYLE: Record<RequestType, { cls: string; icon: string }> = {
   inquiry: { cls: "bg-type-q-tint text-type-q", icon: "inquiry" },
-  consult: { cls: "bg-type-c-tint text-type-c", icon: "consult" },
+  consultation: { cls: "bg-type-c-tint text-type-c", icon: "consult" },
   complaint: { cls: "bg-type-m-tint text-type-m", icon: "complaint" },
+  medication: { cls: "bg-type-q-tint text-type-q", icon: "medication" },
+  pickup: { cls: "bg-type-q-tint text-type-q", icon: "pickup" },
 };
 
 export function TypeTag({ type, size = "md" }: { type: RequestType; size?: "sm" | "md" | "lg" }) {
@@ -49,7 +51,7 @@ export function WeightIcon({ weight, icon }: { weight: "urgent" | "action" | "no
   const cls = { urgent: "bg-ink text-card", action: "bg-tint text-accent", normal: "bg-lav-tint text-lav", done: "bg-ok-tint text-ok" }[weight];
   return (
     <span className={`grid size-8 shrink-0 place-items-center rounded-[10px] text-[17px] ${cls}`}>
-      <Icon name={icon} />
+      <Icon name={icon === "consultation" ? "consult" : icon} />
     </span>
   );
 }

@@ -57,7 +57,22 @@ class NoteBatchView(BaseModel):
     children: list[NoteBatchChild]
 
 
+class InboxSummary(BaseModel):
+    waiting: int = 0
+    delayed: int = 0
+    unassigned: int = 0
+    done_today: int = 0
+    reports: int = 0
+    teacher_now: int = 0
+    teacher_waiting: int = 0
+    teacher_done: int = 0
+
+
 class CardItem(BaseModel):
+    home_tab: Literal["ask", "send"] | None = None
+    inbox_filter: str | None = None
+    teacher_tab: str | None = None
+    is_closed: bool = Field(default=False, description="서버가 판단한 카드 종료 여부")
     id: UUID
     kind: CardKind
     status: str
@@ -88,12 +103,14 @@ class CardItem(BaseModel):
 
 
 class CardList(Page):
+    summary: InboxSummary | None = None
     items: list[CardItem]
     counts: dict[str, int]
     type_counts: dict[str, int]
 
 
 class CardView(CardState):
+    is_closed: bool = Field(default=False, description="서버가 판단한 카드 종료 여부")
     kind: CardKind
     summary: str
     draft: dict
@@ -265,6 +282,7 @@ class DocumentTask(BaseModel):
 
 
 class Overview(BaseModel):
+    summary: InboxSummary | None = None
     menu_tasks: MenuTasks | None = None
     document_tasks: list[DocumentTask] = []
     unassigned: int

@@ -1,4 +1,4 @@
-"""받은함은 staff_inbox, 원장 현황은 director_overview에서 읽어요."""
+"""받은함·배지·원장 현황은 같은 권한과 카드 투영에서 읽어요."""
 
 from collections import Counter
 from datetime import datetime, timedelta
@@ -12,7 +12,8 @@ from app.core.care import request_intent
 from app.core.constants import CARE_REQUEST_TYPES
 from app.core.db import transaction
 from app.core.log_policy import visible_events
-from app.core.request_rules import done_first, finished_at, my_turn, wrap_up_left
+from app.core.request_rules import (done_first, finished_at, is_closed_request, my_turn, pending_inquiry_reply,
+                                    inbox_row, inbox_home, request_work, inbox_select as _select, inbox_summary as _summary)
 from app.core.schedule import KST
 from app.modules.cards import commands
 from app.modules.consultations.cancellation import is_cancelled
@@ -79,7 +80,7 @@ def staff_request(connection, req, card_kind=None):
             "missing_fields",
         )
     } | {
-        **requester_fields(connection, req),
+        **requester_fields(connection, req), **request_work(req["status"]),
         "intent": request_intent(req["type"], req["intent"]),
         "repeat_count": repeat_count(connection, req),
         "status_label": staff_label(req["status"], req["type"], card_kind=card_kind,
@@ -165,17 +166,14 @@ def _item(connection, card, req, batches, choices):
         "urgency": req["urgency"] if req else None,
         "risk_level": req["risk_level"] if req else None,
         "risk_category": req["risk_category"] if req and req["risk_level"] == "urgent" else None,
-        "is_urgent": bool(req and "urgent" in (req["risk_level"], req["type"] in CARE_REQUEST_TYPES and req["urgency"])),
         "repeat_count": repeat_count(connection, req) if req else None,
         "check": {"passed": check["passed"], "issue_count": len(check.get("issues", []))} if check else None,
         "parent_choice_count": choices.get(str(card["id"])),
         "classroom": {"id": card["display_classroom"], "name": card["classroom_name"]} if card["display_classroom"] else None,
         "assignee": {"id": card["assignee_id"], "display_name": card["assignee_name"], "role": card["assignee_role"]}
         if card["assignee_name"] is not None else None,
-        "is_delayed": bool(card["due_at"] and card["due_at"] < datetime.now(KST)),
         "note_batch": note_batch,
         "received_at": card["created_at"],
-        "finished_at": finished_at(card["status"], card["closed_at"], req and req["status"], req and req["closed_at"]),
     }
 
 
@@ -183,17 +181,18 @@ def _bucket(connection, user, card, req):
     """담당이 바뀐 글은 옛 담임에게 '선생님 차례'가 아니에요. 반 글이라 '대기 중'에서는 계속 보여요.
     원장에게 올라간 보고(다침 같은 긴급)는 옮기지 않아요. 담임도 바로 알아야 해서 전처럼 맨 앞 목록에 있어요.
     나머지를 알려 드리기로 하고 보낸 문의는 마무리할 때까지 '선생님 차례'에 남아요. 보호자가 이어 쓰면 새 카드가 맡아요."""
+    if req and is_closed_request(req["status"]):
+        return "done"
     bucket = card["inbox_filter"]
     if (card["kind"] == "consult_slots" and card["status"] == "done" and card["assignee_id"] is None
             and req and req["status"] == "sent_or_booked"):
         return "unassigned"  # 상담을 잡은 뒤 담임이 빠졌어요. 원장이 맡을 선생님을 정해요
     if bucket == "on_hold" and card["assignee_id"] is None:
         return "unassigned"  # 미뤄 둔 글도 담임이 빠지면 원장이 먼저 봐야 해요. 다시 볼 날은 그대로예요
-    if bucket == "in_progress" and commands.after_booking(connection, card, req):
+    if bucket == "in_progress" and (card["_after_booking"] if "_after_booking" in card else commands.after_booking(connection, card, req)):
         bucket = "needs_review"  # 상담을 잡은 뒤 보호자가 이어 쓴 글이에요
-    if (bucket == "done" and req and req["type"] == "inquiry" and req["status"] == "sent_or_booked"
-            and card["kind"] == "reply_draft" and card["status"] == "done" and wrap_up_left(req["type"], card["draft"])
-            and not commands.passed_over(connection, card)):
+    if (bucket == "done" and pending_inquiry_reply(card, req)
+            and not (card["_passed_over"] if "_passed_over" in card else commands.passed_over(connection, card))):
         bucket = "needs_review"
     moved = card["kind"] != "director_report" and not my_turn(user, card["assignee_id"])
     return "in_progress" if moved and bucket in ("needs_review", "uncertain") else bucket
@@ -205,53 +204,62 @@ def without_finished_reports(cards):
     return [c for c in cards if c["kind"] != "director_report" or c["status"] != "done" or c["request_id"] not in others]
 
 
-def listing(user, filter, request_type, risk_level, kind, assignee, page, size):
+def _staff_reviews(connection, user, requests):
+    # 홈의 판단/발송 분류와 후속 부탁 모두 기존 검토 권한·보류 판단을 그대로 받는다.
+    from app.modules.orchestration import review_actions
+
+    return (review_actions.listing(user, None, None, 1, 1_000_000, connection=connection,
+                                   inbox_requests=[str(r["id"]) for r in requests.values() if not is_closed_request(r["status"])],
+                                   request_rows=requests)["items"]
+            if user.role == "teacher" else [])
+
+
+def _project(connection, user, *, kind=None, assignee=None):
+    cards = [c for c in without_finished_reports(_expire_visible(connection, user))
+             if (not kind or c["kind"] == kind) and (not assignee or c["assignee_id"] == user.id)]
+    requests = ports.get_requests(connection, user.org_id, {c["request_id"] for c in cards if c["request_id"]})
+    after = commands.after_booking_many(connection, user.org_id, cards, requests)
+    passed = commands.passed_over_many(connection, user.org_id, [c for c in cards if pending_inquiry_reply(c, requests.get(c["request_id"]))])
+    rows = []
+    now = datetime.now(KST)
+    for original in cards:
+        card = original | {"_after_booking": after.get(str(original["id"]), False), "_passed_over": passed.get(str(original["id"]), False)}
+        req = requests.get(card["request_id"])
+        bucket = _bucket(connection, user, card, req)
+        row = {"id": card["id"], "kind": card["kind"], "request_id": card["request_id"], "due_at": card["due_at"],
+               "request_type": req["type"] if req else None, "risk_level": req["risk_level"] if req else None,
+               "is_urgent": bool(req and "urgent" in (req["risk_level"], req["type"] in CARE_REQUEST_TYPES and req["urgency"])),
+               "is_delayed": bool(card["due_at"] and card["due_at"] < now),
+               "finished_at": finished_at(card["status"], card["closed_at"], req and req["status"], req and req["closed_at"]),
+               "_card": card, "_request": req}
+        rows.append(inbox_row(row, bucket))
+    return inbox_home(rows, _staff_reviews(connection, user, requests),
+                      {str(r["id"]) for r in requests.values() if not is_closed_request(r["status"])})
+
+
+def listing(user, filter, request_type, risk_level, kind, assignee, page, size, *, queue=None):
     with transaction() as connection:
-        cards = [
-            card
-            for card in without_finished_reports(_expire_visible(connection, user))
-            if (not kind or card["kind"] == kind) and (not assignee or card["assignee_id"] == user.id)
-        ]
-        # 건수를 세려고 카드를 다 만들어요. 카드마다 요청을 따로 읽으면 사진이 몰려 CPU가 모자랄 때 받은함부터 느려져요.
-        requests = ports.get_requests(connection, user.org_id, {card["request_id"] for card in cards if card["request_id"]})
-        batches = batch_views(connection, {c["subject_id"] for c in cards if c["subject_type"] == "daily_note_batch"}, user.org_id)
-        choices = _choice_counts(connection, user.org_id, cards)
-        candidates = [(_item(connection, card, requests.get(card["request_id"]), batches, choices), _bucket(connection, user, card, requests.get(card["request_id"])))
-                      for card in cards]
-        candidates = [(row if bucket == "done" else row | {"finished_at": None}, bucket)
-                      for row, bucket in candidates if not risk_level or row["risk_level"] == risk_level]
-        type_selected = (
-            [(row, bucket) for row, bucket in candidates if bucket == filter]
-            if filter
-            else [(row, bucket) for row, bucket in candidates if bucket != "done"]
-        )
-        type_counts = {
-            key: sum(row["request_type"] == key for row, _ in type_selected)
-            for key in ("complaint", "consultation", "inquiry")
-        }
+        rows = _project(connection, user, kind=kind, assignee=assignee)
+        rows = [r for r in rows if not risk_level or r["risk_level"] == risk_level]
+        now = datetime.now(KST)
+        type_selected = _select(rows, filter=filter, queue=queue, now=now)
+        type_counts = {key: sum(r["request_type"] == key for r in type_selected)
+                       for key in ("complaint", "consultation", "inquiry")}
         type_counts["all"] = len(type_selected)
         if request_type and request_type != "all":
-            candidates = [(row, bucket) for row, bucket in candidates if row["request_type"] == request_type]
-        counts = Counter(bucket for _, bucket in candidates)
-        selected = (
-            [row for row, bucket in candidates if bucket == filter]
-            if filter
-            else [row for row, bucket in candidates if bucket != "done"]
-        )
-        now = datetime.now(KST)
-        selected.sort(
-            key=lambda row: (not row["is_urgent"], row["due_at"] is None, row["due_at"] or now, str(row["id"]))
-        )
-        if filter == "done":
+            rows = [r for r in rows if r["request_type"] == request_type]
+        counts = Counter(r["inbox_filter"] for r in rows)
+        selected = _select(rows, filter=filter, queue=queue, now=now)
+        selected.sort(key=lambda r: (not r["is_urgent"], r["due_at"] is None, r["due_at"] or now, str(r["id"])))
+        if filter == "done" or queue in ("done_today", "teacher_done"):
             selected = done_first(selected)
-        return {
-            "items": selected[(page - 1) * size : page * size],
-            "total": len(selected),
-            "page": page,
-            "size": size,
-            "counts": {key: counts[key] for key in FILTERS},
-            "type_counts": type_counts,
-        }
+        shown = selected[(page - 1) * size:page * size]
+        batches = batch_views(connection, {r["_card"]["subject_id"] for r in shown if r["_card"]["subject_type"] == "daily_note_batch"}, user.org_id)
+        choices = _choice_counts(connection, user.org_id, [r["_card"] for r in shown])
+        items = [{k: v for k, v in row.items() if not k.startswith("_")}
+                 | _item(connection, row["_card"], row["_request"], batches, choices) for row in shown]
+        return {"items": items, "total": len(selected), "page": page, "size": size,
+                "counts": {key: counts[key] for key in FILTERS}, "type_counts": type_counts, "summary": _summary(rows, now)}
 
 
 def detail(user, card_id):
@@ -380,6 +388,7 @@ def detail(user, card_id):
             | {"summary": card["draft"].get("summary", ""), "note_batch": note_batch,
                "assignee": dict(assignee) if assignee else None, "my_turn": my_turn(user, card["assignee_id"]),
                "after_booking": commands.after_booking(connection, card, req),
+               "is_closed": card["status"] in ("done", "rejected") or bool(req and is_closed_request(req["status"])),
                "passed_over": passed_over, "next_card_id": commands.next_card(connection, card) if passed_over else None,
                "status_label": note_batch_label(card["status"], note_batch["draft_status"], card["draft"].get("validation_result")) if note_batch else None},
             "request": staff_request(connection, req, card["kind"]) if req else None,
@@ -415,26 +424,15 @@ def detail(user, card_id):
 
 def overview(user):
     with transaction() as connection:
-        _expire_visible(connection, user)
-        row = (
-            connection.execute(text("SELECT * FROM director_overview WHERE org_id=:org"), {"org": user.org_id})
-            .mappings()
-            .one_or_none()
-        )
-        result = {
-            k: int(row[k]) if row else 0
-            for k in ("unassigned", "waiting", "delayed", "done_today", "completed_unconfirmed")
-        }
-        # 미뤄 두었거나 상담을 잡은 뒤 담임이 빠진 카드도 받은함 '미배정'과 같이 세요(_bucket).
-        result["unassigned"] += connection.scalar(text("""
-            SELECT count(*) FROM staff_inbox WHERE org_id=:org AND assignee_id IS NULL
-              AND (inbox_filter='on_hold' OR kind='consult_slots' AND card_status='done' AND request_status='sent_or_booked')
-        """), {"org": user.org_id})
-        # 답장이 이어받은 보고는 끝낸 글로 세지 않아요(without_finished_reports).
-        result["done_today"] -= connection.scalar(text("""
-            SELECT count(*) FROM cards c WHERE c.org_id=:org AND c.kind='director_report' AND c.status='done'
-              AND c.closed_at>=date_trunc('day',now()) AND EXISTS (SELECT FROM cards o WHERE o.org_id=c.org_id
-                AND o.request_id=c.request_id AND o.kind<>'director_report' AND o.status<>'rejected')
+        rows = _project(connection, user)
+        summary = _summary(rows, datetime.now(KST))
+        result = {k: summary[k] for k in ("unassigned", "waiting", "delayed", "done_today")}
+        result["summary"] = summary
+        result["completed_unconfirmed"] = connection.scalar(text("""
+            SELECT count(*) FROM requests r WHERE r.org_id=:org AND r.type='complaint' AND r.status='completed'
+              AND r.parent_confirmed_at IS NULL AND EXISTS (SELECT FROM cards c
+                WHERE (c.org_id,c.request_id)=(r.org_id,r.id) AND c.status='done'
+                  AND c.closed_at>=now()-interval '30 days')
         """), {"org": user.org_id})
         from app.modules.documents import compare_review, event_review, menu_book
         result["menu_tasks"] = menu_book.overview(connection, user.org_id)

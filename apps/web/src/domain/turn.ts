@@ -5,7 +5,7 @@ import type { Card } from "./types";
  * next는 같은 글을 이어 맡은 열린 카드다. 보고를 끝낸 카드를 열면 그 카드의 담당이 답할 차례다.
  */
 export function turnLine(c: Card, next?: Card): string {
-  const consult = c.type === "consult";
+  const consult = c.type === "consultation";
   if (c.status === "completed" || c.status === "rejected") return "끝난 글이에요.";
   if (c.status === "sent_or_booked") return consult ? "상담 시간이 정해졌어요." : "보호자께 답이 갔어요.";
   if (c.status === "needs_info") return "보호자가 답할 차례예요.";

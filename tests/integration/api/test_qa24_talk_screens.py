@@ -1,10 +1,14 @@
 """[TEST] 받은함 글과 확인을 기다리는 일의 화면. 서버 응답은 시험이 정해 준 모양을 쓴다."""
 
 import re
+import os
+from pathlib import Path
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
 import pytest
+
+from tests.integration.api.card_list_fixture import card_list
 
 from app import backend
 from app.mock import store
@@ -15,7 +19,7 @@ AT = "2026-12-18T15:0{}:00+09:00"
 
 
 def card(**over):
-    base = dict(id=CARD, kind="reply_draft", status="pending", version=1, summary="", draft={"text": ""}, check_result=None)
+    base = dict(id=CARD, kind="reply_draft", status="pending", is_closed=False, version=1, summary="", draft={"text": ""}, check_result=None)
     return dict(card=dict(base, **over), request=dict(id=str(uuid4()), type="inquiry", status="awaiting_review",
                                                       risk_level="normal", child_name="하늘"),
                 messages=[dict(id=1, sender_type="user", sender_role="parent", body="[TEST] 문의", created_at=AT.format(0))],
@@ -122,14 +126,14 @@ def test_stopped_letter_has_no_send_box(thread, status, request_status, words):
 
 def test_cards_without_a_parent_letter_open_their_own_screen(thread):
     rows = [dict(id=str(uuid4()), kind=kind, status="pending", status_label="확인 필요", child_name=None, request_type=None,
-                 title=title, is_urgent=False) for kind, title in (("daily_note", "반 알림장 확인"), ("rule_proposal", "[TEST] 규칙"))]
+                 title=title, is_urgent=False, inbox_filter="needs_review", teacher_tab=tab, home_tab=None, is_closed=False) for kind, title, tab in (("daily_note", "반 알림장 확인", None), ("rule_proposal", "[TEST] 규칙", "needs_review"))]
     page = thread(card(), "/teacher/checks")
-    judges = [dict(rows[0], id=str(uuid4()), kind="reply_draft", request_type="inquiry", title=f"[TEST] 정할 글 {i}", version=1) for i in range(3)]
+    judges = [dict(rows[0], id=str(uuid4()), kind="reply_draft", request_type="inquiry", title=f"[TEST] 정할 글 {i}", version=1, inbox_filter="uncertain", teacher_tab="needs_review", home_tab="ask", risk_level="uncertain") for i in range(3)]
 
     def cards(route):
         url = route.request.url
-        items = judges if "filter=uncertain" in url else [] if "filter=needs_review" not in url else rows[:1] if "kind=daily_note" in url else rows
-        return route.fulfill(json=dict(items=items, total=len(items), counts=dict(needs_review=2, uncertain=3)))
+        items = [*judges, rows[1]] if "queue=teacher_now" in url else judges if "filter=uncertain" in url else rows[:1] if "kind=daily_note" in url else []
+        return route.fulfill(json=card_list(items,summary=dict(teacher_now=4),counts=dict(needs_review=2,uncertain=3)))
 
     page.route(re.compile(r"/api/v1/cards\?"), cards)
     page.route(re.compile(r"/api/v1/cards/[0-9a-f-]{36}$"), lambda r: r.fulfill(json=card(
@@ -145,6 +149,8 @@ def test_cards_without_a_parent_letter_open_their_own_screen(thread):
     page.get_by_role("tab", name=re.compile(r"선생님 차례\s*4$")).wait_for()
     page.locator("a.rrow").click()
     page.get_by_role("heading", name="답변 규칙 제안").wait_for()
+    if directory := os.getenv("REVIEW_SHOTS"):
+        page.screenshot(path=Path(directory) / f"rule-{page.viewport_size['width']}.png", animations="disabled")
     assert not page.get_by_label("답장 내용").count()
     page.goto(f"http://localhost/teacher/inbox/{rows[0]['id']}")
     page.wait_for_url(re.compile("/teacher/notes"))
@@ -300,12 +306,12 @@ def test_letter_says_when_the_confirmed_check_stays(thread, held):
     data["parent_choices"] = [dict(slot_id=7, period=dict(start=AT.format(0), end=AT.format(1)), room="햇살방", chosen_at=AT.format(0))]
     page = thread(data, "/teacher/notices")
     me = page.evaluate("JSON.parse(sessionStorage.getItem('yuchion.user')).id")
-    mine = dict(id=CARD, kind="consult_slots", version=1, assignee=dict(id=me), parent_choice_count=1)
+    mine = dict(id=CARD, kind="consult_slots", version=1, assignee=dict(id=me,display_name="별빛반 선생님",role="teacher"), parent_choice_count=1, request_type="consultation", inbox_filter="uncertain", teacher_tab="needs_review", home_tab="ask", is_closed=False)
     left = [dict(id="r1", version=1, kind="consult_slots", reason="H4", child_name="하늘", allowed_actions=["confirm", "recheck"],
                  target=dict(work_type="consultation", source_kind="request", source_id="x", card_id=CARD))]
     listed = lambda items: dict(items=items, total=len(items), page=1, size=100, counts={})  # noqa: E731
     page.route("**/staff/reviews?*", lambda r: r.fulfill(json=listed(left)))
-    page.route(re.compile(r"/api/v1/cards\?"), lambda r: r.fulfill(json=listed([mine])))
+    page.route(re.compile(r"/api/v1/cards\?"), lambda r: r.fulfill(json=card_list([mine],summary=dict(teacher_now=1))))
     page.route("**/staff/reviews/r1/decisions", lambda r: (left.clear() if not held else left[0].update(version=2, allowed_actions=["recheck"]), r.fulfill(json={})))
     page.goto(f"http://localhost/teacher/inbox/{CARD}")
     page.get_by_role("button", name="확인하고 계속").click()
@@ -344,8 +350,8 @@ def test_teacher_sees_every_cancellation_with_time(thread):
 
 def test_consult_waiting_for_a_time_is_named_so_in_ask(thread):
     page = thread(card(), "/teacher/checks")
-    row = dict(id=CARD, kind="consult_slots", status="pending", status_label="확인 필요", child_name="하늘", request_type="consultation", title="[TEST] 상담")
-    page.route(re.compile(r"/api/v1/cards\?"), lambda r: r.fulfill(json=dict(items=[row], total=1, counts={})))
+    row = dict(id=CARD, kind="consult_slots", status="pending", status_label="확인 필요", child_name="하늘", request_type="consultation", title="[TEST] 상담", inbox_filter="needs_review", teacher_tab="needs_review", home_tab="ask", is_closed=False)
+    page.route(re.compile(r"/api/v1/cards\?"), lambda r: r.fulfill(json=card_list([row],summary=dict(teacher_now=1))))
     page.route("**/api/v1/staff/ask", lambda r: r.fulfill(json=dict(answer="위의 '상담 준비' 버튼에서 바로 볼 수 있어요.", evidence=[],
                                                                     conflict=False, actions=[], task_keys=["consult"], display_answer="")))
     page.goto("http://localhost/teacher/ask")
@@ -515,15 +521,15 @@ def test_teacher_alerts_say_which_child_and_which_letter(thread):
 def test_open_inbox_shows_a_letter_that_arrives_later(thread):
     """받은함을 켜 둔 채로도 새 글이 보인다. 메뉴 숫자만 늘고 목록이 그대로면 선생님이 새 글을 놓친다."""
     rows = [dict(id=str(uuid4()), kind="reply_draft", status="pending", status_label="확인 필요", child_name="하늘", request_type="inquiry",
-                 title=f"[TEST] {n} 글", is_urgent=False, version=1) for n in ("먼저 온", "나중에 온")]
+                 title=f"[TEST] {n} 글", is_urgent=False, version=1, inbox_filter="needs_review", teacher_tab="needs_review", home_tab="send", is_closed=False) for n in ("먼저 온", "나중에 온")]
     arrived, broken = [1], []
     page = thread(card(), "/teacher/checks")
 
     def cards(route):
         if broken:
             return route.fulfill(status=503, json={"error": {"code": "UPSTREAM_UNAVAILABLE", "message": "[TEST]"}})
-        items = rows[:arrived[0]] if "filter=needs_review" in route.request.url and "kind=daily_note" not in route.request.url else []
-        return route.fulfill(json=dict(items=items, total=len(items), page=1, size=20, counts=dict(needs_review=len(items))))
+        items = rows[:arrived[0]] if "queue=teacher_now" in route.request.url else []
+        return route.fulfill(json=card_list(items,summary=dict(teacher_now=arrived[0]),size=20,counts=dict(needs_review=arrived[0])))
 
     page.route(re.compile(r"/api/v1/cards\?"), cards)
     page.goto("http://localhost/teacher/inbox")

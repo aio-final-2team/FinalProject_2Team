@@ -10,7 +10,7 @@ import { isCancelled } from "@/domain/status";
 import { Link } from "react-router";
 import { TYPE_LABEL, useRequest, type RequestSummary, reqTitle } from "@/api/requests";
 import { RELATION_LABEL } from "@/api/account";
-import { kstDate, kstDay, useCalendar, useChecking, type CalendarItem } from "@/api/staff";
+import { kstDate, kstDay, useChecking, type CalendarItem } from "@/api/staff";
 import { useKstToday } from "@/lib/kstToday";
 import { nameI, noMd } from "@/domain/notes";
 import { term } from "@/domain/wording";
@@ -19,11 +19,10 @@ import { consultStart, isOpen, useChild, useTodayRequests, when } from "./data";
 import { BState } from "./BState";
 
 export type StatusKind = "me" | "wait" | "done" | "off";
-const ENDED = new Set(["rejected", "cancelled"]);
 
 /** 요청 상태의 종류: 보호자 차례 / 선생님 쪽 진행 중 / 끝남 / 취소·진행 안 함 */
 export function statusKind(r: RequestSummary): StatusKind {
-  if (ENDED.has(r.status)) return "off";
+  if (r.status === "rejected") return "off";
   if (r.status === "completed") return "done";
   return r.next_action ? "me" : "wait";
 }
@@ -147,7 +146,7 @@ export function TodayTodo({ className = "", rail = false, note, noted = true, af
     /* 12/24 오늘 할 일만(care_date). care_date가 없는 옛 응답은 지금처럼 센다 */
     /* 선생님이 돌려보낸 것(반려)은 끝난 것처럼 지우지 않고 까닭과 함께 남긴다. 보호자가 취소한 것만 뺀다 */
     const returned = (r: RequestSummary) => r.status === "rejected" && !isCancelled(r);
-    const list = items.filter((r) => r.type === type && r.care_date !== null && (!ENDED.has(r.status) || returned(r)) && (r.care_date ? r.care_date === today : r.status !== "completed" || kstDay(r.updated_at) === today));
+    const list = items.filter((r) => r.type === type && r.care_date !== null && (r.status !== "rejected" || returned(r)) && (r.care_date ? r.care_date === today : r.status !== "completed" || kstDay(r.updated_at) === today));
     /* 끝난 것은 아직 할 일이 남았을 때만 뺀다. 돌려보낸 것만 있으면 오늘 먹인 투약·끝난 하원도 같이 보인다 */
     return list.some(isOpen) ? list.filter((r) => r.status !== "completed") : list;
   };
@@ -262,25 +261,6 @@ export function SchedRow({ e }: { e: CalendarItem }) {
 
 /** 원 이름표가 영어로 보이지 않게: mother·father 같은 값은 보호자 관계 이름으로 */
 const rel = (r?: string) => (r ? (RELATION_LABEL as Record<string, string>)[r] ?? r : r);
-
-export function WebRail() {
-  const cal = useCalendar(kstDate(0), kstDate(30));
-  const soon = (cal.data ?? []).slice(0, 3);
-  return (
-    <aside className="rail" aria-label="확인할 일과 원 일정">
-      <TodayTodo rail />
-      <section className="grp" aria-labelledby="rail-cal">
-        <div className="between"><h2 className="sec" id="rail-cal">원 일정</h2><Link className="more" to="/parent/schedule">모두 보기</Link></div>
-        <Checking from={kstDate(0)} to={kstDate(30)} />
-        {soon.length ? (
-          <div className="card rlist">
-            {soon.map((e) => <EventRow key={`${e.date}-${e.title}`} e={e} />)}
-          </div>
-        ) : <p className="rail-none">{cal.isPending ? "불러오는 중이에요" : cal.isError ? "일정을 불러오지 못했어요" : "앞으로 30일 안에 잡힌 일정이 없어요"}</p>}
-      </section>
-    </aside>
-  );
-}
 
 /** 날짜가 엇갈려 원에서 확인 중인 행사. 어느 날도 보이지 않고 이름만 알린다 */
 export function Checking({ from, to }: { from: string; to: string }) {

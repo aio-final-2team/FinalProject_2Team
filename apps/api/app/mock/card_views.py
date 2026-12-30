@@ -6,7 +6,7 @@ from datetime import timedelta
 from agents.guardrails.injection import suspicious_chunk
 from app.api.labels import note_batch_label, staff_label
 from app.core.care import request_intent
-from app.core.request_rules import done_first, finished_at, my_turn, wrap_up_left
+from app.core.request_rules import done_first, finished_at, my_turn, wrap_up_left, inbox_row, inbox_select, inbox_summary, inbox_home, request_work, is_closed_request
 from app.mock import cards, documents, notes, store
 from app.mock.consultation_cancellation import is_cancelled
 
@@ -52,7 +52,7 @@ def staff_request(req, card_kind=None):
     from app.mock.request_actions import source_note
     return {k: getattr(req, k) for k in ("id", "type", "title", "body", "status", "risk_level", "risk_category",
                                         "parent_confirmed_at", "classroom_id", "created_at", "updated_at")} | {
-        **requester_fields(req), "intent": request_intent(req.type, req.intent),
+        **requester_fields(req), **request_work(req.status), "intent": request_intent(req.type, req.intent),
         "source_note": source_note(req),
         "repeat_count": store.repeat_count(req), "missing_fields": req.missing_fields,
         "status_label": staff_label(req.status, req.type, card_kind=card_kind,
@@ -91,13 +91,23 @@ def finished_report(card):
         c.kind != "director_report" and c.status != "rejected" for c in store.cards_of(card.request_id))
 
 
-def listing(user, filter, request_type, risk_level, kind, assignee, page, size):
+def _after_booking(card, req):
+    # 확정 상태의 정책은 DB를 읽지 않으므로 모의에서도 같은 함수를 그대로 쓴다.
+    if not req or req.status != "sent_or_booked":
+        return False
+    from app.modules.cards.commands import after_booking
+    return after_booking(None, vars(card), vars(req))
+
+
+def listing(user, filter, request_type, risk_level, kind, assignee, page, size, *, queue=None):
     def bucket(card):  # 담당이 바뀐 글은 옛 담임에게 '대기 중'이에요(DB와 같은 판정)
         found = inbox_filter(card)
         req = store.state().requests.get(card.request_id)
         if (found == "done" and req and req.type == "inquiry" and req.status == "sent_or_booked"
                 and card.kind == "reply_draft" and card.status == "done" and wrap_up_left(req.type, card.draft)):
             found = "needs_review"  # 나머지를 알려 드리기로 하고 보낸 문의(DB와 같은 판정)
+        if found == "in_progress" and _after_booking(card, req):
+            found = "needs_review"
         moved = card.kind != "director_report" and not my_turn(user, card.assignee_id)  # 긴급 보고는 담임 목록에 그대로
         return "in_progress" if moved and found in ("needs_review", "uncertain") else found
 
@@ -112,20 +122,24 @@ def listing(user, filter, request_type, risk_level, kind, assignee, page, size):
                     or (kind and card.kind != kind) or (assignee and card.assignee_id != user.id)):
                 continue
             candidates.append(card)
-        type_selected = [c for c in candidates if bucket(c) == filter] if filter else [c for c in candidates if bucket(c) != "done"]
-        type_counts = {key: sum(store.state().requests[c.request_id].type == key for c in type_selected if c.request_id)
+        rows = [inbox_row(item(c), bucket(c)) for c in candidates]
+        from app.mock import agent_reviews
+        reviews = agent_reviews.listing(user, None, None, 1, 1_000_000)["items"] if user.role == "teacher" else []
+        rows = inbox_home(rows, reviews, {str(r.id) for r in store.state().requests.values() if not is_closed_request(r.status)})
+        type_selected = inbox_select(rows, filter=filter, queue=queue, now=store.now())
+        type_counts = {key: sum(r["request_type"] == key for r in type_selected)
                        for key in ("complaint", "consultation", "inquiry")}
         type_counts["all"] = len(type_selected)
         if request_type and request_type != "all":
-            candidates = [c for c in candidates if c.request_id and store.state().requests[c.request_id].type == request_type]
-        counts = Counter(bucket(c) for c in candidates)
-        selected = [c for c in candidates if bucket(c) == filter] if filter else [c for c in candidates if bucket(c) != "done"]
-        selected.sort(key=lambda c: (not item(c)["is_urgent"], c.due_at is None, c.due_at or store.now(), str(c.id)))
-        rows = [item(c) if bucket(c) == "done" else item(c) | {"finished_at": None} for c in selected]
-        if filter == "done":
-            rows = done_first(rows)
-        return {"items": rows[(page-1)*size:page*size], "total": len(selected), "page": page,
-                "size": size, "counts": {key: counts[key] for key in FILTERS}, "type_counts": type_counts}
+            rows = [r for r in rows if r["request_type"] == request_type]
+        counts = Counter(r["inbox_filter"] for r in rows)
+        selected = inbox_select(rows, filter=filter, queue=queue, now=store.now())
+        selected.sort(key=lambda r: (not r["is_urgent"], r["due_at"] is None, r["due_at"] or store.now(), str(r["id"])))
+        if filter == "done" or queue in ("done_today", "teacher_done"):
+            selected = done_first(selected)
+        return {"items": selected[(page-1)*size:page*size], "total": len(selected), "page": page,
+                "size": size, "counts": {key: counts[key] for key in FILTERS}, "type_counts": type_counts,
+                "summary": inbox_summary(rows, store.now())}
 
 
 def consult_context(req):
@@ -174,6 +188,8 @@ def detail(user, card_id):
         note_batch = notes.batch_view(card.subject_id, card.org_id) if card.subject_type == "daily_note_batch" else None
         return {"card": {k: getattr(card, k) for k in ("id", "kind", "status", "version", "draft", "check_result", "check_attempts")}
                         | {"summary": card.draft.get("summary", ""), "note_batch": note_batch,
+                           "after_booking": _after_booking(card, req),
+                           "is_closed": card.status in ("done", "rejected") or bool(req and request_work(req.status)["is_closed"]),
                            "assignee": person(card.assignee_id), "my_turn": my_turn(user, card.assignee_id),
                            "status_label": note_batch_label(card.status, note_batch["draft_status"], card.draft.get("validation_result")) if note_batch else None},
                 "request": staff_request(req, card.kind) if req else None,
@@ -198,14 +214,13 @@ def overview(user):
     with store._lock:
         store.expire()
         all_cards = [c for c in store.state().cards.values() if c.org_id == user.org_id]
-        waiting = [c for c in all_cards if c.status in ("pending", "in_review", "on_hold")]
         completed = {c.request_id for c in all_cards if c.status == "done" and c.closed_at
                      and c.closed_at >= store.now() - timedelta(days=30) and c.request_id}
         unconfirmed = [store.state().requests[rid] for rid in completed]
-        return {"unassigned": sum(inbox_filter(c) == "unassigned" for c in all_cards), "waiting": len(waiting),
-                "delayed": sum(bool(c.due_at and c.due_at < store.now()) for c in waiting),
-                "done_today": sum(c.status == "done" and c.closed_at is not None and c.closed_at.date() == store.now().date()
-                                  and not finished_report(c) for c in all_cards),
+        summary = listing(user, None, None, None, None, None, 1, 1)["summary"]
+        return {"summary": summary, "unassigned": summary["unassigned"], "waiting": summary["waiting"],
+                "delayed": summary["delayed"],
+                "done_today": summary["done_today"],
                 "completed_unconfirmed": sum(r.type == "complaint" and r.status == "completed" and r.parent_confirmed_at is None for r in unconfirmed),
                 "reassignments": [{"card_id": e.card_id, **e.detail, "at": e.created_at} for e in store.state().events
                                   if e.org_id == user.org_id and e.action == "reassigned"

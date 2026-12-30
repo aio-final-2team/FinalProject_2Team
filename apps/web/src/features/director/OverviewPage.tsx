@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { UploadSheet } from "@/features/teacher/UploadSheet";
 import { careByDay, useCareRequests } from "@/api/care";
-import { useCards, useAllCards } from "@/api/cards";
+import { useAllCards } from "@/api/cards";
 import { useTeachers } from "@/api/staff";
 import { useOrgPhone } from "@/api/orgPhone";
 import { useOverview, type Overview } from "@/api/overview";
@@ -29,16 +29,16 @@ export function OverviewPage() {
   const cards = useAllCards();
   const person = (id: string | null) => id ? staff.find((s) => s.id === id)?.display_name ?? `교직원 ${id}` : "미배정";
   /* 12/24 QA: 원장님 첫 화면에서 긴급 보고가 안 보였다. 받은함과 같은 목록에서 세어 맨 위에 둔다 */
-  const reports = (useCards("review").data?.items ?? []).filter((c) => c.kind === "director_report").length;
+  const reports = o?.summary?.reports ?? 0;
   /* 누르면 나오는 귀가·투약 화면(CareSection)과 같은 기준. 취소·거절한 요청은 빼고 지난 날 것은 따로 센다 */
   const careOpen = careByDay(care.data ?? [], todayKST());
 
   const tiles: { label: string; n: number; to: string; alert?: boolean }[] = o
     ? [
         { label: "미배정", n: o.unassigned, to: "/director/inbox?filter=unassigned" },
-        { label: "대기 중", n: o.waiting, to: "/director/inbox?filter=review" },
-        { label: "처리 기한 지남", n: o.delayed, to: "/director/inbox?filter=review&delayed=1", alert: o.delayed > 0 },
-        { label: "오늘 끝낸 글", n: o.done_today, to: "/director/inbox?filter=done" },
+        { label: "대기 중", n: o.waiting, to: "/director/inbox?queue=waiting" },
+        { label: "처리 기한 지남", n: o.delayed, to: "/director/inbox?queue=delayed", alert: o.delayed > 0 },
+        { label: "오늘 끝낸 글", n: o.done_today, to: "/director/inbox?filter=done&queue=done_today" },
       ]
     : [];
 
@@ -70,7 +70,7 @@ export function OverviewPage() {
               </Link>
             ))}
             {reports > 0 && (
-              <Link to="/director/inbox?filter=review" className="mt-4 flex min-h-14 items-center gap-3 rounded-xl bg-urg-bg p-4 text-urg-fg active:scale-[.99]">
+              <Link to="/director/inbox?queue=reports" className="mt-4 flex min-h-14 items-center gap-3 rounded-xl bg-urg-bg p-4 text-urg-fg active:scale-[.99]">
                 <Icon name="urgent" className="size-5 shrink-0" />
                 <b className="min-w-0 flex-1 text-headline">먼저 볼 원장 보고 {reports}건</b>
                 <Icon name="chevR" className="size-4 shrink-0" />
@@ -86,7 +86,7 @@ export function OverviewPage() {
                 </li>
               ))}
             </ul>
-            <p className="mt-2 px-1 text-footnote text-ink2">대기 중에는 확인 필요, 판단 필요, 보류한 글이 모두 들어 있어요. 받은함의 완료에는 지난 글도 함께 보여요.</p>
+            <p className="mt-2 px-1 text-footnote text-ink2">대기 중에는 확인 필요, 판단 필요, 보류한 글이 모두 들어 있어요. 오늘 끝낸 글은 오늘 마친 목록으로 열려요.</p>
 
             <section className="mt-4 rounded-xl bg-card p-4 shadow-card">
               <div className="flex items-center gap-3">

@@ -10,6 +10,8 @@ from typing import Literal, Protocol
 
 from sqlalchemy import text
 
+from app.core.written_dates import DATE
+
 from agents import dates
 from agents.graphs import answer
 from app.modules.documents.menu_book import note_menu
@@ -72,10 +74,6 @@ class Scope:
         if not -before <= (day - self.today).days <= after:
             raise ValueError("날짜 범위 밖")
         return day
-
-
-DATE = re.compile(r"(?<!\d)(?:(\d{4})[-./년]\s*)?(\d{1,2})[-./월]\s*(\d{1,2})(?!\d)일?"
-                  r"(?:\s*(?:\(([월화수목금토일])(?:요일)?\)|([월화수목금토일])요일))?")
 
 
 def _words(query):

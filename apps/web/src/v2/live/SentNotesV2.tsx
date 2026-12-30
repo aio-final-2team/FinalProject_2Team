@@ -1,3 +1,4 @@
+import { addDaysKST, hmKST } from "@/domain/datetime";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { OnState, LoadFail, LoadFailLine, Fail, Who } from "./OnState";
 import { Back, Chev } from "./Icons";
@@ -32,7 +33,7 @@ function Head({ back, to, title, sub }: { back: string; to: string; title: strin
 }
 
 export { COMMON_KEYS };
-const minus = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
+const minus = (iso: string, n: number) => addDaysKST(iso, -n);
 
 const sameLine = (left: Note["content"]["items"][number], right: Note["content"]["items"][number]) =>
   left.key === right.key && left.label === right.label && left.value === right.value;
@@ -244,7 +245,7 @@ export function SentOne() {
   const own = receivedLines(difference?.content.items ?? []);
   const ownPhotos = difference?.photos ?? [];
   const [correcting, setCorrecting] = useState<string | null>(null);
-  const sentAt = note?.sent_at ? new Date(Date.parse(note.sent_at) + 9 * 3600_000).toISOString().slice(11, 16) : null;
+  const sentAt = note?.sent_at ? hmKST(note.sent_at) : null;
   return (
     <>
       <Head back={from?.label ?? "보낸 알림장"} to={from?.to ?? `/teacher/notes/history${q.get("date") ? `?date=${day}` : ""}`} title={`${name} 알림장`} sub={[dayLong(day), note && (sentAt ? `${sentAt}에 보냄` : "아직 안 보냄")].filter(Boolean).join(" · ")} />
@@ -286,7 +287,7 @@ function Replies({ list, name }: { list: NoteReply[]; name: string }) {
 
 function ReplyThread({ reply, name }: { reply: NoteReply; name: string }) {
   const q = useRequest(reply.request_id); /* 알림장 응답에는 보호자 글만 있어서 우리가 보낸 답은 요청 상세의 대화에서 읽는다 */
-  const done = isNoteReplyDone(reply.status);
+  const done = reply.reply_done ?? isNoteReplyDone(reply.status);
   /* 인사처럼 알려 주기만 한 글은 서버가 확인 대기로 두고 받은함 카드를 만들지 않는다. 카드가 없는 것을 확인했을 때만 버튼 대신 알린다 */
   const waiting = reply.status === "awaiting_review";
   const cards = useCardsOf(waiting ? [reply.request_id] : []);

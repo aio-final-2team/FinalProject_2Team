@@ -226,15 +226,17 @@ def test_director_overdue_tile_lists_only_overdue_requests(tour, client):
     late = client.get(f"{BASE}/overview", headers=head).json()["delayed"]
     waiting = client.get(f"{BASE}/overview", headers=head).json()["waiting"]
     page.get_by_role("link", name=re.compile("처리 기한 지남")).click()
-    page.wait_for_url("**/director/inbox?filter=review&delayed=1")
+    page.wait_for_url("**/director/inbox?queue=delayed")
     page.get_by_text("처리 기한이 지난 요청만 보고 있어요").wait_for()
     page.wait_for_timeout(1500)
     rows = page.locator('a[href*="/director/inbox/"]').count()
+    selected=client.get(f"{BASE}/cards?queue=delayed&size=100",headers=head).json()
+    assert selected["total"]==late and all(r["is_delayed"] for r in selected["items"])
     assert rows == late, (rows, late, waiting)
     page.get_by_role("button", name="모두 보기").click()
-    page.wait_for_url("**/director/inbox?filter=review")
+    page.wait_for_url("**/director/inbox?queue=waiting")
     page.wait_for_timeout(1000)
-    assert page.locator('a[href*="/director/inbox/"]').count() >= rows
+    assert page.locator('a[href*="/director/inbox/"]').count() == waiting
 
 
 def test_unsent_post_survives_the_app_being_closed(tour):

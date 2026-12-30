@@ -45,3 +45,16 @@ test('[TEST] 상담 화면에서 보낸 예상 종료를 다시 읽어 같은 �
     assert.match(nodes(ConsultDelay({ requestId: '[TEST]' })).filter(x => typeof x === 'string').join(''), /예상 종료 10:20/);
   } finally { delete globalThis.__kst; }
 });
+const shared = await fixture(`export * from '@/domain/datetime'; export { hm, ymd } from '@/v2/live/when';`);
+test('[TEST] 공통 날짜 연산과 교직원 시각은 해외 TZ에서도 같은 KST 날짜', () => {
+  const prior = process.env.TZ;
+  try {
+    for (const tz of ['UTC', 'Asia/Seoul', 'America/Los_Angeles']) {
+      process.env.TZ = tz;
+      assert.equal(shared.ymd('2026-12-29T23:50:00'), '2026-12-29');
+      assert.equal(shared.hm('2026-12-29T23:50:00'), '23:50');
+      assert.equal(shared.addDaysKST('2026-12-31', 1), '2027-01-01');
+      assert.deepEqual(shared.weekRangeKST('2027-01-03T01:00:00Z'), {today:'2027-01-03',from:'2026-12-28',to:'2027-01-01'});
+    }
+  } finally { if (prior === undefined) delete process.env.TZ; else process.env.TZ = prior; }
+});

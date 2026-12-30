@@ -18,6 +18,13 @@ def wrap_up_left(request_type, sent_draft):
     """보낸 뒤에도 선생님이 마무리할 답. 민원은 늘, 문의는 답 쓰는 AI가 일부만 답했다고 표시한 초안(partial)을
     그대로 보냈을 때예요("나머지는 확인한 뒤 알려 드릴게요"). 선생님이 고쳐 보낸 글은 선생님 답으로 봐요."""
     return request_type == "complaint" or (request_type == "inquiry" and bool((sent_draft or {}).get("partial")))
+
+
+def pending_inquiry_reply(card, req):
+    """일부만 답한 문의를 마무리할 차례. 목록과 bulk 읽기가 같은 후보를 쓴다."""
+    return bool(req and req["type"] == "inquiry" and req["status"] == "sent_or_booked"
+                and card["kind"] == "reply_draft" and card["status"] == "done" and wrap_up_left(req["type"], card["draft"]))
+
 # 선: 아이 몸에 해가 간 일이 분명한 표현만 둬요. 다침·학대·때림·폭행·꼬집음·밀침·멍·피, 사람에게 맞은 일이에요.
 # 낱말 경계를 맞춰 오탐을 줄여요. '맞'은 사람(한테·에게) 바로 뒤의 맞았·맞아서·맞고 왔·맞은만 봐서 '엄마한테 맞춰'·
 # '주사 맞았어요'가 안 걸려요. '멍때리'·'멍멍이', '꼬집어 말하면'도 안 걸려요.
@@ -124,6 +131,19 @@ def direct_notice_kind(request_type, body, fields):
     return None
 
 
+CLOSED_REQUEST_STATUSES = ("completed", "rejected")
+OPEN_CARE_STATUSES = ("received", "assigned")
+CLOSED_CARD_STATUSES = ("done", "rejected")
+
+
+def is_closed_request(status):
+    return status in CLOSED_REQUEST_STATUSES
+
+
+def note_reply_done(status):
+    return status == "sent_or_booked" or is_closed_request(status)
+
+
 WaitingState = Literal[
     "choosing_slots", "waiting_parent", "director_review",
     "on_hold", "assigning", "preparing_slots", "other_teacher",
@@ -133,7 +153,7 @@ WaitingState = Literal[
 def waiting_state(user, request_type, request_status, open_cards, *, in_class=True):
     """교직원이 지금 처리할 차례가 아니라 기다리는 중인 상태예요. 할 일이거나 끝났으면 (None, None)이에요.
     open_cards는 이 요청에서 볼 수 있는 열린 비-원장보고 카드 목록(card_id, kind, status, assignee_id, assignee_role, has_proposed)이에요."""
-    if request_type not in RISK_TYPES or request_status in ("sent_or_booked", "completed", "rejected"):
+    if request_type not in RISK_TYPES or note_reply_done(request_status):
         return None, None
     if not in_class and not open_cards:
         return None, None
@@ -181,11 +201,83 @@ def my_turn(user, assignee_id):
 
 def finished_at(card_status, card_closed_at, request_status=None, request_closed_at=None):
     """받은함 '끝남'에 들어간 시각. 카드를 끝냈으면 카드가 닫힌 때, 아니면 요청이 끝난 때(받은함 뷰의 done 판정과 같은 두 길)."""
-    if card_status in ("done", "rejected") and card_closed_at:
+    if card_status in CLOSED_CARD_STATUSES and card_closed_at:
         return card_closed_at
-    return request_closed_at if request_status in ("completed", "rejected") else None
+    return request_closed_at if is_closed_request(request_status) else None
 
 
 def done_first(rows):
     """'끝남'은 최근에 끝난 것부터. 끝난 시각이 없는 줄은 맨 뒤, 같으면 카드 번호 순서."""
     return sorted(rows, key=lambda row: (row["finished_at"] is None, -(row["finished_at"].timestamp() if row["finished_at"] else 0), str(row["id"])))
+
+
+QUEUES = ("reports", "waiting", "delayed", "done_today", "teacher_now", "teacher_waiting", "teacher_done")
+
+
+def inbox_select(rows, *, filter=None, queue=None, now=None):
+    """목록과 그 목록을 여는 숫자가 같은 행을 고른다. 쪽 나누기는 그 뒤에만 한다."""
+    if queue == "reports":
+        return [r for r in rows if r["kind"] == "director_report" and r["inbox_filter"] in ("needs_review", "uncertain")]
+    if queue in ("waiting", "delayed"):
+        return [r for r in rows if r["inbox_filter"] not in ("done", "unassigned")
+                and (queue != "delayed" or r["is_delayed"])]
+    if queue == "done_today":
+        return [r for r in rows if r["inbox_filter"] == "done" and r["finished_at"]
+                and r["finished_at"].astimezone(now.tzinfo).date() == now.date()]
+    if queue in ("teacher_ask", "teacher_send"):
+        return [r for r in rows if r.get("home_tab") == queue.removeprefix("teacher_")]
+    if queue in ("teacher_now", "teacher_waiting", "teacher_done"):
+        tab = dict(teacher_now="needs_review", teacher_waiting="in_progress", teacher_done="done")[queue]
+        return [r for r in rows if r["teacher_tab"] == tab]
+    return [r for r in rows if r["inbox_filter"] == filter] if filter else [r for r in rows if r["inbox_filter"] != "done"]
+
+
+def inbox_summary(rows, now):
+    return {queue: len(inbox_select(rows, queue=queue, now=now)) for queue in QUEUES} | {
+        "unassigned": sum(r["inbox_filter"] == "unassigned" for r in rows),
+    }
+
+def inbox_row(row, bucket):
+    """기존 받은함 분류를 화면의 탭으로 투영한다. 날짜/권한은 호출자가 읽은 같은 원행을 쓴다."""
+    tab = ("needs_review" if bucket in ("needs_review", "uncertain")
+           else "done" if bucket == "done" else "in_progress")
+    hidden = (row["kind"] == "daily_note" or bucket == "unassigned"
+              or bucket == "uncertain" and row["kind"] == "director_report")
+    return row | {"inbox_filter": bucket, "teacher_tab": None if hidden else tab,
+                  "is_closed": bucket == "done", "finished_at": row["finished_at"] if bucket == "done" else None}
+
+
+def request_work(status):
+    return {"is_closed": is_closed_request(status), "reply_done": note_reply_done(status)}
+
+
+
+def inbox_home(rows, reviews, open_requests):
+    """홈과 받은함이 같은 검토 권한 결과를 투영한다. 긴급은 홈 맨 위 배너가 맡는다."""
+    actionable = [r for r in reviews if r["allowed_actions"] and r["target"]["source_kind"] != "daily_note_revision"]
+    checking = {str(r["target"]["card_id"]) for r in reviews if r["target"]["card_id"]}
+    judging = {str(r["target"]["card_id"]) for r in actionable if r["target"]["card_id"]}
+    followups = {str(r["target"]["source_id"]) for r in actionable
+                 if r["target"]["source_kind"] == "request" and "create_followup" in r["allowed_actions"]} & open_requests
+    priority = {"needs_review": 0, "uncertain": 1, "in_progress": 2, "on_hold": 3, "done": 4, "unassigned": 5}
+    mixed = set()
+    for request_id in followups:
+        candidates = sorted((r for r in rows if str(r["request_id"]) == request_id),
+                            key=lambda r: (priority[r["inbox_filter"]], str(r["id"])))
+        if candidates:
+            chosen = next((r for r in candidates if r["kind"] != "director_report"), candidates[0])
+            chosen["teacher_tab"] = "needs_review"
+            mixed.add(str(chosen["id"]))
+    for row in rows:
+        row["home_tab"] = None
+        if (row["teacher_tab"] != "needs_review" or row["kind"] == "daily_note"
+                or row["is_urgent"] and row["inbox_filter"] == "needs_review"):
+            continue
+        if row["kind"] == "director_report" and str(row["id"]) not in mixed:
+            continue
+        cid = str(row["id"])
+        if (cid in mixed or cid in judging or row["inbox_filter"] == "uncertain" and row["request_type"] in RECLASSIFY_TYPES):
+            row["home_tab"] = "ask"
+        elif row["kind"] == "reply_draft" and cid not in checking:
+            row["home_tab"] = "send"
+    return rows

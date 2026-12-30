@@ -9,6 +9,7 @@ from agents.graphs.daily_note import care_lines, source_request_ids
 from agents.guardrails.sensitive import mask_sensitive
 from app.core.errors import ApiError
 from app.core.medication_format import medication_problem
+from app.core.request_rules import OPEN_CARE_STATUSES
 from app.core.constants import CARE_REQUEST_TYPES, MEDICATION_FIELDS
 
 RESULT_DONE = {"medication": "투약 완료 처리했어요", "pickup": "귀가 요청을 완료 처리했어요"}
@@ -199,7 +200,7 @@ def check_decision(req_type, status, care, body):
     if body.version != care["version"]:
         raise ApiError(409, "CARD_VERSION_CONFLICT", current_version=care["version"])
     if body.decision == "reject":
-        if status not in ("received", "assigned"):
+        if status not in OPEN_CARE_STATUSES:
             raise ApiError(409, "INVALID_TRANSITION")
         return "rejected"
     if body.decision == "undo":
@@ -224,7 +225,7 @@ def check_decision(req_type, status, care, body):
 
 
 def check_parent_change(req_type, status, care, version=None):
-    if req_type not in CARE_REQUEST_TYPES or status not in ("received", "assigned"):
+    if req_type not in CARE_REQUEST_TYPES or status not in OPEN_CARE_STATUSES:
         raise ApiError(409, "INVALID_TRANSITION")
     if version is not None and version != care["version"]:
         raise ApiError(409, "CARD_VERSION_CONFLICT", "요청 내용이 바뀌었어요. 최신 내용을 확인하고 다시 고쳐 주세요.",

@@ -3,7 +3,7 @@
 from datetime import date, datetime
 from typing import Literal
 from uuid import UUID
-from pydantic import Field
+from pydantic import Field, model_validator
 from app.api.schemas.base import BaseModel
 from app.api.schemas.common import Page
 from app.api.schemas.requests import RequestStatus
@@ -49,9 +49,18 @@ class NoteReplyAccepted(BaseModel):
 
 
 class NoteReply(NoteReplyAccepted):
+    reply_done: bool = Field(default=False, description="서버가 판단한 알림장 답장 마무리 여부")
     body: str
     status: RequestStatus
     created_at: datetime
+
+    @model_validator(mode="after")
+    def default_reply_state(self):
+        from app.core.request_rules import request_work
+
+        if "reply_done" not in self.model_fields_set:
+            self.reply_done = request_work(self.status)["reply_done"]
+        return self
 
 
 class SuppliesCheckOut(BaseModel):

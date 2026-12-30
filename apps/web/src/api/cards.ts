@@ -2,13 +2,14 @@ import { formatKST } from "@/domain/datetime";
 import { AGENT } from "@/domain/agentNames";
 import { useLiveStream } from "./stream";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { isCardReplyDone } from "@/domain/status";
 import type { InboxFilter, RequestIntent, RequestType, Status } from "@/domain/status";
 import type { Card, CardAction, HistoryItem, Role, Slot, Source } from "@/domain/types";
 import { useSession } from "@/app/session";
 import { api, uuid } from "./client";
 import { term } from "@/domain/wording";
 
-type ApiRequestType = "inquiry" | "consultation" | "complaint";
+type ApiRequestType = RequestType;
 type ApiInboxFilter = "unassigned" | "needs_review" | "uncertain" | "on_hold" | "in_progress" | "done";
 type Person = { id: string; display_name: string; role?: "teacher" | "director" };
 type Period = { start: string; end: string };
@@ -24,14 +25,24 @@ export type CardItem = {
   child_id?: string | null; child_name?: string | null; requester_name?: string | null;
   /** 슈퍼바이저 에이전트가 정한 요청 의도(알림 notice·부탁 ask). 투약·귀가는 늘 ask, 값이 없으면 표시 안 함 */
   intent?: RequestIntent | null;
+  inbox_filter?: ApiInboxFilter; teacher_tab?: string | null; home_tab?: "ask" | "send" | null; is_closed?: boolean;
+};
+export type InboxSummary = { waiting: number; delayed: number; unassigned: number; done_today: number; reports: number; teacher_now: number; teacher_waiting: number; teacher_done: number };
+export type InboxQueue = "reports" | "waiting" | "delayed" | "done_today" | "teacher_now" | "teacher_waiting" | "teacher_done" | "teacher_ask" | "teacher_send";
+export const readInbox = (queue: InboxQueue, page=1, size=100, requestType?: string) =>
+  api<CardList>(`/api/v1/cards?queue=${queue}&size=${size}&page=${page}${requestType ? `&request_type=${requestType}` : ""}`);
+export const useInboxSummary = () => {
+  const user = useSession().user;
+  return useQuery({ queryKey: ["cards", "summary", user?.org_id, user?.id], enabled: !!user,
+    queryFn: () => readInbox("teacher_now",1,1).then(r => r.summary), refetchInterval: 15_000 });
 };
 type CardList = {
   total: number; page: number; size: number; items: CardItem[];
-  counts: Record<ApiInboxFilter, number>; type_counts: Record<string, number>;
+  summary?: InboxSummary | null; counts: Record<ApiInboxFilter, number>; type_counts: Record<string, number>;
 };
 type CardDetail = {
-  card: { id: string; kind: string; status: string; version: number; summary: string; after_booking?: boolean; draft: Record<string, unknown>; assignee: Person | null; check_result: { passed?: boolean; issues?: unknown[]; note?: string; attempt?: number } | null; check_attempts: number };
-  request: null | { child_name?: string | null; requester_name?: string | null; id: string; type: ApiRequestType | "pickup"; title: string | null; body: string; status: Status; risk_level: string | null; risk_category: string | null; repeat_count: number | null; parent_confirmed_at: string | null; source_note?: { note_id: string; note_date: string } | null; classroom_id: string; created_at: string; updated_at: string };
+  card: { is_closed?: boolean; id: string; kind: string; status: string; version: number; summary: string; after_booking?: boolean; draft: Record<string, unknown>; assignee: Person | null; check_result: { passed?: boolean; issues?: unknown[]; note?: string; attempt?: number } | null; check_attempts: number };
+  request: null | { child_name?: string | null; requester_name?: string | null; id: string; type: ApiRequestType; title: string | null; body: string; status: Status; risk_level: string | null; risk_category: string | null; repeat_count: number | null; parent_confirmed_at: string | null; source_note?: { note_id: string; note_date: string } | null; classroom_id: string; created_at: string; updated_at: string };
   evidence: Array<{ document_title: string; location: string | null; effective_from: string | null; quote: string; is_current: boolean }>;
   warnings: string[];
   messages?: Array<{ id: number; sender_type: string; sender_label?: string | null; sender_role?: string | null; body: string; created_at: string }>;
@@ -49,10 +60,10 @@ type CardDetail = {
 const RISK: Record<string, string> = { child_safety: "아이 안전", staff_attack: "교직원 대상 폭언", legal_external: "법적·외부 대응", privacy_leak: "개인정보 유출" };
 const riskLabel = (c?: string | null) => (c ? (RISK[c] ?? c) : undefined);
 export type TypeFilter = "all" | "complaint" | "consultation" | "inquiry" | "rule";
-export type CardsResult = { items: Card[]; counts: Record<InboxFilter, number>; typeCounts: Record<TypeFilter, number> };
+export type CardsResult = { summary?: InboxSummary | null; items: Card[]; counts: Record<InboxFilter, number>; typeCounts: Record<TypeFilter, number> };
 const UI_TO_API_FILTER: Record<InboxFilter, ApiInboxFilter> = { review: "needs_review", judge: "uncertain", unassigned: "unassigned", hold: "on_hold", progress: "in_progress", done: "done" };
 const API_TO_UI_FILTER: Record<ApiInboxFilter, InboxFilter> = { needs_review: "review", uncertain: "judge", unassigned: "unassigned", on_hold: "hold", in_progress: "progress", done: "done" };
-const requestType = (value: ApiRequestType | "pickup" | null | undefined): RequestType => value === "consultation" ? "consult" : value === "complaint" ? "complaint" : "inquiry";
+const requestType = (value: ApiRequestType | null | undefined): RequestType => value ?? "inquiry";
 const risk = (value: string | null | undefined) => (value === "urgent" ? "urgent" : value === "uncertain" ? "judge" : "normal") as Card["risk"];
 
 const statusFromItem = (item: CardItem, filter: InboxFilter): Status => {
@@ -141,32 +152,38 @@ const cardFromDetail = (data: CardDetail): CardWithReason => {
       id: data.card.assignee.id, name: data.card.assignee.display_name, role: data.card.assignee.role,
     } : undefined,
     parentConfirmedAt: req?.parent_confirmed_at ?? undefined, slots, directorNote: data.director_instruction?.text, history,
-    closed: ["done", "rejected"].includes(data.card.status),
+    closed: isCardReplyDone(data.card),
   };
 };
 
-export const useCards = (filter: InboxFilter, type: TypeFilter = "all") => {
+export const useCards = (filter: InboxFilter, type: TypeFilter = "all", queue?: InboxQueue) => {
   const role = useSession().user?.role;
   const teacher = role === "teacher";
   return useQuery({
-    queryKey: ["cards", "list", filter, type, role],
+    queryKey: ["cards", "list", filter, type, role, queue],
     queryFn: async (): Promise<CardsResult> => {
       const apiFilter = UI_TO_API_FILTER[filter];
       /* 교사는 원장 보고 카드도 읽는다. 문의·규칙 제안 분류에 맞춰 종류별 숫자를 다시 센다 */
-      const result = await api<CardList>(`/api/v1/cards?filter=${apiFilter}&size=100${type === "all" || type === "rule" || teacher ? "" : `&request_type=${type}`}`);
+      const result = queue ? await readInbox(queue,1,100,type === "all" || type === "rule" || teacher ? undefined : type) : await api<CardList>(`/api/v1/cards?filter=${apiFilter}&size=100${type === "all" || type === "rule" || teacher ? "" : `&request_type=${type}`}`);
+      const items = [...result.items];
+      for (let page = 2; items.length < result.total; page++) {
+        const next = queue ? await readInbox(queue,page,100,type === "all" || type === "rule" || teacher ? undefined : type) : await api<CardList>(`/api/v1/cards?filter=${apiFilter}&size=100&page=${page}${type === "all" || type === "rule" || teacher ? "" : `&request_type=${type}`}`);
+        if (!next.items.length) throw new Error("받은 글을 모두 불러오지 못했어요.");
+        items.push(...next.items);
+      }
       const counts = Object.fromEntries(Object.entries(result.counts).map(([key, value]) => [API_TO_UI_FILTER[key as ApiInboxFilter], value])) as Record<InboxFilter, number>;
       const typeCounts = { all: 0, complaint: 0, consultation: 0, inquiry: 0, rule: 0, ...((result as { type_counts?: Partial<Record<TypeFilter, number>> }).type_counts ?? {}) };
-      if (!teacher) return { items: result.items.map((item) => cardFromItem(item, filter)), counts, typeCounts };
+      if (!teacher) return { items: items.map((item) => cardFromItem(item, item.inbox_filter ? API_TO_UI_FILTER[item.inbox_filter] : filter)), counts, typeCounts, summary: result.summary };
       // 같은 목록에 답장 등 다른 카드가 없는 요청만 원장 보고로 보여 중복을 막는다.
       const teacherItems = (items: CardItem[]) => items.filter((item) => item.kind !== "director_report" || !item.request_id || !items.some((other) => other.kind !== "director_report" && other.request_id === item.request_id));
-      const own = teacherItems(result.items);
+      const own = teacherItems(items);
       /* 규칙 제안 카드는 학부모 문의가 아니라서 문의·상담·민원 숫자에 넣지 않고 따로 센다 */
       const isRule = (item: CardItem) => item.kind === "rule_proposal";
       /* 화면은 민원·상담이 아닌 요청을 모두 문의로 보여 주므로(requestType) 숫자도 같은 기준으로 센다 */
       const typeOf = (item: CardItem) => requestType(item.request_type);
-      const byType = (t: Exclude<TypeFilter, "all" | "rule">) => own.filter((item) => !isRule(item) && typeOf(item) === (t === "consultation" ? "consult" : t)).length;
+      const byType = (t: Exclude<TypeFilter, "all" | "rule">) => own.filter((item) => !isRule(item) && typeOf(item) === t).length;
       const recount = { all: own.length, complaint: byType("complaint"), consultation: byType("consultation"), inquiry: byType("inquiry"), rule: own.filter(isRule).length };
-      const shown = type === "all" ? own : type === "rule" ? own.filter(isRule) : own.filter((item) => !isRule(item) && typeOf(item) === (type === "consultation" ? "consult" : type));
+      const shown = type === "all" ? own : type === "rule" ? own.filter(isRule) : own.filter((item) => !isRule(item) && typeOf(item) === type);
       /* 다른 상태도 표시한 카드 수로 센다 */
       const others = await Promise.all(
         ALL_FILTERS.filter((f) => f !== filter).map((f) =>
@@ -243,7 +260,7 @@ export function useCardAction(id: string, _role: Role) {
       return api<ActionResponse>(`/api/v1/cards/${id}/decisions`, { method: "POST", body: JSON.stringify(payload) });
     },
     onSuccess: async () => {
-      await Promise.all([qc.invalidateQueries({ queryKey: ["cards", "detail", id] }), qc.invalidateQueries({ queryKey: ["cards", "list"] })]);
+      await Promise.all(["cards", "overview", "v2-inbox", "v2-sum-cards", "v2-home-cards", "notes"].map(key => qc.invalidateQueries({ queryKey: [key] })));
     },
   });
 }

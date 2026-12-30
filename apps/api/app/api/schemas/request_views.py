@@ -6,14 +6,14 @@ from uuid import UUID
 from pydantic import Field
 from app.api.schemas.base import BaseModel
 from app.api.schemas.common import Page
-from app.api.schemas.requests import ConsultMode, MessageOut, RequestIntent, RequestStatus, RequestType, BookingOut, PickupTime, CareCheck, CARE_CHECKS_NOTE
+from app.api.schemas.requests import ConsultMode, MessageOut, RequestIntent, RequestStatus, RequestType, RequestWorkView, BookingOut, PickupTime, CareCheck, CARE_CHECKS_NOTE
 from app.core.request_rules import WaitingState
 
 
 INTENT_NOTE = "감독 AI의 알림/부탁 분류. 투약·귀가는 늘 ask, 분류가 없으면 null"
 
 
-class RequestItem(BaseModel):
+class RequestItem(RequestWorkView):
     resolution: Literal["cancelled", "rejected"] | None = Field(
         default=None, exclude_if=lambda value: value is None, description="현재 요청의 취소 또는 거절 결과")
     id: UUID

@@ -27,7 +27,7 @@ const day = (...items) => ({ items, review: [], children: ['a', 'b', 'c'].map((k
 const nodes = (n) => !n || typeof n !== 'object' ? [] : Array.isArray(n) ? n.flatMap(nodes) : [n, ...nodes(n.props?.children)];
 const show = () => { const { tree, html } = draw({ cls: 'star', child: 'a', childName: '하람', onSent: (n) => { reply.done = n; } }); const all = nodes(tree);
   return { html, thumbs: all.filter((n) => n.props.p), pick: (id) => all.find((n) => n.props.p?.id === id).props.onClick(), send: () => all.find((n) => n.props.className === 'b1').props.onClick() }; };
-const inquiry = () => ({ card: { kind: 'reply_draft', status: 'pending', draft: { text: '초안' }, check_result: { passed: true } }, messages: [], evidence: [], timeline: [],
+const inquiry = () => ({ card: { kind: 'reply_draft', status: 'pending', is_closed: false, draft: { text: '초안' }, check_result: { passed: true } }, messages: [], evidence: [], timeline: [],
   request: { type: 'inquiry', status: 'awaiting_review', child_id: 'a', classroom_id: 'star', child_name: '하람' } });
 const thread = () => nodes(draw().tree), find = (text) => thread().find((n) => n.props.children === text), box = () => thread().find((n) => n.type === 'textarea').props;
 const { fetch } = globalThis;
@@ -90,6 +90,7 @@ test('[TEST] 답장 칸에서만 붙이고, 보낸 뒤에도 쓰던 답장은 �
   reply.card.card.status = reply.card.request.status = 'on_hold';
   assert.equal(find('사진 골라 앨범에 보내기'), undefined);
   reply.card.card.status = reply.card.request.status = 'sent';
+  reply.card.card.is_closed = true;
   assert.ok(!thread().some((n) => n.props.role === 'status')); /* 답장이 나간 글에 '아직 보내지 않았어요'가 남지 않는다 */
 });
 

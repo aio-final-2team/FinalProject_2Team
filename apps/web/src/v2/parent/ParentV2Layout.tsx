@@ -7,7 +7,6 @@ import { MainLogo } from "@/components/Brand";
 import { OfflineBar } from "@/components/OfflineBar";
 import { nameI } from "@/domain/notes";
 import { BUDDY, useChild, useTodayRequests } from "./data";
-import { WebRail } from "./Todo";
 import { useScrolled } from "./motion";
 import { PullRefresh } from "./AppFeel";
 import "./pv2.css";
@@ -101,7 +100,6 @@ export function ParentV2Layout() {
   const isOn = (t: (typeof TABS)[number]) => t.on.some((p) => pathname === p || pathname.startsWith(p + "/"));
   const buddy = TABS[2];
   /* 웹 오른쪽 칸은 홈에만(12/22 성주 A안: 요청·피드·전체는 본문만 넓게) */
-  const rail = false; /* 12/23 성주: 웹 홈도 오른쪽 칸 없이 가로로 펼친다 */
   const homeWide = pathname === "/parent/home";
   /* 대화 화면(묻고 전하기·요청 상세)과 상담 방은 읽는 폭이 따로다 */
   const wide = !homeWide && !/^\/parent\/(requests\/.|consultations\/.)/.test(pathname);
@@ -178,7 +176,7 @@ export function ParentV2Layout() {
   }, [pathname]);
   const scrolled = useScrolled(4);
   return (
-    <div ref={root} className={`pv2${rail ? " has-rail" : homeWide ? " home-wide" : wide ? " wide" : ""}`}>
+    <div ref={root} className={`pv2${homeWide ? " home-wide" : wide ? " wide" : ""}`}>
       {/* 맨 위 상태 막대 자리: 내용이 밑으로 지나가면 반투명 재질이 깔린다(앱에서만 높이가 있다) */}
       <div className={`edge${scrolled ? " on" : ""}`} aria-hidden="true" />
       <PullRefresh />
@@ -206,7 +204,6 @@ export function ParentV2Layout() {
       <Suspense fallback={<main className="body"><div className="skel" /></main>}>
         <Outlet />
       </Suspense>
-      {rail && <WebRail />}
       <nav className="tabs t5" aria-label="주 메뉴" data-bottom-bar>
         {TABS.map((t) => {
           const on = isOn(t);

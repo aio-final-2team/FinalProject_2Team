@@ -87,7 +87,8 @@ def test_note_replies_reuse_create_and_follow_card_approval(client, teacher, par
     assert [r["request_id"] for r in replies] == [rid, second]
     assert replies[0]["status"] == approved.json()["request"]["status"] == "sent_or_booked"
     assert replies[0]["created_at"]
-    assert set(replies[0]) == {"request_id", "body", "status", "created_at"}
+    assert set(replies[0]) == {"request_id", "body", "status", "created_at", "reply_done"}
+    assert replies[0]["reply_done"] is True
     from tests.integration.api.helpers import parent_note_content
     expected_note = {**before, "content": parent_note_content(before["content"], replies_backend)}
     assert {k: v for k, v in items[0].items() if k != "replies"} == {

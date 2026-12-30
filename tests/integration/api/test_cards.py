@@ -551,9 +551,24 @@ def test_director_normal_closes_report_and_notifies_returned_reply_once(
     else:
         with transaction() as connection:
             assert connection.scalar(text("SELECT count(*) FROM notifications WHERE request_id=:id"), {"id": rid}) == 3
-    assert decision(client, teacher, cid, "edit_approve", version=2 if target_report else 3,
-                    edited_content={"text": "[TEST] 원장 분류 후 안내"}).status_code == 200
-    assert client.get(BASE + "/overview", headers=director).json()["waiting"] == baseline
+    approved = decision(client, teacher, cid, "edit_approve", version=2 if target_report else 3,
+                        edited_content={"text": "[TEST] 원장 분류 후 안내"})
+    assert approved.status_code == 200
+    pending = client.get(BASE + "/cards?queue=waiting&size=100", headers=director).json()
+    own = [row for row in pending["items"] if row["request_id"] == rid]
+    state = client.get(BASE + f"/requests/{rid}", headers=parent).json()["request"]
+    assert len(own) == 1 and own[0]["id"] == cid and own[0]["inbox_filter"] == "in_progress"
+    assert state["status"] == "sent_or_booked" and state["is_closed"] is False
+    assert client.get(BASE + "/overview", headers=director).json()["waiting"] == pending["total"]
+    # 회신 발송은 민원의 완료가 아니다. 옛 받은함도 이 한 건을 in_progress에 두었고,
+    # C 현황은 같은 목록과 같아야 한다. 실제 완료 후에는 원래 baseline으로 돌아간다.
+    assert client.get(BASE + "/overview", headers=director).json()["waiting"] == baseline + 1
+    finished = decision(client, teacher, cid, "complete", version=approved.json()["card"]["version"],
+                        reason_text="[TEST] 보호자께 전화로 설명했어요")
+    assert finished.status_code == 200, finished.text
+    after = client.get(BASE + "/cards?queue=waiting&size=100", headers=director).json()
+    assert not any(row["request_id"] == rid for row in after["items"])
+    assert after["total"] == client.get(BASE + "/overview", headers=director).json()["waiting"] == baseline
 
 
 def test_reject_redraft_has_no_text_and_needs_teacher_text(client, parent, teacher):

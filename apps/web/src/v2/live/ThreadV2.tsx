@@ -1,3 +1,5 @@
+import { dayKST, fmtDate, weekdayKST, parseKST } from "@/domain/datetime";
+import { isCardReplyDone, TYPE_LABEL } from "@/domain/status";
 import { AGENT } from "@/domain/agentNames";
 import type { Cancellation } from "@/api/requests";
 import { Fragment, lazy, Suspense, useEffect, useRef, useState } from "react";
@@ -33,7 +35,7 @@ const ReplyPhotos = lazy(() => import("./ReplyPhotos"));
  * 12/21: 상담 시간 후보(parent_choices)가 있으면 답장 대신 시간을 골라 확정한다(POST /cards/{id}/bookings, 팀 받은함과 같은 동작).
  */
 type Detail = {
-  card: { id: string; kind?: string; status: string; version: number; summary: string; draft: { text?: string; risk_reason?: string; teacher_note?: string; no_evidence?: boolean; partial?: boolean; conflict?: boolean }; check_result: { passed?: boolean; issues?: { field: string; problem: string }[] } | null; assignee?: { id: string; display_name: string; role?: "teacher" | "director" } | null; my_turn?: boolean; after_booking?: boolean; passed_over?: boolean; next_card_id?: string | null };
+  card: { is_closed?: boolean; id: string; kind?: string; status: string; version: number; summary: string; draft: { text?: string; risk_reason?: string; teacher_note?: string; no_evidence?: boolean; partial?: boolean; conflict?: boolean }; check_result: { passed?: boolean; issues?: { field: string; problem: string }[] } | null; assignee?: { id: string; display_name: string; role?: "teacher" | "director" } | null; my_turn?: boolean; after_booking?: boolean; passed_over?: boolean; next_card_id?: string | null };
   request: { id?: string; type: string; status?: string; child_id?: string | null; classroom_id?: string; child_name: string; risk_level?: string | null; risk_category?: string | null; created_at?: string; parent_confirmed_at?: string | null; hold_until?: string | null; source_note?: { note_id: string; note_date: string } | null } | null;
   warnings?: string[];
   messages: { id: number; sender_type: string; sender_label?: string | null; sender_role?: string | null; body: string; created_at: string }[];
@@ -49,7 +51,7 @@ type Detail = {
   timeline: { id: number; action: string; card_id?: string | null; agent_name?: string | null; actor_type: string; detail?: { review_action?: string; code?: string; hold_id?: string; handoff_reason?: string; ask_closed?: "withdrawn" | "changed"; cancelled_by?: "teacher" | "parent"; rescheduled?: boolean } | null; created_at: string }[]; // API EventView
   rule?: { id: string; reason_code: string; rule_text: string; status: string } | null;
 };
-const KIND: Record<string, string> = { inquiry: "문의", consult: "상담", consultation: "상담", complaint: "민원", medication: "투약", pickup: "하원" };
+const KIND: Record<string, string> = TYPE_LABEL;
 const STEP: Record<string, string> = { created: "보호자 글 받음", classified: "유치온 AI가 종류를 나눔", drafted: `${AGENT.reply}가 원 자료로 초안 작성`, checked: "초안의 날짜, 대상, 출처 검사", approved: "선생님 승인", sent: "보호자에게 보냄" };
 type Step = Detail["timeline"][number];
 /* 아직 이어 가지 않은 부탁을 보호자가 새 글에서 거두거나 바꾸면 검토 목록에서 빠진다. 왜 빠졌는지 여기서 보인다 */
@@ -61,12 +63,11 @@ const chose = (t: Step) => t.action === "checked" && t.actor_type === "user" && 
 const stepText = (t: Step) => t.action === "held" && t.actor_type === "agent" ? "AI가 선생님 확인을 부탁함" : t.action === "checked" && t.actor_type === "user" ? (chose(t) ? "보호자가 상담 시간을 고름" : "선생님이 검토를 남김") : t.action === "checked" && t.agent_name !== "checker" ? (t.detail?.ask_closed ? CLOSED[t.detail.ask_closed] : t.detail?.handoff_reason ? "선생님 확인으로 넘김" : "처리 기록") : t.action === "created" && t.card_id ? "받은함에 올림" : STEP[t.action] ?? actionLabel(t.action, t.detail);
 /** 답장 칸은 글 길이만큼 늘어난다(스크롤 대신 전부 보이게) */
 const CHECK_DRAFT = "답장 초안을 확인하고 보내 주세요";
-const sentDone0 = (st: string) => ["approved", "sent", "sent_or_booked", "done", "completed"].includes(st);
 const grow = (el: HTMLTextAreaElement | null) => { if (el) { el.style.height = "auto"; el.style.height = `${Math.min(el.scrollHeight, 200)}px`; } };
 /* 12/24 QA: 어제 글인데 "08:40"만 나왔다. 오늘이 아니면 날짜를 붙인다 */
-const kstDay = (ms: number) => new Date(ms + 9 * 3600_000).toISOString().slice(0, 10);
+const kstDay = dayKST;
 const when = (iso?: string) => {
-  const t = iso ? Date.parse(iso) : NaN;
+  const t = iso ? parseKST(iso).getTime() : NaN;
   if (Number.isNaN(t)) return "";
   const day = kstDay(t);
   if (day === kstDay(Date.now())) return hm(iso);
@@ -74,8 +75,7 @@ const when = (iso?: string) => {
 };
 
 const slotText = (start: string, end: string) => {
-  const k = new Date(Date.parse(start) + 9 * 3600_000);
-  return `${k.getUTCMonth() + 1}월 ${k.getUTCDate()}일 (${"일월화수목금토"[k.getUTCDay()]}) ${hm(start)}~${hm(end)}`;
+  return `${fmtDate(start)} (${"일월화수목금토"[weekdayKST(start)]}) ${hm(start)}~${hm(end)}`;
 };
 
 const by = (c: Cancellation) => (c.cancelled_by === "parent" ? "보호자가" : "선생님이");
@@ -309,9 +309,9 @@ export default function ThreadV2() {
   const reasons = draftReasons(d);
   const warnText = reasons.length ? reasons.join("\n") : review ? reasonText(review) : "";
   /* #569 태웅님 점검: 보호자가 아직 시간을 안 고른 상담은 보낼 답장이 없다(보내면 409). 되묻는 글(reply_draft)만 답장 칸을 연다 */
-  const waitingParent = !choices.length && d.request?.type === "consultation" && d.card.kind !== "reply_draft" && !sentDone0(d.card.status);
+  const waitingParent = !choices.length && d.request?.type === "consultation" && d.card.kind !== "reply_draft" && !isCardReplyDone(d.card);
   /* 이미 처리한 글은 다시 보낼 수 없다(보내면 409). 답장 칸 대신 어떻게 끝났는지를 보여 준다 */
-  const closed = sentDone0(d.card.status) || d.card.status === "rejected";
+  const closed = isCardReplyDone(d.card);
   /* 원장 보고 카드는 원장님만 처리한다(선생님이 답을 보내면 서버가 막는다). 답장 칸 대신 지금 어떤 글인지 보여 준다 */
   const reported = !closed && d.card.kind === "director_report";
   const told = reported && !!answered?.some((r) => r.id === d.request?.id);
@@ -419,7 +419,7 @@ export default function ThreadV2() {
   /* 12/22 학부모 상세처럼 맨 위 4단계 + 시각. 시각은 처리 기록(timeline)에서 */
   const consult = choices.length > 0 || d.request?.type === "consultation";
   const STEPS = told ? ["접수", "AI 안내", "보냄"] : consult ? ["접수", "시간 후보", "보호자 선택", dropped ? "취소됨" : "확정"] : ["접수", "AI 초안", "선생님 확인", "보냄"];
-  const sentDone = ["approved", "sent", "sent_or_booked", "done", "completed"].includes(d.card.status);
+  const sentDone = isCardReplyDone(d.card);
   const memo = !sentDone && d.card.draft.teacher_note?.trim() ? d.card.draft.teacher_note.trim() : "";
   const nowStep = (wrote && booked) || (sentDone && (!consult || booked || dropped)) ? 4 : consult ? (choices.length ? 3 : 1) : 2;
   const last = (is: (t: Step) => boolean) => d.timeline.filter(is).at(-1)?.created_at;

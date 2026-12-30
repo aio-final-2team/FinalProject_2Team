@@ -6,6 +6,8 @@ from dataclasses import replace
 from datetime import date, datetime
 from uuid import UUID, uuid4
 
+from app.core.request_rules import note_reply_done
+
 from sqlalchemy import text
 
 from agents.graphs.daily_note import source_request_ids
@@ -352,7 +354,7 @@ def view(note, *, connection=None, requests=None, photos=None, user=None):
                                                     if r["child_id"] == note["child_id"]})
     if user and user.role == "parent":
         _publicize_document_sources(connection, note["org_id"], result["content"])
-    result["replies"] = [{"request_id": r["id"], **{k: r[k] for k in ("body", "status", "created_at")}}
+    result["replies"] = [{"request_id": r["id"], "reply_done": note_reply_done(r["status"]), **{k: r[k] for k in ("body", "status", "created_at")}}
                          for r in sorted(requests.values(), key=lambda r: (r["created_at"], r["id"]))
                          if r["source_note_id"] == note["id"] and r["child_id"] == note["child_id"]]
     return result

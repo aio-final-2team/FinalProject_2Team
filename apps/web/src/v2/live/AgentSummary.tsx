@@ -1,3 +1,5 @@
+import { readInbox } from "@/api/cards";
+import { TYPE_LABEL } from "@/domain/status";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useQueries } from "@tanstack/react-query";
@@ -12,6 +14,7 @@ import { useAiAnswered } from "@/api/requests";
 import { fetchNotes } from "@/api/notes";
 import { LoadFailLine } from "./OnState";
 import { inboxReply, lineOf, replyCard } from "./cardState";
+
 
 const allCards = async <T extends { id: string }>(path: string) => {
   const first = await api<{ items: T[]; total: number }>(`${path}&page=1`);
@@ -30,7 +33,7 @@ const allCards = async <T extends { id: string }>(path: string) => {
  * 큰 숫자는 아래 줄 끝 숫자의 합이다(일의 가짓수로 세면 답장이 12개 밀려도 1로 보인다).
  */
 type Tab = "ask" | "send" | "done";
-type Card = { id: string; kind?: string; request_type: string | null; child_name?: string | null; is_urgent?: boolean };
+type Card = { home_tab?: "ask" | "send" | null; inbox_filter?: string; id: string; kind?: string; request_type: string | null; child_name?: string | null; is_urgent?: boolean };
 /* 홈의 줄은 이 다섯 화면뿐이다(12/28 성주). 서버의 확인 종류가 늘어도 줄을 늘리지 않고, 갈 곳이 없으면 받은함에 센다 */
 const PLACES = ["받은함", "알림장", "상담", "사진", "일정"];
 type Row = { tab: Tab; place: string; line: string; n: number; to: string; name?: string | null; many?: string; ids?: string[]; screen?: string };
@@ -46,7 +49,7 @@ const placeOf = (r: StaffReview) => {
   if (r.target.source_kind === "staff_instruction") return "받은함";
   return "받은함"; /* 받은함에서 글을 찾지 못한 섞인 부탁, 오늘 케어에 안 보이는 다른 날의 투약·하원 */
 };
-const TYPE: Record<string, string> = { inquiry: "문의", consultation: "상담", complaint: "민원" };
+const TYPE: Record<string, string> = TYPE_LABEL;
 /* 받침이 있든 없든 읽히게 이름 뒤에 바로 무슨 일을 붙인다 */
 const named = (name: string | null | undefined, what: string) => (name ? `${name} ${what}` : what);
 
@@ -65,48 +68,42 @@ export function AgentSummary() {
   const qs = useQueries({
     queries: [
       { enabled: !!cls, refetchInterval: 30_000, queryKey: ["v2-sum-notes", cls, today], queryFn: () => fetchNotes(cls, today).then((items) => { const of = (f: (n: typeof items[number]) => boolean) => items.filter(f).length; return { kid: items.find((n) => n.status !== "ready" && n.status !== "sent")?.child_id, check: of((n) => n.status !== "ready" && n.status !== "sent"), left: of((n) => n.status !== "sent"), sent: of((n) => n.status === "sent") }; }) },
-      { refetchInterval: 30_000, queryKey: ["v2-sum-cards"], queryFn: () => allCards<Card>("/api/v1/cards?filter=needs_review&size=100").then((r) => r.items) },
+      { refetchInterval: 30_000, queryKey: ["v2-sum-cards"], queryFn: async () => { const first=await readInbox("teacher_now"); const items=[...first.items]; for(let p=2;items.length<first.total;p++) { const next=await readInbox("teacher_now",p); if(!next.items.length) break; items.push(...next.items); } return items; } },
       { enabled: !!cls, refetchInterval: 30_000, queryKey: ["v2-sum-photos", cls, today], queryFn: () => api<{ items: { status: string }[]; blurry?: string[]; review: { decision: string; photo_id: string }[] }>(`/api/v1/classrooms/${cls}/class-photos?taken_on=${today}`).then((r) => ({ faces: r.review.filter((x) => x.decision === "ambiguous" && !r.blurry?.includes(x.photo_id) /* 흐려서 뺀 사진은 묻지 않는다 */).length, working: r.items.some((p) => p.status === "processing"), sorted: r.items.filter((p) => p.status === "ready" || p.status === "published").length })) },
       { refetchInterval: 30_000, queryKey: ["v2-sum-cal", month.from], queryFn: () => api<CalendarOut>(`/api/v1/calendar?from=${month.from}&to=${month.to}`).then((r) => calendarConflicts(r.items).map((group) => group.event)) },
-      /* 12/23: 긴급인지 정할 글(서버 filter=uncertain)은 슈퍼바이저가 선생님께 묻는 일 */
-      { refetchInterval: 30_000, queryKey: ["v2-inbox", "uncertain"], queryFn: () => allCards<Card>("/api/v1/cards?filter=uncertain&size=100") },
+
     ],
   });
-  const [notes, cards, photos, cal, judge] = qs;
+  const [notes, cards, photos, cal] = qs;
   const review = useReviewList();
   const answered = useAiAnswered(true);
   const reviews = review.data?.filter((r) => r.allowed_actions.length && r.target.source_kind !== "daily_note_revision") ?? [];
   const mixed = useFollowups();
   const care = useCareRequests(cls, false, true);
   const kids = useKids();
-  /* 받은함: 긴급인지 정할 글 + AI가 확인을 부탁한 글. 같은 글은 한 번만 세고, 긴급 글은 위의 긴급 카드가 맡는다.
-     긴급인지 정하는 일은 문의·민원만(서버 RECLASSIFY_TYPES)이고, 원장님께 올린 글은 원장님이 정한다 */
-  const open = [...(cards.data ?? []), ...(judge.data?.items ?? [])];
+  const open = cards.data ?? [];
   const byCard = new Map(reviews.filter((r) => r.target.card_id).map((r) => [r.target.card_id!, r]));
-  const judges = (judge.data?.items ?? []).filter((c) => c.kind !== "director_report" && ["inquiry", "complaint"].includes(c.request_type ?? ""));
-  /* 다른 부탁이 섞인 글도 받은함의 그 글에서 끝낸다. 답장 확인도 있는 글은 한 번만 세고, 맨 위 긴급 카드에 있는 글은 거기서 센다 */
-  const mixes = reviews.flatMap((r) => mixed.cardOf(r) ?? []).filter((c) => !(c.is_urgent && c.filter === "needs_review"));
-  const asks = [...new Map([...mixes, ...judges, ...open.filter((c) => byCard.has(c.id) && c.kind !== "daily_note" && c.kind !== "director_report" && !c.is_urgent)].map((c) => [c.id, c])).values()];
+  const judges = open.filter((c) => c.kind !== "director_report" && c.inbox_filter === "uncertain" && ["inquiry", "complaint"].includes(c.request_type ?? ""));
+  const asks = open.filter((c) => c.home_tab === "ask");
   const askLine = (c: Card) => {
     const r = byCard.get(c.id), what = TYPE[c.request_type ?? ""] ?? "글", mix = mixed.byCard.get(c.id);
     if (mix && !r && !judges.some((j) => j.id === c.id)) return reviewLine(mix[0], c.request_type);
     return named(c.child_name, judges.some((j) => j.id === c.id) ? `${what}, 긴급인지 정하기` : c.kind === "consult_slots" ? "상담 시간, 확인하고 정하기" : r && replyCard(r) && !inboxReply(r) ? `${what}, AI가 답장을 못 썼어요` : `${what}, 답장 판단하기`);
   };
-  const checking = new Set(review.data?.map((r) => r.target.card_id)); /* AI가 다시 점검하고 있는 글도 아직 보낼 수 없다 */
-  const drafts = (cards.data ?? []).filter((c) => c.kind === "reply_draft" && !c.is_urgent && !checking.has(c.id) && !mixed.byCard.has(c.id));
-  const cardTo = (list: Card[]) => (list.length === 1 ? `/teacher/inbox/${list[0].id}` : "/teacher/inbox");
+  const drafts = open.filter((c) => c.home_tab === "send");
+  const cardTo = (list: Card[], queue: "teacher_ask" | "teacher_send") => (list.length === 1 ? `/teacher/inbox/${list[0].id}` : `/teacher/inbox?queue=${queue}`);
   /* 오늘 케어에 보이는 요청은 바로 아래 '오늘 케어' 카드가 센다. 다른 날 요청처럼 거기 없는 것만 여기에 남긴다 */
   const extra = care.isLoading || mixed.loading ? [] : reviews.filter((r) => !r.target.card_id && !mixed.cardOf(r) && !care.data?.some((c) => careToCheck(c, today) && c.id === r.target.source_id && c.type === r.target.work_type));
   const note = notes.data, faces = photos.data?.faces ?? 0, clash = cal.data ?? [];
   const kid = kids.data?.find((k) => k.id === note?.kid)?.display_name;
   const direct: Row[] = [
-    { tab: "ask", place: "받은함", n: asks.length, to: cardTo(asks), line: asks[0] ? askLine(asks[0]) : "", name: asks[0]?.child_name, many: "확인할 글" },
+    { tab: "ask", place: "받은함", n: asks.length, to: cardTo(asks, "teacher_ask"), line: asks[0] ? askLine(asks[0]) : "", name: asks[0]?.child_name, many: "확인할 글" },
     { tab: "ask", place: "알림장", n: note?.check ?? 0, to: "/teacher/notes/check", line: named(kid, "알림장 확인"), name: kid, many: "확인할 알림장" },
     { tab: "ask", place: "사진", n: faces, to: "/teacher/photos/faces", line: `이름 확인할 얼굴 ${faces}개` },
     { tab: "ask", place: "일정", n: clash.length, to: clash.length === 1 ? `/teacher/calendar?date=${clash[0].date}` : "/teacher/calendar", line: `${clash[0]?.title} 날짜 확인`, name: clash[0]?.title, many: "확인할 일정" },
     /* 선생님이 모든 초안을 확인한 뒤에만 반 전체를 보낼 수 있다 */
     { tab: "send", place: "알림장", n: note && !note.check ? note.left : 0, to: "/teacher/notes/check", line: "모두 확인했어요. 보내기만 남았어요" },
-    { tab: "send", place: "받은함", n: drafts.length, to: cardTo(drafts), line: drafts.length ? lineOf(named(drafts[0].child_name, `${TYPE[drafts[0].request_type ?? ""] ?? "글"} 답장 보내기`), drafts[0].child_name, drafts.length, "보낼 답장") : "" },
+    { tab: "send", place: "받은함", n: drafts.length, to: cardTo(drafts, "teacher_send"), line: drafts.length ? lineOf(named(drafts[0].child_name, `${TYPE[drafts[0].request_type ?? ""] ?? "글"} 답장 보내기`), drafts[0].child_name, drafts.length, "보낼 답장") : "" },
     { tab: "done", place: "사진", n: photos.data?.sorted ?? 0, to: "/teacher/photos", line: "오늘 사진을 정리했어요" },
     { tab: "done", place: "받은함", n: answered.data?.length ?? 0, to: "/teacher/inbox", line: "권한 밖 문의에 바로 안내했어요" },
   ];
