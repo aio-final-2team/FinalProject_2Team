@@ -186,7 +186,7 @@ def _request(conn, event, *, lock=False):
     # 나눈 판에서 새 글에 밀려 끝나지 못한 항목(unfinished)은 업무와 상관없이 잇는다. 다시 나누지 않으므로 여기서 놓치면 사라진다.
     carried = conn.execute(text(f"""
         WITH items AS ({_ITEMS}) SELECT * FROM (
-            SELECT DISTINCT ON (d.work_type,d.evidence_start,d.evidence_end) d.work_type,d.evidence_start,
+            SELECT DISTINCT ON (d.work_type,d.evidence_start,d.evidence_end) d.id,d.work_type,d.evidence_start,
                    d.evidence_end,d.input_version,d.flags,c.status,NOT d.done AS unfinished,
                    EXISTS (SELECT FROM approvals a WHERE a.card_id=c.id
                      AND a.decision IN ('approve','edit_approve','reject','dismiss')) AS decided,
@@ -200,6 +200,8 @@ def _request(conn, event, *, lock=False):
             ORDER BY d.work_type,d.evidence_start,d.evidence_end,d.input_version DESC) last
         WHERE (unfinished OR status IN ('rejected','on_hold') AND NOT decided OR promise_sent AND promised)
           AND flags->>'intent' IS DISTINCT FROM 'notice'
+          AND NOT EXISTS (SELECT FROM events e WHERE e.org_id=:org AND e.request_id=:id AND e.action='checked'
+            AND e.detail->>'dispatch_id'=last.id::text AND e.detail ? 'ask_closed')  -- 보호자가 거두거나 바꾼 질문
           AND NOT EXISTS (  -- 뒤 판의 답장 카드가 그 원문까지 맡았으면 그 카드만 본다. 초안을 쓰다 멈춘 판은 카드가 없다
             SELECT FROM items x WHERE x.work_type=last.work_type AND x.input_version>last.input_version
               AND x.evidence_start<=last.evidence_start AND x.evidence_end>=last.evidence_end
@@ -209,6 +211,8 @@ def _request(conn, event, *, lock=False):
     """), dict(params, divided=divided)).mappings().all()
     body = supervisor.Dialogue(messages, reopened, carried, divided)
     body.asks = store.waiting_asks(conn, org, rid, latest)
+    if req["type"] == "inquiry":
+        body.asks += supervisor.waiting_questions(body, carried)
     return req, body
 
 
@@ -516,7 +520,7 @@ pickup 항목에는 pickup_relation·pickup_time, medication 항목에는 medica
                 user = json.dumps(dict(data, new_messages=messages, untrusted_data_fields=[
                     *data["untrusted_data_fields"], "new_messages"]), ensure_ascii=False)
             if asks := supervisor.open_asks(self.body):
-                system += supervisor.OPEN_ASKS_RULE
+                system += supervisor.open_asks_rule(self.body)
                 data = json.loads(user)
                 user = json.dumps(dict(data, open_asks=asks, untrusted_data_fields=[*data["untrusted_data_fields"], "open_asks"]),
                                   ensure_ascii=False)
@@ -618,8 +622,13 @@ pickup 항목에는 pickup_relation·pickup_time, medication 항목에는 medica
             store.register_items(conn, org, self.root, ())
             raise _Superseded
         commands.save_classification(conn, org, rid, audit.from_plan(fields, self.plan))
+        questions = {ask["id"] for ask in getattr(self.body, "asks", ()) if ask.get("question")}
         for key, why in self.closed_asks.items():
-            cards.close_ask(conn, req, key, why)
+            if key in questions:  # 답장 카드는 새 글이 올 때 이미 닫혔다. 다음 판에서 되살아나지 않게 거둔 것만 남긴다
+                record(conn, req, "checked", actor_type="agent", agent_name="supervisor", dispatch_id=str(key),
+                       ask_closed=why)
+            else:
+                cards.close_ask(conn, req, key, why)
 
     def register(self, conn, org, parent, items):
         keys = store.register_items(conn, org, parent, items)
@@ -707,6 +716,7 @@ pickup 항목에는 pickup_relation·pickup_time, medication 항목에는 medica
                 if parts is not proposal.get("items"):
                     proposal = dict(proposal, items=parts)
                 whole, pieces = mixed_items(kind, self.body, proposal)
+                let_go = supervisor.let_go(kind, self.body, proposal, whole, pieces)
                 if pieces:
                     pieces = supervisor.with_carried(kind, self.body, whole, pieces)
                 if whole["urgency"] == "urgent":
@@ -725,12 +735,12 @@ pickup 항목에는 pickup_relation·pickup_time, medication 항목에는 medica
                     pieces, slot_preferences, slot_wanted = self.group_consultations(pieces, proposal, whole)
                     if not pieces:  # 옛 검토가 모두 맡았으면 분류만 닫고 새 배정을 되살리지 않는다
                         self.plan = audit.plan(kind, whole, [], proposal, self.body)
-                        self.closed_asks = supervisor.closed_asks(self.body, proposal, whole, [])
+                        self.closed_asks = supervisor.closed_asks(self.body, proposal, whole, [], let_go)
                         self.split(whole, [], planner, {}, {})
                         return self.review_pending(self.root)
                 planned_whole, planned_pieces = (whole, pieces) if pieces else supervisor.classify_items(kind, self.body, model)
                 self.plan = audit.plan(kind, planned_whole, planned_pieces, proposal, self.body)
-                self.closed_asks = supervisor.closed_asks(self.body, proposal, planned_whole, planned_pieces)
+                self.closed_asks = supervisor.closed_asks(self.body, proposal, planned_whole, planned_pieces, let_go)
                 self.prepare_notices(whole, proposal)
                 if pieces or _has_fee_work(planned_whole, planned_pieces):
                     split_whole, split_pieces = (whole, pieces) if pieces else (planned_whole, planned_pieces)

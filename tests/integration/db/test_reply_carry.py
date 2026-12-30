@@ -1,5 +1,6 @@
 """[TEST] 두 질문 중 하나만 답한 뒤 이어 물어도, 답 안 한 질문과 거기 붙은 원장 지시가 새 판에 남아요."""
 
+import json
 from types import SimpleNamespace
 from unittest.mock import Mock
 from uuid import uuid4
@@ -13,7 +14,7 @@ from app.mock import seed
 from app.modules.cards import commands as cards
 from app.modules.documents import reply_service as reply
 from app.modules.orchestration import entry
-from app.modules.requests import commands
+from app.modules.requests import commands, supervisor
 from app.modules.requests.events import record
 from tests.integration.db.test_a_decisions import decide
 from tests.integration.db.test_a_intake import dispatches
@@ -514,3 +515,169 @@ def test_carried_question_without_a_record_is_not_raised_by_words(db_client, see
     carried, shoes = _open_cards(seeded_db, rid)
     assert _span(carried) == _span(rule) and not _reports(seeded_db, rid)
     assert _detail(db_client, carried["id"])["request"]["risk_level"] == "normal"
+
+
+CANCEL = "[TEST] 아까 여쭤본 건 취소할게요. 답장 안 하셔도 돼요."
+
+
+class Closing(Planner):
+    """감독 AI 대역. 새 글을 나누면서, 거두거나 바꿨다고 읽은 앞 질문의 번호를 함께 적어요."""
+
+    def __init__(self, *quotes, intent="notice", withdrawn=(), changed=(), **more):
+        super().__init__(*quotes)
+        self.intent, self.marks, self.more, self.shown = intent, dict(withdrawn=[*withdrawn], changed=[*changed]), more, None
+
+    def json(self, system, user):
+        self.shown = [(row["no"], row["quote"]) for row in json.loads(user).get("open_asks", ())]
+        assert ("거두기만 한 글" in system) == bool(self.shown)  # 답을 기다리는 질문이 있을 때만 이 설명을 붙여요
+        data = super().json(system, user)
+        return dict(data, **self.marks, intent=self.intent, items=[dict(item, intent=self.intent) for item in data["items"]]) | self.more
+
+
+def _question(engine, *parts):
+    with engine.begin() as conn:
+        req, _ = commands.intake(conn, users.get_user(seed.PARENT), type="inquiry", child_id=seed.CHILD,
+                                 body="".join(parts), client_request_id=str(uuid4()), trace_id="[TEST]", design="a")
+    run_all(engine, req["id"], Planner(*(part.strip() for part in parts)))
+    return req["id"]
+
+
+def _reviews(client, rid):
+    rows = client.get(f"{BASE}/staff/reviews?size=100", headers=auth(seed.TEACHER)).json()["items"]
+    return [row for row in rows if row["target"]["source_id"] == str(rid)]
+
+
+def _confirm(client, review):
+    done = client.post(f"{BASE}/staff/reviews/{review['id']}/decisions", headers=auth(seed.TEACHER),
+                       json=dict(version=review["version"], action="confirm"))
+    assert done.status_code == 200, done.text
+
+
+def _shown(client, rid):
+    """보호자에게 보이는 상태와 말. 목록과 상세가 같아요."""
+    row = next(r for r in client.get(f"{BASE}/requests?size=100", headers=auth(seed.PARENT)).json()["items"] if r["id"] == str(rid))
+    detail = client.get(f"{BASE}/requests/{rid}", headers=auth(seed.PARENT)).json()["request"]
+    assert (row["status"], row["status_label"]) == (detail["status"], detail["status_label"])
+    return row["status"], row["status_label"]
+
+
+def _closed(engine, rid):
+    with engine.connect() as conn:
+        return conn.scalars(text("SELECT detail->>'ask_closed' FROM events WHERE request_id=:id AND detail ? 'ask_closed' ORDER BY id"),
+                            dict(id=rid)).all()
+
+
+def test_withdrawn_question_gets_no_new_draft(db_client, seeded_db, monkeypatch):
+    """물은 것을 거두면 새 초안을 만들지 않고, 담임에게는 확인할 글로만 보여요. 그 뒤에 이어 써도 되살아나지 않아요."""
+    model(monkeypatch, _write)
+    rid = _question(seeded_db, VACATION)
+    assert len(_open_cards(seeded_db, rid)) == 1
+    seen, planner = _spy(monkeypatch), Closing(CANCEL, withdrawn=[1])
+    _say(db_client, seeded_db, rid, planner)
+    assert planner.shown == [(1, VACATION)]
+    assert not _open_cards(seeded_db, rid) and not seen and _closed(seeded_db, rid) == ["withdrawn"]
+    review, = _reviews(db_client, rid)
+    assert review["request_preview"] == CANCEL
+    assert _shown(db_client, rid) == ("awaiting_review", "선생님 확인 중")
+    _confirm(db_client, review)
+    assert not _reviews(db_client, rid) and _shown(db_client, rid) == ("completed", "선생님이 확인했어요")
+
+
+def test_withdrawn_question_does_not_come_back(db_client, seeded_db, monkeypatch):
+    model(monkeypatch, _write)
+    rid = _question(seeded_db, VACATION)
+    _say(db_client, seeded_db, rid, Closing(CANCEL, withdrawn=[1]))
+    planner = Closing(SHOES, intent="ask")
+    _say(db_client, seeded_db, rid, planner)
+    shoes, = _open_cards(seeded_db, rid)
+    assert planner.shown == [] and shoes["evidence_start"] > len(VACATION + CANCEL)
+
+
+def test_only_the_withdrawn_question_closes(db_client, seeded_db, monkeypatch):
+    """둘을 물었다가 하나만 거두면 나머지 질문은 그대로 새 카드가 맡아요."""
+    model(monkeypatch, _write)
+    rid = _question(seeded_db, VACATION, CARE)
+    _, care = _open_cards(seeded_db, rid)
+    planner = Closing("[TEST] 방학 날짜는 찾았어요. 돌봄만 알려 주세요.", withdrawn=[1])
+    _say(db_client, seeded_db, rid, planner)
+    assert planner.shown == [(1, VACATION), (2, CARE.strip())]
+    assert [_span(card) for card in _open_cards(seeded_db, rid)] == [_span(care)] and _closed(seeded_db, rid) == ["withdrawn"]
+
+
+def test_withdrawing_the_rest_after_an_answer_is_shown_to_the_teacher(db_client, seeded_db, monkeypatch):
+    """하나는 답을 받고 남은 하나를 거둬도, 담임은 왜 카드가 사라졌는지 확인할 글로 봐요."""
+    model(monkeypatch, _write)
+    rid, _ = _half_answered(db_client, seeded_db)
+    _say(db_client, seeded_db, rid, Closing(CANCEL, withdrawn=[1]))
+    assert not _open_cards(seeded_db, rid) and [row["request_preview"] for row in _reviews(db_client, rid)] == [CANCEL]
+
+
+def test_promised_answer_can_be_withdrawn(db_client, seeded_db, promised):
+    rid, _ = promised
+    planner = Closing(CANCEL, withdrawn=[1])
+    _say(db_client, seeded_db, rid, planner)
+    assert planner.shown == [(1, TRIP)] and not _open_cards(seeded_db, rid) and _closed(seeded_db, rid) == ["withdrawn"]
+
+
+def test_asking_again_differently_leaves_only_the_new_question(db_client, seeded_db, monkeypatch):
+    model(monkeypatch, _write)
+    rid, again = _question(seeded_db, VACATION), "[TEST] 아, 방학 말고 개학이 언제인지요."
+    _say(db_client, seeded_db, rid, Closing(again, intent="ask", changed=[1]))
+    card, = _open_cards(seeded_db, rid)
+    assert card["evidence_start"] > len(VACATION) and _closed(seeded_db, rid) == ["changed"]
+
+
+@pytest.mark.parametrize("answer", [dict(), dict(withdrawn=[7]), dict(withdrawn="1"),
+                                    dict(withdrawn=[1], urgency="urgent", risk_level="urgent", risk_category="child_safety")],
+                         ids=["thanks", "unknown-number", "bad-shape", "urgent"])
+def test_unclear_or_urgent_reading_keeps_the_question(db_client, seeded_db, monkeypatch, answer):
+    """인사이거나 AI의 답 모양이 틀렸거나 급한 글이면 앞 질문을 닫지 않아요."""
+    model(monkeypatch, _write)
+    rid = _question(seeded_db, VACATION)
+    _say(db_client, seeded_db, rid, Closing(THANKS, **answer))
+    assert not _closed(seeded_db, rid)
+    if "urgency" not in answer:
+        card, = _open_cards(seeded_db, rid)
+        assert card["evidence_start"] == 0
+
+
+@pytest.mark.parametrize("flags", [dict(risk_level="uncertain"), dict(urgency="urgent"), dict(by_hand="fee"), dict(fee_report=True),
+                                   dict(out_of_scope_kind="payment"), {"risk_level": None}])
+def test_questions_someone_must_judge_are_never_offered_for_closing(flags):
+    row = dict(id="q", work_type="inquiry", evidence_start=0, evidence_end=len(VACATION), promised=False, unfinished=False,
+               flags=dict(risk_level="normal", urgency="normal"))
+    talk = [dict(id=1, body=VACATION), dict(id=2, body=CANCEL)]
+    assert supervisor.waiting_questions(supervisor.Dialogue(talk, None, [row], 1), [row])
+    row["flags"] = row["flags"] | flags
+    assert not supervisor.waiting_questions(supervisor.Dialogue(talk, None, [row], 1), [row])
+
+
+def test_thanks_after_the_answer_ends_when_the_teacher_confirms(db_client, seeded_db, monkeypatch):
+    """답을 받은 뒤 고맙다고만 써도 담임이 확인할 글로 남고, 확인하면 끝나요. 전에는 아무에게도 안 보이고 '확인 중'에 멈췄어요."""
+    model(monkeypatch, _write)
+    rid = _question(seeded_db, VACATION)
+    card, = _open_cards(seeded_db, rid)
+    assert _send(db_client, card, "[TEST] 12/26부터 방학이에요.") == "sent_or_booked"
+    _say(db_client, seeded_db, rid, Thanks(THANKS))
+    review, = _reviews(db_client, rid)
+    assert review["request_preview"] == THANKS
+    _confirm(db_client, review)
+    assert _shown(db_client, rid) == ("completed", "선생님이 확인했어요")
+
+
+def test_confirming_does_not_end_a_request_with_an_open_ask(db_client, seeded_db, monkeypatch):
+    """함께 부탁한 상담을 담임이 아직 안 봤으면 끝내지 않아요. 그것까지 정하면 끝나요."""
+    model(monkeypatch, _write)
+    rid = _question(seeded_db, VACATION)
+    card, = _open_cards(seeded_db, rid)
+    assert _send(db_client, card, "[TEST] 12/26부터 방학이에요.") == "sent_or_booked"
+    planner = Mixed(THANKS, "다음 주에 상담도 하고 싶어요")
+    assert db_client.post(f"{BASE}/requests/{rid}/messages", headers=auth(seed.PARENT),
+                          json={"body": " ".join(planner.quotes)}).status_code == 201
+    run_all(seeded_db, rid, planner)
+    meet, thanks = sorted(_reviews(db_client, rid), key=lambda row: "create_followup" not in row["allowed_actions"])
+    assert thanks["request_preview"].startswith(THANKS)
+    _confirm(db_client, thanks)
+    assert _shown(db_client, rid)[0] == "awaiting_review"
+    _confirm(db_client, next(row for row in _reviews(db_client, rid) if row["id"] == meet["id"]))
+    assert _shown(db_client, rid)[0] == "completed"
