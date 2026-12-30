@@ -13,6 +13,7 @@ const { draw } = await fixture(`import ReplyPhotos from '@/v2/live/ReplyPhotos';
   '@tanstack/react-query': `export const useQueries = ({queries}) => queries.map((q) => ({ data: globalThis.reply.days[q.queryKey[2]] ?? {items:[],children:[],review:[]}, ...globalThis.reply.late?.[q.queryKey[2]] }));
     export const useQuery = () => ({ data: globalThis.reply.card }), useMutation = () => ({}), useQueryClient = () => ({ invalidateQueries: async () => {} });`,
   '@/api/reviews': 'export const useCardsOf = () => ({}), useFollowups = () => ({byCard:new Map()}), useMyConsultation = useCardsOf, useReviewList = useCardsOf, useStaffReviews = () => ({decide:{}});',
+  '@/app/session': `export const useSession = () => ({ user: { id: 'teacher' } });`,
   '@/components/Icon': 'export const Icon = () => null;', '@/api/feed': 'export const useCreatePost = () => ({}), usePhotoUrl = useCreatePost;',
   '@/components/Brand': 'export const SymbolMark = () => null, Buddy = SymbolMark, BuddyMotion = SymbolMark, Wordmark = SymbolMark, MainLogo = SymbolMark;', '@/components/Toast': 'export const useToast = () => () => {};',
   '@/features/reviews/ReviewsPage': `export const reasonText = () => '';`, '@/v2/live/ReviewsV2': 'export const ACTION = {}, STAYS = "";',
@@ -92,16 +93,15 @@ test('[TEST] 답장 칸에서만 붙이고, 보낸 뒤에도 쓰던 답장은 �
   assert.ok(!thread().some((n) => n.props.role === 'status')); /* 답장이 나간 글에 '아직 보내지 않았어요'가 남지 않는다 */
 });
 
-test('[TEST] 고쳐 쓰다 사진 화면에 다녀와도 그 글에만 고친 답장이 남아요', () => {
-  globalThis.sessionStorage = new (class { getItem(k) { return this[k] ?? null; } setItem(k, v) { this[k] = v; } removeItem(k) { delete this[k]; } })();
+test('[TEST] 고쳐 쓰다 사진 화면이나 다른 글에 다녀와도 그 글에만 고친 답장이 남아요', () => {
+  globalThis.localStorage = new (class { getItem(k) { return this[k] ?? null; } setItem(k, v) { this[k] = v; } removeItem(k) { delete this[k]; } })();
   const open = (at) => { Object.assign(reply, { at, state: [] }); return box().value; };
-  const visit = () => { box().onChange({ target: { value: '고친 답장', style: {} } }); find('사진 골라 앨범에 보내기').props.onClick();
-    const { props } = thread().find((n) => n.props.onSent); reply.state = []; nodes(draw(props).tree).find((n) => n.props.children === '사진 화면').props.onClick(); };
+  const visit = () => { box().onChange({ target: { value: '고친 답장', style: {} } }); find('사진 골라 앨범에 보내기').props.onClick(); };
   visit();
   assert.deepEqual([open('/one'), !!find('AI 초안 · 고침')], ['고친 답장', true]);
   find('처음 초안으로').props.onClick();
   assert.deepEqual([box().value, open('/one')], ['초안', '초안']);
   visit();
-  assert.deepEqual([open('/two'), open('/one')], ['초안', '초안']);
-  delete globalThis.sessionStorage;
+  assert.deepEqual([open('/two'), open('/one')], ['초안', '고친 답장']); /* 다른 글에는 안 나오고, 돌아오면 그대로다 */
+  delete globalThis.localStorage;
 });

@@ -25,7 +25,8 @@ export function InvitesPage() {
   const [childId, setChildId] = useState("");
   const [relation, setRelation] = useState<Relation>("mother");
   const [err, setErr] = useState("");
-  const [code, setCode] = useState<string | null>(null);
+  /* 누구에게 줄 코드인지 같이 들고 있다. 다음 초대를 쓰기 시작하면 지워서 다른 분께 잘못 알려 주지 않는다(12/30 QA) */
+  const [code, setCode] = useState<{ code: string; to: string } | null>(null);
 
   const phoneOk = digits(phone).length === 11 && digits(phone).startsWith("010");
   const ok = phoneOk && (kind === "teacher" || !!childId);
@@ -34,7 +35,7 @@ export function InvitesPage() {
     setErr("");
     create.mutate(kind === "teacher" ? { kind, phone } : { kind, phone, child_id: childId, relation }, {
       onSuccess: (r) => {
-        setCode(r.dev_code ?? null);
+        setCode(r.dev_code ? { code: r.dev_code, to: `${showPhone(r.invite.phone)} ${kind === "teacher" ? "선생님" : "보호자"}` } : null);
         setPhone("");
         toast({ kind: "ok", title: "초대를 보냈어요", sub: `${showPhone(r.invite.phone)} · 7일 안에 가입해 주세요` });
       },
@@ -50,14 +51,14 @@ export function InvitesPage() {
         {role === "director" && (
           <div role="group" aria-label="초대 종류" className="grid grid-cols-2 gap-1 rounded-md bg-fill p-1">
             {(["teacher", "guardian"] as const).map((k) => (
-              <button key={k} type="button" aria-pressed={kind === k} onClick={() => { setKind(k); setErr(""); }} className={`${seg} ${kind === k ? "bg-card text-ink shadow-card" : "text-ink2"}`}>
+              <button key={k} type="button" aria-pressed={kind === k} onClick={() => { setKind(k); setErr(""); setCode(null); }} className={`${seg} ${kind === k ? "bg-card text-ink shadow-card" : "text-ink2"}`}>
                 {k === "teacher" ? "선생님" : "보호자"}
               </button>
             ))}
           </div>
         )}
         <Field label="받는 사람 휴대폰 번호">
-          <input value={phone} onChange={(e) => setPhone(e.target.value)} onBlur={() => phoneOk && setPhone(showPhone(phone))} inputMode="tel" placeholder="010-0000-0000" maxLength={13} className={FIELD} />
+          <input value={phone} onChange={(e) => { setPhone(e.target.value); setCode(null); }} onBlur={() => phoneOk && setPhone(showPhone(phone))} inputMode="tel" placeholder="010-0000-0000" maxLength={13} className={FIELD} />
         </Field>
         {kind === "guardian" && (
           <>
@@ -83,7 +84,7 @@ export function InvitesPage() {
           </>
         )}
         <FormError>{err}</FormError>
-        {code && <DevNote>시연 서버라 문자가 가지 않아요. 초대 코드는 <b className="tracking-[0.15em]">{code}</b>예요.</DevNote>}
+        {code && <DevNote>시연 서버라 문자가 가지 않아요. {code.to} 초대 코드는 <b className="tracking-[0.15em]">{code.code}</b>예요.</DevNote>}
         <PrimaryButton type="submit" loading={create.isPending} disabled={!ok}>
           초대 보내기
         </PrimaryButton>
