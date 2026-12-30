@@ -130,6 +130,48 @@ def test_parent_edit_made_while_the_model_was_reading_wins(db_client, seeded_db)
     assert care["medication_name"] == "[TEST] 해열 시럽"
 
 
+def edit_while_reading(client, rid, answer, **changes):
+    """AI가 글을 읽는 사이 보호자가 칸을 고쳐요."""
+    def answer_late(*_):
+        edited = client.patch(f"{BASE}/requests/{rid}/care", headers=auth(seed.PARENT), json={"version": 1, **changes})
+        assert edited.status_code == 200, edited.text
+        return answer
+    return answer_late
+
+
+def saved(rid):
+    with db.transaction() as conn:
+        req = commands.get_request(conn, seed.ORG, UUID(rid))
+        return req["care_date"], req["care_detail"]
+
+
+@pytest.mark.parametrize("design", ["legacy", "a"])
+@pytest.mark.parametrize("picked", [False, True])
+def test_the_day_that_was_read_survives_an_edit_of_another_field(db_client, seeded_db, request, monkeypatch, design, picked):
+    """약 이름을 고치는 사이 읽은 1월 4일이 버려져 오늘 일로 남던 것. 보호자가 직접 고른 날은 AI가 바꾸지 않아요."""
+    agent = request.getfixturevalue("agent") if design == "a" else Reader({})
+    rid = submit(db_client, "medication", "[TEST] 개학날 콧물 시럽 2.5ml")
+    today = datetime.now(KST).date()
+    read, chosen = today + timedelta(days=5), today + timedelta(days=2)
+    monkeypatch.setattr(agent, "json", edit_while_reading(
+        db_client, rid, {"medication_dose": "2.5ml", "care_date": str(read)},
+        medication_name="[TEST] 다른 약", **({"care_date": str(chosen)} if picked else {})))
+    run_note(rid) if design == "a" else care_read.read_care(rid, agent)
+    day, detail = saved(rid)
+    assert day == (chosen if picked else read)
+    assert detail["medication_name"] == "[TEST] 다른 약" and detail["medication_dose"] is None  # 앞 약의 양은 새 약에 붙이지 않아요
+
+
+def test_a_reads_only_the_day_when_a_field_was_edited_first(db_client, agent):
+    rid = submit(db_client, "medication", "[TEST] 개학날 콧물 시럽 2.5ml")
+    edited = db_client.patch(f"{BASE}/requests/{rid}/care", headers=auth(seed.PARENT), json={"version": 1, "medication_name": "[TEST] 다른 약"})
+    assert edited.status_code == 200
+    day = datetime.now(KST).date() + timedelta(days=5)
+    agent.answer = {"medication_dose": "2.5ml", "care_date": str(day)}
+    run_note(rid)
+    assert saved(rid)[0] == day and saved(rid)[1]["medication_dose"] is None and agent.calls == 1
+
+
 def test_model_failure_leaves_the_request_for_the_next_sweep(db_client, seeded_db, monkeypatch):
     rid = submit(db_client, "medication", "[TEST] 점심 먹고 콧물 시럽 2.5ml 먹여 주세요.")
     assert care_read.read_care(rid, Reader(ModelError("[TEST] 모델 오류"))) is False

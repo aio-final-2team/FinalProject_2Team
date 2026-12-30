@@ -62,18 +62,20 @@ def _snapshot(conn, incident, item, *, lock=False):
     current = care_view(history, req["type"], req["care_detail"])
     if current["completed_at"] or current["cancelled_by_parent"] or current["rejection"]:
         return None
-    # 양식 수정으로 비운 칸에 예전 글의 약이나 인계자를 다시 넣지 않는다.
+    # 보호자가 칸을 고친 뒤에는 앞 글의 약이나 인계자를 다시 넣지 않는다(약을 바꿨는데 앞 약의 양이 붙는다). 할 날은 다른 칸과 섞이지 않으니 글에서 읽는다.
     latest = next((e for e in reversed(history) if e["action"] == "care_updated" or e["detail"].get("care_message")), None)
-    body = "" if latest and latest["action"] == "care_updated" else messages[-1]["body"]
+    edited = bool(latest) and latest["action"] == "care_updated"
     first = sum(m["sender_role"] == "parent" for m in messages) == 1
-    return current["version"], req["status"], req["care_detail"], body, messages[-1]["created_at"], first
+    return current["version"], req["status"], req["care_detail"], messages[-1]["body"], messages[-1]["created_at"], first, edited
 
 
 def _proposal(kind, snapshot, target):
-    _, status, detail, body, sent, first = snapshot
+    _, status, detail, body, sent, first, edited = snapshot
     # 추가 글은 새 판이다. 지난 글의 읽음 표시만 제외하고 사람이 입력한 값은 그대로 둔다.
     fields = care_read.empty_fields(kind, {k: v for k, v in detail.items() if k != care_read.READ_MARK})
-    if status != "received" or not body or not os.getenv("LLM_MODEL_SUPERVISOR"):
+    if edited:
+        fields = [key for key in fields if key == care_read.DATE_FIELD]
+    if status != "received" or not body or edited and not fields or not os.getenv("LLM_MODEL_SUPERVISOR"):
         return {}
     with transaction() as conn:
         family, about = care_read.reading_about(conn, target)
@@ -81,6 +83,8 @@ def _proposal(kind, snapshot, target):
     # 여러 날 부탁의 둘째 날부터는 첫날이 같은 글을 읽고 형제 칸을 날마다 만들어 두니 다시 읽지 않는다.
     if not fields and (detail.get("copied_from") or len(family) < 2 or (first and detail.get("days_from"))):
         return {}
+    if edited:  # 형제 칸까지 새로 만들지 않고 할 날만 읽는다
+        family = []
     sent = sent.astimezone(KST).date()
     # 지시로 보이는 문장만 가리고 나머지 칸은 읽는다. 글자 위치가 그대로라 인용 대조도 같다.
     return care_read.propose(kind, hide_suspicious(body), fields, Door("투약·귀가 읽기", about),
@@ -123,8 +127,13 @@ def review_care(conn: Connection, org_id: UUID, incident: Incident, item: WorkIt
     if not _claimed(conn, org_id, incident, item) or not prepared:
         return SupersededCare(item)
     snapshot, values = prepared
-    if snapshot != _snapshot(conn, incident, item, lock=True):
-        return SupersededCare(item)
+    now = _snapshot(conn, incident, item, lock=True)
+    if snapshot != now:
+        # 읽는 사이 보호자가 다른 칸만 고쳤으면 읽은 날은 살린다. 새 글·취소·보호자가 직접 고른 날이면 버린다.
+        values = care_read.only_date(values, now[2]) if now and now[-1] and now[3:5] == snapshot[3:5] else {}
+        if not values:
+            return SupersededCare(item)
+        snapshot = now
     claimed = store.get_dispatch(conn, org_id, claim.dispatch_id, lock=True)
     if (claimed["status"] != "open" or claimed["attempt"] != claim.attempt or not claimed["lease_until"]
             or claimed["lease_until"] <= conn.scalar(text("SELECT clock_timestamp()"))):

@@ -87,11 +87,14 @@ class CareUpdateIn(BaseModel):
     medication_name: str | None = Field(default=None, max_length=100)
     medication_dose: str | None = Field(default=None, max_length=100)
     medication_time: str | None = Field(default=None, max_length=100)
+    care_date: date | None = Field(default=None, description="할 날. 오늘부터 31일 뒤까지이고 비울 수 없어요. 함께 접수한 다른 날과 같으면 422예요")
 
     @model_validator(mode="after")
     def changed_fields(self):
         if not self.model_fields_set - {"version"}:
             raise ValueError("고칠 칸을 보내 주세요")
+        if "care_date" in self.model_fields_set and self.care_date is None:
+            raise ValueError("할 날은 비울 수 없어요")
         return self
 
 

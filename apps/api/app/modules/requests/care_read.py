@@ -107,7 +107,10 @@ def propose(req_type, body, fields, model, *, sent=None, children=(), events=())
     "for_children"(그 가운데 이 부탁을 받는 아이 이름)과 "other_child"(가려진 다른 집 아이에게도 한 부탁인지)를 더해요."""
     data = {"type": req_type, "body": mask_sensitive(body), "empty_fields": fields, "untrusted_data_fields": ["body"]}
     if DATE_FIELD in fields and sent:
+        from app.core.parent_ask import day_table
+
         data["today"] = f"{sent.isoformat()}({WEEKDAYS[sent.weekday()]})"
+        data["day_table"] = day_table(sent)
         data["events"] = list(events)
         data["untrusted_data_fields"].append("events")
     if children:  # 형제가 없어도 보내요. 가려진 다른 집 아이에게도 한 부탁인지 봐야 해요
@@ -211,6 +214,11 @@ def copy_to_sibling(connection, row, detail, child_id, *, quiet=False):
     return copy
 
 
+def only_date(values, detail):
+    """읽는 사이 보호자가 칸을 고쳤을 때 살릴 값. 약·사람 칸은 새 값과 섞이면 위험해 버리고, 직접 고르지 않은 할 날만 남겨요."""
+    return {DATE_FIELD: values[DATE_FIELD]} if values.get(DATE_FIELD) and not detail.get("care_date_source") else {}
+
+
 def read_care(request_id, model=None):
     """요청 하나를 읽어요. 모델 설정이 없으면 아무것도 하지 않아요(mock·모델 없는 환경은 지금 동작 그대로)."""
     if model is None and not os.getenv("LLM_MODEL_SUPERVISOR"):
@@ -238,9 +246,13 @@ def read_care(request_id, model=None):
     with transaction() as connection:
         row = connection.execute(text("SELECT * FROM requests WHERE id=:id FOR NO KEY UPDATE"),
                                  {"id": request_id}).mappings().one_or_none()
-        # 그새 지워졌거나(QA 초기화·탈퇴) 보호자가 고쳤거나 처리가 끝났으면 건드리지 않아요. 사람이 넣은 값이 먼저예요.
-        if row is None or row["care_detail"] != req["care_detail"] or row["status"] not in ("received", "assigned"):
+        # 그새 지워졌거나(QA 초기화·탈퇴) 처리가 끝났으면 건드리지 않아요. 보호자가 고쳤으면 사람이 넣은 값이 먼저라 할 날만 살려요.
+        if row is None or row["status"] not in ("received", "assigned"):
             return False
+        if row["care_detail"] != req["care_detail"]:
+            values = {} if READ_MARK in row["care_detail"] else only_date(values, row["care_detail"])
+            if not values:
+                return False
         # 못 채웠어도 읽었다는 표시(ai_read_fields)는 남겨요. 같은 글을 되풀이해 읽지 않아요.
         detail, moved = apply_read(connection, dict(row), values)
         connection.execute(text("""

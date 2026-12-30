@@ -127,6 +127,13 @@ def update(user, request_id, body):
         identity = {k: v for k, v in detail.items() if k != "pickup_time"}
         changed_pickup = req["type"] == "pickup" and not detail.get("pickup_guardian_id") and any(
             v != req["care_detail"].get(k) for k, v in identity.items())
+        moved = body.care_date is not None and body.care_date != current["care_date"]
+        if moved:
+            if not commands.valid_care_date(body.care_date, commands.sent_date(connection)) or any(
+                    r["care_date"] == body.care_date and r["status"] != "rejected" for r in commands.day_group(connection, req)):
+                raise ApiError(422, "VALIDATION_FAILED", field="care_date")  # 같은 부탁이 이미 있는 날로 옮기면 약이 두 번 가요
+            commands.set_care_date(connection, user.org_id, request_id, body.care_date)
+            req["care_date"] = body.care_date
         commands.update_care(connection, user.org_id, request_id, current["version"],
                              {"care_detail": detail, "title": edited_title(req["type"], detail, req["title"])})
         set_status(connection, req, "received", action="care_updated", actor_type="user", actor_id=user.id,
@@ -136,7 +143,7 @@ def update(user, request_id, body):
                    unregistered_pickup=True, label=UNREGISTERED_PICKUP_CHECK,
                    version=current["version"] + 1, pickup_snapshot=identity)
         from app.modules.daily_notes.notes import care_changed
-        care_changed(connection, req, "care_updated")
+        care_changed(connection, req, "received" if moved else "care_updated")  # 날이 바뀌면 그날 알림장에 줄을 새로 넣어요
         return {"request": {"id": req["id"], "status": req["status"]}, "care": view(connection, req)}
 
 

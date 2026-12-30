@@ -1,5 +1,6 @@
 """T46 팀 확인 전 초안: 보호자 요청부터 실제 확인·완료와 알림장까지 두 모드로 검사해요."""
 
+from datetime import datetime, timedelta
 from uuid import UUID, uuid4
 
 import pytest
@@ -7,6 +8,7 @@ from sqlalchemy import text
 
 from app import backend
 from app.core.db import transaction
+from app.core.schedule import KST
 from app.mock import notes, notifications, request_actions, seed, store
 from tests.integration.api.helpers import BASE, err
 
@@ -652,6 +654,24 @@ def test_parent_medication_patch_updates_values_missing_fields_and_invalidates_o
     assert cleared.json()["care"]["missing_fields"] == ["medication_dose", "medication_time"]
     assert cleared.json()["care"]["medication_name"] == "[TEST] 원래 약"
     assert len([n for n in notices(care_backend, rid) if n["body"] == "보호자가 입력을 수정했어요. 다시 확인해 주세요."]) == 2
+
+
+def test_parent_moves_the_day_and_the_teacher_checks_again(client, parent, teacher, care_backend):
+    """보낸 뒤에도 할 날을 고쳐요. 지난 날·너무 먼 날·같은 부탁이 이미 있는 날은 받지 않아요."""
+    today = datetime.now(KST).date()
+    days = [str(today + timedelta(days=n)) for n in range(4)]
+    rid = create(client, parent, care_dates=days[:2]).json()["request"]["id"]
+    assert decide(client, teacher, rid).status_code == 200
+    url = f"{BASE}/requests/{rid}/care"
+    for bad in (str(today - timedelta(days=1)), str(today + timedelta(days=32)), days[1], None):
+        err(client.patch(url, headers=parent, json={"version": 1, "care_date": bad}), 422, "VALIDATION_FAILED")
+    moved = client.patch(url, headers=parent, json={"version": 1, "care_date": days[3]})
+    assert moved.status_code == 200, moved.text
+    care = moved.json()["care"]
+    assert care["care_date"] == days[3] and care["version"] == 2 and care["confirmed_at"] is None
+    assert moved.json()["request"]["status"] == "received"
+    row = next(r for r in client.get(BASE + "/care-requests?size=100", headers=teacher).json()["items"] if r["id"] == rid)
+    assert row["care_date"] == days[3] and row["changed_fields"] == ["care_date"]
 
 
 def test_pickup_patch_refreshes_snapshot_and_warns_for_changed_unregistered_identity(client, parent, teacher, care_backend):
