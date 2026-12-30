@@ -120,7 +120,7 @@ def slot_candidates():
 
 
 def test_ai_preference_is_used_and_model_failure_falls_back(monkeypatch):
-    """[TEST] 감독 모델이 켜져 있으면 AI 구조값을 쓰고, 계약 밖 값·실패는 정규식 대역으로 넘겨요."""
+    """[TEST] 감독 모델이 켜져 있으면 AI 구조값을 쓰고, 계약 밖 값·실패는 낱말로 짐작하지 않고 다시 물어요."""
     from types import SimpleNamespace
     from app.modules.consultations import slots
     now, seen = at("2026-11-30T09:00:00"), []
@@ -143,19 +143,18 @@ def test_ai_preference_is_used_and_model_failure_falls_back(monkeypatch):
     assert slots.read_preference("[TEST] 내일 오전", now) is None  # AI가 희망이 없다고 하면 정규식이 덮지 않아요.
     for broken in ({"after": "4pm"}, {"weekdays": [9]}, {"date_from": "2026-12-03", "date_to": "2026-12-01"}, ["x"]):
         monkeypatch.setattr("agents.ask.OpenAIModel", model(broken))
-        assert slots.read_preference("[TEST] 내일 오전", now) == {"date_from": "2026-12-01", "date_to": "2026-12-01",
-                                                                   "part_of_day": "am"}
+        assert slots.read_preference("[TEST] 내일 오전", now) == {"invalid_date": True}
     monkeypatch.setattr("agents.ask.OpenAIModel", model(lambda: (_ for _ in ()).throw(RuntimeError("[TEST] 실패"))))
-    assert slots.read_preference("[TEST] 수요일 오후", now) == {"weekdays": [2], "part_of_day": "pm"}
+    assert slots.read_preference("[TEST] 수요일 오후", now) == {"invalid_date": True}
     known = {"date_from": "2026-12-03", "date_to": "2026-12-03"}
-    assert slots.read_preference("[TEST] 수요일 오후", now, fallback=known) == known  # 먼저 읽어 둔 값은 실패했을 때만 써요.
+    assert slots.read_preference("[TEST] 수요일 오후", now, fallback=known) == {"invalid_date": True}  # 먼저 읽어 둔 값으로 채우지 않아요.
     monkeypatch.setattr("agents.ask.OpenAIModel", model({"except_dates": ["2026-12-03"]}))
     assert slots.read_preference("[TEST] 12/3 말고요", now, fallback=known) == {"except_dates": ["2026-12-03"]}
     monkeypatch.setattr("agents.ask.OpenAIModel", model({"except_dates": ["12/3"]}))
-    assert slots.read_preference("[TEST] 12/3 말고요", now, fallback=known) == known
+    assert slots.read_preference("[TEST] 12/3 말고요", now, fallback=known) == {"invalid_date": True}
     monkeypatch.delenv("LLM_MODEL_SUPERVISOR")
     monkeypatch.setattr("agents.ask.OpenAIModel", lambda *a, **k: pytest.fail("[TEST] 모델 없음인데 불렀어요"))
-    assert slots.read_preference("[TEST] 16:00 이후", now) == {"after": "16:00"}
+    assert slots.read_preference("[TEST] 16:00 이후", now) == {"invalid_date": True}
 
 
 def test_rule_bounds_apply_weekdays_only_on_listed_days():
