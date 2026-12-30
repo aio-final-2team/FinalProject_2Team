@@ -17,7 +17,7 @@ export function ListRow({ to, onClick, onWarm, current, name, childId, lead, met
       {lead ?? <Face name={name || "?"} photo={photoOf(childId)} size={32} />}
       <span className="rmain">{small}<b className={`${wrap ? "wrap" : "two"}${light ? " light" : ""}`}>{title}</b>{note}</span>
       {state && <span className={`rend${mine ? " mine" : ""}`}>{state}</span>}
-      {end === undefined ? <span className="chev"><Chev /></span> : end}
+      {end ?? <span className="chev"><Chev /></span>}
     </>
   );
   return to

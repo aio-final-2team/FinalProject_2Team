@@ -255,7 +255,7 @@ export default function InboxV2() {
             {rest.length > 0 && (
               <section className="card rlist">
                 {rest.map((i) => (
-                  <ListRow key={i.id} to={href(i)} current={cardId === i.id} onWarm={warm(i.id)} name={i.child_name} childId={i.child_id} title={i.title} state={moved(i) || (tab === "needs_review" && stuck.has(i.id) ? "다시 점검" : todo(i, tab))} mine={tab === "needs_review" && i.kind !== "director_report"} end={tab === "needs_review" && i.kind !== "director_report" ? null : undefined}
+                  <ListRow key={i.id} to={href(i)} current={cardId === i.id} onWarm={warm(i.id)} name={i.child_name} childId={i.child_id} title={i.title} state={moved(i) || (tab === "needs_review" && stuck.has(i.id) ? "다시 점검" : todo(i, tab))} mine={tab === "needs_review" && i.kind !== "director_report"}
                     meta={[own(i)?.who ?? `${who(i)} · ${kinds(i)}`, tab === "done" && i.is_urgent ? "긴급이었던 글" : ""].filter(Boolean).join(" · ")} />
                 ))}
               </section>
