@@ -310,11 +310,11 @@ def file(user, photo_id):
                          for c in store.state().children.values())
             if not linked or not shared_with(user, post) or photo not in neighborhood_photos(post):
                 deny(user, photo_id, 404)
-            return dict(photo)
+            return {**photo, "lane": "org"}
         post, children = checked(user, photo["post_id"])
         if not rules.visible(user, post, photo, children):
             raise ApiError(404, "NOT_FOUND")
-        return dict(photo)
+        return {**photo, "lane": post["lane"]}
 
 
 def notify_face(event, photo_id, face, children, consented):
