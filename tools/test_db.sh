@@ -83,4 +83,5 @@ DATA_BACKEND=mock python -m pytest -q -rs tests/integration/api/test_auth.py tes
     tests/integration/api/test_qa24_talk_consult.py tests/integration/api/test_qa24_talk_reasons.py \
     tests/integration/api/test_mt_web_reviews.py tests/integration/api/test_parent_tour.py tests/integration/api/test_parent_flows.py \
     tests/integration/api/test_film_seen_chosen_slots.py \
-    tests/integration/api/test_staff_ask_consult_merge.py "$@"
+    tests/integration/api/test_staff_ask_consult_merge.py \
+    tests/integration/api/test_daily_records_history.py "$@"
