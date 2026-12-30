@@ -21,6 +21,7 @@ import { BUDDY, isOpen, md, useChild, useNotesOn } from "./data";
 import { dayName, Found, remainingLine, type Plan, type What } from "./BuddyFound";
 import { guardianChips } from "./guardianChips";
 import { buddyChips, type BuddyChip } from "./buddyChips";
+import { explicitCareRequest } from "./careIntent";
 import { quoted } from "./quoted";
 import { statusKind } from "./Todo";
 
@@ -174,6 +175,13 @@ export default function BuddyV2() {
         return setTurns((x) => [...x, { id: id.current++, them: "인터넷 연결을 확인하고 다시 보내 주세요." }]);
       }
       const out: Omit<Turn, "id">[] = [];
+      const direct = explicitCareRequest(q);
+      if (direct && !p.send && p.risk_level === "normal" && !p.remaining?.length && p.look.every((l) => l.what === direct.kind)) {
+        // 분명한 한 가지 부탁인데 AI가 조회로만 읽었거나 대역으로 돌아왔을 때도 대화 안의 확인 카드로 잇는다.
+        shown.current = [];
+        setTyping(false);
+        return add([{ them: OFFER[direct.kind] }, { draft: { kind: direct.kind, body: q, date: direct.date } }]);
+      }
       const question = p.source === "ai" && !!p.send && ["medication", "pickup"].includes(p.send.type) && !!(p.look.length || p.remaining?.length);
       const send = p.send ? { kind: p.send.type as Kind, body: q, date: p.send.date, fill: p.send.care ?? undefined, question } : null;
       if ((p.risk_level === "urgent" || p.source === "rule") && send) {
