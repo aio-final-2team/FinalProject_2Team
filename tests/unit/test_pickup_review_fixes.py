@@ -100,7 +100,7 @@ def test_stored_medication_ranges_stay_open_but_negative_or_zero_needs_correctio
     from app.core.errors import ApiError
 
     body = SimpleNamespace(decision=decision, version=1, pickup_guardian_id=None)
-    if dose in {"-5ml", "0ml", "−5ml", "약 -5ml", "-5ml씩"}:
+    if dose in {"-5ml", "0ml", "−5ml", "약 -5ml", "-5ml씩", "체중 -2kg 기준 5ml"}:
         with pytest.raises(ApiError):
             care_rules.check_decision("medication", status, care, body)
     else:

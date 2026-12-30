@@ -84,12 +84,10 @@ def test_both_readers_receive_the_target_author_relation_and_only_this_childs_re
     ctx = data["family_context"]
     assert set(ctx) == {"child", "author", "registered_people"}
     assert ctx["author"] == {"name": "가상작성자", "relation_to_child": "father", "relation_known": True}
-    if stage == "notice":
-        assert {p["name"]: p["relation_to_child"] for p in ctx["registered_people"]} == {
-            "가상작성자": "father", "가상등록자": "grandparent"}
-    else:
-        assert all("name" not in p for p in ctx["registered_people"])
-        assert sorted(p["relation_to_child"] for p in ctx["registered_people"]) == ["father", "grandparent"]
+    assert {p["name"]: p["relation_to_child"] for p in ctx["registered_people"]} == {
+        "가상작성자": "father",
+        "가상등록자": "grandparent",
+    }
     target = ctx["child"]["name"]
     raw = data["body" if stage == "notice" else "text"]
     tokens = set(re.findall("⟪아이[0-9]+⟫", raw))

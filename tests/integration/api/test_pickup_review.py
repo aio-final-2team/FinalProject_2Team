@@ -41,10 +41,10 @@ def pickup(client, parent, **extra):
     )
 
 
-def test_parent_can_submit_medication_ranges_and_teacher_is_never_blocked_by_stored_dose(
+def test_parent_can_submit_ranges_and_bad_stored_dose_must_be_corrected_before_completion(
     client, parent, teacher, care_backend
 ):
-    """[TEST] 2번: 보호자는 범위 표기를 보낼 수 있고, 저장된 옛 약 양은 선생님 확인·완료를 막지 않아요."""
+    """[TEST] 2번: 범위 표기는 유지하고, 실제 음수로 저장된 양은 부모가 고친 뒤 확인·완료해요."""
     for dose in ("1포 - 2포", "5 ml - 10 ml", "1−2ml"):
         res = shared.create(client, parent, "medication", medication_dose=dose)
         assert res.status_code == 202, (dose, res.text)
@@ -52,14 +52,16 @@ def test_parent_can_submit_medication_ranges_and_teacher_is_never_blocked_by_sto
     bad = shared.create(client, parent, "medication", medication_dose="약 -5ml")
     assert bad.status_code == 422
 
-    # 저장된 옛 값이 음수 꼴이어도 선생님의 확인·완료는 막히지 않아요.
+    # 저장된 실제 음수는 확인부터 막고, 부모가 바로잡으면 정상적으로 기록해요.
     rid = shared.create(client, parent, "medication", medication_dose="5ml").json()["request"]["id"]
     if care_backend == "mock":
         store.state().requests[UUID(rid)].care_detail["medication_dose"] = "-5ml"
     else:
         with transaction() as conn:
             conn.execute(
-                text("UPDATE requests SET care_detail=jsonb_set(care_detail,'{medication_dose}','\"-5ml\"') WHERE id=:id"),
+                text(
+                    "UPDATE requests SET care_detail=jsonb_set(care_detail,'{medication_dose}','\"-5ml\"') WHERE id=:id"
+                ),
                 {"id": rid},
             )
     confirm = client.post(
@@ -67,16 +69,25 @@ def test_parent_can_submit_medication_ranges_and_teacher_is_never_blocked_by_sto
         headers=teacher,
         json={"decision": "confirm", "version": 1},
     )
+    assert confirm.status_code == 422, confirm.text
+    corrected = client.patch(
+        f"{BASE}/requests/{rid}/care", headers=parent, json={"version": 1, "medication_dose": "5ml"}
+    )
+    assert corrected.status_code == 200, corrected.text
+    version = corrected.json()["care"]["version"]
+    confirm = client.post(
+        f"{BASE}/requests/{rid}/care-decisions", headers=teacher, json={"decision": "confirm", "version": version}
+    )
     assert confirm.status_code == 200, confirm.text
     complete = client.post(
-        f"{BASE}/requests/{rid}/care-decisions",
-        headers=teacher,
-        json={"decision": "complete", "version": 1},
+        f"{BASE}/requests/{rid}/care-decisions", headers=teacher, json={"decision": "complete", "version": version}
     )
     assert complete.status_code == 200, complete.text
 
 
-def test_ai_disabled_environment_shows_nothing_even_hours_later(client, parent, teacher, care_backend, monkeypatch, _clock):
+def test_ai_disabled_environment_shows_nothing_even_hours_later(
+    client, parent, teacher, care_backend, monkeypatch, _clock
+):
     """[TEST] 4번: LLM_MODEL_SUPERVISOR가 꺼져 있으면 몇 시간이 지나도 아무 안내도 뜨지 않아요."""
     monkeypatch.delenv("LLM_MODEL_SUPERVISOR", raising=False)
     rid = pickup(client, parent)
@@ -177,9 +188,7 @@ def test_pickup_read_and_sweep_recheck_consent_and_do_not_starve_consented_reque
 
     # parent01의 현재 판 동의를 없애요(약관 판이 오른 상태와 같아요).
     if care_backend == "mock":
-        store.state().consents = {
-            k: v for k, v in store.state().consents.items() if k[1] != seed.PARENT
-        }
+        store.state().consents = {k: v for k, v in store.state().consents.items() if k[1] != seed.PARENT}
     else:
         with transaction() as conn:
             conn.execute(text("DELETE FROM user_consents WHERE user_id=:parent"), {"parent": seed.PARENT})
@@ -221,7 +230,9 @@ def test_parent_ask_omits_registered_names_unless_editing_pickup_card(client, pa
                 {"child": seed.CHILD, "author": seed.PARENT},
             )
             conn.execute(
-                text("INSERT INTO child_guardians(org_id,child_id,user_id,relation) VALUES (:org,:child,:other,'grandparent')"),
+                text(
+                    "INSERT INTO child_guardians(org_id,child_id,user_id,relation) VALUES (:org,:child,:other,'grandparent')"
+                ),
                 {"org": seed.ORG, "child": seed.CHILD, "other": seed.PARENT_OTHER},
             )
 
