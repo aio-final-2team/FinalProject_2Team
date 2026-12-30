@@ -44,7 +44,7 @@ def new(user, classroom_id, body, slots):
             "created_at": datetime.now(KST), "slots": slots}
 
 
-def view(meetup, children, users, rsvps):
+def view(meetup, children, users, rsvps, viewer_id):
     attending = sorted(uid for uid, answer in rsvps.items() if answer == "yes" and uid in users
                        and any(uid in c["guardian_ids"] and c["classroom_id"] == meetup["classroom_id"]
                                for c in children.values()))
@@ -52,7 +52,7 @@ def view(meetup, children, users, rsvps):
              if c["classroom_id"] == meetup["classroom_id"] and uid in c["guardian_ids"])) + ")" for uid in attending]
     return {k: meetup[k] for k in ("id", "classroom_id", "organizer_id", "title", "place", "status",
                                    "fixed_slot_id", "created_at", "slots")} | {
-        "attendees": names, "attendance_count": len(names),
+        "attendees": names, "attendance_count": len(names), "my_attendance": rsvps.get(viewer_id),
         "notice": None if meetup["slots"] else "가능한 시간이 없어요. 다른 날짜를 골라 주세요."}
 
 

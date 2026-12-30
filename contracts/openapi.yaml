@@ -14445,6 +14445,14 @@ components:
             type: string
           type: array
           title: Attendees
+        my_attendance:
+          anyOf:
+          - type: string
+            enum:
+            - 'yes'
+            - 'no'
+          - type: 'null'
+          title: My Attendance
         attendance_count:
           type: integer
           title: Attendance Count

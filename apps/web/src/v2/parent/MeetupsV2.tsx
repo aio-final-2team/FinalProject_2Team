@@ -12,7 +12,7 @@ import { Ic } from "./ParentV2Layout";
 import { hm, md } from "./data";
 
 type Slot = { id: string; start_at: string; end_at: string };
-type Meetup = { id: string; organizer_id: string; title: string; place: string; status: "open" | "fixed" | "cancelled"; fixed_slot_id: string | null; slots: Slot[]; attendance_count: number; attendees: string[]; notice: string | null };
+type Meetup = { id: string; organizer_id: string; title: string; place: string; status: "open" | "fixed" | "cancelled"; fixed_slot_id: string | null; slots: Slot[]; my_attendance?: Attendance | null; attendance_count: number; attendees: string[]; notice: string | null };
 type Attendance = "yes" | "no";
 type Input = { title: string; place: string; date_from: string; date_to: string; duration_minutes: number; preference: "weekday_evening" | "weekend_day" };
 
@@ -119,15 +119,14 @@ function PastRow({ m }: { m: Meetup }) {
 function MeetupCard({ m, listKey, mine }: { m: Meetup; listKey: string[]; mine: boolean }) {
   const qc = useQueryClient();
   const toast = useToast();
-  /* 서버 목록에는 내가 뭐라고 답했는지가 없어, 이번에 누른 답만 표시한다 */
-  const [answer, setAnswer] = useState<Attendance>();
+  const answer = m.my_attendance;
   const [slot, setSlot] = useState("");
   const [askCancel, setAskCancel] = useState(false);
   const put = (u: Meetup) => qc.setQueryData<{ items: Meetup[] }>(listKey, (c) => c && { items: c.items.map((x) => (x.id === u.id ? u : x)) });
   const base = `/api/v1/class-meetups/${encodeURIComponent(m.id)}`;
   const rsvp = useMutation({
     mutationFn: (attendance: Attendance) => api<Meetup>(`${base}/rsvp`, { method: "PUT", body: JSON.stringify({ attendance }) }),
-    onSuccess: (u, a) => { setAnswer(a); put(u); toast({ kind: "ok", title: a === "yes" ? "참석한다고 답했어요" : "못 간다고 답했어요" }); },
+    onSuccess: (u, a) => { put(u); toast({ kind: "ok", title: a === "yes" ? "참석한다고 답했어요" : "못 간다고 답했어요" }); },
   });
   const fix = useMutation({
     mutationFn: (slot_id: string) => api<Meetup>(`${base}/fix`, { method: "POST", body: JSON.stringify({ slot_id }) }),

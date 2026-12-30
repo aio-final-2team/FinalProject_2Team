@@ -20,7 +20,7 @@ def render(connection, user, meetup, children):
                                     {"org": user.org_id}).all())
     rsvps = dict(connection.execute(text("SELECT guardian_id,attendance FROM class_meetup_rsvps WHERE meetup_id=:id"),
                                     {"id": meetup["id"]}).all())
-    return rules.view(meetup, children, users, rsvps)
+    return rules.view(meetup, children, users, rsvps, user.id)
 
 
 def listing(user, classroom_id):

@@ -9,7 +9,7 @@ def render(user, meetup, children):
     return rules.view(meetup, children, {u.id: u.display_name for u in store.state().users.values()
                                        if u.org_id == user.org_id and u.is_active},
                       {uid: answer for (mid, uid), (answer, _) in store.state().meetup_rsvps.items()
-                       if mid == meetup["id"]})
+                       if mid == meetup["id"]}, user.id)
 
 
 def listing(user, classroom_id):

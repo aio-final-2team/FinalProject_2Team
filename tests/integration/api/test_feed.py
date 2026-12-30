@@ -1384,8 +1384,11 @@ def test_meetup_only_yes_names_and_no_or_unanswered_counts_are_private(client, p
         result = result.json()
         assert result["attendees"] == (["바다 보호자(노을)"] if answer == "yes" else [])
         assert result["attendance_count"] == int(answer == "yes")
+        own = client.get(CLASS + "/meetups", headers=parent_other).json()["items"][0]
+        assert own["my_attendance"] == answer
+        assert client.get(CLASS + "/meetups", headers=parent).json()["items"][0]["my_attendance"] is None
         assert not any(key in result for key in ("rsvps", "no_count", "unanswered_count"))
-    assert client.get(CLASS + "/meetups", headers=parent).json()["items"][0] == result
+    assert client.get(CLASS + "/meetups", headers=parent_other).json()["items"][0] == result
     if meetup_backend == "db":
         with transaction() as connection:
             assert connection.scalar(text("SELECT count(*) FROM class_meetup_rsvps WHERE meetup_id=:id AND updated_at IS NOT NULL"),
