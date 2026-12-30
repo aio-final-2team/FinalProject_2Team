@@ -52,3 +52,7 @@ test('[TEST] W-12 맡긴 시각만 쓰고 자유 글은 입력 순서로 먼저 
   assert.deepEqual(items.map(careOrder), [930, -1, -1, -1, 630]);
   assert.equal(careOrder({sort_minute:0}), 0);
 });
+
+test('[TEST] 할 날짜를 모르면 목록 분류 날짜가 오늘이어도 지남으로 보지 않아요', () => {
+  assert.equal(isLate(care({date_unclear:true,care_date:'2026-12-23'}), '16:00', kst('17:00')), false);
+});
