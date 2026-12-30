@@ -82,3 +82,10 @@ def test_every_inquiry_is_visible_to_teacher(client, parent, teacher, monkeypatc
     rows = client.get(BASE + "/staff/reviews", headers=teacher).json()["items"]
     assert [r["target"]["work_type"] for r in rows if r["target"]["source_id"] == rid] == expected
     assert len(store.cards_of(UUID(rid))) == (0 if intent == "notice" else 1)
+    if intent == "notice":  # 답을 바라지 않는 글은 담임이 확인하면 보호자에게도 끝난 요청으로 보여요
+        row = next(r for r in rows if r["target"]["source_id"] == rid)
+        done = client.post(f"{BASE}/staff/reviews/{row['id']}/decisions", headers=teacher,
+                           json=dict(version=row["version"], action="confirm"))
+        assert done.status_code == 200, done.text
+        shown = client.get(f"{BASE}/requests/{rid}", headers=parent).json()["request"]
+        assert (shown["status"], shown["status_label"]) == ("completed", "선생님이 확인했어요")

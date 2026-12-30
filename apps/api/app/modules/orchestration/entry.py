@@ -684,9 +684,9 @@ pickup 항목에는 pickup_relation·pickup_time, medication 항목에는 medica
         finish = store.fail if result.item in self.timeouts else store.complete
         finish(conn, org, claim, result)
         if (self.event.request_type == result.item.work_type == "inquiry" and req["intent"] == "notice"
-                and result == RoleResult(result.item) and not conn.scalar(text(
-                    "SELECT 1 FROM cards WHERE org_id=:org AND request_id=:rid LIMIT 1"), dict(org=org, rid=req["id"]))):
+                and result == RoleResult(result.item)):
             # 알림만 전한 글은 답장 카드를 만들지 않는다. 담임이 놓치지 않게 검토함에 확인 항목만 남긴다.
+            # 답을 받은 뒤 이어 쓴 글이나 물은 것을 거둔 글도 같다. 담임이 확인하면 요청이 끝난다(review_actions).
             cards.save_review(conn, org, claim.dispatch_id, CardDraft("reply_draft", "notice", {"text": NOTICE}))
 
     def execute(self, row):

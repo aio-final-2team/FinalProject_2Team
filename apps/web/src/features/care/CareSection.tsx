@@ -51,7 +51,6 @@ export function CareSection({ classroomId, all, initialType = "pickup", request 
   /* 오늘 할 것만 '오늘 할 일'에 둔다(담임 오늘 케어와 같은 기준). 지난 날·다음 날 것은 날짜를 붙여 아래에 따로 둔다 */
   const { now: open, past, next } = careByDay(list, today);
   const closed = list.filter((c) => c.status === "completed" || c.status === "rejected");
-  const handled = closed.filter((c) => !isCancelled(c)).length; /* 보호자가 취소한 것은 처리한 수에 넣지 않는다 */
   const toConfirm = open.filter((c) => c.next_action === "confirm");
   const toDo = open.filter((c) => c.next_action === "complete").sort((a, b) => careOrder(a) - careOrder(b));
   const warn = (c: CareItem) => (c.type === "pickup" && c.unregistered_pickup ? pickupCheckShort(c) : c.care_checks?.includes("medications") ? "글에 약이 둘 이상이에요. 글을 보고 모두 확인해 주세요" : c.type === "medication" && c.missing_fields.length ? `빠진 정보: ${c.missing_fields.map((f) => MISSING_LABEL[f] ?? f).join(", ")}` : null);
