@@ -1,12 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "./client";
+import { dayKST, isoKST } from "@/domain/datetime";
 
 /** 한국 시간(KST) 기준 날짜 도우미. 서버 날짜·시간이 모두 KST라서 브라우저 시간대와 무관하게 맞춘다 */
 const DAY = 86_400_000;
-export const kstDate = (offsetDays = 0): string => new Date(Date.now() + 9 * 3_600_000 + offsetDays * DAY).toISOString().slice(0, 10);
-export const kstIso = (date: string, hm: string): string => `${date}T${hm}:00+09:00`;
-export const kstDay = (iso: string): string => new Date(new Date(iso).getTime() + 9 * 3_600_000).toISOString().slice(0, 10);
-export const kstHm = (iso: string): string => new Date(new Date(iso).getTime() + 9 * 3_600_000).toISOString().slice(11, 16);
+export const kstDate = (offsetDays = 0): string => dayKST(Date.now() + offsetDays * DAY);
+const kstIso = (date: string, hm: string): string => isoKST(`${date}T${hm}`);
+export const kstDay = (iso: string): string => dayKST(iso);
+export const kstHm = (iso: string): string => isoKST(iso).slice(11, 16);
 
 /** 원 일정. 기간 안의 일정을 날짜순으로 준다 */
 type CalendarSource = { document_id: string; document_title: string; location: string };
@@ -124,7 +125,12 @@ export type ActionCard = {
   note: string | null;
 };
 export type StaffTask = "today" | "left" | "notes" | "consult";
-export type StaffAnswer = { task_keys?: StaffTask[]; show_care_link?: boolean; display_answer?: string; answer: string; evidence: StaffEvidence[]; conflict?: boolean; actions?: ActionCard[] };
+export type StaffAnswer = { task_keys?: StaffTask[]; show_care_link?: boolean; display_answer?: string; context_answer?: string; context_token?: string; answer: string; evidence: StaffEvidence[]; conflict?: boolean; actions?: ActionCard[] };
+export type StaffConversation = {
+  recent: { question: string; answer: string; context_token?: string }[];
+  pending_actions: { kind: ActionCard["kind"]; title: string; before: { key: string; text: string }[] | null; after: { key: string; text: string }[] }[];
+};
+export type StaffQuestion = { question: string } & Partial<StaffConversation>;
 /** 카드의 걸음을 차례로 부르고, 바뀐 화면(원 일정·바쁜 시간·관찰 기록)을 새로 고친다 */
 export function useRunAction() {
   const qc = useQueryClient();
@@ -136,7 +142,7 @@ export function useRunAction() {
   });
 }
 /* AI가 자료를 찾아 답하느라 20초를 넘길 때가 있어서 공통 제한(20초) 대신 90초를 기다린다 */
-export const useStaffAsk = () => useMutation({ mutationFn: (question: string) => api<StaffAnswer>("/api/v1/staff/ask", { method: "POST", signal: AbortSignal.timeout(90_000), body: JSON.stringify({ question }) }) });
+export const useStaffAsk = () => useMutation({ mutationFn: (input: string | StaffQuestion) => api<StaffAnswer>("/api/v1/staff/ask", { method: "POST", signal: AbortSignal.timeout(90_000), body: JSON.stringify(typeof input === "string" ? { question: input } : input) }) });
 
 /** 재배정할 선생님 목록(원장 전용). 아직 맡은 카드가 없는 선생님과 반이 없는 보조 교사도 나온다 */
 export type TeacherItem = { id: string; display_name: string; classrooms: { id: string; name: string }[] };

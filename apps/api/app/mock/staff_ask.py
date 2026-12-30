@@ -3,7 +3,7 @@
 from datetime import timedelta
 
 from app.core.memory_rules import mask_child_names
-from app.core.staff_ask import RECENT_DAYS, RECENT_SHOWN, note_summary_text, offered, respond, staff_offers
+from app.core.staff_ask import RECENT_DAYS, RECENT_SHOWN, note_summary_text, offered, respond, staff_offers, with_conversation_answer
 from app.mock import calendar, care, documents, memories, store
 from app.modules.documents.tools import StaffToolbox
 
@@ -18,7 +18,7 @@ FIXED = {
 }
 
 
-def ask(user, question, writer=None, checker=None):
+def ask(user, question, writer=None, checker=None, *, conversation=None):
     with store._lock:
         docs = {d.id: d for d in documents.visible(user) if d.status == "active" and d.ingest_status == "succeeded"
                 and (d.effective_to is None or d.effective_to >= store.now().date())}
@@ -52,7 +52,8 @@ def ask(user, question, writer=None, checker=None):
         ours = {c.id for c in org_children if c.classroom_id in mine}
         today = store.now().date()
         offers = staff_offers(user, question, today, lambda start, end: calendar.listing(user, start, end)["items"], sources,
-                              [d for d in docs if store.state().document_classrooms.get(d)], kids, has_other)
+                              [d for d in docs if store.state().document_classrooms.get(d)], kids, has_other,
+                              conversation=conversation, roster=active_roster)
 
         def search(kind, query):
             return documents.search_chunks(docs, chunks, kind, query)
@@ -97,12 +98,12 @@ def ask(user, question, writer=None, checker=None):
                 for name, args in FIXED[question](today):
                     toolbox.prepare(())
                     toolbox.call(name, args)
-                result = offered(toolbox)
+                result = with_conversation_answer(offered(toolbox), conversation, names=names, user=user, question=question)
                 return result
             result = respond(question, search, sources, writer, checker, names, care=lambda: [
                 row for status in ("received", "assigned")
                 for row in care.listing(user, None, status, 1, 100, "created_at")["items"]], notes=lambda: memories.care_notes_to_ask(user.org_id, ours),
-                named=named_scope, offers=offers, role=user.role, roster=active_roster, recent=recent)
+                named=named_scope, offers=offers, role=user.role, roster=active_roster, recent=recent, conversation=conversation, context_user=user)
             return result
         finally:
             store.add_event(None, "tool_called" if result is not None else "tool_failed",

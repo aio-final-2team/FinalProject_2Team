@@ -78,7 +78,8 @@ AGAIN = {("agents/note_recheck.py", "judge"): "알림장 검사"}
 UNUSED = {("agents/graphs/role_worker.py", "run_worker")}
 # 같은 모델 자리를 다른 입력 모양으로 부르는 함수도 빠짐없이 조사한다. 새 모델 자리는 아니다.
 REUSED_SITES = {(API + "modules/documents/reply_service.py", "correction_text.call"): {"답 쓰기", "답 검사"},
-                (API + "modules/requests/last_word.py", "differs"): {"투약·귀가 읽기"}}
+                (API + "modules/requests/last_word.py", "differs"): {"투약·귀가 읽기"},
+                (API + "core/staff_ask.py", "ConversationModel.json"): {"자료 찾기", "답 쓰기", "답 검사"}}
 # 받은 글을 그대로 넘기거나 가려서 넘기기만 하는 껍데기예요. 글을 새로 만들지 않아요.
 WRAPPERS = {
     ("agents/llm.py", "OpenAIModel._call"), ("agents/guardrails/child_names.py", "NameModel.json"),
@@ -291,6 +292,26 @@ def 교직원_질문(app):
     from app.modules.documents.staff_ask import ask as staff_ask
 
     assert staff_ask(users.get_user(seed.TEACHER), BODY)["evidence"]
+
+
+# 앞말도 같은 세 자리를 지나요. 검증하지 않은 답의 돌봄 원문은 버리고, 질문·카드의 민감값은 가려요.
+@route(자료_찾기=Rule(("아이 이름", "건강 이야기")), 답_쓰기=Rule(("아이 이름", "건강 이야기")),
+       답_검사=Rule(("아이 이름", "건강 이야기")))
+def 교직원_앞말_질문(app):
+    from app.modules.documents.staff_ask import ask as staff_ask
+
+    private = f"{BODY} {ILLNESS}"
+    conversation = dict(recent=[dict(question=private, answer=NOTE)], pending_actions=[dict(
+        kind="busy_add", title=private, before=[dict(key="date", text=private)], after=[dict(key="time", text=private)])])
+    assert staff_ask(users.get_user(seed.TEACHER), BODY, conversation=conversation)["evidence"]
+    assert {site for site, _, _ in app.edge.calls} == {"자료 찾기", "답 쓰기", "답 검사"}
+    for _, system, data in app.edge.calls:
+        sent = json.loads(data)
+        assert "staff_context" in system and "staff_context" in sent["untrusted_data_fields"]
+        context = sent["staff_context"]
+        assert context["recent"][0]["answer"] == ""
+        assert context["recent"][0]["question"] and context["pending_actions"][0]["title"]
+        assert context["pending_actions"][0]["before"] and context["pending_actions"][0]["after"]
 
 
 @route(자료_찾기=Rule(("아이 이름",)), 챙길_것_고르기=Rule(("아이 이름",), sends=("돌봄 메모",)))

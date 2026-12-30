@@ -5,7 +5,7 @@ import * as ReactQuery from "@tanstack/react-query";
 import type { WaitingState } from "@/api/requests";
 import { api } from "@/api/client";
 import { useFollowups } from "@/api/reviews";
-import { useStaffAsk, type ActionCard, type StaffAnswer, type StaffTask as Task } from "@/api/staff";
+import { useStaffAsk, type ActionCard, type StaffAnswer, type StaffConversation, type StaffQuestion, type StaffTask as Task } from "@/api/staff";
 import { useSession } from "@/app/session";
 import { ActionCards, type ActionResult } from "./ActionCards";
 import { Chev, Send } from "./Icons";
@@ -23,7 +23,7 @@ const { useQuery } = ReactQuery;
  * 연결된 업무는 선생님의 확인을 거쳐 채팅에서 실행한다. 결과는 담당 화면의 같은 상태에 반영한다.
  * 직접 쓴 글은 모두 POST /staff/ask로 보내고, 업무 카드를 볼지 원 자료로 답할지는 서버의 AI가 고른다.
  */
-type Turn = { id: number; q: string; day?: string; log?: string; tasks?: Task[]; snapshot?: Result[]; showCare?: boolean; a?: string; evidence?: Evidence[]; conflict?: boolean; pending?: boolean; error?: boolean; actions?: ActionCard[]; results?: Record<number, ActionResult> };
+type Turn = { id: number; q: string; day?: string; log?: string; tasks?: Task[]; snapshot?: Result[]; showCare?: boolean; a?: string; contextAnswer?: string; contextToken?: string; evidence?: Evidence[]; conflict?: boolean; pending?: boolean; error?: boolean; actions?: ActionCard[]; results?: Record<number, ActionResult> };
 type NoteLine = { key: string; label: string; value: string; source?: unknown };
 type Note = { id: string; child_id: string; status: string; version?: number; content?: { items: NoteLine[] }; open_checks: { id: string; problem: string; action?: string | null; sentence?: string | null }[] };
 type NotePage = { items: Note[]; total: number; page: number; size: number };
@@ -75,8 +75,28 @@ const settled = (turn: Turn): Turn => turn.results
   ? { ...turn, results: Object.fromEntries(Object.entries(turn.results).map(([i, r]): [string, ActionResult] => [i, r.state === "running" ? UNKNOWN : r])) }
   : turn;
 
-/* 12/29 성주: 하루 순서대로. 행사 준비물은 안내 글에 있어 선생님 칩에서는 뺀다. 아이 이름은 넣지 않는다.
-   fill: 서버는 한 문장만 받아 되물은 답이 이어지지 않으니, 아이와 내용을 이어 적게 앞말까지만 채운다 */
+/** 질문 직전 화면의 스냅샷만 사용해요. 실행 주소·ID와 원 장부의 민감한 답 본문은 다시 보내지 않아요. */
+export function conversationOf(turns: Turn[]): StaffConversation {
+  const recent = turns.filter((turn) => turn.q.trim() && !turn.pending && !turn.error).slice(-3);
+  const shownFields = (fields: ActionCard["after"]) => fields.slice(0, 8).map(({ key, text }) => ({ key: key.slice(0, 40), text: text.slice(0, 2000) }));
+  const taskLabels: Record<Task, string> = { today: "오늘 일정", left: "남은 업무", notes: "알림장 준비", consult: "상담 준비" };
+  const isWork = (turn: Turn) => turn.snapshot !== undefined || !!turn.tasks?.length;
+  return {
+    recent: recent.map((turn) => isWork(turn) ? {
+      question: (turn.tasks ?? []).map((task) => taskLabels[task]).filter(Boolean).join(", ") || "업무 조회",
+      answer: "",
+    } : ({
+      question: turn.q.slice(0, 2000),
+      answer: turn.contextAnswer?.slice(0, 2000) ?? "",
+      ...(turn.contextToken ? { context_token: turn.contextToken } : {}),
+    })),
+    pending_actions: recent.filter((turn) => !isWork(turn)).flatMap((turn) => (turn.actions ?? []).flatMap((card, i) => turn.results?.[i] ? [] : [{
+      kind: card.kind, title: card.title.slice(0, 300), before: card.before ? shownFields(card.before) : null, after: shownFields(card.after),
+    }])).slice(-3),
+  };
+}
+
+/* 하루 순서대로. 행사 준비물은 안내 글에 있어 선생님 칩에서는 뺀다. 아이 이름은 넣지 않는다. */
 const EXAMPLE_QUESTIONS: { text: string; fill?: string; teacherOnly?: boolean; directorOnly?: boolean }[] = [
   { text: "오늘 우리 반 투약·하원 요청은?" },
   { text: "관찰 기록 남겨 줘", fill: "관찰 기록 남겨 줘: ", teacherOnly: true },
@@ -86,7 +106,7 @@ const EXAMPLE_QUESTIONS: { text: string; fill?: string; teacherOnly?: boolean; d
 ];
 export function answerTurn(r: StaffAnswer) {
   const tasks = r.task_keys?.length ? r.task_keys : undefined;
-  return { tasks, showCare: r.show_care_link === true, a: tasks ? (r.display_answer ?? "") : r.answer,
+  return { tasks, showCare: r.show_care_link === true, a: tasks ? (r.display_answer ?? "") : r.answer, contextAnswer: r.context_answer, contextToken: r.context_token,
     actions: r.actions, evidence: r.evidence, conflict: r.conflict, error: false };
 }
 const BACK = { back: { to: "/teacher/ask", label: "AI에게 묻기" } }; /* 글에서 뒤로 가면 이 대화로 돌아온다 */
@@ -274,15 +294,16 @@ export default function AskV2() {
     setText("");
     setAgain(false);
     const id = nextId();
+    const context = conversationOf(activeTurns);
     addTurn({ id, q: t, pending: true });
     const put = (x: Partial<Turn>) => setTurns((v) => v.map((o) => (o.id === id ? { ...o, ...x, pending: false } : o)));
-    await fetchAnswer(t, put);
+    await fetchAnswer({ question: t, ...context }, put);
   };
   /* 답까지 20초를 넘길 때가 있어 90초를 기다린다(api/staff.ts) */
   const staffAsk = useStaffAsk();
-  const fetchAnswer = async (q: string, put: (result: Partial<Turn>) => void) => {
+  const fetchAnswer = async (input: StaffQuestion, put: (result: Partial<Turn>) => void) => {
     try {
-      const [r] = await Promise.all([staffAsk.mutateAsync(q), wait(700)]);
+      const [r] = await Promise.all([staffAsk.mutateAsync(input), wait(700)]);
       put(answerTurn(r));
     } catch {
       put({ a: "답을 가져오지 못했어요.", error: true });
@@ -292,7 +313,8 @@ export default function AskV2() {
     const turn = activeTurns.find((item) => item.id === id);
     if (!turn || busy) return;
     setTurns((v) => v.map((item) => item.id === id ? { ...item, a: undefined, evidence: undefined, pending: true, error: false } : item));
-    void fetchAnswer(turn.q, (result) => setTurns((v) => v.map((item) => item.id === id ? { ...item, ...result, pending: false } : item)));
+    const context = conversationOf(activeTurns.slice(0, activeTurns.indexOf(turn)));
+    void fetchAnswer({ question: turn.q, ...context }, (result) => setTurns((v) => v.map((item) => item.id === id ? { ...item, ...result, pending: false } : item)));
   };
   return (
     <>
