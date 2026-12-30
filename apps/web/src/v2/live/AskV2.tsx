@@ -9,7 +9,7 @@ import { useSession } from "@/app/session";
 import { ActionCards, type ActionResult } from "./ActionCards";
 import { Chev, Send } from "./Icons";
 import { EvidenceChips, thisWeek, useClassId, useKids, type Evidence } from "./media";
-import { consultResults, loadConsultRequests, type ConsultCard as CardItem } from "./askConsult";
+import { consultResults, loadAskCards, loadConsultRequests } from "./askConsult";
 import { Facts } from "./OnState";
 import "./AskV2.css";
 
@@ -78,18 +78,8 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, still() ? 0 : ms))
 function useToday(tasks: Task[]) {
   const cls = useClassId();
   const { today } = thisWeek();
-  const cards = useQuery({ enabled: tasks.includes("consult"), queryKey: ["ask-cards"], refetchOnMount: "always", queryFn: async () => {
-    const path = "/api/v1/cards?filter=needs_review&size=100";
-    const first = await api<{ items: CardItem[]; total: number }>(`${path}&page=1`);
-    const items = [...first.items];
-    for (let page = 2; items.length < first.total; page++) {
-      const next = await api<{ items: CardItem[]; total: number }>(`${path}&page=${page}`);
-      if (!next.items.length) throw new Error("받은 글을 모두 불러오지 못했어요.");
-      items.push(...next.items);
-    }
-    return items;
-  } });
-  const consults = useQuery({ enabled: tasks.includes("consult"), queryKey: ["ask-consult-requests"], refetchOnMount: "always", queryFn: loadConsultRequests });
+  const cards = useQuery({ enabled: tasks.includes("consult"), queryKey: ["ask-cards"], refetchOnMount: "always", refetchOnWindowFocus: false, refetchOnReconnect: false, queryFn: loadAskCards });
+  const consults = useQuery({ enabled: tasks.includes("consult"), queryKey: ["ask-consult-requests"], refetchOnMount: "always", refetchOnWindowFocus: false, refetchOnReconnect: false, queryFn: loadConsultRequests });
   const notes = useQuery({ enabled: tasks.includes("notes"), queryKey: ["ask-notes", cls, today], queryFn: () => loadNotes(cls, today) });
   const cal = useQuery({ enabled: tasks.includes("today"), queryKey: ["ask-cal", today], queryFn: () => api<{ items: Cal[] }>(`/api/v1/calendar?from=${today}&to=${today}`).then((r) => r.items) });
   return { cards, consults, notes, cal };

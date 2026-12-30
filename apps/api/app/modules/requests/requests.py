@@ -691,9 +691,9 @@ def detail(user, request_id):
                 "care": care_state, "rejection": dict(rejection) if rejection else None}
 
 
-def listing(user, status, page, size, sort, answered_by=None, classroom_id=None, type=None):
+def listing(user, status, page, size, sort, answered_by=None, classroom_id=None, type=None, *, waiting_only=False):
     if user.role != "parent":
-        return staff_listing(user, status, page, size, sort, answered_by, classroom_id, type)
+        return staff_listing(user, status, page, size, sort, answered_by, classroom_id, type, waiting_only=waiting_only)
     from app.modules.orchestration import store
 
     with transaction() as connection:
@@ -765,16 +765,21 @@ def _waiting_info(connection, user, shown):
     """), {"org": user.org_id, "ids": [str(req["id"]) for req in open_reqs],
            "user": user.id, "director": user.role == "director"}).mappings():
         by_request.setdefault(row["request_id"], []).append(dict(row))
-    return {req["id"]: waiting_state(user, req["type"], req["status"], by_request.get(req["id"], ()))
+    return {req["id"]: waiting_state(user, req["type"], req["status"], by_request.get(req["id"], ()),
+                                     in_class=req["in_class"])
             for req in open_reqs}
 
 
-def staff_listing(user, status, page, size, sort, answered_by, classroom_id, type):
+def staff_listing(user, status, page, size, sort, answered_by, classroom_id, type, *, waiting_only=False):
     with transaction() as connection:
         if classroom_id:
             scope.classroom_in_scope(user, classroom_id, connection=connection)
         rows = connection.execute(text("""
             SELECT r.*,c.display_name AS child_name,u.display_name AS requester_name,
+                (:director OR EXISTS (SELECT 1 FROM classroom_staff s
+                  WHERE s.org_id=r.org_id AND s.classroom_id=r.classroom_id AND s.user_id=:user
+                    AND (s.valid_from IS NULL OR s.valid_from<=CURRENT_DATE)
+                    AND (s.valid_to IS NULL OR s.valid_to>=CURRENT_DATE))) AS in_class,
                 CASE WHEN EXISTS (SELECT 1 FROM events e WHERE e.org_id=r.org_id AND e.request_id=r.id
                     AND e.action='out_of_scope_answered') THEN 'agent'
                 WHEN r.status IN ('sent_or_booked','completed') OR EXISTS (
@@ -791,6 +796,7 @@ def staff_listing(user, status, page, size, sort, answered_by, classroom_id, typ
             WHERE r.org_id=:org
               AND (CAST(:class AS uuid) IS NULL OR r.classroom_id=CAST(:class AS uuid))
               AND (CAST(:type AS text) IS NULL OR r.type=:type)
+              AND (NOT :waiting_only OR r.status NOT IN ('sent_or_booked','completed','rejected'))
               AND (:director OR EXISTS (SELECT 1 FROM classroom_staff s
                 WHERE s.org_id=r.org_id AND s.classroom_id=r.classroom_id AND s.user_id=:user
                   AND (s.valid_from IS NULL OR s.valid_from<=CURRENT_DATE)
@@ -798,7 +804,7 @@ def staff_listing(user, status, page, size, sort, answered_by, classroom_id, typ
                 -- 다른 반 요청도 카드를 재배정받았으면 보여요(상세 request_in_scope와 같은 예외, 기획서 2.4).
                 OR EXISTS (SELECT 1 FROM cards k WHERE k.org_id=r.org_id AND k.request_id=r.id AND k.assignee_id=:user))
             ORDER BY r.id
-        """), {"org": user.org_id, "class": classroom_id, "type": type,
+        """), {"org": user.org_id, "class": classroom_id, "type": type, "waiting_only": waiting_only,
                "user": user.id, "director": user.role == "director"}).mappings().all()
         requests = []
         # 요청마다 만료 조회를 따로 하지 않고, 만료될 요청만 한 번에 골라 처리해요(성주 #365 리뷰).
@@ -809,12 +815,16 @@ def staff_listing(user, status, page, size, sort, answered_by, classroom_id, typ
                 req.update(_expire(connection, req))
             if (status is None or req["status"] == status) and (answered_by is None or req["answered_by"] == answered_by):
                 requests.append(req)
+        if waiting_only:
+            waiting = _waiting_info(connection, user, requests)
+            requests = [req for req in requests if waiting.get(req["id"], (None, None))[0] is not None]
         requests.sort(key=lambda r: (r[sort.lstrip("-")], str(r["id"])), reverse=sort.startswith("-"))
         items = []
         shown = requests[(page-1)*size:page*size]
         consult_cancelled = cancellation.cancelled(connection, user.org_id, [req["id"] for req in shown])
         holds = _hold_untils(connection, shown)
-        waiting = _waiting_info(connection, user, shown)
+        if not waiting_only:
+            waiting = _waiting_info(connection, user, shown)
         for req in shown:
             is_care = req["type"] in CARE_REQUEST_TYPES
             cancelled = care.view(connection, req)["cancelled_by_parent"] if is_care and req["status"] == "rejected" else False

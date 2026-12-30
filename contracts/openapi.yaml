@@ -1658,6 +1658,15 @@ paths:
             type: string
           - type: 'null'
           title: Type
+      - name: waiting_only
+        in: query
+        required: false
+        schema:
+          type: boolean
+          description: 교직원이 지금 처리할 차례가 아니라 기다리는 중인 요청만 불러와요
+          default: false
+          title: Waiting Only
+        description: 교직원이 지금 처리할 차례가 아니라 기다리는 중인 요청만 불러와요
       responses:
         '200':
           description: Successful Response

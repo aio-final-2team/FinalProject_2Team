@@ -130,15 +130,21 @@ WaitingState = Literal[
 ]
 
 
-def waiting_state(user, request_type, request_status, open_cards):
+def waiting_state(user, request_type, request_status, open_cards, *, in_class=True):
     """교직원이 지금 처리할 차례가 아니라 기다리는 중인 상태예요. 할 일이거나 끝났으면 (None, None)이에요.
     open_cards는 이 요청에서 볼 수 있는 열린 비-원장보고 카드 목록(card_id, kind, status, assignee_id, assignee_role, has_proposed)이에요."""
     if request_type not in RISK_TYPES or request_status in ("sent_or_booked", "completed", "rejected"):
         return None, None
+    if not in_class and not open_cards:
+        return None, None
     card_id = open_cards[0]["card_id"] if open_cards else None
     if request_status == "needs_info":
-        if request_type == "consultation" and any(c["kind"] == "consult_slots" and c["has_proposed"] for c in open_cards):
-            return "choosing_slots", card_id
+        if open_cards and all(c["assignee_id"] is None for c in open_cards):
+            return "assigning", card_id
+        if request_type == "consultation":
+            choosing = next((c for c in open_cards if c["kind"] == "consult_slots" and c["has_proposed"]), None)
+            if choosing is not None:
+                return "choosing_slots", choosing["card_id"]
         return "waiting_parent", card_id
     if request_status == "escalated":
         return ("director_review", card_id) if user.role != "director" else (None, None)
@@ -156,8 +162,9 @@ def waiting_state(user, request_type, request_status, open_cards):
         if all(c["assignee_id"] is None for c in open_cards):
             return "assigning", card_id
         if all(not my_turn(user, c["assignee_id"]) for c in open_cards):
-            if any(c["assignee_role"] == "director" for c in open_cards):
-                return "director_review", card_id
+            director_card = next((c for c in open_cards if c["assignee_role"] == "director"), None)
+            if director_card is not None:
+                return "director_review", director_card["card_id"]
             return "other_teacher", card_id
     return None, None
 

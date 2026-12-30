@@ -123,3 +123,106 @@ test('[TEST] 확인할 상담도 기다리는 상담도 정말 없으면 지금�
   assert.doesNotMatch(html, /기다리는 중|고르는 중|aria-label="기다리는 중인 상담"/);
   assert.match(html, /href="\/teacher\/consults"[^>]*>상담 열기/);
 });
+
+test('[TEST] 판단 필요(uncertain) 상담에서 보호자가 시간을 고르면 할 일로 보여 주고, 고르는 중이면 기다리는 중으로만 보여 줘요', async () => {
+  const calls = [];
+  const uncertainCard = { id: 'card-unc', request_id: 'req-unc', kind: 'consult_slots', child_name: '가온', request_type: 'consultation', title: '판단 필요 상담' };
+  const reportCard = { id: 'card-unc-rep', request_id: 'req-unc', kind: 'director_report', child_name: '가온', request_type: 'consultation', title: '판단 필요 보고' };
+  const { default: AskCapture } = await fixture(`export { default } from '@/v2/live/AskV2';`, {
+    '@tanstack/react-query': `export const useQuery = (opts) => {
+      globalThis.__captured.set(opts.queryKey[0], opts);
+      return {
+        data: !opts.enabled ? undefined : opts.queryKey[0] === "ask-cards" ? globalThis.__cards : opts.queryKey[0] === "ask-consult-requests" ? globalThis.__consults : undefined,
+        isFetching: false, isError: false, isSuccess: true,
+      };
+    };`,
+    '@/api/client': `export const api = async (url) => {
+      globalThis.__urls.push(url);
+      if (url.includes("filter=needs_review")) return { items: [], total: 0 };
+      if (url.includes("filter=uncertain")) return { items: globalThis.__uncertain, total: globalThis.__uncertain.length };
+      return { items: [], total: 0 };
+    };`,
+    '@/api/reviews': 'export const useFollowups = () => ({ mixed: [], cardOf: () => undefined, loading: false });',
+    '@/api/staff': 'export const useStaffAsk = () => ({});',
+    '@/app/session': 'export const useSession = () => ({ user: { id: "t" } });',
+    '@/v2/live/ActionCards': 'export const ActionCards = () => null;',
+    '@/v2/live/AskV2.css': '',
+    '@/v2/live/Icons': 'export const Chev = () => null; export const Send = Chev;',
+    '@/v2/live/OnState': 'export const Facts = () => null;',
+    '@/v2/live/media': 'export const useClassId = () => "c"; export const useKids = () => ({}); export const thisWeek = () => ({ today: "2026-12-30" }); export const EvidenceChips = () => null;',
+  });
+  globalThis.__captured = new Map();
+  globalThis.__urls = calls;
+  globalThis.__uncertain = [uncertainCard, reportCard];
+  globalThis.__cards = [];
+  globalThis.__consults = [];
+  globalThis.window = globalThis;
+  globalThis.sessionStorage = {
+    getItem: (k) => (k.endsWith('.at') ? null : JSON.stringify([{ id: 1, q: '지금 확인할 상담 요청 보여줘', tasks: ['consult'] }])),
+  };
+  renderToStaticMarkup(createElement(MemoryRouter, null, createElement(AskCapture)));
+  const fetchedCards = await globalThis.__captured.get('ask-cards').queryFn();
+  assert.ok(fetchedCards.some((c) => c.id === 'card-unc'), `ask-cards should include uncertain card, saw urls: ${calls.join(', ')}`);
+
+  // 보호자가 시간을 고른 뒤(awaiting_review): 할 일로 보여야 하고 director_report는 빠진다.
+  globalThis.__cards = fetchedCards;
+  globalThis.__consults = [];
+  const todoHtml = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(AskCapture)));
+  const todoSection = todoHtml.match(/<section[^>]*aria-label="상담"[\s\S]*?<\/section>/)?.[0] ?? '';
+  assert.ok(todoSection, 'expected actionable section for uncertain consultation');
+  assert.match(todoSection, /href="\/teacher\/inbox\/card-unc".*보호자가 고른 시간을 확정해 주세요/);
+  assert.doesNotMatch(todoSection, /card-unc-rep/);
+
+  // 보호자가 아직 고르는 중(needs_info): 할 일에 섞이지 않고 기다리는 중인 상담에만 나온다.
+  globalThis.__consults = [req('req-unc', '가온', 'choosing_slots')];
+  const waitHtml = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(AskCapture)));
+  assert.doesNotMatch(waitHtml, /aria-label="상담"/);
+  assert.match(waitHtml, /aria-label="기다리는 중인 상담".*href="\/teacher\/consults\/req-unc"/);
+});
+
+test('[TEST] AskV2의 상담 카드와 상담 요청 조회는 창 포커스·재연결 시 자동 재조회를 끈다', async () => {
+  const { default: AskOpts } = await fixture(`export { default } from '@/v2/live/AskV2';`, {
+    '@tanstack/react-query': `export const useQuery = (opts) => {
+      globalThis.__opts.set(opts.queryKey[0], opts);
+      return { data: undefined, isFetching: false, isError: false, isSuccess: true };
+    };`,
+    '@/api/client': 'export const api = () => new Promise(() => {});',
+    '@/api/reviews': 'export const useFollowups = () => ({ mixed: [], cardOf: () => undefined, loading: false });',
+    '@/api/staff': 'export const useStaffAsk = () => ({});',
+    '@/app/session': 'export const useSession = () => ({ user: { id: "t" } });',
+    '@/v2/live/ActionCards': 'export const ActionCards = () => null;',
+    '@/v2/live/AskV2.css': '',
+    '@/v2/live/Icons': 'export const Chev = () => null; export const Send = Chev;',
+    '@/v2/live/OnState': 'export const Facts = () => null;',
+    '@/v2/live/media': 'export const useClassId = () => "c"; export const useKids = () => ({}); export const thisWeek = () => ({ today: "2026-12-30" }); export const EvidenceChips = () => null;',
+  });
+  globalThis.__opts = new Map();
+  globalThis.window = globalThis;
+  globalThis.sessionStorage = {
+    getItem: (k) => (k.endsWith('.at') ? null : JSON.stringify([{ id: 1, q: '상담 요청 확인해 줘', tasks: ['consult'] }])),
+  };
+  renderToStaticMarkup(createElement(MemoryRouter, null, createElement(AskOpts)));
+  for (const key of ['ask-cards', 'ask-consult-requests']) {
+    const opts = globalThis.__opts.get(key);
+    assert.equal(opts.refetchOnWindowFocus, false, `${key} refetchOnWindowFocus`);
+    assert.equal(opts.refetchOnReconnect, false, `${key} refetchOnReconnect`);
+  }
+});
+
+test('[TEST] loadConsultRequests는 waiting_only=true로 조회하고 페이지 경계 중복 요청 ID를 제거한다', async () => {
+  const { loadConsultRequests } = await fixture(`export { loadConsultRequests } from '@/v2/live/askConsult';`, {
+    '@/api/client': `export const api = async (url) => {
+      globalThis.__reqUrls.push(url);
+      if (url.includes("page=1")) return { items: [globalThis.__r1, globalThis.__r2], total: 3 };
+      if (url.includes("page=2")) return { items: [globalThis.__r2, globalThis.__r3], total: 3 };
+      return { items: [], total: 3 };
+    };`,
+  });
+  globalThis.__reqUrls = [];
+  globalThis.__r1 = req('r1', '가온', 'choosing_slots');
+  globalThis.__r2 = req('r2', '하늘', 'waiting_parent');
+  globalThis.__r3 = req('r3', '다온', 'on_hold');
+  const rows = await loadConsultRequests();
+  assert.ok(globalThis.__reqUrls.every((u) => u.includes('waiting_only=true')), `expected waiting_only=true in ${globalThis.__reqUrls.join(', ')}`);
+  assert.deepEqual(rows.map((r) => r.id), ['r1', 'r2', 'r3']);
+});

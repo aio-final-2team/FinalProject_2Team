@@ -69,17 +69,37 @@ const WAIT_MANY: Record<WaitingState, (n: number, also: boolean) => string> = {
   other_teacher: (n, also) => `다른 선생님이 확인하는 중인 상담${also ? "도" : "이"} ${n}건 있어요.`,
 };
 
-/** 교직원 상담 요청 목록을 모두 불러온다. 서버가 현재 반·담당 권한에 맞는 요청만 내려준다 */
-export async function loadConsultRequests(): Promise<StaffRequest[]> {
-  const path = "/api/v1/requests?type=consultation&size=100&sort=-updated_at";
-  const first = await api<{ items: StaffRequest[]; total: number }>(`${path}&page=1`);
-  const items = [...first.items];
-  for (let page = 2; items.length < first.total; page++) {
-    const next = await api<{ items: StaffRequest[]; total: number }>(`${path}&page=${page}`);
-    if (!next.items.length) throw new Error("상담 요청을 모두 불러오지 못했어요.");
-    items.push(...next.items);
+async function loadPages<T extends { id: string }>(path: string, errorMessage: string): Promise<T[]> {
+  const first = await api<{ items: T[]; total: number }>(`${path}&page=1`);
+  const byId = new Map<string, T>();
+  for (const item of first.items) byId.set(item.id, item);
+  let loaded = first.items.length;
+  for (let page = 2; loaded < first.total; page++) {
+    const next = await api<{ items: T[]; total: number }>(`${path}&page=${page}`);
+    if (!next.items.length) throw new Error(errorMessage);
+    loaded += next.items.length;
+    for (const item of next.items) byId.set(item.id, item);
   }
-  return items;
+  return [...byId.values()];
+}
+
+/** 확인할 글과 판단 필요(uncertain) 글을 함께 읽어 온다. 판단 필요 상담도 담임이 시간을 바로 확정할 수 있다 */
+export async function loadAskCards(): Promise<ConsultCard[]> {
+  const [review, uncertain] = await Promise.all([
+    loadPages<ConsultCard>("/api/v1/cards?filter=needs_review&size=100", "받은 글을 모두 불러오지 못했어요."),
+    loadPages<ConsultCard>("/api/v1/cards?filter=uncertain&size=100", "받은 글을 모두 불러오지 못했어요."),
+  ]);
+  const byId = new Map<string, ConsultCard>();
+  for (const card of [...review, ...uncertain]) byId.set(card.id, card);
+  return [...byId.values()];
+}
+
+/** 기다리는 중인 교직원 상담 요청 목록을 모두 불러온다. 서버가 현재 반·담당 권한에 맞는 요청만 내려준다 */
+export async function loadConsultRequests(): Promise<StaffRequest[]> {
+  return loadPages<StaffRequest>(
+    "/api/v1/requests?type=consultation&waiting_only=true&size=100&sort=-updated_at",
+    "상담 요청을 모두 불러오지 못했어요.",
+  );
 }
 
 function waitingTo(r: StaffRequest): string {

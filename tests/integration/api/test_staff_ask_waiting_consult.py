@@ -225,3 +225,156 @@ def test_waiting_state_respects_aide_ended_class_and_covers_inquiry(
 def test_staff_task_descriptions_reflect_waiting_states():
     assert "기다리는" in STAFF_TASKS["consult"]
     assert "기다리는" in STAFF_TASKS["left"] or "기다리" in STAFF_TASKS["left"]
+
+
+def test_uncertain_consultation_after_parent_choice_is_in_uncertain_bucket_and_bookable(
+    ask_waiting_backend, client, parent, teacher
+):
+    rid, slots = _create_consult(client, parent, seed.CHILD, "[TEST] 판단 필요 상담")
+    if ask_waiting_backend == "mock":
+        store.state().requests[UUID(rid)].risk_level = "uncertain"
+    else:
+        with transaction() as conn:
+            conn.execute(text("UPDATE requests SET risk_level='uncertain' WHERE id=:rid"), {"rid": rid})
+
+    assert _consult_items(client, teacher)[rid].get("waiting_state") == "choosing_slots"
+
+    chosen = client.post(f"{BASE}/requests/{rid}/slot-choices", headers=parent, json={"slot_ids": [slots[0]["id"]]})
+    assert chosen.status_code == 200, chosen.text
+    row = _consult_items(client, teacher)[rid]
+    assert row["status"] == "awaiting_review"
+    assert "waiting_state" not in row
+
+    needs_review = client.get(f"{BASE}/cards?filter=needs_review&size=100", headers=teacher).json()["items"]
+    uncertain = client.get(f"{BASE}/cards?filter=uncertain&size=100", headers=teacher).json()["items"]
+    assert not any(c["request_id"] == rid and c["kind"] == "consult_slots" for c in needs_review)
+    slot_card = next(c for c in uncertain if c["request_id"] == rid and c["kind"] == "consult_slots")
+
+    booked = client.post(
+        f"{BASE}/cards/{slot_card['id']}/bookings",
+        headers=teacher,
+        json={"version": slot_card["version"], "slot_id": slots[0]["id"]},
+    )
+    assert booked.status_code == 200, booked.text
+
+
+def test_needs_info_consultation_unassigned_after_handover_is_assigning(
+    ask_waiting_backend, client, parent, director, monkeypatch
+):
+    if ask_waiting_backend == "db":
+        from app.modules.accounts import onboarding
+    else:
+        from app.mock import onboarding
+    monkeypatch.setattr(backend, "onboarding", onboarding)
+
+    rid, slots = _create_consult(client, parent, seed.CHILD, "[TEST] 담임 빠진 고르는 중 상담")
+    assert slots
+
+    add_aide = client.put(
+        f"{BASE}/classrooms/{seed.CLASS_STAR}/staff/{seed.TEACHER_AIDE}",
+        headers=director,
+        json={"is_homeroom": False},
+    )
+    assert add_aide.status_code == 200, add_aide.text
+    remove_homeroom = client.delete(
+        f"{BASE}/classrooms/{seed.CLASS_STAR}/staff/{seed.TEACHER}",
+        headers=director,
+    )
+    assert remove_homeroom.status_code == 204, remove_homeroom.text
+
+    aide = {"Authorization": f"Bearer {client.post(f'{BASE}/auth/login', json={'login_id': 'teacher03', 'password': seed.DEMO_PASSWORD}).json()['access_token']}"}
+    row = _consult_items(client, aide)[rid]
+    assert row["status"] == "needs_info"
+    assert row.get("waiting_state") == "assigning"
+
+
+def test_waiting_state_picks_matching_card_id_with_multiple_open_cards():
+    from types import SimpleNamespace
+    from app.core.request_rules import waiting_state
+
+    teacher_user = SimpleNamespace(id=seed.TEACHER, role="teacher")
+    c_reply, c_slots = uuid4(), uuid4()
+    state, card_id = waiting_state(
+        teacher_user,
+        "consultation",
+        "needs_info",
+        [
+            {"card_id": c_reply, "kind": "reply_draft", "status": "pending", "assignee_id": seed.TEACHER, "assignee_role": "teacher", "has_proposed": False},
+            {"card_id": c_slots, "kind": "consult_slots", "status": "pending", "assignee_id": seed.TEACHER, "assignee_role": "teacher", "has_proposed": True},
+        ],
+    )
+    assert (state, card_id) == ("choosing_slots", c_slots)
+
+    c_other, c_dir = uuid4(), uuid4()
+    state, card_id = waiting_state(
+        teacher_user,
+        "consultation",
+        "awaiting_review",
+        [
+            {"card_id": c_other, "kind": "reply_draft", "status": "pending", "assignee_id": seed.TEACHER_OTHER, "assignee_role": "teacher", "has_proposed": False},
+            {"card_id": c_dir, "kind": "consult_slots", "status": "pending", "assignee_id": seed.DIRECTOR, "assignee_role": "director", "has_proposed": False},
+        ],
+    )
+    assert (state, card_id) == ("director_review", c_dir)
+
+
+def test_closed_card_assignee_outside_class_does_not_leak_waiting_state(
+    ask_waiting_backend, client, parent, teacher, teacher_other
+):
+    rid, _ = _create_consult(client, parent, seed.CHILD, "[TEST] 닫힌 카드만 남은 타 반 교사")
+    closed_id = uuid4()
+    if ask_waiting_backend == "mock":
+        store.state().cards[closed_id] = store.Card(
+            id=closed_id,
+            org_id=seed.ORG,
+            request_id=UUID(rid),
+            kind="reply_draft",
+            status="rejected",
+            assignee_id=seed.TEACHER_OTHER,
+            closed_at=store.now(),
+        )
+    else:
+        with transaction() as conn:
+            conn.execute(text("""
+                INSERT INTO cards (id, org_id, request_id, kind, status, assignee_id, closed_at)
+                VALUES (:id, :org, :rid, 'reply_draft', 'rejected', :assignee, now())
+            """), {"id": closed_id, "org": seed.ORG, "rid": rid, "assignee": seed.TEACHER_OTHER})
+
+    assert _consult_items(client, teacher)[rid].get("waiting_state") == "choosing_slots"
+    other_row = _consult_items(client, teacher_other)[rid]
+    assert "waiting_state" not in other_row
+
+
+def test_waiting_only_query_filters_closed_and_actionable_requests(
+    ask_waiting_backend, client, parent, teacher
+):
+    rid_wait, _ = _create_consult(client, parent, seed.CHILD, "[TEST] 대기 중 상담")
+    rid_todo, slots_todo = _create_consult(client, parent, seed.CHILD, "[TEST] 할 일 상담")
+    assert client.post(f"{BASE}/requests/{rid_todo}/slot-choices", headers=parent, json={"slot_ids": [slots_todo[0]["id"]]}).status_code == 200
+
+    rid_booked, slots_booked = _create_consult(client, parent, seed.CHILD, "[TEST] 확정 상담")
+    assert client.post(f"{BASE}/requests/{rid_booked}/slot-choices", headers=parent, json={"slot_ids": [slots_booked[0]["id"]]}).status_code == 200
+    card_booked = _card_of(client, teacher, rid_booked)
+    assert client.post(
+        f"{BASE}/cards/{card_booked['id']}/bookings",
+        headers=teacher,
+        json={"version": card_booked["version"], "slot_id": slots_booked[0]["id"]},
+    ).status_code == 200
+
+    rid_closed, _ = _create_consult(client, parent, seed.CHILD, "[TEST] 취소된 상담")
+    if ask_waiting_backend == "mock":
+        store.state().requests[UUID(rid_closed)].status = "rejected"
+    else:
+        with transaction() as conn:
+            conn.execute(text("UPDATE requests SET status='rejected' WHERE id=:rid"), {"rid": rid_closed})
+
+    res = client.get(f"{BASE}/requests?type=consultation&waiting_only=true&size=100", headers=teacher)
+    assert res.status_code == 200, res.text
+    body = res.json()
+    ids = {item["id"] for item in body["items"]}
+    assert rid_wait in ids
+    assert {rid_todo, rid_booked, rid_closed}.isdisjoint(ids)
+    assert body["total"] == len(body["items"])
+    assert all(item.get("waiting_state") for item in body["items"])
+    wait_item = next(item for item in body["items"] if item["id"] == rid_wait)
+    assert wait_item.get("waiting_state") == "choosing_slots"
