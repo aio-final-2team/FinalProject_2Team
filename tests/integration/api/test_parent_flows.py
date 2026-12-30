@@ -217,15 +217,23 @@ def test_wide_requests_two_panes_pick_reload_and_direct_address(tour, client, pa
     assert not seen["console"], seen["console"]
 
 
-def test_old_request_detail_still_works(tour, client, parent, teacher, consultation_backend):
-    """옛 /parent/old/requests/:id 화면도 같은 대화 부품(공용 파일)으로 그대로 열린다."""
+def test_request_detail_selects_one_time(tour, client, parent, teacher, consultation_backend):
+    """현재 상세에서도 공용 대화 부품으로 시간 하나를 골라 그대로 전해요."""
     page, seen = tour
     rid, cid, slots = prepare(client, parent, teacher)
-    page.goto(f"http://localhost/parent/old/requests/{rid}")
+    posts = []
+
+    def slot_choice(request):
+        if request.method == "POST" and "/slot-choices" in request.url:
+            posts.append((request.url.split("localhost")[-1].split("?")[0], request.post_data_json))
+
+    page.on("request", slot_choice)
+    page.goto(f"http://localhost/parent/requests/{rid}")
     page.get_by_text("고를 수 있는 시간이에요. 1~3개 골라 주세요").wait_for()
     page.get_by_role("group", name="후보 시간").get_by_role("button").first.click()
     page.get_by_role("button", name="이 시간으로 보내기").click()
     page.get_by_text("고른 시간을 선생님께 전했어요").wait_for()
+    assert posts == [(f"{BASE}/requests/{rid}/slot-choices", {"slot_ids": [slots[0]["id"]]})]
     assert not seen["console"], seen["console"]
 
 

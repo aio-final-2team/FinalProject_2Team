@@ -48,18 +48,25 @@ def test_parent_screens_do_not_slide_sideways(tour, planner, client, parent, kin
         fits(page, path)
 
 
-@pytest.mark.parametrize("old", [False, True])
-def test_staff_screens_do_not_slide_sideways(day, client, parent, teacher, old):
+@pytest.mark.parametrize("entry", ["thread", "list"])
+@pytest.mark.parametrize("width", [390, 1280])
+def test_staff_screens_do_not_slide_sideways(day, client, parent, teacher, entry, width):
     page, open_page, _ = day
-    page.set_viewport_size({"width": 390, "height": 844})
+    page.set_viewport_size({"width": width, "height": 844})
     rid, cid = create(client, parent, teacher, type="inquiry", body=LONG)
-    prefix = "/old" if old else ""
-    open_page("teacher", f"/teacher{prefix}/inbox/{cid}")
+    open_page("teacher", "/teacher/inbox" if entry == "list" else f"/teacher/inbox/{cid}")
+    if entry == "list":
+        page.locator(f'a[href="/teacher/inbox/{cid}"]').first.click()
+        page.wait_for_url(f"**/teacher/inbox/{cid}")
     fits(page, "담임 카드")
-    page.goto(f"http://localhost/teacher{prefix}/inbox")
+    page.goto("http://localhost/teacher/inbox")
     fits(page, "담임 받은함")
     assert client.post(f"{BASE}/requests/{rid}/messages", headers=parent, json={"body": LONG}).status_code == 201
-    page.goto(f"http://localhost/teacher{prefix}/inbox/{cid}")
+    if entry == "list":
+        page.locator(f'a[href="/teacher/inbox/{cid}"]').first.click()
+        page.wait_for_url(f"**/teacher/inbox/{cid}")
+    else:
+        page.goto(f"http://localhost/teacher/inbox/{cid}")
     fits(page, "주고받은 글")
     report = escalate(client, teacher, cid, LONG)
     open_page("director", f"/director/inbox/{report}")
