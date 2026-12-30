@@ -634,7 +634,7 @@ data: {"request_status": "needs_info"}
 | `version` | 본문 | integer | 필수 | 불가 | 1 이상 | 화면에서 본 카드 판 |
 | `decision` | 본문 | string | 필수 | 불가 | `approve`·`edit_approve`·`reject`·`hold`·`resume`·`dismiss`·`complete`·`escalate`·`acknowledge` | 결정. 원장 지시(`instruct`)는 18번 API |
 | `reason_code` | 본문 | string | `reject`·`dismiss`면 필수 | 불가 | 이유 코드 8개(4.1) | 거절·반려 이유 |
-| `reason_text` | 본문 | string | `hold`·`reason_code = other`면 필수, `complete`이고 학부모가 아직 확인하지 않았으면 필수 | 불가 | 1~500자 | 보류 이유·기타 이유·마무리한 방법 |
+| `reason_text` | 본문 | string | `hold`·`reason_code = other`면 필수, `complete`이고 학부모가 아직 확인하지 않았으면 필수(예약을 확정한 상담에 이어 쓴 글은 선택) | 불가 | 1~500자 | 보류 이유·기타 이유·마무리한 방법 |
 | `hold_until` | 본문 | date | `hold`면 필수 | 불가 | 내일부터(오늘 날짜는 422) | 보류 예정일 |
 | `edited_content` | 본문 | object | `edit_approve`면 필수 | 불가 | 초안과 같은 모양 | 담임이 고친 내용 |
 
@@ -668,6 +668,7 @@ X-Request-ID: 0e7d4a51-2c3b-4f6e-9a18-5b7c9d0e1f23
 | `resume` | `pending` | `on_hold` → `awaiting_review`(상담 원장 보고는 그대로) | `resumed` | 없음 |
 | `dismiss` | `rejected`, 상담이면 체크한 후보도 `discarded` | `rejected` | `dismissed` | 학부모 `rejected` |
 | `complete` | `done` | `sent_or_booked` → `completed`(민원만) | `completed` | 학부모 `completed` |
+| `approve`·`edit_approve`·`complete`(예약을 확정한 상담에 보호자가 이어 쓴 글의 `reply_draft`) | `done` | 그대로 `sent_or_booked` | `approved`·`sent` 또는 `completed` | 답하면 학부모 `sent_or_booked`, `complete`는 알림 없음 |
 | `escalate` | 원장 보고 카드(`director_report`)가 새로 생김 | `escalated` | `escalated` | 원장 `director_report` |
 
 상담 원장 보고 카드에서는 원장만 `acknowledge`(확인)·`hold`·`resume`를 쓴다. 확인은 `pending`·`in_review`·`on_hold` 카드만 `done`으로 닫고 `report_acknowledged` 이력을 남긴다. 보류·수동 재개·자동 재개도 그 카드만 바꾸고 요청 상태·학부모 표시·알림·체크는 그대로 둔다. 이 결정들도 `approvals`에 저장한다(`acknowledge`는 0014 마이그레이션). 다른 종류 카드의 `acknowledge`는 409 `INVALID_TRANSITION`이다.
@@ -1016,8 +1017,8 @@ HTTP/1.1 200 OK
 | 글을 더한 당시 상태 | 문의·민원·상담의 처리 |
 | --- | --- |
 | `received`·`classified`·`assigned` | 추가 알림 없음. AI가 만든 카드 상세의 `messages[]`에서 대화를 읽는다. |
-| `awaiting_review`·`on_hold`·`escalated`·상담 아닌 `needs_info` | 같은 요청의 열린 카드(`done`·`rejected` 제외) 담당자마다 `parent_message` 알림을 하나씩 보낸다. 담당자가 없으면 원장에게 보낸다. 상태는 그대로다. |
-| 상담 `needs_info`·`sent_or_booked` | 담임(없으면 원장)에게 `parent_message`만 보낸다. 상담 후보·예약과 카드 상태는 그대로다. |
+| `awaiting_review`·`on_hold`·`escalated`·상담 아닌 `needs_info` | 같은 요청의 열린 카드(`done`·`rejected` 제외) 담당자마다 `parent_message` 알림을 하나씩 보낸다. 담당자가 없으면 원장에게 보낸다. 상태는 그대로다. 에이전트가 나눠 처리한 요청이 `on_hold`면 보류한 카드를 닫고 `received`로 돌린다. 보류한 질문과 새 글은 새 카드로 나온다. |
+| 상담 `needs_info`·`sent_or_booked` | 담임(없으면 원장)에게 `parent_message`만 보낸다. 상담 후보·예약과 카드 상태는 그대로다. 에이전트가 나눠 처리한 요청이 `sent_or_booked`면 예약은 두고 담임이 답할 빈 `reply_draft`를 하나 만든다. |
 | 문의·민원 `sent_or_booked` | 최신 `reply_draft`를 다시 열어 판을 1 올리고 닫힌 시각·보류 예정일을 지운다. `draft.text`는 빈 문자열, `check_result`는 null, 직전 발송 글은 `draft.previous_text`로 남긴다. 커밋 뒤 처음 초안과 같은 일꾼이 새 글까지 넣은 대화로 답변 AI 초안을 다시 써 `draft.text`·`check_result`·근거를 채우고 판을 1 더 올린다(답변 AI가 꺼져 있거나 그새 담임이 손댄 카드는 손대지 않는다. 처음 초안과 같은 규칙(5.7)이라 충돌·실패면 빈 초안 그대로, 근거 없음은 검사 AI를 통과한 솔직한 답만 싣고 아니면 빈 초안이다. 글을 싣지 못하면 판은 그대로 두고 `check_result`와 AI 메모 `draft.teacher_note`만 바꾼다). 카드가 없으면 현재 유효한 담임에게 초안 없는 회신 카드를 새로 만들고, 담임이 없으면 `unassigned`다. 학부모 확인을 지우고 요청을 `awaiting_review`로 돌려 `new_card` 알림을 보낸다(담당 없으면 원장). |
 
 `parent_message` 제목은 “학부모가 글을 더 남겼어요”다. 다시 연 카드의 빈 초안을 그대로 `approve`하면 기존 규칙대로 409 `INVALID_TRANSITION`이다. 담임은 `edit_approve`에 직접 쓴 `edited_content.text`를 넣어야 보낼 수 있다. 이전 발송 글은 요청 대화에도 그대로 남는다.

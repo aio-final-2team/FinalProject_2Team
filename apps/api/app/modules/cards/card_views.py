@@ -189,6 +189,9 @@ def _bucket(connection, user, card, req):
         return "unassigned"  # 상담을 잡은 뒤 담임이 빠졌어요. 원장이 맡을 선생님을 정해요
     if bucket == "on_hold" and card["assignee_id"] is None:
         return "unassigned"  # 미뤄 둔 글도 담임이 빠지면 원장이 먼저 봐야 해요. 다시 볼 날은 그대로예요
+    if (bucket == "in_progress" and req and req["type"] == "consultation" and req["status"] == "sent_or_booked"
+            and card["status"] in ("pending", "in_review")):
+        bucket = "needs_review"  # 상담을 잡은 뒤 보호자가 이어 쓴 글이에요
     if (bucket == "done" and req and req["type"] == "inquiry" and req["status"] == "sent_or_booked"
             and card["kind"] == "reply_draft" and card["status"] == "done" and wrap_up_left(req["type"], card["draft"])
             and not commands.passed_over(connection, card)):

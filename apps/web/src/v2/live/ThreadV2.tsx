@@ -357,6 +357,8 @@ export default function ThreadV2() {
   const stuck = !closed && !reported && !held && !handed && !judge && !onHold && !stopped && !!review && replyCard(review) && !inboxReply(review);
   /* 보류·거절·원장님께 보고·시간 거절은 확인 필요인 글에만 된다(서버 규칙) */
   const decidable = ["pending", "in_review"].includes(d.card.status) && ["awaiting_review", "needs_info"].includes(d.request?.status ?? "");
+  /* 상담을 잡은 뒤 보호자가 이어 쓴 글이다. 답하거나 답장 없이 마무리하고, 잡은 시간은 그대로 둔다(서버 규칙) */
+  const wrote = booked && reply && ["pending", "in_review"].includes(d.card.status);
   const holdUntil = d.request?.hold_until ?? null;
   const readAt = d.request?.parent_confirmed_at ?? null;
   /* 처리 완료(complete)는 보낸 민원 답장과, AI가 일부만 답해 나머지를 알려 드리기로 하고 그대로 보낸 문의 답장(partial)에만 된다(서버 규칙 wrap_up_left) */
@@ -409,7 +411,8 @@ export default function ThreadV2() {
     : wrap ? (!readAt ? "" : afterRead ? "그 뒤로 보호자가 글을 남겼어요. 읽어 보고 마무리해 주세요." : "그 뒤로 새 글은 없어요. 더 할 일이 없으면 마무리해 주세요.")
     : why0;
   /* ⋯ 메뉴: 끝난 글·마무리·긴급인지 정하기·보류 중·원장님이 맡은 글에는 없다 */
-  const menu = closed || wrap || judge || onHold || reported || held || handed || !decidable ? [] : choices.length || (consultType && !reply)
+  const menu = wrote && !handed ? [{ label: "답장 없이 마무리", sub: "잡은 상담은 그대로예요", onClick: () => void quick("decisions", { decision: "complete" }, "마무리했어요") }]
+    : closed || wrap || judge || onHold || reported || held || handed || !decidable ? [] : choices.length || (consultType && !reply)
     ? [
       ...(choices.length ? [{ label: "시간 거절", sub: "다른 시간을 다시 받아요", onClick: () => setSheet("reject_time" as const) }] : []),
       { label: "상담 거절", sub: "이유가 보호자에게 가요", danger: true, onClick: () => setSheet("consult_dismiss" as const) },
@@ -428,7 +431,7 @@ export default function ThreadV2() {
   const STEPS = told ? ["접수", "AI 안내", "보냄"] : consult ? ["접수", "시간 후보", "보호자 선택", dropped ? "취소됨" : "확정"] : ["접수", "AI 초안", "선생님 확인", "보냄"];
   const sentDone = ["approved", "sent", "sent_or_booked", "done", "completed"].includes(d.card.status);
   const memo = !sentDone && d.card.draft.teacher_note?.trim() ? d.card.draft.teacher_note.trim() : "";
-  const nowStep = sentDone && (!consult || booked || dropped) ? 4 : consult ? (choices.length ? 3 : 1) : 2;
+  const nowStep = wrote || (sentDone && (!consult || booked || dropped)) ? 4 : consult ? (choices.length ? 3 : 1) : 2;
   const last = (is: (t: Step) => boolean) => d.timeline.filter(is).at(-1)?.created_at;
   const at = (k: string) => last((t) => t.action === k);
   const step = told ? STEPS.length : nowStep;

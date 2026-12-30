@@ -44,7 +44,7 @@ def _lock_items(conn, card, req, decision):
             raise ApiError(409, "INVALID_TRANSITION")
         return [], []
     ids = sorted({r["dispatch_id"] for r in links})
-    inputs = [m["id"] for m in intake.messages(conn, org, req["id"]) if m["sender_role"] == "parent"] if req else []
+    inputs = commands.parent_inputs(conn, org, req["id"]) if req else []
     for key in ids:
         item = store.get_dispatch(conn, org, key, lock=True)
         if item["status"] == "open" or (req and ports.request_id(item) != req["id"]):
@@ -294,6 +294,17 @@ def _other_reply(connection, card):
     """), dict(request=card["request_id"], org=card["org_id"], id=card["id"])).mappings().first()
 
 
+def _being_written(connection, card):
+    """같은 글의 다른 질문에 아직 초안을 쓰고 있는지 본다. 이때 요청을 거절로 닫으면 그 질문은 담임에게 오지 않는다."""
+    return connection.scalar(text("""
+        SELECT EXISTS (SELECT FROM agent_reviews r JOIN agent_dispatch d ON (d.org_id,d.id)=(r.org_id,r.dispatch_id)
+          JOIN agent_dispatch o ON (o.org_id,o.incident_id,o.input_version,o.work_type)=(d.org_id,d.incident_id,d.input_version,d.work_type)
+          JOIN events e ON e.org_id=o.org_id AND e.request_id=:request AND e.action='assigned' AND e.detail->>'dispatch_id'=o.id::text
+          WHERE r.org_id=:org AND r.card_id=:id AND o.seq IS NOT NULL AND o.status='open'
+            AND e.detail->'flags'->>'intent' IS DISTINCT FROM 'notice')
+    """), dict(request=card["request_id"], org=card["org_id"], id=card["id"]))
+
+
 def decide(user, card_id, body, background_tasks=None):
     with locked(user, card_id, decision=body.decision) as (connection, card, req):
         version(connection, card, body.version)
@@ -302,12 +313,16 @@ def decide(user, card_id, body, background_tasks=None):
         consultation_report = (req and req["type"] == "consultation" and card["kind"] == "director_report"
                                and req["status"] != "escalated")
         question = req and req["type"] == "consultation" and any(r["kind"] == "needs_info" for r in card["links"])
+        # 확정한 상담에 보호자가 이어 쓴 글이에요. 답하거나 답 없이 마무리하고, 예약은 건드리지 않아요.
+        booked = question and req["status"] == "sent_or_booked"
         valid = req is not None and req["status"] not in ("completed", "rejected")
         if consultation_report:
             valid = valid and ((choice in ("hold", "acknowledge") and card["status"] in ("pending", "in_review"))
                                or (choice in ("resume", "acknowledge") and card["status"] == "on_hold"))
         elif choice == "acknowledge":
             valid = False
+        elif booked:
+            valid = choice in ("approve", "edit_approve", "complete") and card["status"] in ("pending", "in_review")
         elif choice == "complete":
             valid = (
                 valid
@@ -332,7 +347,7 @@ def decide(user, card_id, body, background_tasks=None):
             valid = False
         if not valid:
             raise ApiError(409, "INVALID_TRANSITION")
-        if choice == "complete" and req["parent_confirmed_at"] is None and not body.reason_text:
+        if choice == "complete" and not booked and req["parent_confirmed_at"] is None and not body.reason_text:
             raise ApiError(409, "REASON_REQUIRED")
         content = body.edited_content if choice == "edit_approve" else card["draft"]
         original_card = deepcopy(card)
@@ -355,7 +370,8 @@ def decide(user, card_id, body, background_tasks=None):
                 raise ApiError(409, "INVALID_TRANSITION")
             for hold in card["risk_holds"]:
                 store.release_hold(connection, user.org_id, hold, user.id)
-        approval(connection, card, user, choice, body.reason_code, body.reason_text, body.edited_content)
+        approval(connection, card, user, choice, body.reason_code,
+                 body.reason_text or ("답장 없이 마무리" if booked and choice == "complete" else None), body.edited_content)
         from app.modules.memories.records import reuse_approval
         reuse_approval(connection, req, card, user, choice, content)
         rule_after_commit = None
@@ -368,6 +384,13 @@ def decide(user, card_id, body, background_tasks=None):
             touch(connection, card, {"hold": "on_hold", "resume": "pending", "acknowledge": "done"}[choice])
             record(connection, req, {"hold": "held", "resume": "resumed", "acknowledge": "report_acknowledged"}[choice],
                    reason_text=body.reason_text, **actor)
+        elif booked:
+            if choice != "complete":
+                card["draft"] = content
+                record(connection, req, "approved", **actor, **(reply_audit.approved(original_card, content) or {}))
+                intake.append_message(connection, req["org_id"], req["id"], user.id, content["text"])
+            record(connection, req, "completed" if choice == "complete" else "sent", reason_text=body.reason_text, **actor)
+            touch(connection, card, "done")
         elif choice in ("approve", "edit_approve"):
             card["draft"] = content
             card["status"] = "approved"
@@ -398,7 +421,7 @@ def decide(user, card_id, body, background_tasks=None):
             set_status(
                 connection,
                 req,
-                "awaiting_review" if card["links"] and _other_reply(connection, card) else "rejected",
+                "awaiting_review" if card["links"] and (_other_reply(connection, card) or _being_written(connection, card)) else "rejected",
                 action="dismissed",
                 reason_code=body.reason_code,
                 reason_text=body.reason_text,

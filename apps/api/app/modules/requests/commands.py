@@ -199,7 +199,8 @@ def append_message(conn: Connection, org_id: UUID, request_id: UUID, sender_id: 
         parent = _user(conn, org_id, sender_id, "parent")
         msg, _ = parent_message(conn, parent, request_id, MessageIn(body=body).body)
         return msg["id"]
-    if req["status"] != "approved":
+    # 확정한 상담은 예약을 그대로 둔 채 답한다.
+    if req["status"] != "approved" and (req["type"], req["status"]) != ("consultation", "sent_or_booked"):
         raise ApiError(409, "INVALID_TRANSITION")
     staff = _user(conn, org_id, sender_id, "teacher", "director")
     scope.request_in_scope(staff, request_id, connection=conn)

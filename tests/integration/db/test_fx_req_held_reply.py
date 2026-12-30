@@ -1,4 +1,4 @@
-"""[TEST] 보류 중 새 글이 들어와도 만료가 이전 판 회신을 다시 열지 않는다."""
+"""[TEST] 새 글이 와도 보류에 묶여 있던 예전 자료는 만료 때 이전 판 회신을 다시 열지 않는다."""
 
 from dataclasses import replace
 from datetime import datetime, timedelta
@@ -30,8 +30,12 @@ def test_expiry_does_not_reopen_superseded_reply(db_client, seeded_db, design_a,
     follow_up(db_client, rid)
     previous, *replies = cards_of(seeded_db, rid)  # 보류한 질문과 새 글이 저마다 새 카드로 와요
     assert len(replies) == 2
-    assert previous["id"] == old and previous["status"] == "on_hold"
-    assert decide(db_client, old, "resume", version=2).status_code == 409
+    assert previous["id"] == old and previous["status"] == "rejected"
+    with seeded_db.begin() as conn:  # 지금은 새 글이 오면 바로 닫는다. 그러기 전에 묶인 채 남은 모양을 만든다
+        conn.execute(text("UPDATE cards SET status='on_hold',hold_until=:until,closed_at=NULL WHERE id=:id"), dict(id=old, until=until))
+        conn.execute(text("UPDATE agent_reviews SET status='pending' WHERE card_id=:id"), dict(id=old))
+        conn.execute(text("UPDATE requests SET status='on_hold' WHERE id=:id"), dict(id=rid))
+    assert decide(db_client, old, "resume", version=3).status_code == 409
     monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="legacy"))
     with seeded_db.begin() as conn:
         conn.execute(text("UPDATE cards SET hold_until=CURRENT_DATE WHERE id=:id"), dict(id=old))
@@ -50,7 +54,7 @@ def test_expiry_does_not_reopen_superseded_reply(db_client, seeded_db, design_a,
         assert conn.execute(text("""
             SELECT c.status,c.hold_until,c.version,r.status FROM cards c JOIN agent_reviews r ON r.card_id=c.id
             WHERE c.id=:id
-        """), dict(id=old)).one() == ("rejected", None, 3, "rejected")
+        """), dict(id=old)).one() == ("rejected", None, 4, "rejected")
         assert conn.scalars(text("SELECT decision FROM approvals WHERE card_id=:id"), dict(id=old)).all() == ["hold"]
         for table, condition in (("events", "action='resumed' AND to_status IS NOT NULL"), ("notifications", "kind='hold_resumed'")):
             resumed, = conn.scalars(text(f"SELECT card_id FROM {table} WHERE request_id=:rid AND {condition}"), dict(rid=rid))
