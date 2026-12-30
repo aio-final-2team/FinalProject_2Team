@@ -54,7 +54,7 @@ def test_tool_failure_leaves_hold(seeded_db, monkeypatch, case, failure):
         assert conn.scalars(text("SELECT code FROM agent_holds WHERE dispatch_id=:id"), dict(id=key)).all() == expected
         assert store.get_dispatch(conn, seed.ORG, key)["status"] == ("held" if expected else "done")
         if not expected:
-            assert result.needs_info == ("다른 가능한 날짜를 알려 주세요.",)
+            assert result.needs_info == ("맞는 빈 시간을 찾지 못했어요. 다른 가능한 날짜를 알려 주세요.",)
             assert conn.scalar(text("SELECT card_id FROM agent_reviews WHERE dispatch_id=:id"), dict(id=key))
             return
     # 예외·시간 초과·빈 응답 모두 같은 보류 검토로 가요.

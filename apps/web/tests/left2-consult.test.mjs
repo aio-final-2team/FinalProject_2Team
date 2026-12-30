@@ -28,3 +28,12 @@ test('[TEST] U72 최신 취소 상태에는 취소한 보호자와 사유를 보
   assert.match(html,/보호자가 취소한 상담이에요/);assert.match(html,/아이 사정으로 취소해요/);
   assert.doesNotMatch(html,/이미 시작됐을 수|다시 잡기/);
 });
+
+test('[TEST] 후보가 없는 상담에서도 선생님이 처음 희망과 변경 글과 확인 질문을 함께 봐요', () => {
+  const question = '날짜와 시간을 정확히 읽지 못했어요. 원하시는 날짜와 시간을 함께 알려 주세요.';
+  globalThis.talk = {index:0, states:[], detail:{request:{id:'r',status:'needs_info',title:'상담'}, messages:[{sender_role:'parent',body:'[TEST] 1월 6일 16시 이전이나 7일 15시 이후'}], consultation:{booking:null,slots:[],question,wishes:[{text:'[TEST] 8일로 바꿀게요',at:'2026-12-30T02:00:00Z'}]}}};
+  const html = renderToStaticMarkup(createElement(MemoryRouter,null,createElement(ConsultV2)));
+  assert.match(html,/1월 6일 16시 이전이나 7일 15시 이후/);
+  assert.match(html,/8일로 바꿀게요/);
+  assert.ok(html.includes(question));
+});

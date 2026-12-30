@@ -55,3 +55,5 @@
 - STEP 3(T29)은 에이전트 하나로 돌리므로 `common.md` + `supervisor.md`를 씁니다. 팀 자체 30문항도 이 조합으로 채점합니다. 다섯 에이전트로 나누는 T43부터 역할별 파일을 따로 씁니다.
 - `route_request`·`notify_staff`·`find_saved_answer`는 학부모 대화에서 모델이 부르는 도구가 아니라 그래프 단계에서 부릅니다. 그래서 `supervisor.md`에는 넣지 않았습니다.
 - 파일 맨 위 주석의 `version`을 바꾸면 평가 결과에 같이 남깁니다(NFR-09). 평가를 시작한 판은 고치지 않고 새 판을 만듭니다.
+
+상담 희망 시간 지시문은 `app/modules/consultations/slots.py`에 있어요(`consultation-time-v2`). 첫 읽기는 `PREFERENCE_PROMPT`의 평면 날짜·시각을, 앞 희망이 있는 변경은 `REVISION_PROMPT`의 keep/change/unclear·대안별 calendar/time·exclude를 받아요. 둘은 같은 `상담 희망 시간` 자리를 쓰고, 상대 날짜에 구절을 쓴 날을 함께 전달해요. 일반 실패는 재시도하지 않고 확인 필요로 남겨요.

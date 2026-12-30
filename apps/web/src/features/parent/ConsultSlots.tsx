@@ -70,7 +70,7 @@ export function ConsultSlots({ requestId, status, consultation }: { requestId: s
     );
   }
   if (consultation.asked_teacher) return <>{told}<BuddyLine>{outside && `원 상담은 ${hours}라 원하시는 때를 `}선생님께 여쭤봤어요.</BuddyLine></>;
-  if (!live.length && !allPast) return <>{told}{consultation.question && <BuddyLine live>맞는 빈 시간을 찾지 못했어요. {consultation.question}</BuddyLine>}</>;
+  if (!live.length && !allPast) return <>{told}{consultation.question && <BuddyLine live>{consultation.question}</BuddyLine>}</>;
   if (!canPick) {
     return chosen.length ? (
       <>{told}<p className="ml-auto max-w-[80%] rounded-2xl rounded-br-sm bg-brand-fill px-3.5 py-2.5 text-callout leading-relaxed text-on-brand">{chosen.map((x) => slotShort(x.period)).join(", ")}{chosen.length > 1 ? " 중에 상담하고 싶어요" : "에 상담하고 싶어요"}</p></>

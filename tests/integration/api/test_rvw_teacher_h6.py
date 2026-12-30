@@ -28,8 +28,11 @@ REASON = "AI 판단이 확실하지 않아 선생님 확인이 필요해요"
 
 def chosen_consultation(client, parent, teacher, mode, monkeypatch):
     fake_supervisor.install(monkeypatch)
-    body = (f"[TEST] {future_day()} 상담 희망 · {fake_supervisor.MARK} — 원 생활에 관해 선생님과 이야기하고 싶어요."
+    day = str(future_day())
+    body = (f"[TEST] {day} 상담 희망 · {fake_supervisor.MARK} — 원 생활에 관해 선생님과 이야기하고 싶어요."
             "\n[TEST] 상담 신청 본문의 두 번째 줄은 검토함에 표시하지 않아요.")
+    if mode == "db":
+        fake_supervisor.install_preference(monkeypatch, {body: dict(date_from=day, date_to=day)})
     created = client.post(f"{BASE}/requests", headers=parent, json={
         "type": "consultation", "child_id": str(seed.CHILD), "body": body, "client_request_id": str(uuid4()),
     })

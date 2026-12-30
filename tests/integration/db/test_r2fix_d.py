@@ -179,10 +179,15 @@ def test_revoked_guardian_consent_stops_analysis_before_models(db_client, seeded
 
 
 def test_uncertain_proposal_waits_for_teacher(db_client, seeded_db, monkeypatch):
+    from tests.fake_supervisor import install_preference
+
+    day = str(future_day())
+    body = f"[TEST] {day} 상담 희망"
+    install_preference(monkeypatch, {body: dict(date_from=day, date_to=day)})
     monkeypatch.setattr(supervisor, "classify_request", lambda *_: {"risk_level": "uncertain"})
     monkeypatch.setenv("LLM_MODEL_SUPERVISOR", "[TEST]")
     monkeypatch.setenv("OPENAI_API_KEY", "[TEST]")
-    rid, tasks = queued(f"[TEST] {future_day()} 상담 희망", "consultation")
+    rid, tasks = queued(body, "consultation")
     anyio.run(tasks)
     card, = cards_of(seeded_db, rid)
     assert card["kind"] == "consult_slots"

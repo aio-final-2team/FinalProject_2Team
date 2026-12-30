@@ -78,7 +78,7 @@ def test_words_being_written_go_along_and_stay(talk):
 
 def test_a_question_is_shown_only_when_there_is_one(talk):
     page, url, state, _ = talk
-    state["consultation"] = dict(slots=[], outside_hours=False, requested_mode=None, question="다른 가능한 날짜를 알려 주세요.")
+    state["consultation"] = dict(slots=[], outside_hours=False, requested_mode=None, question="맞는 빈 시간을 찾지 못했어요. 다른 가능한 날짜를 알려 주세요.")
     page.goto(url)
     page.get_by_text("맞는 빈 시간을 찾지 못했어요. 다른 가능한 날짜를 알려 주세요.").wait_for()
     shot(page, "4_빈_시간_없음")

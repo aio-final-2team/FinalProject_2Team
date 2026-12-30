@@ -72,7 +72,7 @@ def test_one_consultation_one_result(seeded_db, schedule, mode, attempts):
             assert not any(r.reports for r in results)
         elif mode == "empty":
             assert row.kind == "needs_info" and row.card_id and row.status == "done"
-            assert row.payload["text"] == "다른 가능한 날짜를 알려 주세요."
+            assert row.payload["text"] == "맞는 빈 시간을 찾지 못했어요. 다른 가능한 날짜를 알려 주세요."
         else:
             assert row.kind == "consult_slots" and row.status == "done"
             assert 1 <= conn.scalar(text("""

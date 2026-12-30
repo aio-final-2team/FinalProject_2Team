@@ -16,6 +16,7 @@ from app.modules.documents import reply_service as reply
 from app.modules.orchestration import entry
 from app.modules.requests import commands
 from app.modules.requests.requests import sweep_expired_requests
+from tests.fake_supervisor import preference_response
 from tests.integration.db.test_a_decisions import decide
 from tests.integration.db.test_a_intake import dispatches
 from tests.integration.db.test_a_reply import QUOTE, model, run_all, upload
@@ -33,15 +34,31 @@ MARKS = {WHEN: dict(continues=True), THANKS: dict(intent="notice"), OTHERS: dict
          DOSE: dict(medication_name="해열제", medication_dose="5ml", medication_time="2시")}
 
 
+def consultation_answers():
+    """분류와 별개의 희망 모델 정답. 정해 둔 합성 상담 구절에만 답해요."""
+    today = datetime.now(KST).date()
+    monday = today + timedelta(days=7 - today.weekday())
+    week = dict(date_from=str(monday), date_to=str(monday + timedelta(days=6)))
+    clock = dict(weekdays=[1], after="14:00", before="14:30")
+    return {MEET: week, WHEN: clock, BAD_DAY: {"unclear": True},
+            f"{BAD_DAY} {WHEN}": clock,
+            "\n".join([WHEN, WHEN]): clock,
+            **{separator.join([MEET, WHEN]): dict(week, **clock) for separator in (" ", "\n")}}
+
+
 class Reader:
     """감독 AI 대역. 받은 글(open_text가 있으면 그것만)에 든 아는 문장을 모두 순서대로 나눠요."""
 
-    def __init__(self, *more):
+    def __init__(self, *more, wishes=None):
         self.known, self.read = [VACATION, CARE.strip(), SHOES, LUNCH, MEET, WHEN, BAD_DAY, PILL, DOSE, RIDE, THANKS, OTHERS, UNSURE,
                                 *more], []
+        self.wishes, self.wish_reads = consultation_answers(), []
+        self.wishes.update(wishes or {})
 
     def json(self, system, user):
         data = json.loads(user)
+        if "text" in data:
+            return preference_response(data, self.wishes, self.wish_reads)
         body = data.get("open_text", data["body"])
         self.read.append(body)
         base = dict(risk_level="normal", topic_key="other", urgency="normal", intent="ask", child_info=None, out_of_scope_kind=None)
@@ -60,6 +77,8 @@ class Literal(Reader):
 
     def json(self, system, user):
         data = json.loads(user)
+        if "text" in data:
+            return super().json(system, user)
         if "마지막 보호자 글의 업무마다" in system:
             data["open_text"] = data.get("open_text", data["body"]).rsplit("\n", 1)[-1]
         return super().json(system, json.dumps(data, ensure_ascii=False))
@@ -427,7 +446,8 @@ def test_meeting_does_not_swallow_finished_care_between(db_client, seeded_db, mo
     monkeypatch.setattr(slots, "fallback_preference", lambda body, now: read.append(body) or fallback(body, now))
     rid = _start(seeded_db, f"{SHOES} {ask} {care}", kind)
     _pushed_out(monkeypatch, db_client, seeded_db, rid, "consultation", when)
-    _run(seeded_db, rid, Reader(ask, when))
+    wanted = dict(date_from=str(AHEAD), date_to=str(AHEAD)) if care == DOSE else dict(weekdays=[1])
+    _run(seeded_db, rid, Reader(ask, when, wishes={ask: {}, when: wanted}))
     with seeded_db.connect() as conn:
         spans = conn.execute(text("""SELECT d.evidence_start,d.evidence_end FROM agent_dispatch d WHERE d.incident_id=:rid
             AND d.work_type='consultation' AND d.input_version=(SELECT max(input_version) FROM agent_dispatch WHERE incident_id=:rid)
@@ -559,6 +579,8 @@ class WholeTalk(Literal):
     """업무는 지시문의 인용 범위로 나누고, 접수 전체의 권한 밖·위험은 대화 전체로 정하는 대역."""
 
     def json(self, system, user):
+        if "text" in json.loads(user):
+            return super().json(system, user)
         out, body = super().json(system, user), json.loads(user)["body"]
         marks = [MARKS.get(quote, {}) for quote in self.known if quote in body]
         return dict(out, **{k: next((m[k] for m in marks if m.get(k)), out[k]) for k in ("out_of_scope_kind", "risk_level")})

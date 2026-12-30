@@ -34,3 +34,33 @@ def rule_preference(value, now, model=None, fallback=None, **_):
     from app.modules.consultations.slots import fallback_preference
 
     return fallback_preference(value, now) if fallback is None else fallback
+
+
+def preference_response(data, answers, seen=None):
+    """희망 모델에 명시한 합성 답만 줘요. 분류의 body/open_text 계약과 구분해요."""
+    from copy import deepcopy
+    import pytest
+
+    if "text" not in data or "body" in data or "open_text" in data or data["text"] not in answers:
+        pytest.fail(f"[TEST] 지정하지 않은 상담 희망 모델 입력: {data!r}")
+    if seen is not None:
+        seen.append(deepcopy(data))
+    return deepcopy(answers[data["text"]])
+
+
+def install_preference(monkeypatch, answers):
+    """실제 ask/read_preference 검증을 거치고 외부 모델의 답만 선택적으로 바꿔요."""
+    import json
+    from types import SimpleNamespace
+    from app.modules.consultations import slots
+
+    seen, original = [], slots.ask
+    model = SimpleNamespace(json=lambda system, user: preference_response(json.loads(user), answers, seen))
+
+    def read(site, prompt, data, about, **kwargs):
+        assert site == "상담 희망 시간", "[TEST] 지정하지 않은 모델 자리"
+        return original(site, prompt, data, about, **dict(kwargs, model=model))
+
+    monkeypatch.setenv("LLM_MODEL_SUPERVISOR", "[TEST]")
+    monkeypatch.setattr(slots, "ask", read)
+    return seen

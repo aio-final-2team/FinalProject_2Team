@@ -136,8 +136,20 @@ def test_empty_reproposal_asks_for_another_date(db_client, seeded_db):
     assert sent.status_code == 200 and sent.json()["request"]["status"] == "needs_info"
 
 
-def test_new_candidates_retire_unsent_question(db_client, seeded_db):
+def test_new_candidates_retire_unsent_question(db_client, seeded_db, monkeypatch):
+    from tests.fake_supervisor import install_preference
+    from tests.integration.db.test_consultations import future_day
+
     url, cid, _ = prepare_consultation(db_client, seeded_db)
+    day = str(future_day())
+    valid = f"[TEST] {day} 오후"
+    install_preference(monkeypatch, {
+        "[TEST] 문의": {},
+        "2099-01-01": {"revision": "change", "wishes": [
+            {"calendar": {"date_from": "2099-01-01", "date_to": "2099-01-01"}, "time": {}}]},
+        valid: {"revision": "change", "wishes": [
+            {"calendar": {"date_from": day, "date_to": day}, "time": {"part_of_day": "pm"}}]},
+    })
 
     def propose(preference):
         result = db_client.post(url + "/slot-choices", headers=auth(seed.PARENT),
@@ -151,6 +163,36 @@ def test_new_candidates_retire_unsent_question(db_client, seeded_db):
             SELECT card_id FROM agent_reviews WHERE kind='needs_info'
                 AND dispatch_id=(SELECT dispatch_id FROM agent_reviews WHERE card_id=:cid)
         """), dict(cid=cid))
-    assert question and propose("[TEST] 오후")
+    assert question and propose(valid)
     assert decide(db_client, question).status_code == 409
     assert len(db_client.get(url, headers=auth(seed.PARENT)).json()["messages"]) == 1
+
+
+def test_time_only_change_keeps_out_of_window_date_and_question(db_client, seeded_db, monkeypatch):
+    from tests.fake_supervisor import install_preference
+    from app.modules.consultations import slot_audit
+
+    url, cid, _ = prepare_consultation(db_client, seeded_db)
+    far = dict(date_from="2099-01-01", date_to="2099-01-01")
+    calls = install_preference(monkeypatch, {
+        "[TEST] 문의": {},
+        "2099-01-01": {"revision": "change", "wishes": [{"calendar": far, "time": {}}]},
+        "[TEST] 오후": {"revision": "change", "wishes": [
+            {"calendar": {"from": 0}, "time": {"part_of_day": "pm"}}]},
+    })
+    for value in ("2099-01-01", "[TEST] 오후"):
+        result = db_client.post(url + "/slot-choices", headers=auth(seed.PARENT),
+                                json=dict(none_fit=True, preferred_times=value))
+        assert result.status_code == 200, result.text
+        assert result.json()["slots"] == []
+        assert result.json()["request"]["status"] == "needs_info"
+    assert calls[-1]["previous"] == far
+    with seeded_db.connect() as conn:
+        rid = url.rsplit("/", 1)[-1]
+        assert slot_audit.saved_wish(conn, seed.ORG, rid) == dict(far, part_of_day="pm")
+        assert conn.scalar(text("""
+            SELECT count(*) FROM agent_reviews r JOIN cards c ON c.id=r.card_id
+            WHERE r.dispatch_id=(SELECT dispatch_id FROM agent_reviews WHERE card_id=:cid)
+              AND r.kind='needs_info' AND c.kind='reply_draft' AND c.status='pending'
+        """), dict(cid=cid)) == 1
+        assert not conn.scalar(text("SELECT count(*) FROM consultation_bookings WHERE request_id=:rid"), dict(rid=rid))

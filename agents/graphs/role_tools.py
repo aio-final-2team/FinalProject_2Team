@@ -274,7 +274,7 @@ class Toolbox:
         return value
 
     def read_wish(self, fallback):
-        """상담 희망은 AI가 한 번 읽는다. AI가 없거나 실패했을 때만 정규식으로 읽은 fallback을 쓴다."""
+        """상담 희망은 AI가 한 번 읽는다. 읽지 못하면 확인 필요로 두고, fallback 인자는 기존 호출 계약만 보존한다."""
         if self.wish is None:
             event = self.incident
             # 접수 때 뽑은 희망 시간 구절이 있으면 상담 사연이 든 글 전체 대신 그 구절만 넘긴다.
@@ -375,7 +375,7 @@ class Toolbox:
                 self.candidates = rows[:3]
                 if outside and not self.candidates:
                     return RoleResult(item, (outside_reply(self.wish, self._mode(conn)),))
-                if question := slot_question(self.candidates, beyond=beyond_window(self.wish, s.today)):
+                if question := slot_question(self.candidates, beyond=beyond_window(self.wish, s.today), unclear=bool((self.wish or {}).get("invalid_date"))):
                     return RoleResult(item, needs_info=(question,))
                 return self.candidates
             if name == "documents":
@@ -431,9 +431,11 @@ def outside_reply(wish, mode):
         "passed": False, "issues": [{"field": "상담 시간", "problem": problem} for problem in problems], "attempt": 0}})
 
 
-def slot_question(candidates, *, beyond=False):
+def slot_question(candidates, *, beyond=False, unclear=False):
     if not holds.slots_empty(candidates):
         return None
+    if unclear:
+        return "날짜와 시간을 정확히 읽지 못했어요. 원하시는 날짜와 시간을 함께 알려 주세요."
     if beyond:
         return f"상담은 오늘부터 {CONSULTATION_WINDOW_DAYS}일 안의 날짜로 잡을 수 있어요. 그 안에서 가능한 날짜를 알려 주세요."
-    return "다른 가능한 날짜를 알려 주세요."
+    return "맞는 빈 시간을 찾지 못했어요. 다른 가능한 날짜를 알려 주세요."
