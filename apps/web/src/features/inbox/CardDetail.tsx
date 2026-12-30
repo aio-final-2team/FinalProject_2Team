@@ -104,9 +104,15 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
     if (c) {
       base.current = c.draft;
       setNewer(false);
-      /* 고치다 나간 초안이 있으면(서버 초안이 그대로일 때만) 되살린다 */
+      /* 고치다 나간 초안이 있으면 되살린다. 그사이 AI 초안이 새로 왔으면 쓰던 글을 두고 바꿀지 묻는다 */
       let saved = c.draft ?? "";
-      try { const v = JSON.parse(localStorage.getItem(draftKey) ?? "null"); if (v && v.base === (c.draft ?? "") && typeof v.text === "string") saved = v.text; } catch { /* 저장이 막혀도 서버 초안으로 시작 */ }
+      try {
+        const v = JSON.parse(localStorage.getItem(draftKey) ?? "null");
+        if (v && typeof v.text === "string") {
+          saved = v.text;
+          if (v.base !== (c.draft ?? "") && v.text !== c.draft) { base.current = v.base; setNewer(true); }
+        }
+      } catch { /* 저장이 막혀도 서버 초안으로 시작 */ }
       setDraft(saved);
       setSlot(c.slots?.find((s) => s.picked)?.id ?? "");
     }
@@ -429,7 +435,7 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
             {newer && isOpen && !reading && (
               <p className="flex items-center justify-between gap-2 rounded-lg bg-card px-2.5 py-1.5 text-footnote">
                 {draftAgent ? `${draftAgent}가 새 초안을 썼어요` : "새 초안이 도착했어요"}
-                <button type="button" onClick={() => { setDraft(c.draft ?? ""); base.current = c.draft; setNewer(false); }} className="font-semibold text-accent-ink">새 초안으로 바꾸기</button>
+                <button type="button" onClick={() => { editDraft(c.draft ?? ""); base.current = c.draft; setNewer(false); }} className="font-semibold text-accent-ink">새 초안으로 바꾸기</button>
               </p>
             )}
             {isOpen && !reading && c.status !== "sent_or_booked" ? (
