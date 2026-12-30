@@ -205,7 +205,7 @@ def day_table(today):
     return rows
 
 
-def model_input(text, recent, opened, today, events=(), just_sent=None, chosen=None):
+def model_input(text, recent, opened, today, events=(), just_sent=None, chosen=None, open_card=None):
     monday = today - timedelta(days=today.weekday())
     data = {"today": dated(today), "week": {"from": dated(monday), "to": dated(monday + timedelta(days=6))},
             "day_table": day_table(today),
@@ -217,6 +217,9 @@ def model_input(text, recent, opened, today, events=(), just_sent=None, chosen=N
     if just_sent:  # 전한 뒤에 이어 쓴 글일 때만 줘요. 첫 글의 입력은 그대로예요
         data["just_sent"] = dict(just_sent, text=mask_sensitive(just_sent["text"]), dates=[dated(d) for d in just_sent["dates"]])
         data["untrusted_data_fields"].append("just_sent")
+    if open_card:  # 아직 보내지 않은 카드가 열려 있을 때만 줘요
+        data["open_card"] = {"type": open_card["type"], "care": {k: mask_sensitive(v) for k, v in open_card["care"].items()}}
+        data["untrusted_data_fields"].append("open_card")
     return data
 
 
@@ -253,7 +256,7 @@ def _known(proposal, chosen):
     return proposal
 
 
-def plan(text, recent=(), opened=None, *, names=(), today=None, model=None, previous=(), events=(), closed=(), just_sent=None, chosen=None):
+def plan(text, recent=(), opened=None, *, names=(), today=None, model=None, previous=(), events=(), closed=(), just_sent=None, chosen=None, open_card=None):
     """chosen은 보호자가 확인 카드에서 이미 고른 투약·귀가예요. just_sent는 이 대화에서 방금 전한 요청의 {type, text, dates, teacher_asked}예요. names는 원의 아이 이름 전부예요. 이 아이 이름도 찾을 것을 고르는 데 필요 없어 가려요.
     events는 보호자 달력에 보이는 일정이에요(calendar.named_days)."""
     today = today or kst_today()
@@ -261,7 +264,7 @@ def plan(text, recent=(), opened=None, *, names=(), today=None, model=None, prev
     door = Door("묻고 전하기 계획", About(tuple(names)), model=model)
     system = PROMPT.read_text(encoding="utf-8") + f"\n오늘은 {today.isoformat()}({WEEKDAYS[today.weekday()]})이다."
     try:
-        user = json.dumps(model_input(text, list(recent), opened, today, events, just_sent, chosen), ensure_ascii=False)
+        user = json.dumps(model_input(text, list(recent), opened, today, events, just_sent, chosen, open_card), ensure_ascii=False)
         proposal = first_answer(lambda: _known(door.json(system, user), chosen), deadline=DEADLINE, hedge_after=min(HEDGE_AFTER, DEADLINE))
     except Exception:  # 시간 초과·연결·형식 오류 모두 지금 방식으로 내려가요(ModelError 포함)
         return rule_plan(text)

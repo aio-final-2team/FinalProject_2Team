@@ -41,7 +41,8 @@ def parent_question(body: ParentAskIn, user: CurrentUser = Depends(require_roles
     with ai_run("request", "supervisor", org_id=user.org_id, child_id=body.child_id, target_type="parent_ask"):
         return parent_ask.plan(body.text, body.recent, body.opened_note_date, names=names,
                                previous=[(s.from_, s.to) for s in body.previous_look], events=events, closed=closed,
-                               just_sent=body.just_sent and body.just_sent.model_dump(), chosen=body.chosen_type)
+                               just_sent=body.just_sent and body.just_sent.model_dump(), chosen=body.chosen_type,
+                               open_card=body.open_card and body.open_card.model_dump(exclude_none=True))
 
 
 @router.get("/children/{child_id}/supplies", response_model=SuppliesOut, responses=errors(401, 403, 404, 422, 503))

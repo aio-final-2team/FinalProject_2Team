@@ -30,6 +30,23 @@ class JustSent(BaseModel):
     teacher_asked: bool = Field(default=False, description="선생님이 더 알려 달라고 한 상태예요. 짧은 대답도 보태는 말이에요")
 
 
+class OpenCare(BaseModel):
+    """아직 보내지 않은 확인 카드에 적힌 값."""
+    model_config = ConfigDict(extra="forbid")
+    medication_name: str | None = None
+    medication_dose: str | None = None
+    medication_time: str | None = None
+    pickup_name: str | None = None
+    pickup_relation: str | None = None
+    pickup_time: str | None = None
+
+
+class OpenCard(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    type: Literal["pickup", "medication"]
+    care: OpenCare
+
+
 class ParentAskIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     child_id: UUID
@@ -40,6 +57,7 @@ class ParentAskIn(BaseModel):
     chosen_type: Literal["medication", "pickup"] | None = Field(default=None, description=(
         "확인 카드에서 종류를 이미 골랐으면 그 종류. 글에서 할 날만 읽어 send로 주고, look은 비워요"))
     just_sent: JustSent | None = Field(default=None, description="전한 뒤에 이어 쓴 글이면 방금 전한 요청. 첫 글이면 생략해요")
+    open_card: OpenCard | None = Field(default=None, description="아직 보내지 않은 하원·투약 확인 카드의 종류와 현재 칸 값")
 
 
 class Look(BaseModel):
