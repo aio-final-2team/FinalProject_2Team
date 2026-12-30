@@ -110,14 +110,14 @@ function Detail({ note, notes, name, missing }: { missing?: MissingField[]; note
   const entries = records[note.child_id] ?? [];
 
   /* 화면의 글은 저장된 뒤에만 바꾼다(after). 실패했는데 고친 글이 보이면 저장된 줄 알고 옛 글을 확인하게 된다 */
-  const save = (body: Parameters<typeof patch.mutate>[0]["body"], done?: string, after?: () => void) =>
+  const save = (body: Parameters<typeof patch.mutate>[0]["body"], done?: string, after?: (saved: DailyNote) => void) =>
     patch.mutate(
       { id: note.id, body },
       {
         onSettled: () => { lock.current = false; },
-        onSuccess: () => {
+        onSuccess: (saved) => {
           setErr("");
-          after?.();
+          after?.(saved);
           if (done) toast({ kind: "ok", title: done });
         },
         onError: (e) => setErr(e instanceof ApiError ? e.message : "저장하지 못했어요. 다시 눌러 주세요."),
@@ -130,7 +130,7 @@ function Detail({ note, notes, name, missing }: { missing?: MissingField[]; note
     const nextItems = items.map((it) => (it.key === c.item_key && c.sentence ? { ...it, value: it.value.replace(c.sentence, "").replace(/\s{2,}/g, " ").trim() } : it));
     save({ content: { items: nextItems }, resolved_checks: [c.id] }, "문장을 뺐어요", () => setItems(nextItems));
   };
-  const keep = (c: OpenCheck) => save({ resolved_checks: [c.id] }, "확인할 곳을 해결했어요");
+  const keep = (c: OpenCheck) => save({ resolved_checks: [c.id] }, "확인할 곳을 해결했어요", (saved) => setItems(saved.content.items));
   /* 짚은 줄을 고치기 상태로 열고 입력칸에 커서를 둔다(#407 '답 한 줄 쓰기' 동작). 아이 메모나 준비물 줄이 빠졌으면 빈 줄을 하나 연다 */
   const canEdit = (c: OpenCheck) => c.item_key === "child" || c.item_key === "supplies" || items.some((it) => it.key === c.item_key);
   const editLine = (c: OpenCheck) => {
@@ -169,8 +169,8 @@ function Detail({ note, notes, name, missing }: { missing?: MissingField[]; note
   };
   const saveEdit = (i: number) => {
     const nextItems = items.map((it, j) => (j === i ? { ...it, value: draftText.trim() } : it));
-    save({ content: { items: nextItems }, resolved_checks: open.filter((c) => c.item_key === items[i].key).map((c) => c.id) }, "고친 내용을 저장했어요", () => {
-      setItems(nextItems);
+    save({ content: { items: nextItems }, resolved_checks: open.filter((c) => c.item_key === items[i].key).map((c) => c.id) }, "고친 내용을 저장했어요", (saved) => {
+      setItems(saved.content.items);
       setEditing(null);
       setAdded(false);
     });
