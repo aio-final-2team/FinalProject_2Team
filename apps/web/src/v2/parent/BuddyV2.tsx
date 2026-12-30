@@ -147,6 +147,7 @@ export default function BuddyV2() {
         : initial.turns,
   );
   const [used, setUsed] = useState<string[]>(() => (persist ? initial.used : []));
+  const [hasRestored, setHasRestored] = useState(() => persist && initial.turns.length > 0);
   const [typing, setTyping] = useState(false);
   const [text, setText] = useState("");
   const [editing, setEditing] = useState<string[]>([]); /* 약·시간을 고치는 중인 요청. 그동안 입력칸은 그 칸을 받는다 */
@@ -190,7 +191,7 @@ export default function BuddyV2() {
   const highlighted = active[0];
   const inTurns = !!highlighted && sent.some((s) => s.id === highlighted.id);
   const urgentOrAction = !!highlighted && (isUrgentWaiting(highlighted) || needsParentAction(highlighted) || isFreshAnswer(highlighted, unread));
-  const showCurrent = !opened && !dismissed && !noteDate && !first && !prev && !!highlighted && !inTurns && (!turns.length || urgentOrAction);
+  const showCurrent = !opened && !dismissed && !noteDate && !first && !prev && !!highlighted && !inTurns && (!turns.length || (hasRestored && urgentOrAction));
 
   /* 출처 링크를 보고 돌아오면 사용자·아이별 대화를 복원하고, 확인 카드는 빼고 저장한다(그날 것만 유지) */
   useEffect(() => {
@@ -205,6 +206,7 @@ export default function BuddyV2() {
       shown.current = saved.shown;
       seenAt.current = takeScrollAt(storeKey);
       following.current = !seenAt.current;
+      setHasRestored(saved.turns.length > 0);
       setTurns(saved.turns);
       setUsed(saved.used);
       return;
@@ -229,6 +231,7 @@ export default function BuddyV2() {
       setEditing([]);
       setOpened(null);
       setDismissed(false);
+      setHasRestored(false);
       setTurns([]);
       setUsed([]);
       setKind(null);
@@ -302,7 +305,7 @@ export default function BuddyV2() {
     };
   }, [turns, typing, editing.length, !!opened]);
   /* 아이를 바꾸면 쓰던 대화를 새 아이 대화에 섞지 않는다 */
-  const switchKid = (k: string) => { if (k === child?.id) return; following.current = true; seenAt.current = null; talk.current++; pending.current = null; emptyGroups.current = {}; setTyping(false); pick(k); setTurns([]); setUsed([]); setKind(null); setText(""); setEditing([]); setOpened(null); setDismissed(false); said.current = []; shown.current = []; };
+  const switchKid = (k: string) => { if (k === child?.id) return; following.current = true; seenAt.current = null; talk.current++; pending.current = null; emptyGroups.current = {}; setTyping(false); pick(k); setHasRestored(false); setTurns([]); setUsed([]); setKind(null); setText(""); setEditing([]); setOpened(null); setDismissed(false); said.current = []; shown.current = []; };
   /* 열린 요청 대화에서 돌아갈 때는 쓰던 글을 그대로 둔다 */
   const closeOpened = () => { setOpened(null); setDismissed(true); };
   /* '다른 내용 새로 말하기': 대화가 있던 화면을 비우면 현재 요청 카드를 다시 볼 수 있게 하고, 이미 비어 있으면 카드를 접는다 */
@@ -318,6 +321,7 @@ export default function BuddyV2() {
     setEditing([]);
     setOpened(null);
     setDismissed(!hadTurns);
+    setHasRestored(false);
     setTurns([]);
     setUsed([]);
     setKind(null);
@@ -387,6 +391,7 @@ export default function BuddyV2() {
   const respond = (q: string, chipKind?: BuddyChip["kind"]) => {
     seenAt.current = null;
     following.current = true;
+    setHasRestored(false);
     const nowDay = kstDate(0);
     const dayChanged = storeKey && dayRef.current !== nowDay;
     if (dayChanged) {
