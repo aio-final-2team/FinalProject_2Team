@@ -136,5 +136,6 @@ test('[TEST] router·ThreadV2·session·CardDetail이 공통 가드와 연결돼
   assert.match(routerSrc, /DraftLeaveGuard/);
   assert.match(threadSrc, /allowDraftLeave\(\)/);
   assert.match(sessionSrc, /clearTrackedDrafts\(\)/);
-  assert.match(cardDetailSrc, /data-nodraft=\{pendingSend \? "" : undefined\}/);
+  /* 받은함 답장은 저절로 저장돼 돌아와도 남아 있으니 두 칸 모두 묻지 않아요 */
+  assert.equal(cardDetailSrc.match(/<textarea ref=\{answer\} data-nodraft=""/g)?.length, 2);
 });
