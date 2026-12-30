@@ -197,7 +197,7 @@ export default function BuddyV2() {
     if (talk.current !== now) return;
     setTyping(false);
     add([{ them: got?.urgent ? <>선생님이 바로 확인하실 수 있게 먼저 전해 드릴게요.<OrgCallCard /></> : OFFER[k] },
-      { draft: { kind: k, body, ...got?.when, fill: got?.care, meds: got?.meds, parsed: true } }]);
+      { draft: { kind: k, body, ...(got?.when ?? { unclear: true }), fill: got?.care, meds: got?.meds, parsed: true } }]);
   };
   /* 찾아봤는데 하나도 없을 때만 확인 카드를 띄운다(찾은 답 아래에는 늘 작은 '선생님께 묻기'가 있다) */
   const empty = (q: string) => () => add([{ them: noteDate ? OFFER.reply : "앱에 있는 기록에서는 찾지 못했어요. 선생님께 여쭤볼까요?" }, { draft: { kind: noteDate ? "reply" : "inquiry", body: q } }]);

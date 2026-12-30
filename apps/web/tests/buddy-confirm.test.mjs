@@ -117,7 +117,10 @@ test('[TEST] AI 실패로 연 투약 카드는 글을 남기고 전송 때 다�
   const n=draftNode(render()),card=runner(n.type,n.props);
   assert.equal(find(card(),n=>n.type==='textarea').props.value,'쓴 글 그대로 남아요');
   await button(card(),'보내기').props.onClick();await tick();
-  assert.equal(globalThis.reads.length,1);assert.equal(globalThis.created[0].body,'쓴 글 그대로 남아요');
+  assert.equal(globalThis.reads.length,1);assert.deepEqual(globalThis.created,[]);
+  find(card(),n=>n.type?.name==='DayPick').props.onPick('2027-01-08');
+  await button(card(),'보내기').props.onClick();await tick();
+  assert.equal(globalThis.created[0].body,'쓴 글 그대로 남아요');assert.equal(globalThis.created[0].care_date,'2027-01-08');
 });
 test('[TEST] 처음부터 새로 말하기가 있고 고른 여러 날짜도 그대로 접수해요', async () => {
   globalThis.params='';assert.ok(button(runner(Buddy)(),'다른 내용 새로 말하기'));
@@ -228,4 +231,16 @@ test('[TEST] 다시 읽어 비어 있던 양이 15ml로 바뀌면 먼저 보여 
   assert.deepEqual(globalThis.created,[]);assert.equal(find(render(),n=>n.props?.['aria-label']==='양').props.value,'15ml');
   await button(render(),'보내기').props.onClick();await tick();
   assert.equal(globalThis.created.length,1);assert.equal(globalThis.created[0].medication_dose,'15ml');assert.equal(globalThis.reads.length,1);
+});
+
+test('[TEST] 1-A 종류를 먼저 고른 뒤 AI가 실패하면 오늘로 보내지 않고 날짜를 물어요', async () => {
+  globalThis.window={setTimeout:f=>f()}; globalThis.params='?type=pickup'; globalThis.reads=[]; globalThis.readResult=null; globalThis.created=[];
+  const render=runner(Buddy);
+  find(render(),n=>n.type==='input').props.onChange({target:{value:'1월 8일 4시에 이모가 데리러 가요'}});
+  find(render(),n=>n.type==='form').props.onSubmit({preventDefault(){}}); await tick();
+  const n=draftNode(render()), card=runner(n.type,n.props);
+  assert.equal(n.props.unclear,true);
+  await button(card(),'보내기').props.onClick(); await tick();
+  assert.deepEqual(globalThis.created,[]);
+  assert.ok(find(card(),n=>String(n.props?.children).includes('언제 할 일인지 날짜를 골라 주세요.')));
 });
