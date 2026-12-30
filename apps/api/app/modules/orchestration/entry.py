@@ -352,7 +352,17 @@ def _advance(conn, req, claim, result, notices=None):
         if confirmation:
             cards.save_review(conn, org, key, draft, card_id=confirmation)
         elif not ask:
-            cards.save_card(conn, org, key, draft)
+            confirmation = cards.save_card(conn, org, key, draft)
+        if confirmation:
+            # 둘째 항목이 먼저 끝나 확인 카드가 없었어도 같은 입력의 확인 창구에 함께 연결한다.
+            siblings = conn.scalars(text("""
+                SELECT d.id FROM agent_dispatch d JOIN agent_holds h ON (h.org_id,h.dispatch_id)=(d.org_id,d.id)
+                WHERE d.org_id=:org AND d.incident_id=:rid AND d.work_type='consultation' AND d.id<>:key
+                  AND d.input_version=(SELECT input_version FROM agent_dispatch WHERE id=:key AND org_id=:org)
+                  AND h.code='H7' AND h.released_at IS NULL AND h.evidence='["other_teacher"]'::jsonb
+            """), dict(org=org, rid=req["id"], key=key))
+            for sibling in siblings:
+                cards.save_review(conn, org, sibling, draft, card_id=confirmation)
     reviews = cards.reviews(conn, org, key)
     _notify_followup(conn, req, key, reviews)
     if ask or req["status"] == "escalated" or result.item.work_type != req["type"]:
