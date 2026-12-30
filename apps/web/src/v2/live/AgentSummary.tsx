@@ -114,7 +114,7 @@ export function AgentSummary() {
   const rows: Row[] = [
     ...PLACES.map((place): Row => {
       const own = direct.find((r) => r.tab === "ask" && r.place === place && r.n > 0);
-      return own ?? { tab: "ask", place, n: 0, line: "", to: "" };
+      return own ? { ...own, line: own.many ? lineOf(own.line, own.name, own.n, own.many) : own.line } : { tab: "ask", place, n: 0, line: "", to: "" };
     }),
     ...extra.map((r): Row => ({ tab: "ask", place: placeOf(r), n: 1, line: reviewLine(r), to: "", ids: [r.id] })),
     ...direct.filter((r) => r.tab !== "ask"),
