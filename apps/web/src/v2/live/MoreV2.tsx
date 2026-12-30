@@ -184,7 +184,7 @@ export function CalendarV2() {
                     <div className="row" style={{ gap: 6 }}>
                       <span className="chip">{e.closed ? "쉬는 날" : "확정"}</span>
                       {/* 선생님이 방학·휴원을 보통 일정으로 확인했으면 원장님이 취소하지 않고 바로 바꿔요 */}
-                      {!e.closed && canClose && (
+                      {!e.closed && canClose && docs.data?.some((d) => d.id === e.document_id && !d.classroom_ids?.length) && (
                         <button type="button" className="btn gray sm" disabled={confirm.isPending}
                           onClick={() => confirm.mutate({ add: { document_id: e.document_id, title: e.title, date: e.date, end_date: e.end_date, closed: true } })}>쉬는 날로</button>
                       )}
@@ -192,7 +192,7 @@ export function CalendarV2() {
                     </div>
                   ) : e.closed && !canClose ? <span className="cap">쉬는 날은 원장님이 정해요.</span> : (
                     <div className="row" style={{ gap: 6 }}>
-                      {(canClose ? [false, true] : [false]).map((closed) => (
+                      {(canClose && docs.data?.some((d) => d.id === e.document_id && !d.classroom_ids?.length) ? [false, true] : [false]).map((closed) => (
                         <button key={String(closed)} type="button" className="btn gray sm" disabled={confirm.isPending}
                           onClick={() => confirm.mutate({ add: { document_id: e.document_id, title: e.title, date: e.date, end_date: e.end_date, closed } })}>
                           {closed ? "쉬는 날로 확정" : "확정하기"}
@@ -269,12 +269,12 @@ function AddEvent({ date, canClose, onClose, onAdded }: { date: string; canClose
       <div style={{ flex: "none" }}><p className="hl" style={{ fontSize: 19 }}>일정 더하기</p><p className="cap" style={{ marginTop: 4 }}>{hidden ? "선생님만 보는 자료라 이 일정은 학부모님께 보이지 않아요." : "더하면 바로 확정돼서 학부모님께도 보여요."}</p></div>
       <input className="field" style={FIELD} aria-label="일정 이름" maxLength={100} placeholder="일정 이름 (예: 눈썰매 체험)" value={title} onChange={(e) => setTitle(e.target.value)} />
       <EventDays day={day} until={until} setDay={setDay} setUntil={setUntil} />
-      <select className="field" style={{ ...FIELD, flex: "none", width: "100%" }} aria-label="일정이 나온 자료" value={doc} onChange={(e) => setDoc(e.target.value)}>
+      <select className="field" style={{ ...FIELD, flex: "none", width: "100%" }} aria-label="일정이 나온 자료" value={doc} onChange={(e) => { setDoc(e.target.value); setClosed(false); }}>
         <option value="">일정이 나온 자료를 골라 주세요</option>
         {docs.map((d) => <option key={d.id} value={d.id}>{docTitle(d)}</option>)}
       </select>
       <p className="cap">{list.isSuccess && !docs.length ? "올린 자료가 없어요. 가정통신문을 먼저 올려 주세요." : hidden ? "학부모님께도 알리려면 학부모님이 볼 수 있는 자료를 골라 주세요." : "학부모님이 일정을 누르면 이 자료가 열려요."}</p>
-      {canClose && <label className="row cap" style={{ gap: 6 }}><input type="checkbox" checked={closed} onChange={(e) => setClosed(e.target.checked)} />원이 쉬는 날(휴원·방학)이에요</label>}
+      {canClose && docs.some((d) => d.id === doc && !d.classroom_ids?.length) && <label className="row cap" style={{ gap: 6 }}><input type="checkbox" checked={closed} onChange={(e) => setClosed(e.target.checked)} />원이 쉬는 날(휴원·방학)이에요</label>}
       <button type="button" className="b1" style={{ flex: "none" }} disabled={!ready} onClick={add}>{confirm.isPending ? "더하는 중" : "일정 더하기"}</button>
       <EventError error={confirm.error} />
     </Sheet>
