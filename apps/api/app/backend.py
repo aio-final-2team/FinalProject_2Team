@@ -66,6 +66,11 @@ else:
                 jobs.dispatch_if_a(day, background_tasks)
             return response
 
+        def update_care(self, user, request_id, body, *, background_tasks):
+            response = requests.update_care(user, request_id, body)
+            jobs.dispatch_if_a(request_id, background_tasks)  # 앞서 이어 쓴 글이 고친 칸과 어긋나는지 다시 읽어요
+            return response
+
     class NoteActions:
         def __getattr__(self, name):
             return getattr(daily_notes, name)

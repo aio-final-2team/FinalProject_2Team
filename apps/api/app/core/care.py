@@ -134,7 +134,7 @@ def input_detail(req_type, *, pickup_guardian_id=None, pickup_name=None, pickup_
 # 교직원 케어 목록 한 줄에 같이 내려 주는 칸(선생님 화면이 이름·양·고친 표시를 그려요)
 LIST_KEYS = ("version", "unregistered_pickup", "missing_fields", "result_line", "medication_time", "pickup_time",
              "completed_at", "care_date", "care_checks", "pickup_name", "pickup_relation", "medication_name",
-             "medication_dose", "changed_fields")
+             "medication_dose", "changed_fields", "last_word", "field_edits")
 
 
 def care_view(events, req_type, care_detail):
@@ -144,6 +144,7 @@ def care_view(events, req_type, care_detail):
               "cancelled_by_parent": False, "rejection": None,
               "confirmed_at": None, "completed_at": None, "result_line": None,
               "care_checks": list(care_detail.get("care_checks") or ()), "changed_fields": [], "undone": None,
+              "last_word": None, "field_edits": [],
               "missing_fields": [key for key in MEDICATION_FIELDS if not (fields.get(key) or "").strip()]
               if req_type == "medication" else []}
     for event in events:
@@ -153,7 +154,17 @@ def care_view(events, req_type, care_detail):
             result["confirmed_at"] = None
             result.update(fields)  # 확인이 풀리면 확인할 때 찍어 둔 인계자도 놓고 지금 저장된 사람을 보여요
             if event["action"] == "care_updated":
-                result["changed_fields"] = sorted({*result["changed_fields"], *(detail.get("fields") or ())})
+                edited = sorted(detail.get("fields") or ())
+                result["changed_fields"] = sorted({*result["changed_fields"], *edited})
+                result["field_edits"].append({"at": event["created_at"], "fields": edited})
+                if last := result["last_word"]:  # 칸이 바뀌었으니 글이 아직 살아 있는지 다시 읽어야 해요
+                    last.update(differs=None, edited_after=sorted({*last["edited_after"], *edited}))
+            else:
+                result["last_word"] = {"message_id": detail.get("message_id"), "sent_at": event["created_at"],
+                                       "differs": None, "edited_after": []}
+        elif "last_word_differs" in detail:  # 그 판을 읽은 답만 써요. 읽는 사이 글이나 칸이 또 바뀌었으면 버려요
+            if result["last_word"] and detail.get("version") == result["version"]:
+                result["last_word"]["differs"] = detail["last_word_differs"]
         elif detail.get("care_decision") == "confirm":
             result.update(detail.get("pickup_snapshot", {}))
             result["confirmed_at"] = event["created_at"]
@@ -221,6 +232,14 @@ def updated_detail(req_type, previous, body):
     if "pickup_guardian_id" in changes and changes["pickup_guardian_id"] != previous.get("pickup_guardian_id"):
         previous = {**previous, "pickup_name": None, "pickup_relation": None}
     return {**previous, **changes}, fields
+
+
+def with_said_over(req_type, detail, previous, last_word):
+    """이어 쓴 글 뒤에 칸을 고치면, 그 글을 쓸 때의 칸 값을 남겨요. 글과 고친 칸 가운데 무엇이 지금 뜻인지 AI가 견줘 읽어요."""
+    if not last_word or (previous.get("said_over") or {}).get("message_id") == last_word["message_id"]:
+        return detail
+    return {**detail, "said_over": {"message_id": last_word["message_id"],
+                                    "fields": {key: previous.get(key) for key in input_detail(req_type)}}}
 
 
 RELATIONS = {"mother": "엄마", "father": "아빠", "grandparent": "조부모", "other": None}  # 등록된 보호자의 관계 값. 직접 적은 관계는 그대로 써요

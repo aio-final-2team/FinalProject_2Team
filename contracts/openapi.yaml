@@ -10608,6 +10608,55 @@ components:
       - request
       - care
       title: CareDecisionOut
+    CareFieldEdit:
+      properties:
+        at:
+          type: string
+          format: date-time
+          title: At
+        fields:
+          items:
+            type: string
+          type: array
+          title: Fields
+      type: object
+      required:
+      - at
+      - fields
+      title: CareFieldEdit
+    CareLastWord:
+      properties:
+        message_id:
+          type: integer
+          title: Message Id
+        body:
+          type: string
+          title: Body
+        sent_at:
+          type: string
+          format: date-time
+          title: Sent At
+        differs:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Differs
+          description: 칸에 적힌 대로 하면 이 글과 어긋나는지 AI가 읽은 값. 아직 못 읽었으면 null이고, 화면은 어긋난
+            것처럼 글을 먼저 보여 줘요
+        edited_after:
+          items:
+            type: string
+          type: array
+          title: Edited After
+          description: 이 글을 쓴 뒤에 보호자가 고친 칸 이름
+      type: object
+      required:
+      - message_id
+      - body
+      - sent_at
+      - differs
+      - edited_after
+      title: CareLastWord
     CareOut:
       properties:
         version:
@@ -10885,6 +10934,17 @@ components:
           type: array
           title: Changed Fields
           description: 보호자가 접수 뒤 고친 칸 이름(바뀐 표시용). 고친 적 없으면 빈 목록
+        field_edits:
+          items:
+            $ref: '#/components/schemas/CareFieldEdit'
+          type: array
+          title: Field Edits
+          description: 보호자가 칸을 고친 때와 고친 칸. 오래된 것부터
+        last_word:
+          anyOf:
+          - $ref: '#/components/schemas/CareLastWord'
+          - type: 'null'
+          description: 보호자가 접수 뒤 이어 쓴 마지막 글. 이어 쓴 글이 없으면 null
       type: object
       required:
       - id

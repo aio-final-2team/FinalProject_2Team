@@ -72,7 +72,11 @@ def care_answer(requests, named=None):
         rows = sorted(rows, key=lambda row: (on(row), row.get(f"{kind}_time") or "99", row["created_at"]))
         for row in rows[:CARE_SHOWN]:
             asked = row["created_at"].astimezone(KST).date()
-            facts = [f"{on(row).month}월 {on(row).day}일" if days else None, row["child_name"], row.get(f"{kind}_time"), f"“{row['title']}”",
+            last = row.get("last_word")
+            said = last if last and last["differs"] is not False else None  # 칸과 어긋나거나 아직 못 읽었으면 글을 먼저 말해요
+            facts = [f"{on(row).month}월 {on(row).day}일" if days else None, row["child_name"], None if said else row.get(f"{kind}_time"),
+                     f"보호자가 마지막에 보낸 글 “{said['body']}”" if said else None,
+                     f"{'지금 칸에 적힌 내용' if said['edited_after'] else '그 전에 고른 내용'} “{row['title']}”" if said else f"“{row['title']}”",
                      None if days or asked == today else f"{asked.month}월 {asked.day}일 접수",
                      "확인 전" if row["status"] == "received" else "확인함, 아직 완료 전"]
             yield "· " + " · ".join(fact for fact in facts if fact)

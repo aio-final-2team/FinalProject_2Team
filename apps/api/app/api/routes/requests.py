@@ -73,8 +73,8 @@ def cancel_care(request_id: UUID, user: CurrentUser = Depends(require_roles("par
 
 @router.patch("/requests/{request_id}/care", response_model=CareDecisionOut,
               responses=errors(401, 403, 404, 409, 422), summary="학부모 투약·귀가 입력 수정 (제안)")
-def update_care(request_id: UUID, body: CareUpdateIn, user: CurrentUser = Depends(require_roles("parent"))):
-    return backend.request_actions.care.update(user, request_id, body)
+def update_care(request_id: UUID, body: CareUpdateIn, background_tasks: BackgroundTasks, user: CurrentUser = Depends(require_roles("parent"))):
+    return backend.request_actions.update_care(user, request_id, body, background_tasks=background_tasks)
 
 
 def _stream_url(request_id: UUID) -> str:

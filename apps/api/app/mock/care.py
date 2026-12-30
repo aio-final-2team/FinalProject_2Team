@@ -3,14 +3,17 @@
 from uuid import UUID
 
 from app.core.schedule import KST
-from app.core.care import LIST_KEYS, sort_minute, care_view, check_decision, check_parent_change, edited_title, request_intent, result_line, updated_detail
+from app.core.care import LIST_KEYS, sort_minute, care_view, check_decision, check_parent_change, edited_title, request_intent, result_line, updated_detail, with_said_over
 from app.core.constants import CARE_REQUEST_TYPES, UNREGISTERED_PICKUP_CHECK
 from app.core.errors import ApiError
 from app.mock import seed, store
 
 
 def view(req):
-    return {**care_view([e.__dict__ for e in store.events_of(req.id)], req.type, req.care_detail), "care_date": req.care_date or req.created_at.astimezone(KST).date()}
+    result = {**care_view([e.__dict__ for e in store.events_of(req.id)], req.type, req.care_detail), "care_date": req.care_date or req.created_at.astimezone(KST).date()}
+    if last := result["last_word"]:
+        last["body"] = next(m.body for m in store.state().messages if m.id == last["message_id"])
+    return result
 
 
 def relation_of(child_id, guardian_id):
@@ -101,7 +104,8 @@ def update(user, request_id, body):
         identity = {k: v for k, v in detail.items() if k != "pickup_time"}
         changed_pickup = req.type == "pickup" and not detail.get("pickup_guardian_id") and any(
             v != req.care_detail.get(k) for k, v in identity.items())
-        req.care_detail, req.care_date = detail, body.care_date or req.care_date
+        req.care_detail = with_said_over(req.type, detail, req.care_detail, current["last_word"])
+        req.care_date = body.care_date or req.care_date
         req.title = edited_title(req.type, detail, req.title)
         req.missing_fields = care_view([], req.type, detail)["missing_fields"]
         store.set_request_status(req, "received", action="care_updated", actor_type="user", actor_id=user.id,
