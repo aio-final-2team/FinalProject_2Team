@@ -352,7 +352,7 @@ def _inherited(job, text, flags, whole, unfinished=False):
                   risk_category=whole.get("risk_category"), out_of_scope_kind=None, intent="ask")
     if job == "inquiry":
         fields["child_info"] = "other"  # AI가 민감하지 않다고 답한 기록이 없으면 민감한 것으로 보고 AI에 보내지 않는다
-    fields.update({k: flags[k] for k in ("child_info", "one_question", "by_hand", "fee_report", "continues", "consultation_spans") if k in flags})
+    fields.update({k: flags[k] for k in ("child_info", "one_question", "by_hand", "fee_report", "continues", "consultation_spans", "leans_on") if k in flags})
     if unfinished:
         fields.update({k: flags[k] for k in ("urgency", "out_of_scope_kind", "care_spans", "formal") if k in flags})
         own = flags.get("risk_level") or "normal"
@@ -368,6 +368,42 @@ def _moved(fields, cut):
     if "care_spans" not in fields:
         return dict(fields)
     return dict(fields, care_spans=[(a - cut, b - cut) for a, b in fields["care_spans"] if a >= cut])
+
+
+LEANS_MAX, LEAN_CHARS = 3, 60
+
+
+def leans(body, span, parts):
+    """이 조각이 기대는 조각 밖의 말. "그날 점심은 뭐예요?"의 '그날'이 앞에 쓴 "1월 4일 개학날"인 것처럼 나누면 잃는 말이다.
+    무엇을 가리키는지는 AI가 고르고, 코드는 두 말이 보호자 글에 글자 그대로 있는지와 그 말이 정말 조각 밖에 있는지만 본다.
+    이력에 글을 남기지 않게 (가리키는 말의 끝, 가리킨 말의 처음, 끝) 위치로 돌려준다. 가리키는 말을 생략했으면 끝은 조각의 처음이다."""
+    masked, (start, end), found = safe_body(body), span, []
+    for part in parts:
+        quote, said = part.get("quote"), part.get("leans_on")
+        at = masked.find(quote, start, end) if isinstance(quote, str) and quote.strip() else -1
+        for lean in said if at >= 0 and isinstance(said, list) else ():
+            word, means = (lean.get("word"), lean.get("means")) if isinstance(lean, dict) else (None, None)
+            if not isinstance(means, str) or not (means := means.strip()) or len(means) > LEAN_CHARS or word and not isinstance(word, str):
+                continue
+            if word and (here := masked.find(word, at, at + len(quote))) < 0:
+                continue
+            before = [masked.rfind(means, a, min(b, start)) for a, b in parent_spans(body) if a < start]
+            after = [masked.find(means, max(a, end), b) for a, b in parent_spans(body) if b > end]
+            there = max(before, default=-1) if max(before, default=-1) >= 0 else min((i for i in after if i >= 0), default=-1)
+            row = [here + len(word) if word else at, there, there + len(means)]
+            if there >= 0 and "■" not in means and row not in found:
+                found.append(row)
+    return found[:LEANS_MAX]
+
+
+def with_leans(text, start, end, rows):
+    """조각의 글에서 가리키는 말 바로 뒤에 보호자가 앞에 쓴 말을 괄호로 붙인다."""
+    piece, at = "", start
+    for here, a, b in sorted(rows):
+        if start <= here <= end:
+            piece += text[at:here] + f"({text[a:b]})" + (" " if here == start else "")
+            at = here
+    return piece + text[at:end]
 
 
 def _parent_only(body):

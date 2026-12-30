@@ -496,12 +496,17 @@ class _Run:
             system += """
 items에 보호자 글(open_text가 있으면 open_text)의 업무마다 분류 칸과 work_type, quote를 원문 순으로 넣는다. 공백 외에는 빠짐없이 그대로 나눈다.
 work_type은 보호자가 고른 유형이 아니라 글 내용으로 정한다. 뜻이 분명하지 않으면 고른 유형을 쓴다.
-pickup은 누가·언제 아이를 데려가는지 알리거나 바꾸는 말이고 앞날의 일도 넣는다. medication은 원에서 약을 먹여 달라는 부탁이다.
+pickup은 원에서 집으로 가는 하원 때 누가·언제 아이를 데려가는지 알리거나 바꾸는 말이고 앞날의 일도 넣는다.
+아침에 원으로 오는 등원 이야기(직접 데려다준다, 등원 버스를 안 탄다, 늦게 온다)는 pickup이 아니라 inquiry다. pickup으로 두면 담임은 오후에 데리러 올 사람이 있는 줄 알고 아이를 붙들어 두고, 아침 버스는 오지 않을 아이를 계속 기다린다. 담임이 버스나 반에 전해야 하는 일이라 이 항목의 intent는 알림처럼 적혀 있어도 ask다. 약이나 하원 부탁과 한 글에 있어도 항목을 따로 나눈다.
+medication은 원에서 약을 먹여 달라는 부탁이다.
 약이나 귀가의 규정·방법·지난 일을 묻는 말은 inquiry다. 명시된 업무는 각각 분리한다. consultation은 직접 만나거나 통화할 시간을 새로 잡거나 바꿔 달라는 요청이다. 면담이라는 낱말이 없어도
 그런 뜻이면 항목으로 따로 나누고, 면담을 말했어도 시간을 잡아 달라는 뜻이 없으면 나누지 않는다. 함께 있는 문의는 inquiry로 남긴다.
 inquiry(문의), complaint(민원), consultation(면담), pickup(귀가), medication(투약)만 쓴다. 복합 글은 유형별로 묶고 단일 문의의 여러 질문은 따로 나눈다.
 답이나 처리를 따로 바라지 않는 인사·감사·배경·상태 설명과 상담에서 나눌 걱정은 새 업무로 나누지 않고, 그 말이 뒷받침하는 업무의 quote에 넣는다.
 pickup 항목에는 pickup_relation·pickup_time, medication 항목에는 medication_name·medication_dose·medication_time 칸을 꼭 적는다. 값은 글 그대로 인용하고 글에 없으면 null이다.
+나눈 항목은 저마다 다른 요청이 되어 혼자 읽힌다. "1월 4일은 개학날이죠? 그날 점심은 뭐예요?"에서 뒤 항목만 떼면 '그날'이 언제인지 아무도 모르고, 엉뚱한 날의 답이 나간다.
+그래서 항목마다 leans_on 목록을 적는다. 그 항목의 뜻이 같은 글의 다른 자리에 쓴 말에 기대면 {"word":"그날","means":"1월 4일은 개학날"}처럼, word에는 항목 안의 가리키는 말을, means에는 그것이 뜻하는 날·곳·물건을 적은 항목 밖의 말을 원문 글자 그대로 짧게 옮긴다.
+가리키는 말 없이 앞의 날을 이어 말했으면("내일 견학이죠? 도시락 싸요?") word는 null이다. 항목만 읽어도 뜻이 서거나, 그 날과 상관없는 일이면(잃어버린 물건, 원비) 빈 목록이다. 상담 신청처럼 다른 때를 정할 일에 앞의 날을 붙이지 않는다.
 최상위 intent도 위 분류 규칙대로 빠짐없이 적는다."""
             if self.event.request_type in supervisor.RISK_TYPES:
                 user = json.dumps(dict(json.loads(user), new_harm=supervisor.new_harm(self.body)), ensure_ascii=False)
@@ -627,7 +632,7 @@ pickup 항목에는 pickup_relation·pickup_time, medication 항목에는 medica
             if fields := self.plan.get(item.seq):
                 flags = {k: fields[k] for k in ("risk_level", "risk_category", "urgency", "intent", "out_of_scope_kind",
                                                 "repeat", "care_spans", "by_hand", "fee_report", "child_info",
-                                                "one_question", "continues", "consultation_spans") if k in fields}
+                                                "one_question", "continues", "consultation_spans", "leans_on") if k in fields}
                 if fields.get("formal"):
                     flags["formal"] = True
                 if item.work_type == "inquiry":
@@ -736,6 +741,10 @@ pickup 항목에는 pickup_relation·pickup_time, medication 항목에는 medica
                         return self.review_pending(self.root)
                 planned_whole, planned_pieces = (whole, pieces) if pieces else supervisor.classify_items(kind, self.body, model)
                 self.plan = audit.plan(kind, planned_whole, planned_pieces, proposal, self.body)
+                quoted = [p for p in proposal.get("items") or () if isinstance(p, dict)]
+                for i, (_, span, _) in enumerate(planned_pieces, 1):
+                    if found := supervisor.leans(self.body, span, quoted):
+                        self.plan[i]["leans_on"] = found
                 self.closed_asks = supervisor.closed_asks(self.body, proposal, planned_whole, planned_pieces)
                 self.prepare_notices(whole, proposal)
                 if pieces or _has_fee_work(planned_whole, planned_pieces):

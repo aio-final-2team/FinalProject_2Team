@@ -1903,7 +1903,7 @@ DB 그래프 실행은 writer·checker를 부르기 직전마다 입력 행의 `
 
 `GET /care-requests`의 `items[].medication_time`은 상세 `CareOut.medication_time`과 같은 string 또는 null이며, 투약 시간이 없거나 귀가 요청이면 null이다.
 
-`pickup_time`은 보호자가 선택한 희망 귀가 시각이다. `HH:MM` 문자열(24시간, `00:00`~`23:59`, 두 자리씩, 정규식 `^([01]\d|2[0-3]):[0-5]\d$`) 또는 null이며, 생략·null은 허용하고 빈 문자열·"4시"·"24:00"·"9:5"는 422다. 생성 시 귀가 이외의 유형에 값을 보내거나, 투약 요청 수정에 이 칸을 보내면 기존 인계자 칸과 같은 422다. `requests.care_detail`(jsonb)에 저장하며 마이그레이션은 없다. 기존 행에 칸이 없으면 null로 읽고, 보호자 본문에서 추출하지 않는다. `GET /requests/{request_id}`의 `care.pickup_time`과 결정·수정 응답 `CareOut.pickup_time`, 교사 목록 `items[].pickup_time`은 같은 값이고, 투약 요청에는 null이다. PATCH에서 생략하면 유지하고 null은 지운다. 시각만 바꿔도 version이 1 증가하고 confirmed_at이 비워져 교사가 다시 확인해야 한다.
+`pickup_time`은 보호자가 선택한 희망 귀가 시각이다. `HH:MM` 문자열(24시간, `00:00`~`23:59`, 두 자리씩, 정규식 `^([01]\d|2[0-3]):[0-5]\d$`) 또는 null이며, 생략·null은 허용하고 빈 문자열·"4시"·"24:00"·"9:5"는 422다. 생성 시 귀가 이외의 유형에 값을 보내거나, 투약 요청 수정에 이 칸을 보내면 기존 인계자 칸과 같은 422다. `requests.care_detail`(jsonb)에 저장하며 마이그레이션은 없다. 기존 행에 칸이 없으면 null로 읽고, 보호자 본문에서 추출하지 않는다. 다만 다른 부탁과 한 글에 적혀 따로 접수된 귀가는, 글을 나눈 AI가 인용한 시각이 "오후 4시"처럼 또렷할 때만 이 칸에 옮긴다. `GET /requests/{request_id}`의 `care.pickup_time`과 결정·수정 응답 `CareOut.pickup_time`, 교사 목록 `items[].pickup_time`은 같은 값이고, 투약 요청에는 null이다. PATCH에서 생략하면 유지하고 null은 지운다. 시각만 바꿔도 version이 1 증가하고 confirmed_at이 비워져 교사가 다시 확인해야 한다.
 
 교사 목록의 `items[].completed_at`은 상세 `CareOut.completed_at`과 같은 datetime 또는 null이다. **완료 처리 시각(선생님이 완료를 누른 시각). 실제 인계 시각과 다를 수 있어요.** 완료 전에는 null이며, 희망 귀가 시각과 구분해서 보여 준다.
 
