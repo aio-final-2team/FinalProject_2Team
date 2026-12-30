@@ -1,6 +1,4 @@
-/* 학부모 v2 · 피드. 12/22 성주: 제목은 '피드', 오른쪽 위에 글쓰기·아이 앨범 아이콘(앨범 카드·글쓰기 버튼·칸 안내는 뺌).
-   칸: 우리 반 · 원 소식 · 동네(선택 기능). 올라온 글은 둥근 테두리 카드(인스타 피드형).
-   공감·댓글은 우리 반 글과 동네 글에(12/24 #740). 원 소식은 시간과 사진 수만. 사진은 원본 비율 그대로. */
+/* 학부모 v2 · 피드. 우리 반·원 소식·동네 글의 사진, 반응, 본문 위계를 함께 쓴다. */
 import { useEffect, useMemo, useRef, useState, type UIEvent } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -120,35 +118,9 @@ export default function FeedV2() {
 
 /** 인스타 피드형 글: 머리(누가·어디·언제) → 화면 폭 사진(원본 비율, 여러 장은 옆으로 넘김) → 본문 두 줄과 더 보기.
     동네 글은 팀 화면의 공감·댓글을 그대로 붙인다 */
-/* 12/23 원 소식(벤치마킹: 키즈노트 공지·ClassDojo 스토리): 원 이름은 머리에 한 번, 글을 먼저, 사진은 모아 보기(1장 원본 비율, 2장 반반, 3장 이상 큰 1 + 작은 2, 남은 수 +N). 누르면 크게 넘겨 본다 */
+/* 원 소식도 같은 카드 순서를 쓴다. 사진은 눌러 크게 볼 수 있다. */
 function OrgPost({ row }: { row: Row }) {
-  const [view, setView] = useState<number | null>(null);
-  const [more, setMore] = useState(false);
-  const text = noMd(row.body).trim();
-  const long = text.length > 120 || text.split("\n").length > 3;
-  const ph = row.photos;
-  const shown = ph.slice(0, 3);
-  return (
-    <article className="ipost opost">
-      <div className="ipost-h">
-        <span className="av sm c3" aria-hidden>{row.mine ? "나" : "원"}</span>
-        <div className="grow"><b>{row.who}</b><span>{when(row.at)}</span></div>
-      </div>
-      {text && <p className={`opost-t${more || !long ? "" : " clamp"}`}>{text}</p>}
-      {text && long && !more && <button type="button" className="ipost-more" onClick={() => setMore(true)}>더 보기</button>}
-      {ph.length > 0 && (
-        <div className={`opost-g n${Math.min(ph.length, 3)}`} aria-label={`사진 ${ph.length}장`}>
-          {shown.map((p, k) => (
-            <button key={p.id} type="button" className="opost-c" onClick={() => setView(k)} aria-label={`사진 ${k + 1} 크게 보기`}>
-              <AuthPhoto photo={p} alt="" className="photo" fit="cover" />
-              {k === 2 && ph.length > 3 && <span className="opost-more">+{ph.length - 3}</span>}
-            </button>
-          ))}
-        </div>
-      )}
-      {view !== null && <PhotoZoom photos={ph} start={view} onClose={() => setView(null)} />}
-    </article>
-  );
+  return <InstaPost row={row} />;
 }
 
 function InstaPost({ row, fresh }: { row: Row; fresh?: boolean }) {
@@ -206,11 +178,13 @@ function InstaPost({ row, fresh }: { row: Row; fresh?: boolean }) {
         </>
       )}
       {row.hood && <div className="teamfit ipost-act"><NeighborhoodActions post={row.hood} page={1} /></div>}
-      {text && (
-        <p className={`ipost-c${more || !long ? "" : " clamp"}`}><b>{row.who}</b> {text}</p>
-      )}
-      {text && long && !more && <button type="button" className="ipost-more" onClick={() => setMore(true)}>더 보기</button>}
-      {!row.hood && row.like !== undefined && <PostActions postId={row.id} like={row.like} liked={!!row.liked} comment={row.comment ?? 0} />}
+      {!row.hood && row.like !== undefined && <PostActions postId={row.id} like={row.like} liked={!!row.liked} comment={row.comment ?? 0}
+        caption={<>
+          {text && <p style={{ margin: "3px 0 0", fontSize: 14, lineHeight: 1.55, whiteSpace: more || !long ? "pre-wrap" : "normal", overflowWrap: "anywhere" }}><b>{row.who}</b> {long && !more ? `${text.slice(0, 70)}…` : text}</p>}
+          {text && long && !more && <button type="button" className="ipost-more" style={{ margin: "2px 0 0" }} onClick={() => setMore(true)}>더 보기</button>}
+        </>} />}
+      {row.hood && text && <p className={`ipost-c${more || !long ? "" : " clamp"}`}><b>{row.who}</b> {text}</p>}
+      {row.hood && text && long && !more && <button type="button" className="ipost-more" onClick={() => setMore(true)}>더 보기</button>}
     </article>
   );
 }
