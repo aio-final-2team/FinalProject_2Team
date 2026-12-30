@@ -51,6 +51,11 @@ def view(connection, req):
     outbound_bus = _outbound_bus(connection, req["org_id"], req["child_id"]) if needs_bus else None
     result = {**care_view(events, req["type"], req["care_detail"], outbound_bus=outbound_bus), "care_date": day,
               "date_unclear": bool(req["care_detail"].get("split_date_unclear") and "date" in req["care_detail"].get("care_checks", ()))}
+    if req["type"] == "pickup" and req["status"] in ("received", "assigned") and result.get("pickup_method") != "bus" and result.get("pickup_guardian_id"):
+        result["pickup_recheck"] = not connection.scalar(text("""SELECT EXISTS (
+            SELECT 1 FROM child_guardians g JOIN users u ON (u.id,u.org_id)=(g.user_id,g.org_id)
+            WHERE g.org_id=:org AND g.child_id=:child AND g.user_id=:guardian AND u.role='parent' AND u.is_active)
+        """), {"org":req["org_id"], "child":req["child_id"], "guardian":result["pickup_guardian_id"]})
     if last := result["last_word"]:
         last["body"] = connection.scalar(text("SELECT body FROM request_messages WHERE id=:id AND request_id=:rid AND org_id=:org"),
                                          {"id": last["message_id"], "rid": req["id"], "org": req["org_id"]})

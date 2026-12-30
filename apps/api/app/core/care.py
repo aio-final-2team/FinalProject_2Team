@@ -169,7 +169,7 @@ def _is_unregistered(req_type, state):
 LIST_KEYS = ("version", "unregistered_pickup", "missing_fields", "result_line", "medication_time", "pickup_time",
              "completed_at", "actual_time", "actual_at", "care_date", "date_unclear", "care_checks", "pickup_method", "bus_assigned",
              "bus_route_name", "bus_stop_name", "bus_unconfirmed", "pickup_name", "pickup_relation", "medication_name",
-             "medication_dose", "changed_fields", "last_word", "field_edits", "pickup_checks", "pickup_notice")
+             "medication_dose", "changed_fields", "last_word", "field_edits", "pickup_checks", "pickup_notice", "pickup_recheck")
 
 
 def care_view(events, req_type, care_detail, *, outbound_bus=None):
@@ -181,7 +181,7 @@ def care_view(events, req_type, care_detail, *, outbound_bus=None):
               "cancelled_by_parent": False, "rejection": None,
               "confirmed_at": None, "completed_at": None, "actual_time": None, "actual_at": None, "result_line": None,
               "care_checks": list(care_detail.get("care_checks") or ()), "changed_fields": [], "undone": None,
-              "last_word": None, "field_edits": [], "pickup_checks": [],
+              "last_word": None, "field_edits": [], "pickup_checks": [], "pickup_recheck": False,
               "missing_fields": [key for key in MEDICATION_FIELDS if not (fields.get(key) or "").strip()]
               if req_type == "medication" else []}
     for event in events:
@@ -208,7 +208,7 @@ def care_view(events, req_type, care_detail, *, outbound_bus=None):
             result.update(detail.get("pickup_snapshot", {}))
             result["unregistered_pickup"] = _is_unregistered(req_type, result)
             result["confirmed_at"] = event["created_at"]
-            if result["unregistered_pickup"]:
+            if result["unregistered_pickup"] or detail.get("pickup_check"):
                 result["pickup_checks"] = [
                     {"step": "confirm", "method": detail.get("pickup_check"),
                      "at": event["created_at"], "by": event.get("actor_name")},
@@ -219,7 +219,7 @@ def care_view(events, req_type, care_detail, *, outbound_bus=None):
             result["actual_at"] = detail.get("actual_at")
             result["result_line"] = detail.get("result_line")
             result["undone"] = None
-            if result["unregistered_pickup"]:
+            if result["unregistered_pickup"] or detail.get("pickup_check"):
                 result["pickup_checks"] = [
                     *(c for c in result["pickup_checks"] if c["step"] != "complete"),
                     {"step": "complete", "method": detail.get("pickup_check"),
@@ -262,7 +262,7 @@ def check_decision(req_type, status, care, body):
     expected_guardian = care.get("pickup_guardian_id")
     if (str(body.pickup_guardian_id) if body.pickup_guardian_id else None) != expected_guardian:
         raise ApiError(422, "VALIDATION_FAILED", field="pickup_guardian_id")
-    if getattr(body, "pickup_check", None) is not None and (req_type != "pickup" or not care["unregistered_pickup"]):
+    if getattr(body, "pickup_check", None) is not None and (req_type != "pickup" or not (care["unregistered_pickup"] or care.get("pickup_recheck"))):
         raise ApiError(422, "VALIDATION_FAILED", field="pickup_check")
     if getattr(body, "actual_time", None) is not None and req_type != "medication":
         raise ApiError(422, "VALIDATION_FAILED", field="actual_time")
@@ -273,7 +273,7 @@ def check_decision(req_type, status, care, body):
     expected = "received" if body.decision == "confirm" else "assigned"
     if status != expected or (body.decision == "complete" and care["confirmed_at"] is None):
         raise ApiError(409, "INVALID_TRANSITION")
-    if care.get("unregistered_pickup"):
+    if care.get("unregistered_pickup") or care.get("pickup_recheck"):
         allowed = {"confirm": {"guardian_call", "guardian_direct", "id_checked"},
                    "complete": {"guardian_call", "id_checked", "both"}}
         if getattr(body, "pickup_check", None) not in allowed[body.decision]:

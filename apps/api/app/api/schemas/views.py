@@ -80,6 +80,7 @@ class CareRequestItem(RequestItem):
     actual_at: datetime | None = None
     actual_time: PickupTime | None = Field(default=None, description="선생님이 직접 적은 실제 투약 시각(HH:MM). 적지 않았으면 null")
     version: int
+    pickup_recheck: bool = Field(default=False, description="확인 뒤 등록 연결이 바뀌어 직접 확인 방법을 다시 남겨야 해요")
     unregistered_pickup: bool
     missing_fields: list[str]
     result_line: str | None = None

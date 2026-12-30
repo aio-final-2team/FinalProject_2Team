@@ -45,7 +45,7 @@ def decide(client, actor, rid, decision="confirm", **extra):
     detail = client.get(f"{BASE}/requests/{rid}", headers=actor).json()
     version = (detail.get("care") or {}).get("version", 1)
     care = detail.get("care") or {}
-    if decision in ("confirm", "complete") and care.get("unregistered_pickup"):
+    if decision in ("confirm", "complete") and (care.get("unregistered_pickup") or care.get("pickup_recheck")):
         extra.setdefault("pickup_check", "guardian_call" if decision == "confirm" else "id_checked")
     return client.post(f"{BASE}/requests/{rid}/care-decisions", headers=actor,
                        json={"decision": decision, "version": version, **extra})
@@ -193,7 +193,7 @@ def test_pickup_rechecks_current_registration_and_matching_identity(client, pare
     for guardian in (None, seed.PARENT_OTHER):
         err(decide(client, teacher, rid, pickup_guardian_id=str(guardian) if guardian else None), 422, "VALIDATION_FAILED")
     assert decide(client, teacher, rid, pickup_guardian_id=str(seed.PARENT)).status_code == 200
-    # 확인 뒤 연결이 지워져도 확인 당시 인계자로 실제 완료를 기록해요.
+    # 확인 뒤 연결이 바뀌어도 당시 인계자는 보존하되 직접 확인 방법을 다시 남겨요.
     if care_backend == "mock":
         store.state().children[seed.CHILD].guardian_ids = []
     else:

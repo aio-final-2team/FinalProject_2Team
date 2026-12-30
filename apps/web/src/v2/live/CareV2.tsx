@@ -130,7 +130,7 @@ export default function CareV2() {
       const now = decision === "complete" ? { status: "completed" as const, status_label: "완료", next_action: null }
         : decision === "reject" ? { status: "rejected" as const, status_label: rejectLabel(c.type), next_action: null }
         : { status: "assigned" as const, status_label: "확인함", next_action: "complete" as const };
-      const checks: PickupCheckRecord[] | undefined = c.type === "pickup" && c.unregistered_pickup
+      const checks: PickupCheckRecord[] | undefined = c.type === "pickup" && (c.unregistered_pickup || c.pickup_recheck)
         ? decision === "confirm" ? [{ step: "confirm", method: pickup_check ?? null, at }]
         : decision === "complete" ? [...(c.pickup_checks ?? []).filter((x) => x.step !== "complete"), { step: "complete", method: pickup_check ?? null, at }]
         : decision === "undo" ? (c.pickup_checks ?? []).filter((x) => x.step !== "complete")
@@ -228,7 +228,7 @@ export function CareSheet({ c, busy, saved, fail, onClose, onAct }: { c: CareIte
   ].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
   const changed = new Set(c.changed_fields ?? []);
   const unassignedBus = needsBusCheck(c);
-  const unreg = c.type === "pickup" && !isBusPickup(c) && !!c.unregistered_pickup;
+  const unreg = c.type === "pickup" && !isBusPickup(c) && !!(c.unregistered_pickup || c.pickup_recheck);
   const step = c.next_action === "confirm" ? "confirm" : c.next_action === "complete" ? "complete" : null;
   const needsCheck = unreg && !reject && !undo && step !== null;
   const needsBusAck = unassignedBus && !reject && !undo && step !== null;
@@ -267,7 +267,7 @@ export function CareSheet({ c, busy, saved, fail, onClose, onAct }: { c: CareIte
                 </button>
               </div>
             )}
-            {unreg && checks.length > 0 && (
+            {checks.length > 0 && (
               <section aria-label="직접 확인 기록" style={{ flex: "none", borderRadius: 12, padding: "10px 12px", boxShadow: "inset 0 0 0 1px var(--line)" }}>
                 <p className="cap" style={{ fontWeight: 700 }}>직접 확인 기록</p>
                 {checks.map((chk, idx) => (

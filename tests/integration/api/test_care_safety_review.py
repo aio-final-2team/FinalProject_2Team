@@ -128,25 +128,62 @@ def test_ai_inferred_bus_still_requires_human_check_when_a_route_is_assigned(cli
     assert call(client, teacher, rid, "confirm", bus_check=True).status_code == 200
 
 
-def test_unknown_day_never_becomes_today_only_in_mock(client,parent,teacher,care_backend):
-    rid = med.create_med(client,parent)
-    assert call(client,teacher,rid,'confirm').status_code == 200
-    if care_backend=='mock':
-        req=store.state().requests[UUID(rid)]
-        req.care_date=None
-        req.care_detail.update(split_date_unclear=True,care_checks=['date'])
+def test_unknown_day_never_becomes_today_only_in_mock(client, parent, teacher, care_backend):
+    rid = med.create_med(client, parent)
+    assert call(client, teacher, rid, "confirm").status_code == 200
+    if care_backend == "mock":
+        req = store.state().requests[UUID(rid)]
+        req.care_date = None
+        req.care_detail.update(split_date_unclear=True, care_checks=["date"])
     else:
         with transaction() as conn:
-            conn.execute(text("UPDATE requests SET care_date=NULL,care_detail=care_detail || '{\"split_date_unclear\":true,\"care_checks\":[\"date\"]}'::jsonb WHERE id=:id"), {'id':rid})
-    current = client.get(f'{BASE}/requests/{rid}',headers=teacher).json()['care']
-    assert current['care_date'] is None and current['date_unclear'] is True
-    assert call(client,teacher,rid,'complete',actual_time='12:40').status_code == 422
+            conn.execute(
+                text(
+                    'UPDATE requests SET care_date=NULL,care_detail=care_detail || \'{"split_date_unclear":true,"care_checks":["date"]}\'::jsonb WHERE id=:id'
+                ),
+                {"id": rid},
+            )
+    current = client.get(f"{BASE}/requests/{rid}", headers=teacher).json()["care"]
+    assert current["care_date"] is None and current["date_unclear"] is True
+    assert call(client, teacher, rid, "complete", actual_time="12:40").status_code == 422
 
 
 def test_last_word_reader_sees_the_bus_method_and_the_method_before_a_parent_edit():
     from app.modules.requests.last_word import _shown
     from app.core.care import with_said_over
-    previous={'pickup_method':'bus','pickup_name':None,'pickup_relation':None}
-    detail=with_said_over('pickup',{'pickup_method':'person'},previous,{'message_id':1})
-    assert _shown('pickup',previous)['하원 방법']=='통학버스'
-    assert detail['said_over']['fields']['pickup_method']=='bus'
+
+    previous = {"pickup_method": "bus", "pickup_name": None, "pickup_relation": None}
+    detail = with_said_over("pickup", {"pickup_method": "person"}, previous, {"message_id": 1})
+    assert _shown("pickup", previous)["하원 방법"] == "통학버스"
+    assert detail["said_over"]["fields"]["pickup_method"] == "bus"
+
+
+@pytest.mark.parametrize("changed", ["inactive", "unlinked"])
+def test_revoked_registration_needs_a_new_check_but_keeps_the_confirmed_person(
+    client, parent, teacher, care_backend, changed
+):
+    from app.mock import seed
+
+    rid = who.create_pickup(client, parent, pickup_guardian_id=str(seed.PARENT), pickup_name=None, pickup_relation=None)
+    checked = call(client, teacher, rid, "confirm", pickup_guardian_id=str(seed.PARENT))
+    assert checked.status_code == 200, checked.text
+    if care_backend == "mock":
+        if changed == "inactive":
+            store.state().users[seed.PARENT].is_active = False
+        else:
+            store.state().children[seed.CHILD].guardian_ids = []
+    else:
+        with transaction() as conn:
+            conn.execute(
+                text("UPDATE users SET is_active=false WHERE id=:user")
+                if changed == "inactive"
+                else text("DELETE FROM child_guardians WHERE user_id=:user AND child_id=:child"),
+                {"user": seed.PARENT, "child": seed.CHILD},
+            )
+    care = client.get(f"{BASE}/requests/{rid}", headers=teacher).json()["care"]
+    assert care["pickup_recheck"] is True
+    assert call(client, teacher, rid, "complete", pickup_guardian_id=str(seed.PARENT)).status_code == 422
+    done = call(client, teacher, rid, "complete", pickup_guardian_id=str(seed.PARENT), pickup_check="id_checked")
+    assert done.status_code == 200, done.text
+    assert done.json()["care"]["pickup_name"] == checked.json()["care"]["pickup_name"]
+    assert done.json()["care"]["pickup_checks"][-1]["method"] == "id_checked"

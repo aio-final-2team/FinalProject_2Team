@@ -197,6 +197,7 @@ class CareOut(BaseModel):
     pickup_name: str | None = None
     pickup_relation: str | None = None
     pickup_time: PickupTime | None = None
+    pickup_recheck: bool = Field(default=False, description="확인 뒤 등록 연결이 바뀌어 직접 확인 방법을 다시 남겨야 해요")
     unregistered_pickup: bool = False
     bus_unconfirmed: bool = Field(default=False, description="AI가 읽었거나 사람 칸과 섞인 버스 하원. 보호자에게 하원 방법 확인이 필요해요")
     bus_assigned: bool | None = Field(default=None, description="통학버스 하원일 때 하원 버스 배정 여부")

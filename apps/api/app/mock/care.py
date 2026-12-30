@@ -38,6 +38,11 @@ def view(req):
     result = {**care_view(events, req.type, req.care_detail, outbound_bus=outbound_bus),
               "care_date": req.care_date if req.care_detail.get("split_date_unclear") else req.care_date or req.created_at.astimezone(KST).date()}
     result["date_unclear"] = bool(req.care_detail.get("split_date_unclear") and "date" in req.care_detail.get("care_checks", ()))
+    if req.type == "pickup" and req.status in ("received", "assigned") and result.get("pickup_method") != "bus" and result.get("pickup_guardian_id"):
+        person = next((u for u in users.values() if str(u.id) == str(result["pickup_guardian_id"])), None)
+        child = store.state().children.get(req.child_id)
+        result["pickup_recheck"] = not (person and person.is_active and person.role == "parent" and person.org_id == req.org_id
+                                          and child and person.id in child.guardian_ids)
     if last := result["last_word"]:
         last["body"] = next(m.body for m in store.state().messages if m.id == last["message_id"])
     return decorate(req.type, req.care_detail, result, created_at=req.created_at, active=req.status in ("received", "assigned"))

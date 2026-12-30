@@ -64,10 +64,10 @@ export function pickupCheckLine(record: PickupCheckRecord, today: string): strin
 
 /** 목록 한 줄에 붙는 미등록 하원 안내. 확인 기록이 있으면 무엇을 확인했는지도 짧게 함께 보인다 */
 export function pickupCheckSummary(
-  c: { type: string; unregistered_pickup?: boolean; next_action?: string | null; pickup_checks?: PickupCheckRecord[] },
+  c: { type: string; unregistered_pickup?: boolean; pickup_recheck?: boolean; next_action?: string | null; pickup_checks?: PickupCheckRecord[] },
   shortLabel: string,
 ): string | null {
-  if (c.type !== "pickup" || !c.unregistered_pickup) return null;
+  if (c.type !== "pickup" || !(c.unregistered_pickup || c.pickup_recheck)) return null;
   if (c.next_action === "complete" && c.pickup_checks?.length) {
     return `${shortLabel} · ${pickupCheckLabel(c.pickup_checks[c.pickup_checks.length - 1].method)}`;
   }

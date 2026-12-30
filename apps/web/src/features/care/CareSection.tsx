@@ -58,7 +58,7 @@ export function CareSection({ classroomId, all, initialType = "pickup", request 
   const closed = list.filter((c) => c.status === "completed" || c.status === "rejected");
   const toConfirm = open.filter((c) => c.next_action === "confirm");
   const toDo = open.filter((c) => c.next_action === "complete").sort((a, b) => careOrder(a) - careOrder(b));
-  const warn = (c: CareItem) => (needsBusCheck(c) ? busCheckShort(c) : c.type === "pickup" && !isBusPickup(c) && c.unregistered_pickup ? pickupCheckShort(c) : c.care_checks?.includes("medications") ? "글에 약이 둘 이상이에요. 글을 보고 모두 확인해 주세요" : c.type === "medication" && c.missing_fields.length ? `빠진 정보: ${c.missing_fields.map((f) => MISSING_LABEL[f] ?? f).join(", ")}` : null);
+  const warn = (c: CareItem) => (needsBusCheck(c) ? busCheckShort(c) : c.type === "pickup" && !isBusPickup(c) && (c.unregistered_pickup || c.pickup_recheck) ? pickupCheckShort(c) : c.care_checks?.includes("medications") ? "글에 약이 둘 이상이에요. 글을 보고 모두 확인해 주세요" : c.type === "medication" && c.missing_fields.length ? `빠진 정보: ${c.missing_fields.map((f) => MISSING_LABEL[f] ?? f).join(", ")}` : null);
   const count = (t: "pickup" | "medication") => careByDay(everything, today).now.filter((c) => c.type === t).length;
   const flagged = (t: "pickup" | "medication") => careByDay(everything, today).now.some((c) => c.type === t && !!warn(c));
   const TABS = [
@@ -161,7 +161,7 @@ export function CareSection({ classroomId, all, initialType = "pickup", request 
   const doRow = (c: CareItem) => {
     const checkKey = `${c.id}:${c.version}`;
     const selectedCheck = handoverChecks[checkKey];
-    const needHandoverCheck = c.type === "pickup" && !isBusPickup(c) && c.unregistered_pickup;
+    const needHandoverCheck = c.type === "pickup" && !isBusPickup(c) && (c.unregistered_pickup || c.pickup_recheck);
     const needBusAck = needsBusCheck(c);
     const busAck = !!busAcks[checkKey];
     return row(c, c.type === "medication" ? (
@@ -257,7 +257,7 @@ export function CareSection({ classroomId, all, initialType = "pickup", request 
       {handing && (() => {
         const key = `${handing.id}:${handing.version}`;
         const picked = handoverChecks[key];
-        const needCheck = !isBusPickup(handing) && handing.unregistered_pickup;
+        const needCheck = !isBusPickup(handing) && (handing.unregistered_pickup || handing.pickup_recheck);
         const needBusAck = needsBusCheck(handing);
         const busAck = !!busAcks[key];
         return (
@@ -375,7 +375,7 @@ function ConfirmSheet({ c, busy, onClose, onConfirm, onReject }: { c: CareItem; 
   const [method, setMethod] = useState<PickupCheckMethod | null>(null);
   const [busAck, setBusAck] = useState(false);
   const unassignedBus = needsBusCheck(c);
-  const unregistered = c.type === "pickup" && !isBusPickup(c) && c.unregistered_pickup;
+  const unregistered = c.type === "pickup" && !isBusPickup(c) && (c.unregistered_pickup || c.pickup_recheck);
   useEffect(() => { setMethod(null); setBusAck(false); }, [c.id, c.version]);
   return (
     <Sheet open onClose={onClose} title={`${c.child_name ?? ""} ${TYPE[c.type].label} 요청 확인`.trim()}>

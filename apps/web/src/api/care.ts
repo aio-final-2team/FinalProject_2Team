@@ -23,6 +23,7 @@ export type CareItem = {
   next_action: "confirm" | "complete" | null;
   version: number;
   unregistered_pickup: boolean;
+  pickup_recheck?: boolean;
   missing_fields: string[];
   /** 완료 때 남긴 처리 결과 한 줄. 그날 알림장 입력의 이 요청 자리에 들어간다 */
   result_line?: string | null;
