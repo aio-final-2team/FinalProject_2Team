@@ -229,5 +229,9 @@ nav[data-bottom-bar]:not(.tabs) .inline-block:has(> svg[width="100%"]) { margin-
   padding-inline: calc(var(--count-pad, 4px) * var(--ui-text-scale));
   line-height: 1; letter-spacing: 0; border-radius: 999px; flex-shrink: 0;
 }
+/* 커진 숫자가 아이콘을 덮지 않게 오른쪽 위로 비켜 세운다. */
+:root[style*="--ui-icon-scale"] .pv2 .tab .nb { top: 0; left: calc(50% + 6px); margin-left: 0; }
+/* 제목과 상태 글이 한 줄에 안 들어가면 제목을 쪼개지 않고 상태 글을 아랫줄로 내린다. */
+:root[style*="--ui-icon-scale"] .pv2 .between:has(> h3 + .pill) { flex-wrap: wrap; row-gap: 4px; }
 .v2 :is(.tabs .nb, .ib44 .bd) { --count-size: 18px; --count-pad: 5px; }
 :is(.pv2 .side-nb, .v2 .side .nb) { --count-size: 20px; --count-pad: 6px; }
