@@ -26,7 +26,7 @@ def sent(monkeypatch):
     """바깥 AI에 보낼 글만 모으고 답은 규칙 대역으로 해요."""
     texts = []
 
-    def read(value, now, model=None, fallback=None):
+    def read(value, now, model=None, fallback=None, **_):
         texts.append(value)
         dates = {key: day for key, day in (fallback or {}).items() if key.startswith("date_")}
         return dates | (slots.fallback_preference(value, now) or {})

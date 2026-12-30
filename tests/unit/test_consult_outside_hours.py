@@ -1,5 +1,6 @@
 """[TEST] 바란 때가 원이 상담하는 시간 밖인지는 AI가 읽은 값과 원 시간을 코드가 견줘서 정해요."""
 from datetime import date, datetime, timedelta
+from unittest.mock import Mock
 
 import pytest
 
@@ -46,6 +47,46 @@ def test_a_wish_that_fits_wins_over_one_that_does_not():
 def test_a_broken_second_wish_is_not_trusted(others):
     with pytest.raises(ValueError):
         slots.checked_preference({"after": "15:00", "others": others})
+
+
+NEW_YEAR = {"date_from": "2027-01-01", "date_to": "2027-01-01", "after": "16:00", "before": "16:30"}
+
+
+@pytest.mark.parametrize("second,expected", [
+    ({"weekdays": [4], "after": "16:00", "before": "16:30"},) * 2,  # 요일만 말한 글이면 다음 주 금요일이 남아요
+    (NEW_YEAR, NEW_YEAR),  # '1월 1일'을 짚은 글이면 그대로예요
+    (TimeoutError("[TEST]"), NEW_YEAR),
+])
+@pytest.mark.parametrize("first", [NEW_YEAR, dict(NEW_YEAR, date_to="2027-01-02", weekdays=[4, 5])])
+def test_a_closed_weekday_is_asked_about_once_more(first, second, expected):
+    model = Mock()
+    model.json.side_effect = [first, second]
+    read = slots.read_preference("[TEST] 금요일 오후 4시", datetime(2026, 12, 30, 10, tzinfo=KST), model=model, closed=CLOSED)
+    assert read == (first if isinstance(second, Exception) else expected)
+    assert model.json.call_count == 2 and "1월 1일은 원이 쉬는 날" in model.json.call_args.args[0]
+
+
+def test_a_day_the_kindergarten_closes_itself_is_asked_about_too():
+    tuesday, closed = {"date_from": "2027-01-05", "date_to": "2027-01-05"}, [*CLOSED, (date(2027, 1, 4), date(2027, 1, 5))]
+    model = Mock()
+    model.json.return_value = tuesday
+    now = datetime(2026, 12, 30, 10, tzinfo=KST)
+    assert slots.read_preference("[TEST] 화요일이요", now, model=model, closed=closed) == tuesday
+    assert model.json.call_count == 2 and "1월 5일은 원이 쉬는 날" in model.json.call_args.args[0]
+    assert slots.settle_wish(tuesday, TODAY, closed)["outside_hours"]
+
+
+@pytest.mark.parametrize("wish", [
+    {"date_from": "2027-01-02", "date_to": "2027-01-02"},  # 토요일은 어느 주든 쉬어요
+    {"weekdays": [4]}, {"date_from": "2026-12-31", "date_to": "2027-01-01"},
+    {"date_from": "2027-01-05", "date_to": "2027-01-05"},
+    {"date_from": "2027-02-08", "date_to": "2027-02-08"},
+])
+def test_other_days_are_read_once(wish):
+    model = Mock()
+    model.json.return_value = wish
+    assert slots.read_preference("[TEST] 그날이요", datetime(2026, 12, 30, 10, tzinfo=KST), model=model, closed=CLOSED) == wish
+    assert model.json.call_count == 1
 
 
 def candidate(day, hour):

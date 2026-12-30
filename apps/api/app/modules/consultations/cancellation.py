@@ -68,7 +68,7 @@ def _wish(user, booking_id, now):
         known = slot_audit.last_wish(connection, user.org_id, first["id"], now.date())
         wanted = timetable.wish_text(connection, first)
         closed = closed_spans(connection, user.org_id, unconfirmed=True)
-    wish = timetable.read_preference(wanted, now) if known is None else known
+    wish = timetable.read_preference(wanted, now, closed=closed) if known is None else known
     return timetable.settle_wish(wish, now.date(), closed) or {}
 
 

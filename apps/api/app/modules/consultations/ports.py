@@ -46,7 +46,7 @@ def read_wish(org_id: UUID, scope: Scope, day: date, request_id: UUID, wanted: s
     if not scope.teacher_id:
         return {}
     now = datetime.now(KST)
-    return slots.settle_wish(slots.read_preference(body, now, fallback=fallback), now.date(), closed) or {}
+    return slots.settle_wish(slots.read_preference(body, now, fallback=fallback, closed=closed), now.date(), closed) or {}
 
 
 def offered_outside(conn: Connection, org_id: UUID, request_id: UUID) -> bool:

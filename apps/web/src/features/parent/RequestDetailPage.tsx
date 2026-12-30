@@ -226,7 +226,7 @@ export function RequestThread({ requestId, embedded, inline, onNew, back, top }:
                   )}
                   {firstMine && !thinking && (
                     <BuddyLine live={!closed && step < 2 && r.status !== "needs_info" && !canConfirm && !editing && !asking}>
-                      <b className="font-semibold">{{ video: "화상 ", in_person: "대면 " }[d.consultation?.requested_mode ?? ""] ?? ""}{TYPE_LABEL[r.type]}{ro(TYPE_LABEL[r.type] ?? "")} 선생님께 전했어요.</b>
+                      <b className="font-semibold">{d.consultation?.requested_mode ? { video: "화상 ", in_person: "대면 " }[d.consultation.requested_mode] : ""}{TYPE_LABEL[r.type]}{ro(TYPE_LABEL[r.type] ?? "")} 선생님께 전했어요.</b>
                       {embedded && r.status !== "rejected" && <>
                         <span aria-label={`진행 단계 ${step + 1}/4`} className="mt-2 flex items-center gap-1">
                           {STEPS.map((_, i) => <span key={i} className={`h-1.5 flex-1 rounded-full ${i <= step ? "bg-accent" : "bg-fill2"}`} />)}

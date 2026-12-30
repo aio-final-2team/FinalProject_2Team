@@ -420,7 +420,7 @@ def choices(user, request_id, body):
             known = slot_audit.last_wish(connection, user.org_id, request_id, now.date())
             closed = closed_spans(connection, user.org_id, unconfirmed=True)
         # 글 없이 여쭤보면 후보를 찾을 때 읽어 둔 때를 그대로 전해요.
-        preference = timetable.settle_wish(timetable.read_preference(wanted, now) if wanted else known, now.date(), closed) or {}
+        preference = timetable.settle_wish(timetable.read_preference(wanted, now, closed=closed) if wanted else known, now.date(), closed) or {}
     with transaction() as connection:
         scope.request_in_scope(user, request_id, connection=connection)
         is_a = store.started_design(connection, "request", request_id) == "a"

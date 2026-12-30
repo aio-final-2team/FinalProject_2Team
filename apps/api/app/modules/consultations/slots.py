@@ -180,8 +180,8 @@ def preference_input(preferred_times, now):
 
 
 @feature("상담 희망 시간")
-def read_preference(preferred_times, now, model=None, fallback=None):
-    """희망 시간 글을 구조값으로 읽어요. 날짜·요일 충돌이나 적힌 시각 누락은 한 번만 다시 물어요.
+def read_preference(preferred_times, now, model=None, fallback=None, closed=()):
+    """희망 시간 글을 구조값으로 읽어요. 날짜·요일 충돌, 적힌 시각 누락, 쉬는 평일을 고른 답은 한 번만 다시 물어요.
     부르는 쪽이 정규식으로 먼저 읽어 둔 값(fallback)이 있으면 대역으로 그 값을 써요.
     AI를 기다리는 동안 DB를 붙잡지 않게 트랜잭션 밖에서 읽어요. 저장할 때는 읽어 둔 값을 받아 써요."""
     if not preferred_times or not preferred_times.strip():
@@ -193,9 +193,15 @@ def read_preference(preferred_times, now, model=None, fallback=None):
         for attempt in range(2):
             try:
                 found = checked_preference(ask("상담 희망 시간", prompt, data, MASKED, model=model), times)
-                if attempt or not times or any(key in one for one in wishes_of(found) for key in ("after", "before")):
+                if attempt:
                     return found
                 first = found
+                if not times or any(key in one for one in wishes_of(found) for key in ("after", "before")):
+                    if not (shut := _shut_days(found, now.astimezone(KST).date(), closed)):
+                        return found
+                    prompt += (f"\n답에 적은 {', '.join(shut)}은 원이 쉬는 날이다. 글이 그 날짜나 어느 주인지를 말했으면 그대로 둔다."
+                               " 요일만 말했으면 날짜를 비우고 weekdays로 적는다. 그래야 앱이 다음 주 같은 요일을 찾는다.")
+                    continue
                 prompt += "\n글에 적힌 시각이 답에 없다. 상담을 바라는 시각이면 넣고, 지난 일이나 안 된다는 시각이면 그대로 비워 둔다."
             except _DateWeekdayMismatch:
                 if attempt:
@@ -265,6 +271,18 @@ def settle_wish(preference, today, closed):
             outside.append(one)
     first, *others = fits or outside
     return dict(first, **({"others": others} if others else {}), **({} if fits else {"outside_hours": True}))
+
+
+def _shut_days(preference, today, closed):
+    """날짜로 적힌 때 가운데 원이 쉬는 평일뿐인 날이에요. 요일만 말한 글을 AI가 가까운 날짜로 좁혔을 수 있어 다시 물어요.
+    주말은 어느 주든 쉬어서 다시 물어도 달라지지 않아요."""
+    shut = []
+    for one in wishes_of(preference):
+        days = [day for n in range(CONSULTATION_WINDOW_DAYS + 1) if _wants_day(one, day := today + timedelta(days=n))
+                and day.weekday() < 5]
+        if "date_from" in one and not any(school_day(day, closed) for day in days):
+            shut += [f"{day.month}월 {day.day}일" for day in days]
+    return list(dict.fromkeys(shut))
 
 
 def near_wish(preference, today, closed):
