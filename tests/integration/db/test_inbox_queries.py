@@ -201,7 +201,7 @@ def test_bulk_bucket_reads_match_single_helpers_and_keep_query_count_flat(db_cli
             """),values)
             conn.execute(text("""
                 INSERT INTO cards(id,org_id,request_id,kind,status,assignee_id,draft,closed_at)
-                VALUES (:card,:org,:id,'reply_draft',:card_status,:teacher,'{"partial":true}',
+                VALUES (:card,:org,:id,'reply_draft',:card_status,:teacher,jsonb_build_object('partial',true),
                         CASE WHEN :card_status='done' THEN now() END)
             """),values)
             partials=[v for v in values if v["kind"]=="inquiry"]
