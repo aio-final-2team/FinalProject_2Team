@@ -10,13 +10,15 @@
 """
 
 import json
+from datetime import date, timedelta
 from pathlib import Path
 
 from sqlalchemy import text
 
 from app.mock import seed
+from agents.event_book import Event
 from agents.menu_book import Reading
-from app.modules.documents import menu_check, menu_jobs
+from app.modules.documents import event_extract, menu_check, menu_jobs
 from app.modules.documents.parsing import parse_document
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -99,18 +101,73 @@ def seed_documents(connection) -> dict[str, list[str]]:
     return {"added": added, "skipped": skipped}
 
 
-def seed_events(connection):
-    """원장이 확인한 원 일정(seed.DEMO_EVENTS)을 넣어요. 출처 자료가 없으면 그 일정은 건너뛰어요."""
-    for document_title, title, day, end, closed in seed.DEMO_EVENTS:
-        connection.execute(text("""
-            INSERT INTO org_events(org_id,document_id,title,date,end_date,closed,kind,confirmed_by)
-            SELECT :org,d.id,:title,:day,:end,:closed,CASE WHEN :closed THEN 'period' ELSE 'event' END,:director FROM documents d
+def booked_events():
+    """시연 원 일정은 미리 읽어 둔 결과(`schedule/book.json`)를 써요. 원문 대조는 올린 자료와 같은 코드가 해요."""
+    book = json.loads((FIXTURES / "schedule/book.json").read_text(encoding="utf-8"))
+    by_id = {}
+    for path in fixture_files():
+        parsed = parse_document(path.read_text(encoding="utf-8"))
+        by_id[parsed.meta.id] = parsed
+    rows = []
+    for i, item in enumerate(book["events"], 1):
+        parsed = by_id[item["doc_id"]]
+        meta = parsed.meta
+        data, positions, _ = menu_check.source(
+            meta.title, meta.effective_from, [(c.index, c.content) for c in parsed.chunks]
+        )
+        lines = dict(data["lines"])
+        months = {
+            meta.effective_from.month,
+            (meta.effective_from + timedelta(days=31)).month,
+            *(int(m[1]) for _, line in data["lines"] for m in event_extract.MONTH.finditer(line)),
+            *(int(m[2]) for _, line in data["lines"] for m in event_extract.DATE.finditer(line) if m[2]),
+        }
+        event = Event(
+            id=i,
+            name=item["title"],
+            name_line=item["name_line"],
+            kind="closed" if item["closed"] else item["kind"],
+            first=item["date"],
+            when=item["when"],
+            when_line=item["when_line"],
+            last=item["end_date"],
+            last_text=item["last_text"],
+        )
+        problem, why = event_extract._problem(event, lines, meta.effective_from, months, bool(meta.classroom_keys), None)
+        if problem or why:
+            raise ValueError(f"시드 일정 원문 대조 실패: {item['doc_id']} {item['title']} ({problem or why})")
+        evidence = dict(positions[event.when_line], quote=lines[event.when_line][:event_extract.QUOTE], when=event.when)
+        if event.last and event.last_text:
+            evidence["until"] = event.last_text
+        rows.append((
+            meta.title,
+            event.name,
+            event.first,
+            event.last,
+            event.kind == "closed",
+            "period" if event.kind == "closed" else event.kind,
+            evidence,
+        ))
+    return rows
+
+
+def seed_events(connection, convert=lambda value: value, *, missing_only=False):
+    """원장이 확인한 시드 원 일정(`schedule/book.json`)을 넣어요. 출처 자료가 없으면 그 일정은 건너뛰어요."""
+    org_id, director_id = convert(seed.ORG), convert(seed.DIRECTOR)
+    guard = ("AND NOT EXISTS (SELECT 1 FROM org_events e WHERE e.org_id=:org AND e.document_id=d.id AND e.title=:title)"
+             if missing_only else "")
+    for document_title, title, day, end, closed, kind, evidence in booked_events():
+        connection.execute(text(f"""
+            INSERT INTO org_events(org_id,document_id,title,date,end_date,closed,kind,evidence,confirmed_by)
+            SELECT :org,d.id,:title,:day,:end,:closed,:kind,CAST(:evidence AS jsonb),:director FROM documents d
             WHERE d.org_id=:org AND d.title=:document AND d.status='active'
               AND EXISTS (SELECT 1 FROM users WHERE id=:director AND org_id=:org)
+              {guard}
             ORDER BY d.created_at DESC,d.id LIMIT 1
             ON CONFLICT (org_id,document_id,date,title) WHERE status='confirmed' DO NOTHING
-        """), {"org": seed.ORG, "document": document_title, "title": title, "day": day, "end": end,
-               "closed": closed, "director": seed.DIRECTOR})
+        """), {"org": org_id, "document": document_title, "title": title, "day": day, "end": end,
+               "closed": closed, "kind": kind, "evidence": json.dumps(evidence, ensure_ascii=False),
+               "director": director_id})
 
 
 def seed_vectors(connection, org_id=seed.ORG):
