@@ -7,7 +7,7 @@
 | 작업 | T13 API 설계 문서(FastAPI·Function Calling 도구 계약)·모의 API (#170) |
 | 작성 · 검토 | 태웅 · 인혜 |
 | 계약을 쓰는 쪽 | 화면 T12·T32(성주), 알림장 그래프 T32(프롬프트 검토 영민), 요청 처리 에이전트·자료·근거 검색 T29·T20·T33(영민) |
-| 판 | v0.22.66 · 2026-12-30 (판마다 바뀐 내용은 맨 끝 변경 이력 참고. 계약을 바꾸면 예시·모의 응답·시험도 함께 고친다) |
+| 판 | v0.22.68 · 2026-12-30 (판마다 바뀐 내용은 맨 끝 변경 이력 참고. 계약을 바꾸면 예시·모의 응답·시험도 함께 고친다) |
 | 2차 검토 링크 | `develop` 브랜치의 [API 설계 문서](https://github.com/aio-final-2team/FinalProject_2Team/blob/develop/Docs/Step2/API_설계_문서.md). 기존 API 상태(2장)는 develop `24258f2` 코드로 판정했고, 새 API 136은 알림장 사진 0033의 로컬 mock·DB 시험으로, 137은 로그인 유지 로컬 mock·DB 시험으로 확인했다. develop 커밋은 기존 상태 칸의 기준이고, 시연에 쓰는 커밋은 다음 줄에 따로 적는다 |
 | 시연 코드 기준 커밋 | 레포 [README](../../README.md#2차-검토-문서)의 '시연 코드 기준 커밋' 한 줄을 본다(11/24 밤 기준 develop `641591f`, 흐름 고치기 #338까지 팀 서버에 배포). 팀 서버를 다시 배포하면 README 그 한 줄만 고친다 |
 | 함께 보는 문서 | 아래 기준 판 표의 문서들, T04 흐름·권한 명세 |
@@ -710,7 +710,11 @@ X-Request-ID: 0e7d4a51-2c3b-4f6e-9a18-5b7c9d0e1f23
 최종 확정은 담임 → 상담실 순서로 거는 자문 잠금과 DB 배제 제약으로 한 건만 받는다(DB 설계서 9.1 F1-7).
 확정하면 학부모에게 `consultation_booked` 알림을 한 번 남긴다. 제목은 "상담 예약 확정", 본문은 예약한 한국 날짜·요일·시간과 방식(`12월 26일 (토) 15:00~15:30 · 화상 상담`)이다. 문의·민원 회신 알림은 기존 `sent_or_booked`("답변 도착")를 쓴다. 예약 확정도 커밋한 뒤 바로 응답하고 그래프 재개는 응답 후 백그라운드에서 실행한다.
 
-`none_fit`은 기존 후보를 버리고 희망 시간과 겹치는 빈 후보를 먼저, 겹침이 없으면 시간 거리가 가까운 순으로 최대 3개 다시 제안한다. `preferred_times`(첫 후보는 상담 요청 글)는 후보를 만들 때 작은 AI 호출(감독 모델)이 `{date_from, date_to, weekdays, part_of_day, after, before, except_dates}` 구조값으로 옮기고, 코드는 값이 계약 안에 있는지만 본다. 해석 입력에는 오늘부터 상담 가능 상한일까지 날짜·요일 달력을 함께 준다. 달력은 날짜를 찾는 데만 쓰도록 안내한다. 글에 시각이 있는데 after·before가 모두 비었으면 희망 시각인지 지난 일·안 되는 시각인지 AI에게 한 번 다시 묻는다. 날짜·요일 재확인과 합쳐 최대 두 번만 부른다. 두 번째도 시각이 비어 있으면 그대로 받고, 두 번째 호출·형식 오류는 유효한 첫 답을 쓴다. 첫 답부터 날짜·요일이 어긋나고 재확인도 실패하면 기존처럼 invalid_date로 처리한다. 하루를 고른 날짜와 요일이 어긋나면 같은 달력으로 한 번 다시 묻고, 풀리지 않으면 후보를 내지 않고 기존의 다른 날짜 확인 흐름으로 넘긴다. 원문은 담임에게 그대로 보인다. `except_dates`는 보호자가 안 된다고 한 날이라 후보에서 뺀다. 감독 모델이 없거나 실패하면 명시 날짜·오늘/내일/모레·다음 주·요일·시각·범위·이후/이전·오전/오후 정규식 대역을 쓴다. 희망이 없으면 확인된 보호자 선호의 시각·요일을, 그것도 없으면 빠른 시간 순서를 쓰고, 원문은 이력에 보존한다. 담임(없으면 원장)에게 원문을 담은 `parent_message` 알림을 남긴다. 다음 재제안·재배정에도 마지막 희망 시간을 반영한다.
+`none_fit`은 기존 후보를 버리고 희망 시간과 겹치는 빈 후보를 먼저, 겹침이 없으면 시간 거리가 가까운 순으로 최대 3개 다시 제안한다. `preferred_times`(첫 후보는 상담 요청 글)는 후보를 만들 때 작은 AI 호출(감독 모델)이 `{date_from, date_to, weekdays, part_of_day, after, before, except_dates, others[]}` 구조값으로 옮기고, 코드는 값이 계약 안에 있는지만 본다. 해석 입력에는 오늘부터 상담 가능 상한일까지 날짜·요일 달력을 함께 준다. 달력은 날짜를 찾는 데만 쓰도록 안내한다. 글에 시각이 있는데 after·before가 모두 비었으면 희망 시각인지 지난 일·안 되는 시각인지 AI에게 한 번 다시 묻는다. 날짜·요일 재확인과 합쳐 최대 두 번만 부른다. 두 번째도 시각이 비어 있으면 그대로 받고, 두 번째 호출·형식 오류는 유효한 첫 답을 쓴다. 첫 답부터 날짜·요일이 어긋나고 재확인도 실패하면 기존처럼 invalid_date로 처리한다. 하루를 고른 날짜와 요일이 어긋나면 같은 달력으로 한 번 다시 묻고, 풀리지 않으면 후보를 내지 않고 기존의 다른 날짜 확인 흐름으로 넘긴다. 원문은 담임에게 그대로 보인다. `except_dates`는 보호자가 안 된다고 한 날이라 후보에서 뺀다. 감독 모델이 없거나 실패하면 명시 날짜·오늘/내일/모레·다음 주·요일·시각·범위·이후/이전·오전/오후 정규식 대역을 쓴다. 희망이 없으면 확인된 보호자 선호의 시각·요일을, 그것도 없으면 빠른 시간 순서를 쓰고, 원문은 이력에 보존한다. 담임(없으면 원장)에게 원문을 담은 `parent_message` 알림을 남긴다. 다음 재제안·재배정에도 마지막 희망 시간을 반영한다.
+
+바란 때가 원 상담 시간 안인지는 코드가 정한다. AI가 옮긴 날·시각을 원이 여는 시간(`school_work_hours`)과 쉬는 날(주말·공휴일·휴원·방학)에 견준다. '저녁'처럼 숫자 없이 말한 때는 AI가 그 말이 보통 가리키는 시각으로 적는다. 요일마다 바라는 시각이 다르면 나머지를 `others[]`에 같은 모양으로 적고, 하나라도 상담 시간 안이면 그 때로 후보를 찾는다. AI가 적은 날짜가 쉬는 평일뿐이면 그 날짜를 말한 것인지 요일만 말한 것인지 한 번 다시 묻는다(위의 다시 묻기와 합쳐 최대 두 번).
+
+바란 때가 모두 상담 시간 밖이면 처음 한 번은 가까운 후보를 주고 요청 상세의 `consultation.outside_hours`를 true로 준다. 시간 밖의 때를 또 말했거나 줄 후보가 없으면 후보 대신 담임에게 답장 카드를 만든다. 보호자가 `none_fit`과 `ask_teacher`를 함께 보내도 같다. 요청은 `awaiting_review`가 되고, 담임 카드에는 바란 때와 방식이 적힌다. 담임이 쓴 답은 보호자 대화에 그대로 간다. 원 상담 시간 밖의 예약과 화상 방은 만들 수 없다.
 담임 없는 반은 `unassigned` 상담 카드의 생성 때 원장에게 `new_card`를 보낸다. 후보가 있으면 학부모 체크를 허용하고, 후보가 없으면 원장 재배정으로 새 담당 기준 후보를 계산한다.
 확정 순간 충돌은 해당 후보만 `discarded`, 나머지 후보·체크는 보존하고 새 회차 후보를 최대 3개 더 만든다. 카드 판을 1 올리고 요청을 `needs_info`로 돌려 `slot_conflict_reproposed`(detail.slot_id·new_slot_ids)와 학부모 `needs_info` 알림을 같은 트랜잭션에 저장한다. 그 뒤 409 `SLOT_TAKEN`을 반환하므로 요청·카드를 새로 읽고 다시 선택한다. 충돌 때 승인·예약은 만들지 않는다. 재체크는 살아 있는 이전 후보도 받으며 최종 체크 목록을 교체한다. 알림 저장 실패는 재제안도 함께 롤백한다.
 
@@ -720,7 +724,8 @@ X-Request-ID: 0e7d4a51-2c3b-4f6e-9a18-5b7c9d0e1f23
 | --- | --- | --- | --- | --- | --- | --- |
 | `slot_ids[]` | 체크 본문 | integer[] | `none_fit`이 아니면 필수 | 불가 | 1~3개, 그 카드의 살아 있는 후보(충돌 뒤 보존된 후보 포함) | 가능한 시간 |
 | `none_fit` | 체크 본문 | boolean | 선택 | — | 기본 `false` | 맞는 시간이 없음 → 후보를 다시 계산 |
-| `preferred_times` | 체크 본문 | string | `none_fit`이면 필수 | 불가 | 1~200자 | 원하는 시간 설명 |
+| `preferred_times` | 체크 본문 | string | `none_fit`이면 필수(`ask_teacher`면 선택) | 불가 | 1~200자 | 원하는 시간 설명 |
+| `ask_teacher` | 체크 본문 | boolean | 선택 | — | 기본 `false`, `none_fit`과 함께만 | 후보를 다시 찾지 않고 선생님께 여쭤봄. `preferred_times`가 없으면 마지막으로 읽은 때를 전함 |
 | `version` | 확정 본문 | integer | 필수 | 불가 | 1 이상 | 상담 후보 카드 판 |
 | `slot_id` | 확정 본문 | integer | 필수 | 불가 | 학부모가 체크한 후보 | 확정할 시간 |
 | `booking.id` | 확정 응답 | string(UUID) | 항상 | 불가 | — | 예약 ID |
@@ -755,7 +760,7 @@ HTTP/1.1 200 OK
 | --- | --- | --- |
 | 403 | `FORBIDDEN_ROLE` | 교직원이 체크, 학부모·원장·카드 담당이 아닌 교사가 확정 |
 | 404 | `NOT_FOUND` | 남의 요청, 다른 반 카드, 그 요청의 후보가 아닌 `slot_id` |
-| 409 | `INVALID_TRANSITION` | 시간을 고를 단계(`needs_info`)가 아닌데 체크, 원장 보고 중 지시 전에 확정 |
+| 409 | `INVALID_TRANSITION` | 시간을 고를 단계(`needs_info`)가 아닌데 체크, 원장 보고 중 지시 전에 확정, 옛 방식(legacy)으로 접수한 상담에 `ask_teacher` |
 | 409 | `SLOT_NOT_CHOSEN` | 학부모가 체크하지 않은 후보로 확정 |
 | 409 | `SLOT_TAKEN` | 체크 때 다른 확정·유효 체크와 겹침. 확정 때 예약과 겹치면 충돌 후보만 버리고 재제안·알림까지 저장한 뒤 409. 화상 신청을 대면으로 확정하려다 막힌 때는 아무것도 바꾸지 않음 |
 | 409 | `SLOT_PAST` | 시작 시각이 현재 시각 이하인 후보를 체크·확정 |
@@ -870,6 +875,11 @@ T12 화면 지도에 나온 화면들이 조회 응답에서 쓰는 칸을 여�
 | `consultation.cancellations[] { id, booking_id, period, mode, reason, cancelled_by, cancelled_at, rescheduled }` | 목록 | 상담 요청 | 취소한 상담을 오래된 순으로. 없으면 빈 목록. 화면이 대화와 시각순으로 섞어 보여줘요(3.70) | `events`(`action = cancelled`), `consultation_bookings` |
 | `consultation.booking { id, room, period, mode, expected_end_at, expected_start_at, recording_started_at }` | 객체 또는 null | 상담 예약 확정 뒤 | `mode`는 `in_person`(대면)·`video`(화상), 기본 대면. 비밀 방 이름·접속 주소는 넣지 않으며, 주소는 참여자가 3.43에서 받는다. `expected_end_at`은 담임이 알린 이 상담의 예상 종료, `expected_start_at`은 앞 상담이 늦어질 때 이 상담의 예상 시작, `recording_started_at`은 녹음 중일 때 켠 시각(3.69)이다. 해당하지 않으면 셋 다 null이고, 앞 상담이 누구의 것인지는 주지 않는다 | `consultation_bookings`, `rooms.name` |
 | `consultation.requested_mode` | string 또는 null | 상담 요청 | 보호자가 신청 때 고른 방식(`in_person`·`video`). 고르지 않았거나 다른 글에서 이어진 상담이면 null. 담임 카드 상세에는 최상위 `requested_mode`로 준다 | `requests.consult_mode` |
+| `consultation.open_hours { opens, closes }` | 객체 또는 null | 상담 요청 | 원이 상담을 받는 시간(쉬는 날이 아닌 평일). 예: `09:00`·`18:00` | 원 설정 |
+| `consultation.outside_hours` | boolean | 상담 요청 | 마지막으로 후보를 찾을 때 바란 때가 모두 상담 시간 밖이면 true. 화면이 까닭과 '선생님께 여쭤보기'를 보여 준다 | `events.detail` |
+| `consultation.asked_teacher` | boolean | 상담 요청 | 선생님께 여쭤보고 답을 기다리는 중이면 true | `cards`(열린 `reply_draft`) |
+| `consultation.question` | string 또는 null | 상담 요청 | 고를 시간이 없을 때 보호자에게 묻는 말. 물을 것이 없으면 null | `cards.draft` |
+| `consultation.wishes[] { text, at }` | 목록 | 상담 요청 | 후보가 맞지 않아 보호자가 다시 알린 때, 보낸 순서대로 | `events.detail` |
 | `request.hold_until` | date | 보류 중 | 보류 예정일(3.2와 같음). 이유는 주지 않음 | `cards.hold_until` |
 | `rejection { reason_code, reason_text }` | 객체 | 반려된 요청 | 반려 이유. T04 2장의 학부모 표시 문구 '처리할 수 없는 요청이에요 (이유)'에 들어간다. 담임이 반려할 때는 이 글이 학부모에게 보인다는 안내를 담임 화면에 띄워야 한다 | `approvals`(`decision = dismiss`) |
 | `sources[] { document_title, location, effective_from }` | 목록 | 회신이 나간 문의·민원 | 답변 출처. 학부모에게 공개된 문서(`visibility`가 `parents`·`all`)만. 법령(`doc_type = law`) 근거는 담임이 승인한 답변 글에 그 법령 이름이 실제로 들어 있을 때만 나간다(담임 카드에는 항상 보임) | 승인된 카드의 `card_evidence` → `document_chunks` → `documents` |
@@ -4163,6 +4173,7 @@ MVP 설정값은 서버 설정(`.env`)으로 관리한다. `.env.example`에는 
 | v0.22.65 | 2026-12-30 | 칸만 더해요. `GET /staff/teachers`(원장)에 맡은 선생님이 없는 반까지 담은 `classrooms[]`(id·name), 반 사진·피드 사진 응답에 `same_file_key`(같은 원에서 파일이 같으면 같은 값, 앨범에서 한 번만 보이는 데 씀), 요청 상세의 `consultation`에 `off_wish`(바란 때에 빈 시간이 없어 다른 때만 알려 드렸으면 true). 3.11 알림 종류에 `org_post`(알림을 켠 원 소식 → 보호자)가 있어요. 주소는 그대로예요 | 태웅 |
 | v0.22.66 | 2026-12-30 | 칸만 더해요. `POST /parent/ask` 응답의 `send`에 `question`(투약·귀가 글에 선생님께 묻는 말이 따로 있으면 true). |
 | v0.22.67 | 2026-12-30 | 칸만 더해요. `POST /parent/ask` 요청에 `just_sent`, 응답에 `adds_to_sent`와 `send`의 `dates[]`·`closed[]`·`more`·`extends_sent`. `POST /requests`에 `care_dates[]`(날마다 요청 하나), `POST /requests/{id}/messages`에 `all_days`, 요청 상세에 `linked[]`(보호자만). DB는 그대로예요. | 태웅 |
+| v0.22.68 | 2026-12-30 | 칸만 더해요. `POST /requests/{id}/slot-choices` 요청에 `ask_teacher`, 요청 상세 `consultation`에 `open_hours`·`outside_hours`·`asked_teacher`·`question`·`wishes[]`. 담임이 글로 답한 상담의 보호자 상태 문구는 "선생님 글을 확인해 주세요"예요. DB는 그대로예요. | 태웅 |
 
 장부에 아직 없는 새 일정도 이름 글자를 원문에서 다시 찾지 않아요. 인용이 고른 자료 조각에 있는지만 차단 조건으로 확인해요. 시작 날짜를 못 찾거나 요일이 다르거나 이름이 원문 그대로가 아니면 확인 카드의 기존 안내 칸(note)에 원문 문장을 함께 보여 주고 사람이 정해요. 날짜·요일은 공백을 지우지 않은 인용에서 일정 추출과 같은 날짜 대조 함수로 의심만 확인해요. 표의 다른 칸이나 윗줄 날짜가 인용에 없더라도 카드를 만들 수 있어요. API 응답 칸은 그대로예요.
 
