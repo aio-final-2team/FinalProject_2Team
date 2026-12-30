@@ -21,6 +21,7 @@ const { StaffLayout } = await fixture(`
     export const useQueryClient = () => ({ fetchQuery: () => Promise.resolve({ items: [], total: 0 }) });
   `,
   '@/api/client': `export const api = () => Promise.resolve({});`,
+  '@/api/care': `export const useCareRequests = () => ({ data: [], isLoading: false }); export const careToCheck = () => false;`,
   '@/api/cards': `
     export const useCards = () => ({ data: globalThis.__cards });
     export const inboxReviewCount = ({ role, reviewTotal, reviewItems = [], uncertainTotal, uncertainItems = [], excludedReports, mixedCount = 0 }) => {
