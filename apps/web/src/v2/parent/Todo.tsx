@@ -198,6 +198,7 @@ function CareTile({ type, reqs }: { type: "pickup" | "medication"; reqs: Request
 }
 function CareLine({ type, r }: { type: "pickup" | "medication"; r: RequestSummary }) {
   const detail = useRequest(r.id).data;
+  const current = detail?.request ?? r;
   const care = detail?.care;
   /* 시간은 보호자가 쓴 그대로("점심 먹고" 같은 글도 있다). 시:분:초면 시:분까지만 */
   const t = (v?: string | null) => (v ? (/^\d{2}:\d{2}/.test(v) ? v.slice(0, 5) : v) : null);
@@ -205,10 +206,10 @@ function CareLine({ type, r }: { type: "pickup" | "medication"; r: RequestSummar
   const sub = detail?.rejection ? `선생님 말: ${detail.rejection.reason_text}`
     : (type === "pickup" ? [t(care?.pickup_time), care?.pickup_name ? rel(care?.pickup_relation) : null] : [t(care?.medication_time), care?.medication_dose]).filter(Boolean).join(" · ");
   return (
-    <Link className={`tile-line${statusKind(r) === "me" ? " act" : ""}`} to={`/parent/requests/${r.id}`}>
+    <Link className={`tile-line${statusKind(current) === "me" ? " act" : ""}`} to={`/parent/requests/${r.id}`}>
       <b>{main || reqTitle(r.title) || `${TYPE_LABEL[r.type]} 요청`}</b>
       {sub && <span>{sub}</span>}
-      <StatusChip r={r} />
+      <StatusChip r={current} />
     </Link>
   );
 }

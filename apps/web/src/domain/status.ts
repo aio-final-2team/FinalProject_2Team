@@ -77,5 +77,5 @@ export const isCancelled = (r?: { status: string; resolution?: string }) =>
 
 export function progressTimes(created?: string, timeline: { stage?: string | null; at: string }[] = []) {
   const first = (stage: string) => timeline.find((item) => item.stage === stage)?.at;
-  return [created, first("review"), first("answered"), first("closed")];
+  return [created, first("review"), first("answered"), timeline.filter((item) => item.stage === "closed").at(-1)?.at];
 }
