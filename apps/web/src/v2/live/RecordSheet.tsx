@@ -43,8 +43,9 @@ export default function RecordSheet({ preset = [], onClose, start = "rec", date 
   const [missed, setMissed] = useState<string[]>([]);
   const nameOf = (id: string) => kids.data?.find((k) => k.id === id)?.display_name ?? "아이";
   const save = useMutation({
+    /* once: 단추가 잠기기 전에 두 번 눌려도 서버가 같은 글을 하나만 남긴다 */
     /* 한 아이가 실패해도 나머지는 저장한다. 저장된 아이는 고른 목록에서 빼서, 다시 누르면 못 한 아이만 저장한다 */
-    mutationFn: () => saveEach(pick, (id) => api(`/api/v1/classrooms/${cls}/records`, { method: "POST", body: JSON.stringify({ child_id: id, body: text.trim(), note_date: today }) })),
+    mutationFn: () => saveEach(pick, (id) => api(`/api/v1/classrooms/${cls}/records`, { method: "POST", body: JSON.stringify({ child_id: id, body: text.trim(), note_date: today, once: true }) })),
     onSuccess: ({ done, failed }) => {
       const n = total + done.length;
       setMissed(failed);

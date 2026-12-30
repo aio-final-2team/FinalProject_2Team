@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import pytest
 
 from agents.ask import About, Door
+from agents.guardrails.child_names import PROMPT
 from agents.graphs.daily_note import _ChildModel, draft_daily_notes
 from agents.llm import ModelError
 from app.modules.requests.supervisor import SupervisorModel
@@ -119,9 +120,9 @@ def test_short_placeholders_check_system_and_nested_reference_input():
 
     def respond(system, user):
         data = json.loads(user)
-        assert system == "[TEST] ⟪아이1⟫"
+        assert system == f"[TEST] ⟪아이1⟫\n\n{PROMPT.read_text(encoding='utf-8')}"
         assert data == dict(body="⟪아이3⟫에게", nested=[dict(chunk_id="⟪아이2⟫", content="⟪아이3⟫에게")])
-        return dict(text=system + data["body"], evidence=[dict(chunk_id="⟪아이2⟫", quote=data["body"])])
+        return dict(text="[TEST] ⟪아이1⟫" + data["body"], evidence=[dict(chunk_id="⟪아이2⟫", quote=data["body"])])
 
     model = Door("답 쓰기", About(["노을"]), model=SimpleNamespace(json=respond))
     assert model.json("[TEST] ⟪아이1⟫", json.dumps(original)) == dict(
@@ -141,7 +142,7 @@ def test_mixed_brackets_restore_whole_numbers_and_keep_model_inputs_identical():
     raw = SimpleNamespace(json=lambda *args: sent.append(args) or dict(text="아이1과 ⟪아이18⟫", nested=["⟪아이1", "아이18⟫"]))
     result = Door("답 쓰기", About(names), model=raw).json("[TEST]", json.dumps(dict(body=" ".join(names))))
     assert result == dict(text="가상01과 가상18", nested=["가상01", "가상18"])
-    assert sent == [("[TEST]", json.dumps(dict(body=" ".join(f"⟪아이{n}⟫" for n in range(1, 19))), ensure_ascii=False))]
+    assert sent == [(f"[TEST]\n\n{PROMPT.read_text(encoding='utf-8')}", json.dumps(dict(body=" ".join(f"⟪아이{n}⟫" for n in range(1, 19))), ensure_ascii=False))]
 
 
 @pytest.mark.parametrize("where", ["system", "body"])
@@ -215,3 +216,40 @@ def test_family_placeholder_restores_like_other_children(damage):
     unknown = SimpleNamespace(json=lambda *_: dict(text="보호자의 다른 자녀99도 와요."))
     with pytest.raises(ModelError, match="자리표"):
         Door("답 쓰기", About(["바다"], family=("바다",)), model=unknown).json("[TEST]", json.dumps(dict(body="바다도 와요.")))
+
+
+def test_model_is_told_a_hidden_word_may_not_be_a_child_and_the_teachers_words_come_back():
+    """아이 이름과 글자가 같은 '바다'를 말없이 가려서, AI가 그린 바다를 같이 논 친구로 바꿔 썼어요."""
+    memo, sent = "도윤이가 파란 물감으로 바다와 고래를 그렸어요.", []
+
+    def write(system, user):
+        sent.append((system, json.loads(user)))
+        return dict(child=sent[-1][1]["child_memo"], requests=[])
+
+    child = dict(child_id="own", display_name="도윤", memo=memo)
+    note, = draft_daily_notes(dict(roster_names=["도윤", "바다"], children=[child], activities="그림", note_date="2026-12-17"),
+                              writer=SimpleNamespace(json=write),
+                              checker=SimpleNamespace(json=lambda system, user: dict(memo_has_other=True, checks=[], safety_omissions=[])))
+    system, data = sent[0]
+    assert "바다" not in str(data) and system.endswith(PROMPT.read_text(encoding="utf-8"))
+    assert [line["value"] for line in note["content"]["items"] if line["key"] == "child"] == [memo]
+    assert any("이름일 수 있는" in check["problem"] for check in note["open_checks"])  # 정말 친구 이름인지는 선생님이 봐요
+    sent.clear()
+    Door("답 쓰기", About(["바다"]), model=SimpleNamespace(json=lambda *args: sent.append(args) or {})).json("[TEST]", '{"body": "산책했어요"}')
+    assert sent == [("[TEST]", '{"body": "산책했어요"}')]  # 가린 것이 없으면 덧붙이지 않아요
+
+
+def test_name_never_goes_out_whatever_comes_before_or_after_it():
+    """이름 뒤에 올 말을 목록으로 정해 두면 "단비네"·"서아예요"·"박단비"가 그대로 나가요."""
+    body, sent = "단비하고 놀았대요. 서아예요, 단비네는요? 박단비가 그랬어요. 어제서아가울었어요. 새로운 놀이는 특별했어요.", []
+
+    def reply(system, user):
+        sent.append((system, json.loads(user)["body"]))
+        return dict(text=sent[-1][1])
+
+    model = Door("답 쓰기", About(["단비", "서아", "로운", "별", "이든"]), model=SimpleNamespace(json=reply))
+    assert model.json("[TEST] 무엇이든 답해요", json.dumps(dict(body=body)))["text"] == body
+    (system, seen), = sent
+    assert not any(name in seen for name in ("단비", "서아"))
+    assert "새⟪아이" in seen and "특별했어요" in seen  # 한 글자 이름은 낱말 첫머리에서만 봐요
+    assert system.startswith("[TEST] 무엇이든 답해요")

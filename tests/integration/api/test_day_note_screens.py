@@ -185,3 +185,45 @@ def test_inbox_tab_counts_are_never_negative(day):
     page.get_by_text("상담 이어 가기").wait_for()  # 이어 갈 글을 읽었다
     page.wait_for_load_state("networkidle")
     assert tabs.all_inner_texts() == ["선생님 차례\n1", "대기 중", "끝남"]
+
+
+def test_typed_activity_stays_after_going_back_to_the_materials_step(day):
+    """준비물을 다시 보러 자료 단계에 다녀오면 직접 쓴 활동이 말없이 지워졌다."""
+    from playwright.sync_api import expect
+
+    page, open_page, _ = day
+    open_page("teacher", "/teacher/notes")
+    page.get_by_role("button", name="활동 직접 쓰기").click()
+    box = page.get_by_role("textbox", name="오늘 반 활동", exact=True)
+    box.fill("[TEST] 오늘은 고래를 그렸어요.")
+    page.get_by_role("button", name="알림장 자료", exact=True).click()
+    page.get_by_role("button", name="활동 직접 쓰기").click()
+    expect(box).to_have_value("[TEST] 오늘은 고래를 그렸어요.")
+
+
+def test_double_tap_leaves_one_record_and_deleting_twice_is_not_a_failure(day, client, teacher):
+    """단추가 잠기기 전에 두 번 눌린 것까지 재려고 한 순간에 클릭을 두 번 보낸다."""
+    from playwright.sync_api import expect
+
+    page, open_page, writes = day
+    open_page("teacher", f"/teacher/child?id={seed.CHILD}")
+    page.get_by_role("button", name="+ 기록").click()
+    page.get_by_role("textbox", name="관찰 기록").fill("[TEST] 은색 별을 접었어요.")
+    page.get_by_role("button", name="기록 저장", exact=True).evaluate("b => { b.click(); b.click(); }")
+    page.get_by_text("1명 저장했어요").wait_for()
+    assert [w[2]["once"] for w in writes if w[1].endswith("/records")] == [True, True]
+    rows = client.get(f"{BASE}/classrooms/{seed.CLASS_STAR}/records", headers=teacher, params={"date": batch()["note_date"]}).json()["items"]
+    assert [r["body"] for r in rows].count("[TEST] 은색 별을 접었어요.") == 1
+
+    tones = [dict(id=7, kind="tone", content="[TEST] 짧게 써요", structured={}, reason_code=None, created_at="2026-12-29T00:00:00Z", source="memory")]
+    page.route("**/api/v1/memories?*", lambda r: r.fulfill(json=dict(items=tones, total=len(tones))))
+
+    def delete(route):
+        found = bool(tones)
+        tones.clear()
+        route.fulfill(**(dict(status=204) if found else dict(status=404, json={"error": {"code": "NOT_FOUND", "message": "[TEST] 없음"}})))
+    page.route("**/api/v1/memories/7", delete)
+    open_page("teacher", "/teacher/memory")
+    page.get_by_role("button", name="지우기", exact=True).evaluate("b => { b.click(); b.click(); }")
+    expect(page.get_by_text("[TEST] 짧게 써요")).to_have_count(0)
+    expect(page.get_by_text("지우지 못했어요")).to_have_count(0)

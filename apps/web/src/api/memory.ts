@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api } from "./client";
+import { api, ApiError } from "./client";
 
 /**
  * 내 AI 기억 (API 31·삭제, 문서 3.25)과 개인 규칙 제안 결정 (API 20, 문서 3.17).
@@ -33,9 +33,11 @@ async function allMemories(): Promise<Memory[]> {
 }
 export const useMemories = () => useQuery({ queryKey: ["memories"], queryFn: allMemories });
 
+/** 404는 이미 지워진 기억이다(두 번 눌렀거나 다른 화면에서 지움). 지우려던 대로 됐으니 실패로 알리지 않는다 */
+export const forget = (id: number) => api<void>(`/api/v1/memories/${id}`, { method: "DELETE" }).catch((e) => { if (!(e instanceof ApiError && e.status === 404)) throw e; });
 export function useDeleteMemory() {
   const qc = useQueryClient();
-  return useMutation({ mutationFn: (id: number) => api<void>(`/api/v1/memories/${id}`, { method: "DELETE" }), onSuccess: () => qc.invalidateQueries({ queryKey: ["memories"] }) });
+  return useMutation({ mutationFn: forget, onSuccess: () => qc.invalidateQueries({ queryKey: ["memories"] }) });
 }
 
 /** 돌봄 메모 확인 (API 67): 그 아이 보호자만, 대기 중인 것만. 기억하기 remember · 기억하지 않기 discard */

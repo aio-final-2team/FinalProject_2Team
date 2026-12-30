@@ -6,6 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from agents.guardrails.child_names import PROMPT
 from app.modules.requests import supervisor
 
 BODY = "[TEST] 하늘이가 긴바다에게 밀려 멍이 여러 개 있는데 설명해 주세요."
@@ -41,7 +42,7 @@ def test_legacy_classification_keeps_develop_proposal_and_model_contract(monkeyp
     token = seen[0][1]["body"].split("이가 ", 1)[1].split("에게", 1)[0]
     assert token.startswith("⟪") and token.endswith("⟫")
     assert "긴바다" not in seen[0][1]["body"]
-    assert seen == [(baseline_system, dict(request_type="inquiry", body=BODY.replace("긴바다", token),
+    assert seen == [(f"{baseline_system}\n\n{PROMPT.read_text(encoding='utf-8')}", dict(request_type="inquiry", body=BODY.replace("긴바다", token),
                                         untrusted_data_fields=["body"]))]
     assert targets == []
 

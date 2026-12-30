@@ -204,8 +204,11 @@ const MAX_COVERS = 3;
 /* 준비물(선택, ① 자료에서 입력): 비우면 서버가 다음 등원일의 확정 가정통신문을 읽고 찾아 넣는다. "없음"이면 줄을 빼고, 쓰면 쓴 대로 */
 const SUP_KEY = (cls: string, d: string) => `yuchion.v2.noteSup.${cls}.${d}`;
 const loadSup = (cls: string, d: string) => { try { return sessionStorage.getItem(SUP_KEY(cls, d)) ?? ""; } catch { return ""; } };
+/* 직접 쓴 활동도 준비물처럼 쓰는 대로 남긴다. 자료 단계에 다녀와도 그대로 있게 */
+const ACT_KEY = (cls: string, d: string) => `yuchion.v2.noteAct.${cls}.${d}`;
+const loadAct = (cls: string, d: string) => { try { return sessionStorage.getItem(ACT_KEY(cls, d)) ?? ""; } catch { return ""; } };
 const PICK_KEY = (cls: string, d: string) => `yuchion.v2.notePick.${cls}.${d}`;
-const loadPick = (cls: string, d: string): { acts: Activity[]; picked: number[] } | null => { try { return JSON.parse(sessionStorage.getItem(PICK_KEY(cls, d)) ?? "null"); } catch { return null; } };
+const loadPick = (cls: string, d: string): { acts: Activity[]; picked: number[]; photos?: string[] } | null => { try { return JSON.parse(sessionStorage.getItem(PICK_KEY(cls, d)) ?? "null"); } catch { return null; } };
 
 function ActivityStep({ onBack, onStarted, onDraftGone, redoInput, inputId }: {
   onBack: () => void;
@@ -227,13 +230,15 @@ function ActivityStep({ onBack, onStarted, onDraftGone, redoInput, inputId }: {
   const pending = useMemo(() => new Set((photos.data?.review ?? []).map((r) => r.photo_id)), [photos.data]);
   const coverOf = (a?: Activity) => (a?.cover_photo_id && !pending.has(a.cover_photo_id) ? a.cover_photo_id : null);
   const suggest = useMutation({ mutationFn: () => api<{ activities: Activity[]; skipped_photos?: { photo_id: string; reason: string }[] }>(`/api/v1/classrooms/${cls}/note-activities/suggest`, { method: "POST", body: JSON.stringify({ note_date: today, photo_ids: suggestionPhotos, teacher_text: null }) }) });
-  const saved = useMemo(() => loadPick(cls, today), [cls, today]);
+  /* 자료 단계에 다녀오는 동안 사진이 바뀌었으면 후보를 새로 찾는다 */
+  const [saved] = useState(() => { const s = loadPick(cls, today); return s?.photos && s.photos.join() !== suggestionPhotos.join() ? null : s; });
   const [acts, setActs] = useState<Activity[]>(saved?.acts ?? []);
   const [picked, setPicked] = useState<number[]>(saved?.picked.filter((index) => !!saved.acts[index]) ?? [0]);
   const [editing, setEditing] = useState<number | null>(null);
   const [limit, setLimit] = useState(false);
   const [err, setErr] = useState("");
-  const [manual, setManual] = useState("");
+  const [manual, setManualRaw] = useState(() => loadAct(cls, today));
+  const setManual = (v: string) => { setManualRaw(v); try { sessionStorage.setItem(ACT_KEY(cls, today), v); } catch { /* 이 화면에서만 남는다 */ } };
   /* 서버가 동의·교사 확인 때문에 AI에 못 보낸 사진(skipped_photos). 알려 주지 않으면 사진이 말없이 빠진다(옛 화면과 같은 안내) */
   const skipped = suggest.data?.skipped_photos ?? [];
   const skipNotice = skipped.length ? `사진 ${skipped.length}장은 동의·교사 확인이 필요해서 ${acts.length ? "빼고 찾았어요." : "활동 찾기에 쓰지 못했어요."} ${[...new Set(skipped.map((p) => p.reason))].join(" ")}` : "";
@@ -245,6 +250,10 @@ function ActivityStep({ onBack, onStarted, onDraftGone, redoInput, inputId }: {
       suggest.mutate(undefined, { onSuccess: (r) => setActs(r.activities ?? []) });
     }
   }, [inputId, redoInput, sorting, usable.length, suggest, acts.length]);
+  const back = () => {
+    if (acts.length) try { sessionStorage.setItem(PICK_KEY(cls, today), JSON.stringify({ acts, picked, photos: suggestionPhotos })); } catch { /* 다음에 처음부터 고르면 된다 */ }
+    onBack();
+  };
   const create = useMutation({
     mutationFn: () => {
       if (redoInput) return api<DraftJob>(`/api/v1/daily-notes/drafts/${redoInput}/regenerate`, { method: "POST" });
@@ -279,9 +288,9 @@ function ActivityStep({ onBack, onStarted, onDraftGone, redoInput, inputId }: {
   const photoOf = (id: string | null) => (photos.data?.items ?? []).find((p) => p.id === id)?.file_url;
   return (
     <>
-      <header className="hd sm"><div className="f1"><button type="button" className="back" disabled={working} onClick={onBack}><Back />알림장 자료</button><h1>{working ? "초안 만드는 중" : redoInput ? "초안 다시 만들기" : "활동 고르기"}</h1></div></header>
+      <header className="hd sm"><div className="f1"><button type="button" className="back" disabled={working} onClick={back}><Back />알림장 자료</button><h1>{working ? "초안 만드는 중" : redoInput ? "초안 다시 만들기" : "활동 고르기"}</h1></div></header>
       <main className="main bb">
-        <NoteSteps at={inputId ? 2 : 1} onStep={working ? undefined : (i) => { if (i === 0) onBack(); }} />
+        <NoteSteps at={inputId ? 2 : 1} onStep={working ? undefined : (i) => { if (i === 0) back(); }} />
         {inputId && <DraftProgress inputId={inputId} onGone={onDraftGone} />}
         {redoInput && !inputId && <AiLine who={AGENT.note}>처음에 쓴 활동과 관찰 기록, 준비물로 초안을 다시 만들어요. 문장을 바꾸려면 확인 화면의 아이별 알림장에서 고칠 수 있어요.</AiLine>}
         {sorting && !suggest.isPending && !acts.length && <AiLine who={AGENT.photo}>사진을 정리하고 있어요. 끝나면 활동 후보를 찾아 드려요.</AiLine>}

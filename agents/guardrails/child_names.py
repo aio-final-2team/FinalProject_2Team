@@ -3,9 +3,12 @@
 import json
 import re
 from collections import Counter
+from pathlib import Path
 
 from agents.guardrails.sensitive import is_reference_key
 from agents.llm import ModelError, reply_check
+
+PROMPT = Path(__file__).parents[1] / "prompts" / "masked_names.md"
 
 
 def _text(value, transform):
@@ -39,8 +42,8 @@ class NameModel:
             tokens[name] = f"⟪보호자의 다른 자녀{index}⟫" if name in self.family else f"⟪아이{index}⟫"
             index += 1
 
-        def mask(value):
-            return mask_child_names(value, tokens, replacement=lambda m: tokens[m[0]], protected=self.protected)
+        def mask(value, anywhere=True):
+            return mask_child_names(value, tokens, replacement=lambda m: tokens[m[0]], protected=self.protected, anywhere=anywhere)
 
         def markers(value):
             return Counter({mark: value.count(mark) for mark in ("⟪", "⟫", "○○")}) + Counter(
@@ -57,12 +60,14 @@ class NameModel:
                 raise ModelError("이름 자리표를 복원하지 못했어요", error_type="name_restore")
             return value
 
-        masked_system, masked_data = mask(system), _text(data, mask)
+        # 지시문은 우리가 쓴 글이라 이름이 따로 떨어져 있어요. 넓게 가리면 '무엇이든'의 '이든'까지 바뀌어 지시가 깨져요
+        masked_system, masked_data = mask(system, anywhere=False), _text(data, mask)
         if masked_system == system and masked_data == data:
             return self.model.json(system, user)
         check = reply_check.set(lambda result: _text(result, restore))
         try:
-            result = self.model.json(masked_system, json.dumps(masked_data, ensure_ascii=False))
+            # 이름과 글자가 같은 보통 낱말도 가려져요. 무엇을 가렸는지 말해 주지 않으면 AI가 모두 아이로 읽어요
+            result = self.model.json(f"{masked_system}\n\n{PROMPT.read_text(encoding='utf-8')}", json.dumps(masked_data, ensure_ascii=False))
         finally:
             reply_check.reset(check)
         return _text(result, restore)
