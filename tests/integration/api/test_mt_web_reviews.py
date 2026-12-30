@@ -105,7 +105,8 @@ def test_teacher_click_records_only_decision(web, seeded_db, monkeypatch):
     detail = page.get_by_role("dialog", name="선생님 확인")
     detail.get_by_text(WRITTEN_REASON, exact=True).wait_for()
     assert "내부 원문" not in detail.inner_text() and "비공개" not in detail.inner_text()
-    assert detail.get_by_role("button").all_text_contents() == ["확인하고 계속", "AI에게 다시 점검 요청"]
+    # 확인만 하면 끝나는 일에는 다시 점검 단추를 두지 않는다. 확인해도 남는 일의 단추는 아래 시험에서 누른다.
+    assert detail.get_by_role("button").all_text_contents() == ["확인하고 계속"]
     assert detail.get_by_role("link").get_attribute("href") == "/teacher/photos"
     detail.get_by_role("button", name="확인하고 계속", exact=True).click()
     detail.get_by_text("확인했어요. 이어서 처리할 수 있어요.", exact=True).wait_for()
