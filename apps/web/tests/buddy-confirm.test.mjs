@@ -266,6 +266,9 @@ test('[TEST] 아빠라고 답한 뒤 관계를 다시 고치면 옛 답으로 �
   find(render(),n=>n.props?.['aria-label']==='관계').props.onChange({target:{value:'할머니'}});
   await button(render(),'보내기').props.onClick();await tick();
   assert.ok(find(render(),n=>n.props?.['aria-label']==='누가 오시나요'));assert.deepEqual(globalThis.created,[]);
+  button(find(render(),n=>n.props?.['aria-label']==='누가 오시나요'),'라온 보호자 · 아빠').props.onClick();
+  await button(render(),'보내기').props.onClick();await tick();
+  assert.equal(globalThis.created.length,1);assert.equal(globalThis.created[0].pickup_guardian_id,'dad');
 });
 test('[TEST] AI 카드 본문을 고친 뒤에도 원문의 엄마와 등록 아빠 불일치를 물어요',async t=>{
   t.after(()=>{globalThis.guardians=[];});
@@ -300,4 +303,16 @@ test('[TEST] 서버가 알려 준 422의 먹일 양 오류를 다른 문장으�
   await button(render(),'보내기').props.onClick();await tick();
   globalThis.sendCallbacks.onError(new ApiError(422,'먹일 양이 0 이하예요. 약 봉투의 양을 다시 확인해 주세요.'));
   assert.equal(find(render(),n=>n.props?.role==='alert').props.children,'먹일 양이 0 이하예요. 약 봉투의 양을 다시 확인해 주세요.');
+});
+
+
+test('[TEST] 직접 고른 날짜가 있어도 재읽기 실패는 한 번 알리고 그 날과 기존 칸을 지켜요',async()=>{
+  globalThis.created=[];globalThis.reads=[];globalThis.readResult=null;
+  const render=draft({kind:'pickup',body:'할머니가 가요',date:undefined,unclear:true,parsed:true});
+  find(render(),n=>n.type?.name==='DayPick').props.onPick('2027-01-08');
+  find(render(),n=>n.type==='textarea').props.onChange({target:{value:'할머니가 데리러 가요'}});
+  await button(render(),'보내기').props.onClick();await tick();
+  assert.deepEqual(globalThis.created,[]);assert.match(find(render(),n=>n.props?.role==='alert').props.children,/글을 읽지 못했어요/);
+  await button(render(),'보내기').props.onClick();await tick();
+  assert.equal(globalThis.reads.length,1);assert.equal(globalThis.created[0].care_date,'2027-01-08');assert.equal(globalThis.created[0].pickup_relation,'할머니');
 });

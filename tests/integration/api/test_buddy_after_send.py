@@ -86,11 +86,14 @@ def test_words_with_nothing_to_tell_are_answered_not_sent(talk):
     assert [p for p, _ in posts] == ["parent/ask"] and not card(page).count()
     button.click()
     card(page).wait_for()
-    assert card(page).get_by_role("group", name="요청 종류").is_visible()
+    assert not card(page).get_by_role("group", name="요청 종류").count()
+    assert card(page).get_by_label("선생님께 보낼 말").input_value() == "[TEST] 대답해"
+    assert [p for p, _ in posts] == ["parent/ask"], "전할 것 없는 말은 요청을 자동 접수하지 않아요"
     # 보내지 않은 카드가 열려 있으면 그 카드를 지우지 않아요
     say(page, "[TEST] 대답해 좀")
     page.get_by_text("아직 보내지 않은 글이 있어요").wait_for()
     assert card(page).count() == 1 and "just_sent" not in posts[-1][1]
+    assert [p for p, _ in posts] == ["parent/ask", "parent/ask"], "답만 하고 자동으로 접수하거나 덧붙이지 않아요"
 
 
 @pytest.mark.parametrize("risk", ["normal", "urgent"])
