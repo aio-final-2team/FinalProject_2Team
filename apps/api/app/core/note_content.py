@@ -31,6 +31,16 @@ def supplies_changed(before, after):
     return values(before) != values(after)
 
 
+def resolved_for_patch(before, content, checks, resolved, supplies="", *, edited=True):
+    """준비물을 직접 고치거나 비우면 옛 준비물 확인은 바로 내려요. 다른 항목 확인과 고른 해결은 그대로 둬요."""
+    ids = set(resolved)
+    if (edited and supplies_changed(before, content)
+            and (any(line["key"] == "supplies" and line["value"].strip() for line in content["items"])
+                 or supplies.strip() in NO_SUPPLIES)):
+        ids |= {c["id"] for c in checks if c["item_key"] == "supplies"}
+    return ids
+
+
 def corrected_meals(before, after):
     """바꾼 식단은 그 아이의 본문에서만 옛 사진·출처와 분리해요."""
     old = [line for line in before["items"] if line["key"] == "meal"]
