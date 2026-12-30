@@ -204,14 +204,29 @@ function SplitFrame({ list, children, order, sel, onSel }: { list: React.ReactNo
   );
 }
 
+function BookedBanner({ requestId, booking }: { requestId: string; booking: NonNullable<NonNullable<ReturnType<typeof useRequest>["data"]>["consultation"]>["booking"] }) {
+  if (!booking) return null;
+  const video = booking.mode === "video";
+  const sub = video
+    ? "화상 상담 · 여기서 들어가요"
+    : booking.room ? `대면 상담 · ${booking.room}에서 만나요` : "대면 상담 · 시간·장소 보기";
+  return (
+    <Link className="croom" to={`/parent/consultations/${requestId}/room`}>
+      {video ? Ic.video : Ic.tConsult}
+      <span><b>확정된 상담</b>{sub}</span>
+      {Ic.chev}
+    </Link>
+  );
+}
+
 /** 웹 두 칸의 오른쪽: 상세 화면과 같은 대화(뒤로 대신 목록이 옆에 있다) */
 function RequestPane({ requestId }: { requestId: string }) {
   const rd = useRequest(requestId).data;
   useReadAnswer(rd?.request);
-  const booked = rd?.request.type === "consultation" && !!rd?.consultation?.booking;
+  const booking = rd?.request.type === "consultation" ? rd?.consultation?.booking : null;
   return (
     <div className="teamfit thread detail">
-      <RequestThread requestId={requestId} back={{ to: "/parent/requests", label: "요청" }} top={booked ? <Link className="croom" to={`/parent/consultations/${requestId}/room`}>{Ic.video}<span><b>확정된 상담</b>시간·방식 보기, 화상이면 여기서 들어가요</span>{Ic.chev}</Link> : undefined} />
+      <RequestThread requestId={requestId} back={{ to: "/parent/requests", label: "요청" }} top={booking ? <BookedBanner requestId={requestId} booking={booking} /> : undefined} />
     </div>
   );
 }
@@ -230,10 +245,10 @@ export function RequestDetailV2() {
   useReadAnswer(r);
   const care = !!r && CARE.has(r.type);
   const back = from.to ? from : care ? (fromCareHistory ? { to: "/parent/all/care-history", label: "하원·투약 기록" } : { to: "/parent/home", label: "홈" }) : { to: "/parent/requests", label: "요청" };
-  const booked = r?.type === "consultation" && !!rd?.consultation?.booking;
+  const booking = r?.type === "consultation" ? rd?.consultation?.booking : null;
   return (
     <div className="teamfit thread detail">
-      <RequestThread requestId={requestId} back={back} top={booked ? <Link className="croom" to={`/parent/consultations/${requestId}/room`}>{Ic.video}<span><b>확정된 상담</b>시간·방식 보기, 화상이면 여기서 들어가요</span>{Ic.chev}</Link> : undefined} />
+      <RequestThread requestId={requestId} back={back} top={booking ? <BookedBanner requestId={requestId} booking={booking} /> : undefined} />
     </div>
   );
 }

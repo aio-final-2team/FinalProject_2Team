@@ -290,7 +290,7 @@ function ActivityStep({ onBack, onStarted, onDraftGone, redoInput, inputId }: {
   const photoOf = (id: string | null) => (photos.data?.items ?? []).find((p) => p.id === id)?.file_url;
   return (
     <>
-      <header className="hd sm"><div className="f1"><button type="button" className="back" disabled={working} onClick={back}><Back />알림장 자료</button><h1>{working ? "초안 만드는 중" : redoInput ? "초안 다시 만들기" : "활동 고르기"}</h1></div></header>
+      <header className="hd sm"><div className="f1"><button type="button" className="back" disabled={working} onClick={back}><Back />알림장 자료</button><h1>{working ? "초안 만드는 중" : redoInput ? "초안 다시 만들기" : manualOpen ? "활동 직접 쓰기" : "활동 고르기"}</h1></div></header>
       <main className="main bb">
         <NoteSteps at={inputId ? 2 : 1} onStep={working ? undefined : (i) => { if (i === 0) back(); }} />
         {inputId && <DraftProgress inputId={inputId} onGone={onDraftGone} />}
@@ -312,7 +312,7 @@ function ActivityStep({ onBack, onStarted, onDraftGone, redoInput, inputId }: {
           <section className="card" style={{ display: "grid", gap: 10 }}>
             <AiLine who={AGENT.photo} tone="warn">{noPhotos ? "오늘 올린 사진이 없어 활동 후보를 만들지 못했어요. 오늘 반 활동을 직접 써 주세요." : "활동 후보를 찾지 못했어요. 오늘 반 활동을 직접 써 주세요."}</AiLine>
             <label className="cap" style={{ fontWeight: 700, color: "var(--ink2)" }}>오늘 반 활동</label>
-            <EditField label="오늘 반 활동" persisted max={2000} value={manual} onChange={setManual} placeholder="예) 낙엽을 주워 크기대로 놓아 봤어요." />
+            <EditField label="오늘 반 활동" persisted max={2000} value={manual} onChange={setManual} placeholder="예) 블록으로 긴 다리를 만들어 봤어요." />
             <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
               {!noPhotos ? <button type="button" className="ln" disabled={working || suggest.isPending} onClick={requestSuggestions} style={{ width: "auto", color: "var(--blue-ink)", fontWeight: 700, minHeight: 44 }}>↻ 활동 후보 다시 찾기</button> : <span />}
               <span className="cap num">{manual.length} / 2000</span>
@@ -492,6 +492,9 @@ export function SendPreview({ notes }: { notes: TodayNote[] }) {
       /* 여기서 바로 다시 읽으면 이 화면이 먼저 '보낸 알림장'으로 옮겨 몇 명에게 보냈는지가 사라진다. 옮긴 화면이 새로 읽는다.
          확인 창은 닫지 않고 화면째 옮긴다(useSheetBack: 닫으며 뒤로 가면 옮기던 것이 취소된다) */
       void qc.invalidateQueries({ queryKey, refetchType: "none" });
+      void qc.invalidateQueries({ queryKey: ["v2-inbox", "note-batches", "needs_review"] });
+      void qc.invalidateQueries({ queryKey: ["v2-sum-notes"] });
+      void qc.invalidateQueries({ queryKey: ["cards"] });
       toast({ kind: "ok", title: `${sentCount}명에게 알림장을 보냈어요` });
       nav(`/teacher/notes/history?date=${today}`, { replace: true, state: { sentCount } });
     },

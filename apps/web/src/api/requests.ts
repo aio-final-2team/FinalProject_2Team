@@ -47,7 +47,7 @@ export type RequestDetail = {
   timeline: { label: string; at: string; stage?: "received" | "review" | "answered" | "closed" | null }[];
   /** 돌봄 메모 확인 대기(서버 #377). 서버가 아직 안 주면 없다 */
   memory_candidates?: { id: number; child_name: string; content: string }[];
-  consultation?: { slots: Slot[]; booking: { id: string; room: string; period: { start: string; end: string }; mode?: "in_person" | "video"; expected_end_at?: string | null } | null; cancellations?: Cancellation[]; /** 바란 때에 빈 시간이 없어 다른 때만 왔다 */ off_wish?: boolean;
+  consultation?: { slots: Slot[]; chosen_slots?: Slot[]; booking: { id: string; room: string; period: { start: string; end: string }; mode?: "in_person" | "video"; expected_end_at?: string | null } | null; cancellations?: Cancellation[]; /** 바란 때에 빈 시간이 없어 다른 때만 왔다 */ off_wish?: boolean;
     requested_mode?: "in_person" | "video" | null; open_hours?: { opens: string; closes: string } | null; /** 바란 때가 모두 원이 상담하는 시간 밖이다 */ outside_hours?: boolean;
     /** 선생님께 여쭤보고 답을 기다린다 */ asked_teacher?: boolean; /** 고를 시간이 없을 때 묻는 말 */ question?: string | null; /** '맞는 시간이 없어요'로 내가 알린 때 */ wishes?: { text: string; at: string }[] } | null;
   sources?: { document_title: string; location: string | null; effective_from: string | null }[];

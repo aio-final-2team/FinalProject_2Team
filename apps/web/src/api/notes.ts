@@ -89,7 +89,12 @@ export function useSendNotes(classroomId?: string, date?: string) {
   return useMutation({
     mutationFn: () =>
       api<{ sent_count: number }>("/api/v1/daily-notes/send", { method: "POST", body: JSON.stringify({ classroom_id: classroomId, note_date: date }) }),
-    onSettled: () => qc.invalidateQueries({ queryKey: ["notes", classroomId, date] }),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ["v2-inbox", "note-batches", "needs_review"] });
+      void qc.invalidateQueries({ queryKey: ["v2-sum-notes"] });
+      void qc.invalidateQueries({ queryKey: ["cards"] });
+      return qc.invalidateQueries({ queryKey: ["notes", classroomId, date] });
+    },
   });
 }
 
@@ -127,7 +132,8 @@ export function useResetNotes(classroomId: string | undefined, date: string) {
     mutationFn: () => api<NoteReset>("/api/v1/qa/daily-notes/reset", { method: "POST", body: JSON.stringify({ classroom_id: classroomId, note_date: date }) }),
     onSuccess: () => {
       if (classroomId) clearInputId(classroomId, date);
-      for (const k of ["notes", "draft-job", "cards", "notifications"]) qc.invalidateQueries({ queryKey: [k] });
+      for (const k of ["notes", "draft-job", "cards", "notifications", "v2-sum-notes"]) qc.invalidateQueries({ queryKey: [k] });
+      void qc.invalidateQueries({ queryKey: ["v2-inbox", "note-batches", "needs_review"] });
       window.dispatchEvent(new Event("yuchion:notes-reset"));
     },
   });
@@ -157,7 +163,12 @@ export function useCorrectNote(classroomId?: string, date?: string) {
     onSuccess: (note) => {
       qc.setQueryData<NotePage>(["notes", classroomId, date], updateNote(note));
     },
-    onSettled: () => qc.invalidateQueries({ queryKey: ["notes", classroomId, date] }),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ["v2-inbox", "note-batches", "needs_review"] });
+      void qc.invalidateQueries({ queryKey: ["v2-sum-notes"] });
+      void qc.invalidateQueries({ queryKey: ["cards"] });
+      return qc.invalidateQueries({ queryKey: ["notes", classroomId, date] });
+    },
   });
 }
 

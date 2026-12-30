@@ -44,11 +44,43 @@ def detail(user, request_id):
                 timeline.append(TimelineItem(label=text, at=e.created_at, stage=stage))
         consultation = None
         if req.type == "consultation":
+            all_slots = store.slots_of_request(req.id)
+            visible_slots = [
+                s for s in all_slots if s.status != "discarded"
+                and (s.status != "proposed" or not store.slot_conflicts(req.org_id, s.teacher_id, s.room_id, s.period, req.consult_mode))
+            ]
+            booking = consultation_video.confirmed(req.id)
+            chosen_rows = sorted(
+                (s for s in all_slots if s.chosen_at is not None),
+                key=lambda s: (s.chosen_at, s.round, s.rank, s.id),
+                reverse=True,
+            )
+            current_chosen = [s for s in visible_slots if s.status == "chosen_by_parent"]
+            if booking:
+                confirmed_slot = next((s for s in visible_slots if s.status == "confirmed"), None)
+                group = ((confirmed_slot.card_id, confirmed_slot.round) if confirmed_slot
+                         else ((chosen_rows[0].card_id, chosen_rows[0].round) if chosen_rows else None))
+                chosen_slots = sorted(
+                    (s for s in chosen_rows if (s.card_id, s.round) == group),
+                    key=lambda s: (s.round, s.rank, s.id),
+                ) if group else []
+            elif current_chosen:
+                chosen_slots = current_chosen
+            elif req.status in ("completed", "rejected") and chosen_rows:
+                group = (chosen_rows[0].card_id, chosen_rows[0].round)
+                chosen_slots = sorted(
+                    (s for s in chosen_rows if (s.card_id, s.round) == group),
+                    key=lambda s: (s.round, s.rank, s.id),
+                )
+            else:
+                chosen_slots = []
             consultation = ConsultationOut(slots=[
                 SlotOut(id=s.id, period=Period(**s.period), room=store.room_name(s.room_id), status=s.status)
-                for s in store.slots_of_request(req.id) if s.status != "discarded"
-                and (s.status != "proposed" or not store.slot_conflicts(req.org_id, s.teacher_id, s.room_id, s.period, req.consult_mode))
-            ], booking=consultation_video.confirmed(req.id), requested_mode=req.consult_mode,
+                for s in visible_slots
+            ], chosen_slots=[
+                SlotOut(id=s.id, period=Period(**s.period), room=store.room_name(s.room_id), status=s.status)
+                for s in chosen_slots
+            ], booking=booking, requested_mode=req.consult_mode,
                 cancellations=cancellation.history(req.id), open_hours={"opens": "09:00", "closes": "18:00"},
                 wishes=[{"text": e.detail["preferred_times"], "at": e.created_at} for e in events if e.detail.get("preferred_times")])
         care_state = care.view(req) if req.type in CARE_REQUEST_TYPES else None
