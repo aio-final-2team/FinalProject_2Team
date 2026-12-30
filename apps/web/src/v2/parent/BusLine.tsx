@@ -44,7 +44,7 @@ export function BusCard({ b }: { b: BusActive }) {
   const v = useBusView(b);
   const { at, me, eta } = v;
   const left = Math.floor((Date.parse(b.estimated_arrival_at ?? "") - Date.now()) / 60_000);
-  const title = at == null ? "버스 위치를 받고 있어요" : v.arrived_at ? "우리 정류장에 왔어요" : left > 0 ? `${left}분 뒤 도착` : "곧 도착해요";
+  const title = at == null ? "아직 버스 위치가 없어요" : v.arrived_at ? "우리 정류장에 왔어요" : left > 0 ? `${left}분 뒤 도착` : "곧 도착해요";
   const time = at == null ? "" : v.arrived_at ? `${hm(v.arrived_at)} 도착` : `${eta}쯤`;
   const now = at == null || v.arrived_at ? "" : where(v, at);
   const x = (i: number) => `${me > 0 ? (i / me) * 100 : 100}%`;
@@ -71,7 +71,7 @@ function BusHead({ v, id, tail }: { v: View; id?: string; tail?: string }) {
   const next = v.stops.find((s) => !s.arrived_at)?.name ?? "";
   return (
     <div>
-      <h2 className="psheet-ttl" id={id}>{v.at == null ? "버스 위치를 받고 있어요" : v.arrived_at ? "버스가 우리 정류장에 왔어요" : `${next}${ro(next)} 가고 있어요`}</h2>
+      <h2 className="psheet-ttl" id={id}>{v.at == null ? "아직 버스 위치가 없어요" : v.arrived_at ? "버스가 우리 정류장에 왔어요" : `${next}${ro(next)} 가고 있어요`}</h2>
       <p className="bussub">{v.at == null ? "위치가 들어오면 도착 시각을 알려 드려요" : v.arrived_at ? <><b>{hm(v.arrived_at)}</b>에 도착했어요</> : <>우리 정류장에 <b>{v.eta}쯤</b> 도착해요</>}{tail}</p>
     </div>
   );

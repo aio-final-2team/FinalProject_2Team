@@ -198,7 +198,7 @@ function Running({ run, routes, onUpdate, onEnd }: { run: Saved; routes: Route[]
     try { await api(`/api/v1/bus/runs/${run.id}/end`, { method: "POST" }); onEnd(run, false); }
     catch (e) {
       if (e instanceof ApiError && (e.status === 409 || e.status === 404)) onEnd(run, true);
-      else setErr("운행을 끝내지 못했어요. 다시 눌러 주세요. 자동으로 끝나지 않아요.");
+      else setErr("운행을 끝내지 못했어요. 다시 눌러 주세요. 10분 동안 위치가 오지 않으면 자동으로 끝나요.");
     } finally { setBusy(false); }
   };
   const next = path.find((s) => !run.stop_arrivals[s.id]);
