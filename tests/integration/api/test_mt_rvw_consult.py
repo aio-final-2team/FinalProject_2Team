@@ -73,12 +73,12 @@ def reassigned(chosen, client, teacher, director):
 def test_reassigned_card_is_read_only_for_previous_teacher(web, reassigned, client):
     url, cid, _, _ = reassigned
     page = forward_cards(web, client, url)
-    web[1]("teacher", f"/teacher/old/inbox/{cid}?filter=judge")
-    bar = page.locator("article [data-bottom-bar]")
+    web[1]("teacher", f"/teacher/inbox/{cid}?filter=judge")
+    bar = page.locator(".bbar")
     bar.wait_for()
     page.get_by_text("검토 상태를 확인하고 있어요").wait_for(state="hidden")
     assert not bar.get_by_role("button").count(), "재배정 뒤 옛 담당자에게 거절·확정이 열림"
-    assert page.get_by_role("radio").is_disabled() and not web[2]
+    assert not page.get_by_role("button", name="이 시간으로 확정").count() and not web[2]
 
 
 @pytest.mark.parametrize("consultation_backend", ["db"], indirect=True)

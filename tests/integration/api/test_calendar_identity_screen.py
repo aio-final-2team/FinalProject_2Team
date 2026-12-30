@@ -8,7 +8,7 @@ import pytest
 
 from tests.integration.api.test_mt_web_reviews import browser as browser, web as web
 
-PATHS = ["/teacher/calendar?date=2026-12-29", "/teacher/old/calendar", "/teacher/home"]
+PATHS = ["/teacher/calendar?date=2026-12-29", "/teacher/calendar", "/teacher/home"]
 
 
 def uid(n):
@@ -39,7 +39,7 @@ def check(web, width, path, case, items, groups):
         expect(part.first).to_be_visible()
     shots = Path(os.environ.get("W13_SHOTS", "var/test-artifacts/calendar-identity"))
     shots.mkdir(parents=True, exist_ok=True)
-    name = "home" if path.endswith("home") else "old" if "/old/" in path else "calendar"
+    name = "home" if path.endswith("home") else "calendar-date" if "?date=" in path else "calendar"
     page.screenshot(path=str(shots / f"{case}-{name}-{width}.png"), full_page=True)
     if path == "/teacher/home":
         expect(part.locator(".acount")).to_have_attribute("aria-label", f"{len(groups)}건")
@@ -49,6 +49,9 @@ def check(web, width, path, case, items, groups):
         actual = [sorted(card.locator("a").all_text_contents()) for card in part.all()]
         expected = [sorted(item["document_title"] for item in group) for group in groups]
         assert sorted(actual) == sorted(expected), "[TEST] 다른 행사 자료가 섞이거나 같은 행사 자료가 빠짐"
+        actual_links = [sorted(card.locator("a").evaluate_all("links => links.map(a => a.getAttribute('href'))")) for card in part.all()]
+        expected_links = [sorted(f"/teacher/class/{item['document_id']}" for item in group) for group in groups]
+        assert sorted(actual_links) == sorted(expected_links), "[TEST] 각 행사 원문 주소를 그대로 열어야 해요"
         for card in part.all():
             assert card.locator("dt").count() == 2
     assert not writes

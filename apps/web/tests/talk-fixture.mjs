@@ -4,7 +4,7 @@ export function useState(initial){const s=globalThis.talk,i=s.index++;if(!(i in 
 return [s.states[i],v=>s.states[i]=typeof v==='function'?v(s.states[i]):v];}`;
 export const nodes = n => n && typeof n==='object' ? [n,...[n.props?.children].flat(Infinity).flatMap(nodes)] : [];
 export const text = n => typeof n==='string'||typeof n==='number' ? String(n) : [n?.props?.children].flat(Infinity).map(x=>x===undefined? '':text(x)).join('');
-export const requestScreen = () => fixture(`export {RequestThread} from '@/features/parent/RequestDetailPage';`, {
+export const requestScreen = () => fixture(`export {RequestThread} from '@/v2/parent/RequestThread';`, {
   '@/api/requests': `export const useRequest=()=>({data:globalThis.talk.detail});
     export const useCancelRequest=()=>({}),useConfirmRequest=useCancelRequest,usePatchCare=useCancelRequest,usePostMessage=useCancelRequest;
     export const TYPE_LABEL={inquiry:'문의',complaint:'민원',consultation:'상담'};export const reqTitle=v=>v;export const slotLabel=()=>'';`,

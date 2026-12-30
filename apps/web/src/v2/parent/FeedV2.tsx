@@ -12,7 +12,7 @@ import { useSheetBack } from "@/components/useSheetBack";
 import { useToast } from "@/components/Toast";
 import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
 import { nameI, noMd } from "@/domain/notes";
-import { NeighborhoodActions } from "@/features/feed/NeighborhoodFeed";
+import { NeighborhoodActions } from "@/v2/parent/NeighborhoodActions";
 import { ComposeV2 } from "./ComposeV2";
 import { MeetupsV2 } from "./MeetupsV2";
 import PhotoZoom from "./PhotoZoom";

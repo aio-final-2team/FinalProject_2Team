@@ -9,7 +9,7 @@ const { default: Buddy, ApiError } = await fixture(`export { default } from '@/v
   '@/api/notes': 'export const useNoteReply = () => ({});',
   '@/api/requests': `export const TYPE_LABEL = {}, useMyRequests = () => ({}), usePickupGuardians = () => ({data:globalThis.guardians ?? []}), useCreateRequest = () => ({mutate: (v, callbacks) => {globalThis.created.push(v); globalThis.sendCallbacks = callbacks;}}); export const addToSent = () => {};`,
   '@/api/staff': 'export const kstDate = () => "2026-12-30";',
-  '@/features/parent/RequestDetailPage': 'export const RequestThread = () => null;',
+  '@/v2/parent/RequestThread': 'export const RequestThread = () => null;',
   '@/v2/parent/data': 'export const useChild = () => ({child:{id:"c",display_name:"나래"},kids:[]}), useNotesOn = () => ({}), md = x => x, ro = x => x, isOpen = () => true, BUDDY = "";',
   '@/v2/parent/BuddyFound': 'export const dayFull = x => x, dayName = x => x, spans = x => x.join(), Found = () => null, remainingLine = () => "";',
   '@/v2/parent/careDays': `export const readDays = async (...a) => {globalThis.reads.push(a); return globalThis.readResult;}, daysOf = w => w.dates ?? (w.date ? [w.date] : w.unclear ? [] : ["2026-12-30"]), whenOf = x => ({date:x.date}), changedLine = () => "날짜 확인", DayPick = () => null, ClosedNote = () => null;`,

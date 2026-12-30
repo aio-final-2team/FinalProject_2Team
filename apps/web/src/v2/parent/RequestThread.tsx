@@ -1,24 +1,24 @@
 import { isReading, RequestReading } from "@/v2/parent/RequestReading";
 import { isCancelled, progressTimes } from "@/domain/status";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
-import { Link, useParams } from "react-router";
+import { Link } from "react-router";
 import { confirmedLine } from "@/v2/parent/consultTime";
 import { slotLabel, TYPE_LABEL, useCancelRequest, useConfirmRequest, usePatchCare, usePostMessage, useRequest, type Cancellation, type LinkedRequest, type RequestDetail, reqTitle } from "@/api/requests";
 import { toHHMM } from "@/v2/live/careClock";
 import { ApiError } from "@/api/client";
 import { RELATION_LABEL } from "@/api/account";
-import { carePatch, careSaved, type CareKey } from "./careEdit";
+import { carePatch, careSaved, type CareKey } from "@/features/parent/careEdit";
 import { ClosedNote, DayInput, useClosedName } from "@/v2/parent/careDays";
 import { dayName } from "@/v2/parent/BuddyFound";
 import { kstDate } from "@/api/staff";
-import { ConsultSlots } from "./ConsultSlots";
+import { ConsultSlots } from "@/features/parent/ConsultSlots";
 import { PrimaryButton } from "@/components/Dock";
 import { Icon } from "@/components/Icon";
-import { BuddyLine, BuddyThinking, Decide, Mine, Quick, RequestsTabLink, type QuickTone } from "./chat";
-import { statusTone } from "./parts";
+import { BuddyLine, BuddyThinking, Decide, Mine, Quick, RequestsTabLink, type QuickTone } from "@/features/parent/chat";
+import { statusTone } from "@/features/parent/parts";
 import { ScreenTop } from "@/components/ScreenTop";
 import { QueryState } from "@/components/QueryState";
-import { MemoryCandidates } from "./MemoryCandidates";
+import { MemoryCandidates } from "@/features/parent/MemoryCandidates";
 import { ro, term } from "@/domain/wording";
 
 const STEPS = ["접수", "선생님 확인", "답변", "완료"];
@@ -82,10 +82,6 @@ function SplitLine({ x }: { x: LinkedRequest }) {
 /** 여러 날 부탁의 다른 날. 누르면 그날 요청으로 간다 */
 const Days = ({ items }: { items: LinkedRequest[] }) => <>{items.map((x, i) => <Fragment key={x.id}>{i ? ", " : ""}<Link to={`/parent/requests/${x.id}`} className="font-semibold text-accent-ink underline underline-offset-2">{x.care_date ? careDay(x.care_date) : "다른 날"}</Link></Fragment>)}</>;
 
-export function RequestDetailPage() {
-  const { requestId } = useParams();
-  return <RequestThread requestId={requestId} />;
-}
 type Entry = { who: "me" | "buddy"; text: ReactNode; error?: boolean };
 
 /**

@@ -411,7 +411,7 @@ const { default: Buddy } = await fixture(`export { default } from '@/v2/parent/B
     export const useCreateRequest = () => ({ mutate: () => {} });
     export const addToSent = (id, body) => { (globalThis.__attached ??= []).push([id, body]); return Promise.resolve({}); };`,
   '@/api/staff': `export const kstDate = () => "2026-12-30";`,
-  '@/features/parent/RequestDetailPage': `export const RequestThread = () => null;`,
+  '@/v2/parent/RequestThread': `export const RequestThread = () => null;`,
   '@/v2/parent/data': `export const useChild = () => ({ child: { id: "c1", display_name: "하늘" }, kids: [{ id: "c1", display_name: "하늘" }], pick: () => {} });
     export const useNotesOn = () => ({});
     export const useBookedConsults = () => ({ coming: [], start: () => null, isOver: () => false, loading: !!globalThis.__consultsLoading });

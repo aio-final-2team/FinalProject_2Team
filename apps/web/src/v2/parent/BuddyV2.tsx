@@ -13,7 +13,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
 import { api, ApiError } from "@/api/client";
 import { useNoteReply } from "@/api/notes";
-import { RequestThread } from "@/features/parent/RequestDetailPage";
+import { RequestThread } from "@/v2/parent/RequestThread";
 import { RELATION_LABEL } from "@/api/account";
 import { addToSent, TYPE_LABEL, useCreateRequest, useMyRequests, usePickupGuardians, type CareInput, type RequestDetail, type RequestSummary, type RequestType } from "@/api/requests";
 import { kstDate } from "@/api/staff";

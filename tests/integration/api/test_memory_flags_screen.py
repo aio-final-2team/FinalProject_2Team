@@ -8,7 +8,7 @@ from tests.integration.api.test_mt_web_reviews import browser as browser, web as
 
 
 @pytest.mark.parametrize("width", [390, 1280])
-@pytest.mark.parametrize("path", ["/teacher/memory", "/teacher/old/memory", "/director/memory"])
+@pytest.mark.parametrize("path", ["/teacher/memory", "/director/memory"])
 def test_written_and_legacy_text_survive_and_generated_reason_folds(web, width, path):
     page, open_page, writes, _ = web
     page.set_viewport_size(dict(width=width, height=900))

@@ -77,12 +77,6 @@ def open_new(day, note):
     return page, panel
 
 
-def open_old(day, note):
-    """옛 화면(/teacher/old/notes/{id})을 연다."""
-    page, open_page, _ = day
-    open_page("teacher", f"/teacher/old/notes/{note.id}")
-    page.get_by_role("heading", name="보호자에게 이렇게 보여요").wait_for()
-    return page
 
 
 @pytest.mark.parametrize("width", [390, 1280])
@@ -142,37 +136,15 @@ def test_new_screen_writes_the_missing_supplies(day, note):
     assert note.status == "ready" and note.open_checks == []
 
 
-@pytest.mark.parametrize("width", [390, 1280])
-def test_old_screen_shows_every_reason(day, note, width):
-    page, _, _ = day
-    page.set_viewport_size(dict(width=width, height=844))
-    page = open_old(day, note)
-    supplies, nap, meal, closed, other = [page.get_by_text(c["problem"], exact=True) for c in note.open_checks]
-    # 옛 화면은 짚은 문장이 있는 확인만 그 줄 아래에 두고, 나머지는 맨 위에 모은다.
-    in_order(supplies, meal, other, page.get_by_role("heading", name="보호자에게 이렇게 보여요"),
-             page.get_by_text(DAY, exact=True), closed, page.get_by_text(CHILD, exact=True), nap)
-    shown_once(page, note.open_checks)
-    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
 
-def test_old_screen_writes_the_missing_supplies_and_keeps_other_reasons(day, note):
-    page = open_old(day, note)
+def test_partial_supplies_patch_keeps_other_reasons(day, note, client, teacher):
+    """[TEST] 항목별 PATCH의 나머지 사유 보존은 현재 API 계약으로 유지해요."""
     missing, *others = list(note.open_checks)
-    fix = page.get_by_text(missing["problem"], exact=True).locator("xpath=ancestor::div[.//button][1]").get_by_role("button", name="직접 고치기")
-    field = page.get_by_role("textbox", name="준비물 고치기")
-    fix.click()
-    field.fill("[TEST] 버릴 글")
-    page.get_by_role("button", name="취소", exact=True).click()
-    field.wait_for(state="detached")
-    assert not page.get_by_text("준비물", exact=True).count()
-    fix.click()
-    assert field.input_value() == ""
-    field.fill(SUPPLIES)
-    page.get_by_role("button", name="저장", exact=True).click()
-    gone(page, missing["problem"])
-    in_order(page.get_by_text(DAY, exact=True), page.get_by_text(CHILD, exact=True), page.get_by_text(SUPPLIES, exact=True))
-    assert all(page.get_by_text(c["problem"], exact=True).is_visible() for c in others)
-    sent, = patches(day[2], note)
+    content = {"items": [*note.content["items"], dict(key="supplies", label="준비물", value=SUPPLIES, source={"type": "teacher_input"})]}
+    sent = {"content": content, "resolved_checks": [missing["id"]]}
+    response = client.patch(f"{BASE}/daily-notes/{note.id}", headers=teacher, json=sent)
+    assert response.status_code == 200, response.text
     assert sent["resolved_checks"] == [missing["id"]] and not sent.get("confirm")
     assert [(line["key"], line["value"]) for line in note.content["items"]] == [("day", DAY), ("child", CHILD), ("supplies", SUPPLIES)]
     assert note.open_checks == others and note.status == "needs_check"

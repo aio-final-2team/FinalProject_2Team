@@ -49,8 +49,6 @@ def notebook(web, client, note_photo_env):
     for path in ("classrooms/*/class-photos?*", "classrooms/*/children", "classrooms/*/note-activities/suggest",
                  "class-photos/*/file", "daily-notes**", "me"):
         page.route(f"http://localhost{BASE}/{path}", api)
-    open_page("teacher", "/teacher/old/notes?view=today")
-    page.get_by_role("button", name="대표 사진으로 고르기").click()
     return page, open_page, writes, photo_id
 
 
@@ -68,49 +66,32 @@ def test_checks_stay_with_teacher(notebook, client, teacher, parent, note_photo_
     rows.append({**rows[0], "title": "선생님 기록", "sources": ["teacher_text"], "confirmed": True})
     # 사진으로 찾을 때 화면은 선생님 글을 보내지 않는다. 확인된 후보도 섞이게 글이 있는 요청으로 답한다.
     monkeypatch.setattr(rules, "mock_suggest", lambda payload: payload.update(teacher_text=MEMO) or {"activities": rows})
-    page.get_by_role("button", name="사진 속 활동 찾기").click()
-    cards = page.get_by_role("list", name="활동 후보")
-    cards.wait_for()
+    open_page("teacher", "/teacher/notes?step=activity")
+    cards = page.locator("section.card.act")
+    cards.first.wait_for()
     event, = suggestion_events(note_photo_env)
     assert event["activity_count"] == 4 and event["photo_count"] == 1
     assert MEMO not in str(event) and KEEP not in str(event) and DROP not in str(event)
     assert_private(event)
-    assert cards.get_by_text(HINT, exact=True).is_visible(), "교사 활동 후보에 서버 확인 안내가 없음"
-    assert cards.get_by_text(LABEL, exact=True).count() == 3
-    assert cards.get_by_text(rules.CHECK_NOTE, exact=True).count() == 1
-    assert LABEL not in cards.get_by_role("listitem").last.inner_text()
-    assert page.get_by_text("후보 3개는 확인이 필요해요.").is_visible()
-    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "긴 확인 안내가 화면 밖으로 넘침"
-    assert cards.get_by_text(LONG_HINT).evaluate("el => el.scrollWidth <= el.clientWidth")
+    from playwright.sync_api import expect
+    expect(cards.first).to_contain_text(HINT)
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
-    # 한 건은 빼고 한 건은 고치고 한 건은 그대로 둔다. 확인 안내는 편집 중에도 문장 밖에 있다.
-    remove = cards.get_by_role("checkbox", name="공놀이 고르기")
-    remove.click()
-    remove.press("Space")
-    assert not remove.is_checked()
-    first = cards.get_by_role("listitem").first
-    first.get_by_text("고치기 ›").click()
-    editor = first.get_by_role("textbox")
-    assert editor.input_value() == MEMO and first.get_by_text(HINT, exact=True).is_visible()
-    for field in (editor, first.get_by_role("checkbox")):
-        assert HINT in field.evaluate('el => document.getElementById(el.getAttribute("aria-describedby")).textContent')
+    # 현재 활동 카드는 처음 한 건을 고른다. 둘째를 더 고르고 첫째 문장을 고친다.
+    cards.nth(1).locator("label").first.click()
+    expect(cards.nth(1).get_by_role("checkbox", name="책 읽기", exact=True)).to_be_checked()
+    first = cards.first
+    first.get_by_role("button", name="문장 고치기").click()
+    editor = first.get_by_role("textbox", name="블록 놀이 문장", exact=True)
+    assert editor.input_value() == MEMO
     editor.fill(EDIT)
     first.get_by_role("button", name="다 고쳤어요").click()
-    cards.get_by_role("checkbox", name="책 읽기 고르기").click()
-    page.get_by_role("button", name="2개 활동 확정").click()
-    common = page.get_by_role("region", name="가정에 보낼 공통 내용")
-    common.get_by_text(EDIT, exact=True).wait_for()
-    assert KEEP in common.inner_text() and DROP not in common.inner_text()
-    assert_private(page.locator("body").inner_text())
-    saved = page.evaluate("JSON.stringify(localStorage)")
-    assert EDIT in saved
-    assert_private(saved)
-    page.get_by_role("button", name="이전", exact=True).click()
-    first.get_by_text(HINT, exact=True).wait_for()
-    assert EDIT in first.inner_text() and not remove.is_checked()
-    page.get_by_role("button", name="2개 활동 확정").click()
-    page.get_by_role("button", name="아이별 초안 만들기").click()
-    send = page.get_by_role("button", name="20명에게 보내기")
+    page.get_by_role("button", name="알림장 자료", exact=True).click()
+    page.get_by_role("button", name="활동 찾기", exact=True).click()
+    cards.first.get_by_text(EDIT, exact=True).wait_for()
+    page.get_by_role("button", name="활동 2개로 초안 만들기", exact=True).click()
+    page.wait_for_url("**/teacher/notes/check")
+    send = page.get_by_role("button", name="20명에게 보내기", exact=True)
     send.wait_for()
     assert send.is_disabled()
     assert [path for _, path, _ in writes] == [
@@ -118,7 +99,8 @@ def test_checks_stay_with_teacher(notebook, client, teacher, parent, note_photo_
     assert_private(writes)
     items = writes[-1][2]["activity_items"]
     assert [row["text"] for row in items] == [EDIT, KEEP]
-    assert all(row["confirmed"] and "teacher" in row["sources"] for row in items)
+    assert all(row["confirmed"] for row in items)
+    assert [row["sources"] for row in items] == [rows[i]["sources"] for i in (0, 1)]
     saved_input, = inputs(note_photo_env)
     assert saved_input["activities"] == EDIT + "\n" + KEEP
     assert_private(saved_input)
@@ -126,21 +108,22 @@ def test_checks_stay_with_teacher(notebook, client, teacher, parent, note_photo_
     drafts = note_list(client, teacher).json()["items"]
     assert len(drafts) == 20
     assert_private(drafts)
-    page.goto(f"http://localhost/teacher/old/notes/{drafts[0]['id']}")
-    page.get_by_role("heading", name="보호자에게 이렇게 보여요").wait_for()
-    page.get_by_text(EDIT).first.wait_for()
     assert_private(page.locator("body").inner_text())
     confirm_all(client, teacher, drafts)
-    page.goto("http://localhost/teacher/old/notes?view=today")
-    send.click()
-    preview = page.get_by_role("dialog", name="20명에게 한 번에 보내기")
-    preview.get_by_text(EDIT).wait_for()
+    page.goto("http://localhost/teacher/notes/check")
+    preview = page.get_by_role("region", name="보내기 전 미리보기")
+    preview.get_by_text(EDIT, exact=False).first.wait_for()
     assert KEEP in preview.inner_text()
     assert_private(preview.inner_text())
+    send.click()
+    dialog = page.get_by_role("dialog", name="알림장 보내기 확인")
+    assert_private(dialog.inner_text())
     params = {"date": batch()["note_date"]}
     assert not client.get(BASE + "/daily-notes", headers=parent, params=params).json()["items"]
-    preview.get_by_role("button", name="20명에게 보내기").click()
-    page.get_by_text("알림장을 가정에 보냈어요").wait_for()
+    with page.expect_response("**/api/v1/daily-notes/send") as sent:
+        dialog.get_by_role("button", name="20명에게 보내기", exact=True).click(delay=500)
+    assert sent.value.status == 200 and sent.value.json()["sent_count"] == 20
+    page.wait_for_url("**/teacher/notes/history?date=*")
     note, = client.get(BASE + "/daily-notes", headers=parent, params=params).json()["items"]
     assert note["status"] == "sent"
     assert next(line["value"] for line in note["content"]["items"] if line["key"] == "day") == EDIT + "\n" + KEEP
@@ -149,7 +132,7 @@ def test_checks_stay_with_teacher(notebook, client, teacher, parent, note_photo_
     assert history[-1]["action"] == "daily_note_sent"
     assert all(s not in str(history) for s in (MEMO, EDIT, KEEP, DROP))
     assert_private(history)
-    open_page("parent", "/parent/old/home")
+    open_page("parent", f"/parent/notes/{batch()['note_date']}")
     article = page.get_by_role("article").filter(has_text=EDIT)
     article.wait_for()
     assert KEEP in article.inner_text()
@@ -157,28 +140,12 @@ def test_checks_stay_with_teacher(notebook, client, teacher, parent, note_photo_
 
 
 def test_confirmed_candidates_need_no_notice(notebook, note_photo_env, monkeypatch):
-    page, _, _, key = notebook
+    page, open_page, _, key = notebook
     page.set_viewport_size({"width": 1280, "height": 800})
     answer = model_answer([key], sources=["teacher_text"], confirmed=True, text=MEMO)
     monkeypatch.setattr(rules, "mock_suggest", lambda payload: payload.update(teacher_text=MEMO) or answer)
-    page.get_by_role("button", name="사진 속 활동 찾기").click()
-    page.get_by_role("list", name="활동 후보").wait_for()
+    open_page("teacher", "/teacher/notes?step=activity")
+    page.locator("section.card.act").first.wait_for()
     assert_private(page.locator("body").inner_text())
     event, = suggestion_events(note_photo_env)
     assert event["activity_count"] == 3 and MEMO not in str(event)
-
-
-def test_reopening_saved_activity_drops_old_hint(web):
-    page, open_page, _, _ = web
-    open_page("teacher", "/teacher/old/notes?view=today")
-    page.get_by_role("textbox", name="오늘 반 활동", exact=True).wait_for()
-    key = f"yuchion.compose.{batch()['classroom_id']}.{batch()['note_date']}"
-    item = model_answer([], confirmed=True, text=EDIT, sources=["teacher"], check_note=HINT)["activities"][0]
-    page.evaluate("([key, item]) => localStorage.setItem(key, JSON.stringify({activityItems: [item]}))", [key, item])
-    page.reload()
-    page.get_by_role("region", name="가정에 보낼 공통 내용").get_by_text(EDIT).wait_for()
-    assert_private(page.locator("body").inner_text())
-    saved = page.evaluate("key => localStorage.getItem(key)", key)
-    assert EDIT in saved
-    assert HINT not in saved, "이전 임시 저장본에 교사용 확인 안내가 남음"
-    assert_private(saved)

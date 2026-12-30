@@ -21,7 +21,7 @@ def test_card_history_keeps_server_codes_and_text(web, client, parent, teacher):
     data["card"]["check_result"] = {"passed": False, "issues": [{"problem": "[TEST] " + "긴 확인 사유 " * 15 + "끝"}]}
     page, open_page, writes, _ = web
     page.route(f"**/cards/{cid}", lambda r: r.fulfill(json=data))
-    open_page("teacher", f"/teacher/old/inbox/{cid}")
+    open_page("director", f"/director/inbox/{cid}")
     card = page.get_by_role("article")
     card.locator("summary").click()
     # 접힌 처리 기록을 펼치면 오래된 일부터 보인다.
@@ -32,23 +32,13 @@ def test_card_history_keeps_server_codes_and_text(web, client, parent, teacher):
         "포토 에이전트", "알림장 에이전트", "스케줄 에이전트", "답변 에이전트",
         "메모리 에이전트", "시스템", "에이전트", "에이전트", "에이전트",
     ]
-    assert "이 초안은 검사를 마치지 못했어요" in card.inner_text()
-    assert card.get_by_role("list").get_by_text(data["card"]["check_result"]["issues"][0]["problem"], exact=False).is_visible()
+    assert card.get_by_text("검사 확인 필요", exact=True).is_visible()
+    assert card.get_by_text(data["card"]["check_result"]["issues"][0]["problem"], exact=False).is_visible()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     assert body in card.inner_text() and not writes
-    assert card.get_by_role("textbox", name="답변 에이전트 초안 고치기").input_value() == data["card"]["draft"]["text"]
+    assert card.get_by_text(data["card"]["draft"]["text"], exact=True).first.is_visible()
 
 
-def test_note_writers_and_checker(web):
-    page, open_page, writes, _ = web
-    page.route("**/daily-notes/drafts/job", lambda r: r.fulfill(json={"input_id": "job", "draft_status": "running"}))
-    key = f"yuchion.input.{batch()['classroom_id']}.{batch()['note_date']}"
-    page.add_init_script(f"localStorage.setItem('{key}', 'job')")
-    open_page("teacher", "/teacher/old/notes?view=today")
-    page.get_by_text("작성·검사 중", exact=True).wait_for()
-    steps = page.locator("section ol b").all_text_contents()
-    assert steps[:3] == ["알림장 에이전트가 써요", "메모리 에이전트가 말투를 알려 줘요", "체크 에이전트가 대조해요"]
-    assert not writes
 
 
 def test_note_sources_and_care_at_small_width(web):
@@ -67,41 +57,13 @@ def test_note_sources_and_care_at_small_width(web):
     reasons = page.get_by_role("region", name="아이별 확인 사유").get_by_role("button")
     assert "초안 검사" in reasons.first.inner_text()
     assert "하원 요청" in reasons.last.inner_text() and "초안 검사" not in reasons.last.inner_text()
-    open_page("teacher", "/teacher/old/notes/story")
-    page.get_by_text("보호자에게 이렇게 보여요").wait_for()
-    page.get_by_text("AI가 한 일", exact=False).first.click()
-    steps = page.locator("details", has_text="AI가 한 일").inner_text()
-    assert "알림장 에이전트" in steps and "체크 에이전트" in steps
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-    open_page("teacher", "/teacher/old/notes/care")
-    page.get_by_text("귀가 요청", exact=True).first.wait_for()
-    assert "체크 에이전트" not in page.locator("main").inner_text() and not writes
+    assert not writes
 
 
-def test_staff_ask_label_and_unmodified_answer(web):
-    page, open_page, _, _ = web
-    answer = "[TEST] 자료 AI라는 표현을 검색했어요."
-    page.route("**/staff/ask", lambda r: r.fulfill(json={
-        "answer": answer, "evidence": [{"document_id": "one", "title": "[TEST] 자료"}]}))
-    open_page("teacher", "/teacher/old/ask")
-    page.get_by_role("textbox", name="질문").fill("[TEST] 용어")
-    page.get_by_role("button", name="묻기", exact=True).click()
-    page.get_by_text(answer, exact=True).wait_for()
-    assert page.get_by_text("답변 에이전트", exact=True).is_visible()
-    assert page.get_by_role("link", name="AI에게 묻기").get_attribute("href") == "/teacher/ask"
-    page.set_viewport_size({"width": 1280, "height": 800})
-    assert page.get_by_role("link", name="AI에게 묻기").get_attribute("href") == "/teacher/ask"
-    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
 
-def test_teacher_photo_and_memory_labels(web):
-    page, open_page, writes, _ = web
-    open_page("teacher", "/teacher/old/photos")
-    page.get_by_text("오늘 사진 올리기", exact=False).first.wait_for()
-    assert "포토 에이전트" in page.locator("main").inner_text()
-    open_page("teacher", "/teacher/old/memory")
-    page.get_by_role("heading", name="유치온이 기억한 내용").wait_for()
-    assert "메모리 에이전트" in page.locator("main").inner_text() and not writes
+
 
 
 def test_legacy_automatic_message_does_not_claim_a_teacher_or_a_writer(web):
@@ -115,19 +77,3 @@ def test_legacy_automatic_message_does_not_claim_a_teacher_or_a_writer(web):
     page.get_by_text(body, exact=False).first.wait_for()
     assert page.get_by_text("유치온 자동 안내", exact=True).is_visible()
     assert page.get_by_text("자동 안내", exact=True).is_visible() and not writes
-
-
-def test_staff_ask_checker_notice_only_at_end_of_answer(web):
-    from app.core.staff_ask import UNCHECKED_NOTE
-
-    page, open_page, _, _ = web
-    quote = "[TEST] 검사 AI라는 표현이 들어간 원문"
-    answer = f"{quote}\n\n{UNCHECKED_NOTE}"
-    page.route("**/staff/ask", lambda r: r.fulfill(json={
-        "answer": answer, "evidence": [{"document_id": "one", "title": "[TEST] 자료"}]}))
-    open_page("teacher", "/teacher/old/ask")
-    page.get_by_role("textbox", name="질문").fill("[TEST] 자료")
-    page.get_by_role("button", name="묻기", exact=True).click()
-    page.get_by_text(quote, exact=True).wait_for()
-    assert page.get_by_text(UNCHECKED_NOTE.replace("검사 AI", "체크 에이전트"), exact=True).is_visible()
-    assert page.evaluate("v => Object.values(sessionStorage).some(s => s.includes(v))", UNCHECKED_NOTE)

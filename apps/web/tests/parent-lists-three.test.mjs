@@ -53,7 +53,7 @@ const { requestsHtml } = await fixture(`
   '@/api/notifications': `export const useNotifications = () => ({ isPending: false, data: { items: [] } }); export const useReadNotification = () => ({ mutate() {} });`,
   '@/api/account': `export const RELATION_LABEL = {};`,
   '@/api/staff': `export const kstDate = () => '2026-12-30'; export const kstDay = (s) => s.slice(0, 10); export const useCalendar = () => ({}); export const useChecking = () => ({});`,
-  '@/features/parent/RequestDetailPage': `export const RequestThread = () => null;`,
+  '@/v2/parent/RequestThread': `export const RequestThread = () => null;`,
   '@/v2/parent/ParentV2Layout': `export const Ic = { tConsult: null, tInquiry: null, tComplaint: null, tMed: null, tPickup: null, chev: null, video: null }; export const Top = () => null; export const useBackTo = () => ({ to: '', label: '' });`,
   '@/v2/parent/data': `export const consultStart = (r) => r.consult_start ?? null; export const isOpen = () => false; export const useChild = () => ({ kids: [{ id: 'c1' }] }); export const useTodayRequests = () => ({ reqs: { isPending: false, isError: false, refetch() {} }, items: globalThis.requestRows ?? [] }); export const useBookedConsults = () => ({ coming: [], loading: false, start: (id) => (globalThis.requestRows ?? []).find((r) => r.id === id)?.consult_start ?? null, isOver: () => false }); export const when = (iso) => iso.slice(5, 16).replace('T', ' ');`,
   '@/v2/parent/BState': `export const BState = ({ children }) => children;`,

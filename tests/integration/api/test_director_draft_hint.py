@@ -35,14 +35,18 @@ def prepare(client, parent, teacher, director, *, instruction=True, draft=DRAFT)
 
 
 @pytest.mark.parametrize('width', [390, 1280])
-@pytest.mark.parametrize('surface', ['thread', 'card'])
+@pytest.mark.parametrize('surface', ['thread', 'list'])
 def test_hint_tracks_exact_editing_and_never_blocks_sending(day, client, parent, teacher, director, width, surface):
     from playwright.sync_api import expect
     page, open_page, writes = day
     page.set_viewport_size(dict(width=width, height=900))
     def open_card(cid):
-        open_page('teacher', f'/teacher/old/inbox/{cid}' if surface == 'card' else f'/teacher/inbox/{cid}')
-        field = page.locator('textarea').first if surface == 'card' else page.get_by_role('textbox', name='답장 내용', exact=True)
+        path = '/teacher/inbox' if surface == 'list' else f'/teacher/inbox/{cid}'
+        open_page('teacher', path)
+        if surface == 'list':
+            page.locator(f'a[href="/teacher/inbox/{cid}"]').first.click()
+            page.wait_for_url(f'**/teacher/inbox/{cid}')
+        field = page.get_by_role('textbox', name='답장 내용', exact=True)
         expect(field).to_be_visible()
         return field
     rid, cid = prepare(client, parent, teacher, director)
@@ -64,16 +68,14 @@ def test_hint_tracks_exact_editing_and_never_blocks_sending(day, client, parent,
     page.screenshot(path=str(ASSETS / f'after_{surface}_{width}.png'), full_page=True)
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     with page.expect_response(f'**/api/v1/cards/{cid}/decisions', timeout=15000) as saved:
-        if surface == 'card':
-            page.get_by_role('button', name='승인하고 보내기', exact=True).click()
-            page.get_by_role('dialog').get_by_role('button', name='보내기', exact=True).click(delay=500)
-        else:
-            page.get_by_role('button', name='보내기', exact=True).click()
+        page.get_by_role('button', name='보내기', exact=True).click()
     assert saved.value.status == 200
     sent = client.get(f'{BASE}/requests/{rid}', headers=parent).json()['messages']
     assert sent[-1]['body'] == DRAFT and HINT not in str(sent)
     posted = [body for method, path, body in writes if method == 'POST' and path == f'{BASE}/cards/{cid}/decisions']
     assert posted and all(HINT not in str(body) for body in posted)
+    expected = dict(version=2, decision='approve')
+    assert posted == [expected]
     _, no_instruction = prepare(client, parent, teacher, director, instruction=False)
     open_card(no_instruction)
     expect(page.get_by_text(HINT, exact=True)).to_have_count(0)

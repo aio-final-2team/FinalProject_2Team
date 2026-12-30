@@ -55,33 +55,33 @@ def test_empty_note_keeps_the_existing_card_and_overlong_note_is_rejected(client
     assert 'escalation_note' not in client.get(f'{BASE}/requests/{rid}', headers=parent).json()
 
 
-@pytest.mark.parametrize('surface', ['thread', 'card'])
+@pytest.mark.parametrize('surface', ['thread', 'list'])
 @pytest.mark.parametrize('width', [390, 1280])
 def test_write_save_then_read_as_director_on_both_screens(day, client, parent, teacher, director, surface, width):
     from playwright.sync_api import expect
     page, open_page, writes = day
     page.set_viewport_size(dict(width=width, height=900))
     rid, cid = create(client, parent, teacher, type='inquiry')
-    old = surface == 'card'
-    path = f'/teacher/old/inbox/{cid}' if old else f'/teacher/inbox/{cid}'
+    path = '/teacher/inbox' if surface == 'list' else f'/teacher/inbox/{cid}'
     open_page('teacher', path)
-    page.get_by_role('button', name='원장님께 보고', exact=True).wait_for() if old else page.get_by_role('button', name='더 보기', exact=True).wait_for()
+    if surface == 'list':
+        page.locator(f'a[href="/teacher/inbox/{cid}"]').first.click()
+        page.wait_for_url(f'**/teacher/inbox/{cid}')
+    page.get_by_role('button', name='더 보기', exact=True).wait_for()
     phase = os.getenv('ESC_SCREENSHOT_PHASE', 'after')
     ASSETS.mkdir(parents=True, exist_ok=True)
     if phase == 'before':
         page.screenshot(path=str(ASSETS / f'before_{surface}_{width}_teacher.png'), full_page=True)
         report = escalate(client, teacher, cid, NOTE)
     else:
-        if not old:
-            page.get_by_role('button', name='더 보기', exact=True).click()
-        page.get_by_role('button' if old else 'menuitem', name='원장님께 보고', exact=True).click()
+        page.get_by_role('button', name='더 보기', exact=True).click()
+        page.get_by_role('menuitem', name='원장님께 보고', exact=True).click()
         sheet = page.get_by_role('dialog')
         box = sheet.get_by_role('textbox', name='원장님께 물을 말', exact=True)
         box.fill('가' * 501)
         assert len(box.input_value()) == 500
         box.fill(NOTE)
-        if old:
-            expect(sheet).to_have_css('opacity', '1')
+        expect(sheet).to_have_css('opacity', '1')
         page.screenshot(path=str(ASSETS / f'after_{surface}_{width}_teacher.png'), full_page=True)
         sheet.get_by_role('button', name='보고하기', exact=True).click(delay=500)
         expect(sheet).to_have_count(0)
