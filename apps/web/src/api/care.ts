@@ -40,6 +40,7 @@ export type CareItem = {
   completed_at?: string | null;
   /** 선생님이 직접 적은 실제 투약 시각(HH:MM). 적지 않았으면 null */
   actual_time?: string | null;
+  actual_at?: string | null;
   /** 투약·하원을 할 날 YYYY-MM-DD(KST). 오늘 케어는 이 날짜로 거른다 */
   care_date?: string;
   /** 分리한 부탁의 날짜를 못 정했어요. 확인·완료 전에 보호자가 날짜를 정해요 */
@@ -48,6 +49,7 @@ export type CareItem = {
   care_checks?: ("date" | "sibling" | "other_child" | "medications" | "one_of_meds")[];
   pickup_method?: PickupMethod | null;
   bus_assigned?: boolean | null;
+  bus_unconfirmed?: boolean;
   bus_route_name?: string | null;
   bus_stop_name?: string | null;
   pickup_name?: string | null;
@@ -81,7 +83,7 @@ export const careByDay = (items: CareItem[], today: string) => {
 };
 /** 오늘 할 요청 가운데 선생님이 아직 확인하지 않은 것 */
 export const careToCheck = (c: CareItem, today: string) => c.status === "received" && careDay(c) === today;
-export const CHECK_LABEL: Record<string, string> = { date: "날짜를 못 정해 보낸 날에 뒀어요. 보호자 글을 보고 날짜를 확인해 주세요.", sibling: "형제 요청 글에 함께 적혀 이 아이 칸에도 올렸어요. 맞는지 확인해 주세요.", other_child: "다른 집 아이 이름이 함께 적혀 있어요. 그 아이 칸에는 올리지 않았으니 확인해 주세요.", medications: "글에 약이 둘 이상 적혀 있어요. 위 칸만 보지 말고 보호자 글을 보고 모두 확인해 주세요.", one_of_meds: "보호자가 약을 여러 개 부탁해서 약마다 따로 올라와 있어요. 여기서는 위 칸의 약만 먹여 주세요." };
+export const CHECK_LABEL: Record<string, string> = { date: "날짜를 못 정해 보낸 날에 뒀어요. 보호자 글을 보고 날짜를 확인해 주세요.", sibling: "형제 요청 글에 함께 적혀 이 아이 칸에도 올렸어요. 맞는지 확인해 주세요.", other_child: "다른 집 아이 이름이 함께 적혀 있어요. 그 아이 칸에는 올리지 않았으니 확인해 주세요.", medications: "글에 약이 둘 이상 적혀 있어요. 위 칸만 보지 말고 보호자 글을 보고 모두 확인해 주세요.", pickup_method: "글에서 읽은 하원 방법과 오는 분 칸이 다를 수 있어요. 보호자에게 하원 방법과 오는 분을 확인해 주세요.", one_of_meds: "보호자가 약을 여러 개 부탁해서 약마다 따로 올라와 있어요. 여기서는 위 칸의 약만 먹여 주세요." };
 
 export const MISSING_LABEL: Record<string, string> = { medication_name: "약 이름", medication_dose: "용량", medication_time: "먹일 시간" };
 
@@ -111,14 +113,14 @@ export function useCareDecision() {
   return useMutation({
     /* reject는 사유(reason_text 1~1000자)가 필요하고, 사유는 보호자에게 전달된다 */
     /* result_line·actual_time은 완료 때만 보내는 선택 칸. 비우면 서버가 시각 없는 종류별 기본 문장을 만든다 */
-    mutationFn: async (v: { id: string; decision: "confirm" | "complete" | "reject" | "undo"; version: number; reason_text?: string; result_line?: string; actual_time?: string; pickup_check?: PickupCheckMethod; type?: CareType }) => {
+    mutationFn: async (v: { id: string; decision: "confirm" | "complete" | "reject" | "undo"; version: number; reason_text?: string; result_line?: string; actual_time?: string; pickup_check?: PickupCheckMethod; bus_check?: boolean; type?: CareType }) => {
       /* 등록된 인계자로 접수된 귀가 요청은 confirm·complete에 같은 pickup_guardian_id를 다시 보낸다(문서 3.27). 미등록이면 생략한다 */
       let guardian: string | undefined;
       if (v.type === "pickup" && v.decision !== "reject" && v.decision !== "undo") {
         const d = await api<{ care?: { pickup_guardian_id?: string | null } | null }>(`/api/v1/requests/${v.id}`).catch(() => null);
         guardian = d?.care?.pickup_guardian_id ?? undefined;
       }
-      return api(`/api/v1/requests/${v.id}/care-decisions`, { method: "POST", body: JSON.stringify({ decision: v.decision, version: v.version, ...(guardian ? { pickup_guardian_id: guardian } : {}), ...(v.pickup_check ? { pickup_check: v.pickup_check } : {}), ...(v.reason_text ? { reason_text: v.reason_text } : {}), ...(v.decision === "complete" && v.actual_time?.trim() ? { actual_time: v.actual_time.trim() } : {}), ...(v.decision === "complete" && v.result_line?.trim() ? { result_line: v.result_line.trim() } : {}) }) });
+      return api(`/api/v1/requests/${v.id}/care-decisions`, { method: "POST", body: JSON.stringify({ decision: v.decision, version: v.version, ...(guardian ? { pickup_guardian_id: guardian } : {}), ...(v.pickup_check ? { pickup_check: v.pickup_check } : {}), ...(v.bus_check ? { bus_check: true } : {}), ...(v.reason_text ? { reason_text: v.reason_text } : {}), ...(v.decision === "complete" && v.actual_time?.trim() ? { actual_time: v.actual_time.trim() } : {}), ...(v.decision === "complete" && v.result_line?.trim() ? { result_line: v.result_line.trim() } : {}) }) });
     },
     /* 알림장의 투약·하원 줄도 같은 요청의 상태를 보여 준다 */
     onSettled: () => { void qc.invalidateQueries({ queryKey: ["notes"] }); return qc.invalidateQueries({ queryKey: ["care-requests"] }); },

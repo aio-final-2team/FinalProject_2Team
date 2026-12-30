@@ -169,18 +169,11 @@ def test_registered_pickup_and_medication_stay_one_step_and_reject_pickup_check(
     )
 
 
-def test_legacy_unregistered_decision_without_pickup_check_still_records_actor_honestly(
-    client, parent, teacher, director, care_backend,
-):
+def test_old_clients_cannot_make_a_new_handoff_without_a_direct_check(client, parent, teacher, director, care_backend):
     rid = create_pickup(client, parent)
-    assert decide(client, teacher, rid, "confirm").status_code == 200
-    assert decide(client, teacher, rid, "complete").status_code == 200
-    item = care_item(client, director, rid)
-    assert [(c["step"], c["method"], c["by"]) for c in item["pickup_checks"]] == [
-        ("confirm", None, "별빛반 선생님"),
-        ("complete", None, "별빛반 선생님"),
-    ]
-    assert [n["body"] for n in director_notices(care_backend, rid)] == ["미등록 인계자 확인"]
+    assert decide(client, teacher, rid, "confirm").status_code == 422
+    assert care_item(client, director, rid)["pickup_checks"] == []
+    assert director_notices(care_backend, rid) == []
 
 
 def test_parent_edit_clears_old_pickup_checks_until_reconfirmed(client, parent, teacher, director):

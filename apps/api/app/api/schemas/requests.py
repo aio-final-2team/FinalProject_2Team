@@ -18,7 +18,7 @@ PickupMethod = Literal["person", "bus"]
 PickupCheck = Literal["guardian_call", "guardian_direct", "id_checked", "both"]
 PickupTime = Annotated[str, Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$", description="희망 귀가 시각(HH:MM, 24시간)")]
 CARE_AT_ONCE = 60  # 한 번에 만드는 투약 요청 수(약 × 날)
-CareCheck = Literal["date", "sibling", "other_child", "medications", "one_of_meds"]
+CareCheck = Literal["date", "sibling", "other_child", "medications", "one_of_meds", "pickup_method"]
 CARE_CHECKS_NOTE = ("선생님이 확인할 것. date=날짜를 못 정했거나 여러 날이라 보낸 날에 뒀어요, "
                     "sibling=형제 요청 글에서 함께 적혀 이 아이 칸에도 만들었어요, other_child=다른 집 아이 이름이 같이 적혔어요, "
                     "medications=글에 약이 둘 이상이라 약 칸을 믿지 말고 글을 봐야 해요, "
@@ -101,6 +101,7 @@ class CareDecisionIn(BaseModel):
         description="undo=잘못 누른 완료를 되돌려 확인한 상태로 돌려요(이유 필수, 보호자에게도 보여요)")
     version: int = Field(ge=1, description="교직원이 본 care.version. 보호자 새 글·입력 수정마다 증가해요")
     pickup_guardian_id: UUID | None = None
+    bus_check: bool = Field(default=False, description="교직원이 하원 방법과 버스 탑승·정류장을 직접 확인했어요")
     pickup_check: PickupCheck | None = Field(
         default=None,
         description="미등록 인계자 하원에서 교직원이 직접 확인한 방법. "
@@ -122,6 +123,8 @@ class CareDecisionIn(BaseModel):
             raise ValueError("되돌리는 이유를 적어 주세요")
         if self.decision != "complete" and self.result_line is not None:
             raise ValueError("처리 결과는 완료할 때만 적어요")
+        if self.bus_check and self.decision not in ("confirm", "complete"):
+            raise ValueError("버스 확인은 확인·완료할 때만 보내요")
         if self.decision != "complete" and self.actual_time is not None:
             raise ValueError("실제 먹인 시각은 완료할 때만 보내요")
         if self.decision not in ("confirm", "complete") and self.pickup_check is not None:
@@ -172,6 +175,7 @@ class CareUndone(BaseModel):
     reason_text: str
     at: datetime
     actual_time: PickupTime | None = None
+    actual_at: datetime | None = None
 
 
 class CarePickupCheck(BaseModel):
@@ -188,6 +192,7 @@ class CareOut(BaseModel):
     pickup_relation: str | None = None
     pickup_time: PickupTime | None = None
     unregistered_pickup: bool = False
+    bus_unconfirmed: bool = Field(default=False, description="AI가 읽었거나 사람 칸과 섞인 버스 하원. 보호자에게 하원 방법 확인이 필요해요")
     bus_assigned: bool | None = Field(default=None, description="통학버스 하원일 때 하원 버스 배정 여부")
     bus_route_name: str | None = Field(default=None, description="배정된 하원 통학버스 노선 이름")
     bus_stop_name: str | None = Field(default=None, description="배정된 하원 통학버스 정류장 이름")
@@ -198,6 +203,7 @@ class CareOut(BaseModel):
     confirmed_at: datetime | None = None
     completed_at: datetime | None = None
     actual_time: PickupTime | None = Field(default=None, description="선생님이 직접 적은 실제 투약 시각(HH:MM). 적지 않았으면 null")
+    actual_at: datetime | None = Field(default=None, description="요청의 할 날에 속한 실제 투약 일시(KST)")
     result_line: str | None = Field(default=None, description="완료 때 남긴 처리 결과 한 줄. 그날 알림장 입력의 그 요청 자리에 들어가요")
     care_date: date | None = Field(default=None, description="투약·귀가를 할 날(KST)")
     date_unclear: bool = Field(default=False, description="분리된 부탁의 날짜를 확인해야 해요. true면 확인·완료 전에 보호자가 날짜를 정해야 해요")

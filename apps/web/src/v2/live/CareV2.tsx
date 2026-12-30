@@ -1,4 +1,5 @@
-import { BUS_UNASSIGNED_CHECK, BUS_UNASSIGNED_SHORT, BUS_UNASSIGNED_WARN, isBusPickup, isUnassignedBusPickup, pickupCheck, pickupCheckShort, term } from "@/domain/wording";
+import { actualTimeLabel } from "@/features/care/actualTime";
+import { needsBusCheck, busCheckWarning, busCheckLabel, busCheckShort, isBusPickup, pickupCheck, pickupCheckShort, term } from "@/domain/wording";
 import { PICKUP_CHECK_OPTIONS, pickupCheckLine, pickupCheckPrompt, pickupCheckSummary, type PickupCheckMethod, type PickupCheckRecord } from "@/features/care/pickupCheck";
 import { RELATION_LABEL } from "@/api/account";
 import { Fail, LoadFail } from "./OnState";
@@ -56,12 +57,12 @@ const today = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 1
 /** 끝난 일 한 줄: 투약 완료는 단추 누른 시각이 아니라 선생님이 적은 실제 시각만 보여 준다 */
 const doneLine = (c: CareItem) => {
   if (c.status === "completed" && c.type === "medication") {
-    return c.actual_time ? `${c.actual_time} ${term(c.status_label)}` : term(c.status_label);
+    return c.actual_time ? `${actualTimeLabel(c)} ${term(c.status_label)}` : term(c.status_label);
   }
   return [hm(c.completed_at ?? c.updated_at), term(c.status_label)].filter(Boolean).join(" · ");
 };
 const rejectLabel = (kind: CareItem["type"]) => kind === "medication" ? "투약하지 않음" : "거절";
-type CareExtra = { actual_time?: string; result_line?: string };
+type CareExtra = { bus_check?: boolean; actual_time?: string; result_line?: string };
 type CareAct = (d: "confirm" | "complete" | "reject" | "undo", why?: string, pickup_check?: PickupCheckMethod, extra?: CareExtra) => void;
 /** 투약·하원 처리. 서버에 저장된 뒤에만 done을 부르고, 실패하면 시트를 열어 둔 채 알린다(문구는 기존 CareSection과 같음) */
 export function useCareAct() {
@@ -69,11 +70,11 @@ export function useCareAct() {
   const toast = useToast();
   const [fail, setFail] = useState("");
   const lock = useRef(false); /* 버튼이 잠기기 전에 한 번 더 눌려도 기록은 한 번만 */
-  const act = (c: CareItem, decision: Parameters<CareAct>[0], reason_text: string | undefined, { done, stale, pickup_check, actual_time, result_line }: { done: () => void; stale: () => void; pickup_check?: PickupCheckMethod; actual_time?: string; result_line?: string }) => {
+  const act = (c: CareItem, decision: Parameters<CareAct>[0], reason_text: string | undefined, { done, stale, pickup_check, bus_check, actual_time, result_line }: { done: () => void; stale: () => void; pickup_check?: PickupCheckMethod; bus_check?: boolean; actual_time?: string; result_line?: string }) => {
     if (lock.current) return;
     lock.current = true;
     setFail("");
-    decide.mutate({ id: c.id, decision, version: c.version, type: c.type, reason_text, ...(pickup_check ? { pickup_check } : {}), ...(actual_time ? { actual_time } : {}), ...(result_line ? { result_line } : {}) }, {
+    decide.mutate({ id: c.id, decision, version: c.version, type: c.type, reason_text, ...(pickup_check ? { pickup_check } : {}), ...(bus_check ? { bus_check: true } : {}), ...(actual_time ? { actual_time } : {}), ...(result_line ? { result_line } : {}) }, {
       onSettled: () => { lock.current = false; },
       onSuccess: () => {
         toast({ kind: "ok", title: decision === "confirm" ? "확인했다고 남겼어요" : decision === "reject" ? (c.type === "medication" ? "투약하지 않음으로 남겼어요" : "거절했어요") : decision === "undo" ? "완료를 되돌렸어요" : c.type === "medication" ? "투약 완료를 기록했어요" : "인계를 기록했어요" });
@@ -123,7 +124,7 @@ export default function CareV2() {
 
   const act: (c: CareItem, ...rest: Parameters<CareAct>) => void = (c, decision, reason_text, pickup_check, extra) => {
     const seen = q.dataUpdatedAt;
-    save(c, decision, reason_text, { pickup_check, actual_time: extra?.actual_time, result_line: extra?.result_line, stale: () => setSheet(null), done: () => {
+    save(c, decision, reason_text, { pickup_check, bus_check: extra?.bus_check, actual_time: extra?.actual_time, result_line: extra?.result_line, stale: () => setSheet(null), done: () => {
       const at = new Date().toISOString();
       const now = decision === "complete" ? { status: "completed" as const, status_label: "완료", next_action: null }
         : decision === "reject" ? { status: "rejected" as const, status_label: rejectLabel(c.type), next_action: null }
@@ -148,7 +149,7 @@ export default function CareV2() {
   const row = (c: CareItem) => {
     const said = careSaid(c);
     const baseNote = said ? <span className="cap num">{careWasLine(c)}</span> : !!c.changed_fields?.length && <span className="cap" style={{ color: "var(--blue-ink)", fontWeight: 700 }}>보호자가 고쳤어요</span>;
-    const unregNote = isUnassignedBusPickup(c) ? `${BUS_UNASSIGNED_SHORT} · 확인 필요` : pickupCheckSummary(c, pickupCheckShort(c));
+    const unregNote = needsBusCheck(c) ? `${busCheckShort(c)} · 확인 필요` : pickupCheckSummary(c, pickupCheckShort(c));
     return (
       <ListRow key={c.id} onClick={() => setSheet(c)} name={c.child_name} childId={c.child_id} wrap title={said ? careSaidShort(said.body) : careWhat(c)}
         meta={<><span className={`when${said || careTimeOf(c) ? "" : " needs-time"}`}>{said ? SAID_LABEL : careWhen(c)}</span>{isLate(c, careTimeOf(c)) && <em className="lt">지남</em>} · {c.child_name}</>}
@@ -224,7 +225,7 @@ export function CareSheet({ c, busy, saved, fail, onClose, onAct }: { c: CareIte
     ...(c.field_edits ?? []).map((e) => ({ at: e.at, text: `${hm(e.at)} 보호자가 ${fieldNames(c.type, e.fields)} 고쳤어요`, edit: true })),
   ].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
   const changed = new Set(c.changed_fields ?? []);
-  const unassignedBus = isUnassignedBusPickup(c);
+  const unassignedBus = needsBusCheck(c);
   const unreg = c.type === "pickup" && !isBusPickup(c) && !!c.unregistered_pickup;
   const step = c.next_action === "confirm" ? "confirm" : c.next_action === "complete" ? "complete" : null;
   const needsCheck = unreg && !reject && !undo && step !== null;
@@ -254,13 +255,13 @@ export function CareSheet({ c, busy, saved, fail, onClose, onAct }: { c: CareIte
                 : <><p style={{ fontSize: 15, lineHeight: 1.55, overflowWrap: "anywhere", marginTop: 4 }}>{c.title}</p><button type="button" className="cap" style={{ color: "var(--blue-ink)", fontWeight: 700, minHeight: 32 }} onClick={() => void detail.refetch()}>글 전체를 불러오지 못했어요. 다시 불러오기</button></>}
             </section>
             {(c.care_checks ?? []).map((k) => <p key={k} className="ai"><img src="/v2/on.svg" alt="" /><span>{k === "date" && c.date_unclear ? "언제 할 일인지 아직 몰라요. 보호자에게 날짜를 확인해 주세요." : CHECK_LABEL[k] ?? k}</span></p>)}
-            {unassignedBus && <p className="uband" role="note">{BUS_UNASSIGNED_WARN}</p>}
+            {unassignedBus && <p className="uband" role="note">{busCheckWarning(c)}</p>}
             {unreg && <p className="uband" role="note">{pickupCheck(c)}</p>}
             {c.missing_fields.length > 0 && <p className="ai"><img src="/v2/on.svg" alt="" /><span>{c.missing_fields.map((f) => MISSING_LABEL[f] ?? f).join(", ")} 칸이 비어 있어요. 보호자 글을 보고 확인해 주세요.</span></p>}
             {needsBusAck && (
               <div className="rchoices" style={{ flex: "none" }}>
                 <button type="button" role="checkbox" aria-checked={busAck} className={`ropt${busAck ? " on" : ""}`} onClick={() => setBusAck((v) => !v)}>
-                  <i />{BUS_UNASSIGNED_CHECK}
+                  <i />{busCheckLabel(c)}
                 </button>
               </div>
             )}
@@ -287,7 +288,7 @@ export function CareSheet({ c, busy, saved, fail, onClose, onAct }: { c: CareIte
             {reject ? (
               <RejectBox why={why} setWhy={setWhy} kind={c.type} busy={busy} onCancel={() => setReject(false)} onDone={(why) => onAct("reject", why)} />
             ) : undo ? (
-              <UndoBox why={why} setWhy={setWhy} kind={c.type} actualTime={c.actual_time} busy={busy} onCancel={() => setUndo(false)} onDone={(why) => onAct("undo", why)} />
+              <UndoBox why={why} setWhy={setWhy} kind={c.type} actualTime={actualTimeLabel(c)} busy={busy} onCancel={() => setUndo(false)} onDone={(why) => onAct("undo", why)} />
             ) : c.status === "completed" || c.status === "rejected" ? (
               <div className="row" style={{ justifyContent: "space-between", gap: 12, minHeight: 44 }}>
                 <p className="fn num f1">{doneLine(c)}{c.status === "completed" && c.result_line && <><br />{c.result_line}</>}</p>
@@ -297,7 +298,7 @@ export function CareSheet({ c, busy, saved, fail, onClose, onAct }: { c: CareIte
             ) : c.next_action === "confirm" ? (
               <>
                 <p className="cap">{needsBusAck && !busAck ? "탑승·정류장을 확인한 뒤 체크하면 확인할 수 있어요." : needsCheck && !picked ? "직접 확인한 내용을 하나 고르면 확인할 수 있어요." : last ? "마지막 글까지 읽고 확인했으면 눌러 주세요." : "내용을 확인했으면 눌러 주세요."} {needsCheck ? "확인 기록은 원장님 화면에도 남고, 보호자에게 확인 알림이 가요." : "보호자에게 확인 알림이 가요."}</p>
-                <div className="row" style={{ gap: 8 }}><button type="button" className="btn gray" style={{ height: 52, flex: 1 }} disabled={busy} onClick={() => setReject(true)}>{rejectLabel(c.type)}</button><button type="button" className={`b1${blockAction ? " off" : ""}`} style={{ flex: 2 }} disabled={blockAction} aria-busy={busy} onClick={() => onAct("confirm", undefined, picked ?? undefined)}>{busy ? "확인하는 중" : "확인했어요"}</button></div>
+                <div className="row" style={{ gap: 8 }}><button type="button" className="btn gray" style={{ height: 52, flex: 1 }} disabled={busy} onClick={() => setReject(true)}>{rejectLabel(c.type)}</button><button type="button" className={`b1${blockAction ? " off" : ""}`} style={{ flex: 2 }} disabled={blockAction} aria-busy={busy} onClick={() => onAct("confirm", undefined, picked ?? undefined, needsBusAck ? { bus_check: busAck } : undefined)}>{busy ? "확인하는 중" : "확인했어요"}</button></div>
               </>
             ) : (
               <>
@@ -307,6 +308,7 @@ export function CareSheet({ c, busy, saved, fail, onClose, onAct }: { c: CareIte
                       <label htmlFor="care-actual-time" className="cap" style={{ fontWeight: 700, color: "var(--ink)" }}>실제 먹인 시각</label>
                       <button type="button" className="cap" style={{ color: "var(--ink2)", fontWeight: 600, textDecoration: "underline", minHeight: 32 }} onClick={() => { setActualTime(""); setResultLine(""); setEditTime(false); }}>시각 없이 기록</button>
                     </div>
+                    <p className="cap">{careDay(c)}에 먹인 시각이에요. 다른 날이면 요청 날짜를 먼저 확인해 주세요.</p>
                     <input id="care-actual-time" type="time" aria-label="실제 먹인 시각" className="field" value={actualTime} onChange={(e) => setActualTime(e.target.value)} />
                     <input type="text" aria-label="알림장에 남길 한 줄" className="field" maxLength={200} placeholder="알림장에 남길 한 줄 (선택)" value={resultLine} onChange={(e) => setResultLine(e.target.value)} />
                     <p className="cap">비우면 시각 없이 완료로 남겨요.</p>
@@ -315,7 +317,7 @@ export function CareSheet({ c, busy, saved, fail, onClose, onAct }: { c: CareIte
                   <button type="button" className="txtbtn" style={{ alignSelf: "flex-start", height: 36, fontSize: 14, padding: 0 }} onClick={() => setEditTime(true)}>+ 실제 먹인 시각 적기</button>
                 ))}
                 <p className="cap">{needsBusAck && !busAck ? "탑승·정류장을 확인한 뒤 체크하면 인계할 수 있어요." : needsCheck && !picked ? "보내기 전에 직접 확인한 내용을 하나 고르면 인계할 수 있어요." : c.type === "medication" ? "실제로 먹인 뒤에 눌러 주세요." : "아이를 인계한 뒤에 눌러 주세요."} {needsCheck ? "확인 기록이 남고 보호자에게 완료 알림이 가요." : "누르면 보호자에게 완료 알림이 가요."}</p>
-                <div className="row" style={{ gap: 8 }}><button type="button" className="btn gray" style={{ height: 52, flex: 1 }} disabled={busy} onClick={() => setReject(true)}>{rejectLabel(c.type)}</button><button type="button" className={`b1${blockAction ? " off" : ""}`} style={{ flex: 2 }} disabled={blockAction} aria-busy={busy} onClick={() => onAct("complete", undefined, picked ?? undefined, c.type === "medication" ? { actual_time: actualTime.trim() || undefined, result_line: resultLine.trim() || undefined } : undefined)}>{busy ? "기록하는 중" : c.type === "medication" ? "투약 완료 기록" : "인계했어요"}</button></div>
+                <div className="row" style={{ gap: 8 }}><button type="button" className="btn gray" style={{ height: 52, flex: 1 }} disabled={busy} onClick={() => setReject(true)}>{rejectLabel(c.type)}</button><button type="button" className={`b1${blockAction ? " off" : ""}`} style={{ flex: 2 }} disabled={blockAction} aria-busy={busy} onClick={() => onAct("complete", undefined, picked ?? undefined, c.type === "medication" ? { actual_time: actualTime.trim() || undefined, result_line: resultLine.trim() || undefined } : needsBusAck ? { bus_check: busAck } : undefined)}>{busy ? "기록하는 중" : c.type === "medication" ? "투약 완료 기록" : "인계했어요"}</button></div>
               </>
             )}
             {fail && <Fail>{fail}</Fail>}

@@ -6,7 +6,7 @@ import { careOrder } from "@/v2/live/careClock";
 import { isCancelled } from "@/domain/status";
 import { dateLabel, todayKST } from "@/domain/notes";
 import { careWasLine } from "@/v2/live/CareV2";
-import { BUS_UNASSIGNED_CHECK, BUS_UNASSIGNED_SHORT, BUS_UNASSIGNED_WARN, isBusPickup, isUnassignedBusPickup, pickupCheck, pickupCheckShort } from "@/domain/wording";
+import { needsBusCheck, busCheckWarning, busCheckLabel, busCheckShort, isBusPickup, pickupCheck, pickupCheckShort } from "@/domain/wording";
 import { PICKUP_CHECK_OPTIONS, pickupCheckLine, pickupCheckPrompt, type PickupCheckMethod } from "@/features/care/pickupCheck";
 import { useRequest } from "@/api/requests";
 import { Button } from "@/components/Button";
@@ -57,7 +57,7 @@ export function CareSection({ classroomId, all, initialType = "pickup", request 
   const closed = list.filter((c) => c.status === "completed" || c.status === "rejected");
   const toConfirm = open.filter((c) => c.next_action === "confirm");
   const toDo = open.filter((c) => c.next_action === "complete").sort((a, b) => careOrder(a) - careOrder(b));
-  const warn = (c: CareItem) => (isUnassignedBusPickup(c) ? BUS_UNASSIGNED_SHORT : c.type === "pickup" && !isBusPickup(c) && c.unregistered_pickup ? pickupCheckShort(c) : c.care_checks?.includes("medications") ? "글에 약이 둘 이상이에요. 글을 보고 모두 확인해 주세요" : c.type === "medication" && c.missing_fields.length ? `빠진 정보: ${c.missing_fields.map((f) => MISSING_LABEL[f] ?? f).join(", ")}` : null);
+  const warn = (c: CareItem) => (needsBusCheck(c) ? busCheckShort(c) : c.type === "pickup" && !isBusPickup(c) && c.unregistered_pickup ? pickupCheckShort(c) : c.care_checks?.includes("medications") ? "글에 약이 둘 이상이에요. 글을 보고 모두 확인해 주세요" : c.type === "medication" && c.missing_fields.length ? `빠진 정보: ${c.missing_fields.map((f) => MISSING_LABEL[f] ?? f).join(", ")}` : null);
   const count = (t: "pickup" | "medication") => careByDay(everything, today).now.filter((c) => c.type === t).length;
   const flagged = (t: "pickup" | "medication") => careByDay(everything, today).now.some((c) => c.type === t && !!warn(c));
   const TABS = [
@@ -69,19 +69,19 @@ export function CareSection({ classroomId, all, initialType = "pickup", request 
     const conflict = e instanceof ApiError && e.status === 409;
     toast({
       kind: "error",
-      title: conflict ? "보호자가 방금 내용을 바꿨어요" : `${what} 기록을 남기지 못했어요`,
-      sub: conflict ? "최신 내용으로 다시 불러왔어요.\n확인하고 다시 눌러 주세요" : "연결을 확인하고 다시 눌러 주세요",
+      title: conflict ? "보호자가 방금 내용을 바꿨어요" : e instanceof ApiError && e.status === 422 ? e.message : `${what} 기록을 남기지 못했어요`,
+      sub: conflict ? "최신 내용으로 다시 불러왔어요.\n확인하고 다시 눌러 주세요" : e instanceof ApiError && e.status === 422 ? "입력과 직접 확인한 내용을 확인해 주세요" : "연결을 확인하고 다시 눌러 주세요",
       ...(conflict ? {} : { action: { label: "다시 시도", run: retry } }),
     });
     void c;
   };
 
-  const run = (c: CareItem, after?: () => void, pickupCheckMethod?: PickupCheckMethod) => {
+  const run = (c: CareItem, after?: () => void, pickupCheckMethod?: PickupCheckMethod, busCheck = false) => {
     if (!c.next_action) return;
     const what = c.next_action === "confirm" ? "확인" : "완료";
     setBusyId(c.id);
     decide.mutate(
-      { id: c.id, decision: c.next_action, version: c.version, type: c.type, result_line: results[c.id], ...(c.type === "medication" && c.next_action === "complete" && actualTimes[c.id] ? { actual_time: actualTimes[c.id] } : {}), ...(pickupCheckMethod ? { pickup_check: pickupCheckMethod } : {}) },
+      { id: c.id, decision: c.next_action, version: c.version, type: c.type, result_line: results[c.id], ...(c.type === "medication" && c.next_action === "complete" && actualTimes[c.id] ? { actual_time: actualTimes[c.id] } : {}), ...(pickupCheckMethod ? { pickup_check: pickupCheckMethod } : {}), ...(busCheck || busAcks[`${c.id}:${c.version}`] ? { bus_check: true } : {}) },
       {
         onSuccess: () => {
           after?.();
@@ -93,7 +93,7 @@ export function CareSection({ classroomId, all, initialType = "pickup", request 
           }
           toast({ kind: "ok", title: c.next_action === "confirm" ? "요청을 확인했어요" : c.type === "medication" ? "투약을 기록했어요" : "인계를 기록했어요", sub: c.next_action === "confirm" ? "보호자에게 확인했다는 알림이 가요" : "보호자에게 완료 알림이 가고, 결과 한 줄은 오늘 알림장을 만들 때 들어가요" });
         },
-        onError: (e) => fail(e, c, what, () => run(c, after, pickupCheckMethod)),
+        onError: (e) => fail(e, c, what, () => run(c, after, pickupCheckMethod, busCheck)),
         onSettled: () => setBusyId(null),
       },
     );
@@ -160,7 +160,7 @@ export function CareSection({ classroomId, all, initialType = "pickup", request 
     const checkKey = `${c.id}:${c.version}`;
     const selectedCheck = handoverChecks[checkKey];
     const needHandoverCheck = c.type === "pickup" && !isBusPickup(c) && c.unregistered_pickup;
-    const needBusAck = isUnassignedBusPickup(c);
+    const needBusAck = needsBusCheck(c);
     const busAck = !!busAcks[checkKey];
     return row(c, c.type === "medication" ? (
       <button type="button" disabled={busyId === c.id} onClick={() => setGiving(c)} className="h-10 rounded-lg bg-tint text-footnote font-semibold text-accent-ink active:scale-[.97] disabled:opacity-50">투약했어요</button>
@@ -169,7 +169,7 @@ export function CareSection({ classroomId, all, initialType = "pickup", request 
         {needBusAck && (
           <button type="button" role="checkbox" aria-checked={busAck} onClick={() => setBusAcks((m) => ({ ...m, [checkKey]: !busAck }))} className={`flex min-h-10 items-center gap-2 rounded-xl px-3 text-left text-footnote font-semibold ${busAck ? "bg-tint text-accent-ink ring-1 ring-[var(--accent)]" : "bg-fill text-ink"}`}>
             <span className={`size-4 shrink-0 rounded-full border-2 ${busAck ? "border-accent bg-accent" : "border-ink2"}`} />
-            {BUS_UNASSIGNED_CHECK}
+            {busCheckLabel(c)}
           </button>
         )}
         {needHandoverCheck && (
@@ -249,14 +249,14 @@ export function CareSection({ classroomId, all, initialType = "pickup", request 
         )}
       </QueryState>
 
-      {confirming && <ConfirmSheet c={confirming} busy={busyId === confirming.id} onClose={() => setConfirming(null)} onReject={() => { const c = confirming; setConfirming(null); setReason(""); setRejecting(c); }} onConfirm={(method) => run(confirming, () => setConfirming(null), method)} />}
+      {confirming && <ConfirmSheet c={confirming} busy={busyId === confirming.id} onClose={() => setConfirming(null)} onReject={() => { const c = confirming; setConfirming(null); setReason(""); setRejecting(c); }} onConfirm={(method, checked) => run(confirming, () => setConfirming(null), method, checked)} />}
       {giving && <GiveSheet onMissed={() => { const c = giving; setGiving(null); setReason(""); setRejecting(c); }} c={giving} busy={busyId === giving.id} line={results[giving.id] ?? ""} setLine={(v) => setResults((r) => ({ ...r, [giving.id]: v }))} actualTime={actualTimes[giving.id] ?? ""} setActualTime={(v) => setActualTimes((r) => ({ ...r, [giving.id]: v }))} onClose={() => setGiving(null)} onDone={() => run(giving, () => setGiving(null))} />}
 
       {handing && (() => {
         const key = `${handing.id}:${handing.version}`;
         const picked = handoverChecks[key];
         const needCheck = !isBusPickup(handing) && handing.unregistered_pickup;
-        const needBusAck = isUnassignedBusPickup(handing);
+        const needBusAck = needsBusCheck(handing);
         const busAck = !!busAcks[key];
         return (
           <Sheet open onClose={() => setHanding(null)} title={`${handing.child_name ?? ""} 귀가`.trim()}>
@@ -273,10 +273,10 @@ export function CareSection({ classroomId, all, initialType = "pickup", request 
             )}
             {needBusAck && (
               <div className="grid gap-2">
-                <p className="text-footnote font-bold text-danger">{BUS_UNASSIGNED_WARN}</p>
+                <p className="text-footnote font-bold text-danger">{busCheckWarning(handing!)}</p>
                 <button type="button" role="checkbox" aria-checked={busAck} onClick={() => setBusAcks((m) => ({ ...m, [key]: !busAck }))} className={`flex min-h-11 items-center gap-2.5 rounded-xl px-3.5 text-left text-callout font-semibold ${busAck ? "bg-tint text-accent-ink ring-1 ring-[var(--accent)]" : "bg-fill text-ink"}`}>
                   <span className={`size-4 shrink-0 rounded-full border-2 ${busAck ? "border-accent bg-accent" : "border-ink2"}`} />
-                  {BUS_UNASSIGNED_CHECK}
+                  {busCheckLabel(handing!)}
                 </button>
               </div>
             )}
@@ -368,10 +368,10 @@ function Original({ id, type }: { id: string; type: CareItem["type"] }) {
   );
 }
 
-function ConfirmSheet({ c, busy, onClose, onConfirm, onReject }: { c: CareItem; busy: boolean; onClose: () => void; onConfirm: (method?: PickupCheckMethod) => void; onReject: () => void }) {
+function ConfirmSheet({ c, busy, onClose, onConfirm, onReject }: { c: CareItem; busy: boolean; onClose: () => void; onConfirm: (method?: PickupCheckMethod, busCheck?: boolean) => void; onReject: () => void }) {
   const [method, setMethod] = useState<PickupCheckMethod | null>(null);
   const [busAck, setBusAck] = useState(false);
-  const unassignedBus = isUnassignedBusPickup(c);
+  const unassignedBus = needsBusCheck(c);
   const unregistered = c.type === "pickup" && !isBusPickup(c) && c.unregistered_pickup;
   useEffect(() => { setMethod(null); setBusAck(false); }, [c.id, c.version]);
   return (
@@ -381,10 +381,10 @@ function ConfirmSheet({ c, busy, onClose, onConfirm, onReject }: { c: CareItem; 
       <Original id={c.id} type={c.type} />
       {unassignedBus && (
         <div className="grid gap-2">
-          <p className="text-footnote font-bold text-danger">{BUS_UNASSIGNED_WARN}</p>
+          <p className="text-footnote font-bold text-danger">{busCheckWarning(c)}</p>
           <button type="button" role="checkbox" aria-checked={busAck} onClick={() => setBusAck((v) => !v)} className={`flex min-h-11 items-center gap-2.5 rounded-xl px-3.5 text-left text-callout font-semibold ${busAck ? "bg-tint text-accent-ink ring-1 ring-[var(--accent)]" : "bg-fill text-ink"}`}>
             <span className={`size-4 shrink-0 rounded-full border-2 ${busAck ? "border-accent bg-accent" : "border-ink2"}`} />
-            {BUS_UNASSIGNED_CHECK}
+            {busCheckLabel(c)}
           </button>
         </div>
       )}
@@ -405,7 +405,7 @@ function ConfirmSheet({ c, busy, onClose, onConfirm, onReject }: { c: CareItem; 
       )}
       <div className="grid grid-cols-[1fr_2fr] items-end gap-2">
         <Button variant="plain" onClick={onReject}>거절</Button>
-        <Button loading={busy} lockedReason={unassignedBus && !busAck ? "탑승·정류장을 확인해 주세요" : unregistered && !method ? "직접 확인한 내용을 골라 주세요" : undefined} onClick={() => onConfirm(method ?? undefined)}>확인했어요</Button>
+        <Button loading={busy} lockedReason={unassignedBus && !busAck ? "탑승·정류장을 확인해 주세요" : unregistered && !method ? "직접 확인한 내용을 골라 주세요" : undefined} onClick={() => onConfirm(method ?? undefined, busAck)}>확인했어요</Button>
       </div>
     </Sheet>
   );

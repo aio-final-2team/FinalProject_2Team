@@ -32,9 +32,9 @@ LABELS = {"pickup_method": "하원 방법", "pickup_name": "오는 분", "pickup
 def _shown(req_type, values):
     """선생님 화면에 보이는 칸 이름과 값이에요."""
     methods = {"bus": "통학버스", "person": "직접 하원"}
-    return {LABELS[key]: (methods.get(values.get(key), values.get(key)) if key == "pickup_method"
+    return {LABELS[key]: (methods.get(values.get(key) or "person", values.get(key)) if key == "pickup_method"
                           else RELATIONS.get(values.get(key), values.get(key))) or None
-            for key in input_detail(req_type) if key in LABELS}
+            for key in (*input_detail(req_type), *(("pickup_method",) if req_type == "pickup" else ())) if key in LABELS}
 
 
 def differs(req_type, body, now, then, model, *, sent, day):

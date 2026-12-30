@@ -31,6 +31,12 @@ def care_backend(request, monkeypatch):
     return request.param
 
 
+@pytest.fixture(autouse=True)
+def medication_clock(monkeypatch):
+    from app.core import care
+    monkeypatch.setattr(care, "care_now", lambda: datetime.now(KST).replace(hour=18, minute=0, second=0, microsecond=0))
+
+
 def create_med(client, parent, **extra):
     payload = {
         "client_request_id": str(uuid4()),
@@ -263,7 +269,10 @@ def test_other_day_medication_actual_time_keeps_day_in_notice(
             with transaction() as connection:
                 connection.execute(text("UPDATE requests SET care_date=:day WHERE id=:id"), {"day": day, "id": rid})
     assert decide(client, teacher, rid, "confirm").status_code == 200
+    if offset > 0:
+        assert decide(client, teacher, rid, "complete", actual_time="12:40").status_code == 422
+        return
     assert decide(client, teacher, rid, "complete", actual_time="12:40").status_code == 200
     assert [n["body"] for n in notices(care_backend, rid) if n["kind"] == "completed"] == [
-        f"{day.month}월 {day.day}일 요청 · 12:40 투약 완료",
+        f"{day.month}월 {day.day}일 12:40 투약 완료",
     ]

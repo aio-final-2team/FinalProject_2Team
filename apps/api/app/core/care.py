@@ -1,6 +1,7 @@
 """T46 초안의 확인 상태와 알림장 표시. 투약 수치·인계자 신원은 추측하지 않아요."""
 
 from copy import deepcopy
+from datetime import datetime, time
 import json
 import re
 from uuid import uuid4
@@ -37,16 +38,38 @@ def request_intent(req_type, intent):
     return "ask" if req_type in CARE_REQUEST_TYPES else intent
 
 
-def result_line(req_type, text, *, actual_time=None):
+def care_now():
+    from app.core.schedule import KST
+    return datetime.now(KST)
+
+
+def medication_actual_at(care, value):
+    """선택한 시각은 이 요청의 할 날에 속해요. 미래 투약을 이미 했다고 남기지 않아요."""
+    if not value:
+        return None
+    from app.core.schedule import KST
+    day = care.get("care_date")
+    if day is None:
+        raise ApiError(422, "VALIDATION_FAILED", "실제로 약을 먹인 날짜를 먼저 확인해 주세요.", field="care_date")
+    at = datetime.combine(day, time.fromisoformat(value), KST)
+    if at > care_now():
+        raise ApiError(422, "VALIDATION_FAILED", "아직 오지 않은 시각에 투약했다고 남길 수 없어요. 날짜와 시각을 확인해 주세요.", field="actual_time")
+    return at.isoformat()
+
+
+def result_line(req_type, text, *, actual_time=None, actual_at=None):
     """완료 때 남기는 처리 결과 한 줄. 비우면 시각 없는 기본 문장을 만들어요.
 
     완료 시각은 선생님이 버튼을 누른 때라 실제 인계·투약 시각이 아니에요. 보호자가 실제 시각으로 읽지 않게 넣지 않아요(지혜님 결정 12/02).
     """
     cleaned = (text or "").strip()
     if req_type == "medication" and actual_time:
+        date = datetime.fromisoformat(actual_at).date() if actual_at else None
+        prefix = f"{date.month}월 {date.day}일 " if date and date != care_now().date() else ""
         if not cleaned:
-            return f"{actual_time}에 투약했어요"
-        return cleaned if actual_time in cleaned else f"{actual_time} 투약 · {cleaned}"
+            return f"{prefix}{actual_time}에 투약했어요"
+        line = cleaned if actual_time in cleaned else f"{actual_time} 투약 · {cleaned}"
+        return prefix + line if prefix and prefix.strip() not in line else line
     return cleaned or RESULT_DONE[req_type]
 
 
@@ -144,8 +167,8 @@ def _is_unregistered(req_type, state):
 
 # 교직원 케어 목록 한 줄에 같이 내려 주는 칸(선생님 화면이 이름·양·고친 표시를 그려요)
 LIST_KEYS = ("version", "unregistered_pickup", "missing_fields", "result_line", "medication_time", "pickup_time",
-             "completed_at", "actual_time", "care_date", "date_unclear", "care_checks", "pickup_method", "bus_assigned",
-             "bus_route_name", "bus_stop_name", "pickup_name", "pickup_relation", "medication_name",
+             "completed_at", "actual_time", "actual_at", "care_date", "date_unclear", "care_checks", "pickup_method", "bus_assigned",
+             "bus_route_name", "bus_stop_name", "bus_unconfirmed", "pickup_name", "pickup_relation", "medication_name",
              "medication_dose", "changed_fields", "last_word", "field_edits", "pickup_checks")
 
 
@@ -154,9 +177,9 @@ def care_view(events, req_type, care_detail, *, outbound_bus=None):
         "pickup_guardian_id", "pickup_method", "pickup_name", "pickup_relation", "pickup_time", *MEDICATION_FIELDS)})
     result = {"pickup_time": None, "pickup_method": None, **fields, "version": 1,
               "unregistered_pickup": _is_unregistered(req_type, fields),
-              "bus_assigned": None, "bus_route_name": None, "bus_stop_name": None,
+              "bus_assigned": None, "bus_route_name": None, "bus_stop_name": None, "bus_unconfirmed": False,
               "cancelled_by_parent": False, "rejection": None,
-              "confirmed_at": None, "completed_at": None, "actual_time": None, "result_line": None,
+              "confirmed_at": None, "completed_at": None, "actual_time": None, "actual_at": None, "result_line": None,
               "care_checks": list(care_detail.get("care_checks") or ()), "changed_fields": [], "undone": None,
               "last_word": None, "field_edits": [], "pickup_checks": [],
               "missing_fields": [key for key in MEDICATION_FIELDS if not (fields.get(key) or "").strip()]
@@ -193,6 +216,7 @@ def care_view(events, req_type, care_detail, *, outbound_bus=None):
         elif detail.get("care_decision") == "complete":
             result["completed_at"] = event["created_at"]
             result["actual_time"] = detail.get("actual_time")
+            result["actual_at"] = detail.get("actual_at")
             result["result_line"] = detail.get("result_line")
             result["undone"] = None
             if result["unregistered_pickup"]:
@@ -203,15 +227,16 @@ def care_view(events, req_type, care_detail, *, outbound_bus=None):
                 ]
         elif detail.get("care_decision") == "undo":
             # 잘못 누른 완료를 되돌려요. 확인한 상태는 그대로고, 결과 한 줄과 인계 확인 기록도 같이 지워요.
-            result.update(completed_at=None, actual_time=None, result_line=None,
+            result.update(completed_at=None, actual_time=None, actual_at=None, result_line=None,
                           undone={"reason_text": detail.get("reason_text"), "at": event["created_at"],
-                                  "actual_time": detail.get("undone_actual_time")})
+                                  "actual_time": detail.get("undone_actual_time"), "actual_at": detail.get("undone_actual_at")})
             result["pickup_checks"] = [c for c in result["pickup_checks"] if c["step"] != "complete"]
         elif detail.get("care_decision") == "reject":
             result["rejection"] = {"reason_code": "other", "reason_text": detail["reason_text"]}
         elif detail.get("cancelled_by_parent"):
             result["cancelled_by_parent"] = True
     if req_type == "pickup" and result.get("pickup_method") == "bus":
+        result["bus_unconfirmed"] = "pickup_method" in care_detail.get("ai_read_fields", ()) or any(result.get(k) for k in ("pickup_guardian_id", "pickup_name", "pickup_relation"))
         result["bus_assigned"] = outbound_bus is not None
         result["bus_route_name"] = outbound_bus["route_name"] if outbound_bus else None
         result["bus_stop_name"] = outbound_bus["stop_name"] if outbound_bus else None
@@ -237,9 +262,9 @@ def check_decision(req_type, status, care, body):
     expected_guardian = care.get("pickup_guardian_id")
     if (str(body.pickup_guardian_id) if body.pickup_guardian_id else None) != expected_guardian:
         raise ApiError(422, "VALIDATION_FAILED", field="pickup_guardian_id")
-    if body.pickup_check is not None and (req_type != "pickup" or not care["unregistered_pickup"]):
+    if getattr(body, "pickup_check", None) is not None and (req_type != "pickup" or not care["unregistered_pickup"]):
         raise ApiError(422, "VALIDATION_FAILED", field="pickup_check")
-    if body.actual_time is not None and req_type != "medication":
+    if getattr(body, "actual_time", None) is not None and req_type != "medication":
         raise ApiError(422, "VALIDATION_FAILED", field="actual_time")
     target = "assigned" if body.decision == "confirm" else "completed"
     # 같은 입력 판의 같은 단계 재전송은 이력·알림을 늘리지 않아요.
@@ -248,6 +273,18 @@ def check_decision(req_type, status, care, body):
     expected = "received" if body.decision == "confirm" else "assigned"
     if status != expected or (body.decision == "complete" and care["confirmed_at"] is None):
         raise ApiError(409, "INVALID_TRANSITION")
+    if care.get("unregistered_pickup"):
+        allowed = {"confirm": {"guardian_call", "guardian_direct", "id_checked"},
+                   "complete": {"guardian_call", "id_checked", "both"}}
+        if getattr(body, "pickup_check", None) not in allowed[body.decision]:
+            raise ApiError(422, "VALIDATION_FAILED", "직접 확인한 방법을 고른 뒤 아이를 인계해 주세요.", field="pickup_check")
+    bus_check = getattr(body, "bus_check", False)
+    if bus_check and (req_type != "pickup" or care.get("pickup_method") != "bus"):
+        raise ApiError(422, "VALIDATION_FAILED", field="bus_check")
+    if care.get("pickup_method") == "bus" and (care.get("bus_assigned") is False or care.get("bus_unconfirmed")) and not bus_check:
+        raise ApiError(422, "VALIDATION_FAILED", "보호자에게 하원 방법과 탑승·정류장을 확인한 뒤 체크해 주세요.", field="bus_check")
+    if req_type == "medication" and body.decision == "complete":
+        medication_actual_at(care, getattr(body, "actual_time", None))
     if req_type == "medication" and (problem := medication_problem(care)):
         raise ApiError(422, "VALIDATION_FAILED", problem[1], field=problem[0])
     return target
@@ -273,6 +310,11 @@ def updated_detail(req_type, previous, body):
     if invalid:
         raise ApiError(422, "VALIDATION_FAILED", field=sorted(invalid)[0])
     if req_type == "pickup":
+        if "pickup_method" in changes or any(changes.get(k) not in (None, "") for k in ("pickup_guardian_id", "pickup_name", "pickup_relation")):
+            previous = dict(previous)
+            for key in ("ai_read_fields", "care_checks"):
+                if key in previous:
+                    previous[key] = [k for k in previous[key] or () if k != "pickup_method"]
         if changes.get("pickup_method") == "bus":
             previous = {**previous, "pickup_guardian_id": None, "pickup_name": None, "pickup_relation": None}
         elif previous.get("pickup_method") == "bus" and "pickup_method" not in changes and any(
@@ -289,7 +331,7 @@ def with_said_over(req_type, detail, previous, last_word):
     if not last_word or (previous.get("said_over") or {}).get("message_id") == last_word["message_id"]:
         return detail
     return {**detail, "said_over": {"message_id": last_word["message_id"],
-                                    "fields": {key: previous.get(key) for key in input_detail(req_type)}}}
+                                    "fields": {key: previous.get(key) for key in (*input_detail(req_type), *(("pickup_method",) if req_type == "pickup" else ()))}}}
 
 
 RELATIONS = {"mother": "엄마", "father": "아빠", "grandparent": "조부모", "other": None}  # 등록된 보호자의 관계 값. 직접 적은 관계는 그대로 써요

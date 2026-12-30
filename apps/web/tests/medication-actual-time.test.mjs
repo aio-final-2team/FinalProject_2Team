@@ -79,7 +79,7 @@ test('[TEST] useCareAct는 실제 먹인 시각과 한 줄 결과를 넘기고 �
   globalThis.medTimeCalls = [];
   const { act } = careV2Mod.useCareAct();
   act(baseMed, 'complete', undefined, {
-    done: () => {}, stale: () => {}, actual_time: '12:40', result_line: '잘 먹었어요',
+    done: () => {}, stale: () => {}, actual_time: '12:40', actual_at: '2026-12-30T12:40:00+09:00', result_line: '잘 먹었어요',
   });
   globalThis.medTimeCalls[0].callbacks.onSettled();
   act(baseMed, 'complete', undefined, { done: () => {}, stale: () => {} });
@@ -96,7 +96,7 @@ test('[TEST] 담임 완료 시트는 누른 시각 대신 실제 먹인 시각�
     status_label: '투약 완료',
     next_action: null,
     completed_at: '2026-12-30T13:15:00+09:00',
-    actual_time: '12:40',
+    actual_time: '12:40', actual_at: '2026-12-30T12:40:00+09:00',
     result_line: '12:40에 투약했어요',
   });
   assert.match(withTime, /12:40 투약 완료/);
@@ -143,7 +143,7 @@ test('[TEST] 보호자 화면은 완료 단계와 되돌리기 안내에 누른 
       care: {
         version: 1, medication_name: '시럽', medication_dose: '2ml', medication_time: '점심 뒤',
         missing_fields: [], confirmed_at: '2026-12-30T10:05:00+09:00', completed_at: '2026-12-30T13:15:00+09:00',
-        actual_time: '12:40', result_line: '12:40에 투약했어요',
+        actual_time: '12:40', actual_at: '2026-12-30T12:40:00+09:00', result_line: '12:40에 투약했어요',
       },
     },
   };
@@ -162,10 +162,10 @@ test('[TEST] 보호자 화면은 완료 단계와 되돌리기 안내에 누른 
         completed_at: null,
         actual_time: null,
         result_line: null,
-        undone: { reason_text: '시각 정정', at: '2026-12-30T13:20:00+09:00', actual_time: '12:40' },
+        undone: { reason_text: '시각 정정', at: '2026-12-30T13:20:00+09:00', actual_time: '12:40', actual_at: '2026-12-30T12:40:00+09:00' },
       },
     },
   };
   const undoneHtml = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(RequestThread, { requestId: 'm1' })));
-  assert.match(undoneHtml, /선생님이 12:40 투약 완료 표시를 되돌렸어요\./);
+  assert.match(undoneHtml, /12:40 투약 완료 표시를 되돌렸어요\./);
 });

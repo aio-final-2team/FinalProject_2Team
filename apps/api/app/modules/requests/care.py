@@ -3,7 +3,7 @@
 from sqlalchemy import text
 
 from app.core import scope
-from app.core.care import LIST_KEYS, sort_minute, care_view, check_decision, check_parent_change, edited_title, request_intent, result_line, updated_detail, with_said_over
+from app.core.care import LIST_KEYS, sort_minute, care_view, medication_actual_at, check_decision, check_parent_change, edited_title, request_intent, result_line, updated_detail, with_said_over
 from app.core.constants import UNREGISTERED_PICKUP_CHECK
 from app.core.db import transaction
 from app.core.schedule import KST
@@ -93,6 +93,7 @@ def decision(user, request_id, body):
         req = ports.get_request(connection, user.org_id, request_id, lock=True)
         current = view(connection, req)
         target = check_decision(req["type"], req["status"], current, body)
+        actual_at = medication_actual_at(current, body.actual_time) if target and req["type"] == "medication" and body.decision == "complete" else None
         snapshot = {}
         if target and req["type"] == "pickup" and body.decision == "confirm":
             snapshot = {k: current.get(k) for k in ("pickup_guardian_id", "pickup_name", "pickup_relation")}
@@ -109,11 +110,12 @@ def decision(user, request_id, body):
                        actor_type="user", actor_id=user.id, care_decision=body.decision,
                        version=current["version"], pickup_snapshot=snapshot,
                        **({"pickup_check": body.pickup_check} if body.pickup_check else {}),
-                       **audit.completion(req, current, body),
+                       **({"bus_check": True} if body.bus_check else {}),
+                       **audit.completion(req, current, body, actual_at=actual_at),
                        **({"reason_text": body.reason_text.strip()} if body.decision in ("reject", "undo") else {}),
-                       **({"actual_time": body.actual_time} if body.decision == "complete" and body.actual_time else {}),
-                       **({"undone_actual_time": current["actual_time"]} if body.decision == "undo" and current.get("actual_time") else {}),
-                       **({"result_line": result_line(req["type"], body.result_line, actual_time=body.actual_time)}
+                       **({"actual_time": body.actual_time, "actual_at": actual_at} if actual_at else {}),
+                       **({"undone_actual_time": current["actual_time"], "undone_actual_at": current.get("actual_at")} if body.decision == "undo" and current.get("actual_time") else {}),
+                       **({"result_line": result_line(req["type"], body.result_line, actual_time=body.actual_time, actual_at=actual_at)}
                           if body.decision == "complete" else {}))
             if body.decision == "undo":  # 다시 열린 일이에요
                 connection.execute(text("UPDATE requests SET closed_at=NULL WHERE id=:id AND org_id=:org"),

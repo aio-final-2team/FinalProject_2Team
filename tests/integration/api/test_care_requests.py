@@ -44,6 +44,9 @@ def create(client, parent, kind="medication", **extra):
 def decide(client, actor, rid, decision="confirm", **extra):
     detail = client.get(f"{BASE}/requests/{rid}", headers=actor).json()
     version = (detail.get("care") or {}).get("version", 1)
+    care = detail.get("care") or {}
+    if decision in ("confirm", "complete") and care.get("unregistered_pickup"):
+        extra.setdefault("pickup_check", "guardian_call" if decision == "confirm" else "id_checked")
     return client.post(f"{BASE}/requests/{rid}/care-decisions", headers=actor,
                        json={"decision": decision, "version": version, **extra})
 
@@ -378,7 +381,7 @@ def test_unregistered_pickup_is_marked_and_director_notified_once(client, parent
     assert len(warnings) == 1 and warnings[0]["detail"]["label"] == "미등록 인계자 확인"
     assert str(warnings[0]["actor_id"]) == str(seed.TEACHER)
     director_notices = [n for n in notices(care_backend, rid) if str(n["recipient_id"]) == str(seed.DIRECTOR)]
-    assert len(director_notices) == 1 and director_notices[0]["body"] == "미등록 인계자 확인"
+    assert len(director_notices) == 1 and director_notices[0]["body"] == "미등록 인계자 확인 · 보호자 전화 확인"
     assert decide(client, teacher, rid, "complete").status_code == 200
 
 
@@ -398,7 +401,7 @@ def test_unregistered_pickup_reconfirmation_keeps_one_director_notice(client, pa
     assert [e["detail"]["version"] for e in warnings] == [1, 2, 3]
     rows = notices(care_backend, rid)
     director_notices = [n for n in rows if str(n["recipient_id"]) == str(seed.DIRECTOR)]
-    assert len(director_notices) == 1 and director_notices[0]["body"] == "미등록 인계자 확인"
+    assert len(director_notices) == 1 and director_notices[0]["body"] == "미등록 인계자 확인 · 보호자 전화 확인"
     assert len([n for n in rows if n["kind"] == "care_confirmed"]) == 3
     assert len([n for n in rows if n["body"] == "보호자가 내용을 추가했어요. 다시 확인해 주세요."]) == 2
 
@@ -422,7 +425,7 @@ def test_unregistered_pickup_notice_distinguishes_identity_and_request(client, p
                 record(connection, req, "checked", **detail)
     director_notices = [n for n in notices(care_backend, rid) if str(n["recipient_id"]) == str(seed.DIRECTOR)]
     assert len(director_notices) == 2
-    assert all(n["body"] == "미등록 인계자 확인" for n in director_notices)
+    assert sorted(n["body"] for n in director_notices) == sorted(["미등록 인계자 확인 · 보호자 전화 확인", "미등록 인계자 확인"])
     other = create(client, parent, "pickup", **identity).json()["request"]["id"]
     assert decide(client, teacher, other).status_code == 200
     other_notices = [n for n in notices(care_backend, other) if str(n["recipient_id"]) == str(seed.DIRECTOR)]

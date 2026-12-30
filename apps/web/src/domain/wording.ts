@@ -18,9 +18,14 @@ export const pickupCheck = ({ pickup_name, pickup_relation }: PickupWho) =>
 export const pickupCheckShort = ({ pickup_name, pickup_relation }: PickupWho) =>
   pickup_name?.trim() ? "등록 안 된 분" : pickup_relation?.trim() ? "오는 분 이름 없음" : "오는 분 안 적힘";
 
-type BusPickup = { type?: string; pickup_method?: string | null; bus_assigned?: boolean | null };
+type BusPickup = { type?: string; pickup_method?: string | null; bus_assigned?: boolean | null; bus_unconfirmed?: boolean };
 export const isBusPickup = (c: BusPickup) => (!c.type || c.type === "pickup") && c.pickup_method === "bus";
 export const isUnassignedBusPickup = (c: BusPickup) => isBusPickup(c) && c.bus_assigned === false;
 export const BUS_UNASSIGNED_WARN = "하원 통학버스 배정이 없는 아이예요. 보호자께 정류장과 탑승 가능 여부를 먼저 확인해 주세요.";
 export const BUS_UNASSIGNED_SHORT = "하원 버스 미배정";
 export const BUS_UNASSIGNED_CHECK = "하원 버스 미배정 아이의 탑승·정류장을 확인했어요";
+
+export const needsBusCheck = (c: BusPickup) => isBusPickup(c) && (c.bus_assigned === false || !!c.bus_unconfirmed);
+export const busCheckWarning = (c: BusPickup) => c.bus_assigned === false ? BUS_UNASSIGNED_WARN : "하원 방법을 글에서 읽었거나 사람 정보와 섞여 있어요. 보호자에게 통학버스 하원이 맞는지 확인해 주세요.";
+export const busCheckLabel = (c: BusPickup) => c.bus_assigned === false ? BUS_UNASSIGNED_CHECK : "보호자에게 통학버스 하원이 맞는지 확인했어요";
+export const busCheckShort = (c: BusPickup) => c.bus_assigned === false ? BUS_UNASSIGNED_SHORT : "하원 방법 확인 필요";

@@ -156,7 +156,8 @@ def test_inbound_only_child_is_flagged_as_unassigned_outbound_bus(
     item = care_item(client, director, rid)
     assert item["bus_assigned"] is False
     assert item["unregistered_pickup"] is False
-    assert decide(client, teacher, rid, "confirm").status_code == 200
+    assert decide(client, teacher, rid, "confirm").status_code == 422
+    assert decide(client, teacher, rid, "confirm", bus_check=True).status_code == 200
     assert director_notices(care_backend, rid) == []
 
 

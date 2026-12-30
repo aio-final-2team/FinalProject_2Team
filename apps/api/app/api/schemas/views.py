@@ -77,6 +77,7 @@ class CareRequestItem(RequestItem):
     medication_time: str | None = None
     pickup_time: PickupTime | None = None
     completed_at: datetime | None = Field(default=None, description="완료 처리 시각(선생님이 완료를 누른 시각). 실제 인계 시각과 다를 수 있어요")
+    actual_at: datetime | None = None
     actual_time: PickupTime | None = Field(default=None, description="선생님이 직접 적은 실제 투약 시각(HH:MM). 적지 않았으면 null")
     version: int
     unregistered_pickup: bool
@@ -87,6 +88,7 @@ class CareRequestItem(RequestItem):
     date_unclear: bool = Field(default=False, description="분리된 부탁의 할 날을 아직 몰라요. care_date는 목록 분류 날짜이며, 확인·완료할 수 없어요")
     care_checks: list[CareCheck] = Field(default_factory=list, description=CARE_CHECKS_NOTE)
     pickup_method: PickupMethod | None = None
+    bus_unconfirmed: bool = False
     bus_assigned: bool | None = Field(default=None, description="통학버스 하원일 때 하원 버스 배정 여부")
     bus_route_name: str | None = Field(default=None, description="배정된 하원 통학버스 노선 이름")
     bus_stop_name: str | None = Field(default=None, description="배정된 하원 통학버스 정류장 이름")

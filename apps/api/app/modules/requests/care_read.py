@@ -126,7 +126,10 @@ def propose(req_type, body, fields, model, *, sent=None, children=(), events=(),
     if not isinstance(proposal, dict):
         return values
     if req_type == "pickup" and (set(fields) & set(READABLE["pickup"])) and proposal.get("pickup_method") == "bus":
-        values = {"pickup_method": "bus"}
+        if any((filled or {}).get(k) for k in ("pickup_guardian_id", "pickup_name", "pickup_relation")):
+            values["pickup_method_conflict"] = True
+        else:
+            values = {"pickup_method": "bus"}
     if "filled" in data and proposal.get(MANY) is True:
         values = {MANY: True}
     if "today" in data:
@@ -177,8 +180,11 @@ def apply_read(connection, row, values):
 
     values = dict(values)
     many = values.pop(MANY, False)
+    method_conflict = values.pop("pickup_method_conflict", False)
     day, others, other_child = values.pop(DATE_FIELD, None), values.pop("for_children", []), values.pop("other_child", False)
     checks = set(row["care_detail"].get("care_checks") or ())
+    if method_conflict:
+        checks.add("pickup_method")
     if day == "check":
         checks.add("date")
         day = None
@@ -221,7 +227,7 @@ def copy_to_sibling(connection, row, detail, child_id, *, quiet=False):
 
     parent = users.get_user(row["requester_id"], connection)
     key = "sibling:" + sha256(f"{row['id']}:{child_id}".encode()).hexdigest()
-    fields = {k: detail.get(k) for k in (*READABLE[row["type"]], "pickup_time") if detail.get(k)}
+    fields = {k: detail.get(k) for k in (*READABLE[row["type"]], "pickup_time", "pickup_method") if detail.get(k)}
     if row["type"] == "pickup" and detail.get("pickup_method"):
         fields["pickup_method"] = detail["pickup_method"]
     if row["type"] == "medication":
