@@ -248,7 +248,7 @@
 .v2 .under .on{color:var(--ink)}
 .v2 .under .on::after{content:"";position:absolute;left:0;right:0;bottom:-.5px;height:2px;background:var(--ink);border-radius:2px}
 .v2 .under b{color:var(--blue-ink)}
-.v2 .bub{max-width:82%;padding:10px 13px;border-radius:18px;font-size:15px;line-height:1.5}
+.v2 .bub{max-width:82%;overflow-wrap:anywhere;padding:10px 13px;border-radius:18px;font-size:15px;line-height:1.5}
 .v2 .bub.in{background:var(--card);border-bottom-left-radius:6px;align-self:flex-start;box-shadow:inset 0 0 0 1px var(--line),var(--shadow)}
 .v2 .bub.me{background:var(--blue-fill);color:#fff;border-bottom-right-radius:6px;align-self:flex-end}
 .v2 .bub.draft{background:var(--card);align-self:flex-end;border-bottom-right-radius:6px;box-shadow:inset 0 0 0 1.5px var(--lav)}

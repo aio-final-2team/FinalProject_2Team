@@ -471,7 +471,7 @@ export default function ThreadV2() {
       {sheet && <ReasonSheet kind={sheet} onClose={() => setSheet(null)} onSubmit={submit} />}
       <main ref={mainRef} className="main bb" style={{ gap: 10, paddingBottom: barH + 16 }}>
         {d.escalation_note && <section aria-label="원장님께 물은 말" className="card tight">
-          <p className="cap">원장님께 물은 말</p><p style={{ whiteSpace: "pre-wrap" }}>{d.escalation_note.text}</p>
+          <p className="cap">원장님께 물은 말</p><p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{d.escalation_note.text}</p>
           <p className="fn num">{d.escalation_note.by.display_name} · {when(d.escalation_note.at)}</p>
         </section>}
         {/* 원장님 카드(CardDetail)와 같은 까닭 한 줄. 서버가 준 것이 없으면 적지 않는다 */}

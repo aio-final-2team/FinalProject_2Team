@@ -64,7 +64,9 @@ def test_new_request_after_sending_gets_a_card_and_booked_days(talk):
     assert page.get_by_text("문의로 선생님께 전했어요").count() == 1  # 앞서 전한 문의도 위에 그대로 있어요
     assert page.locator("main").inner_text().count("9일간 감기약좀") == 1  # 같은 글을 두 번 그리지 않아요
     # 하루를 취소하면 남은 날을 그 자리에서 알려요
+    page.get_by_text("투약 요청에서 바꿀 게 있나요?").wait_for()  # 여러 요청이 이어지면 단추만 보고는 어느 요청인지 몰라요
     page.get_by_role("button", name="취소할래요").click()
+    page.get_by_text("투약 요청을 정말 취소할까요?").wait_for()
     page.get_by_role("button", name="취소할게요").click()
     page.get_by_text("부탁은 그대로 남아 있어요").wait_for()
 
@@ -133,6 +135,39 @@ def test_editing_a_sent_time_uses_the_one_input(tour, planner):
     page.get_by_text("고쳐서 선생님께 다시 전했어요").wait_for()
     page.get_by_label("유치온 친구에게 말하기").wait_for()
     assert not box.count()
+
+
+@pytest.mark.parametrize("way", ["restart", "switch"])
+def test_leaving_an_edit_midway_gives_the_input_back(tour, planner, client, way):
+    """고치는 중에 새로 시작하거나 그만두고 아이를 바꾸면, 다음 글은 약·시간 칸이 아니라 유치온 친구가 들어요."""
+    page, _ = tour
+    token = client.post(f"{BASE}/auth/login", json={"login_id": "parent01", "password": seed.DEMO_PASSWORD}).json()["access_token"]
+    me = client.get(f"{BASE}/me", headers={"Authorization": f"Bearer {token}"}).json()
+    second = dict(me["children"][0], id="6a2e8de4-0869-4bff-85e2-bd61d036d18c", display_name="둘째")
+    page.route("**/api/v1/me", lambda r: r.fulfill(json=dict(me, children=[*me["children"], second])))
+    calls = []
+    page.on("request", lambda r: calls.append((r.method, r.url.split("/api/v1/")[-1])) if r.method in ("PATCH", "POST") else None)
+    planner.plans["데리러"] = ask("pickup", care={"pickup_relation": "이모"})
+    page.goto(URL)
+    say(page, "[TEST] 이모가 23시 50분에 데리러 가요")
+    send(page)
+    page.get_by_role("button", name="고칠래요").click()
+    page.get_by_role("button", name="오는 시간", exact=True).click()
+    page.get_by_label("오는 시간 고치기").fill("23:5")
+    assert page.get_by_text("하원으로 선생님께 전했어요").count()
+    if way == "restart":
+        page.get_by_role("button", name="다른 내용 새로 말하기").click()
+    else:
+        page.get_by_role("button", name="그만둘래요").click()
+        page.get_by_role("button", name="둘째", exact=True).click()
+    box = page.get_by_label("유치온 친구에게 말하기")
+    box.wait_for()
+    assert box.input_value() == "" and not page.get_by_label("오는 시간 고치기").count()
+    assert not page.get_by_text("하원으로 선생님께 전했어요").count()
+    calls.clear()
+    say(page, "[TEST] 우유 알레르기가 있어요")
+    card(page).wait_for()
+    assert [c for c in calls if "telemetry" not in c[1]] == [("POST", "parent/ask")]
 
 
 def test_request_page_tells_what_was_taken_out_of_the_text(tour, client, parent):

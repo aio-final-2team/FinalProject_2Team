@@ -89,7 +89,7 @@
 .pv2 .step span{font-size:11.5px;text-align:center;padding-top:8px;border-top:4px solid var(--line);color:var(--ink3);font-weight:600}
 .pv2 .step .done{border-top-color:var(--ok);color:var(--ok-ink)}
 .pv2 .step .cur{border-top-color:var(--now);color:var(--now-ink)}
-.pv2 .bubble{margin:0;max-width:78%;padding:10px 14px;border-radius:18px;font-size:14px;line-height:1.5}
+.pv2 .bubble{margin:0;max-width:78%;overflow-wrap:anywhere;padding:10px 14px;border-radius:18px;font-size:14px;line-height:1.5}
 .pv2 .bubble.them{background:var(--surface);border:1px solid var(--line);align-self:flex-start;border-bottom-left-radius:6px}
 .pv2 .bubble.me{background:var(--ink);color:#fff;align-self:flex-end;border-bottom-right-radius:6px}
 .pv2 .tabs.t5{grid-template-columns:repeat(5,minmax(0,1fr))}
@@ -132,7 +132,7 @@
 .pv2 .isnow{margin:0;font-size:14.5px;background:#FFF2C2;border-radius:8px;padding:6px 8px}
 .pv2 .kv{display:grid;grid-template-columns:56px 1fr;gap:6px 10px;font-size:14px;margin:0}
 .pv2 .kv dt{color:var(--ink3)}
-.pv2 .kv dd{margin:0;font-weight:600}
+.pv2 .kv dd{margin:0;min-width:0;font-weight:600;overflow-wrap:anywhere}
 .pv2 .dock{position:fixed;z-index:29;left:0;right:0;bottom:76px;padding:10px 16px;background:var(--bg);border-top:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
 .pv2 .dock.nofoot{bottom:0;padding-bottom:22px}
 .pv2 .why{margin:0;text-align:center;font-size:12.5px;color:var(--ink3)}
