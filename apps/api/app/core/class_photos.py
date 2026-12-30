@@ -112,18 +112,24 @@ def face_embedding(data, box):
     return result
 
 
-def photo_view(photo, face_rows=(), *, parent=False):
+def photo_view(photo, face_rows=(), *, parent=False, child_ids=None, sent_in_note=False):
     view = {key: photo[key] for key in ("id", "classroom_id", "taken_on", "status", "media_type", "size_bytes", "blur_score")}
     view["file_url"] = f"/api/v1/class-photos/{photo['id']}/file"
     view["same_file_key"] = same_file_key(photo)
-    if not parent:
+    if parent:
+        if child_ids is not None:
+            view["child_ids"] = list(child_ids)
+    else:
         view["faces"] = [{key: face[key] for key in ("id", "box", "det", "decision", "child_id", "candidates",
                                                    "decided_by", "decided_at")} for face in face_rows]
+        view["sent_in_note"] = bool(sent_in_note)
     return view
 
 
-def day_view(photos, face_rows, empty=()):
-    items = [photo_view(p, [f for f in face_rows if f["photo_id"] == p["id"]]) for p in photos]
+def day_view(photos, face_rows, empty=(), *, sent_note_ids=()):
+    note_set = set(map(str, sent_note_ids))
+    items = [photo_view(p, [f for f in face_rows if f["photo_id"] == p["id"]],
+                        sent_in_note=str(p["id"]) in note_set) for p in photos]
     groups, review, unclassified = {}, [], []
     for photo in items:
         tagged = {f["child_id"] for f in photo["faces"] if f["child_id"]}
@@ -252,6 +258,11 @@ def nobody_left(face_rows, hidden):
     return not tagged - hidden and (bool(tagged) or any(erased(f) for f in face_rows))
 
 
+def has_unsettled_faces(face_rows):
+    """아무도 정하지 않은 '모르는 얼굴'이 남아 있는지 봐요."""
+    return any(f["child_id"] is None and f.get("decided_by") is None and f.get("decided_at") is None for f in face_rows)
+
+
 def decide_audience(photo, face_rows, children):
     """보낼 때 정해 저장하는 받는 아이예요(`sent_audience`). 얼굴을 모두 알아봤으면 나온 아이만, 하나라도 못 알아봤으면
     그 반 모든 아이예요(지혜 12/24). 못 알아본 얼굴 = 아무도 정하지 않은 얼굴이에요. 선생님이 '반 아이 아님'으로 정한 얼굴과
@@ -260,10 +271,31 @@ def decide_audience(photo, face_rows, children):
     if not face_rows:
         return None
     shown = {f["child_id"] for f in face_rows if f["child_id"]}
-    if any(f["child_id"] is None and f.get("decided_by") is None and f.get("decided_at") is None for f in face_rows):
+    if has_unsettled_faces(face_rows):
         shown |= {key for key, child in children.items() if child["classroom_id"] == photo["classroom_id"]
                   and not child.get("withdrawn_at")}
     return sorted(key for key in shown if key in children)
+
+
+def update_sent_audience(photo, face_rows, children, *, before_child_id=None, added_child_id=None):
+    """이미 보낸 사진의 얼굴 하나를 바꾼 뒤 받는 아이(`sent_audience`)를 갱신해요.
+    아직 정하지 않은 '모르는 얼굴'이 남아 있으면 지금 반 전체로 다시 넓히지 않고(보낸 뒤 새로 들어온 아이에게
+    입학 전 사진이 보이면 안 돼요), 기존 `sent_audience`를 유지하면서 방금 지정한 아이만 더해요.
+    모든 얼굴이 정해졌으면 실제로 사진에 붙은 아이만 남겨 빠져야 할 집이 빠지게 해요."""
+    if not face_rows:
+        return None
+    if has_unsettled_faces(face_rows) and photo.get("sent_audience") is not None:
+        shown = set(photo["sent_audience"])
+        tagged = {f["child_id"] for f in face_rows if f["child_id"]}
+        if added_child_id is not None:
+            shown.add(added_child_id)
+        if before_child_id is not None and before_child_id != added_child_id and before_child_id not in tagged:
+            before_child = children.get(before_child_id)
+            pub_at = photo.get("published_at")
+            if before_child and pub_at is not None and before_child.get("created_at") is not None and before_child["created_at"] > pub_at:
+                shown.discard(before_child_id)
+        return sorted(key for key in shown if key in children)
+    return decide_audience(photo, face_rows, children)
 
 
 def audience(photo, face_rows, children, hidden=()):
@@ -284,6 +316,14 @@ def receivers(photo, face_rows, children, hidden=()):
         return set()
     return {(guardian, child) for child in audience(photo, face_rows, children, hidden) or ()
             for guardian in children[child]["guardian_ids"]}
+
+
+def received_children(user, photo, face_rows, children, hidden=()):
+    """이 보호자의 자녀 중 이 사진을 받는 아이 번호만 돌려줘요. 다른 집 아이 번호는 넣지 않아요."""
+    return sorted(
+        (child for guardian, child in receivers(photo, face_rows, children, hidden) if guardian == user.id),
+        key=str,
+    )
 
 
 def can_receive(user, photo, face_rows, children, hidden=()):

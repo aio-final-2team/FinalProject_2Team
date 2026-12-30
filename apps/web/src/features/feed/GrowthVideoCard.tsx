@@ -27,6 +27,22 @@ type GrowthVideo = {
 const MIN_VIDEO_PHOTOS = 3;
 const MAX_VIDEO_PHOTOS = 12;
 
+function isoFraction(iso: string): string {
+  const m = /\.(\d+)/.exec(iso);
+  return (m ? m[1] : "").slice(0, 9).padEnd(9, "0");
+}
+
+function comparePhotoOrderDesc(a: { created_at: string; id: string }, b: { created_at: string; id: string }): number {
+  const msDiff = Date.parse(b.created_at) - Date.parse(a.created_at);
+  if (msDiff !== 0) return msDiff;
+  const fracA = isoFraction(a.created_at);
+  const fracB = isoFraction(b.created_at);
+  if (fracB !== fracA) return fracB < fracA ? -1 : 1;
+  const idA = a.id.toLowerCase();
+  const idB = b.id.toLowerCase();
+  return idB < idA ? -1 : idB > idA ? 1 : 0;
+}
+
 /** 서버(core/growth_videos.create)와 같은 규칙: 보호자가 볼 수 있는 우리 반·원 소식 아이 사진 중 최근 최대 12장을 오래된 순으로 고른다 */
 export function videoSourcePhotos(
   classPhotos?: Pick<Photo, "id" | "file_url" | "created_at" | "media_type">[],
@@ -41,7 +57,7 @@ export function videoSourcePhotos(
     }
   }
   return [...byId.values()]
-    .sort((a, b) => (+new Date(b.created_at) - +new Date(a.created_at)) || b.id.localeCompare(a.id))
+    .sort(comparePhotoOrderDesc)
     .slice(0, MAX_VIDEO_PHOTOS)
     .reverse()
     .map(({ file_url, created_at, lane }) => ({ file_url, created_at, lane }));
@@ -76,6 +92,8 @@ export function GrowthVideoCard({
   childName,
   sourcePhotos,
   sourceLoading = false,
+  sourceError = false,
+  onRetrySources,
   albumCount,
 }: {
   childId: string;
@@ -83,6 +101,8 @@ export function GrowthVideoCard({
   childName: string;
   sourcePhotos?: GrowthVideoPhoto[];
   sourceLoading?: boolean;
+  sourceError?: boolean;
+  onRetrySources?: () => void;
   albumCount?: number;
 }) {
   const storageKey = `yuchion.growth-video.${viewerId ?? "unknown"}.${childId}`;
@@ -130,7 +150,7 @@ export function GrowthVideoCard({
   const createError = create.error as ApiError | null;
   const usedPhotos = current?.photos ?? [];
   const canCreate = (!activeId && !made.isPending) || status === "failed" || status === "expired" || detail.isError;
-  const hasSourceInfo = sourcePhotos !== undefined && !sourceLoading;
+  const hasSourceInfo = sourcePhotos !== undefined && !sourceLoading && !sourceError;
   const notEnough = hasSourceInfo && sourcePhotos.length < MIN_VIDEO_PHOTOS;
   const hasUnsharedAlbumPhotos = hasSourceInfo && albumCount !== undefined && albumCount > sourcePhotos.length;
 
@@ -138,7 +158,12 @@ export function GrowthVideoCard({
     <h3 className="text-callout font-bold">{nameI(childName)} 성장 영상</h3>
     <p className="mt-1 text-footnote text-ink2">우리 반·원 소식에 올라온 {nameI(childName)} 사진 최근 {MIN_VIDEO_PHOTOS}~{MAX_VIDEO_PHOTOS}장으로 만들어요.</p>
     {canCreate && (
-      hasSourceInfo ? (
+      sourceError ? (
+        <div className="mt-2 grid gap-2">
+          <p role="alert" className="text-footnote text-danger">소식 사진 목록을 불러오지 못했어요. 다시 불러오거나 바로 만들기를 눌러 확인할 수 있어요.</p>
+          {onRetrySources && <div><Button type="button" variant="gray" size="sm" onClick={onRetrySources}>다시 불러오기</Button></div>}
+        </div>
+      ) : hasSourceInfo ? (
         notEnough ? (
           <>
             <p className="mt-2 text-footnote text-ink2">지금 소식에 올라온 {nameI(childName)} 사진이 {sourcePhotos.length}장이라 {MIN_VIDEO_PHOTOS}장 이상 있어야 만들 수 있어요.</p>

@@ -37,10 +37,12 @@ class ClassPhoto(BaseModel):
     blur_score: float | None
     file_url: str
     same_file_key: str | None = Field(default=None, description="같은 원에서 파일이 같으면 값이 같아요. 반 사진과 소식에 같은 파일이 있으면 앨범에서 한 번만 보여요")
+    child_ids: list[UUID] | None = Field(default=None, description="학부모 목록에서 이 보호자의 자녀 중 이 사진을 받는 아이 번호 목록이에요. 다른 집 아이는 넣지 않아요")
 
 
 class TeacherPhoto(ClassPhoto):
     faces: list[FaceView]
+    sent_in_note: bool = False
 
 
 class PhotoList(BaseModel):
@@ -71,9 +73,25 @@ class FaceAssignment(BaseModel):
     child_id: UUID | None
 
 
+class RemainingPost(BaseModel):
+    post_id: UUID
+    lane: Literal["org"]
+    created_at: datetime
+
+
+class RemainingCopies(BaseModel):
+    org_posts: list[RemainingPost] = Field(default_factory=list)
+    class_post_count: int = 0
+    growth_video_count: int = 0
+
+
 class AssignmentResult(FaceAssignment):
     photo_id: UUID
     face_id: UUID
+    sent_audience_count: int | None = None
+    has_unsettled_faces: bool = False
+    sent_in_note: bool = False
+    remaining_copies: RemainingCopies = Field(default_factory=RemainingCopies)
 
 
 class NoChildrenConfirmation(BaseModel):

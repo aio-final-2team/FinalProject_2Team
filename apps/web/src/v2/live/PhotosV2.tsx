@@ -84,7 +84,7 @@ function Step({ n, title, note, state, children }: { n: number; title: string; n
 }
 
 /** 하루치 사진 묶음. 오늘은 할 일 순서까지, 지난 날은 사진과 보냄 상태·남은 할 일 하나만 */
-function Day({ cls, today, sel, focus, stepFocus }: { cls: string; today: string; sel: string; focus?: boolean; stepFocus?: boolean }) {
+function Day({ cls, today, sel, focus, stepFocus, fromNotes }: { cls: string; today: string; sel: string; focus?: boolean; stepFocus?: boolean; fromNotes?: boolean }) {
   const isToday = sel === today;
   const selLabel = isToday ? "오늘" : dayLong(sel).replace(/ [월화수목금토일]요일$/, "");
   const { day, publish, noChildren, remove, assign, tagChildren } = useClassPhotos(cls, sel);
@@ -158,7 +158,7 @@ function Day({ cls, today, sel, focus, stepFocus }: { cls: string; today: string
      흐린 사진은 어차피 빼므로 묻지 않는다. 12/24 QA: 얼굴로 잘못 잡힌 것이 있는 사진·다 '반 아이 아님'으로 한 사진이 '?'로 멈췄다 */
   const faceless = items.filter((p) => !blurry.includes(p.id) && (p.status === "ready" || p.status === "blurry") && (p.faces ?? []).every((f) => pickedTag(f) || (!f.child_id && f.decision === "unknown")));
   const tagged = (p: P) => (p.faces ?? []).filter((f) => pickedTag(f) && f.child_id).map((f) => name(f.child_id!)).filter(Boolean);
-  const unknownLeft = (p: P) => (p.faces ?? []).filter((f) => !pickedTag(f) && !f.decided_by);
+  const unknownLeft = (p: P) => (p.faces ?? []).filter((f) => !pickedTag(f) && !f.decided_by && !f.decided_at);
   /* 답: kids = 선생님이 아이를 골랐음, empty = 아이 없음(얼굴 없으면 서버 no_children, 얼굴 있으면 다 '반 아이 아님'으로 정함) */
   const answer = (p: P): "kids" | "empty" | undefined => (p.faces ?? []).some((f) => pickedTag(f) && f.child_id) ? "kids" : p.faces?.length ? (unknownLeft(p).length ? undefined : "empty") : (empty[p.id] ?? (d?.no_children ?? []).includes(p.id)) ? "empty" : undefined;
   const markEmpty = async (p: P, confirmed: boolean) => {
@@ -295,7 +295,8 @@ function Day({ cls, today, sel, focus, stepFocus }: { cls: string; today: string
   );
   const clear = items.filter((p) => !blurry.includes(p.id)); /* 뺀 흐린 사진은 아래 한 줄에서만 */
   const strip = isToday || clear.length <= STRIP ? clear : clear.slice(0, STRIP);
-  const faceLink = `/teacher/photos/faces?return=upload${isToday ? "" : `&date=${sel}`}${back.length ? "&blurry=1" : ""}`;
+  const faceReturn = fromNotes ? "photos:notes" : "upload";
+  const faceLink = `/teacher/photos/faces?return=${encodeURIComponent(faceReturn)}${isToday ? "" : `&date=${sel}`}${back.length ? "&blurry=1" : ""}`;
 
   useSheetBack(!!sheet, closeSheet);
   const sc = useSheetDrag(closeSheet, sheet === "feed" && !!text.trim());
@@ -379,7 +380,7 @@ function Day({ cls, today, sel, focus, stepFocus }: { cls: string; today: string
       {isToday && allSent && empties.length > 0 && !findKid && <button type="button" className="cap" style={{ justifySelf: "start", minHeight: 32, color: "var(--blue-ink)", fontWeight: 700 }} onClick={() => setFindKid(true)}>아이 없는 사진 {empties.length}장 다시 보기</button>}
       {(isToday ? allSent && empties.length > 0 : true) && findKid && facelessBox}
 
-      {view !== null && <PhotoViewer photos={items} start={view} onClose={() => setView(null)} name={name} date={date === today ? undefined : date} remove={removePhoto} />}
+      {view !== null && <PhotoViewer photos={items} start={view} onClose={() => setView(null)} name={name} date={date === today ? undefined : date} remove={removePhoto} returnTo={fromNotes ? "photos:notes" : undefined} />}
       {tagging && (
         <>
           <div className="scrim" onClick={() => void tagSc.close()} />
@@ -457,7 +458,7 @@ function Day({ cls, today, sel, focus, stepFocus }: { cls: string; today: string
                   : <button type="button" className="b1" style={{ flex: 2, ...dimIf(!!chosen.length && !!text.trim() && !post.isPending) }} disabled={!chosen.length || !text.trim() || post.isPending} onClick={() => once(doPost)}>{post.isPending ? "올리는 중" : !text.trim() ? "글을 적어 주세요" : `${chosen.length}장 올리기`}</button>}
                 </div>
                 {sendError && <Fail>{sendError}</Fail>}
-                {home && sendError && blocked.length > 0 && <Link to={`/teacher/photos/faces${isToday ? "" : `?date=${sel}`}`} className="btn" style={{ flex: "none", height: 48 }}>사진 속 아이 확인하기</Link>}
+                {home && sendError && blocked.length > 0 && <Link to={`/teacher/photos/faces${fromNotes || !isToday ? `?${new URLSearchParams({ ...(fromNotes ? { return: "photos:notes" } : {}), ...(isToday ? {} : { date: sel }) }).toString()}` : ""}`} className="btn" style={{ flex: "none", height: 48 }}>사진 속 아이 확인하기</Link>}
               </>
             )}
           </div>
@@ -474,7 +475,8 @@ export default function PhotosV2() {
   const { today } = thisWeek();
   const [sp] = useSearchParams();
   /* 알림장에서 왔으면 쓰던 알림장으로 돌아간다(고른 활동은 알림장이 되살린다) */
-  const [backTo] = useState(() => (sp.get("return") === "notes" ? { to: "/teacher/notes", label: "오늘 알림장" } : { to: "/teacher/all", label: "전체" }));
+  const [fromNotes] = useState(() => sp.get("return") === "notes");
+  const backTo = fromNotes ? { to: "/teacher/notes", label: "오늘 알림장" } : { to: "/teacher/all", label: "전체" };
   const sel = photoDate(sp.get("date"), today);
   const step = sp.get("step") === "destination";
   const [span, setSpan] = useState(FEED_FIRST);
@@ -488,10 +490,10 @@ export default function PhotosV2() {
     <>
       <header className="hd"><div className="f1"><Link to={backTo.to} className="back"><Back />{backTo.label}</Link><h1>사진</h1></div></header>
       <main className="main">
-        <Day key={`${cls}:${today}`} cls={cls} today={today} sel={today} stepFocus={step && sel === today} />
+        <Day key={`${cls}:${today}`} cls={cls} today={today} sel={today} stepFocus={step && sel === today} fromNotes={fromNotes} />
         <section aria-label="지난 사진" style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr)", gap: 12, marginTop: 8 }}>
           <div className="sh" style={{ marginBottom: -4 }}><h2>지난 사진</h2></div>
-          {shown.map((d) => <Day key={`${cls}:${d}`} cls={cls} today={today} sel={d} focus={d === sel && !loading} />)}
+          {shown.map((d) => <Day key={`${cls}:${d}`} cls={cls} today={today} sel={d} focus={d === sel && !loading} fromNotes={fromNotes} />)}
           {broken.length > 0 && <LoadFail title="지난 사진을 모두 불러오지 못했어요" onRetry={() => broken.forEach((q) => void q.refetch())} />}
           {!shown.length && !loading && !broken.length && <p className="cap">지난 {span}일 동안 올린 사진이 없어요.</p>}
           {span < FEED_MAX && <button type="button" className="btn gray" disabled={loading} onClick={() => setSpan((n) => Math.min(FEED_MAX, n + FEED_MORE))}>{loading ? "불러오는 중" : "지난 사진 더 보기"}</button>}

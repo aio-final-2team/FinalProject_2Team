@@ -6,7 +6,7 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, fetchBlobUrl } from "@/api/client";
-import { onePerFile, useFamilyClassPhotos } from "@/api/classPhotos";
+import { onePerFile, useFamilyClassPhotos, type FamilyClassPhoto } from "@/api/classPhotos";
 import { useConsents } from "@/api/consents";
 import { MAX_PHOTOS, useAlbum, type Photo } from "@/api/feed";
 import { kstDate, kstDay } from "@/api/staff";
@@ -27,6 +27,12 @@ import PhotoZoom from "./PhotoZoom";
 const month = (d: string) => d.slice(0, 7);
 const monthLabel = (m: string) => `${Number(m.slice(5, 7))}월`;
 
+/** 보호자 반 사진 목록에서 고른 아이에게 해당하는 사진만 골라요. 서버가 child_ids를 주면 그 목록만 보고, 없을 때만 반으로 걸러요. */
+export const photoForChild = (
+  p: Pick<FamilyClassPhoto, "classroom_id" | "child_ids">,
+  child?: { id: string; classroom_id: string },
+) => (!child ? false : p.child_ids ? p.child_ids.includes(child.id) : (!p.classroom_id || p.classroom_id === child.classroom_id));
+
 export default function ChildProfileV2() {
   const { user } = useSession();
   const { child, kids } = useChild();
@@ -42,12 +48,12 @@ export default function ChildProfileV2() {
     const orgMine = (orgAlbum.data ?? []).filter((p) => !p.media_type || p.media_type.startsWith("image/"));
     /* 선생님이 보낸 사진은 찍은 날 기준으로 같은 칸에 섞는다. 원 소식에 올라온 내 아이 사진도 함께 모은다 */
     const fromTeacher: Photo[] = (sent.data ?? [])
-      .filter((p) => (!p.classroom_id || p.classroom_id === child?.classroom_id) && (!p.media_type || p.media_type.startsWith("image/")))
+      .filter((p) => photoForChild(p, child) && (!p.media_type || p.media_type.startsWith("image/")))
       .map((p) => ({ ...p, post_id: "", created_at: `${p.taken_on}T09:00:00+09:00` }));
     const seen = new Set<string>();
     const unique = [...classMine, ...orgMine, ...fromTeacher].filter((p) => !seen.has(p.id) && !!seen.add(p.id));
     return onePerFile(unique).sort((a, b) => +new Date(b.created_at) - +new Date(a.created_at));
-  }, [album.data, orgAlbum.data, sent.data, child?.classroom_id]);
+  }, [album.data, orgAlbum.data, sent.data, child]);
   const albumLoading = album.isPending || (!!orgLane && orgAlbum.isPending);
   const albumError = album.isError || (!!orgLane && orgAlbum.isError);
   const [tab, setTab] = useState<"photo" | "video">("photo");
@@ -123,7 +129,7 @@ export default function ChildProfileV2() {
           </TabRow>
         )}
 
-        {tab === "video" ? (child && <GrowthVideoCard key={child.id} childId={child.id} viewerId={user?.id} childName={name} sourcePhotos={feedPhotos} sourceLoading={albumLoading} albumCount={photos.length} />) : albumLoading ? <div className="skel" /> : albumError ? (
+        {tab === "video" ? (child && <GrowthVideoCard key={child.id} childId={child.id} viewerId={user?.id} childName={name} sourcePhotos={albumError ? undefined : feedPhotos} sourceLoading={albumLoading} sourceError={albumError} onRetrySources={() => void Promise.all([album.refetch(), orgAlbum.refetch()])} albumCount={photos.length} />) : albumLoading ? <div className="skel" /> : albumError ? (
           <BState face="sorry"><h3>사진을 불러오지 못했어요</h3><button type="button" className="btn ghost" onClick={() => void Promise.all([album.refetch(), orgAlbum.refetch()])}>다시 불러오기</button></BState>
         ) : !photos.length ? (
           <BState face="guide"><h3>아직 올라온 사진이 없어요</h3><p className="muted">선생님이 {name} 사진을 올리면 여기에 모여요.</p></BState>
