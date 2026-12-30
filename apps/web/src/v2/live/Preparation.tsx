@@ -41,7 +41,7 @@ export function Preparation({ sourceId, card }: { sourceId: string; card?: boole
       {changes && changes.length > 0 && (
         <section aria-label="그동안 달라진 것">
           <p className="hl">그동안 달라진 것</p>
-          <p className="cap">항목을 누르면 해당 날짜의 알림장을 볼 수 있어요.</p>
+          <p className="cap">AI가 보낸 알림장에서 골랐어요. 누르면 그날 쓴 글이 나와요.</p>
           <div className="list">{changes.map((c) => (
             <Fold key={c.text} title={c.text} note={`${mdText(c.dates[0])} ~ ${mdText(c.dates[c.dates.length - 1])} · 알림장 ${c.dates.length}개`}>
               {notes.filter((n) => c.dates.includes(n.date)).map((n) => <Day key={n.date} {...n} />)}
