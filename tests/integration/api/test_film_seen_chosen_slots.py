@@ -1,6 +1,7 @@
 """[TEST] 보호자가 고른 상담 시간(chosen_slots)이 확정·방식 변경·덧붙이기·취소 뒤에도 남고, 다시 잡으면 새로 바뀌는지 확인해요."""
 
 from tests.integration.api.helpers import BASE
+from tests.integration.api.test_consultation_cancel import cancel_backend as cancel_backend
 from tests.integration.api.test_consultations import book, choose, consultation_backend as consultation_backend, prepare
 
 
