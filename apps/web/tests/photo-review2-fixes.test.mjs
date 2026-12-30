@@ -36,7 +36,7 @@ test('[TEST] 2번: teacherPhotosOn과 학부모 홈 오늘 사진은 같은 반 
       return renderToStaticMarkup(<MemoryRouter><HomeV2 /></MemoryRouter>);
     }
   `, {
-    '@tanstack/react-query': `export const useInfiniteQuery = () => ({ data: undefined, isPending: false, isError: false, hasNextPage: false, isFetching: false }); export const useQueryClient = () => ({ setQueryData: () => {} });`,
+    '@tanstack/react-query': `export const useInfiniteQuery = (opts) => { if (globalThis.homePastQueryKeys) globalThis.homePastQueryKeys.push(opts?.queryKey); return { data: globalThis.homePastPages ? { pages: globalThis.homePastPages } : undefined, isPending: false, isError: false, hasNextPage: false, isFetching: false, fetchNextPage: () => {}, refetch: () => {} }; }; export const useQueryClient = () => ({ setQueryData: () => {} });`,
     '@/api/client': `export const api = async () => ({});`,
     '@/api/notifications': `export const useNotifications = () => ({ data: { items: [] } });`,
     '@/api/classPhotos': `export const useFamilyClassPhotos = () => ({ data: globalThis.homePhotos });`,
@@ -47,31 +47,81 @@ test('[TEST] 2번: teacherPhotosOn과 학부모 홈 오늘 사진은 같은 반 
     '@/domain/notes': `export const dateLabel = () => '12월 30일'; export const nameI = (n) => n + '이'; export const noMd = (s) => s;`,
     '@/v2/parent/ParentV2Layout': `export const Ic = { bell: null, video: null, chev: null };`,
     '@/v2/parent/Todo': `export const TodayTodo = ({ note, afterNote }) => <div>{note}{afterNote}</div>; export const useKidPrefix = () => () => '';`,
-    '@/v2/parent/data': `export const hm = () => ''; export const noteItem = () => ''; export const useBus = () => ({ data: null }); export const useChild = () => ({ me: { isPending: false, isError: false }, today: { isPending: false, isError: false }, child: globalThis.homeChild, day: '2026-12-30', note: null }); export const useTodayBooking = () => null; export const useTodayRequests = () => ({ reqs: { isPending: false, failureCount: 0 }, consult: null });`,
+    '@/v2/parent/data': `export const hm = () => ''; export const noteItem = (n, k) => n?.content?.items?.find((i) => i.key === k)?.value ?? ''; export const useBus = () => ({ data: null }); export const useChild = () => ({ me: { isPending: false, isError: false }, today: { isPending: false, isError: false }, child: globalThis.homeChild, day: '2026-12-30', note: null }); export const useTodayBooking = () => null; export const useTodayRequests = () => ({ reqs: { isPending: false, failureCount: 0 }, consult: null });`,
     '@/v2/parent/BState': `export const BState = ({ children }) => <div>{children}</div>;`,
     '@/v2/parent/KidPick': `export const KidPick = () => null;`,
     '@/v2/parent/BusLine': `export const BusCard = () => null;`,
   });
 
-  globalThis.homeChild = { id: 'sib1', display_name: '하늘', classroom_id: 'star', classroom_name: '별빛반' };
-  globalThis.homePhotos = [p('only-sib2', { child_ids: ['sib2'] })];
-  const htmlSib1 = renderHome();
-  assert.doesNotMatch(htmlSib1, /선생님이 사진/);
-  assert.doesNotMatch(htmlSib1, /\/f\/only-sib2/);
+  const prevMatchMedia = Object.getOwnPropertyDescriptor(globalThis, 'matchMedia');
+  const setWide = (matches) => {
+    globalThis.matchMedia = (q) => ({ matches: q.includes('1024px') ? matches : false });
+  };
+  try {
+    setWide(false);
+    globalThis.homePastQueryKeys = [];
+    globalThis.homeChild = { id: 'sib1', display_name: '하늘', classroom_id: 'star', classroom_name: '별빛반' };
+    globalThis.homePhotos = [p('only-sib2', { child_ids: ['sib2'] })];
+    const htmlSib1 = renderHome();
+    assert.match(htmlSib1, /aria-expanded="false"/);
+    assert.doesNotMatch(htmlSib1, /선생님이 사진/);
+    assert.doesNotMatch(htmlSib1, /\/f\/only-sib2/);
 
-  globalThis.homePhotos = [p('only-sib2', { child_ids: ['sib2'] }), p('class-wide', { child_ids: ['sib1', 'sib2'] })];
-  const htmlWithShared = renderHome();
-  assert.match(htmlWithShared, /선생님이 사진 1장을 올렸어요/);
-  assert.match(htmlWithShared, /\/f\/class-wide/);
-  assert.doesNotMatch(htmlWithShared, /\/f\/only-sib2/);
+    globalThis.homePhotos = [p('only-sib2', { child_ids: ['sib2'] }), p('class-wide', { child_ids: ['sib1', 'sib2'] })];
+    const htmlWithShared = renderHome();
+    assert.match(htmlWithShared, /선생님이 사진 1장을 올렸어요/);
+    assert.match(htmlWithShared, /\/f\/class-wide/);
+    assert.doesNotMatch(htmlWithShared, /\/f\/only-sib2/);
 
-  globalThis.homePhotos = [p('legacy-null', { child_ids: null })];
-  assert.match(renderHome(), /\/f\/legacy-null/);
-  globalThis.homePhotos = [p('empty', { child_ids: [] })];
-  assert.doesNotMatch(renderHome(), /\/f\/empty/);
+    globalThis.homePhotos = [p('legacy-null', { child_ids: null })];
+    assert.match(renderHome(), /\/f\/legacy-null/);
+    globalThis.homePhotos = [p('empty', { child_ids: [] })];
+    assert.doesNotMatch(renderHome(), /\/f\/empty/);
 
-  delete globalThis.homeChild;
-  delete globalThis.homePhotos;
+    // #974 웹(1280px) 지난 알림장 펼침과 E968 아이별 오늘 사진 필터가 함께 유지된다
+    setWide(true);
+    globalThis.homePastPages = [{
+      items: [
+        {
+          id: 'pn-sib1', child_id: 'sib1', note_date: '2026-12-29', sent_at: '2026-12-29T07:00:00Z',
+          content: { items: [{ key: 'child', value: '[TEST] 하늘이 지난 알림장' }] },
+        },
+        {
+          id: 'pn-sib2', child_id: 'sib2', note_date: '2026-12-29', sent_at: '2026-12-29T07:00:00Z',
+          content: { items: [{ key: 'child', value: '[TEST] 노을이 지난 알림장' }] },
+        },
+      ],
+    }];
+
+    globalThis.homeChild = { id: 'sib1', display_name: '하늘', classroom_id: 'star', classroom_name: '별빛반' };
+    globalThis.homePhotos = [p('only-sib2', { child_ids: ['sib2'] }), p('class-wide', { child_ids: ['sib1', 'sib2'] })];
+    const htmlWideSib1 = renderHome();
+    assert.match(htmlWideSib1, /aria-expanded="true"/);
+    assert.match(htmlWideSib1, /하늘이 지난 알림장/);
+    assert.doesNotMatch(htmlWideSib1, /노을이 지난 알림장/);
+    assert.match(htmlWideSib1, /선생님이 사진 1장을 올렸어요/);
+    assert.match(htmlWideSib1, /\/f\/class-wide/);
+    assert.doesNotMatch(htmlWideSib1, /\/f\/only-sib2/);
+    assert.deepEqual(globalThis.homePastQueryKeys.at(-1), ['parent-notes', 'history', 'sib1', '2026-12-30']);
+
+    globalThis.homeChild = { id: 'sib2', display_name: '노을', classroom_id: 'star', classroom_name: '별빛반' };
+    globalThis.homePhotos = [p('only-sib1', { child_ids: ['sib1'] }), p('only-sib2', { child_ids: ['sib2'] })];
+    const htmlWideSib2 = renderHome();
+    assert.match(htmlWideSib2, /aria-expanded="true"/);
+    assert.match(htmlWideSib2, /노을이 지난 알림장/);
+    assert.doesNotMatch(htmlWideSib2, /하늘이 지난 알림장/);
+    assert.match(htmlWideSib2, /선생님이 사진 1장을 올렸어요/);
+    assert.match(htmlWideSib2, /\/f\/only-sib2/);
+    assert.doesNotMatch(htmlWideSib2, /\/f\/only-sib1/);
+    assert.deepEqual(globalThis.homePastQueryKeys.at(-1), ['parent-notes', 'history', 'sib2', '2026-12-30']);
+  } finally {
+    if (prevMatchMedia) Object.defineProperty(globalThis, 'matchMedia', prevMatchMedia);
+    else delete globalThis.matchMedia;
+    delete globalThis.homeChild;
+    delete globalThis.homePhotos;
+    delete globalThis.homePastPages;
+    delete globalThis.homePastQueryKeys;
+  }
 });
 
 
