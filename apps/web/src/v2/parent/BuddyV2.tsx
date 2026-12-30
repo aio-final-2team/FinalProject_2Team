@@ -82,7 +82,7 @@ const OFFER: Record<Kind, string> = {
   reply: "선생님께 이렇게 답장할까요?",
 };
 
-type Turn = { id: number; me?: string; them?: ReactNode; draft?: { kind: Kind; body: string; date?: string | null; fill?: CareInput; question?: boolean; keep?: CareInput; pick?: boolean } };
+type Turn = { id: number; me?: string; them?: ReactNode; draft?: { kind: Kind; body: string; date?: string | null; fill?: CareInput; question?: boolean; keep?: CareInput; pick?: boolean; chosen?: boolean } };
 type PendingCare = { childId?: string; kind: Kind; care: CareInput };
 
 export default function BuddyV2() {
@@ -135,7 +135,16 @@ export default function BuddyV2() {
     setTurns((x) => [...x.filter((t) => !t.draft), ...next]);
   };
   const later = (ts: Omit<Turn, "id">[]) => { const now = talk.current; setTyping(true); window.setTimeout(() => { if (talk.current !== now) return; setTyping(false); add(ts); }, 480); };
-  const offer = (k: Kind, body: string) => later([{ them: OFFER[k] }, { draft: { kind: k, body } }]);
+  const offer = (k: Kind, body: string) => later([{ them: OFFER[k] }, { draft: { kind: k, body, chosen: true } }]);
+  /* '고치기'는 글을 입력창에 돌려준다. 보호자가 고른 종류와 알림장 답장은 그대로 이어서, 고친 글도 같은 분께 같은 이름으로 간다.
+     투약·하원은 고친 글에서 날짜와 칸을 AI가 다시 읽는다 */
+  const fix = (turn: number, body: string, k: Kind | null) => {
+    pending.current = null;
+    setTurns((x) => x.filter((v) => v.id !== turn));
+    setKind(k && !CARE[k] ? k : null);
+    setText(body);
+    input.current?.focus();
+  };
   /* 찾아봤는데 하나도 없을 때만 확인 카드를 띄운다(찾은 답 아래에는 늘 작은 '선생님께 묻기'가 있다) */
   const empty = (q: string) => () => add([{ them: noteDate ? OFFER.reply : "앱에 있는 기록에서는 찾지 못했어요. 선생님께 여쭤볼까요?" }, { draft: { kind: noteDate ? "reply" : "inquiry", body: q } }]);
 
@@ -223,8 +232,8 @@ export default function BuddyV2() {
         </Them>
 
         {turns.map((t) => t.me ? <p key={t.id} className="bubble me appear">{t.me}</p> : t.draft ? (
-          <Draft key={t.id} kind={t.draft.kind} body={t.draft.body} date={t.draft.date} fill={t.draft.fill} question={t.draft.question} keep={t.draft.keep} onCare={(v) => { pending.current = v; }} pick={t.draft.pick} prev={prev} note={note} childId={child?.id} childName={child?.display_name} others={kids.filter((k) => k.id !== child?.id).map((k) => k.display_name)}
-            onFix={(b) => { pending.current = null; setTurns((x) => x.filter((v) => v.id !== t.id)); setText(b); input.current?.focus(); }}
+          <Draft key={t.id} kind={t.draft.kind} body={t.draft.body} date={t.draft.date} fill={t.draft.fill} question={t.draft.question} keep={t.draft.keep} onCare={(v) => { pending.current = v; }} pick={t.draft.pick} chosen={t.draft.chosen} prev={prev} note={note} childId={child?.id} childName={child?.display_name} others={kids.filter((k) => k.id !== child?.id).map((k) => k.display_name)}
+            onFix={(b, k) => fix(t.id, b, k)}
             onSent={(rid, said) => { pending.current = null; setTurns((x) => [...x.filter((v) => v.id !== t.id), ...(said ? [{ id: id.current++, me: said }] : [])]); setThread(rid); }} />
         ) : (
           <Them key={t.id} appear><div className="bubble them" style={{ display: "flex", flexDirection: "column", gap: 8 }}>{t.them}</div></Them>
@@ -277,7 +286,7 @@ function TimeRead({ raw }: { raw: string }) {
   return <p className="small" style={{ margin: "4px 0 0" }}>{h < 12 ? "오전" : "오후"} {h % 12 || 12}시{mi ? ` ${mi}분으로` : "로"} 보내요</p>;
 }
 /** P12 '보내기 전에 확인해 주세요' */
-function Draft({ kind: first, body: firstBody, date, fill, question, keep, onCare, pick, prev, note, childId, childName, others = [], onFix, onSent }: { kind: Kind; body: string; date?: string | null; fill?: CareInput; question?: boolean; keep?: CareInput; onCare: (v: PendingCare) => void; pick?: boolean; prev?: string | null; note?: DailyNote; childId?: string; childName?: string; others?: string[]; onFix: (body: string) => void; onSent: (requestId: string, said?: string) => void }) {
+function Draft({ kind: first, body: firstBody, date, fill, question, keep, onCare, pick, chosen, prev, note, childId, childName, others = [], onFix, onSent }: { kind: Kind; body: string; date?: string | null; fill?: CareInput; question?: boolean; keep?: CareInput; onCare: (v: PendingCare) => void; pick?: boolean; chosen?: boolean; prev?: string | null; note?: DailyNote; childId?: string; childName?: string; others?: string[]; onFix: (body: string, kind: Kind | null) => void; onSent: (requestId: string, said?: string) => void }) {
   const create = useCreateRequest();
   const reply = useNoteReply(note?.id);
   const [kind, setKind] = useState<Kind>(first);
@@ -416,7 +425,7 @@ function Draft({ kind: first, body: firstBody, date, fill, question, keep, onCar
       {!busy && sameDay.length > 0 && <p className="small" role="status" style={{ margin: 0 }}>{known ? `같은 날 투약 요청을 이미 보냈어요.${sameDay.some(isOpen) ? " 바꾸려면 보낸 요청에서 고쳐 주세요." : ""}` : "오늘 투약 요청이 이미 있어요."}</p>}
       {err && <p className="err" role="alert">{err}</p>}
       <div className="row">
-        <button type="button" className="btn ghost" style={{ flex: 1 }} disabled={busy} onClick={() => onFix(body)}>고치기</button>
+        <button type="button" className="btn ghost" style={{ flex: 1 }} disabled={busy} onClick={() => onFix(body, chosen || kind === "reply" || kind !== first ? kind : null)}>고치기</button>
         <button type="button" className="btn primary" style={{ flex: 2, whiteSpace: "nowrap" }} disabled={busy || (!body.trim() && !(CARE[kind] ?? []).some((f) => String(care[f.key] ?? "").trim()))} onClick={send}>{busy ? "보내는 중" : "선생님께 보내기"}</button>
       </div>
     </section>
