@@ -19,7 +19,10 @@ import { nameI } from "@/domain/notes";
 import { Av, BackTop, Ic } from "./ParentV2Layout";
 import { findNote, hm, md, useChild, useTodayBooking, useTodayRequests } from "./data";
 import { BState } from "./BState";
+import { OrgCallCard, OrgCallRow } from "./OrgCall";
 
+/** '전체'에서 이 말로 찾으면 전화 줄이 나온다(찾기 전에는 늘 보인다) */
+const CALL = "원에 전화하기 전화번호 대표번호 연락처 긴급 연락";
 type Row = { to: string; t: string; d?: string; ic: keyof typeof Ic; tone?: "blue" };
 
 export function AllV2() {
@@ -63,7 +66,7 @@ export function AllV2() {
       { to: "/parent/requests", ic: "req", t: "요청", d: "선생님께 보낸 글과 답" },
       { to: "/parent/notifications", ic: "bell", t: "알림", d: "지금까지 온 알림" },
     ] });
-    return g.map((x) => ({ ...x, rows: k ? x.rows.filter((r) => (r.t + (r.d ?? "")).includes(k)) : x.rows })).filter((x) => x.rows.length);
+    return g.map((x) => ({ ...x, rows: k ? x.rows.filter((r) => (r.t + (r.d ?? "")).includes(k)) : x.rows, call: x.name === "원" && CALL.includes(k) })).filter((x) => x.rows.length || x.call);
   }, [q, name, booking, next, child]);
 
   return (
@@ -79,6 +82,7 @@ export function AllV2() {
             <div className="card flush">
               <div className="list">
                 {g.rows.map((r) => <Link key={r.to} className="li" to={r.to}><span className={`ibx${r.tone ? ` ${r.tone}` : ""}`} aria-hidden="true">{Ic[r.ic]}</span><div className="grow"><p className="t">{r.t}</p>{r.d && <p className="d">{r.d}</p>}</div><span className="chv" aria-hidden="true">{Ic.chev}</span></Link>)}
+                {g.call && <OrgCallRow />}
                 {g.name === "설정" && !q.trim() && <div className="li" style={{ cursor: "default" }}><div className="grow"><p className="t">화면 모드</p></div><div className="seg" role="radiogroup" aria-label="화면 모드">{(["light", "dark"] as const).map((t) => <button key={t} type="button" role="radio" aria-checked={theme === t} className={theme === t ? "on" : ""} onClick={() => setTheme(t)}>{t === "light" ? "라이트" : "다크"}</button>)}</div></div>}
               </div>
             </div>
@@ -191,6 +195,7 @@ export function ScheduleV2() {
       <main className="body">
         <MonthCal s={s} />
         <ScheduleList s={s} rows={rows} fail={<BState face="sorry"><h3>일정을 불러오지 못했어요</h3><button type="button" className="btn ghost" onClick={() => void s.q.refetch()}>다시 불러오기</button></BState>} />
+        <OrgCallCard />
       </main>
     </>
   );
@@ -230,6 +235,7 @@ export function NoticeV2() {
             {chunks.map((c, i) => ({ index: c.index, text: i ? markChecking(c, d.checking) : dropTitle(markChecking(c, d.checking), [d.title, docTitle(d)]) })).filter((c) => c.text.trim()).map((c) => <Markdown key={c.index} text={c.text} />)}
           </section>
         )}
+        <OrgCallCard />
       </main>
     </>
   );

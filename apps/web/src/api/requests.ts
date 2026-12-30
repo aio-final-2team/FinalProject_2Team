@@ -33,6 +33,8 @@ export type RequestSummary = {
   child_name?: string | null;
   /** 투약·하원을 할 날 YYYY-MM-DD(KST). 다른 요청은 null */
   care_date?: string | null;
+  /** 급한 글로 읽었는지(12/30) */
+  urgent?: boolean;
 };
 /** 상담 후보 시간. status: proposed(제안) · chosen_by_parent(학부모가 고름) · booked(확정) · discarded(충돌로 버림) */
 export type Slot = { id: number; period: { start: string; end: string }; room: string; status: string };

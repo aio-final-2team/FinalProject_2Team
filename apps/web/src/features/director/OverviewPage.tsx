@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { UploadSheet } from "@/features/teacher/UploadSheet";
 import { careByDay, useCareRequests } from "@/api/care";
 import { useCards } from "@/api/cards";
+import { useOrgPhone } from "@/api/orgPhone";
 import { useOverview, type Overview } from "@/api/overview";
 import { Icon } from "@/components/Icon";
 import { QueryState } from "@/components/QueryState";
@@ -21,6 +22,7 @@ export function OverviewPage() {
   const q = useOverview();
   const [up, setUp] = useState(false);
   const care = useCareRequests(undefined, true);
+  const noPhone = useOrgPhone().data === null;
   const o = q.data;
   /* 12/24 QA: 원장님 첫 화면에서 긴급 보고가 안 보였다. 받은함과 같은 목록에서 세어 맨 위에 둔다 */
   const reports = (useCards("review").data?.items ?? []).filter((c) => c.kind === "director_report").length;
@@ -91,6 +93,12 @@ export function OverviewPage() {
                 </span>
               </div>
             </section>
+
+            {noPhone && (
+              <Link to="/director/setup" className="mt-4 block rounded-xl bg-card p-4 shadow-card">
+                <b className="block text-headline">원 전화번호를 적어 주세요</b><span className="text-footnote text-ink2">급할 때 보호자가 앱에서 바로 전화할 수 있어요</span>
+              </Link>
+            )}
 
             <h2 className="mb-2 mt-6 px-1 text-headline font-bold">운영 바로가기</h2>
             <div className="grid gap-3 lg:grid-cols-2">
