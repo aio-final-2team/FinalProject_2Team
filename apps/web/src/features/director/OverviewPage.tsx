@@ -2,7 +2,8 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { UploadSheet } from "@/features/teacher/UploadSheet";
 import { careByDay, useCareRequests } from "@/api/care";
-import { useCards } from "@/api/cards";
+import { useCards, useAllCards } from "@/api/cards";
+import { useTeachers } from "@/api/staff";
 import { useOrgPhone } from "@/api/orgPhone";
 import { useOverview, type Overview } from "@/api/overview";
 import { Icon } from "@/components/Icon";
@@ -24,6 +25,9 @@ export function OverviewPage() {
   const care = useCareRequests(undefined, true);
   const noPhone = useOrgPhone().data === null;
   const o = q.data;
+  const staff = useTeachers().data ?? [];
+  const cards = useAllCards();
+  const person = (id: string | null) => id ? staff.find((s) => s.id === id)?.display_name ?? `교직원 ${id}` : "미배정";
   /* 12/24 QA: 원장님 첫 화면에서 긴급 보고가 안 보였다. 받은함과 같은 목록에서 세어 맨 위에 둔다 */
   const reports = (useCards("review").data?.items ?? []).filter((c) => c.kind === "director_report").length;
   /* 누르면 나오는 귀가·투약 화면(CareSection)과 같은 기준. 취소·거절한 요청은 빼고 지난 날 것은 따로 센다 */
@@ -143,7 +147,9 @@ export function OverviewPage() {
               <ul className="overflow-hidden rounded-xl bg-card shadow-card [&>li+li]:border-t [&>li+li]:border-sep">
                 {o.reassignments.map((r, i) => (
                   <li key={i} className="px-3 py-3">
-                    <b className="block text-callout">{r.reason}</b>
+                    <Link to={`/director/inbox/${r.card_id}`} className="block text-callout font-bold text-accent-ink underline">{cards.find((c) => c.id === r.card_id)?.title ?? "대상 글 보기"}</Link>
+                    <p className="text-callout">{person(r.from)} → {person(r.to)}</p>
+                    <p className="text-footnote">{r.reason}</p>
                     <span className="text-caption text-ink2">{when(r.at)}</span>
                   </li>
                 ))}
