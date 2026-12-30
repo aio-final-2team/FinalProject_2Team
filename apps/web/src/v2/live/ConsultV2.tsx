@@ -343,7 +343,7 @@ function CancelCard({ b, requestId, mode, overran, onClose }: { b: Booking; requ
           {m.isPending ? "보내는 중" : re ? "다시 잡기" : "취소하기"}</button>
       </div>
       {!ok && reason.length > 0 && <p className="fn">이유를 5자 이상 써 주세요.</p>}
-      {m.isError && <Fail>{err?.status === 404 || err?.status === 405 ? "이 상담을 찾지 못했어요. 상담 목록을 다시 열어 주세요." : err?.status === 409 ? why(err, "지금은 바꿀 수 없어요. 상담이 이미 시작됐을 수 있어요.") : "보내지 못했어요. 다시 눌러 주세요."}</Fail>}
+      {m.isError && <Fail>{err?.status === 404 || err?.status === 405 ? "이 상담을 찾지 못했어요. 상담 목록을 다시 열어 주세요." : err?.status === 409 ? why(err, "상담 상태가 바뀌었어요. 최신 내용을 확인해 주세요.") : "보내지 못했어요. 다시 눌러 주세요."}</Fail>}
     </section>
   );
 }
