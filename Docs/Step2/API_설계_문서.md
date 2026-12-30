@@ -7,9 +7,7 @@
 | 작업 | T13 API 설계 문서(FastAPI·Function Calling 도구 계약)·모의 API (#170) |
 | 작성 · 검토 | 태웅 · 인혜 |
 | 계약을 쓰는 쪽 | 화면 T12·T32(성주), 알림장 그래프 T32(프롬프트 검토 영민), 요청 처리 에이전트·자료·근거 검색 T29·T20·T33(영민) |
-| 판 | v0.22.68 · 2026-12-30 (판마다 바뀐 내용은 맨 끝 변경 이력 참고. 계약을 바꾸면 예시·모의 응답·시험도 함께 고친다) |
-| 판 | v0.22.69 · 2026-12-30 (판마다 바뀐 내용은 맨 끝 변경 이력 참고. 계약을 바꾸면 예시·모의 응답·시험도 함께 고친다) |
-| 판 | v0.22.66 · 2026-12-30 (판마다 바뀐 내용은 맨 끝 변경 이력 참고. 계약을 바꾸면 예시·모의 응답·시험도 함께 고친다) |
+| 판 | v0.22.72 · 2026-12-30 (판마다 바뀐 내용은 맨 끝 변경 이력 참고. 계약을 바꾸면 예시·모의 응답·시험도 함께 고친다) |
 | 2차 검토 링크 | `develop` 브랜치의 [API 설계 문서](https://github.com/aio-final-2team/FinalProject_2Team/blob/develop/Docs/Step2/API_설계_문서.md). 기존 API 상태(2장)는 develop `24258f2` 코드로 판정했고, 새 API 136은 알림장 사진 0033의 로컬 mock·DB 시험으로, 137은 로그인 유지 로컬 mock·DB 시험으로 확인했다. develop 커밋은 기존 상태 칸의 기준이고, 시연에 쓰는 커밋은 다음 줄에 따로 적는다 |
 | 시연 코드 기준 커밋 | 레포 [README](../../README.md#2차-검토-문서)의 '시연 코드 기준 커밋' 한 줄을 본다(11/24 밤 기준 develop `641591f`, 흐름 고치기 #338까지 팀 서버에 배포). 팀 서버를 다시 배포하면 README 그 한 줄만 고친다 |
 | 함께 보는 문서 | 아래 기준 판 표의 문서들, T04 흐름·권한 명세 |
@@ -4184,10 +4182,10 @@ MVP 설정값은 서버 설정(`.env`)으로 관리한다. `.env.example`에는 
 | v0.22.66 | 2026-12-30 | 칸만 더해요. `POST /parent/ask` 응답의 `send`에 `question`(투약·귀가 글에 선생님께 묻는 말이 따로 있으면 true). |
 | v0.22.67 | 2026-12-30 | 칸만 더해요. `POST /parent/ask` 요청에 `just_sent`, 응답에 `adds_to_sent`와 `send`의 `dates[]`·`closed[]`·`more`·`extends_sent`. `POST /requests`에 `care_dates[]`(날마다 요청 하나), `POST /requests/{id}/messages`에 `all_days`, 요청 상세에 `linked[]`(보호자만). DB는 그대로예요. | 태웅 |
 | v0.22.68 | 2026-12-30 | 칸만 더해요. `POST /parent/ask` 요청에 `chosen_type`, 응답의 `send`에 `date_unclear`. `PATCH /requests/{id}/care`에 `care_date`(할 날 고치기). 교직원 케어 목록의 `care_checks`에 `medications`(글에 약이 둘 이상). DB는 그대로예요. | 태웅 |
-| v0.22.68 | 2026-12-30 | 칸만 더해요. `POST /requests/{id}/slot-choices` 요청에 `ask_teacher`, 요청 상세 `consultation`에 `open_hours`·`outside_hours`·`asked_teacher`·`question`·`wishes[]`. 담임이 글로 답한 상담의 보호자 상태 문구는 "선생님 글을 확인해 주세요"예요. DB는 그대로예요. | 태웅 |
-| v0.22.69 | 2026-12-30 | 칸만 더해요. 카드 상세에 `card.after_booking`. 상담을 확정한 뒤 보호자가 이어 쓴 글은 예약을 그대로 둔 채 담임이 답하거나 `complete`로 마무리하고, 원장 보고에는 지시(3.15)를 남길 수 있어요. 미뤄 둔 요청에 보호자가 글을 보태면 보류한 카드를 닫고 새 카드로 이어요(3.10의 추가 글 표). | 태웅 |
-| v0.22.69 | 2026-12-30 | 칸만 더해요. 35번 `GET /care-requests`의 `items[]`에 보호자가 이어 쓴 마지막 글 `last_word`와 칸을 고친 때 `field_edits[]`. 51번으로 칸을 고치거나 글을 이어 쓰면 AI가 마지막 글이 칸과 어긋나는지 다시 읽어 `last_word.differs`에 남겨요. AI는 칸을 바꾸지 않아요. | 태웅 |
-| v0.22.66 | 2026-12-30 | 3.50에 답글과 댓글 좋아요를 더해요. `POST /posts/{post_id}/comments`에 선택 `reply_to`, 댓글에 `parent_id`·`reply_to_label`·`like_count`·`liked_by_me`·`deleted`, API 173·174(댓글 좋아요)예요. 목록은 답글을 원댓글 바로 밑에 둬요. 알림 `feed_comment`의 제목을 '새 댓글이 달렸어요'로 바꿨어요. DB 0078 | 태웅 |
+| v0.22.69 | 2026-12-30 | 칸만 더해요. `POST /requests/{id}/slot-choices` 요청에 `ask_teacher`, 요청 상세 `consultation`에 `open_hours`·`outside_hours`·`asked_teacher`·`question`·`wishes[]`. 담임이 글로 답한 상담의 보호자 상태 문구는 "선생님 글을 확인해 주세요"예요. DB는 그대로예요. | 태웅 |
+| v0.22.70 | 2026-12-30 | 칸만 더해요. 카드 상세에 `card.after_booking`. 상담을 확정한 뒤 보호자가 이어 쓴 글은 예약을 그대로 둔 채 담임이 답하거나 `complete`로 마무리하고, 원장 보고에는 지시(3.15)를 남길 수 있어요. 미뤄 둔 요청에 보호자가 글을 보태면 보류한 카드를 닫고 새 카드로 이어요(3.10의 추가 글 표). | 태웅 |
+| v0.22.71 | 2026-12-30 | 칸만 더해요. 35번 `GET /care-requests`의 `items[]`에 보호자가 이어 쓴 마지막 글 `last_word`와 칸을 고친 때 `field_edits[]`. 51번으로 칸을 고치거나 글을 이어 쓰면 AI가 마지막 글이 칸과 어긋나는지 다시 읽어 `last_word.differs`에 남겨요. AI는 칸을 바꾸지 않아요. | 태웅 |
+| v0.22.72 | 2026-12-30 | 3.50에 답글과 댓글 좋아요를 더해요. `POST /posts/{post_id}/comments`에 선택 `reply_to`, 댓글에 `parent_id`·`reply_to_label`·`like_count`·`liked_by_me`·`deleted`, API 173·174(댓글 좋아요)예요. 목록은 답글을 원댓글 바로 밑에 둬요. 알림 `feed_comment`의 제목을 '새 댓글이 달렸어요'로 바꿨어요. DB 0078 | 태웅 |
 
 장부에 아직 없는 새 일정도 이름 글자를 원문에서 다시 찾지 않아요. 인용이 고른 자료 조각에 있는지만 차단 조건으로 확인해요. 시작 날짜를 못 찾거나 요일이 다르거나 이름이 원문 그대로가 아니면 확인 카드의 기존 안내 칸(note)에 원문 문장을 함께 보여 주고 사람이 정해요. 날짜·요일은 공백을 지우지 않은 인용에서 일정 추출과 같은 날짜 대조 함수로 의심만 확인해요. 표의 다른 칸이나 윗줄 날짜가 인용에 없더라도 카드를 만들 수 있어요. API 응답 칸은 그대로예요.
 
