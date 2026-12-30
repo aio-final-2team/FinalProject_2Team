@@ -34,6 +34,8 @@ export type RequestSummary = {
   child_name?: string | null;
   /** 투약·하원을 할 날 YYYY-MM-DD(KST). 다른 요청은 null */
   care_date?: string | null;
+  /** 형제 부탁에서 함께 복사해 만든 돌봄 요청의 원래 요청 ID */
+  copied_from?: string | null;
   /** 급한 글로 읽었는지(12/30) */
   urgent?: boolean;
 };

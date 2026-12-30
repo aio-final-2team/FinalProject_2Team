@@ -176,14 +176,15 @@ def validate(proposal, today, opened=None, text="", previous=(), *, closed=(), j
     if urgent:  # 급한 신호는 보여 주기보다 선생님께 전하기가 먼저예요. 화면도 찾은 것 대신 확인 카드를 띄워요
         look, send = [], send or {"type": "inquiry", "date": None}
     raw_cancel = data.get("cancel")
-    cancel = raw_cancel if not chosen and not urgent and raw_cancel in CANCELS else None
+    cancel = raw_cancel if not chosen and raw_cancel in CANCELS else None
     # 보태는 말에 새 부탁이 섞였으면 새 부탁이에요. 확인 카드 없이 약·귀가가 접수되지 않게요. 급한 말은 문의로 다시 묻지 않고 바로 붙여요
     adds = bool(just_sent) and data.get("adds_to_sent") is True and (
         raw.get("type") not in SENDS or urgent and raw["type"] not in ("medication", "pickup"))
     if cancel:
         # 취소하려는 뜻은 말로 덧붙이지 않고 확인 카드를 띄워 보호자가 단추를 눌러야 취소돼요.
+        # 급한 글에 취소가 섞이면 전화 안내·긴급 문의(send)와 취소 카드를 함께 보여 줘요.
         adds = False
-        if send and send["type"] == "inquiry":
+        if send and send["type"] == "inquiry" and not urgent:
             send = None
     if adds:
         send = None

@@ -44,7 +44,7 @@ import {
   type Kind,
   type Sent,
 } from "./buddyHistory";
-import { CancelCard, classifyCancelTargets, irreversibleLine } from "./BuddyCancel";
+import { CancelCard, canLinkPrev, classifyCancelTargets, irreversibleLine } from "./BuddyCancel";
 import { compareCurrentRequests, isPastRequest, isUrgentWaiting, mergeRequestDetail, needsParentAction, useReadAnswer, useUnreadRequestIds } from "./requestState";
 
 const { BUDDY, isOpen, md, ro, useChild, useNotesOn } = ParentData;
@@ -337,6 +337,24 @@ export default function BuddyV2() {
         return setTurns((x) => [...x, { id: id.current++, text: "인터넷 연결을 확인하고 다시 보내 주세요." }]);
       }
       const out: Omit<Turn, "id">[] = [];
+      let cancelDraft: DraftTurn | null = null;
+      const question = p.source === "ai" && !!p.send && ["medication", "pickup"].includes(p.send.type) && !!(p.send.question || p.look.length || p.remaining?.length);
+      /* 날을 늘리는 부탁은 글에 약 이름이 없을 수 있어 앞서 전한 칸을 그대로 채운다 */
+      const old = p.send?.extends_sent && to ? detailOf(to.id)?.care : null;
+      const keep = old ? Object.fromEntries([...(CARE[p.send!.type] ?? []).map((f) => f.key), "pickup_guardian_id" as const].flatMap((k) => (old[k] ? [[k, k === "pickup_relation" ? RELATION_LABEL[old[k] as keyof typeof RELATION_LABEL] ?? old[k] : old[k]]] : []))) as CareInput : undefined;
+      /* 앞서 약을 여럿 전했으면 늘리는 날에도 모두 전한다. 남은 약의 칸은 그 요청에 있다 */
+      const more = old && to ? (detailOf(to.id)?.linked ?? []).filter((x) => x.why === "med" && x.status !== "rejected") : [];
+      const rest = await Promise.all(more.map((x) => api<RequestDetail>(`/api/v1/requests/${x.id}`).then((d) => d.care, () => null)));
+      if (talk.current !== now) return;
+      const oldMeds = more.length ? [old, ...rest].flatMap((c) => { const m = c && medOf({ medication_name: c.medication_name ?? "", medication_dose: c.medication_dose ?? "", medication_time: c.medication_time ?? "" }); return m ? [m] : []; }) : undefined;
+      const send: DraftTurn | null = p.send ? { kind: p.send.type, body: q, ...whenOf(p.send), fill: p.send.care ?? undefined, meds: p.send.meds?.length ? p.send.meds : oldMeds, question, keep } : null;
+
+      /* 급한 글이면 전화 안내가 먼저다(취소·새 부탁이 섞여도 전화 안내가 맨 위). */
+      const urgentWithSend = (p.risk_level === "urgent" || p.source === "rule") && !!send;
+      if (urgentWithSend) {
+        out.push({ text: "선생님이 바로 확인하실 수 있게 먼저 전해 드릴게요.", urgentCall: p.risk_level === "urgent", forDraft: true });
+      }
+
       if (p.cancel) {
         let items: RequestSummary[] = qc.getQueryData<{ items: RequestSummary[]; total: number }>(["my-requests"])?.items ?? [];
         try {
@@ -349,50 +367,85 @@ export default function BuddyV2() {
           /* 최신 목록을 못 불러오면 캐시로 본다 */
         }
         if (talk.current !== now) return;
+        const today = kstDate(0);
+        const lastSentId = to?.id ?? sent[sent.length - 1]?.id;
         const grouped = classifyCancelTargets(items, {
           childId: child.id,
           multiChild: kids.length > 1,
           kind: p.cancel,
-          justSentId: to?.id,
+          justSentId: lastSentId,
+          text: q,
+          kids,
+          today,
         });
-        setTyping(false);
+        const otherNames = [...new Set(grouped.otherChildrenCancelable.map((r) => r.child_name).filter((n): n is string => !!n))];
+        const otherChildrenNotice = grouped.otherChildrenCancelable.length > 0
+          ? `${otherNames.length ? `${otherNames.join(", ")}에게도` : "다른 아이에게도"} 진행 중인 부탁이 ${grouped.otherChildrenCancelable.length}건 있어요. 아이를 바꾸거나 기록에서 확인해 주세요.`
+          : undefined;
         if (grouped.cancelable.length > 0) {
-          const doneJustSent = to && grouped.irreversible.find((r) => r.id === to.id);
+          const doneJustSent = lastSentId ? grouped.irreversible.find((r) => r.id === lastSentId) : undefined;
+          const completedToday = !doneJustSent ? grouped.completedToday : null;
+          const irreversibleTarget = doneJustSent ?? completedToday;
           const notice = doneJustSent
             ? `방금 전한 ${TYPE_LABEL[doneJustSent.type] ?? doneJustSent.type}은 이미 마쳐서 취소할 수 없어요.`
-            : undefined;
-          return add([{
+            : completedToday
+              ? `오늘(${dayFull(today)}) ${TYPE_LABEL[completedToday.type] ?? completedToday.type}은 이미 마쳐서 취소할 수 없어요. 아래 남은 부탁만 취소할 수 있어요.`
+              : undefined;
+          out.push({
             cancel: {
               kind: p.cancel,
               text: q,
               ids: grouped.cancelable.map((r) => r.id),
-              justSentId: to?.id,
+              justSentId: lastSentId,
+              multiChild: kids.length > 1,
+              moreCount: grouped.moreCount,
               ...(notice ? { notice } : {}),
+              ...(otherChildrenNotice ? { otherChildrenNotice } : {}),
+              ...(irreversibleTarget ? { irreversibleTarget: { id: irreversibleTarget.id, status: irreversibleTarget.status } } : {}),
             },
-          }]);
-        }
-        if (grouped.irreversible.length > 0) {
+          });
+        } else if (grouped.otherChildrenCancelable.length > 0 && grouped.irreversible.length === 0 && grouped.openOther.length === 0 && grouped.alreadyCancelled.length === 0) {
+          const shownOther = grouped.otherChildrenCancelable.slice(0, 5);
+          out.push({
+            cancel: {
+              kind: p.cancel,
+              text: q,
+              ids: shownOther.map((r) => r.id),
+              multiChild: true,
+              moreCount: Math.max(0, grouped.otherChildrenCancelable.length - shownOther.length),
+              notice: `${child.display_name}에게는 취소할 부탁이 없고, ${otherNames.length ? `${otherNames.join(", ")}에게` : "다른 아이에게"} 진행 중인 부탁이 있어요.`,
+            },
+          });
+        } else if (grouped.irreversible.length > 0) {
           const done = grouped.irreversible[0];
-          return add([
-            { text: irreversibleLine(done), forDraft: true },
-            { draft: { kind: "inquiry", body: q, prev: done.id } },
-          ]);
+          if (send) {
+            out.push({ text: irreversibleLine(done, true) });
+          } else {
+            out.push({ text: irreversibleLine(done), forDraft: true });
+            cancelDraft = { kind: "inquiry", body: q, ...(canLinkPrev(done) ? { prev: done.id } : {}) };
+          }
+        } else if (grouped.openOther.length > 0) {
+          if (send) {
+            out.push({ text: "이미 보낸 문의·상담 신청은 바로 취소할 수 없어요. 아래 글로 선생님께 함께 전해 주세요." });
+          } else {
+            out.push({ text: "이미 보낸 문의·상담 신청은 바로 취소할 수 없어요. 선생님께 취소 뜻을 전할까요?", forDraft: true });
+            cancelDraft = { kind: "inquiry", body: q };
+          }
+        } else if (grouped.alreadyCancelled.length > 0) {
+          if (send) {
+            out.push({ text: "앞서 말한 부탁은 이미 취소됐어요." });
+          } else {
+            out.push({ text: "이미 취소된 부탁이에요. 더 전할 말씀이 있으면 적어 주세요.", sendRaw: q });
+          }
+        } else if (send) {
+          out.push({ text: "취소할 수 있는 진행 중인 부탁은 없어요." });
+        } else {
+          out.push({ text: "취소할 수 있는 진행 중인 부탁이 없어요. 선생님께 여쭤볼까요?", forDraft: true });
+          cancelDraft = { kind: "inquiry", body: q };
         }
-        if (grouped.openOther.length > 0) {
-          return add([
-            { text: "이미 보낸 문의·상담 신청은 바로 취소할 수 없어요. 선생님께 취소 뜻을 전할까요?", forDraft: true },
-            { draft: { kind: "inquiry", body: q, prev: grouped.openOther[0].id } },
-          ]);
-        }
-        if (grouped.alreadyCancelled.length > 0) {
-          return add([{ text: "이미 취소된 부탁이에요. 더 전할 말씀이 있으면 적어 주세요.", sendRaw: q }]);
-        }
-        return add([
-          { text: "취소할 수 있는 진행 중인 부탁이 없어요. 선생님께 여쭤볼까요?", forDraft: true },
-          { draft: { kind: "inquiry", body: q } },
-        ]);
       }
-      if (p.adds_to_sent && to) {
+
+      if (p.adds_to_sent && to && !p.cancel) {
         const done = await attach(q, to);
         if (talk.current !== now) return;
         if (done === "failed") {
@@ -404,21 +457,11 @@ export default function BuddyV2() {
           setTyping(false);
           return add([{ text: "앞서 전한 요청은 끝났어요. 이어서 새로 전할까요?", forDraft: true }, { draft: { kind: CARE[to.type] ? "inquiry" : to.type, body: q, prev: to.id } }]);
         }
-        out.push({ text: "선생님께 덧붙여 전했어요." });
+        out.push({ text: "선생님께 덧붙여 전했어요.", ...(p.risk_level === "urgent" ? { urgentCall: true } : {}) });
       }
-      const question = p.source === "ai" && !!p.send && ["medication", "pickup"].includes(p.send.type) && !!(p.send.question || p.look.length || p.remaining?.length);
-      /* 날을 늘리는 부탁은 글에 약 이름이 없을 수 있어 앞서 전한 칸을 그대로 채운다 */
-      const old = p.send?.extends_sent && to ? detailOf(to.id)?.care : null;
-      const keep = old ? Object.fromEntries([...(CARE[p.send!.type] ?? []).map((f) => f.key), "pickup_guardian_id" as const].flatMap((k) => (old[k] ? [[k, k === "pickup_relation" ? RELATION_LABEL[old[k] as keyof typeof RELATION_LABEL] ?? old[k] : old[k]]] : []))) as CareInput : undefined;
-      /* 앞서 약을 여럿 전했으면 늘리는 날에도 모두 전한다. 남은 약의 칸은 그 요청에 있다 */
-      const more = old && to ? (detailOf(to.id)?.linked ?? []).filter((x) => x.why === "med" && x.status !== "rejected") : [];
-      const rest = await Promise.all(more.map((x) => api<RequestDetail>(`/api/v1/requests/${x.id}`).then((d) => d.care, () => null)));
-      if (talk.current !== now) return;
-      const oldMeds = more.length ? [old, ...rest].flatMap((c) => { const m = c && medOf({ medication_name: c.medication_name ?? "", medication_dose: c.medication_dose ?? "", medication_time: c.medication_time ?? "" }); return m ? [m] : []; }) : undefined;
-      const send: DraftTurn | null = p.send ? { kind: p.send.type, body: q, ...whenOf(p.send), fill: p.send.care ?? undefined, meds: p.send.meds?.length ? p.send.meds : oldMeds, question, keep } : null;
-      if ((p.risk_level === "urgent" || p.source === "rule") && send) {
-        /* 다쳤다·아프다는 보여 주기보다 선생님께 먼저 전한다. AI가 답하지 못해 급한지 모를 때도 같은 말로 전한다 */
-        out.push({ text: "선생님이 바로 확인하실 수 있게 먼저 전해 드릴게요.", urgentCall: p.risk_level === "urgent", forDraft: true }, { draft: send });
+
+      if (urgentWithSend && send) {
+        out.push({ draft: send });
       } else if (p.source === "rule") {
         /* AI가 답하지 못했으면 낱말로 찾은 알림장만 보여 주고, 전할 일은 문의 카드로 확인한다 */
         p.look.forEach((l) => out.push({ look: l, q, askable: true }));
@@ -429,18 +472,19 @@ export default function BuddyV2() {
         const looks = [...p.look, ...upcoming.filter((l) => !p.look.some((hit) => hit.what === "supplies" && hit.need === l.need))
           .map((l) => ({ what: l.what, from: l.need!, to: l.need!, need: l.need }))];
         const remaining = (p.remaining ?? []).filter((l) => !upcoming.includes(l));
-        const groupId = !send && !p.adds_to_sent && looks.length ? ++id.current : undefined;
+        const groupId = !send && !p.adds_to_sent && !p.cancel && looks.length ? ++id.current : undefined;
         if (groupId !== undefined) emptyGroups.current[groupId] = looks.length;
         looks.forEach((l) => out.push({ look: l, q, askable: !send?.question, emptyGroup: groupId }));
         if (remaining.length) {
           out.push({ remaining });
         }
         if (send) out.push({ text: OFFER[send.kind], forDraft: true }, { draft: send });
-        else if (!p.look.length && !p.remaining?.length && !p.adds_to_sent && (to || open)) {
+        else if (cancelDraft) out.push({ draft: cancelDraft });
+        else if (!p.cancel && !p.look.length && !p.remaining?.length && !p.adds_to_sent && (to || open)) {
           /* 할 말이 없는 말. 열어 둔 카드는 그대로 두고, AI가 잘못 읽었을 때 보낼 길을 작게 남긴다(문의로 보낸다) */
           setTyping(false);
           return setTurns((x) => [...x, { id: id.current++, text: to ? stateLine(to.type, detailOf(to.id)) : "아직 보내지 않은 글이 있어요. 위 카드를 확인하고 보내 주세요.", sendRaw: q }]);
-        } else if (!p.look.length && !p.remaining?.length && !p.adds_to_sent) out.push({ text: noteDate ? OFFER.reply : "앱에 있는 기록에서는 찾을 수 없는 내용이에요. 선생님께 여쭤볼까요?", forDraft: true }, { draft: { kind: noteDate ? "reply" : "inquiry", body: q } });
+        } else if (!p.cancel && !p.look.length && !p.remaining?.length && !p.adds_to_sent) out.push({ text: noteDate ? OFFER.reply : "앱에 있는 기록에서는 찾을 수 없는 내용이에요. 선생님께 여쭤볼까요?", forDraft: true }, { draft: { kind: noteDate ? "reply" : "inquiry", body: q } });
       }
       setTyping(false);
       add(out);
@@ -484,7 +528,12 @@ export default function BuddyV2() {
               ids={t.cancel.ids}
               text={t.cancel.text}
               notice={t.cancel.notice}
-              onTellTeacher={(prevId, body) => add([{ text: OFFER.inquiry, forDraft: true }, { draft: { kind: "inquiry", body, prev: prevId } }])}
+              multiChild={t.cancel.multiChild ?? kids.length > 1}
+              moreCount={t.cancel.moreCount}
+              moreKind={t.cancel.kind}
+              otherChildrenNotice={t.cancel.otherChildrenNotice}
+              irreversibleTarget={t.cancel.irreversibleTarget}
+              onTellTeacher={(prevId, body) => add([{ text: OFFER.inquiry, forDraft: true }, { draft: { kind: "inquiry", body, ...(prevId ? { prev: prevId } : {}) } }])}
             />
           </div>
         ) : t.draft ? (
@@ -512,7 +561,7 @@ export default function BuddyV2() {
             {t.urgentCall || t.sendRaw ? <>
               <span>{t.text}</span>
               {t.urgentCall && <OrgCallCard />}
-              {t.sendRaw && <button type="button" className="lnk" style={{ alignSelf: "flex-start" }} onClick={() => add([{ text: OFFER.inquiry, forDraft: true }, { draft: { kind: "inquiry", body: t.sendRaw! } }])}>선생님께 그대로 전하기</button>}
+              {t.sendRaw && <button type="button" className="lnk" style={{ alignSelf: "flex-start" }} onClick={() => { const raw = t.sendRaw!; setTurns((x) => x.map((v) => (v.id === t.id ? { ...v, sendRaw: undefined } : v))); add([{ text: OFFER.inquiry, forDraft: true }, { draft: { kind: "inquiry", body: raw } }]); }}>선생님께 그대로 전하기</button>}
             </> : t.text}
           </div></Them>
         ))}

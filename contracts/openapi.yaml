@@ -10996,6 +10996,13 @@ components:
           format: date
           title: Care Date
           description: 투약·귀가를 할 날(KST). 오늘 케어·알림장·AI 답은 이 날짜로 걸러요
+        copied_from:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Copied From
+          description: 형제 부탁에서 함께 복사해 만든 돌봄 요청의 원래 요청 ID
         urgent:
           type: boolean
           title: Urgent
@@ -16533,6 +16540,18 @@ components:
           description: just_sent에 보태는 말이에요. 화면이 그 요청의 대화에 붙여요. 새 부탁이 섞였으면 false이고
             send를 줘요
           default: false
+        cancel:
+          anyOf:
+          - type: string
+            enum:
+            - medication
+            - pickup
+            - consultation
+            - any
+          - type: 'null'
+          title: Cancel
+          description: 이미 보낸 부탁을 취소하려는 뜻이에요. 화면이 취소할 수 있는 부탁을 카드로 보여 주고 보호자가 단추를 눌러
+            취소해요
       type: object
       required:
       - source
@@ -17786,6 +17805,13 @@ components:
           - type: 'null'
           title: Care Date
           description: 투약·귀가를 할 날(KST). 다른 요청은 null
+        copied_from:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Copied From
+          description: 형제 부탁에서 함께 복사해 만든 돌봄 요청의 원래 요청 ID
         urgent:
           type: boolean
           title: Urgent
@@ -19188,6 +19214,13 @@ components:
           - type: 'null'
           title: Care Date
           description: 투약·귀가를 할 날(KST). 다른 요청은 null
+        copied_from:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Copied From
+          description: 형제 부탁에서 함께 복사해 만든 돌봄 요청의 원래 요청 ID
         urgent:
           type: boolean
           title: Urgent
@@ -19581,6 +19614,29 @@ components:
             $ref: '#/components/schemas/SuppliesItem'
           type: array
           title: Items
+        closed:
+          type: boolean
+          title: Closed
+          description: 물은 날이 확정된 쉬는 날(주말·공휴일·휴원·방학)이에요
+          default: false
+        closed_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Closed Name
+          description: '쉬는 날의 이름(예: 겨울방학·신정). 주말이면 없어요'
+        checking:
+          type: boolean
+          title: Checking
+          description: 쉬는 날 여부가 아직 원에서 확인 중이에요
+          default: false
+        next_school_day:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Next School Day
+          description: 물은 날이 쉬는 날일 때 다음 등원일이에요
       type: object
       required:
       - date

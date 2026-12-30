@@ -25,6 +25,10 @@ export type CancelTurn = {
   ids: string[];
   justSentId?: string;
   notice?: string;
+  multiChild?: boolean;
+  moreCount?: number;
+  otherChildrenNotice?: string;
+  irreversibleTarget?: { id: string; status: string } | null;
 };
 export type BuddyTurn = {
   id: number;
@@ -81,11 +85,12 @@ const isValidTurn = (turn: unknown): turn is BuddyTurn =>
 
 const sanitizeTurns = (turns: BuddyTurn[], markRestored: boolean): BuddyTurn[] =>
   turns
-    .filter((t) => isValidTurn(t) && !t.draft && !t.forDraft)
+    .filter((t) => isValidTurn(t) && !t.draft && !t.forDraft && !t.cancel)
     .slice(-MAX_TURNS)
     .map((t) => {
-      if (!t.look) return t;
-      const { emptyGroup: _drop, ...rest } = t;
+      const { sendRaw: _dropRaw, ...base } = t;
+      if (!base.look) return base;
+      const { emptyGroup: _drop, ...rest } = base;
       return markRestored ? { ...rest, restored: true } : rest;
     });
 
