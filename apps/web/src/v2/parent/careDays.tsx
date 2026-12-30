@@ -17,10 +17,10 @@ export const whenOf = (send: NonNullable<Plan["send"]>): When => ({ date: send.d
 export const daysOf = (w: When): string[] => (w.dates?.length ? w.dates : w.date ? [w.date] : w.unclear || w.closed?.length ? [] : [kstDate(0)]);
 
 /** 종류를 고른 카드의 글에서 할 날과 약·사람 칸을 읽는다. AI가 답하지 못했으면 null */
-export async function readDays(childId: string, kind: "medication" | "pickup", text: string): Promise<{ when: When; care?: CareInput } | null> {
+export async function readDays(childId: string, kind: "medication" | "pickup", text: string): Promise<{ when: When; care?: CareInput; meds?: CareInput[] } | null> {
   try {
     const p = await api<Plan>("/api/v1/parent/ask", { method: "POST", signal: AbortSignal.timeout(8000), body: JSON.stringify({ child_id: childId, text, chosen_type: kind }) });
-    return p.source === "ai" && p.send ? { when: whenOf(p.send), care: p.send.care ?? undefined } : null;
+    return p.source === "ai" && p.send ? { when: whenOf(p.send), care: p.send.care ?? undefined, meds: p.send.meds } : null;
   } catch { return null; }
 }
 

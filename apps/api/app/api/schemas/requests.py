@@ -15,12 +15,29 @@ RequestReadType = RequestType
 RequestIntent = Literal["notice", "ask"]
 ConsultMode = Literal["in_person", "video"]
 PickupTime = Annotated[str, Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$", description="희망 귀가 시각(HH:MM, 24시간)")]
-CareCheck = Literal["date", "sibling", "other_child", "medications"]
+CARE_AT_ONCE = 60  # 한 번에 만드는 투약 요청 수(약 × 날)
+CareCheck = Literal["date", "sibling", "other_child", "medications", "one_of_meds"]
 CARE_CHECKS_NOTE = ("선생님이 확인할 것. date=날짜를 못 정했거나 여러 날이라 보낸 날에 뒀어요, "
                     "sibling=형제 요청 글에서 함께 적혀 이 아이 칸에도 만들었어요, other_child=다른 집 아이 이름이 같이 적혔어요, "
-                    "medications=글에 약이 둘 이상이라 약 칸을 믿지 말고 글을 봐야 해요")
+                    "medications=글에 약이 둘 이상이라 약 칸을 믿지 말고 글을 봐야 해요, "
+                    "one_of_meds=글에 적힌 다른 약은 따로 요청이 있어요")
 RequestStatus = Literal["received", "classified", "needs_info", "assigned", "awaiting_review", "approved",
                         "sent_or_booked", "completed", "on_hold", "escalated", "rejected"]
+
+
+class MedicationIn(BaseModel):
+    """함께 부탁한 약 하나. 비운 칸은 담임이 다시 물어요"""
+    model_config = {"extra": "forbid"}
+
+    medication_name: str | None = Field(default=None, max_length=100)
+    medication_dose: str | None = Field(default=None, max_length=100)
+    medication_time: str | None = Field(default=None, max_length=100)
+
+    @model_validator(mode="after")
+    def something(self):
+        if not any((value or "").strip() for value in (self.medication_name, self.medication_dose, self.medication_time)):
+            raise ValueError("약마다 이름이나 양, 먹일 때 가운데 하나는 적어요")
+        return self
 
 
 class RequestCreateIn(BaseModel):
@@ -38,6 +55,7 @@ class RequestCreateIn(BaseModel):
     medication_time: str | None = Field(default=None, max_length=100)
     care_date: date | None = Field(default=None, description="투약·하원을 할 날. 화면에서 고른 날이에요. 생략하면 서버가 글에서 읽고, 없으면 보낸 날이에요")
     care_dates: list[date] = Field(default_factory=list, max_length=32, description="여러 날 부탁한 투약·하원의 할 날 모두. 날마다 요청이 하나씩 생기고, 응답은 첫날 요청이에요. care_date와 같이 보내지 않아요")
+    medications: list[MedicationIn] = Field(default_factory=list, max_length=5, description="한 글에 부탁한 약이 둘 이상일 때 모두. 약마다 요청이 하나씩 생기고(여러 날이면 날마다), 응답은 첫날의 첫 약 요청이에요. medication_name 같은 약 하나의 칸과 같이 보내지 않아요")
     consult_mode: ConsultMode | None = Field(default=None, description="상담 요청에서 보호자가 고른 방식. 고르지 않으면 생략해요")
 
     @model_validator(mode="after")
@@ -54,6 +72,11 @@ class RequestCreateIn(BaseModel):
             raise ValueError("날짜는 투약·귀가 요청에만 보내요")
         if self.care_date is not None and self.care_dates:
             raise ValueError("care_date와 care_dates 가운데 하나만 보내요")
+        if self.medications and (self.type != "medication" or any(v is not None for v in (
+                self.medication_name, self.medication_dose, self.medication_time))):
+            raise ValueError("medications는 투약 요청에서 약 하나의 칸 대신 보내요")
+        if len(self.medications) * max(len(set(self.care_dates)), 1) > CARE_AT_ONCE:
+            raise ValueError(f"약과 날을 곱해 한 번에 {CARE_AT_ONCE}개까지 보내요")
         return self
 
 
@@ -283,7 +306,8 @@ class LinkedRequestOut(BaseModel):
     type: RequestReadType
     care_date: date | None = Field(default=None, description="투약·귀가를 할 날(KST)")
     status: RequestStatus
-    why: Literal["split", "day"] = Field(description="split=이 글에 함께 적힌 부탁·질문을 따로 접수했어요, day=같은 부탁의 다른 날이에요")
+    why: Literal["split", "day", "med"] = Field(description="split=이 글에 함께 적힌 부탁·질문을 따로 접수했어요, day=같은 부탁의 다른 날이에요, med=같은 날 함께 부탁한 다른 약이에요")
+    title: str | None = Field(default=None, exclude_if=lambda value: value is None, description="med이면 그 약의 이름·양·먹일 때")
     message_id: int | None = Field(default=None, description="split이면 그 부탁이 있던 보호자 글")
 
 

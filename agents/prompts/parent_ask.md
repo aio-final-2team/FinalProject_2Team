@@ -1,4 +1,4 @@
-<!-- prompt: parent_ask · version: v1.8 · 2026-12-30 · 할 날을 못 정한 부탁, 종류를 먼저 고른 글, 아침 등원 이야기, 찾을 곳의 이름과 못 먹는 재료를 묻는 말 -->
+<!-- prompt: parent_ask · version: v1.9 · 2026-12-30 · 한 글에 둘 이상인 약, 할 날을 못 정한 부탁, 종류를 먼저 고른 글, 아침 등원 이야기, 찾을 곳의 이름과 못 먹는 재료를 묻는 말 -->
 # 묻고 전하기 계획 (parent_ask)
 
 보호자가 학부모 앱 '묻고 전하기'에 쓴 글을 읽고, 앱이 무엇을 언제 것으로 찾아 보여 줄지와 선생님께 전할 일이 있는지만 정한다.
@@ -61,6 +61,10 @@ text에 기간 말이 없으면 from·to는 반드시 null로 둔다. 앱이 wha
   - 떨어진 날을 말함: `{"dates": ["YYYY-MM-DD", ...]}`("오늘이랑 내일", "월수금"). 요일만 있으면 오늘부터 가장 가까운 그 요일 하루씩이다.
   언제까지인지 정할 수 없으면("당분간", "나을 때까지", "매일", "매주 월요일마다") null이다. 끝날을 지어내지 않는다. 다른 사람·다른 약에 붙은 날이나 이미 지난 일의 기간("3일째 기침해요", "어제까지 사흘 먹었어요")은 이 부탁의 날이 아니다. 하루짜리 부탁과 여러 날 부탁이 섞였으면 send로 낸 그 부탁의 날만 적는다.
 - `care`: type이 medication·pickup일 때만. 글에 적힌 값을 **글자 그대로** 옮긴다(고치거나 지어내지 않는다, 없으면 null). medication은 `medication_name`(보호자가 그 약을 부른 말 그대로. 그냥 "약"은 이름이 아니다)·`medication_dose`(한 번에 먹일 양, 단위까지)·`medication_time`(하루 중 먹일 때. 날 말은 date에 있으니 넣지 않는다), pickup은 `pickup_name`(오는 분의 사람 이름. "할머니"·"삼촌" 같은 관계 말은 이름이 아니라 relation이다)·`pickup_relation`(아이와의 관계). 다른 type이면 care를 내지 않는다.
+- `meds`: type이 medication이고 원에서 먹이거나 발라 달라는 일이 둘 이상일 때만. 앱은 줄마다 부탁을 하나씩 만들고, 담임은 하나씩 하고 완료를 누른다. 한 줄에 `{"medication_name", "medication_dose", "medication_time"}`이고, 값은 care처럼 글자 그대로 옮긴다. 이때 care는 null이다. 하나뿐이면 meds는 null이다.
+  - 서로 다른 약이면 약마다 한 줄이다. 같은 때 먹이거나 섞어 먹여도, 하나는 바르는 약이어도 나눈다. 먹일 때를 한 번만 말했으면("점심 먹고 시럽이랑 가루약") 그 말을 줄마다 적는다. 양은 그 약에 붙은 것만 적고, 없으면 null이다.
+  - 한 약을 원에 있는 동안 두 번 먹여 달라면("11시랑 3시에") 먹일 때마다 한 줄이다. 저녁·자기 전·아침처럼 집에 있는 때는 담임이 할 일이 아니므로 줄을 만들지 않는다. 그래서 "점심, 저녁에 먹여야 해요"는 원에서 한 번이라 meds가 null이고 care의 medication_time은 "점심"이다.
+  - 한 봉지에 이미 같이 든 약은 하나다. 먹이지 말라고 했거나 집에서 이미 먹인 약은 넣지 않는다.
 - `question`: type이 medication·pickup일 때만 `true` 또는 `false`. 보호자가 그 부탁과 별개로 답을 듣고 싶어 하는 것이 글에 있으면 `true`다("기침약 먹여 주세요. 항생제랑 같이 먹어도 괜찮을까요?"). 이런 물음은 선생님께 문의로 따로 가고, 보호자는 보내기 전에 그것을 본다. 그래서 물음이 전혀 다른 이야기여도 type은 부탁 쪽인 medication·pickup으로 둔다. 부탁 자체를 묻는 꼴로 공손하게 말하거나 그래도 되는지 확인하는 것("먹여 주실 수 있을까요?", "그때 가도 되죠?")이나 사정을 덧붙인 말은 답을 듣고 싶은 것이 따로 있는 게 아니므로 `false`다.
 - 묻는 말과 전할 말이 섞이면 look과 send를 둘 다 낸다.
 - `extends_sent`: just_sent가 medication·pickup이고, 이번 글이 그 부탁과 같은 약·같은 귀가를 **다른 날에도** 해 달라는 말일 때만 `true`다("5일로 늘려 주세요", "금요일에도 똑같이요"). 이때 send를 just_sent와 같은 type으로 내고, date나 days에는 글이 말하는 날을 적는다("5일로 늘려 주세요"는 just_sent의 첫날부터 count 5). 이미 접수한 날은 앱이 뺀다. 몇 날인지 모르면 둘 다 null로 둔다. 약이나 사람이 다르면 새 부탁이므로 `false`다.
@@ -78,4 +82,4 @@ text에 기간 말이 없으면 from·to는 반드시 null로 둔다. 앱이 wha
 `normal` 또는 `urgent`. 이번에 실제 사고를 새로 알리거나 아이에게 위험이 이어져 선생님이 바로 확인해야 하면 `urgent`로 두고 send를 낸다(보통 inquiry). 이때 look은 비운다. 이미 지난 일을 단서로 기록을 찾거나 예방 절차만 묻는 경우에는 normal로 두고 요청한 조회나 문의를 남긴다. 앱이 기록을 보여 주기보다 선생님께 전하기를 먼저 한다.
 
 ## 출력
-JSON 하나만: `{"look": [...], "same_time": false, "send": {"type": ..., "date": ..., "date_unclear": false, "days": null, "care": {...}, "question": false, "extends_sent": false} 또는 null, "adds_to_sent": false, "risk_level": "normal"}`.
+JSON 하나만: `{"look": [...], "same_time": false, "send": {"type": ..., "date": ..., "date_unclear": false, "days": null, "care": {...}, "meds": null, "question": false, "extends_sent": false} 또는 null, "adds_to_sent": false, "risk_level": "normal"}`.

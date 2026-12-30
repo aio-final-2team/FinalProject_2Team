@@ -25,6 +25,7 @@ import { BUDDY, isOpen, md, ro, useChild, useNotesOn } from "./data";
 import { dayFull, dayName, Found, remainingLine, spans, type Plan, type What } from "./BuddyFound";
 import { changedLine, ClosedNote, DayPick, daysOf, readDays, whenOf, type When } from "./careDays";
 import { OrgCallCard } from "./OrgCall";
+import { medOf, Meds, type Med } from "./meds";
 import { guardianChips } from "./guardianChips";
 import { buddyChips, type BuddyChip } from "./buddyChips";
 import { quoted } from "./quoted";
@@ -97,7 +98,7 @@ const OFFER: Record<Kind, string> = {
   reply: "선생님께 이렇게 답장할까요?",
 };
 
-type DraftTurn = When & { kind: Kind; body: string; fill?: CareInput; question?: boolean; keep?: CareInput; pick?: boolean; prev?: string };
+type DraftTurn = When & { kind: Kind; body: string; fill?: CareInput; meds?: Med[]; question?: boolean; keep?: CareInput; pick?: boolean; prev?: string };
 /** 이 대화에서 전한 요청 */
 type Sent = { id: string; type: RequestType; text: string; dates: string[] };
 type Turn = { id: number; me?: string; them?: ReactNode; draft?: DraftTurn; sent?: Sent };
@@ -228,7 +229,12 @@ export default function BuddyV2() {
       /* 날을 늘리는 부탁은 글에 약 이름이 없을 수 있어 앞서 전한 칸을 그대로 채운다 */
       const old = p.send?.extends_sent && to ? detailOf(to.id)?.care : null;
       const keep = old ? Object.fromEntries([...(CARE[p.send!.type] ?? []).map((f) => f.key), "pickup_guardian_id" as const].flatMap((k) => (old[k] ? [[k, k === "pickup_relation" ? RELATION_LABEL[old[k] as keyof typeof RELATION_LABEL] ?? old[k] : old[k]]] : []))) as CareInput : undefined;
-      const send: DraftTurn | null = p.send ? { kind: p.send.type, body: q, ...whenOf(p.send), fill: p.send.care ?? undefined, question, keep } : null;
+      /* 앞서 약을 여럿 전했으면 늘리는 날에도 모두 전한다. 남은 약의 칸은 그 요청에 있다 */
+      const more = old && to ? (detailOf(to.id)?.linked ?? []).filter((x) => x.why === "med" && x.status !== "rejected") : [];
+      const rest = await Promise.all(more.map((x) => api<RequestDetail>(`/api/v1/requests/${x.id}`).then((d) => d.care, () => null)));
+      if (talk.current !== now) return;
+      const oldMeds = more.length ? [old, ...rest].flatMap((c) => { const m = c && medOf({ medication_name: c.medication_name ?? "", medication_dose: c.medication_dose ?? "", medication_time: c.medication_time ?? "" }); return m ? [m] : []; }) : undefined;
+      const send: DraftTurn | null = p.send ? { kind: p.send.type, body: q, ...whenOf(p.send), fill: p.send.care ?? undefined, meds: p.send.meds?.length ? p.send.meds : oldMeds, question, keep } : null;
       if ((p.risk_level === "urgent" || p.source === "rule") && send) {
         /* 다쳤다·아프다는 보여 주기보다 선생님께 먼저 전한다. AI가 답하지 못해 급한지 모를 때도 같은 말로 전한다 */
         out.push({ them: <>선생님이 바로 확인하실 수 있게 먼저 전해 드릴게요.{p.risk_level === "urgent" && <OrgCallCard />}</> }, { draft: send });
@@ -348,7 +354,7 @@ function Skipped({ closed, more }: { closed: string[]; more?: boolean }) {
 }
 const NO_DAY = "언제 할 일인지 날짜를 골라 주세요.", NO_WHO = "누가 오시는지 골라 주세요.";
 /** P12 '보내기 전에 확인해 주세요' */
-function Draft({ kind: first, body: firstBody, date, dates: firstDates, closed: firstClosed, more: firstMore, unclear, fill, question, keep, onCare, pick, prev, note, childId, childName, others = [], onFix, onSent }: Omit<DraftTurn, "prev"> & { onCare: (v: PendingCare) => void; prev?: string | null; note?: DailyNote; childId?: string; childName?: string; others?: string[]; onFix: (body: string) => void; onSent: (sent: Sent) => void }) {
+function Draft({ kind: first, body: firstBody, date, dates: firstDates, closed: firstClosed, more: firstMore, unclear, fill, meds: firstMeds, question, keep, onCare, pick, prev, note, childId, childName, others = [], onFix, onSent }: Omit<DraftTurn, "prev"> & { onCare: (v: PendingCare) => void; prev?: string | null; note?: DailyNote; childId?: string; childName?: string; others?: string[]; onFix: (body: string) => void; onSent: (sent: Sent) => void }) {
   const create = useCreateRequest();
   const reply = useNoteReply(note?.id);
   const [kind, setKind] = useState<Kind>(first);
@@ -362,6 +368,9 @@ function Draft({ kind: first, body: firstBody, date, dates: firstDates, closed: 
   const [mine, setMine] = useState<string | null>(null);
   const [late, setLate] = useState<CareInput>(); /* 보내기를 누를 때 AI가 글에서 읽은 칸. 한 번 더 확인받을 때 같이 보여 준다 */
   const [sure, setSure] = useState(false); /* 글의 관계와 등록된 분이 달라 물은 것에 보호자가 답했다 */
+  /* 글에 적힌 약이 둘 이상이면 약마다 하나씩 전한다. 하나만 남으면 보통 칸으로 돌아간다 */
+  const [meds, setMeds] = useState<Med[]>((firstMeds?.length ?? 0) > 1 ? firstMeds! : []);
+  const [medsMine, setMedsMine] = useState(false); /* 보호자가 약을 고치거나 뺐다. 같은 글에서 다시 읽은 것으로 덮지 않는다 */
   const [reading, setReading] = useState(false);
   const alive = useRef(true);
   const shown = useRef(""); /* 지금 카드에 적힌 것. 날을 읽는 몇 초 사이 고쳤는지 볼 때만 쓴다 */
@@ -375,7 +384,9 @@ function Draft({ kind: first, body: firstBody, date, dates: firstDates, closed: 
   const time = kind === "medication" ? typed.medication_time?.trim() ?? "" : "";
   const saying = [body.trim(), time && !body.includes(time) && !QUICK.medication_time?.includes(time) ? time : ""].filter(Boolean).join(" · ");
   const byHand = !!mine || dropped.length > 0;
-  const read = byHand || readOf === saying || !saying;
+  const many = kind === "medication" && meds.length > 1;
+  /* 날을 직접 골랐어도 투약은 글을 읽는다. 약이 둘 이상인지 봐야 한다 */
+  const read = readOf === saying || !saying || (byHand && kind !== "medication");
   const together = CARE[kind] ? others.filter((name) => body.includes(name)) : [];
   /* 같은 아이·같은 날 이미 보낸 투약(돌려보냄·취소 빼고). 다른 약일 수 있어 알리기만 하고 막지 않는다 */
   const reqs = useMyRequests().data?.items ?? [];
@@ -389,7 +400,7 @@ function Draft({ kind: first, body: firstBody, date, dates: firstDates, closed: 
   /* 미리 채운 칸은 지금 보낼 말에서 읽는다. 글을 고치면 고친 글에 그대로 없는 값은 빠지고(서버가 고친 글에서 다시 읽는다), 보호자가 칸에 직접 쓴 값은 그대로 둔다 */
   const care: CareInput = useMemo(() => {
     /* AI 계획이 글에서 글자 그대로 옮긴 약·양·오는 분(fill). 보내면 선생님이 받는 값과 같다. AI를 못 썼으면 아래 대역만 */
-    const told = fill ?? late;
+    const told = late ?? fill; /* 고친 글에서 다시 읽은 것이 먼저다 */
     const c: CareInput = Object.fromEntries(Object.entries(told ?? {}).filter(([, v]) => v && quoted(v, body))) as CareInput;
     if (first === "pickup") {
       /* 낱말 대역은 AI가 읽지 못했을 때만. "엄마 친구가"를 엄마로 채우면 등록된 분으로 넘어가서, 오는 분으로 바로 쓴 말("엄마가")이 하나일 때만 채운다 */
@@ -405,7 +416,12 @@ function Draft({ kind: first, body: firstBody, date, dates: firstDates, closed: 
     if (unread) delete old.pickup_time;
     return { ...old, ...c, ...typed };
   }, [body, fill, first, kind, keep, late, said, typed, unread]);
-  shown.current = JSON.stringify([kind, saying, mine, dropped, care]);
+  shown.current = JSON.stringify([kind, saying, mine, dropped, care, meds]);
+  const changeMeds = (next: Med[]) => {
+    setMedsMine(true); setErr("");
+    if (next.length > 1) return setMeds(next);
+    setMeds([]); setTyped((t) => ({ ...t, medication_name: "", medication_dose: "", medication_time: "", ...next[0] }));
+  };
   useEffect(() => { onCare({ childId, kind, care }); }, [childId, kind, care, onCare]);
   /* 누르거나 쓴 칸은 미리 채운 값과 같아도 보호자가 정한 값으로 남긴다. 오는 분의 이름과 등록 번호는 늘 같이 바뀐다(이름은 비고 번호만 숨어서 가지 않게) */
   const setCare = (v: CareInput) => setTyped((t) => ({ ...t, ...v }));
@@ -440,7 +456,7 @@ function Draft({ kind: first, body: firstBody, date, dates: firstDates, closed: 
     const fields: Record<string, string> = Object.fromEntries(Object.entries(care).filter(([k, v]) => allowed.has(k) && String(v ?? "").trim()).map(([k, v]) => [k, String(v).trim()]));
     /* 되물을 것은 모아서 한 번에 묻는다. 하나를 고치면 다음 것이 나와 여러 번 누르게 하지 않는다 */
     const asks: string[] = [];
-    let now = days, who = clash;
+    let now = days, who = clash, list = many ? meds : [];
     if ((kind === "medication" || kind === "pickup") && !read) {
       setReading(true);
       const asked = shown.current;
@@ -449,15 +465,24 @@ function Draft({ kind: first, body: firstBody, date, dates: firstDates, closed: 
       setReading(false);
       if (shown.current !== asked) return setErr("그사이 고친 내용이 있어요. 확인하고 다시 눌러 주세요.");
       const next = got?.when ?? { unclear: true };
-      now = daysOf(next);
       setReadOf(saying);
-      setWhen(next);
+      if (!byHand) { now = daysOf(next); setWhen(next); }
       setLate(got?.care);
+      if (kind === "medication" && got && !(medsMine && !edited)) {
+        /* 먹일 때를 칸에만 골랐으면 약마다 그때를 적는다 */
+        list = (got.meds ?? []).map((m) => ({ ...m, medication_time: m.medication_time ?? typed.medication_time }));
+        setMeds(list);
+        if (list.length > 1) asks.push(`글에 약이 ${list.length}개 있어서 따로 전할게요. 맞으면 보내 주세요.`);
+        else if (many) asks.push("고친 글에서 약을 다시 읽었어요. 맞으면 보내 주세요.");
+      }
+      if (many && !got) asks.push("고친 글을 읽지 못했어요. 약이 맞는지 보고 다시 눌러 주세요.");
       const told = got?.care?.pickup_relation?.trim();
       if (picked?.rel && told && told !== picked.rel && !sure) { setCare({ pickup_relation: told }); who = true; }
       /* 카드에 보이던 날과 같으면 그대로 보낸다. 다르면 바꾼 날을 보여 주고 한 번 더 누르게 한다 */
-      if (now.join() !== days.join() || next.closed?.length || next.more) asks.push(!got ? "글에서 날짜를 읽지 못했어요. 언제 할 일인지 날짜를 골라 주세요." : changedLine(next) ?? NO_DAY);
+      if (!byHand && (now.join() !== days.join() || next.closed?.length || next.more)) asks.push(!got ? "글에서 날짜를 읽지 못했어요. 언제 할 일인지 날짜를 골라 주세요." : changedLine(next) ?? NO_DAY);
     }
+    if (list.length > 1 && (list.length > 5 || list.length * now.length > 60)) asks.push("한 번에 약 5개, 모두 60번까지 전할 수 있어요. 나눠서 보내 주세요.");
+    if (list.length > 1 && !list.every(medOf)) asks.push("칸이 모두 빈 약이 있어요. 적거나 빼 주세요.");
     if (CARE[kind] && !now.length && !asks.length) asks.push(NO_DAY);
     if (who) asks.push(NO_WHO);
     /* #681 태웅님 7번: 서버는 귀가 시간을 16:30 꼴로만 받는다. 흔한 말은 바꿔 주고, 못 바꾸면 보내기 전에 알린다 */
@@ -474,7 +499,7 @@ function Draft({ kind: first, body: firstBody, date, dates: firstDates, closed: 
     if (!text) return setErr(kind === "medication" ? "약 이름이나 보낼 말을 적어 주세요." : "오는 분이나 보낼 말을 적어 주세요.");
     /* 투약·귀가는 그날(care_date)을 같이 보낸다. 다른 종류에는 서버가 받지 않는 칸이다 */
     const day = !CARE[kind] ? {} : days.length > 1 ? { care_dates: days } : { care_date: days[0] };
-    create.mutate({ type: kind, body: text, child_id: childId, previous_request_id: prev ?? null, ...fields, ...day, ...(pickMode && mode ? { consult_mode: mode } : {}) }, { onSuccess: (r) => onSent({ id: r.request.id, type: kind, text, dates: CARE[kind] ? days : [] }), onError: fail });
+    create.mutate({ type: kind, body: text, child_id: childId, previous_request_id: prev ?? null, ...(many ? { medications: meds.map((m) => medOf(m)!) } : fields), ...day, ...(pickMode && mode ? { consult_mode: mode } : {}) }, { onSuccess: (r) => onSent({ id: r.request.id, type: kind, text, dates: CARE[kind] ? days : [] }), onError: fail });
   };
 
   return (
@@ -515,7 +540,8 @@ function Draft({ kind: first, body: firstBody, date, dates: firstDates, closed: 
           </span>
           {!mode && <p className="small" style={{ margin: "4px 0 0" }}>고르지 않으면 대면으로 신청해요</p>}
         </dd></>}
-        {CARE[kind]?.map((f) => {
+        {many && <><dt>약</dt><dd><Meds meds={meds} fields={CARE.medication!} days={days.length} onChange={changeMeds} /></dd></>}
+        {!many && CARE[kind]?.map((f) => {
           const who = f.key === "pickup_name"; /* 등록된 분은 누른 단추의 번호로만 정한다. 이름을 적거나 고치면 직접 쓴 이름이다 */
           const quick: { id: string; label: string; on: boolean; pick: () => void }[] = who
             ? people.map((p) => ({ id: p.id, label: p.label, on: care.pickup_guardian_id === p.id, pick: () => (care.pickup_guardian_id === p.id ? dropWho({ pickup_name: "" }) : pickWho(p, !!wrote && wrote !== picked?.rel)) }))

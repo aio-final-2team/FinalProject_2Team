@@ -10881,11 +10881,12 @@ components:
             - sibling
             - other_child
             - medications
+            - one_of_meds
           type: array
           title: Care Checks
           description: 선생님이 확인할 것. date=날짜를 못 정했거나 여러 날이라 보낸 날에 뒀어요, sibling=형제 요청
             글에서 함께 적혀 이 아이 칸에도 만들었어요, other_child=다른 집 아이 이름이 같이 적혔어요, medications=글에
-            약이 둘 이상이라 약 칸을 믿지 말고 글을 봐야 해요
+            약이 둘 이상이라 약 칸을 믿지 말고 글을 봐야 해요, one_of_meds=글에 적힌 다른 약은 따로 요청이 있어요
         undone:
           anyOf:
           - $ref: '#/components/schemas/CareUndone'
@@ -11046,11 +11047,12 @@ components:
             - sibling
             - other_child
             - medications
+            - one_of_meds
           type: array
           title: Care Checks
           description: 선생님이 확인할 것. date=날짜를 못 정했거나 여러 날이라 보낸 날에 뒀어요, sibling=형제 요청
             글에서 함께 적혀 이 아이 칸에도 만들었어요, other_child=다른 집 아이 이름이 같이 적혔어요, medications=글에
-            약이 둘 이상이라 약 칸을 믿지 말고 글을 봐야 해요
+            약이 둘 이상이라 약 칸을 믿지 말고 글을 봐야 해요, one_of_meds=글에 적힌 다른 약은 따로 요청이 있어요
         pickup_name:
           anyOf:
           - type: string
@@ -14033,8 +14035,16 @@ components:
           enum:
           - split
           - day
+          - med
           title: Why
-          description: split=이 글에 함께 적힌 부탁·질문을 따로 접수했어요, day=같은 부탁의 다른 날이에요
+          description: split=이 글에 함께 적힌 부탁·질문을 따로 접수했어요, day=같은 부탁의 다른 날이에요, med=같은
+            날 함께 부탁한 다른 약이에요
+        title:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Title
+          description: med이면 그 약의 이름·양·먹일 때
         message_id:
           anyOf:
           - type: integer
@@ -14323,6 +14333,30 @@ components:
       - meal
       - dishes
       title: MealView
+    MedicationIn:
+      properties:
+        medication_name:
+          anyOf:
+          - type: string
+            maxLength: 100
+          - type: 'null'
+          title: Medication Name
+        medication_dose:
+          anyOf:
+          - type: string
+            maxLength: 100
+          - type: 'null'
+          title: Medication Dose
+        medication_time:
+          anyOf:
+          - type: string
+            maxLength: 100
+          - type: 'null'
+          title: Medication Time
+      additionalProperties: false
+      type: object
+      title: MedicationIn
+      description: 함께 부탁한 약 하나. 비운 칸은 담임이 다시 물어요
     MeetupIn:
       properties:
         title:
@@ -17493,6 +17527,14 @@ components:
           title: Care Dates
           description: 여러 날 부탁한 투약·하원의 할 날 모두. 날마다 요청이 하나씩 생기고, 응답은 첫날 요청이에요. care_date와
             같이 보내지 않아요
+        medications:
+          items:
+            $ref: '#/components/schemas/MedicationIn'
+          type: array
+          maxItems: 5
+          title: Medications
+          description: 한 글에 부탁한 약이 둘 이상일 때 모두. 약마다 요청이 하나씩 생기고(여러 날이면 날마다), 응답은 첫날의
+            첫 약 요청이에요. medication_name 같은 약 하나의 칸과 같이 보내지 않아요
         consult_mode:
           anyOf:
           - type: string
@@ -18382,6 +18424,13 @@ components:
           - $ref: '#/components/schemas/SendCare'
           - type: 'null'
           description: 투약·귀가일 때만. 글에 없던 칸은 비워요
+        meds:
+          items:
+            $ref: '#/components/schemas/SendMed'
+          type: array
+          title: Meds
+          description: 투약 글에 원에서 먹일 약이 둘 이상이면 모두(한 약을 두 번 먹이면 두 줄). 이때 care의 칸은 비어
+            있고, 접수할 때 medications로 보내요
         date_unclear:
           type: boolean
           title: Date Unclear
@@ -18452,6 +18501,26 @@ components:
       type: object
       title: SendCare
       description: 글에 글자 그대로 있던 투약·귀가 값. 확인 카드에 미리 채우고, 보내면 선생님이 받는 값이 돼요
+    SendMed:
+      properties:
+        medication_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Medication Name
+        medication_dose:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Medication Dose
+        medication_time:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Medication Time
+      type: object
+      title: SendMed
+      description: 글에 적힌 약 하나
     SendResponse:
       properties:
         sent_count:

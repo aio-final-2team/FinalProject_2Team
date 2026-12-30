@@ -690,6 +690,22 @@ def test_parent_moves_the_day_and_the_teacher_checks_again(client, parent, teach
     assert row["care_date"] == days[3] and row["changed_fields"] == ["care_date"]
 
 
+def test_two_medicines_make_two_requests_for_each_day(client, parent, teacher, care_backend):
+    """약이 둘이면 약마다, 여러 날이면 날마다 하나예요. 모의 서버와 실제 서버가 같아요."""
+    days = [str(datetime.now(KST).date() + timedelta(days=n)) for n in range(2)]
+    meds = [dict(medication_name="[TEST] 시럽", medication_dose="3ml", medication_time="14:00"), dict(medication_name="[TEST] 가루약")]
+    sent = client.post(BASE + "/requests", headers=parent, json={"client_request_id": f"meds-{uuid4()}", "type": "medication",
+                       "body": "[TEST] 시럽 3ml랑 가루약 먹여 주세요", "child_id": str(seed.CHILD), "medications": meds, "care_dates": days})
+    assert sent.status_code == 202, sent.text
+    rid = sent.json()["request"]["id"]
+    linked = client.get(f"{BASE}/requests/{rid}", headers=parent).json()["linked"]
+    assert sorted((x["why"], x["care_date"]) for x in linked) == [("day", days[1]), ("med", days[0])]
+    items = {r["id"]: r for r in client.get(BASE + "/care-requests?size=100", headers=teacher).json()["items"]}
+    other = items[next(x["id"] for x in linked if x["why"] == "med")]
+    assert (other["medication_name"], other["medication_dose"], other["title"]) == ("[TEST] 가루약", None, "[TEST] 가루약")
+    assert other["care_checks"] == items[rid]["care_checks"] == ["one_of_meds"]  # 글에 둘 다 적혀 있어 두 번 먹이지 않게 알려요
+
+
 def test_pickup_patch_refreshes_snapshot_and_warns_for_changed_unregistered_identity(client, parent, teacher, care_backend):
     rid = create(client, parent, "pickup").json()["request"]["id"]
     assert decide(client, teacher, rid, pickup_guardian_id=str(seed.PARENT)).status_code == 200

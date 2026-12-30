@@ -75,6 +75,9 @@ def _ranges(what, start, end, today):
     yield start, end, None
 
 
+MAX_MEDS = 5  # 접수가 한 번에 받는 약 수(RequestCreateIn.medications)
+
+
 def care_days(raw, today, closed=()):
     """글에 적힌 여러 날을 원 달력으로 펴요. (전할 날, 원이 쉬어서 뺀 날, 31일 뒤가 더 있는지)
     raw는 AI가 읽은 {from,to}·{from,count}·{dates} 하나예요. count는 달력 날수이고, open_days면 원에 오는 날로 세요."""
@@ -142,6 +145,13 @@ def validate(proposal, today, opened=None, text="", previous=(), *, closed=(), j
         from app.modules.requests.care_read import READABLE, quoted_values  # 여기서 불러요: 모듈 맨 위에서 부르면 모의 모드도 DB 모듈을 올려요
         if raw["type"] in READABLE:  # 투약·귀가 칸은 글에 글자 그대로 있는 값만. 보낸 뒤 서버가 읽어 채우는 것과 같은 선이에요
             send["care"] = quoted_values(text, raw.get("care"), READABLE[raw["type"]])
+            meds = [quoted_values(text, item, READABLE["medication"]) for item in raw.get("meds") or ()] if isinstance(raw.get("meds"), list) else []
+            if raw["type"] == "medication" and len(meds) > 1:
+                meds = [item for i, item in enumerate(meds) if item and item not in meds[:i]]
+                # 약마다 요청 하나예요. 글에서 확인된 약이 하나만 남으면 그 약만 있는 것처럼 보이지 않게 칸을 비워요
+                send["care"] = {}
+                if 1 < len(meds) <= MAX_MEDS:
+                    send["meds"] = meds
             longer = bool(just_sent) and raw.get("extends_sent") is True and just_sent["type"] == raw["type"]
             days, off, more = [when] if ok else [], [], False
             if isinstance(raw.get("days"), dict):  # 여러 날이면 날마다 하나씩 접수해요. 남은 날이 하루면 그 하루예요

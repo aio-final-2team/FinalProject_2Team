@@ -142,6 +142,7 @@ export function RequestThread({ requestId, embedded, inline, onNew, back, top }:
   const closedOn = useClosedName(pickingDay);
   /* 여러 날 부탁의 다른 날. 하루를 취소하거나 고쳐도 나머지는 그대로라 남은 날을 그 자리에서 알린다 */
   const otherDays = (d?.linked ?? []).filter((x) => x.why === "day" && x.status !== "rejected");
+  const otherMeds = (d?.linked ?? []).filter((x) => x.why === "med" && x.status !== "rejected"); /* 같은 날 함께 부탁한 다른 약 */
   const takenDays = [care?.care_date, ...otherDays.map((x) => x.care_date)];
   const leftDays = otherDays.filter((x) => x.status !== "completed");
   /* 대화의 새 칸으로 붙은 뒤 내용을 불러오면 아래로 길어진다. 고치기·취소 단추까지 보이게 한 번 내린다 */
@@ -258,6 +259,7 @@ export function RequestThread({ requestId, embedded, inline, onNew, back, top }:
                           ))}
                         </dl>
                       )}
+                      {otherMeds.length > 0 && <span className="mt-2 block">같은 날 먹일 다른 약도 따로 전했어요.{otherMeds.map((x) => <Link key={x.id} to={`/parent/requests/${x.id}`} className="block font-semibold text-accent-ink underline underline-offset-2">{x.title || "다른 약"}</Link>)}고치거나 취소할 때는 약마다 해 주세요.</span>}
                       {otherDays.length > 0 && <span className="mt-2 block"><Days items={otherDays} />에도 같은 부탁을 따로 전했어요. 고치거나 취소할 때는 날마다 해 주세요.</span>}
                       {now && <span className="mt-2 block">{now}</span>}
                       {!now && !closed && step < 2 && !canConfirm && r.status !== "needs_info" && <span className="mt-2 block">선생님이 확인하고 있어요. 답이 오면 알림으로 알려 드리고, <RequestsTabLink />에서도 볼 수 있어요.</span>}
@@ -341,7 +343,7 @@ export function RequestThread({ requestId, embedded, inline, onNew, back, top }:
             {/* 투약·귀가 완료: 선생님이 남긴 한 줄(result_line)이 있으면 함께. 완료 '시각'은 실제 시각이 아니라 쓰지 않는다 */}
             {isCare && r.status === "completed" && <BuddyLine>{r.type === "medication" ? "투약을 마쳤어요." : "인계를 마쳤어요."}{care?.result_line ? <><br />{care.result_line}</> : null}</BuddyLine>}
 
-            {cancelled && <BuddyLine>요청을 취소했다고 선생님께 알렸어요.{leftDays.length > 0 && <><br /><Days items={leftDays} /> 부탁은 그대로 남아 있어요. 그날도 취소하려면 날짜를 눌러 주세요.</>}</BuddyLine>}
+            {cancelled && <BuddyLine>요청을 취소했다고 선생님께 알렸어요.{otherMeds.length > 0 && <><br />같은 날 먹일 다른 약은 그대로예요. 그 약도 취소하려면 위에서 약을 눌러 주세요.</>}{leftDays.length > 0 && <><br /><Days items={leftDays} /> 부탁은 그대로 남아 있어요. 그날도 취소하려면 날짜를 눌러 주세요.</>}</BuddyLine>}
 
             {(post.isPending || patch.isPending || cancel.isPending) && <BuddyThinking label="보내고 있어요" />}
             {/* 끝난 요청: 버디 말로 마무리하고, 더 할 말이 있으면 새로 이어서(previous_request_id) */}

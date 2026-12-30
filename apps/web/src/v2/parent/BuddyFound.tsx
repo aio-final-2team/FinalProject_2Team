@@ -18,7 +18,7 @@ import { ConsultLine, ReqLine } from "./Todo";
 export type What = "photos" | "supplies" | "child_day" | "meal" | "medication" | "pickup" | "calendar" | "notices" | "my_requests" | "consultation" | "bus";
 export type Look = { what: What; from: string; to: string; need?: string | null };
 type Remaining = { what: What; need?: string | null; from: string | null; to: string | null; reason: "count" | "period" | "expired" | "future" | "invalid" };
-export type Plan = { remaining?: Remaining[]; source: "ai" | "rule"; look: Look[]; send: { type: RequestType; date: string | null; care?: CareInput | null; question?: boolean; dates?: string[]; closed?: string[]; more?: boolean; extends_sent?: boolean; date_unclear?: boolean } | null; risk_level: "normal" | "urgent"; adds_to_sent?: boolean };
+export type Plan = { remaining?: Remaining[]; source: "ai" | "rule"; look: Look[]; send: { type: RequestType; date: string | null; care?: CareInput | null; meds?: CareInput[]; question?: boolean; dates?: string[]; closed?: string[]; more?: boolean; extends_sent?: boolean; date_unclear?: boolean } | null; risk_level: "normal" | "urgent"; adds_to_sent?: boolean };
 
 const NOTE_KEYS: Partial<Record<What, string[]>> = { supplies: ["supplies"], child_day: ["child", "day"], meal: ["meal"], medication: ["medication"], pickup: ["pickup"] };
 const WHAT_LABEL: Record<What, string> = { photos: "사진", supplies: "준비물", child_day: "아이 이야기", meal: "식단", medication: "투약", pickup: "하원", calendar: "원 일정", notices: "안내문", my_requests: "보낸 요청", consultation: "상담", bus: "버스" };
