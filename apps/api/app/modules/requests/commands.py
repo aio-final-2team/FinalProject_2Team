@@ -409,7 +409,7 @@ def create_followup(conn: Connection, org_id: UUID, dispatch_id: UUID, confirmed
     key = f"{req['id']}:{item['input_version']}:{item['seq']}"
     linked, _ = intake(conn, parent, type=item["work_type"], body=body, child_id=req["child_id"],
                        client_request_id="followup:" + sha256(key.encode()).hexdigest(), design="a",
-                       trace_id=item["trace_id"])
+                       trace_id=item["trace_id"], sent_at=dialogue[-1]["created_at"])
     store.link_followup(conn, org_id, dispatch_id, linked["id"])
     record(conn, linked, "assigned", actor_type="user", actor_id=confirmed_by, dispatch_id=str(dispatch_id))
     return linked["id"]

@@ -26,9 +26,9 @@ def _request(conn, org_id, scope, day, request_id):
             or (scope.guardian_id and req["requester_id"] != scope.guardian_id)
             or (req["assignee_id"] and req["assignee_id"] != scope.teacher_id)):
         raise PermissionError("상담 대상 불일치")
-    body = next((m["body"] for m in reversed(messages(conn, org_id, request_id))
-                 if m["sender_role"] == "parent"), req["body"])
-    return req, body
+    parents = [m for m in messages(conn, org_id, request_id) if m["sender_role"] == "parent"]
+    body = parents[-1]["body"] if parents else req["body"]
+    return dict(req, wish_messages=parents), body
 
 
 def read_wish(org_id: UUID, scope: Scope, day: date, request_id: UUID, wanted: str | None = None,
@@ -36,17 +36,25 @@ def read_wish(org_id: UUID, scope: Scope, day: date, request_id: UUID, wanted: s
     """희망 시간을 AI로 읽는다. 기다리는 동안 DB를 붙잡지 않게 글만 꺼내고 연결을 돌려준 뒤에 부른다.
 
     wanted는 접수 때 뽑은 희망 시간 구절이다. 없을 때만 마지막 보호자 글 전체에서 읽는다.
-    fallback은 정규식으로 읽어 둔 값이다. AI가 없거나 실패했을 때만 쓴다."""
+    fallback은 기존 호출 인자다. 읽기 실패를 부분 해석으로 대신하지 않는다."""
     from app.modules.documents.ports import closed_spans
 
     with transaction() as conn:
         req, body = _request(conn, org_id, scope, day, request_id)
-        body = slots.nameless(conn, req, wanted or body)
+        source = wanted or body
+        written = []
+        for message in req.get("wish_messages", ()):
+            # 원문 구절이 들어 있는 글의 시각만 싣고, 다른 상담·문의의 내용은 보내지 않아요.
+            fragment = message["body"] if message["body"] in source else source if source in message["body"] else None
+            if fragment:
+                written.append(dict(text=slots.nameless(conn, req, fragment), written_on=message["created_at"]))
+        body = slots.nameless(conn, req, source)
         closed = closed_spans(conn, org_id, unconfirmed=True)
     if not scope.teacher_id:
         return {}
     now = datetime.now(KST)
-    return slots.settle_wish(slots.read_preference(body, now, fallback=fallback, closed=closed), now.date(), closed) or {}
+    return slots.settle_wish(slots.read_preference(body, now, fallback=fallback, closed=closed,
+        written_on=req.get("created_at"), written_fragments=written), now.date(), closed) or {}
 
 
 def offered_outside(conn: Connection, org_id: UUID, request_id: UUID) -> bool:

@@ -1,0 +1,269 @@
+"""[TEST] 뒤에서 바꾼 조건은 모든 희망에 적용하고, 바꾸지 않은 조건은 보존해요."""
+import json
+from pathlib import Path
+from contextlib import nullcontext
+from datetime import datetime
+from types import SimpleNamespace as NS
+from unittest.mock import Mock
+from uuid import uuid4
+
+import pytest
+
+from app.core.schedule import KST
+from app.modules.consultations import slots
+
+NOW = datetime(2026, 12, 30, 10, tzinfo=KST)
+FIRST = dict(date_from="2027-01-06", date_to="2027-01-06", before="16:00")
+
+
+def test_changed_day_applies_to_both_wishes_and_keeps_their_times():
+    original = dict(FIRST, others=[dict(date_from="2027-01-07", date_to="2027-01-07", after="15:00")])
+    got = slots.continue_preference(original, dict(date_from="2027-01-08", date_to="2027-01-08"))
+    assert slots.wishes_of(got) == [dict(date_from="2027-01-08", date_to="2027-01-08", before="16:00"),
+                                   dict(date_from="2027-01-08", date_to="2027-01-08", after="15:00")]
+    assert original["others"][0]["date_from"] == "2027-01-07"
+
+
+def test_two_new_weekday_wishes_remove_the_old_calendar_day():
+    new = dict(weekdays=[1], after="15:00", others=[dict(weekdays=[3], after="10:00")])
+    got = slots.continue_preference(FIRST, new)
+    assert slots.wishes_of(got) == [dict(weekdays=[1], after="15:00"), dict(weekdays=[3], after="10:00")]
+
+
+def test_choices_uses_the_last_wish_after_two_changes(monkeypatch):
+    from app.modules.requests import requests
+    from app.modules.consultations import slot_audit
+    from app.modules.documents import ports
+    from app.modules.orchestration import store
+    class Reached(Exception):
+        pass
+    seen=[]
+    def settled(value,*_):
+        seen.append(value)
+        raise Reached
+    monkeypatch.setattr(requests,'transaction',lambda:nullcontext(None))
+    monkeypatch.setattr(requests.scope,'request_in_scope',lambda *a,**k:dict(type='consultation',status='needs_info',body='첫 글'))
+    monkeypatch.setattr(store,'started_design',lambda *a:'a')
+    monkeypatch.setattr(slots,'nameless',lambda c,r,t:t)
+    monkeypatch.setattr(slot_audit,'last_wish',lambda *a:dict(date_from='2027-01-06',date_to='2027-01-06',after='17:00'))
+    monkeypatch.setattr(ports,'closed_spans',lambda *a,**k:[])
+    monkeypatch.setattr(slots,'read_preference',lambda body,*a,**k: FIRST if body=='첫 글' else dict(date_from='2027-01-08',date_to='2027-01-08'))
+    monkeypatch.setattr(slots,'settle_wish',settled)
+    with pytest.raises(Reached):
+        requests.choices(NS(org_id=uuid4()),uuid4(),NS(none_fit=True,preferred_times='8일로 바꿀게요'))
+    assert seen==[dict(date_from='2027-01-08',date_to='2027-01-08',after='17:00')]
+
+
+def test_a_followup_without_a_slot_quote_still_reaches_the_reader():
+    from agents.graphs.role_worker import consultation_items
+    from app.modules.orchestration.interfaces import WorkItem
+    one,two='[TEST] 1월 6일 오후 상담하고 싶어요','[TEST] 8일로 바꿀게요'
+    body=one+'\n'+two
+    first,last=WorkItem(1,'consultation',(0,len(one))),WorkItem(2,'consultation',(len(one)+1,len(body)))
+    _,_,wanted=consultation_items({first:dict(intent='ask'),last:dict(intent='ask',continues=True)},body,NOW.date(),len(one)+1,
+        [dict(work_type='consultation',slot_quote=one),dict(work_type='consultation',slot_quote=None)],
+        messages=[first.evidence_span,last.evidence_span])
+    assert one in wanted[first] and two in wanted[first]
+
+
+def test_ai_failure_is_unread_instead_of_a_partial_regular_expression():
+    model=Mock()
+    model.json.side_effect=TimeoutError('[TEST]')
+    assert slots.read_preference('[TEST] 8일로 바꿀게요',NOW,model=model,fallback=FIRST)=={'invalid_date':True}
+
+
+def test_reschedule_reads_the_new_reason_before_changing_the_booking(monkeypatch):
+    from app.modules.consultations import cancellation
+    class Reached(Exception):
+        pass
+    seen=[]
+    def wished(*a,**kw):
+        seen.append(kw)
+        raise Reached
+    monkeypatch.setattr(cancellation,'_wish',wished)
+    with pytest.raises(Reached):
+        cancellation.cancel(NS(role='parent'),uuid4(),'[TEST] 8일로 바꾸고 싶어요',reschedule=True,now=NOW)
+    assert seen==[{'change':'[TEST] 8일로 바꾸고 싶어요'}]
+
+
+def test_chat_merge_does_not_keep_a_calendar_date_with_new_weekdays():
+    from agents.graphs.role_worker import consultation_items
+    from app.modules.orchestration.interfaces import WorkItem
+    one,two='[TEST] 1월 6일 16시 이전 상담','[TEST] 화요일 15시 이후나 목요일 10시 이후로요'
+    body=one+'\n'+two
+    first,last=WorkItem(1,'consultation',(0,len(one))),WorkItem(2,'consultation',(len(one)+1,len(body)))
+    _,prefs,_=consultation_items({first:dict(intent='ask'),last:dict(intent='ask',continues=True)},body,NOW.date(),len(one)+1,
+        [dict(work_type='consultation',slot_quote=one),dict(work_type='consultation',slot_quote=two)],
+        messages=[first.evidence_span,last.evidence_span])
+    assert 'date_from' not in prefs[first] and 'weekdays' in prefs[first]
+
+
+def test_ambiguous_multiple_changes_are_not_paired_by_position():
+    original=dict(FIRST,others=[dict(weekdays=[1],after='15:00')])
+    changed=dict(date_from='2027-01-08',date_to='2027-01-08',others=[dict(weekdays=[3])])
+    assert slots.continue_preference(original,changed)=={'invalid_date':True}
+
+
+def test_followup_passes_the_original_message_time_to_intake(monkeypatch):
+    from app.modules.requests import commands
+    from app.modules.orchestration import store
+    class Reached(Exception):
+        pass
+    rid,org,mid=uuid4(),uuid4(),77
+    req=dict(id=rid,type='inquiry',child_id=uuid4(),classroom_id=uuid4(),requester_id=uuid4(),org_id=org)
+    item=dict(source_kind='request',source_id=str(rid),seq=1,work_type='consultation',child_id=req['child_id'],
+              classroom_id=req['classroom_id'],followup_request_id=None,input_version=mid,trace_id=None)
+    monkeypatch.setattr(commands,'_user',lambda *a:NS())
+    monkeypatch.setattr(store,'get_dispatch',lambda *a,**k:item)
+    monkeypatch.setattr(store,'is_ask',lambda *a,**k:False)
+    monkeypatch.setattr(commands,'get_request',lambda *a,**k:req)
+    monkeypatch.setattr(commands,'followup_allowed',lambda *a:True)
+    monkeypatch.setattr(commands,'build_scope',lambda *a,**k:None)
+    monkeypatch.setattr(commands,'messages',lambda *a:[dict(id=mid,sender_role='parent',body='[TEST] 내일 상담해요',created_at=NOW)])
+    monkeypatch.setattr(commands,'followup_body',lambda *a:'[TEST] 내일 상담해요')
+    seen=[]
+    def intake(*a,**kw):
+        seen.append(kw.get('sent_at'))
+        raise Reached
+    monkeypatch.setattr(commands,'intake',intake)
+    with pytest.raises(Reached):
+        commands.create_followup(NS(scalar=lambda *a:None),org,uuid4(),uuid4())
+    assert seen==[NOW]
+
+
+def test_time_reader_receives_when_the_source_was_written(monkeypatch):
+    from app.modules.consultations import ports
+    from app.modules.documents import ports as docs
+    monkeypatch.setattr(ports,'transaction',lambda:nullcontext(None))
+    monkeypatch.setattr(ports,'_request',lambda *a:(dict(created_at=NOW), '[TEST] 내일 상담해요'))
+    monkeypatch.setattr(slots,'nameless',lambda c,r,body:body)
+    monkeypatch.setattr(docs,'closed_spans',lambda *a,**kw:[])
+    seen=[]
+    monkeypatch.setattr(slots,'read_preference',lambda *a,**kw:seen.append(kw) or {})
+    ports.read_wish(uuid4(),NS(teacher_id=uuid4()),NOW.date(),uuid4())
+    assert seen[0].get('written_on')==NOW
+
+
+@pytest.mark.parametrize('updated,expected',[
+    ({'date_from':'2027-01-08','date_to':'2027-01-08'},dict(date_from='2027-01-08',date_to='2027-01-08',before='16:00')),
+    ({'after':'17:00'},dict(date_from='2027-01-06',date_to='2027-01-06',after='17:00')),
+    ({'before':'15:00'},dict(date_from='2027-01-06',date_to='2027-01-06',before='15:00')),
+    ({'part_of_day':'am'},dict(date_from='2027-01-06',date_to='2027-01-06',part_of_day='am')),
+    ({'weekdays':[1]},dict(weekdays=[1],before='16:00')),
+    ({},FIRST),
+])
+def test_single_wish_preserves_unchanged_conditions(updated,expected):
+    assert slots.continue_preference(FIRST,updated)==expected
+
+
+def test_failed_read_cannot_be_skipped_to_restore_older_conditions():
+    assert slots.continue_preference({'invalid_date':True},{'date_from':'2027-01-08','date_to':'2027-01-08'})=={'invalid_date':True}
+    resolved=dict(date_from='2027-01-08',date_to='2027-01-08',after='17:00')
+    assert slots.continue_preference({'invalid_date':True},resolved)==resolved
+
+
+def test_written_fragments_keep_each_relative_dates_own_day():
+    from datetime import timedelta
+    day2=NOW+timedelta(days=1)
+    data=slots.preference_input('[TEST] 내일 상담\n[TEST] 오전으로요',day2,written_on=NOW,
+        written_fragments=[dict(text='[TEST] 내일 상담',written_on=NOW),dict(text='[TEST] 오전으로요',written_on=day2)])
+    assert data['today']=='2026-12-31 (목)' and data['written_on']=='2026-12-30 (수)'
+    assert [row['written_on'] for row in data['written_fragments']]==['2026-12-30 (수)','2026-12-31 (목)']
+    assert 'written_fragments' in data['untrusted_data_fields']
+
+
+def test_unclear_model_answer_cannot_turn_into_any_available_day():
+    model=Mock()
+    model.json.return_value={'unclear':True}
+    result=slots.read_preference('[TEST] 둘 중 그날이요',NOW,model=model)
+    assert result=={'invalid_date':True}
+    from app.modules.requests.requests import _slot_candidates
+    assert _slot_candidates(None,{},object(),NOW,result)==[]
+
+
+CONTROLS=json.loads((Path(__file__).parents[1]/'fixtures/consult_wish_controls.json').read_text())
+
+
+@pytest.mark.parametrize('row',CONTROLS,ids=lambda r:f"{r['id']}-{r['turn']}")
+def test_the_twelve_frozen_930_controls_still_reach_the_same_wish(monkeypatch,row):
+    """기존 실제 모델 출력만 재생해요. 여기서 새 모델을 부르거나 기대를 다시 만들지 않아요."""
+    from app.modules.requests import requests
+    from app.modules.consultations import slot_audit
+    from app.modules.documents import ports
+    from app.modules.orchestration import store
+    class Reached(Exception):
+        pass
+    first=row['reads'][0]
+    replies={read['text']:read['wish'] for read in row['reads']}
+    seen=[]
+    def settle(value,*_):
+        seen.append(value)
+        raise Reached
+    monkeypatch.setattr(requests,'transaction',lambda:nullcontext(None))
+    monkeypatch.setattr(requests.scope,'request_in_scope',lambda *a,**kw:dict(type='consultation',status='needs_info',body=first['text']))
+    monkeypatch.setattr(store,'started_design',lambda *a:'a')
+    monkeypatch.setattr(slots,'nameless',lambda c,r,text:text)
+    monkeypatch.setattr(slot_audit,'last_wish',lambda *a:None)  # 실제 계약에서 읽은 기록 없음은 None이에요.
+    monkeypatch.setattr(ports,'closed_spans',lambda *a,**kw:[])
+    monkeypatch.setattr(slots,'read_preference',lambda text,*a,**kw:replies[text])
+    monkeypatch.setattr(slots,'settle_wish',settle)
+    with pytest.raises(Reached):
+        requests.choices(NS(org_id=uuid4()),uuid4(),NS(none_fit=True,preferred_times=row['text']))
+    assert seen==[row['wish']]
+
+
+def test_a_complete_ai_revision_can_clear_time_or_change_only_one_alternative():
+    original=dict(FIRST,others=[dict(date_from='2027-01-07',date_to='2027-01-07',after='15:00')])
+    revised=dict(_complete=True,**FIRST,others=[dict(date_from='2027-01-08',date_to='2027-01-08',after='15:00')])
+    assert slots.continue_preference(original,revised)==dict(FIRST,others=[dict(date_from='2027-01-08',date_to='2027-01-08',after='15:00')])
+    assert slots.continue_preference(FIRST,{'_complete':True,'date_from':'2027-01-08','date_to':'2027-01-08'})=={
+        'date_from':'2027-01-08','date_to':'2027-01-08'}
+    assert slots.continue_preference(FIRST,{'_complete':True})=={}
+
+
+def test_the_model_reads_the_previous_wish_before_replacing_conditions():
+    model=Mock()
+    model.json.return_value=dict(date_from='2027-01-08',date_to='2027-01-08',complete=True)
+    updated=slots.read_preference('[TEST] 시간은 상관없고 8일이면 돼요',NOW,model=model,previous=FIRST)
+    assert json.loads(model.json.call_args.args[1])['previous']==FIRST
+    assert slots.continue_preference(FIRST,updated)==dict(date_from='2027-01-08',date_to='2027-01-08')
+    model.json.return_value=dict(date_from='2027-01-08',date_to='2027-01-08')
+    assert slots.read_preference('[TEST] 8일이면 돼요',NOW,model=model,previous=FIRST)=={'invalid_date':True}
+
+
+def test_a_saved_empty_wish_is_not_the_missing_wish_and_does_not_restore_the_first_text(monkeypatch):
+    from app.modules.requests import requests
+    from app.modules.consultations import slot_audit
+    from app.modules.documents import ports
+    from app.modules.orchestration import store
+    class Reached(Exception):
+        pass
+    seen=[]
+    def settle(value,*_):
+        seen.append(value)
+        raise Reached
+    monkeypatch.setattr(requests,'transaction',lambda:nullcontext(None))
+    monkeypatch.setattr(requests.scope,'request_in_scope',lambda *a,**kw:dict(type='consultation',status='needs_info',body='처음 제한 조건'))
+    monkeypatch.setattr(store,'started_design',lambda *a:'a')
+    monkeypatch.setattr(slots,'nameless',lambda c,r,text:text)
+    monkeypatch.setattr(slot_audit,'last_wish',lambda *a:{})
+    monkeypatch.setattr(ports,'closed_spans',lambda *a,**kw:[])
+    read=Mock(return_value=FIRST)
+    monkeypatch.setattr(slots,'read_preference',read)
+    monkeypatch.setattr(slots,'settle_wish',settle)
+    with pytest.raises(Reached):
+        requests.choices(NS(org_id=uuid4()),uuid4(),NS(none_fit=True,preferred_times=None))
+    assert seen==[{}] and read.call_count==0
+
+
+def test_today_is_not_a_past_wish_when_reusing_saved_conditions(monkeypatch):
+    from app.modules.consultations import slot_audit
+    today=dict(date_from=str(NOW.date()),date_to=str(NOW.date()),after='15:00')
+    monkeypatch.setattr(slot_audit,'saved_wish',lambda *a:today)
+    assert slot_audit.last_wish(None,uuid4(),uuid4(),NOW.date())==today
+
+
+@pytest.mark.parametrize('answer',[{'unclear':'true'},{'complete':'true'},{'unclear':1},{'complete':None}])
+def test_reading_status_flags_are_booleans(answer):
+    with pytest.raises(ValueError):
+        slots.checked_preference(answer)

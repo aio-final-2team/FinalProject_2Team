@@ -274,7 +274,7 @@ class Toolbox:
         return value
 
     def read_wish(self, fallback):
-        """상담 희망은 AI가 한 번 읽는다. AI가 없거나 실패했을 때만 정규식으로 읽은 fallback을 쓴다."""
+        """상담 희망은 AI가 한 번 읽는다. 읽지 못하면 확인 필요로 두고, fallback 인자는 기존 호출 계약만 보존한다."""
         if self.wish is None:
             event = self.incident
             # 접수 때 뽑은 희망 시간 구절이 있으면 상담 사연이 든 글 전체 대신 그 구절만 넘긴다.

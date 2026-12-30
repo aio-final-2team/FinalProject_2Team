@@ -55,7 +55,7 @@ def _booking(connection, user, booking_id):
     return initial, first, _actor(connection, user, initial, first)
 
 
-def _wish(user, booking_id, now):
+def _wish(user, booking_id, now, *, change=None):
     """다시 잡을 때 쓸 희망 시간이에요. AI를 기다리는 동안 DB를 붙잡지 않게 글만 꺼내고 연결을 돌려준 뒤에 읽어요."""
     from app.modules.consultations import slot_audit, slots as timetable
     from app.modules.documents.ports import closed_spans
@@ -67,8 +67,11 @@ def _wish(user, booking_id, now):
         # 처음 읽어 둔 희망이 있으면 다시 써요. 상담 사연이 든 글은 그 기록이 없을 때만 읽어요.
         known = slot_audit.last_wish(connection, user.org_id, first["id"], now.date())
         wanted = timetable.wish_text(connection, first)
+        change = timetable.nameless(connection, first, change)
         closed = closed_spans(connection, user.org_id, unconfirmed=True)
-    wish = timetable.read_preference(wanted, now, closed=closed) if known is None else known
+    wish = timetable.read_preference(wanted, now, closed=closed, written_on=first.get("created_at")) if known is None else known
+    if change:
+        wish = timetable.continue_preference(wish, timetable.read_preference(change, now, closed=closed, previous=wish))
     return timetable.settle_wish(wish, now.date(), closed) or {}
 
 
@@ -78,7 +81,7 @@ def cancel(user, booking_id, reason, reschedule=False, *, now=None):
     from app.modules.requests import requests as intake
 
     now = (now or datetime.now(KST)).astimezone(KST)
-    preference = _wish(user, booking_id, now) if reschedule else None
+    preference = _wish(user, booking_id, now, change=reason if user.role == "parent" else None) if reschedule else None
     with transaction() as connection:
         initial, first, by = _booking(connection, user, booking_id)
         is_a = store.started_design(connection, "request", first["id"]) == "a"
@@ -110,7 +113,7 @@ def cancel(user, booking_id, reason, reschedule=False, *, now=None):
             WHERE org_id=:org AND request_id=:request AND kind='consultation_booked' AND status='pending'
         """), {"org": row["org_id"], "request": req["id"]})
         detail = dict(actor_type="user", actor_id=user.id, cancelled_by=by, booking_id=str(booking_id),
-                      reason_text=reason, rescheduled=reschedule)
+                      reason_text=reason, rescheduled=reschedule, **({"wish": preference} if reschedule else {}))
         if not reschedule:
             cards.close_written(connection, req)
             set_status(connection, req, "rejected", action="cancelled", **detail)

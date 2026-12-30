@@ -424,8 +424,8 @@ def choices(user, request_id, body):
             known = slot_audit.last_wish(connection, user.org_id, request_id, now.date())
             closed = closed_spans(connection, user.org_id, unconfirmed=True)
             first_wish = timetable.nameless(connection, initial, initial.get("body"))
-        first = timetable.read_preference(first_wish, now, closed=closed)
-        continued = timetable.continue_preference(first, timetable.read_preference(wanted, now, closed=closed)) if wanted else known or first
+        first = known if known is not None else timetable.read_preference(first_wish, now, closed=closed, written_on=initial.get("created_at"))
+        continued = timetable.continue_preference(first, timetable.read_preference(wanted, now, closed=closed, previous=first)) if wanted else first
         preference = timetable.settle_wish(continued, now.date(), closed) or {}
     with transaction() as connection:
         scope.request_in_scope(user, request_id, connection=connection)
@@ -477,7 +477,7 @@ def choices(user, request_id, body):
                             round_no=current_round + 1)
             if body.preferred_times:
                 record(connection, req, "info_requested", card=card, actor_type="user", actor_id=user.id,
-                       preferred_times=body.preferred_times)
+                       preferred_times=body.preferred_times, wish=preference)
         else:
             selected = [row for row in slots if row["id"] in body.slot_ids]
             if len(selected) != len(body.slot_ids):
