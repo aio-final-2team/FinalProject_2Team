@@ -18,7 +18,8 @@ def test_mixed_planner_masks_before_bounding(monkeypatch):
     body = Dialogue([{"body": "가" * MEMORY_DIALOGUE_MAX_CHARS + "010-1234-5678"},
                      {"body": "[TEST] 문의를 확인해 주세요"}])
     run = object.__new__(_Run)
-    run.event = SimpleNamespace(request_type="inquiry", scope=SimpleNamespace(today=date(2026, 12, 17)))
+    run.event = SimpleNamespace(request_type="inquiry", input_version=1,
+                                scope=SimpleNamespace(today=date(2026, 12, 17)))
     run.event.source_id = "rid"
     run.event.org_id = "org"
     run.body = body
