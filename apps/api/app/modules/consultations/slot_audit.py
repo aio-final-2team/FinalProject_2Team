@@ -56,7 +56,7 @@ def last_wish(conn, org, request_id, today):
         return None
 
     def ahead(one):
-        past = max(one.get("date_from", ""), one.get("date_to", ""), "") <= today.isoformat()
+        past = max(one.get("date_from", ""), one.get("date_to", ""), "") < today.isoformat()
         return {k: v for k, v in one.items() if not past or k not in ("date_from", "date_to")}
 
     return ahead(wish) | ({"others": [ahead(one) for one in wish["others"]]} if "others" in wish else {})

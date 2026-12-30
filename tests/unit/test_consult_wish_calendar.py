@@ -57,11 +57,11 @@ def test_rejected_date_produces_no_candidates_in_both_query_paths():
     assert slots.propose_slots(None, {}, {}, object(), explicit=rejected) == []
 
 
-def test_model_absent_and_non_calendar_failures_keep_the_existing_fallback(monkeypatch):
+def test_model_absent_and_non_calendar_failures_require_confirmation(monkeypatch):
     monkeypatch.delenv("LLM_MODEL_SUPERVISOR", raising=False)
     model = Mock()
     model.json.side_effect = TimeoutError("[TEST]")
-    assert slots.read_preference("[TEST] 목요일 5시", NOW, model=model) == slots.fallback_preference("[TEST] 목요일 5시", NOW)
+    assert slots.read_preference("[TEST] 목요일 5시", NOW, model=model) == {"invalid_date": True}
     assert model.json.call_count == 1
 
 

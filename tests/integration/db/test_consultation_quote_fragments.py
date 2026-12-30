@@ -12,6 +12,7 @@ from app.modules.requests.requests import mixed_items
 from tests.integration.db.test_a_reply import model
 from tests.integration.db.test_carry_unsplit import _post, _run, _start
 from tests.integration.db.test_reply_carry import _write
+from tests.fake_supervisor import preference_response
 
 ASK, QUESTION, WHEN = "상담 부탁드려요", "내일 준비물은 뭐예요?", "화요일 2시요"
 DOSE = "[TEST] 오늘 2시에 해열제 5ml 먹여 주세요."
@@ -44,7 +45,11 @@ def exercise(client, engine, monkeypatch, messages, parts):
 
     def respond(system, user):
         import json
-        assert json.loads(user)["body"] == "\n".join(messages)
+        data = json.loads(user)
+        if "text" in data:
+            return preference_response(data, {WHEN: dict(weekdays=[1], after="14:00", before="14:30"),
+                "[TEST] 동생 상담은 따로 부탁드려요": {}})
+        assert data["body"] == "\n".join(messages)
         return deepcopy(answer)
 
     _run(engine, rid, SimpleNamespace(json=respond))

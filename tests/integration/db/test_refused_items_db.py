@@ -14,6 +14,7 @@ from tests.integration.db.test_a_reply import ORG, run_all, start
 from tests.integration.db.test_fx_h7_refusal import response
 from tests.integration.db.test_request_lock_timeout import cards_of
 from tests.integration.db.test_second_consult import PLAIN, THANKS, asks, book, go_on, offered
+from tests.fake_supervisor import preference_response
 
 MEET, HEAD = "화요일 2시에 면담 부탁드려요.", "원감 선생님도 따로 뵙고 싶어요."
 ITEM, HOUSE, LAST = "내일 준비물은 뭐예요?", "옆 동 사는 친구네 주소 좀요.", "하원은 몇 시예요?"
@@ -29,6 +30,8 @@ class Reader:
 
     def json(self, system, user):
         data = json.loads(user)
+        if "text" in data:
+            return preference_response(data, {MEET: dict(weekdays=[1], after="14:00", before="14:30")})
         body = data.get("open_text", data["body"])
         known = [q for q in (MEET, HEAD, ITEM, HOUSE, LAST, THANKS) if q in body]
         return dict(PLAIN, items=[dict(PLAIN, work_type=JOBS.get(q, "inquiry"), quote=self.changed.get(q, q), slot_quote=None,

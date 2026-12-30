@@ -199,7 +199,7 @@ def test_a_date_that_does_not_match_its_weekday_is_asked_back_even_with_ai(p, te
     result, = dispatch(event, p, Claim(uuid4(), 1), body=f"[TEST] 상담하고 싶어요. {text}",
                        lease_until=datetime.max.replace(tzinfo=timezone.utc))
     if asks:
-        assert result.needs_info == ("다른 가능한 날짜를 알려 주세요.",) and not p.schedule.consult_slots.called
+        assert result.needs_info == ("날짜와 시간을 정확히 읽지 못했어요. 원하시는 날짜와 시간을 함께 알려 주세요.",) and not p.schedule.consult_slots.called
     else:
         call, = p.schedule.consult_slots.call_args_list
         assert call.args[-2] == tuesday and call.kwargs["wish"] == wish and result.cards
