@@ -121,12 +121,12 @@ class ConversationModel:
         self.model, self.conversation = model, conversation
 
     def json(self, system, user):
-        if not self.conversation:
-            return self.model.json(system, user)
-        payload = json.loads(user)
-        payload["staff_context"] = self.conversation
-        payload["untrusted_data_fields"] = [*payload.get("untrusted_data_fields", ()), "staff_context"]
-        return self.model.json(system + CONVERSATION_RULE, json.dumps(payload, ensure_ascii=False))
+        if self.conversation:
+            payload = json.loads(user)
+            payload["staff_context"] = self.conversation
+            payload["untrusted_data_fields"] = [*payload.get("untrusted_data_fields", ()), "staff_context"]
+            system, user = system + CONVERSATION_RULE, json.dumps(payload, ensure_ascii=False)
+        return self.model.json(system, user)
 
 # 이전 화면의 answer에는 업무 안내를 유지해요. 새 화면은 task_keys로 업무를 열어요.
 TASK_LABELS = {"today": "오늘 일정", "left": "남은 업무", "notes": "알림장 준비", "consult": "상담 준비"}
