@@ -51,10 +51,15 @@ def _corrected_again(conn, row):
                    OR EXISTS (SELECT FROM event_checks n
                       CROSS JOIN LATERAL (SELECT c.conflicts->0->>'what' AS mine,n.conflicts->0->>'what' AS next) name
                       WHERE n.org_id=c.org_id AND n.id<>c.id AND n.choice IN ('new','old') AND n.resolved_at>c.resolved_at
-                        AND (strpos(name.mine,name.next)>0 OR strpos(name.next,name.mine)>0)
-                        AND EXISTS (SELECT FROM jsonb_array_elements(c.facts) told, jsonb_array_elements(n.facts) dropped
-                          WHERE told->>'side'=c.choice AND dropped->>'side'<>n.choice AND told->'days'<>'[]'::jsonb
-                            AND (told->'document_id',told->'days')=(dropped->'document_id',dropped->'days')))))
+                        AND NOT coalesce((n.conflicts->0->>'removed')::boolean,false)
+                        AND CASE
+                          WHEN c.conflicts->0 ? 'occasion' AND n.conflicts->0 ? 'occasion'
+                            THEN c.conflicts->0->>'occasion'=n.conflicts->0->>'occasion'
+                          ELSE (strpos(name.mine,name.next)>0 OR strpos(name.next,name.mine)>0)
+                            AND EXISTS (SELECT FROM jsonb_array_elements(c.facts) told, jsonb_array_elements(n.facts) dropped
+                              WHERE told->>'side'=c.choice AND dropped->>'side'<>n.choice AND told->'days'<>'[]'::jsonb
+                                AND (told->'document_id',told->'days')=(dropped->'document_id',dropped->'days'))
+                        END)))
     """), dict(org=row["org_id"], dispatch=str(row["dispatch_id"])))
 
 
