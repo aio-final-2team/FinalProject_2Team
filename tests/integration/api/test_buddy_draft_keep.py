@@ -1,5 +1,7 @@
 """[TEST] 가상 응답만 써서 미전송 돌봄 칸을 390·1280에서 직접 눌러 확인해요."""
 
+from tests.integration.api.parent_confirm import send_button, chat_send
+
 import json
 import os
 from pathlib import Path
@@ -77,7 +79,7 @@ def open_card(page, kind="pickup"):
 
 def say(page, text):
     page.get_by_label("유치온 친구에게 말하기").fill(text)
-    page.get_by_role("button", name="보내기", exact=True).click()
+    chat_send(page).click()
     page.wait_for_function("text => document.querySelector('textarea')?.value === text", arg=text)
     return page.get_by_role("region", name="보내기 전에 확인")
 
@@ -122,7 +124,7 @@ def test_pickup_keeps_unsent_fields_and_prefers_new_server_values(scene):
     state["care"] = dict(pickup_name="[TEST] 이가을")
     card = say(page, "[TEST] 이가을이 가요")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-    card.get_by_role("button", name="선생님께 보내기", exact=True).click()
+    send_button(card).click()
     card.wait_for(state="detached")
     assert state["writes"][0]["pickup_name"] == "[TEST] 이가을"
     assert state["writes"][0]["pickup_time"] == "23:55"
@@ -152,7 +154,7 @@ def test_sent_card_never_inherits(scene):
     card = open_card(page)
     card.get_by_label("오는 분", exact=True).fill("[TEST] 김봄")
     card.get_by_label("시간", exact=True).fill("23:50")
-    card.get_by_role("button", name="선생님께 보내기", exact=True).click()
+    send_button(card).click()
     card.wait_for(state="detached")
     assert len(state["writes"]) == 1
     page.get_by_role("button", name="다른 내용 새로 말하기", exact=True).click()
@@ -201,7 +203,7 @@ def test_fixing_a_note_reply_stays_a_note_reply(scene):
     card = fix(page, "[TEST] 숲 이야기를 많이 했어요. 고맙습니다")  # 두 번 고쳐도 같다
     assert "알림장 답장" in card.inner_text()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-    card.get_by_role("button", name="선생님께 보내기", exact=True).click()
+    send_button(card).click()
     card.wait_for(state="detached")
     assert state["replies"] == [("note-test", "[TEST] 숲 이야기를 많이 했어요. 고맙습니다")]
     assert not state["asked"] and not state["writes"]

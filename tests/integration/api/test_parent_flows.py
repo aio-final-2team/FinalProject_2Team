@@ -1,5 +1,7 @@
 """[TEST] 보호자가 빌드한 웹에서 요청 대화를 끝까지 누른다: 상담 시간 고르기·맞는 시간 없음·민원 확인·글 더 쓰기. 선생님 쪽은 API로 한다."""
 
+from tests.integration.api.parent_confirm import send_button
+
 import re
 
 import pytest
@@ -171,7 +173,7 @@ def test_home_pickup_form_with_empty_text_is_sent_and_teacher_sees_time_and_rela
     page.get_by_label("관계", exact=True).fill("이모")
     page.get_by_role("group", name="시간 고르기").get_by_role("button", name="16:30").click()
     assert page.get_by_label("선생님께 보낼 말").input_value() == ""
-    page.get_by_role("button", name="선생님께 보내기").click()
+    send_button(page.get_by_role("region", name="보내기 전에 확인")).click()
     page.get_by_text("하원으로 선생님께 전했어요").wait_for()
     assert ("POST", f"{BASE}/requests") in posts
     items = client.get(f"{BASE}/care-requests?size=50", headers=teacher).json()["items"]

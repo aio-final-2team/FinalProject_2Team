@@ -1,5 +1,7 @@
 """[TEST] 선생님께 전한 뒤에도 유치온 친구가 먼저 듣고, 여러 날 부탁은 날마다 접수해요(폭 390·1280). AI는 가짜 계획만 내요."""
 
+from tests.integration.api.parent_confirm import send_button
+
 import json
 
 import pytest
@@ -40,7 +42,7 @@ def card(page):
 
 
 def send(page):
-    card(page).get_by_role("button", name="선생님께 보내기").click()
+    send_button(card(page)).click()
     card(page).wait_for(state="detached")
 
 

@@ -1,5 +1,7 @@
 """[TEST] 투약·하원은 보내기 전 카드에 할 날이 보이고 그 날로 접수해요. 보낸 뒤에도 고쳐요(폭 390·1280). AI는 가짜 계획만 내요."""
 
+from tests.integration.api.parent_confirm import send_button
+
 import json
 from datetime import timedelta
 
@@ -38,7 +40,7 @@ def form(tour, planner):
 
 
 def press(box):
-    box.get_by_role("button", name="선생님께 보내기").click()
+    send_button(box).click()
 
 
 def test_a_day_in_the_text_is_shown_before_it_is_sent(form):
