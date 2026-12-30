@@ -387,7 +387,8 @@ def test_colliding_booking_discards_only_conflict_and_reproposes_for_parent(
                                json={"assignee_id": str(seed.TEACHER_OTHER), "reason": "[TEST] 여러 회차 재검사"})
         assert response.status_code == 200, response.text
         replacements = client.get(f"{BASE}/requests/{rid}", headers=parent).json()["consultation"]["slots"]
-        assert len(replacements) == len(after) == 5
+        # 조회에서 숨긴 옛 후보도 재배정 때에는 새 교사 후보로 교체해요.
+        assert len(replacements) == 5 and len(after) == 4
         assert {s["id"] for s in after}.isdisjoint(s["id"] for s in replacements)
         assert all(datetime.fromisoformat(s["period"]["start"]) >= end for s in replacements)
         assert choose(client, parent, rid, replacements[:1]).status_code == 200
