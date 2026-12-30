@@ -433,6 +433,7 @@ html.pv2-on [data-theme-toggle]{display:none}
 
 /* 웹(1024px 이상): 아래 탭 대신 왼쪽 메뉴, 본문은 남은 폭 가운데. 휴대폰·태블릿은 지금 그대로 */
 .pv2 .side{display:none}
+.pv2 .h-req-empty-wide{display:none}
 @media (min-width:1024px){
   .pv2{padding-left:248px}
   .pv2 .tabs{display:none}
@@ -953,6 +954,7 @@ html.pv2-on [data-theme-toggle]{display:none}
   .pv2.home-wide .home-grid>*{grid-column:1/-1;margin:0}
   .pv2.home-wide .home-grid>.h-note,.pv2.home-wide .home-grid>.h-care{grid-column:1}
   .pv2.home-wide .home-grid>.h-req{grid-column:2}
+  .pv2.home-wide .home-grid>.h-req-empty-wide{display:flex}
   /* 오른쪽에 놓을 문의·상담이 없으면 왼쪽 칸을 넓게 */
   .pv2.home-wide .home-grid:not(:has(>.h-req))>.h-note,.pv2.home-wide .home-grid:not(:has(>.h-req))>.h-care{grid-column:1/-1}
 }
