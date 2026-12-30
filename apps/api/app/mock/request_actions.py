@@ -114,7 +114,7 @@ def message(user, request_id, body, *, background_tasks=None, all_days=False):
                 card.updated_at = store.now()
                 card.version += 1
             store.set_request_status(req, "awaiting_review", action="returned", card=card, actor_type="user", actor_id=user.id)
-        return {"message": msg.__dict__ | {"sender_role": msg.sender_role, "sender_label": "나"}}
+        return {"message": msg.__dict__ | {"sender_role": msg.sender_role}}
 
 
 def choices(user, request_id, body):
