@@ -86,7 +86,8 @@ def test_quoted_checker_notice_inside_answer_stays_unchanged(web):
     open_page("teacher", "/teacher/ask")
     page.get_by_role("textbox", name="궁금한 것이나 부탁할 일", exact=True).fill("[TEST] 인용")
     page.get_by_role("button", name="보내기", exact=True).click()
-    page.get_by_text(UNCHECKED_NOTE, exact=True).wait_for()
+    from playwright.sync_api import expect
+    expect(page.locator(".bub.ans")).to_have_text(answer)
     assert "체크 에이전트" not in page.locator("main").inner_text()
 
 

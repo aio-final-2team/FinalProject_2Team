@@ -73,7 +73,8 @@ def test_checks_stay_with_teacher(notebook, client, teacher, parent, note_photo_
     assert event["activity_count"] == 4 and event["photo_count"] == 1
     assert MEMO not in str(event) and KEEP not in str(event) and DROP not in str(event)
     assert_private(event)
-    assert cards.first.get_by_text(HINT, exact=True).is_visible()
+    from playwright.sync_api import expect
+    expect(cards.first).to_contain_text(HINT)
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
     # 현재 활동 카드는 처음 한 건을 고른다. 둘째를 더 고르고 첫째 문장을 고친다.

@@ -46,5 +46,5 @@ def test_followup_is_primary_before_confirm(scene, width):
     buttons = detail.get_by_role("button")
     assert buttons.all_text_contents() == ["후속 요청 만들기", "확인하고 계속", "AI에게 다시 점검 요청"]
     assert "pri" in buttons.first.get_attribute("class")
-    assert detail.get_by_text("확인만 하면 후속 요청은 만들 수 없어요", exact=True).is_visible()
+    assert detail.get_by_text("확인만 하면 후속 요청을 만들 수 없어요.", exact=True).is_visible()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")

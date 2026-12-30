@@ -32,7 +32,7 @@ def test_card_history_keeps_server_codes_and_text(web, client, parent, teacher):
         "포토 에이전트", "알림장 에이전트", "스케줄 에이전트", "답변 에이전트",
         "메모리 에이전트", "시스템", "에이전트", "에이전트", "에이전트",
     ]
-    assert "이 초안은 검사를 마치지 못했어요" in card.inner_text()
+    assert card.get_by_text("검사 확인 필요", exact=True).is_visible()
     assert card.get_by_role("list").get_by_text(data["card"]["check_result"]["issues"][0]["problem"], exact=False).is_visible()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     assert body in card.inner_text() and not writes

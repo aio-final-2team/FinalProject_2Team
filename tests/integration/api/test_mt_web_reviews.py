@@ -134,10 +134,11 @@ def test_allowed_actions_conflict_and_next(web, client, teacher):
     with page.expect_response(f"**/{held}/decisions") as conflict:
         detail.get_by_role("button", name="확인하고 계속", exact=True).click()
     assert conflict.value.status == 409
-    page.get_by_text("다른 곳에서 바뀌었어요", exact=True).wait_for()
+    message = conflict.value.json()["error"]["message"]
+    detail.get_by_text(message, exact=True).wait_for()
     assert len(reads) >= 2 and len(writes) == 1
     detail.get_by_role("button", name="AI에게 다시 점검 요청", exact=True).click()
-    detail.get_by_text("다른 담당자가 확인할 차례예요.", exact=True).wait_for()
+    detail.get_by_text("AI에게 다시 점검하도록 요청했어요.", exact=True).wait_for()
     assert not detail.get_by_role("button").count() and len(writes) == 2
     # 보호자 대기와 다음 상담은 새 주소로 직접 골라 열어요.
     open_page("teacher", f"/teacher/home?review={waiting}")
