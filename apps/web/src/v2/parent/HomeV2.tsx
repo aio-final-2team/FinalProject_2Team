@@ -52,7 +52,7 @@ export default function HomeV2() {
 
       <main className="body home-grid">
         {busOn && <BusCard key={child?.id} b={busOn} />}
-        {loading ? <><div className="skel" /><div className="skel" style={{ height: 80 }} /></> : me.isError || today.isError ? (
+        {loading ? <><div className="skel" /><div className="skel" style={{ height: 80 }} /></> : (me.isError && !me.data) || (today.isError && !today.data) ? (
           <BState face="sorry"><h3>오늘 소식을 불러오지 못했어요</h3><p className="muted">연결을 확인하고 다시 불러와 주세요.</p><button type="button" className="btn ghost" onClick={() => { me.refetch(); today.refetch(); }}>다시 불러오기</button></BState>
         ) : (
           <>

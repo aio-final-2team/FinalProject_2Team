@@ -54,6 +54,10 @@ export function noteDifferences(note: Note, common: Note | null) {
     photos: note.photos?.filter((photo) => !common?.photos?.some((item) => item.photo_id === photo.photo_id)),
   };
 }
+export const hasPersonalDiff = (note: Note, common: Note | null) => {
+  const diff = noteDifferences(note, common);
+  return receivedLines(diff.content.items).length > 0 || !!diff.photos?.length;
+};
 /** 아이 줄 설명: 그 아이에게만 들어간 줄 이름만. 반 활동은 위 공통 내용에 있어 줄마다 되풀이하지 않는다(12/29 성주 정리) */
 export const whatWent = (own: { key: string; label: string }[]) => [...new Set(own.map((l) => receivedLabel(l)))].join(", ");
 
@@ -111,7 +115,7 @@ export function SentList() {
   const common = sharedNote(list.filter((note) => note.status === "sent"));
   const deliveryInput = list.find((n) => n.sent_at && n.input_id)?.input_id;
   const names = Object.fromEntries((kids.data ?? []).map((k) => [k.id, k.display_name]));
-  const hasPersonal = (n: Note) => noteDifferences(n, common).content.items.length > 0 || !!noteDifferences(n, common).photos?.length;
+  const hasPersonal = (n: Note) => hasPersonalDiff(n, common);
   const shown = sortChildNotes(
     list
       .filter((n) => (f === "reply" ? (n.replies?.length ?? 0) > 0 : f === "unsent" ? !n.sent_at : true))

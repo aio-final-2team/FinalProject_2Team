@@ -146,7 +146,7 @@ function ReviewDetail({ ids, also, reviewId, onPick, onClose }: { ids: string[];
       <section className="card flush" aria-label="확인할 일">
         <div className="list">
           {also && (
-            <Link to={also.to} className="li" style={{ gap: 10, minHeight: 64 }}>
+            <Link to={also.to} replace className="li" style={{ gap: 10, minHeight: 64 }}>
               <div className="f1" style={{ minWidth: 0 }}><p className="t">{also.line}</p><p className="m">{also.place}에서 볼 수 있어요</p></div>
               <span className="chev"><Chev /></span>
             </Link>
@@ -205,7 +205,7 @@ function ReviewDetail({ ids, also, reviewId, onPick, onClose }: { ids: string[];
         <div key={label}><p className="cap">{label}</p>{lines.map((line, i) =>
           <p key={i} className="fn" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{line}</p>)}</div>
       ))}
-      {go && <Link to={go} className="btn gray">{label.endsWith("보기") ? label : label + " 열기"} <Chev /></Link>}
+      {go && <Link to={go} replace className="btn gray">{label.endsWith("보기") ? label : label + " 열기"} <Chev /></Link>}
       {/* 다시 읽는 중에는 남았는지 모르니 말하지 않는다 */}
       {last === item.id && done && !(done === ACTION.confirm.done && list.isFetching) && <p className="fn" role="status">{done === ACTION.confirm.done ? STAYS : done}</p>}
       {actions.length > 0 ? (

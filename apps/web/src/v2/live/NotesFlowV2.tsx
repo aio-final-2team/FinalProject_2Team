@@ -15,7 +15,7 @@ import { usePhotoUrl } from "@/api/feed";
 import { useSession } from "@/app/session";
 import { Back } from "./Icons";
 import { AiLine, EditField, lenOf, thisWeek, useClassId, useKids } from "./media";
-import { CommonNote, noteDifferences, NotePreview, sharedNote } from "./SentNotesV2";
+import { CommonNote, hasPersonalDiff, noteDifferences, NotePreview, sharedNote } from "./SentNotesV2";
 import { Sheet } from "./ThreadActions";
 
 /**
@@ -513,7 +513,7 @@ export function SendPreview({ notes }: { notes: TodayNote[] }) {
   });
   const common = sharedNote(notes);
   const orderedNotes = sortChildNotes(notes, Object.fromEntries(kids.map((kid) => [kid.id, kid.display_name])),
-    (note) => noteDifferences(note, common).content.items.length > 0 || !!noteDifferences(note, common).photos?.length);
+    (note) => hasPersonalDiff(note, common));
   return (
     <section className="col" aria-label="보내기 전 미리보기" style={{ gap: 12 }}>
       {common && (common.content.items.length > 0 || notes.some((n) => n.photos?.length)) ? <CommonNote note={common} notes={notes} /> :

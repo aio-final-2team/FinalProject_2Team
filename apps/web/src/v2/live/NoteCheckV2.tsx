@@ -8,7 +8,7 @@ import { loadInputId, notesQueryOptions, replaceNote, type NotePage } from "@/ap
 import { Chev } from "./Icons";
 import { AiLine, EditField, Face, lenOf, thisWeek, useClassId, useKids } from "./media";
 import { NoteSteps, NotesHeader, SendPreview, useTodayNotes, type TodayNote } from "./NotesFlowV2";
-import { NoteBody, noteDifferences, sharedNote } from "./SentNotesV2";
+import { hasPersonalDiff, NoteBody, noteDifferences, sharedNote } from "./SentNotesV2";
 import { careLineText, isCareLine, receivedLabel, receivedLines, sortChildNotes } from "@/domain/notes";
 
 /**
@@ -57,12 +57,14 @@ export default function NoteCheckV2() {
   const left = notes.filter((n) => n.status !== "ready");
   const names = Object.fromEntries((kids.data ?? []).map((kid) => [kid.id, kid.display_name]));
   /* 짚은 내용(새 투약·하원 요청 포함)이 있거나 글이 비어 있으면 한 명씩, 나머지는 묶어서 확인한다 */
-  const first = sortChildNotes(left.filter((n) => n.open_checks.length > 0 || !receivedLines(n.content.items).length), names);
+  const allCommon = sharedNote(notes as TodayNote[]);
+  const first = sortChildNotes(left.filter((n) => n.open_checks.length > 0 || !receivedLines(n.content.items).length), names, (n) => hasPersonalDiff(n as TodayNote, allCommon));
   const rest = left.filter((n) => !first.includes(n));
   const common = sharedNote(rest as TodayNote[]);
   const ownItems = (n: Note) => receivedLines(noteDifferences(n as TodayNote, common).content.items);
-  const own = sortChildNotes(rest.filter((n) => ownItems(n).length > 0 || !!noteDifferences(n as TodayNote, common).photos?.length), names);
-  const commonOnly = sortChildNotes(rest.filter((n) => !own.some((item) => item.id === n.id)), names);
+  const hasPersonal = (n: Note) => hasPersonalDiff(n as TodayNote, common);
+  const own = sortChildNotes(rest.filter(hasPersonal), names, hasPersonal);
+  const commonOnly = sortChildNotes(rest.filter((n) => !own.some((item) => item.id === n.id)), names, hasPersonal);
   const cur = left.find((n) => n.id === pick) ?? first[0]; /* 고르지 않았으면 먼저 확인할 첫 아이를 펼쳐 둔다 */
   const openGroup = own.some((n) => n.id === pick) ? "own" : commonOnly.some((n) => n.id === pick) ? "common"
     : group === "own" && own.length ? "own" : group === "common" && commonOnly.length ? "common" : group === "none" || first.length ? null : own.length ? "own" : "common";

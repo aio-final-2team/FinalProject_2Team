@@ -1,7 +1,7 @@
 import { busPollInterval } from "@/api/bus";
 /* 학부모 v2 화면이 같이 쓰는 데이터. 새 API 없이 지금 팀 API만 묶는다(12/22). */
 import { useQueries, useQuery, type QueryClient } from "@tanstack/react-query";
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { api } from "@/api/client";
 import { useMyRequests, useRequest, type RequestDetail, type RequestSummary } from "@/api/requests";
 import { kstDate, kstDay } from "@/api/staff";
@@ -21,7 +21,27 @@ export const notesOn = (date: string) => ({
   queryKey: ["parent-notes", date],
   queryFn: () => api<{ items: DailyNote[] }>(`/api/v1/daily-notes?date=${date}&size=20`).then((r) => r.items.filter((n) => n.sent_at)),
 });
-export const useNotesOn = (date: string, enabled = true, refresh = false) => useQuery({ ...notesOn(date), enabled, refetchInterval: refresh ? 15_000 : false });
+export const NOTE_POLL_MS = 15_000;
+/** 오늘 알림장이 아직 안 온 아이가 남아 있는 동안만 새로 읽는다. 지난 날과 전원 도착 뒤에는 멈춘다. */
+export function notePollInterval(
+  date: string,
+  childIds: readonly string[],
+  notes?: readonly Pick<DailyNote, "child_id">[],
+  today = kstDate(0),
+): number | false {
+  if (!date || date !== today || childIds.length === 0) return false;
+  if (!notes) return NOTE_POLL_MS;
+  return childIds.every((id) => notes.some((n) => n.child_id === id)) ? false : NOTE_POLL_MS;
+}
+
+export const useNotesOn = (date: string, enabled = true, watchChildIds?: readonly string[] | false) =>
+  useQuery({
+    ...notesOn(date),
+    enabled,
+    refetchOnMount: watchChildIds ? ("always" as const) : undefined,
+    refetchOnWindowFocus: watchChildIds ? ("always" as const) : undefined,
+    refetchInterval: watchChildIds ? (q) => notePollInterval(date, watchChildIds, q.state.data) : false,
+  });
 
 /** 알림이 가리키는 알림장 찾기. 고쳐진 알림장은 며칠 전 것일 수 있어 알림이 온 날부터 두 주 앞까지 거슬러 본다. 못 찾거나 끊기면 null */
 export async function findNote(qc: QueryClient, id: string, from: string): Promise<DailyNote | null> {
@@ -44,13 +64,29 @@ const readPick = () => { try { return sessionStorage.getItem(PICK); } catch { re
 const savePick = (id: string) => { pickedMem = id; try { sessionStorage.setItem(PICK, id); } catch { /* 무시 */ } pickSubs.forEach((f) => f()); };
 const subPick = (f: () => void) => { pickSubs.add(f); return () => { pickSubs.delete(f); }; };
 
+export function resolveChild(
+  kids: readonly Child[],
+  picked: string | null,
+  notes?: readonly Pick<DailyNote, "child_id">[],
+): Child | undefined {
+  return kids.find((k) => k.id === picked)
+    ?? kids.find((k) => notes?.some((n) => n.child_id === k.id))
+    ?? kids[0];
+}
+
 export function useChild(refreshNotes = false) {
   const me = useMe();
-  const today = useNotesOn(kstDate(0), true, refreshNotes);
+  const kids = me.data?.children ?? [];
+  const today = useNotesOn(kstDate(0), true, refreshNotes ? kids.map((k) => k.id) : false);
   const picked = useSyncExternalStore(subPick, readPick);
 
-  const kids = me.data?.children ?? [];
-  const child = kids.find((k) => k.id === picked) ?? kids.find((k) => today.data?.some((n) => n.child_id === k.id)) ?? kids[0];
+  const child = resolveChild(kids, picked, today.data);
+  const hasPicked = !!picked && kids.some((k) => k.id === picked);
+  /* 처음 보여 줄 아이가 정해지면(오늘 알림장 응답 이후) 세션에 고정해 뒤늦은 도착으로 바뀌지 않게 한다 */
+  useEffect(() => {
+    if (child && !hasPicked && today.data !== undefined) savePick(child.id);
+  }, [child?.id, hasPicked, today.data !== undefined]);
+
   const note = today.data?.find((n) => n.child_id === child?.id);
   return { me, today, kids, child, note, pick: savePick };
 }

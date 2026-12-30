@@ -18,9 +18,9 @@ import { KidPick } from "./KidPick";
 
 export default function NoteV2() {
   const { date = "" } = useParams();
-  const { child } = useChild();
+  const { child, kids = [] } = useChild();
   const back = useBackTo({ to: "/parent/home", label: "홈" });
-  const notes = useNotesOn(date, !!date, true);
+  const notes = useNotesOn(date, !!date, kids.map((k) => k.id));
   const note = notes.data?.find((n) => n.child_id === child?.id);
   const check = useSuppliesCheck(note?.id);
   const items = receivedLines(note?.content.items ?? []);
@@ -34,7 +34,7 @@ export default function NoteV2() {
       <BackTop {...back} title={`${date ? md(date) : ""} 알림장`} sub={note ? `${child?.display_name ?? ""} · 선생님 · ${hm(note.sent_at)}` : undefined} />
       <main className="body">
         <KidPick disabled={check.isPending} onPick={() => check.reset()} />
-        {notes.isPending ? <div className="skel" style={{ height: 240 }} /> : notes.isError ? (
+        {notes.isPending ? <div className="skel" style={{ height: 240 }} /> : notes.isError && !notes.data ? (
           <BState face="sorry"><h3>알림장을 불러오지 못했어요</h3><button type="button" className="btn ghost" onClick={() => notes.refetch()}>다시 불러오기</button></BState>
         ) : !note ? (
           <BState face="guide"><h3>이 날 받은 알림장이 없어요</h3><p className="muted">선생님이 보내면 홈에 먼저 보여요.</p></BState>
