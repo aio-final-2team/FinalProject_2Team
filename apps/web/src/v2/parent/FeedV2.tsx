@@ -37,17 +37,18 @@ export default function FeedV2() {
   const { user } = useSession();
   const { child, kids } = useChild();
   const [params, setParams] = useSearchParams();
-  const tab = (FEED_TABS.find((t) => t.key === params.get("tab"))?.key ?? "class") as FeedTab;
+  const postId = params.get("post");
+  const notice = useQuery({ queryKey: ["feed", "post", postId], enabled: !!postId, retry: (count, error) => !(error instanceof ApiError && [403, 404].includes(error.status)) && count < 3, queryFn: () => api<{ post: ClassPost }>(`/api/v1/posts/${postId}`).then((r) => [r.post]) });
+  const lost = !!postId && notice.error instanceof ApiError && [403, 404].includes(notice.error.status);
+  /* 댓글 알림은 글 번호만 준다. 우리 원 글이면 그 글의 칸, 못 여는 글이면 이웃 원의 동네 글인지 찾아본다 */
+  const tab: FeedTab = FEED_TABS.find((t) => t.key === params.get("tab"))?.key ?? (notice.data?.[0].lane === "org" ? "org" : lost && SHOW_OPTIONAL_FEATURES ? "neighborhood" : "class");
   const classLane = child ? { kind: "class" as const, id: child.classroom_id } : undefined;
   const [seenRooms, setSeenRooms] = useState<string[]>([]);
   const rooms = classLane && !seenRooms.includes(classLane.id) ? [...seenRooms, classLane.id] : seenRooms;
   if (tab === "meetup" && rooms !== seenRooms) setSeenRooms(rooms);
   const orgLane = user ? { kind: "org" as const, id: user.org_id } : undefined;
   const posts = usePosts(tab === "class" ? classLane : tab === "org" ? orgLane : undefined);
-  const postId = tab === "org" ? params.get("post") : null;
-  const notice = useQuery({ queryKey: ["feed", "post", postId], enabled: !!postId, retry: (count, error) => !(error instanceof ApiError && [403, 404].includes(error.status)) && count < 3, queryFn: () => api<{ post: Post }>(`/api/v1/posts/${postId}`).then((r) => [r.post]) });
   const shown = postId ? notice : posts;
-  const gone = !!postId && notice.error instanceof ApiError && [403, 404].includes(notice.error.status);
   /* 12/24 #740 새 글이 1분 넘게 안 뜨던 것: 피드를 보는 동안 30초마다, 창으로 돌아올 때 다시 읽는다(읽기만, AI 호출 없음) */
   const qc = useQueryClient();
   useEffect(() => {
@@ -65,9 +66,10 @@ export default function FeedV2() {
   const today = myPhotos.filter((p) => isTodayKST(p.created_at)).length;
 
   const rows: Row[] = useMemo(() => tab === "neighborhood"
-    ? (hood.data?.items ?? []).map((h) => ({ id: h.id, who: h.author_label, place: "동네", at: h.created_at, body: h.body, photos: h.photos, like: h.like_count, comment: h.comment_count, hood: h }))
-    : (shown.data ?? []).map((p: ClassPost) => ({ id: p.id, mine: isOwnPost(p, user?.id), who: isOwnPost(p, user?.id) ? "나" : p.lane === "class" ? p.author_label || "우리 반 보호자" : "원 소식", like: p.like_count, liked: p.liked_by_me, comment: p.comment_count, place: p.lane === "class" ? room : "원", at: p.created_at, body: p.body, photos: p.photos })),
-  [tab, hood.data, shown.data, user?.id, room]);
+    ? (hood.data?.items ?? []).filter((h) => !postId || h.id === postId).map((h) => ({ id: h.id, who: h.author_label, place: "동네", at: h.created_at, body: h.body, photos: h.photos, like: h.like_count, comment: h.comment_count, hood: h }))
+    : (shown.data ?? []).map((p: ClassPost) => ({ id: p.id, mine: isOwnPost(p, user?.id), who: isOwnPost(p, user?.id) ? "나" : p.lane === "class" ? p.author_label || "우리 반 보호자" : "원 소식", like: p.like_count, liked: p.liked_by_me, comment: p.comment_count, place: p.lane === "class" ? kids.find((k) => k.classroom_id === p.classroom_id)?.classroom_name ?? room : "원", at: p.created_at, body: p.body, photos: p.photos })),
+  [tab, hood.data, shown.data, user?.id, room, postId]);
+  const gone = lost && !rows.length;
   const q = tab === "neighborhood" ? hood : shown;
   /* 보고 있는 동안 새로 온 글만 위에서 들어온다. 칸을 처음 열 때 있던 글은 그대로 */
   const seen = useRef<{ tab: string; ids: Set<string> } | null>(null);
@@ -101,14 +103,14 @@ export default function FeedV2() {
         {tab === "meetup" ? (
           /* 형제 반을 오가도 쓰던 모임 글이 지워지지 않게, 연 반은 가려만 둔다 */
           rooms.map((id) => <div key={id} hidden={id !== classLane?.id}><MeetupsV2 classroomId={id} viewerId={user?.id} /></div>)
-        ) : q.isPending ? <div className="skel" style={{ height: 240 }} /> : q.isError ? (
+        ) : q.isPending ? <div className="skel" style={{ height: 240 }} /> : q.isError || gone ? (
           <BState face="sorry"><h3>{gone ? "내려간 글이에요" : "소식을 불러오지 못했어요"}</h3>{!gone && <button type="button" className="btn ghost" onClick={() => q.refetch()}>다시 불러오기</button>}</BState>
         ) : !rows.length ? (
           <BState face="guide"><h3>{tab === "org" ? "아직 원 소식이 없어요" : tab === "neighborhood" ? "아직 동네에 공유된 글이 없어요" : "아직 우리 반 이야기가 없어요"}</h3><p className="muted">새 글이 올라오면 여기에 보여요.</p></BState>
         ) : (
-          <div className="ifeed">{rows.map((r) => tab === "org" ? <OrgPost key={r.id} row={r} /> : <InstaPost key={r.id} row={r} fresh={isNew(r.id)} />)}</div>
+          <div className="ifeed">{rows.map((r) => tab === "org" ? <OrgPost key={r.id} row={r} start={!!postId} /> : <InstaPost key={r.id} row={r} fresh={isNew(r.id)} start={!!postId} />)}</div>
         )}
-        {postId && <Link to="/parent/feed?tab=org" className="btn ghost" style={{ marginTop: 12 }}>원 소식 모두 보기</Link>}
+        {postId && <Link to={`/parent/feed?tab=${tab}`} className="btn ghost" style={{ marginTop: 12 }}>{tab === "org" ? "원 소식" : `${FEED_TABS.find((t) => t.key === tab)?.label} 글`} 모두 보기</Link>}
       </main>
 
       {compose && (
@@ -121,7 +123,9 @@ export default function FeedV2() {
 /** 인스타 피드형 글: 머리(누가·어디·언제) → 화면 폭 사진(원본 비율, 여러 장은 옆으로 넘김) → 본문 두 줄과 더 보기.
     동네 글은 팀 화면의 공감·댓글을 그대로 붙인다 */
 /* 12/23 원 소식(벤치마킹: 키즈노트 공지·ClassDojo 스토리): 원 이름은 머리에 한 번, 글을 먼저, 사진은 모아 보기(1장 원본 비율, 2장 반반, 3장 이상 큰 1 + 작은 2, 남은 수 +N). 누르면 크게 넘겨 본다 */
-function OrgPost({ row }: { row: Row }) {
+/* 12/23 성주님 설계대로 학부모 원 소식에는 댓글을 안 보인다. 보이려면 true로 바꾼다 */
+const ORG_COMMENTS = false;
+function OrgPost({ row, start }: { row: Row; start?: boolean }) {
   const [view, setView] = useState<number | null>(null);
   const [more, setMore] = useState(false);
   const text = noMd(row.body).trim();
@@ -146,12 +150,13 @@ function OrgPost({ row }: { row: Row }) {
           ))}
         </div>
       )}
+      {ORG_COMMENTS && <PostActions postId={row.id} like={row.like ?? 0} liked={!!row.liked} comment={row.comment ?? 0} start={start} />}
       {view !== null && <PhotoZoom photos={ph} start={view} onClose={() => setView(null)} />}
     </article>
   );
 }
 
-function InstaPost({ row, fresh }: { row: Row; fresh?: boolean }) {
+function InstaPost({ row, fresh, start }: { row: Row; fresh?: boolean; start?: boolean }) {
   const [i, setI] = useState(0);
   const [more, setMore] = useState(false);
   const [menu, setMenu] = useState(false);
@@ -205,12 +210,12 @@ function InstaPost({ row, fresh }: { row: Row; fresh?: boolean }) {
           {view !== null && <PhotoZoom photos={row.photos} start={view} onClose={() => setView(null)} />}
         </>
       )}
-      {row.hood && <div className="teamfit ipost-act"><NeighborhoodActions post={row.hood} page={1} /></div>}
+      {row.hood && <div className="teamfit ipost-act"><NeighborhoodActions post={row.hood} page={1} start={start} /></div>}
       {text && (
         <p className={`ipost-c${more || !long ? "" : " clamp"}`}><b>{row.who}</b> {text}</p>
       )}
       {text && long && !more && <button type="button" className="ipost-more" onClick={() => setMore(true)}>더 보기</button>}
-      {!row.hood && row.like !== undefined && <PostActions postId={row.id} like={row.like} liked={!!row.liked} comment={row.comment ?? 0} />}
+      {!row.hood && row.like !== undefined && <PostActions postId={row.id} like={row.like} liked={!!row.liked} comment={row.comment ?? 0} start={start} />}
     </article>
   );
 }

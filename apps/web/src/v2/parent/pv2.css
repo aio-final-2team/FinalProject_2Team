@@ -1099,15 +1099,7 @@ html.pv2-on{overscroll-behavior-y:contain}
 .pv2 .pact-b{min-width:44px;height:44px;padding:0 11px;display:inline-flex;align-items:center;gap:6px;border:0;background:none;color:var(--ink);font:inherit;font-size:14px;font-weight:700;cursor:pointer;transition:transform .12s ease-out}
 .pv2 .pact-b.on{color:var(--now-ink)}
 .pv2 .pact-b:active{transform:scale(.92)}
-.pv2 .pact-c{display:flex;flex-direction:column;gap:12px;padding:8px 0 4px;border-top:.5px solid var(--sep)}
-.pv2 .pact-c ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
-.pv2 .pact-c p{margin:0;font-size:14px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
-.pv2 .pact-c .pact-h{display:flex;align-items:center;gap:6px;font-size:13px}
-.pv2 .pact-h span{color:var(--ink2);font-size:12px}
-.pv2 .pact-h .textbtn{margin-left:auto;font-size:13px}
-.pv2 .pact form{display:flex;gap:8px}
-.pv2 .pact form input{flex:1;min-width:0;height:44px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font:inherit;font-size:16px}
-.pv2 .pact form .btn{height:44px;flex:none}
+.pv2 .pact-c{padding:8px 0 4px;border-top:.5px solid var(--sep)}
 .pv2 .pact .err{margin:0;font-size:13px}
 
 /* 홈: 비어 있는 칸은 낮게 */

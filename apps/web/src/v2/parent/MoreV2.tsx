@@ -117,7 +117,7 @@ export function AlertsV2() {
     : n.kind === "bus_arriving" ? "/parent/bus"
     /* 요청·알림장에 매이지 않은 알림은 그 소식이 있는 피드로 보낸다 */
     : n.kind === "org_post" && n.subject_id ? `/parent/feed?tab=org&post=${n.subject_id}`
-    : n.kind === "feed_comment" ? "/parent/feed?tab=neighborhood"
+    : n.kind === "feed_comment" ? `/parent/feed?post=${n.subject_id}` /* 어느 칸의 글인지는 피드가 찾는다 */
     : n.kind.startsWith("class_meetup") ? "/parent/feed?tab=meetup"
     : null;
   const go = (l: Line) => {

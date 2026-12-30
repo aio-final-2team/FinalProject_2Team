@@ -1,10 +1,11 @@
 import { fmtDate } from "@/domain/datetime";
 import { useSheetDrag } from "./useSheetDrag";
 import { useEffect, useState } from "react";
-import { OnState, LoadFail, LoadFailLine, Fail } from "./OnState";
-import { Link } from "react-router";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { OnState, LoadFail, Fail } from "./OnState";
+import { Link, useSearchParams } from "react-router";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
+import { Comments as CommentList, NO_DRAFT } from "@/features/feed/Comments";
 import { useDeletePost, usePhotoUrl, usePosts, type Post } from "@/api/feed";
 import { useSession } from "@/app/session";
 import { useSheetBack } from "@/components/useSheetBack";
@@ -21,7 +22,6 @@ import PhotoViewer from "./PhotoViewer";
  * 글쓴이는 author_id만 와서 내 글이면 내 이름, 아니면 학부모 화면처럼 '원 소식'. 숨기기는 원장·원 칸 글만이라 선생님 화면에는 없다.
  */
 type PV = Post & { like_count: number; liked_by_me: boolean; comment_count: number };
-type Cm = { id: string; body: string; author_label: string; created_at: string; can_delete: boolean };
 
 const ago = (iso: string) => {
   const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
@@ -93,39 +93,23 @@ function PostCard({ p, me, myName, onView, onComments }: { p: PV; me: string; my
   );
 }
 
-function Comments({ postId, onClose }: { postId: string; onClose: () => void }) {
+function Comments({ postId, count, onClose }: { postId: string; count?: number; onClose: () => void }) {
   const qc = useQueryClient();
-  const list = useQuery({ queryKey: ["feed", "comments", postId], queryFn: () => api<{ items: Cm[] }>(`/api/v1/posts/${postId}/comments?size=50`).then((r) => r.items) });
-  const [text, setText] = useState("");
-  const sc = useSheetDrag(onClose, !!text.trim());
+  const [draft, setDraft] = useState(NO_DRAFT);
+  const sc = useSheetDrag(onClose, !!draft.text.trim());
   useSheetBack(true, () => { void sc.close(); }, true);
   useEffect(() => {
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") void sc.close(); };
     window.addEventListener("keydown", esc);
     return () => window.removeEventListener("keydown", esc);
   }, [sc.close]);
-  const add = useMutation({
-    mutationFn: () => api(`/api/v1/posts/${postId}/comments`, { method: "POST", body: JSON.stringify({ body: text.trim() }) }),
-    onSuccess: () => { setText(""); void qc.invalidateQueries({ queryKey: ["feed"] }); },
-  });
   return (
     <>
       <div className="scrim" onClick={() => void sc.close()} />
-      <div className="sheet" role="dialog" aria-label="댓글">
+      <div className="sheet cmt-sheet" role="dialog" aria-label="댓글">
         {sc.grab}
-        <p className="hl dp" style={{ fontSize: 19 }}>댓글 {list.data?.length ?? ""}</p>
-        <div style={{ display: "flex", flexDirection: "column", gap: 12, maxHeight: 300, overflow: "auto" }}>
-          {(list.data ?? []).map((c) => (
-            <div key={c.id}><p style={{ fontSize: 13, fontWeight: 700 }}>{c.author_label} <span className="cap" style={{ fontWeight: 400 }}>{ago(c.created_at)}</span></p><p style={{ fontSize: 15, lineHeight: 1.5 }}>{c.body}</p></div>
-          ))}
-          {list.data?.length === 0 && <p className="cap">아직 댓글이 없어요.</p>}
-        </div>
-        <div className="row" style={{ gap: 8 }}>
-          <input className="srch f1" style={{ height: 44, padding: "0 12px" }} maxLength={1000} value={text} onChange={(e) => setText(e.target.value)} placeholder="댓글 달기" aria-label="댓글 달기" />
-          <button type="button" className="btn" disabled={!text.trim() || add.isPending} onClick={() => add.mutate()}>올리기</button>
-        </div>
-        {add.isError && <Fail>댓글을 올리지 못했어요. 쓴 글은 그대로 있어요. 다시 눌러 주세요.</Fail>}
-        {list.isError && <LoadFailLine text="댓글을 불러오지 못했어요" onRetry={() => void list.refetch()} />}
+        <p className="hl dp" style={{ fontSize: 19 }}>댓글 {count || ""}</p>
+        <CommentList postId={postId} draft={draft} setDraft={setDraft} onChange={() => void qc.invalidateQueries({ queryKey: ["feed", "posts"] })} />
       </div>
     </>
   );
@@ -138,7 +122,7 @@ export default function FeedV2() {
   const [write, setWrite] = useState(false);
   const posts = usePosts(user ? { kind: "org", id: user.org_id } : undefined);
   const [view, setView] = useState<{ post: PV; i: number } | null>(null);
-  const [cm, setCm] = useState<string | null>(null);
+  const [cm, setCm] = useState(useSearchParams()[0].get("post")); /* 댓글 알림을 누르면 그 글의 댓글이 열린다 */
   const list = (posts.data ?? []) as PV[];
   const myName = user?.display_name?.replace(/\s*선생님$/, "") ?? "";
   return (
@@ -156,7 +140,7 @@ export default function FeedV2() {
         )}
       </main>
       {write && user && <OrgCompose org={user.org_id} cls={cls} onClose={() => setWrite(false)} onDone={() => { setWrite(false); toast({ kind: "ok", title: "원 소식에 올렸어요" }); }} />}
-      {cm && <Comments postId={cm} onClose={() => setCm(null)} />}
+      {cm && <Comments postId={cm} count={list.find((p) => p.id === cm)?.comment_count} onClose={() => setCm(null)} />}
       {view && <PhotoViewer photos={view.post.photos} start={view.i} onClose={() => setView(null)} name={() => ""} caption={view.post.body} />}
     </>
   );
