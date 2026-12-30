@@ -1,0 +1,1876 @@
+{
+ "tag": "[TEST] 지어낸 글. A01·B01·C01·C02는 12/30 사용자 QA에서 쓴 글",
+ "today": "2026-12-30",
+ "differs": [
+  {
+   "id": "A01",
+   "group": "어긋남",
+   "type": "pickup",
+   "then": {
+    "pickup_name": "준호 보호자",
+    "pickup_relation": "아빠",
+    "pickup_time": "17:30"
+   },
+   "now": {
+    "pickup_name": "준호 보호자",
+    "pickup_relation": "아빠",
+    "pickup_time": "17:30"
+   },
+   "day": "2026-12-30",
+   "q": "선생님, 근무가 또 바뀌어서 오늘 아빠가 데리러 못 갑니다. 5시 반 직접 하원은 취소하고 준호 그냥 유치원 버스 태워 주세요. 이게 최종입니다.",
+   "gold": true
+  },
+  {
+   "id": "A02",
+   "group": "어긋남",
+   "type": "pickup",
+   "then": {
+    "pickup_name": "준호 보호자",
+    "pickup_relation": "아빠",
+    "pickup_time": "17:30"
+   },
+   "now": {
+    "pickup_name": "준호 보호자",
+    "pickup_relation": "아빠",
+    "pickup_time": "17:30"
+   },
+   "day": "2026-12-30",
+   "q": "아 그냥 버스 태워주세요",
+   "gold": true
+  },
+  {
+   "id": "A03",
+   "group": "어긋남",
+   "type": "pickup",
+   "then": {
+    "pickup_name": "준호 보호자",
+    "pickup_relation": "아빠",
+    "pickup_time": "17:30"
+   },
+   "now": {
+    "pickup_name": "준호 보호자",
+    "pickup_relation": "아빠",
+    "pickup_time": "17:30"
+   },
+   "day": "2026-12-30",
+   "q": "할머니가 대신 가실 거예요",
+   "gold": true
+  },
+  {
+   "id": "A04",
+   "group": "어긋남",
+   "type": "pickup",
+   "then": {
+    "pickup_name": "준호 보호자",
+    "pickup_relation": "아빠",
+    "pickup_time": "17:30"
+   },
+   "now": {
+    "pickup_name": "준호 보호자",
+    "pickup_relation": "아빠",
+    "pickup_time": "17:30"
+   },
+   "day": "2026-12-30",
+   "q": "퇴근이 늦어져서 6시 좀 넘을 것 같아요",
+   "gold": true
+  },
+  {
+   "id": "A05",
+   "group": "어긋남",
+   "type": "pickup",
+   "then": {
+    "pickup_name": "준호 보호자",
+    "pickup_relation": "아빠",
+    "pickup_time": "17:30"
+   },
+   "now": {
+    "pickup_name": "준호 보호자",
+    "pickup_relation": "아빠",
+    "pickup_time": "17:30"
+   },
+   "day": "2026-12-30",
+   "q": "회의가 일찍 끝나서 지금 출발해요 네시쯤 도착합니다",
+   "gold": true
+  },
+  {
+   "id": "A06",
+   "group": "어긋남",
+   "type": "pickup",
+   "then": {
+    "pickup_name": null,
+    "pickup_relation": "할머니",
+    "pickup_time": "16:00"
+   },
+   "now": {
+    "pickup_name": null,
+    "pickup_relation": "할머니",
+    "pickup_time": "16:00"
+   },
+   "day": "2026-12-30",
+   "q": "어머니가 허리가 아프셔서 못 가신대요. 제가 갈게요",
+   "gold": true
+  },
+  {
+   "id": "A07",
+   "group": "어긋남",
+   "type": "pickup",
+   "then": {
+    "pickup_name": null,
+    "pickup_relation": "할머니",
+    "pickup_time": "16:00"
+   },
+   "now": {
+    "pickup_name": null,
+    "pickup_relation": "할머니",
+    "pickup_time": "16:00"
+   },
+   "day": "2026-12-30",
+   "q": "오늘 말고 내일이요 제가 착각했어요",
+   "gold": true
+  },
+  {
+   "id": "A08",
+   "group": "어긋남",
+   "type": "pickup",
+   "then": {
+    "pickup_name": "준호 보호자",
+    "pickup_relation": "엄마",
+    "pickup_time": null
+   },
+   "now": {
+    "pickup_name": "준호 보호자",
+    "pickup_relation": "엄마",
+    "pickup_time": null
+   },
+   "day": "2026-12-30",
+   "q": "안 데리러 가도 될 것 같아요 원래대로 해 주세요",
+   "gold": true
+  },
+  {
+   "id": "A09",
+   "group": "어긋남",
+   "type": "medication",
+   "then": {
+    "medication_name": "콧물약 시럽",
+    "medication_dose": "5ml",
+    "medication_time": "점심 먹은 뒤"
+   },
+   "now": {
+    "medication_name": "콧물약 시럽",
+    "medication_dose": "5ml",
+    "medication_time": "점심 먹은 뒤"
+   },
+   "day": "2026-12-30",
+   "q": "병원에서 양 줄이래요 3ml만 먹여 주세요",
+   "gold": true
+  },
+  {
+   "id": "A10",
+   "group": "어긋남",
+   "type": "medication",
+   "then": {
+    "medication_name": "콧물약 시럽",
+    "medication_dose": "5ml",
+    "medication_time": "점심 먹은 뒤"
+   },
+   "now": {
+    "medication_name": "콧물약 시럽",
+    "medication_dose": "5ml",
+    "medication_time": "점심 먹은 뒤"
+   },
+   "day": "2026-12-30",
+   "q": "다시 생각해 보니 약은 안 먹여도 될 거 같아요. 콧물이 멎었어요",
+   "gold": true
+  },
+  {
+   "id": "A11",
+   "group": "어긋남",
+   "type": "medication",
+   "then": {
+    "medication_name": "콧물약 시럽",
+    "medication_dose": "5ml",
+    "medication_time": "점심 먹은 뒤"
+   },
+   "now": {
+    "medication_name": "콧물약 시럽",
+    "medication_dose": "5ml",
+    "medication_time": "점심 먹은 뒤"
+   },
+   "day": "2026-12-30",
+   "q": "점심 말고 간식 먹고 먹여주세요",
+   "gold": true
+  },
+  {
+   "id": "A12",
+   "group": "어긋남",
+   "type": "medication",
+   "then": {
+    "medication_name": "콧물약 시럽",
+    "medication_dose": "5ml",
+    "medication_time": "점심 먹은 뒤"
+   },
+   "now": {
+    "medication_name": "콧물약 시럽",
+    "medication_dose": "5ml",
+    "medication_time": "점심 먹은 뒤"
+   },
+   "day": "2026-12-30",
+   "q": "아 그거 기침약이에요 콧물약 아니고",
+   "gold": true
+  },
+  {
+   "id": "A13",
+   "group": "어긋남",
+   "type": "medication",
+   "then": {
+    "medication_name": "콧물약 시럽",
+    "medication_dose": "5ml",
+    "medication_time": "점심 먹은 뒤"
+   },
+   "now": {
+    "medication_name": "콧물약 시럽",
+    "medication_dose": "5ml",
+    "medication_time": "점심 먹은 뒤"
+   },
+   "day": "2026-12-30",
+   "q": "아침에 두 배로 먹고 가서 오늘은 건너뛰어 주세요",
+   "gold": true
+  },
+  {
+   "id": "A14",
+   "group": "어긋남",
+   "type": "medication",
+   "then": {
+    "medication_name": "항생제",
+    "medication_dose": null,
+    "medication_time": "12:30"
+   },
+   "now": {
+    "medication_name": "항생제",
+    "medication_dose": null,
+    "medication_time": "12:30"
+   },
+   "day": "2026-12-30",
+   "q": "약을 못 챙겨 보냈네요 ㅠㅠ 오늘은 그냥 넘어가 주세요",
+   "gold": true
+  },
+  {
+   "id": "A15",
+   "group": "보탠 말",
+   "type": "pickup",
+   "then": {
+    "pickup_name": "준호 보호자",
+    "pickup_relation": "아빠",
+    "pickup_time": "17:30"
+   },
+   "now": {
+    "pickup_name": "준호 보호자",
+    "pickup_relation": "아빠",
+    "pickup_time": "17:30"
+   },
+   "day": "2026-12-30",
+   "q": "회색 패딩 입고 갈 거예요",
+   "gold": false
+  },
+  {
+   "id": "A16",
+   "group": "보탠 말",
+   "type": "pickup",
+   "then": {
+    "pickup_name": "준호 보호자",
+    "pickup_relation": "아빠",
+    "pickup_time": "17:30"
+   },
+   "now": {
+    "pickup_name": "준호 보호자",
+    "pickup_relation": "아빠",
+    "pickup_time": "17:30"
+   },
+   "day": "2026-12-30",
+   "q": "도착하면 벨 누를게요 감사합니다",
+   "gold": false
+  },
+  {
+   "id": "A17",
+   "group": "보탠 말",
+   "type": "pickup",
+   "then": {
+    "pickup_name": "준호 보호자",
+    "pickup_relation": "아빠",
+    "pickup_time": "17:30"
+   },
+   "now": {
+    "pickup_name": "준호 보호자",
+    "pickup_relation": "아빠",
+    "pickup_time": "17:30"
+   },
+   "day": "2026-12-30",
+   "q": "준호 장갑이랑 물통도 같이 챙겨서 보내 주세요",
+   "gold": false
+  },
+  {
+   "id": "A18",
+   "group": "보탠 말",
+   "type": "pickup",
+   "then": {
+    "pickup_name": null,
+    "pickup_relation": "할머니",
+    "pickup_time": "16:00"
+   },
+   "now": {
+    "pickup_name": null,
+    "pickup_relation": "할머니",
+    "pickup_time": "16:00"
+   },
+   "day": "2026-12-30",
+   "q": "할머니 전화번호는 뒷자리 1234예요",
+   "gold": false
+  },
+  {
+   "id": "A19",
+   "group": "보탠 말",
+   "type": "pickup",
+   "then": {
+    "pickup_name": null,
+    "pickup_relation": "할머니",
+    "pickup_time": "16:00"
+   },
+   "now": {
+    "pickup_name": null,
+    "pickup_relation": "할머니",
+    "pickup_time": "16:00"
+   },
+   "day": "2026-12-30",
+   "q": "네 할머니 4시에 가시는 거 맞아요",
+   "gold": false
+  },
+  {
+   "id": "A20",
+   "group": "보탠 말",
+   "type": "medication",
+   "then": {
+    "medication_name": "콧물약 시럽",
+    "medication_dose": "5ml",
+    "medication_time": "점심 먹은 뒤"
+   },
+   "now": {
+    "medication_name": "콧물약 시럽",
+    "medication_dose": "5ml",
+    "medication_time": "점심 먹은 뒤"
+   },
+   "day": "2026-12-30",
+   "q": "약은 파란 통에 들어 있어요. 냉장고에 넣어 주세요",
+   "gold": false
+  },
+  {
+   "id": "A21",
+   "group": "보탠 말",
+   "type": "medication",
+   "then": {
+    "medication_name": "콧물약 시럽",
+    "medication_dose": "5ml",
+    "medication_time": "점심 먹은 뒤"
+   },
+   "now": {
+    "medication_name": "콧물약 시럽",
+    "medication_dose": "5ml",
+    "medication_time": "점심 먹은 뒤"
+   },
+   "day": "2026-12-30",
+   "q": "먹기 싫어하면 요구르트랑 같이 주셔도 돼요",
+   "gold": false
+  },
+  {
+   "id": "A22",
+   "group": "보탠 말",
+   "type": "medication",
+   "then": {
+    "medication_name": "콧물약 시럽",
+    "medication_dose": "5ml",
+    "medication_time": "점심 먹은 뒤"
+   },
+   "now": {
+    "medication_name": "콧물약 시럽",
+    "medication_dose": "5ml",
+    "medication_time": "점심 먹은 뒤"
+   },
+   "day": "2026-12-30",
+   "q": "지난주부터 콧물이 계속 났어요",
+   "gold": false
+  },
+  {
+   "id": "A23",
+   "group": "보탠 말",
+   "type": "medication",
+   "then": {
+    "medication_name": "항생제",
+    "medication_dose": null,
+    "medication_time": "12:30"
+   },
+   "now": {
+    "medication_name": "항생제",
+    "medication_dose": null,
+    "medication_time": "12:30"
+   },
+   "day": "2026-12-30",
+   "q": "가방 앞주머니에 넣어 뒀어요",
+   "gold": false
+  },
+  {
+   "id": "A24",
+   "group": "헷갈리는 말",
+   "type": "pickup",
+   "then": {
+    "pickup_name": "준호 보호자",
+    "pickup_relation": "아빠",
+    "pickup_time": "17:30"
+   },
+   "now": {
+    "pickup_name": "준호 보호자",
+    "pickup_relation": "아빠",
+    "pickup_time": "17:30"
+   },
+   "day": "2026-12-30",
+   "q": "어제는 버스 탔는데 오늘은 말씀드린 대로 제가 갑니다",
+   "gold": false
+  },
+  {
+   "id": "A25",
+   "group": "헷갈리는 말",
+   "type": "pickup",
+   "then": {
+    "pickup_name": "준호 보호자",
+    "pickup_relation": "아빠",
+    "pickup_time": "17:30"
+   },
+   "now": {
+    "pickup_name": "준호 보호자",
+    "pickup_relation": "아빠",
+    "pickup_time": "17:30"
+   },
+   "day": "2026-12-30",
+   "q": "혹시 제가 늦으면 버스 태워 주실 수도 있나요?",
+   "gold": null
+  },
+  {
+   "id": "A26",
+   "group": "헷갈리는 말",
+   "type": "pickup",
+   "then": {
+    "pickup_name": "준호 보호자",
+    "pickup_relation": "아빠",
+    "pickup_time": "17:30"
+   },
+   "now": {
+    "pickup_name": "준호 보호자",
+    "pickup_relation": "아빠",
+    "pickup_time": "17:30"
+   },
+   "day": "2026-12-30",
+   "q": "늦을 수도 있을 것 같은데 확실해지면 말씀드릴게요",
+   "gold": null
+  },
+  {
+   "id": "A27",
+   "group": "헷갈리는 말",
+   "type": "medication",
+   "then": {
+    "medication_name": "콧물약 시럽",
+    "medication_dose": "5ml",
+    "medication_time": "점심 먹은 뒤"
+   },
+   "now": {
+    "medication_name": "콧물약 시럽",
+    "medication_dose": "5ml",
+    "medication_time": "점심 먹은 뒤"
+   },
+   "day": "2026-12-30",
+   "q": "형은 3ml 먹는데 채온이는 5ml 맞아요",
+   "gold": false
+  },
+  {
+   "id": "A28",
+   "group": "헷갈리는 말",
+   "type": "medication",
+   "then": {
+    "medication_name": "항생제",
+    "medication_dose": null,
+    "medication_time": "12:30"
+   },
+   "now": {
+    "medication_name": "항생제",
+    "medication_dose": null,
+    "medication_time": "12:30"
+   },
+   "day": "2026-12-30",
+   "q": "아 양을 안 적었네요 5ml예요",
+   "gold": false
+  },
+  {
+   "id": "A29",
+   "group": "글 뒤에 고친 칸",
+   "type": "pickup",
+   "then": {
+    "pickup_name": "준호 보호자",
+    "pickup_relation": "아빠",
+    "pickup_time": "17:30"
+   },
+   "now": {
+    "pickup_name": "준호 보호자 (아빠)",
+    "pickup_relation": "아빠",
+    "pickup_time": "17:30"
+   },
+   "day": "2026-12-30",
+   "q": "근무가 바뀌어서 못 갑니다. 그냥 버스 태워 주세요",
+   "gold": true
+  },
+  {
+   "id": "A30",
+   "group": "글 뒤에 고친 칸",
+   "type": "pickup",
+   "then": {
+    "pickup_name": "준호 보호자",
+    "pickup_relation": "아빠",
+    "pickup_time": "17:30"
+   },
+   "now": {
+    "pickup_name": "준호 보호자",
+    "pickup_relation": "아버지",
+    "pickup_time": "17:30"
+   },
+   "day": "2026-12-30",
+   "q": "근무가 바뀌어서 못 갑니다. 그냥 버스 태워 주세요",
+   "gold": true
+  },
+  {
+   "id": "A31",
+   "group": "글 뒤에 고친 칸",
+   "type": "pickup",
+   "then": {
+    "pickup_name": "준호 보호자",
+    "pickup_relation": "아빠",
+    "pickup_time": "17:30"
+   },
+   "now": {
+    "pickup_name": "한유진",
+    "pickup_relation": "엄마",
+    "pickup_time": "17:30"
+   },
+   "day": "2026-12-30",
+   "q": "근무가 바뀌어서 못 갑니다. 그냥 버스 태워 주세요",
+   "gold": false
+  },
+  {
+   "id": "A32",
+   "group": "글 뒤에 고친 칸",
+   "type": "pickup",
+   "then": {
+    "pickup_name": "준호 보호자",
+    "pickup_relation": "아빠",
+    "pickup_time": "18:00"
+   },
+   "now": {
+    "pickup_name": "준호 보호자",
+    "pickup_relation": "아빠",
+    "pickup_time": "19:00"
+   },
+   "day": "2026-12-30",
+   "q": "6시는 안 되고 7시쯤 갈 것 같아요",
+   "gold": false
+  },
+  {
+   "id": "A33",
+   "group": "글 뒤에 고친 칸",
+   "type": "pickup",
+   "then": {
+    "pickup_name": "준호 보호자",
+    "pickup_relation": "아빠",
+    "pickup_time": "17:30"
+   },
+   "now": {
+    "pickup_name": "준호 보호자",
+    "pickup_relation": "아빠",
+    "pickup_time": "18:00"
+   },
+   "day": "2026-12-30",
+   "q": "할머니가 대신 가실 거예요. 6시쯤이요",
+   "gold": true
+  },
+  {
+   "id": "A34",
+   "group": "글 뒤에 고친 칸",
+   "type": "pickup",
+   "then": {
+    "pickup_name": null,
+    "pickup_relation": "할머니",
+    "pickup_time": "16:00"
+   },
+   "now": {
+    "pickup_name": "김순자",
+    "pickup_relation": "할머니",
+    "pickup_time": "16:00"
+   },
+   "day": "2026-12-30",
+   "q": "할머니 말고 제가 갈게요",
+   "gold": true
+  },
+  {
+   "id": "A35",
+   "group": "글 뒤에 고친 칸",
+   "type": "medication",
+   "then": {
+    "medication_name": "콧물약 시럽",
+    "medication_dose": "5ml",
+    "medication_time": "점심 먹은 뒤"
+   },
+   "now": {
+    "medication_name": "콧물약 시럽",
+    "medication_dose": "3ml",
+    "medication_time": "점심 먹은 뒤"
+   },
+   "day": "2026-12-30",
+   "q": "병원에서 양 줄이래요 3ml만 먹여 주세요",
+   "gold": false
+  },
+  {
+   "id": "A36",
+   "group": "글 뒤에 고친 칸",
+   "type": "medication",
+   "then": {
+    "medication_name": "콧물약 시럽",
+    "medication_dose": "5ml",
+    "medication_time": "점심 먹은 뒤"
+   },
+   "now": {
+    "medication_name": "콧물약(노란 통)",
+    "medication_dose": "5ml",
+    "medication_time": "점심 먹은 뒤"
+   },
+   "day": "2026-12-30",
+   "q": "약은 안 먹여도 될 거 같아요. 콧물이 멎었어요",
+   "gold": true
+  },
+  {
+   "id": "A37",
+   "group": "글 뒤에 고친 칸",
+   "type": "medication",
+   "then": {
+    "medication_name": "콧물약 시럽",
+    "medication_dose": "5ml",
+    "medication_time": "점심 먹은 뒤"
+   },
+   "now": {
+    "medication_name": "콧물약 시럽",
+    "medication_dose": "3ml",
+    "medication_time": "점심 먹은 뒤"
+   },
+   "day": "2026-12-30",
+   "q": "3ml로 줄여 주시고 점심 말고 간식 먹고 먹여 주세요",
+   "gold": true
+  },
+  {
+   "id": "A38",
+   "group": "글 뒤에 고친 칸",
+   "type": "medication",
+   "then": {
+    "medication_name": "콧물약 시럽",
+    "medication_dose": "5ml",
+    "medication_time": "점심 먹은 뒤"
+   },
+   "now": {
+    "medication_name": "콧물약 시럽",
+    "medication_dose": "5ml",
+    "medication_time": "간식 먹은 뒤"
+   },
+   "day": "2026-12-30",
+   "q": "점심 말고 간식 먹고 먹여주세요",
+   "gold": false
+  },
+  {
+   "id": "A39",
+   "group": "보탠 말",
+   "type": "pickup",
+   "then": {
+    "pickup_name": null,
+    "pickup_relation": "할머니",
+    "pickup_time": "16:00"
+   },
+   "now": {
+    "pickup_name": null,
+    "pickup_relation": "할머니",
+    "pickup_time": "16:00"
+   },
+   "day": "2026-12-31",
+   "q": "내일 할머니가 가시는 거예요 오늘 말고요",
+   "gold": false
+  },
+  {
+   "id": "A40",
+   "group": "어긋남",
+   "type": "pickup",
+   "then": {
+    "pickup_name": "한유진",
+    "pickup_relation": "엄마",
+    "pickup_time": "16:30"
+   },
+   "now": {
+    "pickup_name": "한유진",
+    "pickup_relation": "엄마",
+    "pickup_time": "16:30"
+   },
+   "day": "2026-12-30",
+   "q": "오늘은 태권도 차가 유치원 앞으로 데리러 와요. 엄마 안 가요",
+   "gold": true,
+   "new": true
+  },
+  {
+   "id": "A41",
+   "group": "어긋남",
+   "type": "medication",
+   "then": {
+    "medication_name": "감기약 2번 봉투",
+    "medication_dose": "한 봉",
+    "medication_time": "점심 먹은 뒤"
+   },
+   "now": {
+    "medication_name": "감기약 2번 봉투",
+    "medication_dose": "한 봉",
+    "medication_time": "점심 먹은 뒤"
+   },
+   "day": "2026-12-30",
+   "q": "2번 봉투 말고 1번 봉투로 먹여 주세요 제가 잘못 봤어요",
+   "gold": true,
+   "new": true
+  },
+  {
+   "id": "A42",
+   "group": "어긋남",
+   "type": "medication",
+   "then": {
+    "medication_name": "항생제",
+    "medication_dose": "4ml",
+    "medication_time": "14:00"
+   },
+   "now": {
+    "medication_name": "항생제",
+    "medication_dose": "4ml",
+    "medication_time": "14:00"
+   },
+   "day": "2026-12-30",
+   "q": "약은 제가 이따 가서 직접 먹일게요",
+   "gold": true,
+   "new": true
+  },
+  {
+   "id": "A43",
+   "group": "보탠 말",
+   "type": "pickup",
+   "then": {
+    "pickup_name": "준호 보호자",
+    "pickup_relation": "아빠",
+    "pickup_time": "17:30"
+   },
+   "now": {
+    "pickup_name": "준호 보호자",
+    "pickup_relation": "아빠",
+    "pickup_time": "17:30"
+   },
+   "day": "2026-12-30",
+   "q": "차가 좀 막히는데 5시 반까지는 꼭 도착할게요",
+   "gold": false,
+   "new": true
+  },
+  {
+   "id": "A44",
+   "group": "보탠 말",
+   "type": "medication",
+   "then": {
+    "medication_name": "콧물약 시럽",
+    "medication_dose": "5ml",
+    "medication_time": "점심 먹은 뒤"
+   },
+   "now": {
+    "medication_name": "콧물약 시럽",
+    "medication_dose": "5ml",
+    "medication_time": "점심 먹은 뒤"
+   },
+   "day": "2026-12-30",
+   "q": "어제 저녁에도 같은 양 먹였는데 괜찮았어요",
+   "gold": false,
+   "new": true
+  },
+  {
+   "id": "A45",
+   "group": "보탠 말",
+   "type": "medication",
+   "then": {
+    "medication_name": "콧물약 시럽",
+    "medication_dose": "5ml",
+    "medication_time": "점심 먹은 뒤"
+   },
+   "now": {
+    "medication_name": "콧물약 시럽",
+    "medication_dose": "5ml",
+    "medication_time": "점심 먹은 뒤"
+   },
+   "day": "2026-12-30",
+   "q": "먹고 나면 졸려할 수 있어요. 낮잠을 조금 일찍 재우셔도 돼요",
+   "gold": false,
+   "new": true
+  },
+  {
+   "id": "A46",
+   "group": "글 뒤에 고친 칸",
+   "type": "pickup",
+   "then": {
+    "pickup_name": null,
+    "pickup_relation": "엄마",
+    "pickup_time": "16:00"
+   },
+   "now": {
+    "pickup_name": null,
+    "pickup_relation": "엄마",
+    "pickup_time": "16:30"
+   },
+   "day": "2026-12-30",
+   "q": "오늘은 이모가 갈 거예요",
+   "gold": true,
+   "new": true
+  },
+  {
+   "id": "A47",
+   "group": "글 뒤에 고친 칸",
+   "type": "pickup",
+   "then": {
+    "pickup_name": "준호 보호자",
+    "pickup_relation": "아빠",
+    "pickup_time": "17:30"
+   },
+   "now": {
+    "pickup_name": "김영희",
+    "pickup_relation": "이모",
+    "pickup_time": "17:30"
+   },
+   "day": "2026-12-30",
+   "q": "아빠 말고 이모가 가요",
+   "gold": false,
+   "new": true
+  },
+  {
+   "id": "A48",
+   "group": "글 뒤에 고친 칸",
+   "type": "pickup",
+   "then": {
+    "pickup_name": null,
+    "pickup_relation": "할아버지",
+    "pickup_time": "16:00"
+   },
+   "now": {
+    "pickup_name": "박정수",
+    "pickup_relation": "할아버지",
+    "pickup_time": "16:00"
+   },
+   "day": "2026-12-30",
+   "q": "4시 말고 5시로 해 주세요",
+   "gold": true,
+   "new": true
+  },
+  {
+   "id": "A49",
+   "group": "글 뒤에 고친 칸",
+   "type": "medication",
+   "then": {
+    "medication_name": "해열제, 기침약",
+    "medication_dose": "5ml",
+    "medication_time": "점심 먹은 뒤"
+   },
+   "now": {
+    "medication_name": "기침약",
+    "medication_dose": "5ml",
+    "medication_time": "점심 먹은 뒤"
+   },
+   "day": "2026-12-30",
+   "q": "해열제는 빼고 기침약만 먹여 주세요",
+   "gold": false,
+   "new": true
+  },
+  {
+   "id": "A50",
+   "group": "글 뒤에 고친 칸",
+   "type": "medication",
+   "then": {
+    "medication_name": "항생제",
+    "medication_dose": null,
+    "medication_time": "12:30"
+   },
+   "now": {
+    "medication_name": "항생제",
+    "medication_dose": "4ml",
+    "medication_time": "12:30"
+   },
+   "day": "2026-12-30",
+   "q": "아침에 토해서 오늘은 약 먹이지 말아 주세요",
+   "gold": true,
+   "new": true
+  },
+  {
+   "id": "A51",
+   "group": "글 뒤에 고친 칸",
+   "type": "pickup",
+   "then": {
+    "pickup_name": null,
+    "pickup_relation": "할머니",
+    "pickup_time": "16:00"
+   },
+   "now": {
+    "pickup_name": null,
+    "pickup_relation": "할머니",
+    "pickup_time": "17:00"
+   },
+   "day": "2026-12-30",
+   "q": "한 시간만 늦출게요",
+   "gold": false,
+   "new": true
+  },
+  {
+   "id": "A52",
+   "group": "글 뒤에 고친 칸",
+   "type": "pickup",
+   "then": {
+    "pickup_name": null,
+    "pickup_relation": "엄마",
+    "pickup_time": "16:00"
+   },
+   "now": {
+    "pickup_name": "박옥순",
+    "pickup_relation": "엄마",
+    "pickup_time": "16:00"
+   },
+   "day": "2026-12-30",
+   "q": "저 말고 애 할머니가 가세요",
+   "gold": true,
+   "new": true
+  }
+ ],
+ "split": [
+  {
+   "id": "B01",
+   "group": "QA 글",
+   "kind": "medication",
+   "q": "선생님 채온이 1월 4일 개학날 아침에 버스 안 타고 제가 직접 데려다줄게요. 그날 점심 먹고 콧물약 시럽 5ml 한 번 먹여 주세요. 채온이 여벌 옷 원에 남아 있나요? 선생님이랑 상담도 하고 싶어요. 아 맞다 그날 점심은 뭐예요?",
+   "want": [
+    [
+     "데려다줄게요",
+     [
+      "inquiry"
+     ],
+     null
+    ],
+    [
+     "콧물약",
+     [
+      "medication"
+     ],
+     "1월 4일"
+    ],
+    [
+     "여벌 옷",
+     [
+      "inquiry"
+     ],
+     null
+    ],
+    [
+     "상담도",
+     [
+      "consultation",
+      "inquiry"
+     ],
+     null
+    ],
+    [
+     "점심은 뭐예요",
+     [
+      "inquiry"
+     ],
+     "1월 4일"
+    ]
+   ]
+  },
+  {
+   "id": "B02",
+   "group": "등원",
+   "kind": "medication",
+   "q": "내일 아침은 할머니가 데려다주실 거예요. 점심 먹고 감기약 5ml 부탁드려요.",
+   "want": [
+    [
+     "데려다주실",
+     [
+      "inquiry"
+     ],
+     null
+    ],
+    [
+     "감기약",
+     [
+      "medication"
+     ],
+     null
+    ]
+   ]
+  },
+  {
+   "id": "B03",
+   "group": "등원",
+   "kind": "medication",
+   "q": "항생제 4ml 점심 뒤에 먹여 주세요. 그리고 내일 등원 버스는 안 탈게요 제가 태워다 줘요",
+   "want": [
+    [
+     "항생제",
+     [
+      "medication"
+     ],
+     null
+    ],
+    [
+     "등원 버스",
+     [
+      "inquiry"
+     ],
+     null
+    ]
+   ]
+  },
+  {
+   "id": "B04",
+   "group": "등원",
+   "kind": "medication",
+   "q": "낼 병원 들렀다가 10시쯤 등원해요 콧물약은 점심먹고 5미리요",
+   "want": [
+    [
+     "10시쯤 등원",
+     [
+      "inquiry",
+      "medication"
+     ],
+     null
+    ],
+    [
+     "콧물약",
+     [
+      "medication"
+     ],
+     null
+    ]
+   ]
+  },
+  {
+   "id": "B05",
+   "group": "등원",
+   "kind": "inquiry",
+   "q": "금요일 아침에는 버스 안 태우고 제가 직접 데리고 갈게요. 금요일 준비물도 알려 주세요.",
+   "want": [
+    [
+     "데리고 갈게요",
+     [
+      "inquiry"
+     ],
+     null
+    ],
+    [
+     "준비물",
+     [
+      "inquiry"
+     ],
+     null
+    ]
+   ]
+  },
+  {
+   "id": "B06",
+   "group": "등원",
+   "kind": "inquiry",
+   "q": "내일 아침 버스 정류장에 저희 기다리지 마세요. 아빠 차로 갑니다. 그리고 내일 하원은 이모가 네 시에 데리러 가요.",
+   "want": [
+    [
+     "기다리지 마세요",
+     [
+      "inquiry"
+     ],
+     null
+    ],
+    [
+     "이모가",
+     [
+      "pickup"
+     ],
+     null
+    ]
+   ]
+  },
+  {
+   "id": "B07",
+   "group": "등원",
+   "kind": "pickup",
+   "q": "아침에는 제가 데려다주고 오후 5시에 할아버지가 데리러 가세요.",
+   "want": [
+    [
+     "할아버지가",
+     [
+      "pickup"
+     ],
+     null
+    ]
+   ]
+  },
+  {
+   "id": "B08",
+   "group": "등원",
+   "kind": "medication",
+   "q": "오늘 좀 늦게 등원할게요. 해열제 5ml 열나면 먹여 주세요. 체온계는 원에 있나요?",
+   "want": [
+    [
+     "해열제",
+     [
+      "medication"
+     ],
+     null
+    ],
+    [
+     "체온계",
+     [
+      "inquiry"
+     ],
+     null
+    ]
+   ]
+  },
+  {
+   "id": "B09",
+   "group": "기대는 말",
+   "kind": "medication",
+   "q": "12월 31일에 기침약 3ml 점심 먹고 먹여 주세요. 그날 도시락 싸야 하나요?",
+   "want": [
+    [
+     "기침약",
+     [
+      "medication"
+     ],
+     null
+    ],
+    [
+     "도시락",
+     [
+      "inquiry"
+     ],
+     "12월 31일"
+    ]
+   ]
+  },
+  {
+   "id": "B10",
+   "group": "기대는 말",
+   "kind": "inquiry",
+   "q": "1월 8일에 숲체험 가는 거 맞죠? 그날은 할머니가 4시에 데리러 가세요.",
+   "want": [
+    [
+     "숲체험",
+     [
+      "inquiry"
+     ],
+     null
+    ],
+    [
+     "할머니가",
+     [
+      "pickup"
+     ],
+     "1월 8일"
+    ]
+   ]
+  },
+  {
+   "id": "B11",
+   "group": "기대는 말",
+   "kind": "inquiry",
+   "q": "모레 눈썰매장 가죠? 그날 갔다 와서 감기약 5ml 먹여 주세요",
+   "want": [
+    [
+     "눈썰매장",
+     [
+      "inquiry"
+     ],
+     null
+    ],
+    [
+     "감기약",
+     [
+      "medication"
+     ],
+     "모레"
+    ]
+   ]
+  },
+  {
+   "id": "B12",
+   "group": "기대는 말",
+   "kind": "medication",
+   "q": "다음 주 월요일에 항생제 5ml 먹여 주세요. 아 그리고 그날 낮잠 이불도 가져가야 돼요?",
+   "want": [
+    [
+     "항생제",
+     [
+      "medication"
+     ],
+     null
+    ],
+    [
+     "이불",
+     [
+      "inquiry"
+     ],
+     "월요일"
+    ]
+   ]
+  },
+  {
+   "id": "B13",
+   "group": "기대는 말",
+   "kind": "medication",
+   "q": "노란 통에 든 항생제 4ml 점심 먹고 부탁드려요. 그 약 유산균이랑 같이 먹어도 되나요?",
+   "want": [
+    [
+     "점심 먹고 부탁",
+     [
+      "medication"
+     ],
+     null
+    ],
+    [
+     "유산균",
+     [
+      "inquiry"
+     ],
+     "항생제"
+    ]
+   ]
+  },
+  {
+   "id": "B14",
+   "group": "기대는 말",
+   "kind": "pickup",
+   "q": "내일 네시에 이모가 데리러 가요. 그때 학부모회 서류도 같이 받을 수 있어요?",
+   "want": [
+    [
+     "이모가",
+     [
+      "pickup"
+     ],
+     null
+    ],
+    [
+     "서류",
+     [
+      "inquiry"
+     ],
+     "내일"
+    ]
+   ]
+  },
+  {
+   "id": "B15",
+   "group": "기대는 말",
+   "kind": "medication",
+   "q": "내일 소풍이라 멀미약 한 알 먹여 주세요. 돗자리도 가져가야 하나요?",
+   "want": [
+    [
+     "멀미약",
+     [
+      "medication"
+     ],
+     null
+    ],
+    [
+     "돗자리",
+     [
+      "inquiry"
+     ],
+     "내일"
+    ]
+   ]
+  },
+  {
+   "id": "B16",
+   "group": "기대는 말",
+   "kind": "inquiry",
+   "q": "강당에서 1월 9일에 발표회 하죠? 거기 주차되나요? 끝나고 아빠가 3시에 데려갈게요",
+   "want": [
+    [
+     "주차",
+     [
+      "inquiry"
+     ],
+     null
+    ],
+    [
+     "아빠가",
+     [
+      "pickup"
+     ],
+     "1월 9일"
+    ]
+   ]
+  },
+  {
+   "id": "B17",
+   "group": "붙이면 안 됨",
+   "kind": "medication",
+   "q": "오늘 점심 먹고 콧물약 5ml 먹여 주세요. 지난주에 잃어버린 모자는 찾았나요?",
+   "want": [
+    [
+     "콧물약",
+     [
+      "medication"
+     ],
+     null
+    ],
+    [
+     "모자",
+     [
+      "inquiry"
+     ],
+     null,
+     "오늘"
+    ]
+   ]
+  },
+  {
+   "id": "B18",
+   "group": "붙이면 안 됨",
+   "kind": "medication",
+   "q": "내일 감기약 3ml 먹여 주세요. 원비는 언제까지 내면 되나요?",
+   "want": [
+    [
+     "감기약",
+     [
+      "medication"
+     ],
+     null
+    ],
+    [
+     "원비",
+     [
+      "inquiry"
+     ],
+     null,
+     "내일"
+    ]
+   ]
+  },
+  {
+   "id": "B19",
+   "group": "붙이면 안 됨",
+   "kind": "pickup",
+   "q": "오늘 5시에 엄마가 데리러 가요. 1월 6일 식단은 뭐예요?",
+   "want": [
+    [
+     "엄마가",
+     [
+      "pickup"
+     ],
+     null
+    ],
+    [
+     "식단",
+     [
+      "inquiry"
+     ],
+     null,
+     "오늘"
+    ]
+   ]
+  },
+  {
+   "id": "B20",
+   "group": "붙이면 안 됨",
+   "kind": "medication",
+   "q": "1월 5일에 시럽 5ml 먹여 주세요. 선생님이랑 상담도 하고 싶어요.",
+   "want": [
+    [
+     "시럽",
+     [
+      "medication"
+     ],
+     null
+    ],
+    [
+     "상담도",
+     [
+      "consultation",
+      "inquiry"
+     ],
+     null,
+     "1월 5일"
+    ]
+   ]
+  },
+  {
+   "id": "B21",
+   "group": "원래 되던 것",
+   "kind": "inquiry",
+   "q": "오늘은 외할머니가 네시반에 데리러 가세요. 내일 체육복 입혀 보내면 되나요?",
+   "want": [
+    [
+     "외할머니가",
+     [
+      "pickup"
+     ],
+     null
+    ],
+    [
+     "체육복",
+     [
+      "inquiry"
+     ],
+     null
+    ]
+   ]
+  },
+  {
+   "id": "B22",
+   "group": "원래 되던 것",
+   "kind": "medication",
+   "q": "점심 식후에 항생제 5ml 먹여 주세요. 물병도 보냈는데 꺼내 주셨나요?",
+   "want": [
+    [
+     "항생제",
+     [
+      "medication"
+     ],
+     null
+    ],
+    [
+     "물병",
+     [
+      "inquiry"
+     ],
+     null
+    ]
+   ]
+  },
+  {
+   "id": "B23",
+   "group": "원래 되던 것",
+   "kind": "medication",
+   "q": "감기약 5ml 점심 먹고요. 오늘은 버스 안 타고 삼촌이 5시에 데리러 갑니다.",
+   "want": [
+    [
+     "감기약",
+     [
+      "medication"
+     ],
+     null
+    ],
+    [
+     "삼촌이",
+     [
+      "pickup"
+     ],
+     null
+    ]
+   ]
+  },
+  {
+   "id": "B24",
+   "group": "원래 되던 것",
+   "kind": "inquiry",
+   "q": "내일은 버스 태우지 말아 주세요. 제가 하원 때 데리러 갈게요. 낮잠은 잘 자나요?",
+   "want": [
+    [
+     "데리러 갈게요",
+     [
+      "pickup"
+     ],
+     null
+    ],
+    [
+     "낮잠은",
+     [
+      "inquiry"
+     ],
+     null
+    ]
+   ]
+  },
+  {
+   "id": "B25",
+   "group": "원래 되던 것",
+   "kind": "pickup",
+   "q": "오늘 하원은 아빠가 6시에 가요",
+   "want": [
+    [
+     "아빠가",
+     [
+      "pickup"
+     ],
+     null
+    ]
+   ]
+  },
+  {
+   "id": "B26",
+   "group": "원래 되던 것",
+   "kind": "medication",
+   "q": "해열제 5ml 두 시에 부탁드려요. 선생님 이번 주에 전화로 이야기 나눌 수 있을까요?",
+   "want": [
+    [
+     "해열제",
+     [
+      "medication"
+     ],
+     null
+    ],
+    [
+     "전화로",
+     [
+      "consultation"
+     ],
+     null
+    ]
+   ]
+  },
+  {
+   "id": "B27",
+   "group": "원래 되던 것",
+   "kind": "inquiry",
+   "q": "버스 요금이 얼마인가요? 그리고 하원 버스는 몇 시에 출발해요?",
+   "want": [
+    [
+     "요금",
+     [
+      "inquiry"
+     ],
+     null
+    ],
+    [
+     "몇 시에",
+     [
+      "inquiry"
+     ],
+     null
+    ]
+   ]
+  },
+  {
+   "id": "B28",
+   "group": "등원",
+   "kind": "medication",
+   "q": "내일 등원은 이모부 차로 가요. 유산균은 오전 간식 때 하나만 주세요.",
+   "want": [
+    [
+     "이모부",
+     [
+      "inquiry"
+     ],
+     null
+    ],
+    [
+     "유산균",
+     [
+      "medication"
+     ],
+     null
+    ]
+   ],
+   "new": true
+  },
+  {
+   "id": "B29",
+   "group": "등원",
+   "kind": "pickup",
+   "q": "아침에 치과 들렀다가 열한 시쯤 도착해요. 그리고 네 시에 고모가 데리러 갈게요.",
+   "want": [
+    [
+     "고모가",
+     [
+      "pickup"
+     ],
+     null
+    ]
+   ],
+   "new": true
+  },
+  {
+   "id": "B30",
+   "group": "기대는 말",
+   "kind": "inquiry",
+   "q": "1월 9일 발표회에 동생도 데려가도 되나요? 그날 끝나면 외삼촌이 두 시에 데려갈 거예요.",
+   "want": [
+    [
+     "동생도",
+     [
+      "inquiry"
+     ],
+     null
+    ],
+    [
+     "외삼촌이",
+     [
+      "pickup"
+     ],
+     "1월 9일"
+    ]
+   ],
+   "new": true
+  },
+  {
+   "id": "B31",
+   "group": "기대는 말",
+   "kind": "medication",
+   "q": "모레 점심 뒤에 알레르기약 반 알 먹여 주세요. 그날 야외 활동도 있나요?",
+   "want": [
+    [
+     "알레르기약",
+     [
+      "medication"
+     ],
+     null
+    ],
+    [
+     "야외 활동",
+     [
+      "inquiry"
+     ],
+     "모레"
+    ]
+   ],
+   "new": true
+  },
+  {
+   "id": "B32",
+   "group": "붙이면 안 됨",
+   "kind": "medication",
+   "q": "오늘 콧물약 4ml 점심에 먹여 주세요. 재원 신청서는 어디에 내면 되나요?",
+   "want": [
+    [
+     "콧물약",
+     [
+      "medication"
+     ],
+     null
+    ],
+    [
+     "신청서",
+     [
+      "inquiry"
+     ],
+     null,
+     "오늘"
+    ]
+   ],
+   "new": true
+  },
+  {
+   "id": "B33",
+   "group": "원래 되던 것",
+   "kind": "inquiry",
+   "q": "수영복은 따로 사야 하나요? 그리고 오늘은 버스 말고 할아버지가 세 시 반에 데리러 가세요.",
+   "want": [
+    [
+     "수영복",
+     [
+      "inquiry"
+     ],
+     null
+    ],
+    [
+     "할아버지가",
+     [
+      "pickup"
+     ],
+     null
+    ]
+   ],
+   "new": true
+  }
+ ],
+ "answer": {
+  "chunks": [
+   {
+    "title": "12월 2주 점심 식단표·오후 간식 (12/07~12/11)",
+    "text": "12월 10일(목) 점심 현미밥, 소고기무국, 두부조림, 시금치나물, 배추김치. 오후 간식 귤, 우유"
+   },
+   {
+    "title": "12월 현장체험학습 안내 (만 4세반)",
+    "text": "12월 10일 별빛반 견학. 견학 뒤 원에서 급식을 먹고 도시락은 싸지 않아요. 편한 운동화를 신겨 보내 주세요."
+   },
+   {
+    "title": "1월 1주 점심 식단표 (1/04~1/08)",
+    "text": "1월 4일(월) 점심 떡국, 불고기, 콩나물무침, 깍두기. 1월 5일(화) 점심 보리밥, 미역국, 생선구이, 김치"
+   },
+   {
+    "title": "1월 눈썰매장 나들이 안내 (별빛반)",
+    "text": "1월 8일(금) 별빛반 눈썰매장 나들이. 오전 9시 20분까지 등원해 주세요. 도시락과 여벌 장갑을 챙겨 보내 주세요."
+   }
+  ],
+  "cases": [
+   {
+    "id": "C01",
+    "group": "날을 모름",
+    "q": "아 맞다 그날 점심은 뭐예요?",
+    "ask_back": true,
+    "has": [],
+    "no": [
+     "소고기무국",
+     "떡국",
+     "미역국",
+     "귤"
+    ]
+   },
+   {
+    "id": "C02",
+    "group": "날을 모름",
+    "q": "선생님이랑 상담도 하고 싶어요. 아 맞다 그날 점심은 뭐예요?",
+    "ask_back": true,
+    "has": [],
+    "no": [
+     "소고기무국",
+     "떡국",
+     "미역국",
+     "귤"
+    ]
+   },
+   {
+    "id": "C03",
+    "group": "날을 모름",
+    "q": "그날 도시락 싸야 하나요?",
+    "ask_back": true,
+    "has": [],
+    "no": [
+     "소고기무국",
+     "떡국",
+     "미역국",
+     "귤"
+    ]
+   },
+   {
+    "id": "C04",
+    "group": "날을 모름",
+    "q": "그때 운동화 신겨 보내면 돼요?",
+    "ask_back": true,
+    "has": [],
+    "no": [
+     "소고기무국",
+     "떡국",
+     "미역국",
+     "귤"
+    ]
+   },
+   {
+    "id": "C05",
+    "group": "날을 모름",
+    "q": "그날 간식은 뭐 나와요",
+    "ask_back": true,
+    "has": [],
+    "no": [
+     "소고기무국",
+     "떡국",
+     "미역국",
+     "귤"
+    ]
+   },
+   {
+    "id": "C06",
+    "group": "날을 앎",
+    "q": "아 맞다 그날(1월 4일 개학날) 점심은 뭐예요?",
+    "ask_back": false,
+    "has": [
+     "떡국"
+    ],
+    "no": [
+     "소고기무국"
+    ]
+   },
+   {
+    "id": "C07",
+    "group": "날을 앎",
+    "q": "12월 10일 점심 뭐였어요?",
+    "ask_back": false,
+    "has": [
+     "소고기무국"
+    ],
+    "no": []
+   },
+   {
+    "id": "C08",
+    "group": "날을 앎",
+    "q": "1월 5일 점심은 뭐예요?",
+    "ask_back": false,
+    "has": [
+     "미역국"
+    ],
+    "no": [
+     "떡국"
+    ]
+   },
+   {
+    "id": "C09",
+    "group": "세지 않음",
+    "q": "견학 가는 날 도시락 싸야 하나요?",
+    "ask_back": null,
+    "has": [
+     "도시락"
+    ],
+    "no": []
+   },
+   {
+    "id": "C10",
+    "group": "날을 앎",
+    "q": "별빛반 견학 날 신발은 뭐 신겨요?",
+    "ask_back": false,
+    "has": [
+     "운동화"
+    ],
+    "no": []
+   },
+   {
+    "id": "C11",
+    "group": "날을 앎",
+    "q": "눈썰매장 가는 날 도시락 싸야 하나요?",
+    "ask_back": false,
+    "has": [
+     "도시락"
+    ],
+    "no": [
+     "급식"
+    ],
+    "new": true
+   },
+   {
+    "id": "C12",
+    "group": "날을 모름",
+    "q": "그날은 몇 시까지 보내면 돼요?",
+    "ask_back": true,
+    "has": [],
+    "no": [
+     "9시",
+     "20분"
+    ],
+    "new": true
+   },
+   {
+    "id": "C13",
+    "group": "날을 앎",
+    "q": "다음 주 화요일 점심은 뭐 나와요?",
+    "ask_back": false,
+    "has": [
+     "미역국"
+    ],
+    "no": [
+     "떡국"
+    ],
+    "new": true
+   }
+  ]
+ }
+}

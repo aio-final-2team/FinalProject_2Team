@@ -45,7 +45,19 @@ export type CareItem = {
   medication_dose?: string | null;
   /** 보호자가 접수 뒤 고친 칸 이름 */
   changed_fields?: string[];
+  /** 보호자가 칸을 고친 때와 고친 칸, 오래된 것부터 */
+  field_edits?: { at: string; fields: string[] }[];
+  /** 접수 뒤 이어 쓴 마지막 글. differs: AI가 칸과 어긋난다고 읽었는지(null이면 아직 못 읽음). edited_after: 이 글 뒤에 고친 칸 */
+  last_word?: { message_id: number; body: string; sent_at: string; differs: boolean | null; edited_after: string[] } | null;
 };
+
+/** 칸보다 먼저 보여 줄 마지막 글. AI가 칸과 어긋나지 않는다고 읽은 글만 뒤로 둔다. 못 읽었으면 먼저 보인다 */
+export const careSaid = (c: CareItem) => (c.last_word && c.last_word.differs !== false ? c.last_word : null);
+export const SAID_LABEL = "보호자가 마지막에 보낸 글";
+/** 마지막 글을 먼저 보일 때 칸 값 앞에 붙이는 말. 글 뒤에 칸을 고쳤으면 '그 전'이 아니다 */
+export const careWas = (c: CareItem) => (c.last_word?.edited_after.length ? "지금 칸에 적힌 내용" : "그 전에 고른 내용");
+/** 목록에서는 앞부분만. 전체는 눌러서 본다 */
+export const careSaidShort = (body: string) => { const t = body.replace(/\s+/g, " ").trim(); return t.length > 90 ? `“${t.slice(0, 90)}…”` : `“${t}”`; };
 
 /** 이 요청을 할 날. 서버가 care_date를 주기 전 판은 접수 날로 센다 */
 export const careDay = (c: Pick<CareItem, "care_date" | "created_at" | "updated_at">) => c.care_date ?? new Date(Date.parse(c.created_at ?? c.updated_at) + 9 * 3600_000).toISOString().slice(0, 10);

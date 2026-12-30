@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { ApiError } from "@/api/client";
-import { MISSING_LABEL, useCareDecision, useCareRequests, type CareItem, type CareType } from "@/api/care";
+import { MISSING_LABEL, SAID_LABEL, careSaid, careSaidShort, careWas, useCareDecision, useCareRequests, type CareItem, type CareType } from "@/api/care";
 import { careOrder } from "@/v2/live/careClock";
+import { careWasLine } from "@/v2/live/CareV2";
 import { pickupCheck, pickupCheckShort } from "@/domain/wording";
 import { useRequest } from "@/api/requests";
 import { Button } from "@/components/Button";
@@ -111,10 +112,11 @@ export function CareSection({ classroomId, all, initialType = "pickup", request 
           <span className="min-w-0 flex-1">
             <span className="flex items-baseline gap-2">
               {c.child_name && <b className="text-callout">{c.child_name}</b>}
-              {c.medication_time && <span className="text-footnote font-semibold tabular-nums text-ink2">{c.medication_time}</span>}
-              {c.type === "pickup" && c.pickup_time && <span className="text-footnote font-semibold tabular-nums text-ink2">{c.pickup_time} 희망</span>}
+              {!careSaid(c) && c.medication_time && <span className="text-footnote font-semibold tabular-nums text-ink2">{c.medication_time}</span>}
+              {!careSaid(c) && c.type === "pickup" && c.pickup_time && <span className="text-footnote font-semibold tabular-nums text-ink2">{c.pickup_time} 희망</span>}
             </span>
-            <span className="mt-0.5 block text-footnote text-ink">{c.title}</span>
+            {careSaid(c) && <span className="mt-0.5 block text-callout font-semibold text-ink"><span className="block text-caption text-ink2">{SAID_LABEL}</span>{careSaidShort(careSaid(c)!.body)}</span>}
+            <span className="mt-0.5 block text-footnote text-ink">{careSaid(c) ? careWasLine(c) : c.title}</span>
             {w && <span className="mt-1.5 inline-flex h-6 items-center rounded-full bg-[color-mix(in_oklab,var(--danger)_14%,transparent)] px-2 text-caption font-bold text-danger">{w}</span>}
             {c.result_line && <span className="mt-1 block text-footnote font-semibold text-ok">{c.result_line}</span>}
           </span>
@@ -208,6 +210,18 @@ export function CareSection({ classroomId, all, initialType = "pickup", request 
   );
 }
 
+/** 칸과 어긋나거나 아직 못 읽은 마지막 글. 칸보다 먼저 보인다 */
+function Said({ c }: { c: CareItem }) {
+  const last = careSaid(c);
+  return last && (
+    <div className="rounded-xl bg-lav-tint px-3 py-2.5">
+      <span className="text-caption font-semibold text-ink2">{SAID_LABEL}</span>
+      <p className="mt-1 whitespace-pre-line text-callout font-semibold [overflow-wrap:anywhere]">{last.body}</p>
+      <p className="mt-1 text-caption text-ink2">아래는 {careWas(c)}이에요.</p>
+    </div>
+  );
+}
+
 /** 보호자가 적은 원문(상세 API). AI가 고치지 않은 값 그대로 보여 준다(NFR-03) */
 function Original({ id, type }: { id: string; type: CareItem["type"] }) {
   const d = useRequest(id).data?.care;
@@ -234,6 +248,7 @@ function ConfirmSheet({ c, busy, onClose, onConfirm, onReject }: { c: CareItem; 
   const unregistered = c.type === "pickup" && c.unregistered_pickup;
   return (
     <Sheet open onClose={onClose} title={`${c.child_name ?? ""} ${TYPE[c.type].label} 요청 확인`.trim()}>
+      <Said c={c} />
       <Original id={c.id} type={c.type} />
       {unregistered && (
         <>
@@ -256,6 +271,7 @@ function GiveSheet({ c, busy, line, setLine, onClose, onDone, onMissed }: { onMi
   return (
     <Sheet open onClose={onClose} title={`${c.child_name ?? ""} 투약`.trim()}>
       <p className="-mt-1 text-footnote text-ink2">투약 전에 보호자 원문을 한 번 더 봐 주세요</p>
+      <Said c={c} />
       <Original id={c.id} type="medication" />
       <label className="grid gap-1.5">
         <span className="text-footnote font-semibold">알림장에 남길 한 줄 (선택)</span>

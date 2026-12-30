@@ -94,6 +94,9 @@ def run_request(request_id):
     # 3분을 재는 곳은 그래프 바깥 이 실행기다. 넘으면 기다리지 않고 초안 없는 카드로 넘긴다.
     # 늦게 끝난 실행은 저장 트랜잭션의 재확인(요청 상태·카드 유무)에서 버려진다.
     if entry.run_source("request", request_id):
+        from app.modules.requests import last_word
+
+        last_word.read(request_id)
         return
     future = _start_agent(request_id)
     try:

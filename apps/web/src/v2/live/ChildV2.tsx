@@ -3,10 +3,10 @@ import { Link, Navigate, useSearchParams } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { useClassPhotos } from "@/api/classPhotos";
-import { useCareRequests, type CareItem } from "@/api/care";
+import { SAID_LABEL, careSaid, careSaidShort, useCareRequests, type CareItem } from "@/api/care";
 import { usePhotoUrl } from "@/api/feed";
 import { Back, Chev } from "./Icons";
-import { CARE_TYPE, CareSheet, careWhat, careWhen, useCareAct } from "./CareV2";
+import { CARE_TYPE, CareSheet, careWasLine, careWhat, careWhen, useCareAct } from "./CareV2";
 import PhotoViewer, { type ViewFace } from "./PhotoViewer";
 import { Face, thisWeek, useClassId, useKids, type CareNote } from "./media";
 import { useTodayNotes } from "./NotesFlowV2";
@@ -102,8 +102,9 @@ export default function ChildV2() {
 
         {open.map((c) => (
           <section key={c.id} className="card" style={{ background: "var(--blue-fill)", color: "#fff", gap: 10 }}>
-            <p style={{ fontWeight: 700, fontSize: 14 }}>{`${careWhen(c)} ${CARE_TYPE[c.type]}`}</p>
-            <p className="dp" style={{ fontSize: 20, lineHeight: "28px", wordBreak: "keep-all", overflowWrap: "anywhere" }}>{careWhat(c)}</p>
+            <p style={{ fontWeight: 700, fontSize: 14 }}>{careSaid(c) ? `${CARE_TYPE[c.type]} · ${SAID_LABEL}` : `${careWhen(c)} ${CARE_TYPE[c.type]}`}</p>
+            <p className="dp" style={{ fontSize: 20, lineHeight: "28px", wordBreak: "keep-all", overflowWrap: "anywhere" }}>{careSaid(c) ? careSaidShort(careSaid(c)!.body) : careWhat(c)}</p>
+            {careSaid(c) && <p className="num" style={{ fontSize: 14 }}>{careWasLine(c)}</p>}
             <button type="button" className="btn" style={{ background: "#fff", color: "var(--on-white)", height: 48 }} onClick={() => setSheet(c)}>{c.next_action === "confirm" ? "내용 확인하기" : c.type === "medication" ? "투약 완료 기록" : "인계 기록"}</button>
           </section>
         ))}

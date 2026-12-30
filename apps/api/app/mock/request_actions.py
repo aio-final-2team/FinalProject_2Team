@@ -160,6 +160,10 @@ def choices(user, request_id, body):
         return {"slots": [{"id": s.id, "status": s.status} for s in slots], "request": request_state(req)}
 
 
+def update_care(user, request_id, body, *, background_tasks=None):
+    return care.update(user, request_id, body)
+
+
 def confirm(user, request_id):
     with store._lock:
         req = store.request_in_scope(user, request_id)

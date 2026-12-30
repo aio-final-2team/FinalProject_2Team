@@ -51,6 +51,19 @@ class StaffRequestList(Page):
     items: list[StaffRequestItem]
 
 
+class CareFieldEdit(BaseModel):
+    at: datetime
+    fields: list[str]
+
+
+class CareLastWord(BaseModel):
+    message_id: int
+    body: str
+    sent_at: datetime
+    differs: bool | None = Field(description="칸에 적힌 대로 하면 이 글과 어긋나는지 AI가 읽은 값. 아직 못 읽었으면 null이고, 화면은 어긋난 것처럼 글을 먼저 보여 줘요")
+    edited_after: list[str] = Field(description="이 글을 쓴 뒤에 보호자가 고친 칸 이름")
+
+
 class CareRequestItem(RequestItem):
     sort_minute: int | None = Field(default=None, ge=0, lt=1440, description="정렬용 한국 시각. 자정부터 분, 미정이면 null")
     child_id: UUID
@@ -71,6 +84,8 @@ class CareRequestItem(RequestItem):
     medication_name: str | None = None
     medication_dose: str | None = None
     changed_fields: list[str] = Field(default_factory=list, description="보호자가 접수 뒤 고친 칸 이름(바뀐 표시용). 고친 적 없으면 빈 목록")
+    field_edits: list[CareFieldEdit] = Field(default_factory=list, description="보호자가 칸을 고친 때와 고친 칸. 오래된 것부터")
+    last_word: CareLastWord | None = Field(default=None, description="보호자가 접수 뒤 이어 쓴 마지막 글. 이어 쓴 글이 없으면 null")
 
 
 class CareRequestList(Page):

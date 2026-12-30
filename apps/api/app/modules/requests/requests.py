@@ -815,6 +815,10 @@ def message(user, request_id, body, *, background_tasks, all_days=False):
     return {"message": msg}
 
 
+def update_care(user, request_id, body, *, background_tasks=None):
+    return care.update(user, request_id, body)
+
+
 def confirm(user, request_id):
     with transaction() as connection:
         scope.request_in_scope(user, request_id, connection=connection)
