@@ -240,6 +240,7 @@ export default function BuddyV2() {
       said.current = [];
       shown.current = [];
     };
+    if (typeof window === "undefined" || typeof document === "undefined") return;
     const onVis = () => { if (!document.hidden) checkDay(); };
     window.addEventListener("focus", checkDay);
     document.addEventListener("visibilitychange", onVis);
@@ -251,6 +252,7 @@ export default function BuddyV2() {
 
   /* 출처에서 돌아온 직후 보던 말풍선 위치로 맞춘다. 비동기 조회로 높이가 커져도 손을 대기 전까지 유지한다 */
   useEffect(() => {
+    if (typeof window === "undefined") return;
     const stop = () => { seenAt.current = null; };
     const events = ["wheel", "touchstart", "keydown", "pointerdown"] as const;
     events.forEach((e) => window.addEventListener(e, stop, { passive: true }));
