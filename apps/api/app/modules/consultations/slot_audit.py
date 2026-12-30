@@ -60,8 +60,8 @@ def last_wish(conn, org, request_id, today):
     return wish
 
 
-def off_wish(conn, org, request_id, offered, now):
-    """보호자가 바란 때에 빈 시간이 하나도 없어 다른 때만 알려 드렸는지. 후보를 찾을 때 읽어 둔 희망과 견줘요."""
+def off_wish(conn, org, request_id, offered, now, *, mixed=False):
+    """희망 밖 후보 안내 여부예요. A 경로는 후보 일부가 벗어나도 표시해요."""
     from app.modules.consultations.slots import preference_key
 
     wish = conn.scalar(text("""
@@ -71,7 +71,7 @@ def off_wish(conn, org, request_id, offered, now):
     if not wish or not offered:
         return False
     key = preference_key(wish, now)
-    return all(key(slot)[0] for slot in offered)
+    return any(key(slot)[0] for slot in offered) if mixed else all(key(slot)[0] for slot in offered)
 
 
 def proposed(conn, org, card, candidates):

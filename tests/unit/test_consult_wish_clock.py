@@ -56,6 +56,19 @@ def test_ai_reading_of_a_morning_clock_is_kept():
     assert slots.checked_preference({"part_of_day": None, "after": "04:00"}) == {"after": "16:00"}
 
 
+def test_rechoice_keeps_missing_initial_conditions_and_overrides_updated_ones():
+    initial = {"date_from": "2026-12-29", "date_to": "2026-12-29", "after": "14:00",
+               "before": "16:00", "except_dates": ["2026-12-30"]}
+    assert slots.continue_preference(initial, None) == initial
+    assert slots.continue_preference(initial, {"date_from": "2027-01-08", "date_to": "2027-01-08",
+                                               "part_of_day": "am"}) == {
+        "date_from": "2027-01-08", "date_to": "2027-01-08", "part_of_day": "am",
+        "except_dates": ["2026-12-30"]}
+    changed = {**initial, "except_dates": ["2027-01-08"]}
+    assert slots.continue_preference(changed, {"date_from": "2027-01-08", "date_to": "2027-01-08"}) == {
+        "date_from": "2027-01-08", "date_to": "2027-01-08", "after": "14:00", "before": "16:00"}
+
+
 @pytest.mark.parametrize("written,reply,expected", [
     # 보호자가 오전이라고 적었으면 AI가 part_of_day를 비워도 그대로 둬요
     ("[TEST] 오전 5시 이후", {"after": "05:00"}, {"after": "05:00"}),

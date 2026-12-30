@@ -150,6 +150,31 @@ def in_open_hours(found, *, written):
     return found
 
 
+def continue_preference(initial, updated):
+    """새 글에 없는 날짜·시간 조건은 처음 요청에서 이어 쓰고, 새로 적은 조건은 덮어써요."""
+    initial, updated = initial or {}, updated or {}
+    result = dict(initial)
+    date_keys = {"date_from", "date_to", "weekdays"}
+    time_keys = {"after", "before", "part_of_day"}
+    if updated.keys() & date_keys:
+        result = {key: value for key, value in result.items() if key not in date_keys}
+    if updated.keys() & time_keys:
+        result = {key: value for key, value in result.items() if key not in time_keys}
+    result.update(updated)
+    if initial.get("except_dates") or updated.get("except_dates"):
+        excluded = set(initial.get("except_dates", ())) | set(updated.get("except_dates", ()))
+        if updated.get("date_from"):
+            first = date.fromisoformat(updated["date_from"])
+            last = date.fromisoformat(updated.get("date_to", updated["date_from"]))
+            excluded.difference_update((first + timedelta(days=offset)).isoformat()
+                                       for offset in range((last - first).days + 1))
+        if excluded:
+            result["except_dates"] = sorted(excluded)
+        else:
+            result.pop("except_dates", None)
+    return result
+
+
 class _DateWeekdayMismatch(ValueError):
     pass
 
@@ -233,13 +258,14 @@ def preference_key(preference, now):
 
     def key(candidate):
         start, end = candidate["start"].astimezone(KST), candidate["end"].astimezone(KST)
+        excluded = start.date().isoformat() in preference.get("except_dates", ())
         distances = []
         for day in days or [start.date()]:
             for lower, upper in spans:
                 midnight = datetime.combine(day, time(), KST)
                 lo, hi = midnight+timedelta(minutes=lower), midnight+timedelta(minutes=upper)
                 overlaps = start < hi and lo < end
-                distances.append((not overlaps, max(lo-end, start-hi, timedelta(0)), start))
+                distances.append((not overlaps or excluded, max(lo-end, start-hi, timedelta(0)), start))
         return min(distances) if distances else (False, timedelta(0), start)
 
     return key

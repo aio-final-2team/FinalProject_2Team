@@ -340,11 +340,6 @@ def _slot_candidates(connection, req, teacher, now, preference, count=3):
     candidates = []
     for offset in range(1, CONSULTATION_WINDOW_DAYS + 1):
         day = now.date() + timedelta(days=offset)
-        iso = day.isoformat()
-        if not explicit.get("date_from", iso) <= iso <= explicit.get("date_to", iso):
-            continue
-        if explicit.get("weekdays") and day.weekday() not in explicit["weekdays"]:
-            continue
         candidates.extend(slots.find_consult_slots(connection, teacher, day, org_id=org, request_id=req["id"],
                                                     now=now, rules=rules, preference=ranking,
                                                     mode=req.get("consult_mode")))
@@ -404,7 +399,9 @@ def choices(user, request_id, body):
             if initial["type"] != "consultation" or initial["status"] not in ready:
                 raise ApiError(409, "INVALID_TRANSITION")
             wanted = timetable.nameless(connection, initial, body.preferred_times)
-        preference = timetable.read_preference(wanted, now) or {}
+            first_wish = timetable.nameless(connection, initial, initial.get("body"))
+        preference = timetable.continue_preference(
+            timetable.read_preference(first_wish, now), timetable.read_preference(wanted, now))
     with transaction() as connection:
         scope.request_in_scope(user, request_id, connection=connection)
         is_a = store.started_design(connection, "request", request_id) == "a"
@@ -523,6 +520,8 @@ def _child_names(connection, org_id, requests):
 
 
 def detail(user, request_id):
+    from app.modules.orchestration import store
+
     with transaction() as connection:
         req = dict(scope.request_in_scope(user, request_id, connection=connection))
         req = _expire(connection, req)
@@ -568,7 +567,8 @@ def detail(user, request_id):
                             "booking": bookings.confirmed(connection, user.org_id, request_id),
                             "requested_mode": req["consult_mode"],
                             "off_wish": slot_audit.off_wish(connection, user.org_id, request_id, [
-                                row for row in slots if row["status"] == "proposed"], datetime.now(KST)),
+                                row for row in slots if row["status"] == "proposed"], datetime.now(KST),
+                                mixed=store.started_design(connection, "request", request_id) == "a"),
                             "cancellations": cancellation.history(connection, user.org_id, request_id)}
         rejection = connection.execute(text("""
             SELECT a.reason_code,a.reason_text FROM approvals a JOIN cards c ON (c.id,c.org_id)=(a.card_id,a.org_id)

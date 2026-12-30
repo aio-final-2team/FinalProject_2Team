@@ -160,7 +160,7 @@ def test_conflicting_date_never_proposes_slots_and_keeps_the_parent_text(seeded_
 
 @pytest.mark.parametrize("busy", [False, True])
 def test_parent_is_told_when_no_slot_matches_the_wished_time(seeded_db, db_client, sent, busy):
-    """바란 오전에 담임이 비어 있지 않으면 오후 후보만 가요. 그때만 까닭을 알려요. 하나라도 맞으면 알리지 않아요."""
+    """바란 오전이 비어 있으면 오후 후보를 안내하고, 후보에 오후가 섞여도 표시해요."""
     day, wish = future(), f"{label(future())} 오전"
     if busy:
         with seeded_db.begin() as conn:
@@ -174,4 +174,4 @@ def test_parent_is_told_when_no_slot_matches_the_wished_time(seeded_db, db_clien
     view = db_client.get(f"{BASE}/requests/{rid}", headers=auth(seed.PARENT)).json()["consultation"]
     hours = [datetime.fromisoformat(s["period"]["start"]).astimezone(KST).hour for s in view["slots"]]
     assert hours and all(hour >= 12 for hour in hours) is busy
-    assert view["off_wish"] is busy
+    assert view["off_wish"] is any(hour >= 12 for hour in hours)
