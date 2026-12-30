@@ -958,6 +958,7 @@ html.pv2-on [data-theme-toggle]{display:none}
 .pv2 .home-grid .home-columns.has-note.has-care .h-care{order:1}
 .pv2 .home-grid .home-columns.has-note.has-care .h-req{order:2}
 .pv2 .h-req-empty{min-height:72px;justify-content:center;color:var(--ink);font-size:14px;font-weight:600}
+.pv2 .h-req-empty-wide{display:none}
 @media (min-width:1024px){
   .pv2 .w-only{display:flex}
   .pv2.home-wide .body,.pv2.home-wide .hero-in{max-width:1100px}
@@ -967,6 +968,7 @@ html.pv2-on [data-theme-toggle]{display:none}
   .pv2.home-wide .home-action-flow .tiles.care{grid-template-columns:1fr}
   .pv2.home-wide .home-action-flow .h-care{order:0}
   .pv2.home-wide .home-action-flow .h-req{order:1}
+  .pv2.home-wide .home-action-flow .h-req-empty-wide{display:flex}
   .pv2.home-wide .home-grid .home-history{display:flex;gap:20px}
 }
 /* 빈 상태도 밝고 어두운 화면에서 읽을 수 있게, 홈의 설명만 본문 대비로 둔다. */

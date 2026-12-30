@@ -162,7 +162,7 @@ export function TodayTodo({ className = "", rail = false, note, noted = true, af
       <h2 className="sec" id={`${id}-req`}>확인할 요청</h2>
       <div className="card rlist">{[...groups.values()].map((rs) => <TodoRow key={rs[0].id} rs={rs} />)}</div>
     </section>
-  ) : !rail && <section className={`grp h-req ${className}`} aria-labelledby={`${id}-req`}>
+  ) : !rail && <section className={`grp h-req h-req-empty-wide ${className}`} aria-labelledby={`${id}-req`}>
     <h2 className="sec" id={`${id}-req`}>확인할 요청</h2>
     <div className="card h-req-empty">오늘 확인할 요청이 없어요.</div>
   </section>;
