@@ -134,7 +134,8 @@ def mixed_items(kind, body, proposal):
         fee_item = (whole.get("by_hand") == "fee" or whole.get("fee_report")
                     or any(fields.get("by_hand") == "fee" or fields.get("fee_report") for _, _, fields in items))
         # 원문에서 찾은 상담이 둘이면 하나로 합치지 않는다. 합치면 둘째 상담이 담임에게 보이지 않는다.
-        validated_consultation = kind == "consultation" and (bool(kept) or len(items) > 1)
+        # 다른 담당 업무로 넘기라는 기존 분류는 dispatch의 handoff 검증 경로가 맡아요.
+        validated_consultation = kind == "consultation" and (bool(kept) or len(items) > 1) and not proposal.get("handoff")
         if fee_item or validated_consultation:
             return whole, items or [(kind, (first, len(body)), whole)]
         return whole, []
