@@ -52,3 +52,11 @@ test('[TEST] W-12 맡긴 시각만 쓰고 자유 글은 입력 순서로 먼저 
   assert.deepEqual(items.map(careOrder), [930, -1, -1, -1, 630]);
   assert.equal(careOrder({sort_minute:0}), 0);
 });
+
+test('[TEST] 서버가 읽은 오전 시각으로 지남을 판단해요', () => {
+  for (const [time, minute] of [['오전 10시', 600], ['오전 11시', 660]]) {
+    assert.equal(isLate(care({sort_minute: minute}), time, kst('14:00')), true);
+    assert.equal(isLate(care({sort_minute: minute}), time, kst('09:00')), false);
+  }
+  assert.equal(isLate(care({sort_minute: 0}), '오전 12시', kst('00:01')), true);
+});
