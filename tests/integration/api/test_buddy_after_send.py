@@ -1,6 +1,6 @@
 """[TEST] 선생님께 전한 뒤에도 유치온 친구가 먼저 듣고, 여러 날 부탁은 날마다 접수해요(폭 390·1280). AI는 가짜 계획만 내요."""
 
-from tests.integration.api.parent_confirm import send_button
+from tests.integration.api.parent_confirm import send_button, submit_payload
 
 import json
 
@@ -108,7 +108,9 @@ def test_no_answer_from_the_ai_lets_the_parent_choose(talk):
     page, _, posts = talk
     say(page, "[TEST] 콧물이 조금 나요")
     card(page).wait_for()
-    assert card(page).get_by_role("group", name="요청 종류").is_visible() and [p for p, _ in posts] == ["parent/ask"]
+    assert [p for p, _ in posts] == ["parent/ask"]
+    payload=submit_payload(page)
+    assert payload["type"] == "inquiry" and payload["body"] == "[TEST] 콧물이 조금 나요"
 
 
 def test_words_for_a_finished_request_open_a_new_card(talk):
@@ -118,7 +120,8 @@ def test_words_for_a_finished_request_open_a_new_card(talk):
     say(page, "[TEST] 그리고 어제도 먹였어요")
     card(page).wait_for()
     page.get_by_text("이어서 새로 전할까요").wait_for()
-    assert "문의로 보내요" in card(page).inner_text()
+    payload=submit_payload(page)
+    assert payload["type"] == "inquiry" and payload["body"] == "[TEST] 그리고 어제도 먹였어요"
 
 
 def test_editing_a_sent_time_uses_the_one_input(tour, planner):

@@ -1,6 +1,6 @@
 """[TEST] 빌드한 웹 '묻고 전하기'를 누른다. AI는 가짜로 계획만 내고, 화면은 기존 API에서 찾은 것을 보여 준다(폭 390·1280)."""
 
-from tests.integration.api.parent_confirm import send_button, chat_send
+from tests.integration.api.parent_confirm import send_button, chat_send, submit_payload
 
 import json
 
@@ -50,6 +50,8 @@ def test_typed_chip_label_keeps_the_open_pickup_form_and_uses_the_plan(tour):
     """[TEST] 칩과 같은 글을 직접 써도 하원 양식을 답장 입력으로 바꾸지 않는다."""
     page, seen = tour
     held = []
+    from app.core.parent_ask import kst_today
+    page.clock.set_fixed_time(f"{kst_today()}T09:00:00+09:00")
     page.route("**/api/v1/parent/ask", lambda r: held.append(r))
     page.goto("http://localhost/parent/buddy?type=pickup&form=1")
     card = page.get_by_role("region", name="보내기 전에 확인")
@@ -63,7 +65,8 @@ def test_typed_chip_label_keeps_the_open_pickup_form_and_uses_the_plan(tour):
     assert card.get_by_label("시간", exact=True).input_value() == "16:30"
     held[0].fulfill(json={"source": "ai", "look": [], "send": {"type": "pickup", "date": None}, "risk_level": "normal"})
     page.wait_for_function("() => document.querySelector('textarea')?.value === '선생님께 답장 쓸게요'")
-    assert "하원으로 보내요" in card.inner_text()
+    payload=submit_payload(page)
+    assert payload["type"] == "pickup" and payload["body"] == "선생님께 답장 쓸게요"
     assert not seen["console"] and not seen["http"], seen
 
 
