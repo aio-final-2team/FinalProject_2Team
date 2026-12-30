@@ -587,6 +587,7 @@ export default function ThreadV2() {
             <div className="row" style={{ gap: 8, alignItems: "flex-end" }}>
               <textarea
                 aria-label="답장 내용"
+                data-nodraft=""
                 maxLength={2000}
                 rows={1}
                 value={draft}

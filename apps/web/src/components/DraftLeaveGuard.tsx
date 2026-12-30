@@ -60,7 +60,7 @@ export function DraftLeaveGuard() {
     if (nativeAsk) {
       setNativeAsk(false);
       afterSheetClose(() => {
-        allowDraftLeave();
+        allowDraftLeave(1500);
         window.history.back();
       });
     }
@@ -83,6 +83,7 @@ export function DraftLeaveGuard() {
         cancel();
         return;
       }
+      if (window.history.state?.sheet) return;
       if (!isAppFeelMounted() && !isBusyScreen() && !isAuthPath(loc.pathname) && hasDirtyDraft()) {
         e.preventDefault();
         setNativeAsk(true);

@@ -22,6 +22,7 @@ import { ListRow } from "./ListRow";
 import { Preparation } from "./Preparation";
 import { dayWord, hm, isTodayKST, ymd } from "./when";
 import { useSheetBack } from "@/components/useSheetBack";
+import { markDraftSaved } from "@/lib/draftGuard";
 import { clearRecording, savedRecording, useCallRecorder, type RecFail } from "./callRecording";
 
 const MIN = 60_000, DAY = 86_400_000;
@@ -799,8 +800,8 @@ function NoteEdit({ n, bookingId }: { n: ConsultNote; bookingId: string }) {
       {tooMany && <p className="fn" role="status" style={{ textAlign: "center" }}>보호자 걱정은 {MAX_LINES}줄까지 적을 수 있어요. 지금 {content.parent_concerns.length}줄이에요.</p>}
       {noWhat && <p className="fn" role="status" style={{ textAlign: "center" }}>함께 정한 일에 무엇을 할지 적거나, 그 줄을 지워 주세요.</p>}
       <div className="row" style={{ gap: 8 }}>
-        <button type="button" className="btn f1" disabled={m.isPending || !ok} onClick={() => m.mutate({ content, confirm: false })}>저장</button>
-        <button type="button" className="btn pri" style={{ flex: 2 }} disabled={m.isPending || !ok} onClick={() => m.mutate({ content, confirm: true })}>{m.isPending ? "저장하는 중" : "확정"}</button>
+        <button type="button" className="btn f1" disabled={m.isPending || !ok} onClick={() => m.mutate({ content, confirm: false }, { onSuccess: () => markDraftSaved() })}>저장</button>
+        <button type="button" className="btn pri" style={{ flex: 2 }} disabled={m.isPending || !ok} onClick={() => m.mutate({ content, confirm: true }, { onSuccess: () => markDraftSaved() })}>{m.isPending ? "저장하는 중" : "확정"}</button>
       </div>
       {m.isSuccess && !m.isPending && m.data.status === "draft" && <p className="fn" role="status" style={{ textAlign: "center" }}>저장했어요. 아직 확정 전이에요.</p>}
       {m.isError && <Fail>{m.error instanceof ApiError && m.error.status === 409 ? why(m.error, "다른 곳에서 이미 확정한 기록이에요. 화면을 다시 열어 주세요.") : m.error instanceof ApiError && m.error.status === 422 ? "너무 길거나 형식이 맞지 않는 칸이 있어요. 한 줄은 1,000자, 줄은 20개까지 적을 수 있어요." : "저장하지 못했어요. 다시 눌러 주세요."}</Fail>}

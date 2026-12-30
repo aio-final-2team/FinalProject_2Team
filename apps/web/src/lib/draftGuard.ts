@@ -6,9 +6,9 @@ export type DraftField = HTMLInputElement | HTMLTextAreaElement;
 export const DRAFT_FIELD =
   'textarea:not([data-nodraft]),input:not([data-nodraft],[type="checkbox"],[type="radio"],[type="file"],[type="range"],[type="date"],[type="time"],[type="search"])';
 
-const MODAL_ROOT = '[role="dialog"],[role="alertdialog"],.sheet,.cs-sheet,.psheet-bg,.csheet-bg';
+const MODAL_ROOT = '[role="dialog"],[role="alertdialog"],.sheet,.cs-sheet,.psheet,.psheet-bg,.csheet-bg';
 export const BUSY_SELECTOR =
-  '.v2 :is([role="dialog"],[role="alertdialog"],[role="menu"],.sheet,.cs-sheet),[role="alertdialog"][aria-modal="true"],html.v2-call';
+  '[role="dialog"],[role="alertdialog"],[role="menu"],.sheet,.cs-sheet,.psheet,.csheet-bg,html.v2-call';
 
 const AUTH_PATHS = ["/login", "/signup", "/auth", "/consents/agree"];
 
@@ -46,6 +46,23 @@ export function hasDirtyDraft(): boolean {
 
 export function clearTrackedDrafts() {
   tracked.clear();
+}
+
+/** 저장이 끝나 화면에 남아 있는 칸의 기준 값을 갱신한다. target이 없으면 추적 중인 모든 칸, 요소면 해당 칸, 영역이면 내부 칸을 갱신한다. */
+export function markDraftSaved(target?: DraftField | ParentNode | null, value?: string) {
+  for (const [field] of tracked) {
+    if (!field.isConnected) {
+      tracked.delete(field);
+      continue;
+    }
+    if (!target) {
+      tracked.set(field, field.value);
+    } else if (field === target) {
+      tracked.set(field, value ?? field.value);
+    } else if ("contains" in target && target.contains(field)) {
+      tracked.set(field, field.value);
+    }
+  }
 }
 
 let bypassUntil = 0;
@@ -96,7 +113,7 @@ export function afterSheetClose(run: () => void) {
     window.clearTimeout(timer);
     window.setTimeout(run, 0);
   };
-  const timer = window.setTimeout(finish, 150);
+  const timer = window.setTimeout(finish, 600);
   window.addEventListener("popstate", finish);
 }
 

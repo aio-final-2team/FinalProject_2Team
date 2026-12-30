@@ -10,6 +10,7 @@ import { ApiError } from "@/api/client";
 import { DOC_TYPE_LABEL, useDocument, useRenameDocument, useWithdrawDocument, type Chunk, type Doc } from "@/api/documents";
 import { Markdown } from "@/components/Markdown";
 import { MAX_DOC_TITLE, docKind, docTitle, titleFromFile } from "@/domain/docTitle";
+import { allowDraftLeave } from "@/lib/draftGuard";
 import AudienceCard from "./AudienceCard";
 import { Back } from "./Icons";
 import { Sheet } from "./ThreadActions";
@@ -125,7 +126,7 @@ function WithdrawDocument({ d, back }: { d: Doc; back: string }) {
       <p className="hl">자료를 내릴까요?</p>
       <p>{together ? `이 자료와 ${together}${together.endsWith("일") ? "이" : "가"} 같이 빠져요.` : "이 자료가 목록과 검색에서 빠져요."} 되돌릴 수 없어요.</p>
       <p className="cap">이미 보낸 답과 알림장은 그대로예요.</p>
-      <button type="button" className="btn danger" disabled={remove.isPending} onClick={() => remove.mutate(undefined, { onSuccess: () => nav(back, { replace: true }) })}>{remove.isPending ? "내리는 중이에요" : "자료 내리기"}</button>
+      <button type="button" className="btn danger" disabled={remove.isPending} onClick={() => remove.mutate(undefined, { onSuccess: () => { allowDraftLeave(); nav(back, { replace: true }); } })}>{remove.isPending ? "내리는 중이에요" : "자료 내리기"}</button>
       <button type="button" className="btn gray" disabled={remove.isPending} onClick={() => setOpen(false)}>취소</button>
       {remove.error && <Fail>{remove.error instanceof ApiError ? remove.error.message : "내리지 못했어요. 다시 눌러 주세요."}</Fail>}
     </Sheet>}

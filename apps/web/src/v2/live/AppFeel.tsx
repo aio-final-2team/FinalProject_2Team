@@ -126,8 +126,9 @@ function EdgeBack() {
     /* native.ts는 이 취소 가능 이벤트를 먼저 보내 시트와 기존 뒤로 처리를 보존한다 */
     const nativeBack = (e: Event) => {
       if (busyScreen()) return;
+      if (window.history.state?.sheet) return;
       if (e.defaultPrevented) return;
-      askBeforeLeaving(() => afterSheetClose(() => { allowDraftLeave(); window.history.back(); })) && e.preventDefault();
+      askBeforeLeaving(() => afterSheetClose(() => { allowDraftLeave(1500); window.history.back(); })) && e.preventDefault();
     };
     const off = () => { removeEventListener("touchmove", move); on = false; };
     const start = (e: TouchEvent) => {
