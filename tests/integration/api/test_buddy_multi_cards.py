@@ -247,8 +247,11 @@ def test_ai_failure_while_card_open_keeps_card(tour, planner):
     page.get_by_text("아직 보내지 않은 글이 있어요", exact=False).wait_for()
     page.get_by_role("button", name="선생님께 그대로 전하기").wait_for()
     assert card.count() == 1
-    assert card.get_by_label("약", exact=True).input_value() == "기침 시럽"
-    assert card.get_by_label("양", exact=True).input_value() == "2.5ml"
+    page.get_by_role("button", name="선생님께 그대로 전하기").click()
+    page.get_by_text("선생님께 그대로 전하기", exact=False).wait_for(state="detached")
+    assert card.count() == 2, "그 글을 전할 카드와 아직 보내지 않은 약 카드"
+    assert card.last.get_by_label("약", exact=True).input_value() == "기침 시럽"
+    assert card.last.get_by_label("양", exact=True).input_value() == "2.5ml"
     assert not seen["console"] and not seen["http"], seen
 
 

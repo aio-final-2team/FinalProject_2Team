@@ -136,3 +136,31 @@ def test_phone_number_on_an_open_card_never_reaches_the_ai():
     result = parent_ask.plan("[TEST] 4시에 가요", today=DAY, model=model, multiple=True, pending=dict(text=card["body"], sends=[card]))
     assert "010-1234-5678" not in json.dumps(model.seen, ensure_ascii=False)
     assert result["sends"][0]["body"].startswith(card["body"]) and result["sends"][0]["care"]["pickup_time"] == "16:00"
+
+
+def test_quote_with_a_word_added_keeps_what_the_parent_wrote():
+    """[TEST] AI가 "내일"을 보태 옮겨도 맞는 답을 버리지 않고, 카드에는 보호자가 쓴 구절만 남아요."""
+    text = "[TEST] 내일 감기약 5ml 점심 먹고 먹여 주세요. 하원은 이모가 3시 반에 데리러 가요."
+    med = dict(type="medication", quote="내일 감기약 5ml 점심 먹고 먹여 주세요.", date="2026-12-31", care=dict(medication_name="감기약"))
+    pickup = dict(type="pickup", quote="내일 하원은 이모가 3시 반에 데리러 가요.", date="2026-12-31", care=dict(pickup_relation="이모"))
+    model = Model(dict(send=[med, pickup]))
+    result = parent_ask.plan(text, today=DAY, model=model, multiple=True)
+    assert result["source"] == "ai" and len(model.seen) == 1
+    assert [row["body"] for row in result["sends"]] == ["내일 감기약 5ml 점심 먹고 먹여 주세요.", "하원은 이모가 3시 반에 데리러 가요."]
+    # 보호자가 쓰지 않은 말로 지어 낸 구절은 지금처럼 쓰지 않아요
+    model = Model(dict(send=[med, dict(pickup, quote="버스 대신 삼촌 차로 갈게요")]))
+    assert parent_ask.plan(text, today=DAY, model=model, multiple=True)["source"] == "rule"
+
+
+def test_only_medication_and_pickup_cards_are_shown_to_the_ai():
+    """[TEST] 문의 카드만 열려 있으면 첫 글처럼 읽고, 약 카드와 함께 열려 있으면 문의 카드도 그대로 남아요."""
+    ask = dict(type="inquiry", body="[TEST] 요즘 잘 지내나요?")
+    med = dict(type="medication", date="2026-12-31", body="[TEST] 내일 콧물약 3ml", care=dict(medication_name="콧물약", medication_dose="3ml"))
+    new = dict(type="medication", quote="약은 2ml로 바꿔 주세요", date=None, care=dict(medication_dose="2ml"))
+    model = Model(dict(send=[new]))
+    result = parent_ask.plan("[TEST] 약은 2ml로 바꿔 주세요", today=DAY, model=model, multiple=True, pending=dict(text=ask["body"], sends=[ask]))
+    assert "pending" not in model.seen[0] and [row["type"] for row in result["sends"]] == ["medication"]
+    model = Model(dict(patches=[dict(id="0", care=dict(medication_dose="2ml"))]))
+    result = parent_ask.plan("[TEST] 약은 2ml로 바꿔 주세요", today=DAY, model=model, multiple=True, pending=dict(text="", sends=[ask, med]))
+    assert len(model.seen[0]["pending"]["sends"]) == 1 and result["changed_cards"] == [1]
+    assert result["sends"][0] == ask and result["sends"][1]["care"]["medication_dose"] == "2ml"

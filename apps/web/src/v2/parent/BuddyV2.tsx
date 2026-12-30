@@ -392,6 +392,8 @@ export default function BuddyV2() {
     while (at > 0 && rest[at - 1].forDraft) at--;
     return [...rest.slice(0, at), ...(meTurn ? [meTurn] : []), ...added.map((t) => ({ ...t, id: id.current++ })), ...rest.slice(at)];
   };
+  /** 문의 카드를 하나 더 연다. 아직 보내지 않은 카드는 쓰던 값까지 그대로 둔다 */
+  const askToo = (q: string) => setTurns((x) => insertAboveDrafts(x, -1, [{ text: OFFER.inquiry, forDraft: true }, { draft: { kind: "inquiry", body: q } }]));
   const later = (ts: Omit<Turn, "id">[]) => { const now = talk.current; setTyping(true); window.setTimeout(() => { if (talk.current !== now) return; setTyping(false); add(ts); }, 480); };
   const offer = async (k: Kind, body: string) => {
     if (k !== "medication" && k !== "pickup") return later([{ text: OFFER[k], forDraft: true }, { draft: { kind: k, body } }]);
@@ -756,7 +758,7 @@ export default function BuddyV2() {
         ) : t.look && child ? (
           <Them key={t.id} appear turnId={t.id}><div className="bubble them" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             <Found look={t.look} child={child} name={name} restored={t.restored}
-              onAsk={t.askable ? () => offer("inquiry", t.q ?? "") : undefined}
+              onAsk={t.askable ? () => askToo(t.q ?? "") : undefined}
               onEmpty={t.restored || t.emptyGroup === undefined ? undefined : () => {
                 const g = t.emptyGroup!;
                 if (g in emptyGroups.current && --emptyGroups.current[g] === 0) {
@@ -776,7 +778,7 @@ export default function BuddyV2() {
               return t.urgentCall || t.sendRaw ? <>
                 <span>{line}</span>
                 {t.urgentCall && <OrgCallCard />}
-                {t.sendRaw && <button type="button" className="lnk" style={{ alignSelf: "flex-start" }} onClick={() => { const raw = t.sendRaw!; setTurns((x) => x.map((v) => (v.id === t.id ? { ...v, sendRaw: undefined } : v))); add([{ text: OFFER.inquiry, forDraft: true }, { draft: { kind: "inquiry", body: raw } }]); }}>선생님께 그대로 전하기</button>}
+                {t.sendRaw && <button type="button" className="lnk" style={{ alignSelf: "flex-start" }} onClick={() => { const raw = t.sendRaw!; setTurns((x) => x.map((v) => (v.id === t.id ? { ...v, sendRaw: undefined } : v))); askToo(raw); }}>선생님께 그대로 전하기</button>}
               </> : line;
             })()}
           </div></Them>

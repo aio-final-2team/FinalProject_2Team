@@ -9,6 +9,7 @@ import time
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from contextvars import copy_context
 from datetime import date, datetime, timedelta
+from difflib import SequenceMatcher
 from functools import partial
 from pathlib import Path
 
@@ -293,6 +294,21 @@ def as_written(part, text):
     return written
 
 
+def own_words(part, text):
+    """AI가 카드 글을 옮기며 "내일"처럼 한두 마디를 보탰으면 보호자가 실제로 쓴 구절만 남긴다. 절반도 겹치지 않으면 그대로 두어 쓰지 않게 한다."""
+    part = as_written(part, text)
+    if not isinstance(part, str) or part in text:
+        return part
+    same = SequenceMatcher(None, part, text, autojunk=False).find_longest_match()
+    return text[same.b:same.b + same.size].strip() if same.size * 2 >= len(part) else part
+
+
+def care_only(pending):
+    """말로 고칠 칸이 있는 투약·귀가 카드만 AI에 보여 준다. 문의·상담 카드까지 주면 고칠 칸을 찾다가 답을 끝내지 못한다."""
+    cards = [card for card in (pending or {}).get("sends", ()) if card["type"] in ("medication", "pickup")]
+    return {"text": "\n".join(card.get("body") or pending["text"] for card in cards), "sends": cards} if cards else None
+
+
 def _known(proposal, chosen, text=None, before=()):
     """AI가 찾을 종류를 목록에 없는 말로 풀어 쓰면("겨울방학 일정") 어디를 열지 알 수 없다.
     그 줄만 빼면 보호자는 앱에 기록이 없는 줄 알아서, 답을 못 받은 것처럼 한 번 더 묻는다.
@@ -303,7 +319,7 @@ def _known(proposal, chosen, text=None, before=()):
         raise ModelError("계획 객체가 아니에요", format=True)
     sends = proposal.get("send")
     if text is not None and isinstance(sends, list):
-        sends = [dict(row, quote=as_written(row.get("quote"), text), **({"context": [as_written(part, text) for part in row["context"]]}
+        sends = [dict(row, quote=own_words(row.get("quote"), text), **({"context": [as_written(part, text) for part in row["context"]]}
                       if isinstance(row.get("context"), list) else {})) if isinstance(row, dict) else row for row in sends]
         proposal = dict(proposal, send=sends)
     patches = proposal.get("patches") or []
@@ -394,9 +410,10 @@ def plan(text, recent=(), opened=None, *, names=(), today=None, model=None, prev
     end = time.monotonic() + DEADLINE
     door = Door("묻고 전하기 계획", About(tuple(names)), model=model)
     system = PROMPT.read_text(encoding="utf-8") + f"\n오늘은 {today.isoformat()}({WEEKDAYS[today.weekday()]})이다."
+    shown = care_only(pending)
     try:
-        user = json.dumps(model_input(text, list(recent), opened, today, events, just_sent, chosen, pending), ensure_ascii=False)
-        before = [mask_sensitive(said) for said in (*list(recent)[-3:], *(row["text"] for row in (just_sent, pending) if row))]
+        user = json.dumps(model_input(text, list(recent), opened, today, events, just_sent, chosen, shown), ensure_ascii=False)
+        before = [mask_sensitive(said) for said in (*list(recent)[-3:], *(row["text"] for row in (just_sent, shown) if row))]
         proposal = first_answer(lambda: _known(door.json(system, user), chosen, text, before), deadline=DEADLINE, hedge_after=min(HEDGE_AFTER, DEADLINE))
     except Exception:  # 시간 초과·연결·형식 오류 모두 지금 방식으로 내려가요(ModelError 포함)
         return rule_plan(text)
