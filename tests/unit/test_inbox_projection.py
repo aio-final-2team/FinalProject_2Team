@@ -135,3 +135,4 @@ def test_mock_booked_followup_uses_the_db_bucket(monkeypatch):
     assert bucket == "needs_review"
     assert page["total"] == page["summary"]["teacher_now"] == 1
     assert page["summary"]["teacher_waiting"] == 0
+    print("[TEST] booked_followup_parity", dict(db_bucket=bucket, mock_teacher_now=page["total"], mock_teacher_waiting=page["summary"]["teacher_waiting"]))

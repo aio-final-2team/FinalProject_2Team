@@ -188,6 +188,7 @@ def test_bulk_bucket_reads_match_single_helpers_and_keep_query_count_flat(db_cli
     from app.modules.cards import commands
     from app.modules.requests import ports
     counts=[]
+    positive=[]
     for extra in (1,24,75):
         with seeded_db.begin() as conn:
             values=[dict(id=uuid4(),card=uuid4(),org=seed.ORG,room=seed.CLASS_STAR,child=seed.CHILD,
@@ -215,6 +216,18 @@ def test_bulk_bucket_reads_match_single_helpers_and_keep_query_count_flat(db_cli
                 cid=next(v["card"] for v in partials if v["id"]==row.request_id)
                 conn.execute(text("""INSERT INTO agent_reviews(org_id,dispatch_id,incident_id,input_version,seq,classroom_id,child_id,role,assignee_id,kind,purpose,status,card_id)
                     SELECT org_id,id,incident_id,input_version,seq,classroom_id,child_id,role,teacher_id,'reply_draft','reply','done',:card FROM agent_dispatch WHERE id=:id"""),dict(card=cid,id=did))
+            waiting=next(v for v in values if v["kind"]=="consultation" and v["status"]=="needs_info")
+            slot_card=uuid4()
+            conn.execute(text("""INSERT INTO cards(id,org_id,request_id,kind,status,assignee_id)
+                VALUES (:id,:org,:request,'consult_slots','pending',:teacher)"""),
+                dict(id=slot_card,org=seed.ORG,request=waiting["id"],teacher=seed.TEACHER))
+            slot=conn.scalar(text("""INSERT INTO consultation_slots(org_id,card_id,teacher_id,room_id,period,rank,status)
+                VALUES (:org,:card,:teacher,:room,tstzrange(now()+interval '2 days',now()+interval '2 days 30 minutes','[)'),1,'discarded') RETURNING id"""),
+                dict(org=seed.ORG,card=slot_card,teacher=seed.TEACHER,room=seed.ROOM))
+            conn.execute(text("""INSERT INTO consultation_bookings(org_id,request_id,slot_id,teacher_id,room_id,period,status,confirmed_by,created_at)
+                SELECT org_id,:request,id,teacher_id,room_id,period,'cancelled',:teacher,now()-interval '1 day'
+                FROM consultation_slots WHERE id=:slot"""),dict(request=waiting["id"],teacher=seed.TEACHER,slot=slot))
+            positive.append(str(waiting["card"]))
         query_count,_=_queries(db_client,"/overview")
         counts.append(query_count)
         with seeded_db.connect() as conn:
@@ -223,6 +236,12 @@ def test_bulk_bucket_reads_match_single_helpers_and_keep_query_count_flat(db_cli
             booked=commands.after_booking_many(conn,seed.ORG,cards,reqs)
             partials=[c for c in cards if reqs[c["request_id"]]["type"]=="inquiry"]
             passed=commands.passed_over_many(conn,seed.ORG,partials)
+            assert all(booked[cid] is True for cid in positive)
             assert all(booked.get(str(c["id"]),False)==commands.after_booking(conn,c,reqs[c["request_id"]]) for c in cards)
             assert all(passed[str(c["id"])]==commands.passed_over(conn,c) for c in partials)
+        first=db_client.get(BASE+"/cards?queue=teacher_now&size=100",headers=auth(seed.TEACHER)).json()
+        shown=list(first["items"])
+        for page in range(2,(first["total"]+99)//100+1):
+            shown+=db_client.get(BASE+f"/cards?queue=teacher_now&size=100&page={page}",headers=auth(seed.TEACHER)).json()["items"]
+        assert set(positive)<={r["id"] for r in shown}
     assert counts[0]==counts[1]==counts[2],counts
