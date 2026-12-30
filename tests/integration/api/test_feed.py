@@ -21,6 +21,7 @@ from app.core.constants import CONSENT_VERSION, MAX_PHOTO_BYTES, MAX_POST_BYTES
 from app.core.auth import issue_token
 from app.core.db import transaction
 from app.mock import feed, seed, store
+from tests.integration.api.notification_clock import notification_daytime as notification_daytime
 from tests.integration.api.helpers import BASE, err
 
 CLASS = f"{BASE}/classrooms/{seed.CLASS_STAR}"
@@ -1126,7 +1127,7 @@ def test_deleted_comment_keeps_its_place_only_while_replies_remain(client, paren
     assert client.get(path, headers=parent).json()["items"] == [] and count() == 0
 
 
-def test_comment_hearts_count_once_and_leave_no_notice(client, parent, parent_other, teacher):
+def test_comment_hearts_count_once_and_leave_no_notice(client, parent, parent_other, teacher, notification_daytime):
     own = post(client, teacher, root=ORG)
     c = reply(client, teacher, add_comment(client, parent, own["id"]))
     path, before = f"{BASE}/comments/{c['id']}/like", len(comment_notes(client, teacher))
@@ -1158,7 +1159,7 @@ def test_replies_and_hearts_follow_the_posts_own_access(client, parent, teacher,
                     json={"body": "[TEST]", "reply_to": mine["id"]}), 404, "NOT_FOUND")
 
 
-def test_reply_notices_reach_each_person_once(client, parent, parent_other, teacher, director):
+def test_reply_notices_reach_each_person_once(client, parent, parent_other, teacher, director, notification_daytime):
     own = post(client, teacher, root=ORG)
     seen = {name: len(comment_notes(client, a)) for name, a in
             {"parent": parent, "other": parent_other, "teacher": teacher, "director": director}.items()}
