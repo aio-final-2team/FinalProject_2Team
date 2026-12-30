@@ -262,8 +262,8 @@ def test_a_past_consultation_is_found_with_its_day(tour, planner, asked):
     row = {"type": "consultation", "status": "sent_or_booked", "status_label": "예약 확정", "updated_at": f"{back(60)}T01:00:00Z", "created_at": f"{back(60)}T01:00:00Z",
            "next_action": None, "hold_until": None, "child_id": str(seed.CHILD), "child_name": None}
     items = [{**row, "id": "00000000-0000-4000-8000-0000000000d1", "title": "[TEST] 주사위 놀이", "consult_start": f"{back(20)}T06:00:00Z"},
-             {**row, "id": "00000000-0000-4000-8000-0000000000d2", "title": "[TEST] 첫 적응", "status": "completed", "consult_start": f"{back(50)}T01:30:00Z"},
-             {**row, "id": "00000000-0000-4000-8000-0000000000d3", "title": "[TEST] 취소한 것", "status": "rejected", "consult_start": None}]
+             {**row, "id": "00000000-0000-4000-8000-0000000000d2", "title": "[TEST] 첫 적응", "status": "completed", "status_label": "완료", "consult_start": f"{back(50)}T01:30:00Z"},
+             {**row, "id": "00000000-0000-4000-8000-0000000000d3", "title": "[TEST] 취소한 것", "status": "rejected", "status_label": "상담 취소됨", "resolution": "cancelled", "consult_start": None}]
     page, seen = tour
     page.route("**/api/v1/requests?size=100", lambda r: r.fulfill(json={"items": [] if asked == "none" else items, "total": 3, "page": 1, "size": 100}))
     start, end = {"before": (back(30), back(8)), "elsewhere": (back(6), back(1))}.get(asked, (None, None))
