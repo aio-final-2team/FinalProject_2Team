@@ -6376,6 +6376,28 @@ paths:
           type: string
           format: date
           title: Date
+      - name: days
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 31
+          minimum: 1
+          description: date를 마지막 날로 포함하는 기간(최대 31일). 생략하면 기존 하루 조회
+          default: 1
+          title: Days
+        description: date를 마지막 날로 포함하는 기간(최대 31일). 생략하면 기존 하루 조회
+      - name: child_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          description: 특정 아이의 기록만 조회
+          title: Child Id
+        description: 특정 아이의 기록만 조회
       responses:
         '200':
           description: Successful Response
@@ -12300,6 +12322,12 @@ components:
             $ref: '#/components/schemas/DailyRecordOut'
           type: array
           title: Items
+        previous_date:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Previous Date
       type: object
       required:
       - items

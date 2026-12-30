@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { useClassPhotos } from "@/api/classPhotos";
 import { SAID_LABEL, careSaid, careSaidShort, useCareRequests, type CareItem } from "@/api/care";
@@ -11,6 +11,7 @@ import PhotoViewer, { type ViewFace } from "./PhotoViewer";
 import { Face, thisWeek, useClassId, useKids, type CareNote } from "./media";
 import { useTodayNotes } from "./NotesFlowV2";
 import RecordSheet from "./RecordSheet";
+import { PAST_WINDOW_DAYS, groupPastRecords, prevDay, type PastRecordsPage } from "./pastRecords";
 import { hm, mdText } from "./when";
 import { Fail } from "./OnState";
 
@@ -19,7 +20,7 @@ import { Fail } from "./OnState";
  * 12/21 성주: 등원 시각·보호자는 서버에 데이터가 없어 뺀다. 처리·기록은 이 화면 안 시트로(페이지 이동 줄이기).
  * API: care-requests(+care-decisions), classrooms/{id}/records?date(+POST), 오늘 반 사진 children 묶음, daily-notes?date.
  */
-type Rec = { id: string; child_id: string; body: string; created_at: string };
+type Rec = { id: string; child_id: string; body: string; note_date?: string; created_at: string };
 type Ph = { id: string; file_url: string; faces?: ViewFace[] };
 
 function Thumb({ p, onClick }: { p: Ph; onClick: () => void }) {
@@ -53,6 +54,68 @@ function CareNotes({ notes }: { notes: CareNote[] }) {
   );
 }
 
+/** 지난 관찰 기록. 눌러서 펼치고, 수정·삭제 없이 보기만 한다(오늘 기록과 섞이지 않게 분리) */
+function PastRecords({ cls, childId, today }: { cls: string; childId: string; today: string }) {
+  const [open, setOpen] = useState(false);
+  const yesterday = prevDay(today);
+  const past = useInfiniteQuery({
+    queryKey: ["v2-child-past-records", cls, childId, yesterday],
+    enabled: open && !!cls && !!childId,
+    initialPageParam: yesterday,
+    queryFn: async ({ pageParam }) => {
+      const fetchWindow = (endDate: string) =>
+        api<PastRecordsPage>(`/api/v1/classrooms/${cls}/records?date=${endDate}&days=${PAST_WINDOW_DAYS}&child_id=${childId}`);
+      const first = await fetchWindow(pageParam);
+      if (first.items.length === 0 && first.previous_date) {
+        return fetchWindow(first.previous_date);
+      }
+      return first;
+    },
+    getNextPageParam: (last) => last.previous_date ?? undefined,
+  });
+  const groups = groupPastRecords(past.data?.pages.flatMap((p) => p.items) ?? [], today);
+
+  return (
+    <div style={{ borderTop: "1px solid var(--sep)", paddingTop: 10, display: "flex", flexDirection: "column", gap: 8 }}>
+      <button type="button" className="btn gray sm" style={{ alignSelf: "flex-start" }} aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+        {open ? "지난 기록 접기" : "지난 기록 보기"}
+      </button>
+      {open && (
+        <>
+          <p className="cap">지난 기록은 보기만 할 수 있어요. 새 기록은 오늘로 저장돼요.</p>
+          {past.isPending && <p className="cap">지난 기록을 불러오는 중이에요</p>}
+          {past.isError && !groups.length && (
+            <div style={{ display: "flex", flexDirection: "column", gap: 6, alignItems: "flex-start" }}>
+              <Fail>지난 기록을 불러오지 못했어요.</Fail>
+              <button type="button" className="btn gray sm" onClick={() => void past.refetch()}>다시 불러오기</button>
+            </div>
+          )}
+          {!past.isPending && !past.isError && !groups.length && <p className="cap">지난 기록이 아직 없어요</p>}
+          {groups.map((g) => (
+            <div key={g.date} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+              <p className="cap num" style={{ color: "var(--blue-ink)", fontWeight: 700, paddingTop: 4 }}>{g.label}</p>
+              <div className="list">
+                {g.items.map((r) => (
+                  <div key={r.id} className="li" style={{ flexDirection: "column", alignItems: "flex-start", gap: 2 }}>
+                    <p style={{ fontSize: 15, lineHeight: 1.5, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{r.body}</p>
+                    <p className="cap num">{hm(r.created_at)}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+          {past.hasNextPage && (
+            <button type="button" className="btn gray sm" style={{ alignSelf: "flex-start" }} disabled={past.isFetchingNextPage} onClick={() => void past.fetchNextPage()}>
+              {past.isFetchingNextPage ? "불러오는 중이에요" : "이전 기록 더 보기"}
+            </button>
+          )}
+          {past.isFetchNextPageError && <Fail>이전 기록을 더 불러오지 못했어요. 다시 눌러 주세요.</Fail>}
+        </>
+      )}
+    </div>
+  );
+}
+
 export default function ChildV2() {
   const [q] = useSearchParams();
   const id = q.get("id") ?? "";
@@ -81,7 +144,7 @@ export default function ChildV2() {
   const kid = kids.data?.find((k) => k.id === id);
   const name = (cid: string) => kids.data?.find((k) => k.id === cid)?.display_name ?? "";
   const open = (care.data ?? []).filter((c) => c.child_id === id && !done[c.id] && (c.status === "received" || c.status === "assigned"));
-  const mine = (recs.data ?? []).filter((r) => r.child_id === id).sort((a, b) => a.created_at.localeCompare(b.created_at));
+  const mine = (recs.data ?? []).filter((r) => r.child_id === id && (!r.note_date || r.note_date === today)).sort((a, b) => a.created_at.localeCompare(b.created_at));
   const photoIds = day.data?.children.find((g) => g.child_id === id)?.photo_ids ?? [];
   const photos = (day.data?.items ?? []).filter((p) => photoIds.includes(p.id)) as Ph[];
   const note = notes.data?.find((n) => n.child_id === id);
@@ -117,7 +180,7 @@ export default function ChildV2() {
             <div className="list">
               {mine.map((r) => (
                 <div key={r.id} className="li" style={{ flexDirection: "column", alignItems: "flex-start", gap: 2 }}>
-                  <p style={{ fontSize: 15, lineHeight: 1.5 }}>{r.body}</p>
+                  <p style={{ fontSize: 15, lineHeight: 1.5, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{r.body}</p>
                   <div className="row" style={{ gap: 10, alignItems: "center" }}>
                     <p className="cap num">{hm(r.created_at)}</p>
                     {askDel === r.id ? (
@@ -135,6 +198,7 @@ export default function ChildV2() {
               ))}
             </div>
           ) : <p className="cap">오늘 기록이 없어요</p>}
+          <PastRecords key={id} cls={cls} childId={id} today={today} />
         </section>
 
         <section className="card">
