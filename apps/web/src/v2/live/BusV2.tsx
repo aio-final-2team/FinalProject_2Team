@@ -6,7 +6,7 @@ import { hourKST } from "@/domain/datetime";
    다른 폰·다른 반 선생님도 같은 운행을 보고, 시작한 선생님은 다른 기기에서도 이어서 운행한다. 이 기기 저장은 화면을 바로 띄우는 용도. */
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "@/api/client";
 import { Back, Chev } from "./Icons";
 import { OnLine, OnState, LoadFail, Fail } from "./OnState";
@@ -72,6 +72,7 @@ export function BusBand() {
 }
 
 export function BusV2() {
+  const qc = useQueryClient();
   const [run, setRun] = useState<Saved | null>(readRun);
   const [ended, setEnded] = useState<{ run: Saved; auto: boolean } | null>(null);
   const routes = useRoutes();
@@ -82,6 +83,7 @@ export function BusV2() {
   const [err, setErr] = useState("");
   const items = routes.data?.items ?? [];
   const chosen = items.find((r) => r.id === (pick ?? (items.length === 1 ? items[0].id : null)));
+  const shownDir = chosen?.running?.direction ?? dir;
   /* 서버가 기준: 다른 기기에서 내가 시작한 운행은 이어 받고, 서버에서 끝난 운행은 이 기기에서도 끝낸다. */
   useEffect(() => {
     if (!routes.data) return;
@@ -99,12 +101,16 @@ export function BusV2() {
     try {
       const r = await api<Run>(`/api/v1/bus/routes/${chosen.id}/runs`, { method: "POST", body: JSON.stringify({ direction: dir }) });
       const s = { ...r, route_name: chosen.name };
-      startedHere.current = Date.now(); saveRun(s); setRun(s);
+      startedHere.current = Date.now(); saveRun(s); setRun(s); setEnded(null);
     } catch (e) {
       setErr(e instanceof ApiError && e.status === 409 ? "이 노선은 이미 운행 중이에요. 다른 선생님이 시작했는지 확인해 주세요." : "운행을 시작하지 못했어요. 다시 눌러 주세요.");
     } finally { setBusy(false); }
   };
-  const finish = (r: Saved, auto: boolean) => { saveRun(null); setRun(null); setEnded({ run: r, auto }); };
+  const finish = (r: Saved, auto: boolean) => {
+    saveRun(null); setRun(null); setEnded({ run: r, auto }); setErr("");
+    qc.setQueryData<{ items: Route[] }>(["v2-bus-routes"], (old) => old && ({ items: old.items.map((route) => route.running?.id === r.id ? { ...route, running: null } : route) }));
+    void qc.invalidateQueries({ queryKey: ["v2-bus-routes"] });
+  };
 
   const err403 = routes.error instanceof ApiError && routes.error.status === 403;
   return (
@@ -137,7 +143,7 @@ export function BusV2() {
                 <p className="ihead">방향</p>
                 <div className="rdays two" role="radiogroup" aria-label="방향">
                   {(["inbound", "outbound"] as Dir[]).map((d) => (
-                    <button key={d} type="button" role="radio" aria-checked={dir === d} className={dir === d ? "on" : ""} onClick={() => setDir(d)}>{DIR[d]}</button>
+                    <button key={d} type="button" role="radio" aria-checked={shownDir === d} className={shownDir === d ? "on" : ""} disabled={!!chosen?.running} onClick={() => setDir(d)}>{DIR[d]}</button>
                   ))}
                 </div>
                 {chosen && chosen.stops.length > 0 && (
