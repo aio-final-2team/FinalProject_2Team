@@ -15,7 +15,7 @@ from app.core.config import settings
 from app.core.db import transaction
 from app.core.photos import profile_view
 from app.core.errors import ApiError
-from app.core.note_content import restore_supplies, supplies_changed, validate_content
+from app.core.note_content import corrected_meals, restore_supplies, supplies_changed, validate_content
 from app.core.consents import require_complete
 from app.core.care import note_content, sync_request_note
 from app.core.constants import LATE_NOTE_REQUEST_NOTICE, NOTE_REQUEST_TYPES, notification_title
@@ -571,6 +571,7 @@ def correct(user, note_id, body):
         now = datetime.now(KST)
         content = restore_supplies(body.content.model_dump(mode="json", exclude_none=True), [], [],
             connection.scalar(text("SELECT supplies FROM daily_note_inputs WHERE id=:id"), {"id": note["input_id"]}))
+        content = corrected_meals(note["content"], content)
         updated = connection.execute(text("""
             UPDATE daily_notes SET content=CAST(:content AS jsonb), corrected_at=:now, version=version+1,
                 supplies_checked_at=CASE WHEN :changed THEN NULL ELSE supplies_checked_at END

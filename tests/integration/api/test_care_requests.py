@@ -34,6 +34,8 @@ def care_backend(request, monkeypatch):
 def create(client, parent, kind="medication", **extra):
     payload = {"client_request_id": str(uuid4()), "type": kind, "child_id": str(seed.CHILD),
                "body": "[TEST] 보호자가 적은 원문 2mL\n점심 뒤 1회"}
+    if kind == "medication":
+        payload.update(medication_name="[TEST] 시럽", medication_dose="2mL", medication_time="점심 뒤")
     if kind == "pickup":
         payload["pickup_guardian_id"] = str(seed.PARENT)
     return client.post(BASE + "/requests", headers=parent, json={**payload, **extra})
@@ -246,7 +248,7 @@ def test_note_lines_show_current_care_state_and_sync_completion(client, parent, 
         return note, next(line for line in note["content"]["items"] if line["source"]["request_id"] == rid)
     original, line = note_line()
     assert line["key"] == kind and line["request_status"] == "received"
-    expected = ("투약 요청을 받았어요. 선생님이 내용을 확인하고 있어요." if kind == "medication" else
+    expected = ("[TEST] 시럽 2mL, 점심 뒤 투약 요청이 있었어요(아직 투약 완료 표시 전이에요)" if kind == "medication" else
                 "하늘이 보호자 인계 요청이 있었어요")
     assert line["value"] == expected
     before = line["value"]
@@ -257,6 +259,8 @@ def test_note_lines_show_current_care_state_and_sync_completion(client, parent, 
         current, line = note_line()
         assert line["request_status"] == expected
         value = before + " — " + response.json()["care"]["result_line"] if kind == "pickup" and action == "complete" else before
+        if kind == "medication" and action == "complete":
+            value = "[TEST] 시럽 2mL, 점심 뒤 — 투약 완료 처리했어요"
         assert line["value"] == value
     # 알림장 확인·발송은 요청의 실제 완료를 대신하지 않아요. 읽기용 상태를 저장하지 않아요.
     result = client.patch(f"{BASE}/daily-notes/{original['id']}", headers=teacher,
@@ -430,7 +434,7 @@ def test_unregistered_pickup_notice_distinguishes_identity_and_request(client, p
     ({"medication_name": "[TEST] 약", "medication_dose": "  "}, ["medication_dose", "medication_time"]),
     ({"medication_name": "[TEST] 약", "medication_dose": "2.5mL", "medication_time": "점심 뒤"}, [])])
 def test_medication_missing_values_are_shown_without_guessing(client, parent, teacher, fields, missing):
-    result = create(client, parent, **fields)
+    result = create(client, parent, **{k: fields.get(k) for k in ("medication_name", "medication_dose", "medication_time")})
     assert result.status_code == 202, result.text
     rid = result.json()["request"]["id"]
     detail = client.get(f"{BASE}/requests/{rid}", headers=teacher).json()
@@ -575,7 +579,7 @@ def test_staff_care_reject_requires_reason_and_notifies_parent(client, parent, t
     detail = client.get(f"{BASE}/requests/{rid}", headers=parent).json()
     assert detail["request"]["resolution"] == "rejected"
     assert detail["rejection"] == {"reason_code": "other", "reason_text": "[TEST] 약을 다시 확인해 주세요"}
-    assert detail["request"]["status_label"] == "처리할 수 없는 요청이에요"
+    assert detail["request"]["status_label"] == ("투약하지 않음" if kind == "medication" else "처리할 수 없는 요청이에요")
     event = next(e for e in events(care_backend, rid) if e["detail"].get("care_decision") == "reject")
     assert event["action"] == "dismissed" and str(event["actor_id"]) == str(seed.TEACHER)
     notice = next(n for n in notices(care_backend, rid) if n["kind"] == "care_rejected")

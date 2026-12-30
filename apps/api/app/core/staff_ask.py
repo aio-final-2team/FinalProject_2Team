@@ -233,6 +233,8 @@ def _response(draft, toolbox, records, requests, allergies, named, sources, writ
             care_count = OTHER_CARE_NOTE
         else:
             scoped = [row for row in requests if not named or not named.get("mine") or row["child_name"] in named["mine"]]
+            today = datetime.now(KST).date()
+            scoped = [row for row in scoped if (row.get("care_date") or row["created_at"].astimezone(KST).date()) == today]
             counts = ", ".join(f"{label} {n}건" for kind, label in CARE_LABELS.items()
                                if (n := sum(row["type"] == kind for row in scoped)))
             care_count = f"아직 안 끝난 {counts}도 있어요. ‘오늘 케어’ 화면에서 확인해 주세요." if counts else ""

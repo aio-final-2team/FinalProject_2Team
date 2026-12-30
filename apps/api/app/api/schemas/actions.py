@@ -195,6 +195,7 @@ class NoteLine(BaseModel):
     label: str = Field(min_length=1)
     value: str = Field(min_length=1)
     source: NoteSource
+    meal_photo_hidden: bool = Field(default=False, description="정정한 식단의 옛 참고 사진을 숨겨요")
 
     @model_validator(mode="after")
     def child_source(self):

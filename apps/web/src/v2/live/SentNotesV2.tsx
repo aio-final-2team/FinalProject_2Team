@@ -370,7 +370,7 @@ export function NoteBody({ items, child, date }: { items: Note["content"]["items
           <div key={l.key + i}>
             <p className="npart-k">{receivedLabel(l, child)}</p>
             {isCareLine(l) ? <CareLines items={lines} /> : <p className="npart-v">{noMd(l.value)}</p>}
-            {l.key === "meal" && date && <MealPhotoOf date={date} />}
+            {l.key === "meal" && !l.meal_photo_hidden && date && <MealPhotoOf date={date} />}
             {from && <p className="cap" style={{ marginTop: 4 }}>{from}에서</p>}
           </div>
         );

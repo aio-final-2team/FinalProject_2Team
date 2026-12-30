@@ -29,3 +29,14 @@ def supplies_changed(before, after):
     def values(content):
         return [line["value"].strip() for line in content.get("items", []) if line["key"] == "supplies"]
     return values(before) != values(after)
+
+
+def corrected_meals(before, after):
+    """바꾼 식단은 그 아이의 본문에서만 옛 사진·출처와 분리해요."""
+    old = [line for line in before["items"] if line["key"] == "meal"]
+    changed = [line["value"].strip() for line in old] != [
+        line["value"].strip() for line in after["items"] if line["key"] == "meal"]
+    hidden = changed or any(line.get("meal_photo_hidden") for line in old)
+    return {**after, "items": [
+        {**line, "meal_photo_hidden": True, "source": {"type": "teacher_input"}}
+        if line["key"] == "meal" and hidden else line for line in after["items"]]}

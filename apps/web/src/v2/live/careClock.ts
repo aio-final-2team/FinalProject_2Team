@@ -19,8 +19,8 @@ export const kstMinutes = (now = Date.now()) => {
  * 시각이 지났는데 아직 안 끝난 일인가. 숫자 시각이 있고 할 날(care_date)이 오늘인 건만 본다. 어제 부탁한 오늘 약도 센다(12/24).
  * 시각이 없는 투약('점심 식후')은 언제까지인지 알 수 없어서 지났다고 하지 않는다.
  */
-export const isLate = (c: Pick<CareItem, "status" | "care_date" | "created_at" | "updated_at">, time: string | null, now = Date.now()) => {
-  const minutes = clockMinutes(time);
+export const isLate = (c: Pick<CareItem, "status" | "care_date" | "created_at" | "updated_at" | "sort_minute">, time: string | null, now = Date.now()) => {
+  const minutes = c.sort_minute ?? clockMinutes(time);
   const open = c.status === "received" || c.status === "assigned";
   const today = new Date(now + 9 * 3600_000).toISOString().slice(0, 10);
   return open && minutes !== null && careDay(c) === today && minutes < kstMinutes(now);

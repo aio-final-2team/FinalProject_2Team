@@ -7,7 +7,7 @@ from uuid import UUID, uuid4
 from agents.graphs.daily_note import source_request_ids
 from app.core.photos import profile_view
 from app.core.errors import ApiError
-from app.core.note_content import restore_supplies, supplies_changed, validate_content
+from app.core.note_content import corrected_meals, restore_supplies, supplies_changed, validate_content
 from app.core.consents import require_complete
 from app.core.care import note_content, sync_request_note
 from app.core.constants import CARE_REQUEST_TYPES, LATE_NOTE_REQUEST_NOTICE, NOTE_REQUEST_TYPES
@@ -355,6 +355,7 @@ def correct(user, note_id, body):
         _check_sources(user, body.content, note.child_id)
         content = restore_supplies(body.content.model_dump(exclude_none=True), [], [],
                                    store.state().note_inputs[note.input_id].supplies)
+        content = corrected_meals(note.content, content)
         if supplies_changed(note.content, content):
             note.supplies_checked_at = None
         note.content = content
