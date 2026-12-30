@@ -153,17 +153,21 @@ NAMED_DAYS = 31  # 행사 이름으로 말한 날을 찾을 앞뒤 범위예요.
 
 
 def named_days(user, today):
-    """보호자가 "개학날"처럼 행사 이름으로 말한 날을 AI가 찾을 수 있게, 보호자 달력에 보이는 일정의 이름과 날만 줘요.
+    return days_around(user, today)[0]
+
+
+def days_around(user, today):
+    """(이름 붙은 날, 원이 쉬는 날). 쉬는 날은 주말·공휴일·확인한 휴원과 방학이고, 여러 날 투약·귀가에서 빼요. 보호자가 "개학날"처럼 행사 이름으로 말한 날을 AI가 찾을 수 있게, 보호자 달력에 보이는 일정의 이름과 날만 줘요.
     날짜가 엇갈려 확인 중인 행사는 달력처럼 빠져요."""
     from app import backend
 
     around = timedelta(days=NAMED_DAYS)
-    rows = []
-    for e in backend.calendar.listing(user, today - around, today + around)["items"]:
+    rows, listed = [], backend.calendar.listing(user, today - around, today + around)
+    for e in listed["items"]:
         row = {"name": e["title"], "from": dated(e["date"]), "to": dated(e["end_date"] or e["date"]), "closed": bool(e["closed"])}
         if row not in rows:
             rows.append(row)
-    return rows
+    return rows, set(listed["closed_days"])
 
 
 def meeting_days(user, events, checks=()):
