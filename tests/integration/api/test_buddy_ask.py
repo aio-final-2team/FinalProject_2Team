@@ -407,7 +407,8 @@ def test_edited_text_drops_prefilled_values_it_no_longer_says(tour, planner):
 
 
 @pytest.mark.parametrize("dose", ["2.5ml", "15ml"])
-def test_edited_dose_does_not_keep_the_old_number_inside_it(tour, planner, dose):
+@pytest.mark.parametrize("reread_current", [False, True], ids=["same_blank", "new_dose"])
+def test_edited_dose_does_not_keep_the_old_number_inside_it(tour, planner, dose, reread_current):
     """글을 5ml→2.5ml로 고쳐도 '5ml'가 글자 일부로 남아 있어 예전 양이 선생님께 가던 것"""
     page, _ = tour
     planner.plans["[TEST]"] = {"look": [], "send": {"type": "medication", "date": None, "care": {"medication_name": "해열제", "medication_dose": "5ml"}}, "risk_level": "normal"}
@@ -419,9 +420,21 @@ def test_edited_dose_does_not_keep_the_old_number_inside_it(tour, planner, dose)
     assert card.get_by_label("양", exact=True).input_value() == "5ml"
     card.get_by_label("선생님께 보낼 말").fill(f"[TEST] 해열제 {dose} 먹여 주세요")
     assert card.get_by_label("양", exact=True).input_value() == ""
+    if reread_current:
+        # 이번에는 AI가 고친 양을 읽는다. 빈 칸→새 양은 실제 카드 변경이므로 먼저 보여야 한다.
+        planner.plans["[TEST]"]["send"]["care"]["medication_dose"] = dose
     send_button(card).click()
+    if reread_current:
+        from playwright.sync_api import expect
+        expect(card.get_by_label("양", exact=True)).to_have_value(dose)
+        assert not posts, "새 양을 보여 주기 전에 보내면 안 돼요"
+        send_button(card).click()
     card.wait_for(state="detached")
-    assert posts[0]["medication_name"] == "해열제" and "medication_dose" not in posts[0], posts
+    assert posts[0]["medication_name"] == "해열제", posts
+    if reread_current:
+        assert posts[0]["medication_dose"] == dose, posts
+    else:
+        assert "medication_dose" not in posts[0], posts  # 옛 5ml만 내면 검증 뒤 계속 빈 칸이라 한 번에 보낸다.
 
 
 def test_picked_guardian_stays_visible_after_editing_the_text(tour, planner, client, parent):
