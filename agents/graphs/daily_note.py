@@ -470,7 +470,7 @@ def care_lines(requests, *, existing=()) -> list[dict]:
             fields = [care.get(k) for k in MEDICATION_FIELDS]
             complete = not care.get("missing_fields") and all(fields)
             if not complete:
-                value = "투약 요청이 있어요. 정보를 확인해 주세요."
+                value = "투약 요청을 받았어요. 선생님이 내용을 확인하고 있어요."
             else:
                 value = f"{fields[0]} {fields[1]}, {fields[2]}"
             if not care.get("completed_at") and not care.get("missing_fields") and all(fields):
@@ -490,7 +490,7 @@ def care_lines(requests, *, existing=()) -> list[dict]:
                 identity = f"{name}{f'({relation})' if relation else ''}"
                 value = f"{identity} {time_label} 인계 요청이 있었어요" if time_label else f"{identity} 인계 요청이 있었어요"
             else:
-                value = "귀가 요청이 있어요. 정보를 확인해 주세요."
+                value = "하원 요청을 받았어요. 선생님이 내용을 확인하고 있어요."
                 if time_label:
                     value += f" 희망 시각은 {time_label}예요."
         if care.get("completed_at") and care.get("result_line") and not care.get("missing_fields"):

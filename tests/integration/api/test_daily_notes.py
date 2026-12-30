@@ -365,8 +365,8 @@ def test_late_request_reopens_unsent_note_and_notifies_batch_owner_once(
         assert current["status"] == "needs_check" and current["confirmed_at"] is None
         assert len(missed) == 1 and missed[0]["kind"] == "sensitive"
         [line] = [line for line in current["content"]["items"] if line["source"]["request_id"] == rid]
-        safe_value = "투약 요청이 있어요. 정보를 확인해 주세요." if request_type == "medication" else (
-            "귀가 요청이 있어요. 정보를 확인해 주세요.")
+        safe_value = "투약 요청을 받았어요. 선생님이 내용을 확인하고 있어요." if request_type == "medication" else (
+            "하원 요청을 받았어요. 선생님이 내용을 확인하고 있어요.")
         assert line["key"] == request_type and line["value"] == safe_value
         assert missed[0]["item_key"] == request_type and missed[0]["sentence"] == line["value"]
         assert missed[0]["problem"] == "초안 뒤에 온 보호자 요청을 줄로 넣었어요."
@@ -1107,9 +1107,9 @@ def test_guardian_fixture_requests_reach_only_their_day_and_child(
             if req["type"] == "medication" and (
                     care.get("missing_fields") or not all(care.get(field) for field in (
                         "medication_name", "medication_dose", "medication_time"))):
-                expected_value = "투약 요청이 있어요. 정보를 확인해 주세요."
+                expected_value = "투약 요청을 받았어요. 선생님이 내용을 확인하고 있어요."
             elif req["type"] == "pickup" and not care.get("pickup_name"):
-                expected_value = "귀가 요청이 있어요. 정보를 확인해 주세요."
+                expected_value = "하원 요청을 받았어요. 선생님이 내용을 확인하고 있어요."
             assert (requests[rid]["type"], requests[rid]["text"]) == (req["type"], req["body"])
             assert (lines[rid]["key"], lines[rid]["value"]) == (req["type"], expected_value)
         checks = [c for c in note["open_checks"] if str(c.get("request_id")) in fixture_ids]
