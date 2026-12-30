@@ -332,12 +332,13 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
       )}
 
       {c.kind === "rule_proposal" && c.rule && (
-        <Section title={`${AGENT.memory}가 제안하는 규칙`}>
+        <Section title="AI 답변 규칙 제안">
+          <p className="px-1 text-sub text-ink2">선생님이 ‘{REASON_LABEL[c.rule.reasonCode] ?? c.rule.reasonCode}’로 답변 초안을 여러 번 거절했어요. 같은 문제가 반복되지 않도록 AI가 제안했어요.</p>
           <div className="rounded-2xl bg-lav-tint px-4 py-3.5">
-            <b className="block text-caption font-bold text-lav">{REASON_LABEL[c.rule.reasonCode] ?? c.rule.reasonCode}</b>
+            <b className="block text-caption font-bold text-lav">AI가 다음 초안에 참고할 내용</b>
             <p className="mt-1 text-[15px] leading-relaxed">{c.rule.text}</p>
           </div>
-          <p className="px-1 text-sub text-ink2">같은 이유로 세 번 이상 거절해서 제안한 규칙이에요. 켜면 에이전트가 비슷한 카드를 만들 때 참고할 수 있어요.</p>
+          <p className="px-1 text-sub text-ink2">켜면 앞으로 비슷한 답변 초안을 만들 때 참고해요. 학부모에게 답변을 자동으로 보내지는 않아요.</p>
         </Section>
       )}
       {c.kind === "rule_proposal" ? null : c.messages && c.messages.length > 1 ? (
@@ -680,7 +681,7 @@ function RuleActions({ c }: { c: Card }) {
     );
   return (
     <div className="grid grid-cols-[1fr_2fr] gap-2">
-      <Button variant="gray" loading={decide.isPending} onClick={() => go("decline")}>거절</Button>
+      <Button variant="gray" loading={decide.isPending} onClick={() => go("decline")}>제안 거절</Button>
       <Button loading={decide.isPending} onClick={() => go("activate")}>규칙 켜기</Button>
     </div>
   );

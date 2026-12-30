@@ -145,16 +145,16 @@ function RuleProposal({ d, back }: { d: Detail; back: { to: string; label: strin
   };
   return (
     <>
-      <header className="hd sm"><div className="f1"><Link to={back.to} className="back"><Back />{back.label}</Link><h1>답변 규칙 제안</h1></div></header>
+      <header className="hd sm"><div className="f1"><Link to={back.to} className="back"><Back />{back.label}</Link><h1>AI 답변 규칙 제안</h1></div></header>
       <main className="main">
         {rule ? (
           <section className="card" style={{ gap: 14 }}>
-            <div><p className="hl">AI가 제안한 규칙</p><p className="fn">같은 이유로 여러 번 거절한 답변을 바탕으로 만들었어요.</p></div>
-            <div><p className="cap">{REASON_LABEL[rule.reason_code] ?? rule.reason_code}</p><p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{rule.rule_text}</p></div>
-            <p className="fn">켜면 AI가 비슷한 답변을 만들 때 참고해요.</p>
+            <div><p className="hl">앞으로 이 규칙을 사용할까요?</p><p className="fn">선생님이 ‘{REASON_LABEL[rule.reason_code] ?? rule.reason_code}’로 답변 초안을 여러 번 거절했어요. 같은 문제가 반복되지 않도록 AI가 제안했어요.</p></div>
+            <div><p className="cap">AI가 다음 초안에 참고할 내용</p><p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{rule.rule_text}</p></div>
+            <p className="fn">켜면 앞으로 비슷한 답변 초안을 만들 때 참고해요. 학부모에게 답변을 자동으로 보내지는 않아요.</p>
             {error && <p className="fn" role="alert">{error}</p>}
             <div className="row" style={{ gap: 8 }}>
-              <button type="button" className="btn gray f1" disabled={decide.isPending} onClick={() => void act("decline")}>거절</button>
+              <button type="button" className="btn gray f1" disabled={decide.isPending} onClick={() => void act("decline")}>제안 거절</button>
               <button type="button" className="btn pri f1" disabled={decide.isPending} onClick={() => void act("activate")}>{decide.isPending ? "처리하는 중" : "규칙 켜기"}</button>
             </div>
           </section>
