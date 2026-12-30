@@ -173,8 +173,12 @@ def test_home_pickup_form_with_empty_text_is_sent_and_teacher_sees_time_and_rela
     page.get_by_label("관계", exact=True).fill("이모")
     page.get_by_role("group", name="시간 고르기").get_by_role("button", name="16:30").click()
     assert page.get_by_label("선생님께 보낼 말").input_value() == ""
-    send_button(page.get_by_role("region", name="보내기 전에 확인")).click()
-    page.get_by_text("하원으로 선생님께 전했어요").wait_for()
+    # #937: 접수 종류 문구 대신 실제 202 응답과 교사 화면의 저장된 칸을 봐요.
+    card = page.get_by_role("region", name="보내기 전에 확인")
+    with page.expect_response(lambda r: r.request.method == "POST" and r.url.endswith(f"{BASE}/requests")) as done:
+        send_button(card).click()
+    assert done.value.status == 202
+    card.wait_for(state="detached")
     assert ("POST", f"{BASE}/requests") in posts
     items = client.get(f"{BASE}/care-requests?size=50", headers=teacher).json()["items"]
     mine = next(i for i in items if i["type"] == "pickup" and "김미영" in (i.get("body") or i.get("title") or ""))

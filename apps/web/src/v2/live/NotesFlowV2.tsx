@@ -312,7 +312,7 @@ function ActivityStep({ onBack, onStarted, onDraftGone, redoInput, inputId }: {
           <section className="card" style={{ display: "grid", gap: 10 }}>
             <AiLine who={AGENT.photo} tone="warn">{noPhotos ? "오늘 올린 사진이 없어 활동 후보를 만들지 못했어요. 오늘 반 활동을 직접 써 주세요." : "활동 후보를 찾지 못했어요. 오늘 반 활동을 직접 써 주세요."}</AiLine>
             <label className="cap" style={{ fontWeight: 700, color: "var(--ink2)" }}>오늘 반 활동</label>
-            <EditField label="오늘 반 활동" max={2000} value={manual} onChange={setManual} placeholder="예) 낙엽을 주워 크기대로 놓아 봤어요." />
+            <EditField label="오늘 반 활동" persisted max={2000} value={manual} onChange={setManual} placeholder="예) 낙엽을 주워 크기대로 놓아 봤어요." />
             <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
               {!noPhotos ? <button type="button" className="ln" disabled={working || suggest.isPending} onClick={requestSuggestions} style={{ width: "auto", color: "var(--blue-ink)", fontWeight: 700, minHeight: 44 }}>↻ 활동 후보 다시 찾기</button> : <span />}
               <span className="cap num">{manual.length} / 2000</span>

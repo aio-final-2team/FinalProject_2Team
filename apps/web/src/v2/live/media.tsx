@@ -138,12 +138,13 @@ export function LenNote({ value, max }: { value: string; max: number }) {
 
 /** soft: 넘친 글을 자르지 않고 LenNote로 알린다(부르는 쪽이 저장을 막는다). 아니면 max에서 입력이 멈춘다.
     고치기: 글이 있던 자리에서 바로 고친다(모든 화면 공통). 누르면 바로 입력할 수 있게 커서를 끝에 두고, 글 길이만큼 늘어난다 */
-export function EditField({ value, onChange, label, max, soft, small, placeholder, still }: { /** 화면에 처음부터 열려 있는 칸: 커서를 옮기지 않고 테두리도 누를 때만 진하게 */ still?: boolean; value: string; onChange: (v: string) => void; label: string; max: number; soft?: boolean; small?: boolean; placeholder?: string }) {
+export function EditField({ value, onChange, label, max, soft, small, placeholder, still, persisted }: { /** 화면에 처음부터 열려 있는 칸: 커서를 옮기지 않고 테두리도 누를 때만 진하게 */ still?: boolean; /** 자동 저장된 칸은 뒤로 갈 때 버리기 확인에서 제외 */ persisted?: boolean; value: string; onChange: (v: string) => void; label: string; max: number; soft?: boolean; small?: boolean; placeholder?: string }) {
   const fit = (el: HTMLTextAreaElement | null) => { if (el) { el.style.height = "auto"; el.style.height = `${el.scrollHeight + 2}px`; } };
   return (
     <>
     <textarea
       className={`field edit-field${still ? " still" : ""}`}
+      data-nodraft={persisted ? "" : undefined}
       aria-label={label}
       placeholder={placeholder}
       maxLength={soft ? undefined : max}
