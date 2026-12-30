@@ -8,9 +8,11 @@ import { fixture } from './render.mjs';
 
 const mocks = {
   '@/api/client': 'export class ApiError extends Error {}; export const api = () => new Promise(() => {});',
+  '@/api/requests': 'export const useAiAnswered = () => ({ data: [] }); export const useRequest = () => ({ }); export const slotLabel = () => ""; export const TYPE_LABEL = {};',
   '@/api/staff': 'export const useStaffAsk = () => ({});',
-  '@/api/reviews': 'export const useFollowups = () => ({ mixed: [], cardOf: () => undefined, loading: false });',
+  '@/api/reviews': 'export const useFollowups = () => ({ mixed: [], cardOf: () => undefined, loading: false }); export const useMyConsultation = () => ({ data: null }); export const useReviewList = () => ({ data: [] });',
   '@/app/session': 'export const useSession = () => ({ user: { id: "t" } });',
+  '@/components/Toast': 'export const useToast = () => () => {};',
   '@/components/useSheetBack': 'export const useSheetBack = () => {};',
   '@/v2/live/ActionCards': 'export const ActionCards = () => null;',
   '@/v2/live/AskV2.css': '',

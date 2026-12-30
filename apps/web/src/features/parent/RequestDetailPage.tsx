@@ -75,7 +75,7 @@ type Entry = { who: "me" | "buddy"; text: ReactNode; error?: boolean };
  * - 서버는 이런 안내 말을 대화에 넣지 않는다(서버 말 = 보호자·선생님 글, AI 범위 밖 안내). 버디 말은 상태를 보고 정한 문구다.
  * embedded: 유치온 친구 안에서 보낸 직후 이어 붙일 때(머리 제목·상태바 없음, 아래에 '다른 내용 새로 말하기').
  */
-export function RequestThread({ requestId, embedded, onNew, back, top }: { requestId?: string; embedded?: boolean; onNew?: () => void; back?: { to: string; label: string }; top?: ReactNode }) {
+export function RequestThread({ requestId, embedded, onNew, back, top, initialAction }: { requestId?: string; embedded?: boolean; onNew?: () => void; back?: { to: string; label: string }; top?: ReactNode; initialAction?: "edit" | "cancel" | "reply" }) {
   const q = useRequest(requestId, true);
   const confirm = useConfirmRequest(requestId ?? "");
   const post = usePostMessage(requestId ?? "");
@@ -86,15 +86,15 @@ export function RequestThread({ requestId, embedded, onNew, back, top }: { reque
   /* 이번 화면에서 주고받은 말(고치기·취소 대화, 실패 안내). 새로고침하면 서버 상태로 다시 그린다 */
   const [log, setLog] = useState<Entry[]>([]);
   const add = (...e: Entry[]) => setLog((x) => [...x, ...e]);
-  const [editing, setEditing] = useState<null | "pick" | CareKey>(null);
+  const [editing, setEditing] = useState<null | "pick" | CareKey>(initialAction === "edit" ? "pick" : null);
   /* 오는 분을 바꾸는 중인 새 이름. 관계까지 들은 뒤 함께 보낸다(아직 보내지 않은 값) */
   const [newName, setNewName] = useState<string | null>(null);
   /* 고친 뒤에는 "바꿀 게 있나요?" 카드를 다시 띄우지 않고 끝난 상태를 보여 준다(12/24 QA F1). 또 고치려면 아래 한 줄로 */
   const [fixed, setFixed] = useState(false);
-  const [asking, setAsking] = useState<null | "cancel">(null);
+  const [asking, setAsking] = useState<null | "cancel">(initialAction === "cancel" ? "cancel" : null);
   /* 대화가 이어지면 새 말이 입력창 뒤에 가리지 않게 그 자리까지 내린다 */
   const end = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (log.length) end.current?.scrollIntoView({ block: "end", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }, [log.length, editing]);
+  useEffect(() => { if (log.length || initialAction) end.current?.scrollIntoView({ block: "end", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }, [log.length, editing, initialAction, q.data?.request.id]);
 
   const d = q.data;
   const r = d?.request;
@@ -103,6 +103,7 @@ export function RequestThread({ requestId, embedded, onNew, back, top }: { reque
   const isCare = r?.type === "medication" || r?.type === "pickup";
   const care = d?.care ?? null;
   const careEditable = isCare && !!care && (r?.status === "received" || r?.status === "assigned");
+  useEffect(() => { if (initialAction === "reply" && r && !closed) box.current?.focus(); }, [initialAction, r?.id, closed]);
   const cancelled = isCare && isCancelled(r);
   const cancels = d?.consultation?.cancellations ?? [];
   const chosen = d?.consultation?.slots.filter((x) => x.status === "chosen_by_parent") ?? [];
@@ -309,9 +310,14 @@ export function RequestThread({ requestId, embedded, onNew, back, top }: { reque
               {embedded && onNew && (
                 <button type="button" onClick={onNew} className="mx-auto flex h-8 items-center gap-1 rounded-full bg-fill px-3 text-footnote font-semibold text-ink active:scale-[.97]"><Icon name="plus" className="size-3.5" />다른 내용 새로 말하기</button>
               )}
+              {editField && (
+                <p id="care-edit-input-hint" className="text-footnote font-semibold text-ink">
+                  지금 입력할 내용: {editField.label} <span className="font-normal text-ink2">({editField.placeholder})</span>
+                </p>
+              )}
               {!closed && (
                 <form className="flex min-w-0 items-end gap-2" onSubmit={(e) => { e.preventDefault(); submit(); }}>
-                  <textarea ref={box} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); } }} rows={1} maxLength={editField ? 100 : 2000} aria-label={editField ? `${editField.label} 고치기` : "이어서 말하기"}
+                  <textarea ref={box} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); } }} rows={1} maxLength={editField ? 100 : 2000} aria-label={editField ? `${editField.label} 고치기` : "이어서 말하기"} aria-describedby={editField ? "care-edit-input-hint" : undefined}
                     placeholder={editField ? editField.placeholder : r.type === "consultation" ? "상담하고 싶은 내용을 더 적어 주세요" : "이어서 말하기"}
                     className="max-h-32 min-h-11 w-0 min-w-0 flex-1 resize-none rounded-[22px] border-[1.5px] border-line bg-card px-4 py-2.5 text-body outline-none focus:border-accent lg:shadow-card" />
                   <button type="submit" aria-label="보내기" disabled={!text.trim() || post.isPending || patch.isPending} className="grid size-11 shrink-0 place-items-center rounded-full bg-brand-fill text-on-brand active:scale-95 disabled:opacity-40"><Icon name="chevR" className="size-5 -rotate-90" /></button>
