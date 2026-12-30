@@ -79,3 +79,21 @@ def test_sensitive_text_and_overlong_values_are_not_stored():
 ])
 def test_only_blank_fields_of_text_only_care_requests_are_read(req_type, detail, expected):
     assert empty_fields(req_type, detail) == expected
+
+
+@pytest.mark.parametrize("row,said,want", [
+    ("내일, 이번 주 목요일", "2027-01-01", "2026-12-31"),  # 줄은 맞게 고르고 옆줄 날짜를 옮긴 것
+    ("다음 주 월요일", "2027-01-04", "2027-01-04"),
+    (None, "2027-01-20", "2027-01-20"),
+    ("없는 줄", "2026-12-31", "2026-12-31"),
+    ("오늘, 이번 주 수요일", "none", None),
+    ("오늘, 이번 주 수요일", "unclear", "check"),
+])
+def test_the_date_comes_from_the_calendar_row_the_model_picked(row, said, want):
+    from datetime import date
+    from types import SimpleNamespace
+    from app.modules.requests.care_read import propose
+
+    model = SimpleNamespace(json=lambda system, user: {"care_day": row, "care_date": said})
+    got = propose("medication", "[TEST] 내일 콧물약 먹여 주세요", ["care_date"], model, sent=date(2026, 12, 30))
+    assert (str(got["care_date"]) if "care_date" in got else None) == want

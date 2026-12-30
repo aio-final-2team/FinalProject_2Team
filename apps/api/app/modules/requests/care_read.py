@@ -127,7 +127,10 @@ def propose(req_type, body, fields, model, *, sent=None, children=(), events=(),
     if "filled" in data and proposal.get(MANY) is True:
         values = {MANY: True}
     if "today" in data:
-        day = read_date(proposal.get(DATE_FIELD), sent)
+        # AI가 고른 달력 줄(care_day)이 있으면 그 줄의 날짜를 코드가 써요. "내일" 줄을 고르고도 옆줄 날짜를 옮긴 적이 있어요(12/30 재기 72번 중 1번)
+        said = proposal.get(DATE_FIELD)
+        row = next((r for r in data["day_table"] if r["day"] == proposal.get("care_day")), None)
+        day = read_date(row["date"] if row and said not in (None, "none", "unclear") else said, sent)
         if day:  # 날짜 말이 없는 글("시럽 2.5ml이에요")은 앞서 정한 날을 바꾸지 않아요. 첫 글은 접수 때 보낸 날이 들어가 있어요
             values[DATE_FIELD] = day
     if "children" in data:
