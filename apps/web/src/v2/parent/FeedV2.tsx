@@ -31,7 +31,7 @@ type HoodPost = { id: string; body: string; author_label: string; created_at: st
 /* 팀 서버 두 응답(반·원 글, 동네 글)을 같은 모양으로 */
 /* 글쓴이 이름(예: 하늘이 보호자)과 좋아요·댓글 수는 서버가 준다. 이름은 #752 뒤로 온다 */
 type ClassPost = Post & { author_label?: string | null; like_count?: number; liked_by_me?: boolean; comment_count?: number };
-type Row = { liked?: boolean; id: string; mine?: boolean; who: string; place: string; at: string; body: string; photos: Photo[]; like?: number; comment?: number; hood?: HoodPost };
+type Row = { town?: boolean; liked?: boolean; id: string; mine?: boolean; who: string; place: string; at: string; body: string; photos: Photo[]; like?: number; comment?: number; hood?: HoodPost };
 
 export default function FeedV2() {
   const { user } = useSession();
@@ -67,7 +67,7 @@ export default function FeedV2() {
 
   const rows: Row[] = useMemo(() => tab === "neighborhood"
     ? (hood.data?.items ?? []).filter((h) => !postId || h.id === postId).map((h) => ({ id: h.id, who: h.author_label, place: "동네", at: h.created_at, body: h.body, photos: h.photos, like: h.like_count, comment: h.comment_count, hood: h }))
-    : (shown.data ?? []).map((p: ClassPost) => ({ id: p.id, mine: isOwnPost(p, user?.id), who: isOwnPost(p, user?.id) ? "나" : p.lane === "class" ? p.author_label || "우리 반 보호자" : "원 소식", like: p.like_count, liked: p.liked_by_me, comment: p.comment_count, place: p.lane === "class" ? kids.find((k) => k.classroom_id === p.classroom_id)?.classroom_name ?? room : "원", at: p.created_at, body: p.body, photos: p.photos })),
+    : (shown.data ?? []).map((p: ClassPost) => ({ id: p.id, town: SHOW_OPTIONAL_FEATURES && !!p.share_neighborhood, mine: isOwnPost(p, user?.id), who: isOwnPost(p, user?.id) ? "나" : p.lane === "class" ? p.author_label || "우리 반 보호자" : "원 소식", like: p.like_count, liked: p.liked_by_me, comment: p.comment_count, place: p.lane === "class" ? kids.find((k) => k.classroom_id === p.classroom_id)?.classroom_name ?? room : "원", at: p.created_at, body: p.body, photos: p.photos })),
   [tab, hood.data, shown.data, user?.id, room, postId]);
   const gone = lost && !rows.length;
   const q = tab === "neighborhood" ? hood : shown;
@@ -136,7 +136,7 @@ function OrgPost({ row, start }: { row: Row; start?: boolean }) {
     <article className="ipost opost">
       <div className="ipost-h">
         <span className="av sm c3" aria-hidden>{row.mine ? "나" : "원"}</span>
-        <div className="grow"><b>{row.who}</b><span>{when(row.at)}</span></div>
+        <div className="grow"><b>{row.who}</b><span>{when(row.at)}{row.town && " · 원 전체와 동네"}</span></div>
       </div>
       {text && <p className={`opost-t${more || !long ? "" : " clamp"}`}>{text}</p>}
       {text && long && !more && <button type="button" className="ipost-more" onClick={() => setMore(true)}>더 보기</button>}
@@ -150,7 +150,7 @@ function OrgPost({ row, start }: { row: Row; start?: boolean }) {
           ))}
         </div>
       )}
-      {ORG_COMMENTS && <PostActions postId={row.id} like={row.like ?? 0} liked={!!row.liked} comment={row.comment ?? 0} start={start} />}
+      {ORG_COMMENTS && <PostActions postId={row.id} town={row.town} like={row.like ?? 0} liked={!!row.liked} comment={row.comment ?? 0} start={start} />}
       {view !== null && <PhotoZoom photos={ph} start={view} onClose={() => setView(null)} />}
     </article>
   );

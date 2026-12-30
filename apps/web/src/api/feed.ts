@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { api, fetchBlobUrl } from "./client";
 import { fitPhotos, UPLOAD_MS } from "@/lib/photoFile";
 
@@ -42,9 +42,12 @@ export function useCreatePost(l?: Lane) {
   });
 }
 
+/** 내린 글의 댓글은 펼쳐져 있어도 다시 읽지 않는다(서버에 없어서 404가 난다) */
+const rereadFeed = (qc: QueryClient, gone: string) => qc.invalidateQueries({ queryKey: ["feed"], predicate: ({ queryKey: k }) => !(k[1] === "comments" && k[2] === gone) });
+
 export function useDeletePost() {
   const qc = useQueryClient();
-  return useMutation({ mutationFn: (id: string) => api<void>(`/api/v1/posts/${id}`, { method: "DELETE" }), onSuccess: () => qc.invalidateQueries({ queryKey: ["feed"] }) });
+  return useMutation({ mutationFn: (id: string) => api<void>(`/api/v1/posts/${id}`, { method: "DELETE" }), onSuccess: (_r, id) => { void rereadFeed(qc, id); } });
 }
 
 /** 원장만, 원 칸 글만 숨길 수 있다 */
@@ -52,7 +55,7 @@ export function useHidePost() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => api<{ post: Post }>(`/api/v1/posts/${id}`, { method: "PATCH", body: JSON.stringify({ status: "hidden" }) }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["feed"] }),
+    onSuccess: (_r, id) => { void rereadFeed(qc, id); },
   });
 }
 

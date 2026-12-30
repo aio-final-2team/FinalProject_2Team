@@ -9,7 +9,7 @@ type Engagement = { like_count: number; liked_by_me: boolean; comment_count: num
 
 const drafts = new Map<string, Draft>();
 
-export function PostActions({ postId, like, liked, comment, start = false }: { postId: string; like: number; liked: boolean; comment: number; start?: boolean }) {
+export function PostActions({ postId, town, like, liked, comment, start = false }: { postId: string; town?: boolean; like: number; liked: boolean; comment: number; start?: boolean }) {
   const qc = useQueryClient();
   /* 형제 반을 오가도 쓰던 댓글이 남게 글마다 적어 둔다(다른 계정에는 보이지 않게 계정별로) */
   const { user } = useSession();
@@ -38,7 +38,7 @@ export function PostActions({ postId, like, liked, comment, start = false }: { p
         </button>
       </div>
       {heart.isError && <p className="err" role="alert">좋아요를 저장하지 못했어요. 다시 눌러 주세요.</p>}
-      {open && <div className="pact-c"><Comments postId={postId} draft={draft} setDraft={setDraft} onChange={again} /></div>}
+      {open && <div className="pact-c"><Comments postId={postId} town={town} draft={draft} setDraft={setDraft} onChange={again} /></div>}
     </div>
   );
 }

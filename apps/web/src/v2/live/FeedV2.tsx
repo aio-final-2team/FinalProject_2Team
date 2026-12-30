@@ -8,6 +8,7 @@ import { api } from "@/api/client";
 import { Comments as CommentList, NO_DRAFT } from "@/features/feed/Comments";
 import { useDeletePost, usePhotoUrl, usePosts, type Post } from "@/api/feed";
 import { useSession } from "@/app/session";
+import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
 import { useSheetBack } from "@/components/useSheetBack";
 import { Back } from "./Icons";
 import { useToast } from "@/components/Toast";
@@ -22,6 +23,8 @@ import PhotoViewer from "./PhotoViewer";
  * 글쓴이는 author_id만 와서 내 글이면 내 이름, 아니면 학부모 화면처럼 '원 소식'. 숨기기는 원장·원 칸 글만이라 선생님 화면에는 없다.
  */
 type PV = Post & { like_count: number; liked_by_me: boolean; comment_count: number };
+
+const inTown = (p?: PV) => SHOW_OPTIONAL_FEATURES && !!p?.share_neighborhood;
 
 const ago = (iso: string) => {
   const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
@@ -56,7 +59,7 @@ function PostCard({ p, me, myName, onView, onComments }: { p: PV; me: string; my
     <section className="card flush" style={{ gap: 0, overflow: "hidden" }}>
       <div className="row" style={{ gap: 10, padding: "14px 16px" }}>
         <span className="av" style={{ width: 36, height: 36, borderRadius: "50%", background: "var(--tint)", display: "grid", placeItems: "center", fontWeight: 700 }}>{who.slice(0, 1)}</span>
-        <div className="f1"><p style={{ fontWeight: 700 }}>{who}</p><p className="cap">{ago(p.created_at)} · 원 전체</p></div>
+        <div className="f1"><p style={{ fontWeight: 700 }}>{who}</p><p className="cap">{ago(p.created_at)} · {inTown(p) ? "원 전체와 동네" : "원 전체"}</p></div>
         {mine && <button type="button" aria-label="글 메뉴" onClick={() => setMenu(!menu)} style={{ fontSize: 20, padding: "0 6px" }}>···</button>}
       </div>
       {menu && (
@@ -93,7 +96,7 @@ function PostCard({ p, me, myName, onView, onComments }: { p: PV; me: string; my
   );
 }
 
-function Comments({ postId, count, onClose }: { postId: string; count?: number; onClose: () => void }) {
+function Comments({ postId, post, onClose }: { postId: string; post?: PV; onClose: () => void }) {
   const qc = useQueryClient();
   const [draft, setDraft] = useState(NO_DRAFT);
   const sc = useSheetDrag(onClose, !!draft.text.trim());
@@ -108,8 +111,8 @@ function Comments({ postId, count, onClose }: { postId: string; count?: number; 
       <div className="scrim" onClick={() => void sc.close()} />
       <div className="sheet cmt-sheet" role="dialog" aria-label="댓글">
         {sc.grab}
-        <p className="hl dp" style={{ fontSize: 19 }}>댓글 {count || ""}</p>
-        <CommentList postId={postId} draft={draft} setDraft={setDraft} onChange={() => void qc.invalidateQueries({ queryKey: ["feed", "posts"] })} />
+        <p className="hl dp" style={{ fontSize: 19 }}>댓글 {post?.comment_count || ""}</p>
+        <CommentList postId={postId} town={inTown(post)} draft={draft} setDraft={setDraft} onChange={() => void qc.invalidateQueries({ queryKey: ["feed", "posts"] })} />
       </div>
     </>
   );
@@ -140,7 +143,7 @@ export default function FeedV2() {
         )}
       </main>
       {write && user && <OrgCompose org={user.org_id} cls={cls} onClose={() => setWrite(false)} onDone={() => { setWrite(false); toast({ kind: "ok", title: "원 소식에 올렸어요" }); }} />}
-      {cm && <Comments postId={cm} count={list.find((p) => p.id === cm)?.comment_count} onClose={() => setCm(null)} />}
+      {cm && <Comments postId={cm} post={list.find((p) => p.id === cm)} onClose={() => setCm(null)} />}
       {view && <PhotoViewer photos={view.post.photos} start={view.i} onClose={() => setView(null)} name={() => ""} caption={view.post.body} />}
     </>
   );

@@ -1,6 +1,7 @@
 import { fmtDate } from "@/domain/datetime";
 import { useEffect, useState, type ReactNode } from "react";
 import { AuthPhoto } from "@/components/AuthPhoto";
+import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
 import { Icon } from "@/components/Icon";
 import type { Photo, Post } from "@/api/feed";
 import { useSheetBack } from "@/components/useSheetBack";
@@ -100,7 +101,7 @@ export function PostCard({ post, mine, onOpenPhoto, action, children }: { post: 
         <span aria-hidden className={`grid size-10 shrink-0 place-items-center rounded-full text-callout font-bold ${mine ? "bg-tint text-accent-ink" : "bg-fill text-ink"}`}>{who.slice(0, 1)}</span>
         <span className="min-w-0 flex-1">
           <b className="block truncate text-callout">{who}</b>
-          <time className="text-caption text-ink2">{ago(post.created_at)}</time>
+          <span className="text-caption text-ink2"><time dateTime={post.created_at}>{ago(post.created_at)}</time>{post.lane === "org" && (SHOW_OPTIONAL_FEATURES && post.share_neighborhood ? " · 원 전체와 동네" : " · 원 전체")}</span>
         </span>
         {action && (
           <button type="button" onClick={action.run} aria-label={action.label} className="grid size-11 place-items-center rounded-full text-ink2 active:scale-95">

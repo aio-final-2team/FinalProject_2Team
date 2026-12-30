@@ -33,8 +33,8 @@ async function load(url: string) {
 }
 
 /** 댓글과 답글(12/30 태웅: 인스타처럼 답글은 그 댓글 밑에, 하트는 댓글마다). 학부모·선생님·원장 화면이 모두 이것을 쓴다.
-    onChange: 댓글 수가 바뀌었으니 글 목록을 다시 읽으라고 알린다 */
-export function Comments({ postId, draft, setDraft, onChange }: { postId: string; draft: Draft; setDraft: (d: Draft) => void; onChange: () => void }) {
+    onChange: 댓글 수가 바뀌었으니 글 목록을 다시 읽으라고 알린다. town: 동네에도 공개된 우리 원 글이라, 쓰기 전에 누가 보는지 알린다 */
+export function Comments({ postId, town = false, draft, setDraft, onChange }: { postId: string; town?: boolean; draft: Draft; setDraft: (d: Draft) => void; onChange: () => void }) {
   const qc = useQueryClient();
   const key = ["feed", "comments", postId];
   const url = `/api/v1/posts/${encodeURIComponent(postId)}`;
@@ -69,6 +69,7 @@ export function Comments({ postId, draft, setDraft, onChange }: { postId: string
     onMutate: () => setFail(""),
     onSuccess: ({ comment }) => { setDraft(NO_DRAFT); if (comment.parent_id) setOpened((ids) => [...ids, comment.parent_id!]); setAdded(comment.id); again(); },
     onError: (e, d) => {
+      sent.current = undefined;
       const gone = d.to && e instanceof ApiError && e.status === 404;
       if (gone) { setDraft({ text: d.text }); again(); }
       setFail(gone ? "그사이 지운 댓글이라 답글을 달 수 없어요. 쓴 글은 그대로 있어요." : "댓글을 올리지 못했어요. 쓴 글은 그대로 있어요.");
@@ -80,7 +81,14 @@ export function Comments({ postId, draft, setDraft, onChange }: { postId: string
     onSuccess: (_r, id) => { if (draft.to?.id === id) setDraft({ text: draft.text }); again(); },
     onError: () => setFail("댓글을 지우지 못했어요. 다시 눌러 주세요."),
   });
-  const submit = (e: FormEvent) => { e.preventDefault(); if (draft.text.trim() && !add.isPending) add.mutate(draft); };
+  /* 빠르게 두 번 누르면 '올리는 중'이 그려지기 전에 또 눌린다. 같은 글은 한 번만 보내고, 실패했을 때만 다시 보낸다 */
+  const sent = useRef<Draft>(undefined);
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!draft.text.trim() || add.isPending || sent.current === draft) return;
+    sent.current = draft;
+    add.mutate(draft);
+  };
 
   const row = (c: Comment) => c.deleted ? <p className="cmt-gone">{c.body}</p> : (
     <div className={`cmt-i${draft.to?.id === c.id ? " on" : ""}`} data-id={c.id}>
@@ -117,6 +125,7 @@ export function Comments({ postId, draft, setDraft, onChange }: { postId: string
             );
           })}</ul>}
       <form onSubmit={submit}>
+        {town && <p className="cmt-town">동네에도 공개된 글이에요. 다른 원 보호자도 댓글을 볼 수 있어요.</p>}
         {draft.to && <p className="cmt-to"><span>{toWhom(draft.to.who)} 답글</span><button type="button" aria-label="답글 그만두기" onClick={() => setDraft({ text: draft.text })}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button></p>}
         <input ref={input} value={draft.text} onChange={(e) => setDraft({ ...draft, text: e.target.value })} maxLength={1000} placeholder={draft.to ? "답글 쓰기" : "댓글 쓰기"} aria-label={draft.to ? "답글 쓰기" : "댓글 쓰기"} enterKeyHint="send" />
         <button type="submit" disabled={!draft.text.trim() || add.isPending}>{add.isPending ? "올리는 중" : "올리기"}</button>

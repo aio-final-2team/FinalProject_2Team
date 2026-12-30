@@ -1239,7 +1239,7 @@ def test_0075_document_questions_and_safe_downgrade(seeded_db, alembic_config):
             c.execute(check, wrong)
     command.downgrade(alembic_config, "0074")
     with seeded_db.connect() as c:
-        assert dict(catalog(c)) == HEAD_CATALOG | {"foreign_keys": 166, "columns": 725}
+        assert dict(catalog(c)) == HEAD_CATALOG | {"tables": 75, "foreign_keys": 166, "columns": 725}
         assert c.scalars(text("SELECT event_key FROM event_checks")).all() == ["재롱잔치"]
         assert c.scalars(text("SELECT source_kind FROM agent_dispatch")).all() == ["event_check"]
         assert c.scalars(text("SELECT id FROM documents WHERE status='conflict_pending'")).all() == [seed.NOTICE]
@@ -1265,7 +1265,7 @@ def test_0076_unconfirmed_events_leave_before_the_old_code_returns(seeded_db, al
             c.execute(row, base | wrong)
     command.downgrade(alembic_config, "0075")
     with seeded_db.connect() as c:
-        assert dict(catalog(c)) == HEAD_CATALOG | {"columns": 726}
+        assert dict(catalog(c)) == HEAD_CATALOG | {"tables": 75, "foreign_keys": 167, "columns": 726}
         assert c.execute(text("SELECT title,confirmed_by FROM org_events")).all() == [("[TEST] 휴원", seed.DIRECTOR)]
         assert not c.scalar(text("SELECT count(*) FROM agent_dispatch"))
     command.upgrade(alembic_config, "head")
