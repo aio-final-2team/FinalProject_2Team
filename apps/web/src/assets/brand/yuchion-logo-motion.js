@@ -92,18 +92,19 @@ export function mountLogoMotion(svg, { onDone } = {}) {
     set("bud", "transform", `translate(170 182) scale(${b}) translate(-170 -182)`);
   }
 
-  let raf = 0, done = false;
+  let raf = 0, timer = 0, done = false, destroyed = false;
   const finish = () => {
-    if (done) return;
+    if (done || destroyed) return;
     done = true;
     cancelAnimationFrame(raf);
+    clearTimeout(timer);
     draw(END + 0.5);
     onDone?.();
   };
   const reduce = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (reduce) {
     draw(END + 0.5);
-    setTimeout(finish, 400);
+    timer = setTimeout(finish, 400);
   } else {
     draw(0);
     const t0 = performance.now();
@@ -115,5 +116,9 @@ export function mountLogoMotion(svg, { onDone } = {}) {
     };
     raf = requestAnimationFrame(loop);
   }
-  return { skip: finish, destroy: () => cancelAnimationFrame(raf) };
+  return { skip: finish, destroy: () => {
+    destroyed = true;
+    cancelAnimationFrame(raf);
+    clearTimeout(timer);
+  } };
 }
