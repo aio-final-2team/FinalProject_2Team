@@ -18,9 +18,9 @@ import { KidPick } from "./KidPick";
 
 export default function NoteV2() {
   const { date = "" } = useParams();
-  const { child, kids = [] } = useChild();
+  const { child } = useChild();
   const back = useBackTo({ to: "/parent/home", label: "홈" });
-  const notes = useNotesOn(date, !!date, kids.map((k) => k.id));
+  const notes = useNotesOn(date, !!date, child ? [child.id] : []);
   const note = notes.data?.find((n) => n.child_id === child?.id);
   const check = useSuppliesCheck(note?.id);
   const items = receivedLines(note?.content.items ?? []);
