@@ -29,7 +29,7 @@ test('[TEST] W-2 이름이 같은 인계자는 관계로 가르고, 못 가르�
   const { guardianChips } = await fixture(`export {guardianChips} from '@/v2/parent/guardianChips';`);
   const g = (id, display_name, relation) => ({ id, display_name, relation });
   assert.deepEqual(guardianChips([g('1', '김봄', 'mother'), g('2', '김봄', 'grandparent'), g('3', '이솔', 'father')]), [
-    { id: '1', name: '김봄', label: '김봄 · 엄마' }, { id: '2', name: '김봄', label: '김봄 · 조부모' }, { id: '3', name: '이솔', label: '이솔' }]);
+    { id: '1', name: '김봄', rel: '엄마', label: '김봄 · 엄마' }, { id: '2', name: '김봄', rel: '조부모', label: '김봄 · 조부모' }, { id: '3', name: '이솔', rel: '아빠', label: '이솔 · 아빠' }]);
   assert.deepEqual(guardianChips([g('1', '김봄', 'other'), g('2', '김봄', 'other'), g('3', '이솔', 'father')]).map((c) => c.id), ['3']);
   assert.deepEqual(guardianChips([{ id: '1', display_name: '김봄' }, { id: '2', display_name: '김봄' }]), []); // 관계를 안 주는 옛 서버
 });
