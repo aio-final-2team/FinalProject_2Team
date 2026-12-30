@@ -13,7 +13,7 @@ from app.modules.orchestration import flow_audit
 from app.api.schemas.actions import MessageIn
 from app.api.schemas.requests import RequestCreateIn
 from app.core import config, scope, users
-from app.core.care import care_view, check_parent_change, input_detail, request_intent
+from app.core.care import care_view, check_parent_change, input_detail, request_intent, sort_minute
 from app.core.consents import require_complete
 from app.core.constants import CARE_REQUEST_TYPES
 from app.core.errors import ApiError
@@ -21,7 +21,7 @@ from app.core.request_id import active_trace_id
 from app.modules.orchestration import store
 from app.modules.orchestration.interfaces import Incident
 from app.modules.orchestration.scope import build_scope
-from app.modules.requests import audit
+from app.modules.requests import audit, supervisor
 from app.modules.requests import care as care_service
 from app.modules.requests.events import record, set_status
 from app.modules.requests.ports import care, get_request, group_inquiries, messages
@@ -350,11 +350,15 @@ def followup_body(dialogue, item):
     start, end = item["evidence_start"], item["evidence_end"]
     if start is None:
         return dialogue[-1]["body"]
-    ranges = (item.get("flags") or {}).get("consultation_spans") or [(start, end)]
+    # 조각만 옮기면 "그날"이 언제인지 잃는다. 그 말이 가리키는 보호자의 앞말을 괄호로 같이 옮긴다.
+    flags = item.get("flags") or {}
+    ranges, leans = flags.get("consultation_spans") or [(start, end)], flags.get("leans_on") or ()
+    whole = "\n".join(msg["body"] for msg in dialogue)
     offset, parts = 0, []
     for msg in dialogue:
         for start, end in ranges:
-            body = msg["body"][max(start-offset, 0):max(end-offset, 0)]
+            left, right = max(start, offset), min(end, offset + len(msg["body"]))
+            body = supervisor.with_leans(whole, left, right, leans) if left < right else ""
             if msg["sender_role"] == "parent" and body.strip():
                 parts.append(body)
         offset += len(msg["body"]) + 1
@@ -401,6 +405,15 @@ def create_followup(conn: Connection, org_id: UUID, dispatch_id: UUID, confirmed
     return linked["id"]
 
 
+def _quoted_time(dialogue, item):
+    """나눈 AI가 귀가 글에서 인용한 시각이 "오후 4시"처럼 또렷할 때만 시간 칸(HH:MM)에 옮겨요. "4시"나 두 시각이면 비워 둬요."""
+    if item["work_type"] != "pickup" or item["evidence_start"] is None:
+        return {}
+    piece = "\n".join(msg["body"] for msg in dialogue)[item["evidence_start"]:item["evidence_end"]]
+    times = {sort_minute(piece[a:b]) for a, b in (item.get("flags") or {}).get("care_spans") or ()} - {None}
+    return {"pickup_time": "{:02d}:{:02d}".format(*divmod(times.pop(), 60))} if len(times) == 1 else {}
+
+
 def create_care_split(conn: Connection, org_id: UUID, item: dict) -> UUID | None:
     """함께 적힌 투약·귀가와, 케어 글에 섞인 질문을 보호자의 별도 요청으로 만든다.
 
@@ -415,6 +428,9 @@ def create_care_split(conn: Connection, org_id: UUID, item: dict) -> UUID | None
         return None
     if req["type"] == item["work_type"] or (req["child_id"], req["classroom_id"]) != (item["child_id"], item["classroom_id"]):
         return None
+    if req["status"] == "rejected" and conn.scalar(text(
+            "SELECT EXISTS (SELECT FROM events WHERE org_id=:org_id AND request_id=:id AND action='cancelled')"), req):
+        return None  # 나누는 사이에 보호자가 취소했어요. 선생님이 돌려보낸 요청에 섞인 질문은 그대로 접수해요
     parent = _user(conn, org_id, req["requester_id"], "parent")
     dialogue = messages(conn, org_id, req["id"])
     while dialogue and dialogue[-1]["sender_role"] != "parent":
@@ -425,7 +441,7 @@ def create_care_split(conn: Connection, org_id: UUID, item: dict) -> UUID | None
     linked, created = intake(conn, parent, type=item["work_type"], body=followup_body(dialogue, item),
                              child_id=req["child_id"], client_request_id="care-split:" + sha256(key.encode()).hexdigest(),
                              design=config.settings.agent_design, trace_id=item["trace_id"],
-                             sent_at=dialogue[-1]["created_at"])
+                             sent_at=dialogue[-1]["created_at"], **_quoted_time(dialogue, item))
     if created:
         record(conn, req, "checked", dispatch_id=str(item["id"]), care_split_request_id=str(linked["id"]))
     return linked["id"]

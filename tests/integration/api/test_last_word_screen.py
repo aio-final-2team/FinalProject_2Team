@@ -6,6 +6,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from app.mock import seed
+from tests.integration.api.helpers import create
 from tests.integration.api.test_m732_screens import browser as browser, live as live, private, web as web
 
 BUS = "[TEST] 근무가 바뀌어서 오늘 아빠가 못 갑니다. 5시 반 하원은 취소하고 버스 태워 주세요. 이게 최종입니다."
@@ -95,4 +96,15 @@ def test_director_reads_the_last_word_before_the_fields(live):
     page.wait_for_timeout(500)  # 창이 다 올라온 뒤에 찍어요
     shot(page, "원장_확인")
     assert sheet.inner_text().index(BUS) < sheet.inner_text().index("아래는 그 전에")
+    private(page)
+
+
+def test_parent_sees_the_day_carried_into_the_new_request(live, client, parent):
+    """한 글을 나눠 새로 만든 요청에는 "그날"이 언제인지 괄호로 붙어요. 보호자 화면에서 넘치지 않고 그대로 보여요."""
+    page, open_page, _ = live
+    body = "[TEST] 상담도 하고 싶어요. 아 맞다 그날(1월 4일 개학날) 점심은 뭐예요?"
+    made, _ = create(client, parent, "inquiry", body)
+    open_page("parent", f"/parent/requests/{made}")
+    page.get_by_text(body, exact=True).first.wait_for()
+    shot(page, "보호자_나눈_요청")
     private(page)
