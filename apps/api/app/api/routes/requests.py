@@ -125,7 +125,8 @@ def request_stream(request_id: UUID, user: CurrentUser = Depends(require_roles("
 
 @router.post("/requests/{request_id}/messages", status_code=201, response_model=MessageResponse, responses=errors(401, 403, 404, 409, 422))
 def add_message(request_id: UUID, body: RequestMessageIn, background_tasks: BackgroundTasks, user: CurrentUser = Depends(require_roles("parent"))):
-    return backend.request_actions.message(user, request_id, body.body, all_days=body.all_days, background_tasks=background_tasks)
+    result = backend.request_actions.message(user, request_id, body.body, all_days=body.all_days, background_tasks=background_tasks)
+    return {**result, "message": {**result["message"], "sender_label": "나"}}
 
 
 @router.post("/requests/{request_id}/slot-choices", response_model=ChoicesResponse,
