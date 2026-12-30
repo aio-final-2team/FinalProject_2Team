@@ -91,6 +91,10 @@ export function AiLine({ who, children }: { who?: string; children: React.ReactN
 /** 근거 두 모양을 함께 받는다: 카드 상세 EvidenceView(document_title·effective_from·quote), /staff/ask StaffEvidence(title·effective_date, 인용 없음) */
 export type Evidence = { source_kind?: "document" | "director_instruction"; document_id?: string; document_title?: string; title?: string; location?: string | null; effective_from?: string | null; effective_date?: string | null; quote?: string | null };
 const evTitle = (e: Evidence) => e.document_title ?? e.title ?? "원 자료";
+const evWhere = (e: Evidence) => {
+  const where = e.location?.trim();
+  return where && where !== evTitle(e).trim() ? where : null;
+};
 const evDate = (e: Evidence) => e.effective_from ?? e.effective_date ?? null;
 /** 근거 칩: 누르면 원 자료의 그 부분이 아래 시트로 열린다(노션 AI·Perplexity 출처 미리보기) */
 export function EvidenceChips({ items }: { items: Evidence[] }) {
@@ -101,12 +105,15 @@ export function EvidenceChips({ items }: { items: Evidence[] }) {
   return (
     <>
       <div className="chips" style={{ minWidth: 0, maxWidth: "100%" }}>
-        {items.map((e, i) => (
-          <button key={i} type="button" className="chip" onClick={() => setOpen(e)} style={{ cursor: "pointer", maxWidth: "100%" }}>
-            {/* 위치가 길면 칩이 말풍선 밖으로 나갔다. 줄이고, 전체는 눌러서 본다 */}
-            <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{evTitle(e).length > 16 ? `${evTitle(e).slice(0, 16)}…` : evTitle(e)}{e.location ? ` · ${e.location}` : ""}</span>
-          </button>
-        ))}
+        {items.map((e, i) => {
+          const where = evWhere(e);
+          return (
+            <button key={i} type="button" className="chip" onClick={() => setOpen(e)} style={{ cursor: "pointer", maxWidth: "100%" }}>
+              {/* 위치가 길면 칩이 말풍선 밖으로 나갔다. 줄이고, 전체는 눌러서 본다 */}
+              <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{evTitle(e).length > 16 ? `${evTitle(e).slice(0, 16)}…` : evTitle(e)}{where ? ` · ${where}` : ""}</span>
+            </button>
+          );
+        })}
       </div>
       {open && (
         <>
@@ -115,7 +122,7 @@ export function EvidenceChips({ items }: { items: Evidence[] }) {
             {sc.grab}
             <p className="cap">근거 자료</p>
             <p className="hl">{evTitle(open)}</p>
-            <p className="cap num">{[open.location, evDate(open) && `${evDate(open)} 시행`].filter(Boolean).join(" · ")}</p>
+            <p className="cap num">{[evWhere(open), evDate(open) && `${evDate(open)} 시행`].filter(Boolean).join(" · ")}</p>
             {open.quote && <blockquote style={{ margin: 0, whiteSpace: "pre-line", padding: "12px 14px", borderRadius: 12, background: "transparent", boxShadow: "inset 0 0 0 1px var(--line)", fontSize: 15, lineHeight: 1.55, color: "var(--ink)" }}>{quoteText(open.quote)}</blockquote>}
             <button type="button" className="btn gray" onClick={() => void sc.close()}>닫기</button>
           </div>

@@ -12169,6 +12169,12 @@ components:
             $ref: '#/components/schemas/SlotOut'
           type: array
           title: Slots
+        chosen_slots:
+          items:
+            $ref: '#/components/schemas/SlotOut'
+          type: array
+          title: Chosen Slots
+          description: 보호자가 골랐던 시간 후보(확정·취소 뒤에도 남아요)
         booking:
           anyOf:
           - $ref: '#/components/schemas/BookingOut'
