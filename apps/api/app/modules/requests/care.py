@@ -34,7 +34,7 @@ def view(connection, req):
                                          {"id": last["message_id"], "rid": req["id"], "org": req["org_id"]})
         if not last["body"]:
             result["last_word"] = None
-    return decorate(req["type"], req["care_detail"], result)
+    return decorate(req["type"], req["care_detail"], result, created_at=req["created_at"], active=req["status"] in ("received", "assigned"))
 
 
 def _guardians(connection, org_id, child_id):

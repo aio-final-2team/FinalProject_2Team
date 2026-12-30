@@ -50,6 +50,11 @@ for(const who of ['teacher','director']) {
   const html=render({...base,pickup_notice:{state:'pending',person:null,submitted_relation:null}});
   assert.match(html,/아직 대조하지 못했어요/);assert.match(html,/누가 오시는지 확인해 주세요/);
  });
+ test(`[TEST] ${who}는 읽어도 판단할 수 없는 글을 미완료 읽기와 구분해요`,()=>{
+  const html=render({...base,pickup_notice:{state:'unclear',person:null,submitted_relation:null}});
+  assert.match(html,/글로는 누가 오는지 알기 어려워요/);assert.match(html,/물어봐 주세요/);
+  assert.doesNotMatch(html,/아직 대조하지 못했어요/);
+ });
  test(`[TEST] ${who}는 새 사람과 글이 맞으면 옛 경고를 남기지 않아요`,()=>{
   const html=render({...base,care_checks:[],pickup_notice:null});
   assert.doesNotMatch(html,/고른 분은|아직 대조하지 못했어요|보낸 관계는/);

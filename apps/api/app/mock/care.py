@@ -11,10 +11,11 @@ from app.mock import seed, store
 
 
 def view(req):
-    result = {**care_view([e.__dict__ for e in store.events_of(req.id)], req.type, req.care_detail), "care_date": req.care_date or req.created_at.astimezone(KST).date()}
+    result = {**care_view([e.__dict__ for e in store.events_of(req.id)], req.type, req.care_detail), "care_date": req.care_date if req.care_detail.get("split_date_unclear") else req.care_date or req.created_at.astimezone(KST).date()}
+    result["date_unclear"] = bool(req.care_detail.get("split_date_unclear") and "date" in req.care_detail.get("care_checks", ()))
     if last := result["last_word"]:
         last["body"] = next(m.body for m in store.state().messages if m.id == last["message_id"])
-    return decorate(req.type, req.care_detail, result)
+    return decorate(req.type, req.care_detail, result, created_at=req.created_at, active=req.status in ("received", "assigned"))
 
 
 def relation_of(child_id, guardian_id):
@@ -143,6 +144,7 @@ def listing(user, classroom_id, status, page, size, sort):
                            "resolution": resolution(r.status, current["cancelled_by_parent"], False), "created_at": r.created_at, "updated_at": r.updated_at,
                            **{k: v for k, v in current.items()
                               if k in LIST_KEYS},
+                           "care_date": current["care_date"] or r.created_at.astimezone(KST).date(),
                            "sort_minute": sort_minute(current.get("pickup_time" if r.type == "pickup" else "medication_time")),
                            "intent": request_intent(r.type, r.intent),
                            "next_action": "confirm" if r.status == "received" else "complete" if r.status == "assigned" else None}

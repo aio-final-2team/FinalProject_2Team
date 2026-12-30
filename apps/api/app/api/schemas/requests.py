@@ -148,7 +148,7 @@ class CareUndone(BaseModel):
 
 
 class PickupNotice(BaseModel):
-    state: Literal["pending", "different"]
+    state: Literal["pending", "different", "unclear"]
     person: str | None = Field(default=None, description="AI가 읽은 실제 오는 분의 원문 인용. 없는 말을 쓰지 않아요")
     submitted_relation: str | None = Field(default=None, description="등록 관계로 정규화하기 전에 보낸 관계가 다르면 그 값")
 

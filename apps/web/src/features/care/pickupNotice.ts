@@ -4,6 +4,7 @@ import type { CareItem } from "@/api/care";
 export function pickupNotice(c?: Pick<CareItem, "pickup_notice" | "pickup_name" | "pickup_relation"> | null): string | null {
   const notice = c?.pickup_notice;
   if (!notice) return null;
+  if (notice.state === "unclear") return "글로는 누가 오는지 알기 어려워요. 보호자에게 누가 오시는지 물어봐 주세요.";
   if (notice.state === "pending") return "글과 고른 분을 아직 대조하지 못했어요. 보호자 글을 보고 누가 오시는지 확인해 주세요.";
   const relations: Record<string, string> = { mother: "엄마", father: "아빠", grandparent: "조부모", other: "다른 분" };
   const relation = relations[c?.pickup_relation ?? ""] ?? c?.pickup_relation;

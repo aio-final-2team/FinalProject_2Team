@@ -1,6 +1,6 @@
 """[TEST] 원문과 고른 인계자의 차이는 막지 않고 교직원에게 알려요. 같은 계약을 mock·DB에서 밟아요."""
 import json
-from datetime import timedelta
+from datetime import datetime, timedelta
 from uuid import UUID
 
 import pytest
@@ -23,6 +23,17 @@ def registered_father(care_backend):
         from app.core.db import transaction
         with transaction() as conn:
             conn.execute(text("UPDATE child_guardians SET relation='father' WHERE child_id=:child AND user_id=:parent"), {"child": seed.CHILD, "parent": seed.PARENT})
+
+
+@pytest.fixture(autouse=True)
+def _notice_clock(monkeypatch):
+    from app.core import pickup_notice as policy
+    value = [datetime.now(KST)]
+    monkeypatch.setattr(policy, "now", lambda: value[0])
+    monkeypatch.setattr(store, "now", lambda: value[0])
+    def advance(seconds=120):
+        value[0] += timedelta(seconds=seconds)
+    return advance
 
 
 class Reader:
@@ -87,11 +98,13 @@ def test_another_person_mentioned_in_a_valid_handoff_is_not_a_keyword_conflict(c
 
 
 @pytest.mark.parametrize("answer", [ModelError("[TEST] timeout"), {}, {"differs": False}, {"differs": True, "person": "없는 사람"}])
-def test_failure_is_pending_and_retried_without_losing_the_request(client, parent, teacher, care_backend, answer):
+def test_failure_is_pending_and_retried_without_losing_the_request(client, parent, teacher, care_backend, answer, _notice_clock):
     rid = pickup(client, parent)
     reader = Reader()
     reader.answer = answer
     assert read(rid, reader, care_backend) is False
+    assert shown(client, teacher, rid)["pickup_notice"] is None
+    _notice_clock()
     assert shown(client, teacher, rid)["pickup_notice"]["state"] == "pending"
     assert read(rid, Reader(False, "엄마"), care_backend)
     assert shown(client, teacher, rid)["pickup_notice"] is None
@@ -126,12 +139,12 @@ def test_changing_the_person_invalidates_an_existing_notice_and_can_clear_it(cli
     response = client.patch(f"{BASE}/requests/{rid}/care", headers=parent,
                             json={"version": 1, "pickup_guardian_id": None, "pickup_relation": "엄마", "pickup_name": "[TEST] 김엄마"})
     assert response.status_code == 200
-    assert shown(client, teacher, rid)["pickup_notice"]["state"] == "pending"
+    assert shown(client, teacher, rid)["pickup_notice"] is None
     assert read(rid, Reader(False, "엄마"), care_backend)
     assert shown(client, teacher, rid)["pickup_notice"] is None
 
 
-def test_failed_background_read_is_recovered_by_the_periodic_sweep(client, parent, teacher, care_backend, monkeypatch):
+def test_failed_background_read_is_recovered_by_the_periodic_sweep(client, parent, teacher, care_backend, monkeypatch, _notice_clock):
     from app.modules.requests import pickup_notice
     reader = Reader()
     reader.answer = ModelError('[TEST] slow model')
@@ -141,6 +154,8 @@ def test_failed_background_read_is_recovered_by_the_periodic_sweep(client, paren
     monkeypatch.setattr('app.modules.requests.care_read.read_care', lambda *a: False)
     rid = pickup(client, parent)
     assert reader.calls == 1
+    assert shown(client, teacher, rid)['pickup_notice'] is None
+    _notice_clock()
     assert shown(client, teacher, rid)['pickup_notice']['state'] == 'pending'
     reader.answer = {'differs': True, 'person': '엄마'}
     assert pickup_notice.sweep(mode=care_backend) >= 1
@@ -194,7 +209,7 @@ def test_selecting_the_registered_mother_clears_the_old_father_notice(client, pa
     assert response.status_code == 200, response.text
     care = shown(client, teacher, rid)
     assert care['pickup_guardian_id'] == str(seed.PARENT_OTHER) and care['pickup_relation'] == 'mother'
-    assert care['pickup_notice']['state'] == 'pending'
+    assert care['pickup_notice'] is None
     assert read(rid, Reader(False, '엄마'), care_backend)
     assert shown(client, teacher, rid)['pickup_notice'] is None
 

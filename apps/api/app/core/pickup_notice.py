@@ -1,14 +1,24 @@
-"""인계자 확인 안내의 저장·표시 계약. 글 뜻은 읽지 않고 입력 판과 등록값만 비교해요."""
-from app.core.care import RELATIONS
+"""인계자 대조의 현재 판·재시도·표시 계약. 글 뜻은 AI가 읽어요."""
+from datetime import datetime, timedelta
+from app.core.care import RELATIONS, sort_minute
+from app.core.schedule import KST
 
 CHECK = "pickup_person"
 READ = "pickup_text_check"
 SENT_RELATION = "pickup_relation_submitted"
 IDENTITY = ("pickup_guardian_id", "pickup_name", "pickup_relation")
+BAD_ANSWER_LIMIT = 3
+NOTICE_AFTER_SECONDS = 60
+LEASE_SECONDS = 60  # 모델 한 번의 30초 제한보다 길게. 중복 호출·늦게 끝난 옛 실행을 구분해요.
+RETRY_SECONDS = 60
+MAX_RETRY_SECONDS = 900
+
+
+def now():
+    return datetime.now(KST)
 
 
 def registered_detail(detail, guardian, *, relation_sent=True):
-    """등록값으로 정규화하기 전에 보낸 관계를 보존해요. 새 사람 선택은 옛 관계 경고를 이어 받지 않아요."""
     result = dict(detail)
     if relation_sent:
         said = (detail.get("pickup_relation") or "").strip()
@@ -24,18 +34,67 @@ def token(current):
     return [current["version"], str(day) if day else None, *(current.get(k) for k in IDENTITY)]
 
 
-def decorate(req_type, detail, current):
-    """현재 판의 답만 보여요. 못 읽은 것은 같다는 뜻이 아니에요. 안내는 확인·완료를 막지 않아요."""
+def eligible(current, at):
+    day = current.get("care_date")
+    return day is not None and day >= at.astimezone(KST).date() and any(current.get(k) for k in IDENTITY)
+
+
+def result_for(detail, current, messages=None):
+    result = detail.get(READ) or {}
+    if result.get("token") != token(current):
+        return {}
+    # 첫 판에서 저장한 정상 답도 그대로 써요. 새 답부터 글 ID까지 묶어요.
+    if messages is not None and "message_ids" in result and result["message_ids"] != [m["id"] for m in messages]:
+        return {}
+    return result
+
+
+def terminal(result):
+    return result.get("state") in ("checked", "unclear", "unreadable") or (
+        "state" not in result and type(result.get("differs")) is bool)
+
+
+def stamp(value):
+    return datetime.fromisoformat(value) if value else None
+
+
+def due(result, at):
+    later = stamp(result.get("retry_at"))
+    return not terminal(result) and (later is None or later <= at)
+
+
+def retry_at(at, failures):
+    return (at + timedelta(seconds=min(MAX_RETRY_SECONDS, RETRY_SECONDS * 2 ** min(failures - 1, 4)))).isoformat()
+
+
+def order(snapshot):
+    row, current, messages, _ = snapshot
+    result = result_for(row["care_detail"], current, messages)
+    # 새 글은 할 날·시각 순서, 이미 실패한 글은 오래 기다린 순서. 앞의 실패가 뒤를 계속 막지 않아요.
+    attempt = stamp(result.get("last_attempt_at")) or datetime.min.replace(tzinfo=KST)
+    return attempt, current["care_date"], sort_minute(current.get("pickup_time")) or 0, row["created_at"], str(row["id"])
+
+
+def decorate(req_type, detail, current, *, created_at=None, at=None, active=True):
+    at = at or now()
     notice = None
-    if req_type == "pickup" and any(current.get(k) for k in IDENTITY):
-        result = detail.get(READ) or {}
-        checked = result.get("token") == token(current)
+    if active and req_type == "pickup" and eligible(current, at):
+        result = result_for(detail, current)
         submitted = detail.get(SENT_RELATION)
-        if submitted or checked and result.get("differs"):
-            notice = {"state": "different", "person": result.get("person") if checked and result.get("differs") else None,
+        if submitted or terminal(result) and result.get("differs") is True:
+            notice = {"state": "different", "person": result.get("person") if terminal(result) and result.get("differs") else None,
                       "submitted_relation": submitted}
-        elif not checked:
-            notice = {"state": "pending", "person": None, "submitted_relation": None}
+        elif result.get("state") in ("unclear", "unreadable"):
+            notice = {"state": "unclear", "person": None, "submitted_relation": None}
+        elif not terminal(result):
+            changes = [e["at"] for e in current.get("field_edits", ())]
+            if current.get("last_word"):
+                changes.append(current["last_word"]["sent_at"])
+            if created_at:
+                changes.append(created_at)
+            changed_at = max(changes) if changes else at
+            if (at - changed_at).total_seconds() >= NOTICE_AFTER_SECONDS:
+                notice = {"state": "pending", "person": None, "submitted_relation": None}
     current["pickup_notice"] = notice
     current["care_checks"] = [c for c in current["care_checks"] if c != CHECK] + ([CHECK] if notice else [])
     return current

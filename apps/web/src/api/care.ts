@@ -8,7 +8,7 @@ import { api } from "./client";
  */
 export type CareType = "medication" | "pickup";
 export type CareStatus = "received" | "assigned" | "completed" | "rejected";
-export type PickupNotice = { state: "pending" | "different"; person: string | null; submitted_relation: string | null };
+export type PickupNotice = { state: "pending" | "different" | "unclear"; person: string | null; submitted_relation: string | null };
 export type CareItem = {
   id: string;
   type: CareType;
