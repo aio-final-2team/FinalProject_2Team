@@ -1,7 +1,7 @@
 /* 학부모 v2 · 우리 아이. 캔버스 P1(아침·버스) · P2(바쁜 오후·상담) · P3(조용한 저녁·알림장) 형태 그대로.
    12/22 성주: 홈은 아이에 대해 확인할 것 위주. 원 일정·원 소식은 전체로.
    위에서부터: 통학버스(운행 중일 때만 카드) → 지금 한 가지(상담 직전) → 확인할 일(요청 할 일 + 오늘 투약·귀가) → 오늘(알림장·사진) */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { api } from "@/api/client";
@@ -140,7 +140,9 @@ function weeks(notes: DailyNote[], today: string) {
 /** 지난 알림장: 최근 2주부터, 이전 기록이 있는 날로 건너뛰어 한 달씩 이어 읽는다. */
 const PAST_DAYS = 14;
 function PastNotes({ childId, today }: { childId: string; today: string }) {
-  const [open, setOpen] = useState(false);
+  /* 웹 홈은 아래가 비지 않게 펼친 채로 시작한다(12/31 성주). 휴대폰은 접힌 채 그대로 */
+  const [web] = useState(() => matchMedia("(min-width:1024px)").matches);
+  const [open, setOpen] = useState(web);
   const qc = useQueryClient();
   const qs = useInfiniteQuery({
     queryKey: ["parent-notes", "history", childId, today],
@@ -168,7 +170,11 @@ function PastNotes({ childId, today }: { childId: string; today: string }) {
   });
   const notes = (qs.data?.pages.flatMap((p) => p.items) ?? []).filter((n) => n.child_id === childId)
     .sort((a, b) => b.note_date.localeCompare(a.note_date));
-  const loading = open && qs.isPending;
+  /* 방학처럼 최근 2주가 비었으면 웹에서는 마지막으로 받은 달까지 한 번 더 불러온다 */
+  const { hasNextPage, isFetching, isError, fetchNextPage } = qs;
+  const skipEmpty = web && open && !notes.length && hasNextPage && !isError && qs.data?.pages.length === 1;
+  useEffect(() => { if (skipEmpty && !isFetching) void fetchNextPage(); }, [skipEmpty, isFetching, fetchNextPage]);
+  const loading = open && (qs.isPending || skipEmpty);
   return (
     <section className="grp" aria-label="지난 알림장">
       <button type="button" className="fold" aria-expanded={open} onClick={() => setOpen((v) => !v)}>

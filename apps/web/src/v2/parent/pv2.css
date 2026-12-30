@@ -1376,3 +1376,16 @@ html:is([data-keyboard],[data-hide-tabs]) .pv2 .chat{--foot:0px}
   .pv2 .chat .bubble{max-width:min(100%,478px)}
   .pv2 .chat .bubble.me{max-width:min(78%,412px)}
 }
+/* 12/31 웹 홈(성주: 아래가 너무 빈다): 두 칸의 아래 끝을 맞추고, 왼쪽은 펼친 지난 알림장이 채운다.
+   지난 알림장이 하나도 없는 날에는 기다리는 카드가 남는 높이를 채운다 */
+@media (min-width:1024px){
+  .pv2.home-wide .home-columns{align-items:stretch}
+  .pv2.home-wide .home-note-flow:not(:has(.pweek)) .h-note:has(.h-wait){flex:1}
+  .pv2.home-wide .home-note-flow:not(:has(.pweek)) .card.h-wait{flex:1;flex-direction:column;justify-content:center;text-align:center;min-height:200px}
+  .pv2.home-wide .home-note-flow:not(:has(.pweek)) .card.h-wait>:first-child{width:88px;height:88px}
+  /* 머리: 종 버튼만 있던 빈 줄을 없애고 제목 높이를 다른 탭과 맞춘다 */
+  .pv2.home-wide .hero{padding-top:32px;padding-bottom:24px}
+  .pv2.home-wide .hero-in{position:relative;max-width:1068px}
+  .pv2.home-wide .hero-in>.between{position:absolute;right:0;top:0}
+  .pv2.home-wide .hero h1{margin-top:0}
+}
