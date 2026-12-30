@@ -100,3 +100,62 @@ test('[TEST] 스크롤 위치는 한 번 읽으면 지워지고 로그아웃 접
   for (const k of [...mem.keys()]) if (k.startsWith('yuchion.v2.')) mem.delete(k);
   assert.equal([...mem.keys()].some((k) => k.includes('buddy')), false);
 });
+
+test('[TEST] #5: 취소 카드(cancel)와 sendRaw 단추는 저장·복원하지 않아요', () => {
+  mem.clear();
+  mem.set('yuchion.user', JSON.stringify({ id: 'parent-1' }));
+  const key = historyKey('child-a', null);
+
+  writeBuddyHistory(key, {
+    turns: [
+      { id: 2, me: '[TEST] 아까 그거 취소해 주세요' },
+      { id: 3, cancel: { kind: 'pickup', text: '[TEST] 아까 그거 취소해 주세요', ids: ['req-1'] } },
+      { id: 4, text: '이미 취소된 부탁이에요.', sendRaw: '[TEST] 아까 그거 취소해 주세요' },
+    ],
+    used: [],
+    said: ['[TEST] 아까 그거 취소해 주세요'],
+    shown: [],
+  });
+
+  const back = readBuddyHistory(key);
+  assert.deepEqual(back.turns.map((t) => t.id), [2, 4]);
+  assert.equal(back.turns.some((t) => t.cancel), false);
+  assert.equal(back.turns[1].sendRaw, undefined);
+});
+
+test('[TEST] #7: 날짜가 바뀌면 어제 대화·칩·조회 기간이 자동으로 비워지고 같은 날만 남아요', () => {
+  mem.clear();
+  mem.set('yuchion.user', JSON.stringify({ id: 'parent-1' }));
+  const key = historyKey('child-a', null);
+
+  writeBuddyHistory(
+    key,
+    {
+      turns: [{ id: 2, me: '[TEST] 어제 뭐 먹었어?' }],
+      used: ['meal'],
+      said: ['[TEST] 어제 뭐 먹었어?'],
+      shown: [{ from: '2026-12-30', to: '2026-12-30' }],
+    },
+    '2026-12-30',
+  );
+  saveScrollAt(key, 2, 100);
+
+  // 같은 날은 그대로 복원돼요.
+  const sameDay = readBuddyHistory(key, '2026-12-30');
+  assert.equal(sameDay.turns.length, 1);
+  assert.deepEqual(sameDay.used, ['meal']);
+
+  // 다음 날이 되면 자동 초기화되고 저장소에서도 지워져요.
+  const nextDay = readBuddyHistory(key, '2026-12-31');
+  assert.deepEqual(nextDay.turns, []);
+  assert.deepEqual(nextDay.used, []);
+  assert.deepEqual(nextDay.said, []);
+  assert.deepEqual(nextDay.shown, []);
+  assert.equal(mem.has(key), false);
+  assert.equal(mem.has(`${key}.at`), false);
+
+  // 계정이 바뀌었거나 로그아웃한 뒤에는 앞 계정 키로 다시 저장하지 않아요.
+  mem.set('yuchion.user', JSON.stringify({ id: 'parent-2' }));
+  writeBuddyHistory(key, { turns: [{ id: 3, me: '[TEST] 늦게 온 답' }], used: [], said: [], shown: [] }, '2026-12-31');
+  assert.equal(mem.has(key), false);
+});

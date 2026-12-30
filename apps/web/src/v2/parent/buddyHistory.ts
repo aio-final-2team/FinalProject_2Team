@@ -36,6 +36,7 @@ export type BuddyTurn = {
   text?: string;
   urgentCall?: boolean;
   sendRaw?: string;
+  statusFor?: { id: string; type: RequestType };
   forDraft?: boolean;
   look?: Look;
   q?: string;
@@ -48,6 +49,7 @@ export type BuddyTurn = {
   cancel?: CancelTurn;
 };
 export type SavedBuddy = {
+  date?: string;
   turns: BuddyTurn[];
   used: string[];
   said: string[];
@@ -57,6 +59,7 @@ export type SavedBuddy = {
 const MAX_TURNS = 20;
 const USER_KEY = "yuchion.user";
 export const EMPTY_HISTORY: SavedBuddy = { turns: [], used: [], said: [], shown: [] };
+export const kstToday = (now = Date.now()) => new Date(now + 9 * 3_600_000).toISOString().slice(0, 10);
 
 const storage = () => {
   try {
@@ -94,13 +97,18 @@ const sanitizeTurns = (turns: BuddyTurn[], markRestored: boolean): BuddyTurn[] =
       return markRestored ? { ...rest, restored: true } : rest;
     });
 
-export function readBuddyHistory(key: string): SavedBuddy {
+export function readBuddyHistory(key: string, today = kstToday()): SavedBuddy {
   const s = storage();
   if (!s) return EMPTY_HISTORY;
   try {
     const raw = JSON.parse(s.getItem(key) ?? "null") as Partial<SavedBuddy> | null;
     if (!raw || typeof raw !== "object" || !Array.isArray(raw.turns)) return EMPTY_HISTORY;
+    if (!raw.date || raw.date !== today) {
+      clearBuddyHistory(key);
+      return EMPTY_HISTORY;
+    }
     return {
+      date: raw.date,
       turns: sanitizeTurns(raw.turns, true),
       used: Array.isArray(raw.used) ? raw.used.filter((v): v is string => typeof v === "string") : [],
       said: Array.isArray(raw.said) ? raw.said.filter((v): v is string => typeof v === "string").slice(-3) : [],
@@ -113,16 +121,19 @@ export function readBuddyHistory(key: string): SavedBuddy {
   }
 }
 
-export function writeBuddyHistory(key: string, data: SavedBuddy): void {
+export function writeBuddyHistory(key: string, data: SavedBuddy, today = kstToday()): void {
   const s = storage();
   if (!s) return;
   try {
+    const currentUser = sessionUserId();
+    if (!key.startsWith(`yuchion.v2.buddy.${currentUser}.`)) return;
     const turns = sanitizeTurns(data.turns, false);
     if (!turns.length && !data.used.length) {
       s.removeItem(key);
       return;
     }
     const payload: SavedBuddy = {
+      date: today,
       turns,
       used: data.used,
       said: data.said.slice(-3),
@@ -149,6 +160,8 @@ export function saveScrollAt(key: string, turnId: number, top: number): void {
   const s = storage();
   if (!s) return;
   try {
+    const currentUser = sessionUserId();
+    if (!key.startsWith(`yuchion.v2.buddy.${currentUser}.`)) return;
     s.setItem(`${key}.at`, JSON.stringify({ id: turnId, top }));
   } catch {
     /* 저장을 못 하면 맨 아래로 돌아온다 */

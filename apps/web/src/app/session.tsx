@@ -78,12 +78,28 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     qc.clear();
     try { localStorage.removeItem(BUS_RUN_KEY); } catch { /* 저장이 막히면 남은 것도 없다 */ }
   };
+  const clearV2Session = (keepUserId?: string | null) => {
+    try {
+      const keys = typeof sessionStorage.length === "number" && typeof sessionStorage.key === "function"
+        ? Array.from({ length: sessionStorage.length }, (_, i) => sessionStorage.key(i)).filter((k): k is string => !!k)
+        : Object.keys(sessionStorage);
+      for (const k of keys) {
+        if (!k.startsWith("yuchion.v2.")) continue;
+        if (!keepUserId || !k.includes(`.${keepUserId}.`)) sessionStorage.removeItem(k);
+      }
+    } catch {
+      /* 무시 */
+    }
+  };
   const acceptLogin = (r: LoginOut, clearCache = true) => {
     const previous = read();
-    if (clearCache || (previous && JSON.stringify(previous.classroom_ids) !== JSON.stringify(r.user?.classroom_ids))) forget();
+    const u = (r.user as SessionUser | null) ?? null;
+    if (clearCache || (previous && JSON.stringify(previous.classroom_ids) !== JSON.stringify(u?.classroom_ids))) forget();
+    /* 로그아웃 없이 다른 계정·소속으로 바꿀 때도 이전 계정의 v2 대화가 같은 탭에 남지 않게 지운다 */
+    if (previous && previous.id !== u?.id) clearV2Session();
+    else if (u?.id) clearV2Session(u.id);
     setToken(r.access_token);
     if (r.refresh_token !== undefined) setRefresh(r.refresh_token, r.refresh_expires_at);
-    const u = (r.user as SessionUser | null) ?? null;
     try {
       if (u) sessionStorage.setItem(KEY, JSON.stringify(u));
       else sessionStorage.removeItem(KEY);
@@ -180,7 +196,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       sessionStorage.removeItem(KEY);
       sessionStorage.removeItem(ACCOUNT_KEY);
       sessionStorage.removeItem(SPLASH_KEY);
-      for (const k of Object.keys(sessionStorage)) if (k.startsWith("yuchion.v2.")) sessionStorage.removeItem(k);
+      clearV2Session();
       /* 쓰다 만 학부모 요청 글은 같은 폰의 다음 사용자에게 보이면 안 된다(QA 2차) */
       for (const k of Object.keys(localStorage)) if (k.startsWith("yuchion.newRequest") || k.startsWith(DRAFT_PREFIX) || k.startsWith("yuchion.input.") || k.startsWith("yuchion.plainOk.")) localStorage.removeItem(k);
     } catch {

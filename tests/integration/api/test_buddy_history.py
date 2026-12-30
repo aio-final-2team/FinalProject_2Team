@@ -111,3 +111,65 @@ def test_switch_child_and_restart_and_logout_isolate_history(tour, planner, clie
     page.wait_for_url("**/login")
     assert not page.evaluate("Object.keys(sessionStorage).some(k => k.includes('buddy'))")
     assert not seen["console"] and not seen["http"], seen
+
+
+def test_next_day_clears_history_and_urgent_call_and_account_switch(tour, planner, client):
+    """[TEST] #6·#7·#11: 어제 대화 자동 초기화, 복원 대화 위 현재 요청 카드/새로 말하기 복귀, 긴급 전화 카드 유지, 로그아웃 없는 계정 전환 삭제를 확인해요."""
+    from tests.integration.api.parent_confirm import send_button
+
+    page, seen = tour
+    planner.plans["피가"] = {
+        "look": [],
+        "send": {"type": "inquiry", "date": None},
+        "risk_level": "urgent",
+    }
+    page.goto(URL)
+
+    # #7: 어제 날짜로 저장된 대화를 넣고 새로고침하면 자동 초기화되고 추천 칩이 다시 보여요.
+    page.evaluate(
+        """() => {
+          const u = JSON.parse(sessionStorage.getItem('yuchion.user') || '{}');
+          const key = `yuchion.v2.buddy.${u.id}.${'""" + str(seed.CHILD) + """'}.main`;
+          sessionStorage.setItem(key, JSON.stringify({
+            date: '2020-01-01',
+            turns: [{ id: 2, me: '[TEST] 어제 나눈 대화' }],
+            used: ['meal'],
+            said: ['[TEST] 어제 나눈 대화'],
+            shown: [{ from: '2020-01-01', to: '2020-01-01' }],
+          }));
+        }"""
+    )
+    page.reload()
+    page.get_by_role("group", name="자주 묻는 말").wait_for()
+    assert page.locator(".bubble.me", has_text="[TEST] 어제 나눈 대화").count() == 0
+
+    # #11: 긴급 요청을 보낸 뒤 다른 화면에 갔다가 돌아와도 '원에 전화하기' 카드가 남아 있어요.
+    say(page, "[TEST] 아이가 넘어져서 피가 나요")
+    card = page.get_by_role("region", name="보내기 전에 확인")
+    card.wait_for()
+    send_button(card).click()
+    card.wait_for(state="detached")
+    page.get_by_text("문의로 선생님께 전했어요").wait_for()
+    page.get_by_text("원에 전화하기").first.wait_for()
+    page.goto("http://localhost/parent/home")
+    page.go_back()
+    page.wait_for_url("**/parent/buddy**")
+    page.get_by_text("원에 전화하기").first.wait_for()
+    assert page.evaluate("Object.keys(sessionStorage).some(k => k.includes('yuchion.v2.buddy.'))")
+
+    # #6: 대화가 있던 상태에서 '다른 내용 새로 말하기'를 누르면 진행 중인 현재 요청 카드가 돌아와요.
+    page.get_by_role("button", name="다른 내용 새로 말하기").click()
+    page.get_by_role("region", name="현재 보낸 요청").wait_for()
+
+    # #11: 다시 대화를 남긴 뒤 로그아웃 없이 다른 보호자 계정(parent02)으로 세션 전환(acceptLogin)되면 이전 계정의 buddy 대화가 즉시 지워져요.
+    planner.plans["전환"] = {"look": [], "send": None, "risk_level": "normal"}
+    say(page, "[TEST] 전환 전 마지막 질문")
+    page.wait_for_function("() => !document.querySelector('[aria-label=\"입력 중\"]')")
+    assert page.evaluate("Object.keys(sessionStorage).some(k => k.includes('yuchion.v2.buddy.'))")
+    other = client.post(f"{BASE}/auth/login", json={"login_id": "parent02", "password": seed.DEMO_PASSWORD}).json()
+    page.evaluate(
+        "(detail) => window.dispatchEvent(new CustomEvent('yuchion:session-refreshed', { detail }))",
+        other,
+    )
+    page.wait_for_function("() => !Object.keys(sessionStorage).some(k => k.includes('yuchion.v2.buddy.'))")
+    assert not seen["console"] and not seen["http"], seen
