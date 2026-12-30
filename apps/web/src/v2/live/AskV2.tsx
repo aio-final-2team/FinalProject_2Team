@@ -22,7 +22,7 @@ const { useQuery } = ReactQuery;
  * 연결된 업무는 선생님의 확인을 거쳐 채팅에서 실행한다. 결과는 담당 화면의 같은 상태에 반영한다.
  * 직접 쓴 글은 모두 POST /staff/ask로 보내고, 업무 카드를 볼지 원 자료로 답할지는 서버의 AI가 고른다.
  */
-type Turn = { id: number; q: string; log?: string; tasks?: Task[]; showCare?: boolean; a?: string; evidence?: Evidence[]; conflict?: boolean; pending?: boolean; error?: boolean; actions?: ActionCard[]; results?: Record<number, ActionResult> };
+type Turn = { id: number; q: string; log?: string; tasks?: Task[]; snapshot?: Result[]; showCare?: boolean; a?: string; evidence?: Evidence[]; conflict?: boolean; pending?: boolean; error?: boolean; actions?: ActionCard[]; results?: Record<number, ActionResult> };
 type NoteLine = { key: string; label: string; value: string; source?: unknown };
 type Note = { id: string; child_id: string; status: string; version?: number; content?: { items: NoteLine[] }; open_checks: { id: string; problem: string; action?: string | null; sentence?: string | null }[] };
 type NotePage = { items: Note[]; total: number; page: number; size: number };
@@ -77,13 +77,13 @@ const BACK = { back: { to: "/teacher/ask", label: "AI에게 묻기" } }; /* 글�
 const still = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 const wait = (ms: number) => new Promise((r) => setTimeout(r, still() ? 0 : ms));
 
-function useToday(tasks: Task[]) {
+function useToday(tasks: Task[], turnId: number, active = true) {
   const cls = useClassId();
   const { today } = thisWeek();
-  const cards = useQuery({ enabled: tasks.includes("consult"), queryKey: ["ask-cards"], refetchOnMount: "always", refetchOnWindowFocus: false, refetchOnReconnect: false, queryFn: loadAskCards });
-  const consults = useQuery({ enabled: tasks.includes("consult"), queryKey: ["ask-consult-requests"], refetchOnMount: "always", refetchOnWindowFocus: false, refetchOnReconnect: false, queryFn: loadConsultRequests });
-  const notes = useQuery({ enabled: tasks.includes("notes"), queryKey: ["ask-notes", cls, today], queryFn: () => loadNotes(cls, today) });
-  const cal = useQuery({ enabled: tasks.includes("today"), queryKey: ["ask-cal", today], queryFn: () => api<{ items: Cal[] }>(`/api/v1/calendar?from=${today}&to=${today}`).then((r) => r.items) });
+  const cards = useQuery({ enabled: active && tasks.includes("consult"), queryKey: ["ask-cards", turnId], refetchOnMount: "always", refetchOnWindowFocus: false, refetchOnReconnect: false, queryFn: loadAskCards });
+  const consults = useQuery({ enabled: active && tasks.includes("consult"), queryKey: ["ask-consult-requests", turnId], refetchOnMount: "always", refetchOnWindowFocus: false, refetchOnReconnect: false, queryFn: loadConsultRequests });
+  const notes = useQuery({ enabled: active && tasks.includes("notes"), queryKey: ["ask-notes", cls, today, turnId], queryFn: () => loadNotes(cls, today) });
+  const cal = useQuery({ enabled: active && tasks.includes("today"), queryKey: ["ask-cal", today, turnId], queryFn: () => api<{ items: Cal[] }>(`/api/v1/calendar?from=${today}&to=${today}`).then((r) => r.items) });
   return { cards, consults, notes, cal };
 }
 
@@ -274,7 +274,7 @@ export default function AskV2() {
             <div key={t.id} data-turn={t.id} className="col" style={{ gap: 10 }}>
               {t.log ? <OnGroup><div className="bub ans in">{t.log}</div></OnGroup> : <>
                 <div className="bub me in">{t.q}</div>
-                {t.tasks && <TaskReply tasks={t.tasks} />}
+                {t.tasks && <TaskReply turnId={t.id} tasks={t.tasks} snapshot={t.snapshot} onSnapshot={(snap) => setTurns((v) => v.map((o) => (o.id === t.id && !o.snapshot ? { ...o, snapshot: snap } : o)))} />}
                 {!!(!t.tasks || t.a || t.showCare || t.actions?.length || t.evidence?.length) && <Answer turn={t} onRetry={retry} onResult={(i, r) => setTurns((v) => v.map((o) => o.id === t.id ? { ...o, results: { ...o.results, [i]: r } } : o))} onOther={() => { setText(t.q); setAgain(true); requestAnimationFrame(() => questionInput.current?.focus()); }} />}
               </>}
             </div>
@@ -313,7 +313,7 @@ function Answer({ turn, onRetry, onResult, onOther }: { turn: Turn; onRetry: (id
   );
 }
 
-type Row = { id: string; child: string; title: string; line: string; to: string; consultSlots?: boolean };
+type Row = { id: string; child: string; title: string; line: string; to: string; consultSlots?: boolean; track?: "card" | "followup" | "consult_wait" };
 /** say = 답 한 문장. 카드에는 여는 줄(rows)이나 값(facts)만 두고, 단추는 처리하는 화면으로 간다. title이 없으면 카드 없이 갈 곳만 */
 type Result = { key: string; say: string; title?: string; head?: boolean; go?: string; to: string; rows?: Row[]; facts?: [string, string][]; lines?: string[] };
 
@@ -504,16 +504,91 @@ function ConsultRow({ row }: { row: Row }) {
   </div></>;
 }
 
+/** 저장된 대화(스냅샷) 안의 일반 상담 카드 줄: 대화 문구는 유지하되, 이 글이 끝났는지는 현재 카드 상태로 보여 준다. */
+function LiveCardRow({ row, live }: { row: Row; live: boolean }) {
+  const detail = useQuery({
+    queryKey: ["v2-card", row.id],
+    queryFn: () => api<ConsultCard>(`/api/v1/cards/${row.id}`),
+    enabled: live,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+  const d = live ? detail.data : undefined;
+  const dropped = !!d && (d.card.status === "rejected" || d.request?.status === "rejected");
+  const booked = !!d && !dropped && d.request?.status === "sent_or_booked";
+  const done = !!d && !dropped && !booked && (d.card.status === "done" || d.request?.status === "completed");
+  const line = booked ? "이미 확정된 상담이에요" : done ? "처리를 마친 글이에요" : dropped ? "진행하지 않는 상담이에요" : row.line;
+  const to = booked && d?.request?.id ? `/teacher/consults/${d.request.id}` : row.to;
+  const ok = booked || done;
+  return (
+    <Link to={to} state={BACK} className="li" style={{ minHeight: 56, gap: 10, padding: "8px 0" }}>
+      <span className="f1" style={{ minWidth: 0 }}>
+        <b style={{ display: "block", fontSize: 15, fontWeight: 700, overflowWrap: "anywhere" }}>{row.title}</b>
+        <span className={ok ? "s-ok" : undefined} style={ok ? { fontSize: 14, lineHeight: 1.45 } : { fontSize: 14, color: "var(--ink2)", lineHeight: 1.45 }}>{line}</span>
+      </span>
+      <span className="chev"><Chev /></span>
+    </Link>
+  );
+}
+
+/** 저장된 대화 안의 '기다리는 중인 상담' 줄: 카드가 아닌 요청 ID로 현재 상담 상태만 반영한다. */
+function LiveWaitRow({ row, live }: { row: Row; live: boolean }) {
+  const detail = useQuery({
+    queryKey: ["request", row.id],
+    queryFn: () => api<{ request?: { id?: string; status?: string } }>(`/api/v1/requests/${row.id}`),
+    enabled: live,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+  const st = live ? detail.data?.request?.status : undefined;
+  const line = st === "sent_or_booked" ? "이미 확정된 상담이에요"
+    : st === "completed" ? "끝난 상담이에요"
+      : st === "rejected" ? "진행하지 않는 상담이에요"
+        : st === "awaiting_review" ? "보호자가 시간을 골랐어요 · 확인해 주세요"
+          : row.line;
+  const ok = st === "sent_or_booked" || st === "completed";
+  return (
+    <Link to={row.to} state={BACK} className="li" style={{ minHeight: 56, gap: 10, padding: "8px 0" }}>
+      <span className="f1" style={{ minWidth: 0 }}>
+        <b style={{ display: "block", fontSize: 15, fontWeight: 700, overflowWrap: "anywhere" }}>{row.title}</b>
+        <span className={ok ? "s-ok" : undefined} style={ok ? { fontSize: 14, lineHeight: 1.45 } : { fontSize: 14, color: "var(--ink2)", lineHeight: 1.45 }}>{line}</span>
+      </span>
+      <span className="chev"><Chev /></span>
+    </Link>
+  );
+}
+
+/** 저장된 대화 안의 섞인 부탁 줄: 검토 목록에서 이미 사라졌으면 완료 상태로 보여 준다. */
+function FollowupRow({ row, finished }: { row: Row; finished: boolean }) {
+  return (
+    <Link to={row.to} state={BACK} className="li" style={{ minHeight: 56, gap: 10, padding: "8px 0" }}>
+      <span className="f1" style={{ minWidth: 0 }}>
+        <b style={{ display: "block", fontSize: 15, fontWeight: 700, overflowWrap: "anywhere" }}>{row.title}</b>
+        <span className={finished ? "s-ok" : undefined} style={finished ? { fontSize: 14, lineHeight: 1.45 } : { fontSize: 14, color: "var(--ink2)", lineHeight: 1.45 }}>
+          {finished ? "처리를 마친 글이에요" : row.line}
+        </span>
+      </span>
+      <span className="chev"><Chev /></span>
+    </Link>
+  );
+}
+
 /**
- * 맡긴 일 답. 조회 중에는 실제 요청 상태를 보여 주고, 조회가 끝난 뒤 결과 카드를 보여 준다.
+ * 맡긴 일 답.
+ * '그때 한 말'(말풍선·목록 스냅샷)은 첫 조회가 끝난 시점에 턴에 고정해 이후 상태가 바뀌어도 대화 내용이 다른 아이 얘기로 바뀌지 않게 하고,
+ * '지금 할 일'(각 줄의 확정·완료 여부)은 줄별 실시간 상태로 보여 준다.
  */
-function TaskReply({ tasks }: { tasks: Task[] }) {
+function TaskReply({ turnId, tasks, snapshot, onSnapshot }: { turnId: number; tasks: Task[]; snapshot?: Result[]; onSnapshot?: (results: Result[]) => void }) {
   const director = useSession().role === "director";
-  const { cards, consults, notes, cal } = useToday(tasks);
-  const mixed = useFollowups(tasks.includes("consult"));
-  const kids = useKids(tasks.includes("notes"));
-  const ready = !((tasks.includes("consult") && (cards.isFetching || consults.isFetching || mixed.loading)) || (tasks.includes("notes") && (notes.isFetching || kids.isFetching)) || (tasks.includes("today") && cal.isFetching));
-  const failed = (tasks.includes("consult") && (cards.isError || consults.isError || mixed.failed)) || (tasks.includes("notes") && (notes.isError || kids.isError)) || (tasks.includes("today") && cal.isError);
+  const frozen = !!snapshot;
+  const { cards, consults, notes, cal } = useToday(tasks, turnId, !frozen);
+  const hasSnapshotFollowups = !!snapshot?.some((r) => r.rows?.some((x) => x.track === "followup"));
+  const mixed = useFollowups((!frozen && tasks.includes("consult")) || hasSnapshotFollowups);
+  const kids = useKids(!frozen && tasks.includes("notes"));
+  const ready = frozen || !((tasks.includes("consult") && (!cards.isSuccess || cards.isFetching || !consults.isSuccess || consults.isFetching || mixed.loading)) || (tasks.includes("notes") && (notes.isFetching || kids.isFetching || notes.isPending)) || (tasks.includes("today") && (cal.isFetching || cal.isPending)));
+  const failed = !frozen && ((tasks.includes("consult") && (cards.isError || consults.isError || mixed.failed)) || (tasks.includes("notes") && (notes.isError || kids.isError)) || (tasks.includes("today") && cal.isError));
   const possessive = (name: string) => {
     const last = name.charCodeAt(name.length - 1) - 0xac00;
     const hasFinal = last >= 0 && last <= 11171 && last % 28 !== 0;
@@ -545,7 +620,11 @@ function TaskReply({ tasks }: { tasks: Task[] }) {
     /* 상담 글과, 다른 글에 섞인 상담 부탁, 그리고 기다리는 중인 상담을 나눠서 보여 준다 */
     return consultResults(cards.data, mixed, consults.data);
   };
-  const results = ready && !failed ? tasks.flatMap(make) : [];
+  const results = snapshot ?? (ready && !failed ? tasks.flatMap(make) : []);
+  useEffect(() => {
+    if (!snapshot && ready && !failed && results.length) onSnapshot?.(results);
+  }, [snapshot, ready, failed]);
+  const openFollowups = hasSnapshotFollowups && !mixed.loading && !mixed.failed ? new Set(mixed.mixed.map((r) => r.id)) : null;
   const steps = tasks.map((task) => task === "today" ? { name: "원 일정", what: "오늘 일정 조회", done: cal.isSuccess && !cal.isFetching }
     : task === "notes" ? { name: "알림장", what: "오늘 초안 조회", done: notes.isSuccess && !notes.isFetching }
       : task === "consult" ? { name: "상담", what: "상담 요청 조회", done: cards.isSuccess && !cards.isFetching && consults.isSuccess && !consults.isFetching && !mixed.loading }
@@ -576,6 +655,12 @@ function TaskReply({ tasks }: { tasks: Task[] }) {
           {(!r.rows || r.head) && <p className="ct" style={{ margin: 0 }}>{r.title}</p>}
           {r.rows && <div className="list">{r.rows.map((x) => r.key !== "consult-wait" && x.consultSlots ? (
             <ConsultRow key={x.id} row={x} />
+          ) : r.key === "consult-wait" ? (
+            <LiveWaitRow key={x.id} row={x} live={frozen} />
+          ) : x.track === "followup" ? (
+            <FollowupRow key={x.id} row={x} finished={frozen && openFollowups !== null && !openFollowups.has(x.id)} />
+          ) : x.track === "card" ? (
+            <LiveCardRow key={x.id} row={x} live={frozen} />
           ) : (
             <Link key={x.id} to={x.to} state={BACK} className="li" style={{ minHeight: 56, gap: 10, padding: "8px 0" }}>
               <span className="f1" style={{ minWidth: 0 }}><b style={{ display: "block", fontSize: 15, fontWeight: 700, overflowWrap: "anywhere" }}>{x.title}</b><span style={{ fontSize: 14, color: "var(--ink2)", lineHeight: 1.45 }}>{x.line}</span></span>

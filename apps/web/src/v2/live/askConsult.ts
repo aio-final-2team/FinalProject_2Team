@@ -13,7 +13,15 @@ export type ConsultCard = {
   is_urgent?: boolean;
 };
 
-export type ConsultRow = { id: string; child: string; title: string; line: string; to: string; consultSlots?: boolean };
+export type ConsultRow = {
+  id: string;
+  child: string;
+  title: string;
+  line: string;
+  to: string;
+  consultSlots?: boolean;
+  track?: "card" | "followup" | "consult_wait";
+};
 export type ConsultResult = {
   key: string;
   say: string;
@@ -127,6 +135,7 @@ export function consultResults(
         title: `${who(c)} 상담`,
         to: `/teacher/inbox/${c.id}`,
         consultSlots: c.kind === "consult_slots",
+        track: c.kind === "consult_slots" ? undefined : ("card" as const),
         line: c.kind === "consult_summary" ? "최근 관찰기록 정리 완료" : c.kind === "consult_slots" ? "보호자가 고른 시간을 확정해 주세요" : "확인할 글이 있어요",
       })),
     ...asks.map((r) => {
@@ -137,6 +146,7 @@ export function consultResults(
         title: said ? `“${said}${said.length >= 40 ? "…" : ""}”` : `${r.child_name || "보호자"} 상담`,
         line,
         to: c ? `/teacher/inbox/${c.id}` : `/teacher/home?review=${r.id}`,
+        track: "followup" as const,
       };
     }),
   ];
@@ -167,6 +177,7 @@ export function consultResults(
       title: r.child_name ? `${r.child_name} 상담` : r.title || "상담",
       line: WAIT_LINE[r.waiting_state](r),
       to: waitingTo(r),
+      track: "consult_wait" as const,
     }));
     out.push({
       key: "consult-wait",

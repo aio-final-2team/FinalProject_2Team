@@ -123,6 +123,60 @@ def allergy_answer(rows, named=None):
 
 NO_NOTE = "보호자가 적어 준 챙길 것 가운데엔 없어요. 적지 않았을 수도 있으니 보호자께 한 번 더 확인해 주세요."
 NOTES_FAILED = "보호자가 적어 준 챙길 것을 지금 찾지 못했어요. 잠시 뒤 다시 물어봐 주세요."
+RECENT_DAYS = 31
+RECENT_SHOWN = 5
+TODAY_NOTE_STATUS = {
+    "needs_check": "오늘 알림장 초안: 확인이 필요해요.",
+    "ready": "오늘 알림장 초안: 보낼 준비가 됐어요.",
+    "draft": "오늘 알림장 초안: 작성 중이에요.",
+}
+
+
+def note_summary_text(content):
+    """알림장 본문에서 그 아이 모습(child)을 먼저 꺼내고, 없으면 활동 줄(day)을 꺼내요."""
+    items = content.get("items", ()) if isinstance(content, dict) else ()
+    child_lines = [item["value"].strip() for item in items if item.get("key") == "child" and isinstance(item.get("value"), str) and item["value"].strip()]
+    if child_lines:
+        return " ".join(child_lines)
+    day_lines = [item["value"].strip() for item in items if item.get("key") == "day" and isinstance(item.get("value"), str) and item["value"].strip()]
+    return " ".join(day_lines)
+
+
+def recent_answer(rows, named=None, *, role="teacher"):
+    """특정 아이의 최근 관찰 기록과 보낸 알림장을 코드가 그대로 정리해요. AI에 아이 기록 원문을 보내지 않아요."""
+    mine, other = (named or {}).get("mine"), (named or {}).get("other")
+    if other and not mine:
+        return OTHER_ALLERGY_NOTE
+    if not mine:
+        return ("어느 아이의 최근 모습을 볼까요? 맡은 반 아이 이름을 함께 알려 주세요."
+                if role == "teacher" else "어느 아이의 최근 모습을 볼까요? 아이 이름을 함께 알려 주세요.")
+    names_seen = [row["child_name"] for row in rows]
+    same_name = {name for name in names_seen if names_seen.count(name) > 1}
+    blocks = []
+    for row in rows:
+        label = (f"{row['classroom_name']} {row['child_name']}"
+                 if row["child_name"] in same_name and row.get("classroom_name") else row["child_name"])
+        obs = row.get("observations") or []
+        sent = row.get("notes") or []
+        today_status = TODAY_NOTE_STATUS.get(row.get("today_note_status"))
+        if not obs and not sent and not today_status:
+            blocks.append(f"{label} 최근 {RECENT_DAYS}일 동안 남긴 관찰 기록이나 보낸 알림장이 아직 없어요.")
+            continue
+        parts = [f"{label} 최근 알림장과 관찰 기록이에요."]
+        if obs:
+            lines = ["관찰 기록", *(f"· {d.month}월 {d.day}일 · {body}" for d, body in obs[:RECENT_SHOWN])]
+            parts.append("\n".join(lines))
+        if sent:
+            lines = ["최근 보낸 알림장", *(f"· {d.month}월 {d.day}일 · {body}" for d, body in sent[:RECENT_SHOWN])]
+            parts.append("\n".join(lines))
+        if today_status:
+            parts.append(today_status)
+        blocks.append("\n\n".join(parts))
+    if not blocks:
+        blocks.append(f"{', '.join(mine)} 최근 {RECENT_DAYS}일 동안 남긴 관찰 기록이나 보낸 알림장이 아직 없어요.")
+    if other:
+        blocks.append(OTHER_ALLERGY_NOTE)
+    return "\n\n".join(blocks)
 
 
 def notes_answer(question, rows, names=(), named=None):
@@ -146,7 +200,7 @@ def notes_answer(question, rows, names=(), named=None):
     return "\n".join(lines)
 
 
-def record_answer(tasks, requests, allergies, named, notes=""):
+def record_answer(tasks, requests, allergies, named, notes="", recent=lambda: [], role="teacher"):
     answers = []
     if "care" in tasks:
         answers.append(care_answer(requests, named))
@@ -154,13 +208,15 @@ def record_answer(tasks, requests, allergies, named, notes=""):
         answers.append(allergy_answer(allergies(), named))
     if "child_notes" in tasks:
         answers.append(notes)
+    if "child_recent" in tasks:
+        answers.append(recent_answer(recent(), named, role=role))
     if "attendance" in tasks:
         answers.append("앱에 출석 기록이 없어서 오늘 몇 명이 오는지는 알 수 없어요.")
     return "\n\n".join(dict.fromkeys(answers))
 
 
 # 원장 화면에는 반 화면으로 이어지는 받은함·알림장·상담 버튼이 없어서 그 카드를 고르지 않아요.
-DIRECTOR_TASKS = ("today", "care", "allergy", "attendance")
+DIRECTOR_TASKS = ("today", "care", "allergy", "attendance", "child_recent")
 MAX_ACTIONS = 3
 READY = "이렇게 해 드릴까요?"
 TOO_MANY = f"한 번에 {MAX_ACTIONS}개까지만 보여요. 나머지는 따로 말씀해 주세요."
@@ -190,7 +246,7 @@ def offered(toolbox, record_text="", selected=()):
 
 
 def respond(question, search, sources, writer=None, checker=None, names=(), care=lambda: [], allergies=lambda: None, notes=lambda: [],
-            named=None, offers=(), role="teacher"):
+            named=None, offers=(), role="teacher", recent=lambda: []):
     def safe_search(kind, query):
         return [mask_nested(chunk) for chunk in search(kind, query)]
 
@@ -207,7 +263,16 @@ def respond(question, search, sources, writer=None, checker=None, names=(), care
         raise
     except Exception as error:
         raise ApiError(503, "UPSTREAM_UNAVAILABLE") from error
-    records = toolbox.records
+    records = list(toolbox.records)
+    has_named_child = bool(named and (named.get("mine") or named.get("other")))
+    # 특정 아이 이름을 묻는데 반 전체 초안(notes)이 골라지면 다른 아이 초안이 섞이므로 그 아이 최근 기록(child_recent)으로 바꾼다.
+    if has_named_child and "notes" in toolbox.opened and "child_recent" in toolbox.cards:
+        toolbox.opened.discard("notes")
+        toolbox.opened.add("child_recent")
+        if "child_recent" not in records:
+            records.append("child_recent")
+        if "tasks" in draft:
+            draft = {**draft, "tasks": [t for t in draft["tasks"] if t != "notes"] + ([] if "child_recent" in draft["tasks"] else ["child_recent"])}
     if toolbox.idle and not toolbox.stuck and draft.get("no_evidence") and "child_notes" in toolbox.cards:
         # 적힌 것이 있을지 모르는 아이 이야기는 AI가 아무 데도 찾지 않고 끝내기도 해요. 없다고 하기 전에 챙길 것은 찾아봐요.
         records = ["child_notes"]
@@ -215,20 +280,20 @@ def respond(question, search, sources, writer=None, checker=None, names=(), care
     # 알레르기 메모는 위의 알레르기 답이 빠짐없이 보여 줘서, 둘 다 물었으면 여기서 되풀이하지 않아요.
     found = notes_answer(question, [row for row in notes() if "allergy" not in records or row["category"] != "알레르기"],
                          names, named) if "child_notes" in records else ""
-    response = _response(draft, toolbox, records, requests, allergies, named, sources, writer, checker, found)
+    response = _response(draft, toolbox, records, requests, allergies, named, sources, writer, checker, found, recent, role)
     if "care" in records and not (named and named.get("other") and not named.get("mine")):
         response["show_care_link"] = True
     return response
 
 
-def _response(draft, toolbox, records, requests, allergies, named, sources, writer, checker, notes=""):
+def _response(draft, toolbox, records, requests, allergies, named, sources, writer, checker, notes="", recent=lambda: [], role="teacher"):
     tasks = draft.get("tasks", ())
     if toolbox.actions or toolbox.asks or toolbox.stuck:
-        return offered(toolbox, record_answer(records, requests, allergies, named, notes) if records else "",
+        return offered(toolbox, record_answer(records, requests, allergies, named, notes, recent, role) if records else "",
                        [task for task in TASK_LABELS if task in toolbox.opened])
     selected_cards = [task for task in tasks if task not in RECORD_TASKS]
     if records and "care" in records and selected_cards:
-        front = record_answer([task for task in records if task != "care"], requests, allergies, named, notes)
+        front = record_answer([task for task in records if task != "care"], requests, allergies, named, notes, recent, role)
         if named and named.get("other") and not named.get("mine"):
             care_count = OTHER_CARE_NOTE
         else:
@@ -244,7 +309,7 @@ def _response(draft, toolbox, records, requests, allergies, named, sources, writ
         answer = f"{front}\n\n{tail}" if front else tail
         text = "\n\n".join(part for part in (front, care_count) if part)
         return {**task_fields(selected_cards, text), "answer": answer, "evidence": [], "conflict": False}
-    record_text = record_answer(records, requests, allergies, named, notes) if records else ""
+    record_text = record_answer(records, requests, allergies, named, notes, recent, role) if records else ""
     if tasks:
         answer = record_text or task_answer(tasks)
         if selected_cards and record_text:

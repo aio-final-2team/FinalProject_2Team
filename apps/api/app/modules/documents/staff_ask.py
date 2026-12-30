@@ -1,15 +1,15 @@
 """[제안] 담당 범위 자료만 검색하고 요청·카드 없이 호출 이력을 남겨요."""
 
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from sqlalchemy import text
 
-from app.core import users
+from app.core import scope, users
 from app.core.ai_runs import ai_run
 from app.core.db import transaction
 from app.core.memory_rules import mask_child_names
 from app.core.schedule import KST
-from app.core.staff_ask import respond, staff_offers
+from app.core.staff_ask import RECENT_DAYS, RECENT_SHOWN, note_summary_text, respond, staff_offers
 from app.modules.documents import calendar
 from app.modules.documents.answer import other_child_names
 from app.modules.memories.memories import care_notes_to_ask, load_allergy_notes
@@ -17,6 +17,22 @@ from app.modules.documents.ask_audit import staff_question
 from app.modules.documents.documents import list_documents
 from app.modules.documents.search import search_documents
 from app.modules.requests.ports import open_care
+
+
+def _pick_room_matches(question, rows):
+    """동명이인이 여러 반에 있을 때 질문에 반 이름이 함께 나오면 그 반으로 좁혀요."""
+    by_name = {}
+    for row in rows:
+        by_name.setdefault(row["display_name"], []).append(row)
+    picked = []
+    for same in by_name.values():
+        if len(same) > 1:
+            narrowed = [r for r in same if r.get("classroom_name") and any(
+                part and part in question for part in (r["classroom_name"], r["classroom_name"].split()[-1]))]
+            picked.extend(narrowed or same)
+        else:
+            picked.extend(same)
+    return picked
 
 
 def ask(user, question, writer=None, checker=None):
@@ -28,19 +44,25 @@ def ask(user, question, writer=None, checker=None):
             WHERE ch.org_id=:org AND ch.document_id=ANY(CAST(:ids AS uuid[]))
         """), {"org": user.org_id, "ids": list(docs)}).mappings().all()
         names = other_child_names(connection, dict(org_id=user.org_id, child_id=None))  # 한 아이의 요청이 아니라 명부 전체를 가려요
-        named, kids, mine = None, [], []
+        roster = connection.execute(text("""
+            SELECT c.id,c.display_name,c.classroom_id,c.withdrawn_at,r.name AS classroom_name
+            FROM children c LEFT JOIN classrooms r ON (r.id,r.org_id)=(c.classroom_id,c.org_id)
+            WHERE c.org_id=:org ORDER BY c.display_name,c.id
+        """), {"org": user.org_id}).mappings().all()
+        mentioned = {name for name in set(names)
+                     if mask_child_names(question, [name], replacement="[아이]") != question}
         if user.role == "teacher":
-            roster = connection.execute(text("""
-                SELECT id,display_name,classroom_id,withdrawn_at FROM children WHERE org_id=:org ORDER BY id
-            """), {"org": user.org_id}).mappings().all()
             classrooms = set(users.classroom_ids_of(user.id, connection=connection))
             mine = [row for row in roster if row["classroom_id"] in classrooms and row["withdrawn_at"] is None]
             mine_names = {row["display_name"] for row in mine}
-            mentioned = {name for name in set(names)
-                         if mask_child_names(question, [name], replacement="[아이]") != question}
-            kids = [{"id": row["id"], "name": row["display_name"], "classroom_id": row["classroom_id"]}
-                    for row in mine if row["display_name"] in mentioned]
+            picked = _pick_room_matches(question, [row for row in mine if row["display_name"] in mentioned])
+            kids = [{"id": row["id"], "name": row["display_name"], "classroom_id": row["classroom_id"]} for row in picked]
             named = {"mine": sorted(mentioned & mine_names), "other": bool(mentioned - mine_names)}
+        else:
+            mine = [row for row in roster if row["withdrawn_at"] is None]
+            picked = _pick_room_matches(question, [row for row in mine if row["display_name"] in mentioned])
+            kids = []
+            named = {"mine": sorted({row["display_name"] for row in picked}), "other": False}
     sources = {r["id"]: {"document_id": r["document_id"], "title": docs[r["document_id"]]["title"],
                           "location": r["location"] or "본문",
                           "effective_date": r["effective_from"]} for r in rows}
@@ -65,13 +87,60 @@ def ask(user, question, writer=None, checker=None):
         with transaction() as connection:
             return care_notes_to_ask(connection, user.org_id, [row["id"] for row in mine])
 
+    def recent():
+        if not picked:
+            return []
+        today = datetime.now(KST).date()
+        since = today - timedelta(days=RECENT_DAYS - 1)
+        out = []
+        with transaction() as connection:
+            for cid in {row["classroom_id"] for row in picked}:
+                scope.classroom_in_scope(user, cid, connection=connection)
+            child_ids = [row["id"] for row in picked]
+            recs = connection.execute(text("""
+                SELECT child_id,note_date,body FROM daily_records
+                WHERE org_id=:org AND child_id=ANY(CAST(:ids AS uuid[]))
+                  AND note_date BETWEEN :since AND :today AND deleted_at IS NULL
+                ORDER BY note_date DESC,created_at DESC,id
+            """), {"org": user.org_id, "ids": child_ids, "since": since, "today": today}).mappings().all()
+            daily = connection.execute(text("""
+                SELECT n.child_id,n.note_date,n.status,n.content
+                FROM daily_notes n JOIN daily_note_inputs i ON (i.id,i.org_id,i.note_date)=(n.input_id,n.org_id,n.note_date)
+                WHERE n.org_id=:org AND n.child_id=ANY(CAST(:ids AS uuid[]))
+                  AND n.note_date BETWEEN :since AND :today
+                ORDER BY n.note_date DESC,n.created_at DESC,n.id
+            """), {"org": user.org_id, "ids": child_ids, "since": since, "today": today}).mappings().all()
+        obs_by = {}
+        for r in recs:
+            body = (r["body"] or "").strip()
+            if body:
+                obs_by.setdefault(r["child_id"], []).append((r["note_date"], body))
+        sent_by, today_draft = {}, {}
+        for n in daily:
+            if n["status"] == "sent":
+                line = note_summary_text(n["content"])
+                if line:
+                    sent_by.setdefault(n["child_id"], []).append((n["note_date"], line))
+            elif n["note_date"] == today and n["child_id"] not in today_draft:
+                today_draft[n["child_id"]] = n["status"]
+        for row in picked:
+            out.append({
+                "child_id": row["id"],
+                "child_name": row["display_name"],
+                "classroom_name": row.get("classroom_name"),
+                "observations": obs_by.get(row["id"], [])[:RECENT_SHOWN],
+                "notes": sent_by.get(row["id"], [])[:RECENT_SHOWN],
+                "today_note_status": today_draft.get(row["id"]),
+            })
+        return out
+
     offers = staff_offers(user, question, datetime.now(KST).date(), lambda start, end: calendar.listing(user, start, end)["items"],
                           sources, [d["id"] for d in docs.values() if d["classroom_ids"]], kids, bool(named and named["other"]))
     result = None
     try:
         with ai_run("request", "gather", org_id=user.org_id, target_type="staff_ask"):
             result = respond(question, search, sources, writer, checker, names, care=lambda: open_care(user),
-                             allergies=allergies, notes=notes, named=named, offers=offers, role=user.role)
+                             allergies=allergies, notes=notes, named=named, offers=offers, role=user.role, recent=recent)
         return result
     finally:
         staff_question(user, question, result)
