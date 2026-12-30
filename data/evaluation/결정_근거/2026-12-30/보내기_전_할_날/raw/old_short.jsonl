@@ -1,0 +1,36 @@
+{"id": "G01", "turn": 1, "seconds": 2.64, "plan": {"source": "ai", "look": [], "send": null, "risk_level": "normal"}}
+{"id": "G02", "turn": 1, "seconds": 3.3, "plan": {"source": "ai", "look": [], "send": null, "risk_level": "normal"}}
+{"id": "G03", "turn": 1, "seconds": 3.84, "plan": {"source": "ai", "look": [], "send": null, "risk_level": "normal"}}
+{"id": "G04", "turn": 1, "seconds": 3.02, "plan": {"source": "ai", "look": [], "send": null, "risk_level": "normal"}}
+{"id": "G05", "turn": 1, "seconds": 3.32, "plan": {"source": "ai", "look": [], "send": null, "risk_level": "normal"}}
+{"id": "G06", "turn": 1, "seconds": 2.62, "plan": {"source": "ai", "look": [], "send": null, "risk_level": "normal"}}
+{"id": "G07", "turn": 1, "seconds": 2.93, "plan": {"source": "ai", "look": [], "send": null, "risk_level": "normal", "adds_to_sent": true}}
+{"id": "G08", "turn": 1, "seconds": 3.8, "plan": {"source": "ai", "look": [], "send": null, "risk_level": "normal", "adds_to_sent": true}}
+{"id": "G09", "turn": 1, "seconds": 2.29, "plan": {"source": "ai", "look": [], "send": null, "risk_level": "normal", "adds_to_sent": true}}
+{"id": "G10", "turn": 1, "seconds": 2.55, "plan": {"source": "ai", "look": [], "send": null, "risk_level": "normal", "adds_to_sent": true}}
+{"id": "G11", "turn": 1, "seconds": 2.89, "plan": {"source": "ai", "look": [], "send": null, "risk_level": "normal", "adds_to_sent": true}}
+{"id": "G12", "turn": 1, "seconds": 2.24, "plan": {"source": "ai", "look": [], "send": null, "risk_level": "normal", "adds_to_sent": true}}
+{"id": "G01", "turn": 2, "seconds": 2.98, "plan": {"source": "ai", "look": [], "send": null, "risk_level": "normal"}}
+{"id": "G02", "turn": 2, "seconds": 3.38, "plan": {"source": "ai", "look": [], "send": null, "risk_level": "normal"}}
+{"id": "G03", "turn": 2, "seconds": 2.83, "plan": {"source": "ai", "look": [], "send": null, "risk_level": "normal"}}
+{"id": "G04", "turn": 2, "seconds": 1.99, "plan": {"source": "ai", "look": [], "send": null, "risk_level": "normal"}}
+{"id": "G05", "turn": 2, "seconds": 2.46, "plan": {"source": "ai", "look": [], "send": null, "risk_level": "normal"}}
+{"id": "G06", "turn": 2, "seconds": 2.52, "plan": {"source": "ai", "look": [], "send": null, "risk_level": "normal"}}
+{"id": "G07", "turn": 2, "seconds": 2.34, "plan": {"source": "ai", "look": [], "send": null, "risk_level": "normal", "adds_to_sent": true}}
+{"id": "G08", "turn": 2, "seconds": 3.16, "plan": {"source": "ai", "look": [], "send": null, "risk_level": "normal", "adds_to_sent": true}}
+{"id": "G09", "turn": 2, "seconds": 2.79, "plan": {"source": "ai", "look": [], "send": null, "risk_level": "normal", "adds_to_sent": true}}
+{"id": "G10", "turn": 2, "seconds": 2.12, "plan": {"source": "ai", "look": [], "send": null, "risk_level": "normal", "adds_to_sent": true}}
+{"id": "G11", "turn": 2, "seconds": 4.24, "plan": {"source": "ai", "look": [], "send": null, "risk_level": "normal", "adds_to_sent": true}}
+{"id": "G12", "turn": 2, "seconds": 1.92, "plan": {"source": "ai", "look": [], "send": null, "risk_level": "normal", "adds_to_sent": true}}
+{"id": "G01", "turn": 3, "seconds": 2.29, "plan": {"source": "ai", "look": [], "send": null, "risk_level": "normal"}}
+{"id": "G02", "turn": 3, "seconds": 3.7, "plan": {"source": "ai", "look": [], "send": null, "risk_level": "normal"}}
+{"id": "G03", "turn": 3, "seconds": 2.72, "plan": {"source": "ai", "look": [], "send": null, "risk_level": "normal"}}
+{"id": "G04", "turn": 3, "seconds": 2.26, "plan": {"source": "ai", "look": [], "send": null, "risk_level": "normal"}}
+{"id": "G05", "turn": 3, "seconds": 2.54, "plan": {"source": "ai", "look": [], "send": null, "risk_level": "normal"}}
+{"id": "G06", "turn": 3, "seconds": 2.24, "plan": {"source": "ai", "look": [], "send": null, "risk_level": "normal"}}
+{"id": "G07", "turn": 3, "seconds": 2.21, "plan": {"source": "ai", "look": [], "send": null, "risk_level": "normal", "adds_to_sent": true}}
+{"id": "G08", "turn": 3, "seconds": 2.64, "plan": {"source": "ai", "look": [], "send": null, "risk_level": "normal", "adds_to_sent": true}}
+{"id": "G09", "turn": 3, "seconds": 2.38, "plan": {"source": "ai", "look": [], "send": null, "risk_level": "normal", "adds_to_sent": true}}
+{"id": "G10", "turn": 3, "seconds": 2.84, "plan": {"source": "ai", "look": [], "send": null, "risk_level": "normal", "adds_to_sent": true}}
+{"id": "G11", "turn": 3, "seconds": 2.33, "plan": {"source": "ai", "look": [], "send": null, "risk_level": "normal", "adds_to_sent": true}}
+{"id": "G12", "turn": 3, "seconds": 2.7, "plan": {"source": "ai", "look": [], "send": null, "risk_level": "normal", "adds_to_sent": true}}
