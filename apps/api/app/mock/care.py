@@ -85,7 +85,7 @@ def decision(user, request_id, body):
         req = store.request_in_scope(user, request_id)
         current = view(req)
         target = check_decision(req.type, req.status, current, body)
-        actual_at = medication_actual_at(current, body.actual_time) if target and req.type == "medication" and body.decision == "complete" else None
+        actual_at = medication_actual_at(current, body.actual_time, body.actual_date) if target and req.type == "medication" and body.decision == "complete" else None
         snapshot = {}
         if target and req.type == "pickup" and body.decision == "confirm":
             snapshot = {k: current.get(k) for k in ("pickup_guardian_id", "pickup_name", "pickup_relation")}

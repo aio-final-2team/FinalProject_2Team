@@ -84,6 +84,7 @@ test('[TEST] useCareAct는 실제 먹인 시각과 한 줄 결과를 넘기고 �
   globalThis.medTimeCalls[0].callbacks.onSettled();
   act(baseMed, 'complete', undefined, { done: () => {}, stale: () => {} });
   assert.equal(globalThis.medTimeCalls[0].args.actual_time, '12:40');
+  assert.equal(globalThis.medTimeCalls[0].args.actual_date, baseMed.care_date);
   assert.equal(globalThis.medTimeCalls[0].args.result_line, '잘 먹었어요');
   assert.equal(globalThis.medTimeCalls[1].args.actual_time, undefined);
   assert.equal(globalThis.medTimeCalls[1].args.result_line, undefined);

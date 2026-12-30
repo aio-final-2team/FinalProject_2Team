@@ -26,6 +26,8 @@ def clock(monkeypatch):
 
 def call(client, actor, rid, decision, **extra):
     care = client.get(f"{BASE}/requests/{rid}", headers=actor).json()["care"]
+    if extra.get("actual_time"):
+        extra.setdefault("actual_date", care["care_date"])
     return client.post(
         f"{BASE}/requests/{rid}/care-decisions",
         headers=actor,
@@ -187,3 +189,31 @@ def test_revoked_registration_needs_a_new_check_but_keeps_the_confirmed_person(
     assert done.status_code == 200, done.text
     assert done.json()["care"]["pickup_name"] == checked.json()["care"]["pickup_name"]
     assert done.json()["care"]["pickup_checks"][-1]["method"] == "id_checked"
+
+
+def test_actual_time_must_match_the_date_the_staff_saw_even_if_ai_moved_it_without_a_version_change(
+    client, parent, teacher, care_backend, clock
+):
+    rid = med.create_med(client, parent)
+    assert call(client, teacher, rid, "confirm").status_code == 200
+    viewed = client.get(f"{BASE}/requests/{rid}", headers=teacher).json()["care"]
+    yesterday = clock.date() - timedelta(days=1)
+    if care_backend == "mock":
+        store.state().requests[UUID(rid)].care_date = yesterday
+    else:
+        with transaction() as conn:
+            conn.execute(text("UPDATE requests SET care_date=:day WHERE id=:id"), {"day": yesterday, "id": rid})
+    wrong = client.post(
+        f"{BASE}/requests/{rid}/care-decisions",
+        headers=teacher,
+        json={
+            "version": viewed["version"],
+            "decision": "complete",
+            "actual_time": "12:40",
+            "actual_date": viewed["care_date"],
+        },
+    )
+    assert wrong.status_code == 422
+    done = call(client, teacher, rid, "complete", actual_time="12:40")
+    assert done.status_code == 200, done.text
+    assert done.json()["care"]["actual_at"].startswith(str(yesterday) + "T12:40")

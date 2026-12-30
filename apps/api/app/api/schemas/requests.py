@@ -108,6 +108,7 @@ class CareDecisionIn(BaseModel):
                     "guardian_call=보호자 전화 확인, guardian_direct=보호자 직접 확인, "
                     "id_checked=오신 분 신분 확인, both=보호자·신분 모두 확인")
     reason_text: str | None = Field(default=None, max_length=1000)
+    actual_date: date | None = Field(default=None, description="실제 시각을 적을 때 교직원이 화면에서 확인한 투약 날짜")
     actual_time: PickupTime | None = Field(
         default=None,
         description="실제로 약을 먹인 시각(HH:MM, 24시간). 투약 완료할 때만 선택으로 보내요",
@@ -125,6 +126,8 @@ class CareDecisionIn(BaseModel):
             raise ValueError("처리 결과는 완료할 때만 적어요")
         if self.bus_check and self.decision not in ("confirm", "complete"):
             raise ValueError("버스 확인은 확인·완료할 때만 보내요")
+        if (self.actual_time is not None) != (self.actual_date is not None):
+            raise ValueError("실제 먹인 시각은 화면에서 확인한 날짜와 함께 보내 주세요")
         if self.decision != "complete" and self.actual_time is not None:
             raise ValueError("실제 먹인 시각은 완료할 때만 보내요")
         if self.decision not in ("confirm", "complete") and self.pickup_check is not None:

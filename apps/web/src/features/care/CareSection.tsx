@@ -82,7 +82,7 @@ export function CareSection({ classroomId, all, initialType = "pickup", request 
     const what = c.next_action === "confirm" ? "확인" : "완료";
     setBusyId(c.id);
     decide.mutate(
-      { id: c.id, decision: c.next_action, version: c.version, type: c.type, result_line: results[c.id], ...(c.type === "medication" && c.next_action === "complete" && actualTimes[c.id] ? { actual_time: actualTimes[c.id] } : {}), ...(pickupCheckMethod ? { pickup_check: pickupCheckMethod } : {}), ...(busCheck || busAcks[`${c.id}:${c.version}`] ? { bus_check: true } : {}) },
+      { id: c.id, decision: c.next_action, version: c.version, type: c.type, result_line: results[c.id], ...(c.type === "medication" && c.next_action === "complete" && actualTimes[c.id] ? { actual_time: actualTimes[c.id], actual_date: careDay(c) } : {}), ...(pickupCheckMethod ? { pickup_check: pickupCheckMethod } : {}), ...(busCheck || busAcks[`${c.id}:${c.version}`] ? { bus_check: true } : {}) },
       {
         onSuccess: () => {
           after?.();

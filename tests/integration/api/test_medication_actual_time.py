@@ -55,6 +55,8 @@ def create_med(client, parent, **extra):
 def decide(client, actor, rid, decision="confirm", **extra):
     detail = client.get(f"{BASE}/requests/{rid}", headers=actor).json()
     version = (detail.get("care") or {}).get("version", 1)
+    if extra.get("actual_time"):
+        extra.setdefault("actual_date", detail["care"]["care_date"])
     return client.post(
         f"{BASE}/requests/{rid}/care-decisions",
         headers=actor,

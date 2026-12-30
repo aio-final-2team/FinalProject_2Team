@@ -43,7 +43,7 @@ def care_now():
     return datetime.now(KST)
 
 
-def medication_actual_at(care, value):
+def medication_actual_at(care, value, actual_date=None):
     """선택한 시각은 이 요청의 할 날에 속해요. 미래 투약을 이미 했다고 남기지 않아요."""
     if not value:
         return None
@@ -51,7 +51,9 @@ def medication_actual_at(care, value):
     day = care.get("care_date")
     if day is None:
         raise ApiError(422, "VALIDATION_FAILED", "실제로 약을 먹인 날짜를 먼저 확인해 주세요.", field="care_date")
-    at = datetime.combine(day, time.fromisoformat(value), KST)
+    if actual_date is None or actual_date != day:
+        raise ApiError(422, "VALIDATION_FAILED", "화면에서 본 투약 날짜와 요청 날짜를 다시 확인해 주세요. 날짜가 바뀌었으면 다시 불러와 주세요.", field="actual_date")
+    at = datetime.combine(actual_date, time.fromisoformat(value), KST)
     if at > care_now():
         raise ApiError(422, "VALIDATION_FAILED", "아직 오지 않은 시각에 투약했다고 남길 수 없어요. 날짜와 시각을 확인해 주세요.", field="actual_time")
     return at.isoformat()
@@ -284,7 +286,7 @@ def check_decision(req_type, status, care, body):
     if care.get("pickup_method") == "bus" and (care.get("bus_assigned") is False or care.get("bus_unconfirmed")) and not bus_check:
         raise ApiError(422, "VALIDATION_FAILED", "보호자에게 하원 방법과 탑승·정류장을 확인한 뒤 체크해 주세요.", field="bus_check")
     if req_type == "medication" and body.decision == "complete":
-        medication_actual_at(care, getattr(body, "actual_time", None))
+        medication_actual_at(care, getattr(body, "actual_time", None), getattr(body, "actual_date", None))
     if req_type == "medication" and (problem := medication_problem(care)):
         raise ApiError(422, "VALIDATION_FAILED", problem[1], field=problem[0])
     return target

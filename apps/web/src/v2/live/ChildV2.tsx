@@ -155,7 +155,7 @@ export default function ChildV2() {
         </Link>
       </main>
 
-      {sheet && <CareSheet c={sheet} busy={busy} fail={fail} onClose={() => { clear(); setSheet(null); }} onAct={(d, why, check, extra) => act(sheet, d, why, { pickup_check: check, bus_check: extra?.bus_check, actual_time: extra?.actual_time, result_line: extra?.result_line, stale: () => setSheet(null), done: () => { if (d !== "confirm") setDone((v) => ({ ...v, [sheet.id]: d })); setSheet(null); } })} />}
+      {sheet && <CareSheet c={sheet} busy={busy} fail={fail} onClose={() => { clear(); setSheet(null); }} onAct={(d, why, check, extra) => act(sheet, d, why, { pickup_check: check, bus_check: extra?.bus_check, actual_time: extra?.actual_time, actual_date: extra?.actual_date, result_line: extra?.result_line, stale: () => setSheet(null), done: () => { if (d !== "confirm") setDone((v) => ({ ...v, [sheet.id]: d })); setSheet(null); } })} />}
       {writing && <RecordSheet preset={[id]} onClose={() => setWriting(false)} />}
       {view !== null && <PhotoViewer photos={photos} start={view} onClose={() => setView(null)} name={name} />}
     </>
