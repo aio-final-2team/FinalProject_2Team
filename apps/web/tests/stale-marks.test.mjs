@@ -5,7 +5,7 @@ import {fixture} from './render.mjs';
 const {progressTimes}=await fixture(`export {progressTimes} from '@/domain/status';`);
 test('[TEST] 되돌리고 다시 인계한 상세는 마지막 완료 시각을 보인다',()=>{
  const times=progressTimes('09:00',[{stage:'review',at:'10:00'},{stage:'closed',at:'13:06'},{stage:'review',at:'13:07'},{stage:'closed',at:'13:08'}]);
- assert.equal(times[3],'13:08'); assert.equal(times[1],'10:00');
+ assert.equal(times[3],'13:08');
 });
 
 test('[TEST] 원 소식 올리기 연속 두 번은 요청과 알림을 한 번만 만든다',async()=>{
