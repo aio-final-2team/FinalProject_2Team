@@ -489,7 +489,8 @@ export default function BuddyV2() {
       const looks = [...p.look, ...upcoming.filter((l) => !p.look.some((hit) => hit.what === "supplies" && hit.need === l.need))
         .map((l) => ({ what: l.what, from: l.need!, to: l.need!, need: l.need }))];
       const remaining = (p.remaining ?? []).filter((l) => !upcoming.includes(l));
-      if (snaps.length && p.cards_changed === false && !p.cancel) {
+      const keepCards = snaps.length > 0 && p.cards_changed === false;
+      if (keepCards && !p.cancel) {
         /* 위험한지 확인하지 못한 글은 열어 둔 카드와 따로 바로 보낼 수 있게 한다 */
         const worry = p.source === "rule" && !!p.send;
         if (worry) out.push({ text: "선생님이 바로 확인하실 수 있게 먼저 전해 드릴게요." }, { draft: { kind: p.send!.type, body: q } });
@@ -499,7 +500,7 @@ export default function BuddyV2() {
         setTyping(false);
         return setTurns((x) => insertAboveDrafts(x, meId, out));
       }
-      const rawSends: PlanSend[] = p.sends?.length ? p.sends : p.send ? [p.send] : [];
+      const rawSends: PlanSend[] = keepCards ? [] : p.sends?.length ? p.sends : p.send ? [p.send] : [];
       const firstSend = rawSends[0] ?? null;
       const question = p.source === "ai" && !!firstSend && ["medication", "pickup"].includes(firstSend.type) && !!(firstSend.question || p.look.length || p.remaining?.length);
       /* 날을 늘리는 부탁은 글에 약 이름이 없을 수 있어 앞서 전한 칸을 그대로 채운다 */
@@ -674,7 +675,8 @@ export default function BuddyV2() {
         } else if (!p.cancel && !p.look.length && !p.remaining?.length && !p.adds_to_sent) out.push({ text: noteDate ? OFFER.reply : "앱에 있는 기록에서는 찾을 수 없는 내용이에요. 선생님께 여쭤볼까요?", forDraft: true }, { draft: { kind: noteDate ? "reply" : "inquiry", body: q } });
       }
       setTyping(false);
-      add(out);
+      if (keepCards) setTurns((x) => insertAboveDrafts(x, meId, out));
+      else add(out);
     });
   };
   /* 누른 단추만 id로 숨긴다. 입력창에 직접 쓰던 글은 그대로 둔다 */
