@@ -922,7 +922,7 @@ test('[TEST] 확인(first·own)·미리보기·보낸 뒤 세 화면의 아이�
     `,
     '@/v2/live/Icons': `export const Back = () => null; export const Chev = () => null;`,
     '@/app/session': `export const useSession = () => ({ user: { id: 't1', role: 'teacher', classroom_ids: ['r1'] } });`,
-    '@/api/cards': `export const useDraft = () => ({}); export const directorSpoke = () => false;`,
+    '@/api/cards': `export const useDraft = () => ({}); export const directorSpoke = () => false; export const readInbox = async () => ({items:[],total:0});`,
     '@/v2/live/CareLines': `export const CareLines = () => null;`,
   };
 

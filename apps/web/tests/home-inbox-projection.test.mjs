@@ -15,7 +15,7 @@ const { home, overview } = await fixture(`
  '@/api/requests':`export const useAiAnswered=()=>({data:[]});`,
  '@/api/care':`export const useCareRequests=()=>({data:[]});export const careToCheck=()=>false;export const careByDay=()=>({now:[],past:[]});`,
  '@/api/reviews':`export const useReviewList=()=>({data:[]});export const useFollowups=()=>({byCard:new Map(),cardOf:()=>undefined});`,
- '@/api/cards':`export const useAllCards=()=>[];`,
+ '@/api/cards':`export const useAllCards=()=>[];export const readInbox=async()=>({items:[],total:0});`,
  '@/api/orgPhone':`export const useOrgPhone=()=>({data:'[TEST] phone'});`,
  '@/api/overview':`export const useOverview=()=>({data:{summary:{reports:1},unassigned:0,waiting:1,delayed:0,done_today:0,completed_unconfirmed:0,reassignments:[],eval:[]}});`,
  '@/v2/live/media':`export const thisWeek=()=>({today:'2026-12-31'});export const monthRange=()=>({from:'2026-12-01',to:'2026-12-31'});export const useClassId=()=>'class';export const useKids=()=>({data:[]});`,

@@ -15,6 +15,7 @@ const baseMocks = {
     export const useQueries = () => [];
     export const useMutation = () => ({ isPending: false, isSuccess: false, isError: false, mutate: () => {} });
   `,
+  '@/api/cards': `export const readInbox = async () => ({items:[],total:0});`,
   '@/api/client': `export class ApiError extends Error { constructor(status, message) { super(message); this.status = status; } } export const api = async () => ({});`,
   '@/api/care': `export const careDay = () => '2026-12-30'; export const careToCheck = () => false; export const useCareRequests = () => ({ data: [], isError: false, isPending: false, refetch: async () => {} });`,
   '@/api/feed': `export const usePhotoUrl = () => ({ data: undefined });`,
