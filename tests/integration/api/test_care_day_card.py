@@ -57,6 +57,7 @@ def test_a_day_in_the_text_is_shown_before_it_is_sent(form):
 
 
 def test_no_day_in_the_text_goes_as_today_with_one_press(form):
+    """읽은 뒤 날짜·칸이 그대로면 추가 확인 없이 보이던 오늘 날짜로 보낸다."""
     page, planner, open_form, sent, asked = form
     planner.plans["콧물약"] = ask("medication")
     open_form("medication", "[TEST] 콧물약 5ml 먹여 주세요")
@@ -79,8 +80,13 @@ def test_an_unknown_day_is_asked_and_the_hand_picked_day_is_kept(form, why):
     box.get_by_label("달력에서 날짜 고르기").fill(day(6))
     box.get_by_label("선생님께 보낼 말").fill("[TEST] 조만간 할머니가 23시 50분에 가세요")  # 글을 고쳐도 직접 고른 날은 그대로예요
     asked.clear()
+    if why == "AI 못 씀":
+        press(box)
+        box.get_by_text("글을 읽지 못했어요. 날짜와 칸이 맞는지 확인하고 보내 주세요.", exact=True).wait_for()
+        assert not sent  # 고른 날짜는 지키되 읽기 실패를 확인받기 전에는 보내지 않는다.
     send(page)
-    assert sent[-1]["care_date"] == day(6) and not asked
+    assert sent[-1]["care_date"] == day(6)
+    assert len(asked) == 1 and asked[0]["chosen_type"] == "pickup"  # 날짜 선택과 별개로 고친 글의 인계자는 읽어요.
 
 
 def test_several_days_open_as_days_to_drop(form):
@@ -261,7 +267,8 @@ def test_a_chosen_form_shows_the_day_and_the_person_it_read(form):
 
 def test_a_closed_day_is_told_before_it_is_sent(form):
     """방학 날에 바로 보내도 쉬는 날이라는 말이 없던 것(QA 11). 방학에도 오는 아이가 있어 막지는 않아요."""
-    page, _, open_form, sent, _ = form
+    page, planner, open_form, sent, _ = form
+    planner.plans["콧물약"] = ask("medication")  # 휴원 안내를 검사하므로 재읽기는 성공·동일 값으로 둔다.
     page.route("**/api/v1/calendar?*", lambda r: r.fulfill(json=CLOSED))
     box = open_form("medication", "[TEST] 콧물약 5ml 먹여 주세요")
     box.get_by_text("원이 쉬는 날이에요(겨울방학). 등원하는 날이 맞는지 봐 주세요.").wait_for()

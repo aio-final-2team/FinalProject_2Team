@@ -7,6 +7,7 @@ import pytest
 from app import backend
 from app.core.auth import issue_token
 from app.mock import seed
+from tests.integration.api.notification_clock import notification_daytime as notification_daytime
 from tests.integration.api.helpers import BASE
 from tests.integration.api.test_mt_web_reviews import browser as browser
 from tests.integration.api.test_parent_tour import tour as tour
@@ -131,7 +132,7 @@ def test_comment_notice_opens_that_post(talk):
 
 
 @pytest.mark.parametrize("login,role", [("teacher01", "teacher"), ("director01", "director")])
-def test_staff_comment_notice_opens_that_post(tour, client, login, role):
+def test_staff_comment_notice_opens_that_post(tour, client, login, role, notification_daytime):
     page, _ = tour
     act_as(page, client, login)
     post = client.post(f"{BASE}/organizations/{seed.ORG}/posts", headers=sign(login),

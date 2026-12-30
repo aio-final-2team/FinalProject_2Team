@@ -8,3 +8,10 @@ def send_button(confirmation):
 
 def chat_send(page):
     return page.locator(".dock form").get_by_role("button", name="보내기", exact=True)
+
+
+def submit_payload(page):
+    """카드의 실제 POST 본문을 돌려준다. 화면에 숨긴 종류 이름 대신 요청 계약을 검사한다."""
+    with page.expect_request(lambda r: r.method == "POST" and r.url.split("?", 1)[0].endswith("/api/v1/requests")) as sent:
+        send_button(page.get_by_role("region", name="보내기 전에 확인")).click()
+    return sent.value.post_data_json
