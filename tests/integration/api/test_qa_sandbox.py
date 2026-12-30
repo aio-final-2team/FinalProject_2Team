@@ -42,7 +42,8 @@ def qa_db(seeded_db, monkeypatch, tmp_path):
                        qa_password=secrets.token_urlsafe(20), media_dir=str(tmp_path))
     for module in (qa_sandbox, qa_reset, qa_orgs, request_id, media):
         monkeypatch.setattr(module, "settings", settings)
-    for name, module in dict(users=users, notes=notes, request_actions=requests, consents=consents).items():
+    from app.modules.accounts import onboarding
+    for name, module in dict(users=users, notes=notes, request_actions=requests, consents=consents, onboarding=onboarding).items():
         monkeypatch.setattr(backend, name, module)
     with transaction() as connection:
         for seeder in (seed_documents, seed_memories, seed_care_notes, seed_consultations, seed_daily_records):
