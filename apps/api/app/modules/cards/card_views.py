@@ -305,7 +305,7 @@ def detail(user, card_id):
             warnings.append("check_unavailable")
         if card["draft"].get("notify_failed"):
             warnings.append("notify_failed")
-        messages = ports.messages(connection, user.org_id, req["id"]) if req else []
+        messages = ports.messages(connection, user.org_id, req["id"], user.id) if req else []
         if has_reply and any(m["sender_role"] == "parent" and suspicious_chunk(m["body"]) for m in messages):
             warnings.append("partly_hidden")  # AI에 보낸 복사본에서만 가렸다. 담임은 원문을 그대로 본다.
         annotations = (

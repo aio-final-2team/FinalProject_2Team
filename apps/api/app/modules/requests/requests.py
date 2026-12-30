@@ -480,20 +480,10 @@ def choices(user, request_id, body):
             for row in selected:
                 if connection.scalar(text("SELECT :start<=clock_timestamp()"), {"start": row["period"].lower}):
                     raise ApiError(409, "SLOT_PAST")
-                taken = connection.scalar(text("""
-                    SELECT EXISTS (
-                      SELECT 1 FROM consultation_bookings b
-                      WHERE b.org_id=:org AND b.status='confirmed' AND b.request_id<>:request
-                        AND (b.teacher_id=:teacher OR (b.room_id=:room AND :in_person AND b.mode='in_person'))
-                        AND tstzrange(lower(b.period),coalesce(b.expected_end_at,upper(b.period)),'[)') && :period
-                      UNION ALL
-                      SELECT 1 FROM consultation_slots s JOIN cards c ON c.id=s.card_id JOIN requests r ON r.id=c.request_id
-                      WHERE s.org_id=:org AND c.request_id<>:request AND s.status='chosen_by_parent'
-                        AND s.chosen_at>clock_timestamp()-interval '24 hours'
-                        AND (s.teacher_id=:teacher OR (s.room_id=:room AND :in_person
-                             AND r.consult_mode IS DISTINCT FROM 'video')) AND s.period && :period)
-                """), {"org": user.org_id, "request": request_id, "teacher": row["teacher_id"],
-                       "room": row["room_id"], "in_person": req["consult_mode"] != "video", "period": row["period"]})
+                from app.modules.consultations import slots as timetable
+                taken = not timetable.still_available(connection, card,
+                    dict(start=row["period"].lower, end=row["period"].upper, room_id=row["room_id"]),
+                    timetable.slot_rules(connection, user.org_id, row["teacher_id"]), mode=req["consult_mode"])
                 if taken:
                     raise ApiError(409, "SLOT_TAKEN")
             if is_a:
@@ -586,6 +576,12 @@ def linked(connection, req):
     return [*map(dict, rows), *days]
 
 
+def _assignee_roles(connection, org_id, requests):
+    ids = [str(r["assignee_id"]) for r in requests if r["assignee_id"]]
+    return dict(connection.execute(text("SELECT id,role FROM users WHERE org_id=:org AND id=ANY(CAST(:ids AS uuid[]))"),
+                                   dict(org=org_id, ids=ids)).all()) if ids else {}
+
+
 def detail(user, request_id):
     with transaction() as connection:
         req = dict(scope.request_in_scope(user, request_id, connection=connection))
@@ -594,8 +590,9 @@ def detail(user, request_id):
             # 대화와 입력 판을 같은 순간으로 읽어요. 새 글이 판 조회 사이에 끼지 않게 해요.
             req = _lock(connection, request_id)
         values = {"id": request_id, "org": user.org_id, "parent": user.role == "parent"}
-        messages = ports.messages(connection, user.org_id, request_id)
+        messages = ports.messages(connection, user.org_id, request_id, user.id)
         parent = user.role == "parent"
+        role = _assignee_roles(connection, user.org_id, [req]).get(req["assignee_id"])
         label = parent_label if parent else staff_label
         timeline = []
         events = connection.execute(text("""
@@ -624,11 +621,16 @@ def detail(user, request_id):
         consultation = None
         if req["type"] == "consultation":
             slots = connection.execute(text("""
-                SELECT s.id,lower(s.period) AS start,upper(s.period) AS end,r.name AS room,s.status
+                SELECT s.id,s.teacher_id,s.room_id,c.id AS card_id,lower(s.period) AS start,upper(s.period) AS end,r.name AS room,s.status
                 FROM consultation_slots s JOIN cards c ON (c.id,c.org_id)=(s.card_id,s.org_id)
                 JOIN rooms r ON (r.id,r.org_id)=(s.room_id,s.org_id)
                 WHERE c.request_id=:id AND c.org_id=:org AND s.status<>'discarded' ORDER BY s.round,s.rank,s.id
             """), values).mappings().all()
+            from app.modules.consultations import slots as timetable
+            rules = {r["teacher_id"]: timetable.slot_rules(connection, user.org_id, r["teacher_id"]) for r in slots}
+            slots = [r for r in slots if r["status"] != "proposed" or r["start"] <= datetime.now(KST) or timetable.still_available(
+                connection, dict(id=r["card_id"], org_id=user.org_id, assignee_id=r["teacher_id"]), r,
+                rules[r["teacher_id"]], mode=req["consult_mode"])]
             consultation = {"slots": [{"id": row["id"], "period": {"start": row["start"], "end": row["end"]},
                                        "room": row["room"], "status": row["status"]} for row in slots],
                             "booking": bookings.confirmed(connection, user.org_id, request_id),
@@ -667,12 +669,12 @@ def detail(user, request_id):
         return {"request": {"resolution": resolution(req["status"], cancelled_by_parent, consult_cancelled),
                             **{key: req[key] for key in (
                     "id", "type", "title", "status", "missing_fields", "parent_confirmed_at", "created_at", "updated_at", "child_id")},
-                    "child_name": _child_names(connection, user.org_id, [req]).get(req["child_id"]),
+                    "child_name": _child_names(connection, user.org_id, [req]).get(req["child_id"]), "assignee_role": role,
                     "status_label": label(req["status"], req["type"], req["assignee_id"], req["parent_confirmed_at"],
                                           cancelled_by_parent=cancelled_by_parent,
                                           consult_cancelled=consult_cancelled,
                                           **(dict(consult_question=_consult_questions(connection, user.org_id, [req]).get(req["id"], False),
-                                                    intent=req["intent"]) if parent else {})),
+                                                    intent=req["intent"], assignee_role=role) if parent else {})),
                     "hold_until": _hold_until(connection, req), "source_note": source_note(connection, req)},
                 "messages": messages, "sources": [dict(row) for row in sources],
                 "timeline": timeline, "consultation": consultation,
@@ -705,6 +707,7 @@ def listing(user, status, page, size, sort, answered_by=None, classroom_id=None,
         questions = _consult_questions(connection, user.org_id, shown)
         names = _child_names(connection, user.org_id, shown)
         starts = _consult_starts(connection, user.org_id, shown)
+        roles = _assignee_roles(connection, user.org_id, shown)
         for req in shown:
             action = None
             question = questions.get(req["id"], False)
@@ -721,7 +724,7 @@ def listing(user, status, page, size, sort, answered_by=None, classroom_id=None,
                           "status_label": parent_label(req["status"], req["type"], req["assignee_id"], req["parent_confirmed_at"],
                                                        cancelled_by_parent=by_parent,
                                                        consult_cancelled=req["id"] in cancelled, consult_question=question,
-                                                       intent=req["intent"]),
+                                                       intent=req["intent"], assignee_role=roles.get(req["assignee_id"])),
                           "next_action": action, "care_date": (req.get("care_date") or req["created_at"].astimezone(KST).date())
                           if req["type"] in CARE_REQUEST_TYPES else None,
                           "hold_until": holds.get(req["id"]), "urgent": "urgent" in (req["urgency"], req["risk_level"])})

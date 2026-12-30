@@ -86,6 +86,7 @@ export function useDecideJoinRequest() {
   return useMutation({
     mutationFn: ({ id, approve }: { id: string; approve: boolean }) => post<{ join_request: JoinRequest }>(`/join-requests/${id}/${approve ? "approve" : "reject"}`, {}),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["join-requests"] }),
+    onError: (e) => { if (e instanceof ApiError && e.status === 409) return qc.invalidateQueries({ queryKey: ["join-requests"] }); },
   });
 }
 

@@ -101,13 +101,14 @@ export function ConsultsV2() {
   const planning = live.filter((i) => !i.booking && !i.loading && !i.failed && i.req.status !== "completed");
   /* 지난 2주 상담은 기록 상태를 보고 할 일로 올린다 */
   const recent = past.filter((i) => span(i.booking!).e > now - 14 * DAY);
+  const visibleNotes = showPast ? past : recent;
   const notes = useQueries({
-    queries: recent.map((i) => ({
+    queries: visibleNotes.map((i) => ({
       queryKey: ["consult-note", i.booking!.id],
       queryFn: () => api<ConsultNote>(`/api/v1/consultations/${i.booking!.id}/note`).catch((e) => { if (e instanceof ApiError && e.status === 404) return null; throw e; }),
     })),
   });
-  const noteOf = (id: string) => notes[recent.findIndex((i) => i.booking!.id === id)]?.data;
+  const noteOf = (id: string) => notes[visibleNotes.findIndex((i) => i.booking!.id === id)]?.data;
   const todoRec = recent.flatMap((i) => {
     const n = noteOf(i.booking!.id);
     if (!n || n.status === "confirmed") return []; /* 녹음 안 한 상담은 끝난 일(12/22) */
@@ -342,7 +343,7 @@ function CancelCard({ b, requestId, mode, overran, onClose }: { b: Booking; requ
           {m.isPending ? "보내는 중" : re ? "다시 잡기" : "취소하기"}</button>
       </div>
       {!ok && reason.length > 0 && <p className="fn">이유를 5자 이상 써 주세요.</p>}
-      {m.isError && <Fail>{err?.status === 404 || err?.status === 405 ? "이 상담을 찾지 못했어요. 상담 목록을 다시 열어 주세요." : err?.status === 409 ? why(err, "지금은 바꿀 수 없어요. 상담이 이미 시작됐을 수 있어요.") : "보내지 못했어요. 다시 눌러 주세요."}</Fail>}
+      {m.isError && <Fail>{err?.status === 404 || err?.status === 405 ? "이 상담을 찾지 못했어요. 상담 목록을 다시 열어 주세요." : err?.status === 409 ? why(err, "상담 상태가 바뀌었어요. 최신 내용을 확인해 주세요.") : "보내지 못했어요. 다시 눌러 주세요."}</Fail>}
     </section>
   );
 }
@@ -677,6 +678,7 @@ function RecordFlow({ bookingId, quiet = false }: { bookingId: string; quiet?: b
   const [sure, setSure] = useState(false);
   if (quiet && !saved && !n && !up.isPending) return null;
   if (q.isLoading) return <div className="card" style={{ height: 160 }} />;
+  if (q.isError && q.error instanceof ApiError && q.error.status === 403) return <OnState title="예약한 선생님만 볼 수 있는 상담 기록이에요" sub="이전 담당 선생님의 상담 기록은 열 수 없어요." />;
   if (q.isError) return <LoadFail title="상담 기록을 불러오지 못했어요" onRetry={() => void q.refetch()} />;
   if (n?.status === "confirmed") return <NoteView n={n} />;
 

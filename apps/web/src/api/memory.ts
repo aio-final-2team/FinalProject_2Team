@@ -64,11 +64,10 @@ export function useSavedAnswerStatus() {
 /** 규칙 제안 카드의 켜기·거절, 기억 화면의 활성 규칙 끄기 (API 20) */
 export function useRuleDecision() {
   const qc = useQueryClient();
+  const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: ["cards"] }), qc.invalidateQueries({ queryKey: ["memories"] })]);
   return useMutation({
     mutationFn: (v: { ruleId: string; decision: "activate" | "decline" | "off" }) => api<{ rule: { id: string; status: string } }>(`/api/v1/memory-rules/${v.ruleId}/decision`, { method: "POST", body: JSON.stringify({ decision: v.decision }) }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["cards"] });
-      qc.invalidateQueries({ queryKey: ["memories"] });
-    },
+    onSuccess: refresh,
+    onError: (e) => { if (e instanceof ApiError && e.status === 409) return refresh(); },
   });
 }

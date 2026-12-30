@@ -15051,6 +15051,12 @@ components:
       title: MenuTasks
     MessageOut:
       properties:
+        sender_label:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Sender Label
+          description: 작성자 표시 이름. 지금 보는 사람이 쓴 글이면 나
         scope_notice_kind:
           anyOf:
           - type: string
@@ -17841,6 +17847,15 @@ components:
       title: RequestState
     RequestView:
       properties:
+        assignee_role:
+          anyOf:
+          - type: string
+            enum:
+            - teacher
+            - director
+          - type: 'null'
+          title: Assignee Role
+          description: 지금 이 요청의 담당 역할
         resolution:
           anyOf:
           - type: string
@@ -18903,6 +18918,15 @@ components:
       title: StaffOut
     StaffRequest:
       properties:
+        assignee_role:
+          anyOf:
+          - type: string
+            enum:
+            - teacher
+            - director
+          - type: 'null'
+          title: Assignee Role
+          description: 지금 이 요청의 담당 역할
         resolution:
           anyOf:
           - type: string

@@ -35,7 +35,7 @@ type Detail = {
   card: { id: string; kind?: string; status: string; version: number; summary: string; draft: { text?: string; risk_reason?: string; teacher_note?: string; no_evidence?: boolean; partial?: boolean; conflict?: boolean }; check_result: { passed?: boolean; issues?: { field: string; problem: string }[] } | null; assignee?: { id: string; display_name: string; role?: "teacher" | "director" } | null; my_turn?: boolean; after_booking?: boolean; passed_over?: boolean; next_card_id?: string | null };
   request: { id?: string; type: string; status?: string; child_id?: string | null; classroom_id?: string; child_name: string; risk_level?: string | null; risk_category?: string | null; created_at?: string; parent_confirmed_at?: string | null; hold_until?: string | null; source_note?: { note_id: string; note_date: string } | null } | null;
   warnings?: string[];
-  messages: { id: number; sender_type: string; sender_role?: string | null; body: string; created_at: string }[];
+  messages: { id: number; sender_type: string; sender_label?: string | null; sender_role?: string | null; body: string; created_at: string }[];
   evidence: Evidence[];
   director_instruction?: { text: string } | null;
   escalation_note?: { text: string; by: { display_name: string }; at: string } | null;
@@ -479,11 +479,11 @@ export default function ThreadV2() {
           const parent = m.sender_role === "parent";
           const agent = m.sender_type === "agent";
           const side = (x?: typeof m) => (x ? (x.sender_role === "parent" ? "p" : x.sender_type === "agent" ? "a" : "t") : "");
-          const last = side(msgs[k + 1]) !== side(m);
-          const firstOf = side(msgs[k - 1]) !== side(m);
+          const last = side(msgs[k + 1]) !== side(m) || msgs[k + 1]?.sender_label !== m.sender_label;
+          const firstOf = side(msgs[k - 1]) !== side(m) || msgs[k - 1]?.sender_label !== m.sender_label;
           return (
             <Fragment key={m.id}>
-              {firstOf && <Who side={side(m) as "p" | "t" | "a"} child={child} />}
+              {firstOf && <Who side={side(m) as "p" | "t" | "a"} child={child} sender={m.sender_label} role={m.sender_role} />}
               <div className={`bub ${parent ? "in" : agent ? "auto" : "me"}`} style={{ whiteSpace: "pre-wrap", ...(last ? {} : { marginBottom: -6 }) }}>{m.body}</div>
               {last && <p className="meta num" style={{ marginTop: -4, alignSelf: parent ? "flex-start" : "flex-end" }}>{when(m.created_at)}</p>}
             </Fragment>

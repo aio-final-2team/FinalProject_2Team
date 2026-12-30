@@ -21,11 +21,12 @@ const pill = "inline-flex h-10 items-center rounded-full px-4 text-footnote font
  * 확정되면 이 부품은 숨고, 확정 안내는 버디가 한다.
  * 12/30: 바란 때가 원이 상담하는 시간 밖이면 까닭과 [선생님께 여쭤보기]를 함께 보여 준다. 알린 때는 서버에서 읽어 다시 들어와도 보인다.
  */
-export function ConsultSlots({ requestId, status, consultation, onSay }: { requestId: string; status: string; consultation: NonNullable<RequestDetail["consultation"]>; onSay: (text: string, error?: boolean) => void }) {
+export function ConsultSlots({ requestId, status, consultation }: { requestId: string; status: string; consultation: NonNullable<RequestDetail["consultation"]>; onSay: (text: string, error?: boolean) => void }) {
   const choose = useChooseSlots(requestId);
   const [picked, setPicked] = useState<number[]>([]);
   const [wantOther, setNoFit] = useState(false);
   const [wish, setWish] = useState("");
+  const [error, setError] = useState("");
   /* 이미 시작한 후보는 서버가 받지 않는다(SLOT_PAST). 고른 시간은 지나도 그대로 보여 준다 */
   const live = consultation.slots.filter((s) => s.status === "chosen_by_parent" || (s.status !== "discarded" && Date.parse(s.period.start) > Date.now()));
   const chosen = live.filter((s) => s.status === "chosen_by_parent");
@@ -39,10 +40,10 @@ export function ConsultSlots({ requestId, status, consultation, onSay }: { reque
   /* 대화 화면이라 아래 토스트 대신 버디가 대화 안에서 알려 준다(12/03) */
   const fail = (e: unknown) => {
     const code = e instanceof ApiError ? e.code : undefined;
-    onSay(code === "SLOT_TAKEN" ? "그 시간은 방금 다른 분이 골랐어요. 다른 시간을 골라 주세요." : code === "SLOT_PAST" ? "이미 시작한 시간이에요. 다른 시간을 골라 주세요." : code === "INVALID_TRANSITION" ? "지금은 시간을 고를 수 없어요. 상담 상태가 바뀌었는지 확인해 주세요." : "시간을 보내지 못했어요. 다시 눌러 주세요.", true);
+    setError(code === "SLOT_TAKEN" ? "그 시간은 방금 다른 분이 골랐어요. 다른 시간을 골라 주세요." : code === "SLOT_PAST" ? "이미 시작한 시간이에요. 다른 시간을 골라 주세요." : code === "INVALID_TRANSITION" ? "지금은 시간을 고를 수 없어요. 상담 상태가 바뀌었는지 확인해 주세요." : "시간을 보내지 못했어요. 다시 눌러 주세요.");
     setPicked([]);
   };
-  const reset = { onSuccess: () => { setPicked([]); setNoFit(false); setWish(""); }, onError: fail };
+  const reset = { onSuccess: () => { setError(""); setPicked([]); setNoFit(false); setWish(""); }, onError: fail };
   const submit = () => choose.mutate(noFit ? { none_fit: true, preferred_times: wish.trim() } : { slot_ids: picked }, reset);
   /* 원하는 때를 적던 중이면 그 글도 함께 여쭤본다 */
   const askTeacher = () => choose.mutate({ none_fit: true, ask_teacher: true, ...(noFit && wish.trim() ? { preferred_times: wish.trim() } : {}) }, reset);
@@ -64,6 +65,7 @@ export function ConsultSlots({ requestId, status, consultation, onSay }: { reque
   return (
     <>
       {told}
+      {error && <BuddyLine>{error}</BuddyLine>}
       {/* 12/24 성주: 위 상태(시간을 골라 주세요)·버디 줄·카드 제목이 같은 말을 되풀이해 카드 하나로 */}
       <Decide q={noFit ? "원하는 때를 적어 주세요" : "고를 수 있는 시간이에요. 1~3개 골라 주세요"} sub={allPast ? "알려 드린 시간이 모두 지났어요. 적어 주신 때를 보고 다시 알려 드려요." : noFit ? "적어 주신 때를 보고 고를 수 있는 시간을 다시 알려 드려요." : outside ? `원 상담은 ${hours}예요. 원하시는 때는 여기서 고를 수 없어요. 가까운 시간에서 고르거나 선생님께 여쭤보세요.` : consultation.off_wish ? "부탁하신 때에는 빈 시간이 없어 가까운 시간을 알려 드려요. 고르시면 선생님이 하나로 확정해요." : "선생님이 그중 하나로 확정해요."} label="상담 시간 고르기"><div data-quick className="grid gap-2">
         {!noFit && (

@@ -64,10 +64,10 @@ export function OnCard({ title, agent, ok, children }: { title: string; agent?: 
 export const Facts = ({ rows }: { rows: [string, ReactNode][] }) => <dl className="facts">{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>;
 
 /** 대화에서 말한 사람이 바뀔 때 붙는 이름표(12/22). p = 보호자(왼쪽, 아이 첫 글자), t = 선생님(오른쪽 '나'), a = AI(오른쪽 온) */
-export function Who({ side, child }: { side: "p" | "t" | "a"; child?: string }) {
+export function Who({ side, child, sender, role }: { side: "p" | "t" | "a"; child?: string; sender?: string | null; role?: string | null }) {
   if (side === "p") return <p className="who"><span className="av">{(child || "보")[0]}</span>{child ? `${child} 보호자` : "보호자"}</p>;
   if (side === "a") return <p className="who r"><img src="/v2/on.svg" alt="" />AI가 보호자에게 보냄</p>;
-  return <p className="who r" style={{ color: "var(--blue-ink)" }}>나 · 선생님</p>;
+  return <p className="who r" style={{ color: "var(--blue-ink)" }}>{sender ? `${sender} · ` : ""}{role === "director" ? "원장님" : "선생님"}</p>;
 }
 
 /** 온 한 줄: AI가 한 일·하는 일을 한 문장으로(12/18 온 줄 규칙). to가 있으면 그 화면으로 */

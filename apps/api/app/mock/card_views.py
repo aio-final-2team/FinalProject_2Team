@@ -178,7 +178,7 @@ def detail(user, card_id):
                            "status_label": note_batch_label(card.status, note_batch["draft_status"], card.draft.get("validation_result")) if note_batch else None},
                 "request": staff_request(req, card.kind) if req else None,
                 "evidence": evidence, "warnings": warnings,
-                "messages": [{"id": m.id, "sender_type": m.sender_type, "sender_role": m.sender_role,
+                "messages": [{"id": m.id, "sender_type": m.sender_type, "sender_role": m.sender_role, "sender_label": m.sender_label(user.id),
                               "body": m.body, "created_at": m.created_at}
                              for m in store.messages_of(req.id)] if req else [],
                 "parent_choices": [{"slot_id": s.id, "period": s.period, "room": store.state().rooms[s.room_id].name,

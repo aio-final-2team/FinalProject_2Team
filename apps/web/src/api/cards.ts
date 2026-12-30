@@ -34,7 +34,7 @@ type CardDetail = {
   request: null | { child_name?: string | null; requester_name?: string | null; id: string; type: ApiRequestType | "pickup"; title: string | null; body: string; status: Status; risk_level: string | null; risk_category: string | null; repeat_count: number | null; parent_confirmed_at: string | null; source_note?: { note_id: string; note_date: string } | null; classroom_id: string; created_at: string; updated_at: string };
   evidence: Array<{ document_title: string; location: string | null; effective_from: string | null; quote: string; is_current: boolean }>;
   warnings: string[];
-  messages?: Array<{ id: number; sender_type: string; sender_role?: string | null; body: string; created_at: string }>;
+  messages?: Array<{ id: number; sender_type: string; sender_label?: string | null; sender_role?: string | null; body: string; created_at: string }>;
   rule?: null | { id: string; reason_code: string; rule_text: string; status: string };
   parent_choices: Array<{ slot_id: number; period: Period; room: string; chosen_at: string; hold_expires_at: string }>;
   /** 보호자가 신청 때 고른 방식. 확정하면 서버가 이 방식으로 잡는다 */
@@ -125,7 +125,7 @@ const cardFromDetail = (data: CardDetail): CardWithReason => {
     urgentReason: riskLabel(req?.risk_category), title: req?.title ?? data.card.summary, childName: req?.child_name ?? "", guardianName: req?.requester_name ?? "보호자", requesterName: req?.requester_name ?? undefined,
     className: "", createdAt: req?.created_at ?? new Date().toISOString(), original: req?.body ?? data.card.summary,
     summary: data.card.summary || undefined, draft: draft || undefined, sources,
-    messages: data.messages?.map((m) => ({ id: m.id, fromParent: m.sender_role === "parent", from: m.sender_role === "parent" ? "parent" : m.sender_type === "agent" ? "ai" : m.sender_type === "system" ? "system" : "teacher", body: m.body, at: m.created_at })),
+    messages: data.messages?.map((m) => ({ id: m.id, author: m.sender_label ? `${m.sender_label} · ${m.sender_role === "director" ? "원장님" : "선생님"}` : undefined, fromParent: m.sender_role === "parent", from: m.sender_role === "parent" ? "parent" : m.sender_type === "agent" ? "ai" : m.sender_type === "system" ? "system" : "teacher", body: m.body, at: m.created_at })),
     rule: data.rule ? { id: data.rule.id, reasonCode: data.rule.reason_code, text: data.rule.rule_text, status: data.rule.status } : undefined,
     escalationNote: data.escalation_note ?? undefined,
     previousText: typeof data.card.draft.previous_text === "string" && data.card.draft.previous_text ? data.card.draft.previous_text : undefined,

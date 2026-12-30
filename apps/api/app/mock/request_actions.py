@@ -47,6 +47,7 @@ def detail(user, request_id):
             consultation = ConsultationOut(slots=[
                 SlotOut(id=s.id, period=Period(**s.period), room=store.room_name(s.room_id), status=s.status)
                 for s in store.slots_of_request(req.id) if s.status != "discarded"
+                and (s.status != "proposed" or not store.slot_conflicts(req.org_id, s.teacher_id, s.room_id, s.period, req.consult_mode))
             ], booking=consultation_video.confirmed(req.id), requested_mode=req.consult_mode,
                 cancellations=cancellation.history(req.id), open_hours={"opens": "09:00", "closes": "18:00"},
                 wishes=[{"text": e.detail["preferred_times"], "at": e.created_at} for e in events if e.detail.get("preferred_times")])
@@ -56,15 +57,16 @@ def detail(user, request_id):
         return RequestDetailOut(
             request=RequestView(id=req.id, type=req.type, title=req.title, status=req.status,
                                 resolution=resolution(req.status, by_parent, consult_cancelled),
+                                assignee_role=(owner.role if (owner := store.get_user(req.assignee_id)) else None),
                                 status_label=label(req.status, req.type, req.assignee_id, req.parent_confirmed_at,
                                                    cancelled_by_parent=by_parent,
                                                    consult_cancelled=consult_cancelled,
-                                                   **({"intent": req.intent} if user.role == "parent" else {})),
+                                                   **({"intent": req.intent, "assignee_role": owner.role if owner else None} if user.role == "parent" else {})),
                                 missing_fields=care_state["missing_fields"] if care_state else req.missing_fields,
                                 hold_until=store.hold_until_of(req.id), parent_confirmed_at=req.parent_confirmed_at,
                                 created_at=req.created_at, updated_at=req.updated_at, source_note=source_note(req),
                                 child_id=req.child_id, child_name=_child_name(req)),
-            messages=[MessageOut(id=m.id, sender_type=m.sender_type, sender_role=m.sender_role, body=m.body,
+            messages=[MessageOut(id=m.id, sender_type=m.sender_type, sender_role=m.sender_role, sender_label=m.sender_label(user.id), body=m.body,
                                  created_at=m.created_at, scope_notice_kind=kinds.get(m.id)) for m in messages],
             timeline=timeline, consultation=consultation, linked=linked(req) if user.role == "parent" else [],
             care=care_state,
@@ -140,6 +142,8 @@ def choices(user, request_id, body):
             if len(chosen) != len(body.slot_ids):
                 store.deny(user)
             for slot in chosen:
+                if store.slot_conflicts(req.org_id, slot.teacher_id, slot.room_id, slot.period, req.consult_mode):
+                    raise ApiError(409, "SLOT_TAKEN")
                 if slot.period["start"] <= store.now():
                     raise ApiError(409, "SLOT_PAST")
                 room_free = req.consult_mode == "video"
@@ -228,7 +232,8 @@ def listing(user, status, page, size, sort, answered_by=None, classroom_id=None,
                     "resolution": resolution(r.status, by_parent, r.id in cancelled),
                     "status_label": parent_label(r.status, r.type, r.assignee_id, r.parent_confirmed_at,
                                                  cancelled_by_parent=by_parent,
-                                                 consult_cancelled=r.id in cancelled, intent=r.intent),
+                                                 consult_cancelled=r.id in cancelled, intent=r.intent,
+                                                 assignee_role=owner.role if (owner := store.get_user(r.assignee_id)) else None),
                     "updated_at": r.updated_at, "created_at": r.created_at,
                     "consult_start": (b := store.confirmed_booking_of(r.id)) and b.period["start"],
                     "next_action": action, "hold_until": store.hold_until_of(r.id),

@@ -192,6 +192,7 @@ class SourceNote(BaseModel):
 
 
 class RequestView(BaseModel):
+    assignee_role: Literal["teacher", "director"] | None = Field(default=None, description="지금 이 요청의 담당 역할")
     resolution: Literal["cancelled", "rejected"] | None = Field(
         default=None, exclude_if=lambda value: value is None, description="현재 요청의 취소 또는 거절 결과")
     id: UUID
@@ -210,6 +211,7 @@ class RequestView(BaseModel):
 
 
 class MessageOut(BaseModel):
+    sender_label: str | None = Field(default=None, description="작성자 표시 이름. 지금 보는 사람이 쓴 글이면 나")
     scope_notice_kind: str | None = Field(default=None, exclude_if=lambda value: value is None,
                                           description="교직원 전용. 실제로 나간 권한 밖 안내의 종류")
     id: int

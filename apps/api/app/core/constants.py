@@ -50,7 +50,9 @@ NOTE_ON_UNCERTAIN = "급한 글인지 먼저 정해 주세요. 일반으로 정�
 NOTE_ON_REPORT = "담임이 원장님 답을 기다리고 있어요. 원장 보고에서 지시를 남겨 주세요."
 
 
-def notification_title(kind, request_type=None):
+def notification_title(kind, request_type=None, *, rescheduled=False):
+    if kind == "consultation_cancelled" and rescheduled:
+        return "상담 시간을 다시 정해요"
     title = NOTIFICATION_TITLES[kind]
     if kind in ("urgent_complaint", "uncertain_complaint") and request_type in RISK_NOTICE_TYPE_NAMES:
         return title.replace("민원", RISK_NOTICE_TYPE_NAMES[request_type])
@@ -86,7 +88,8 @@ def consultation_booking_body(start, end, mode):
 
 def consultation_cancel_body(start, end, mode, reason, rescheduled, to_parent):
     again = "같은 대화에서 시간을 다시 골라 주세요. " if to_parent else "보호자가 시간을 다시 고르는 중이에요. "
-    return f"{consultation_booking_body(start, end, mode)}이 취소됐어요. {again if rescheduled else ''}이유: {reason}"
+    change = " 예약을 다시 잡기로 했어요." if rescheduled else "이 취소됐어요."
+    return f"{consultation_booking_body(start, end, mode)}{change} {again if rescheduled else ''}이유: {reason}"
 
 
 REJECTION_REASON_LABELS = {
