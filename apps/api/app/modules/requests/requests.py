@@ -132,7 +132,8 @@ def mixed_items(kind, body, proposal):
     if jobs <= {kind}:
         fee_item = (whole.get("by_hand") == "fee" or whole.get("fee_report")
                     or any(fields.get("by_hand") == "fee" or fields.get("fee_report") for _, _, fields in items))
-        validated_consultation = kind == "consultation" and bool(kept)
+        # 원문에서 찾은 상담이 둘이면 하나로 합치지 않는다. 합치면 둘째 상담이 담임에게 보이지 않는다.
+        validated_consultation = kind == "consultation" and (bool(kept) or len(items) > 1)
         if fee_item or validated_consultation:
             return whole, items or [(kind, (first, len(body)), whole)]
         return whole, []
