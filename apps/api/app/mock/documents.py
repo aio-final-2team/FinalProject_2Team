@@ -6,8 +6,7 @@ from uuid import uuid4
 
 from app.core import config
 from app.core.errors import ApiError
-from app.core.scope import check_document_target
-from app.core.document_withdraw import WITHDRAWN, own_digest
+from app.core.document_withdraw import WITHDRAWN, check_document_target, own_digest
 from app.core.document_text import IMAGE_SUFFIXES, UNREAD_DOCUMENT, extract_text
 from app.modules.documents.parsing import DocumentFormatError, split_chunks
 from app.modules.documents.public_title import new_display_title, public_title

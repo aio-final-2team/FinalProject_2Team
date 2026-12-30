@@ -23,7 +23,7 @@ from sqlalchemy import text
 
 from app.core import ai_runs, page_images, scope
 from app.core.db import transaction
-from app.core.document_withdraw import own_digest
+from app.core.document_withdraw import check_document_target, own_digest
 from app.core.document_text import IMAGE_SUFFIXES, UNREAD_DOCUMENT, extract_text
 from app.core.errors import ApiError
 from app.core.schedule import KST
@@ -105,7 +105,7 @@ def upload(user, filename, data, doc_type, visibility, classroom_ids, effective_
     display_title = new_display_title(display_title, filename)
     classroom_ids = list(dict.fromkeys(classroom_ids))
     old = in_scope(user, replaces_document_id) if replaces_document_id is not None else None
-    scope.check_document_target(user, classroom_ids, old["classroom_ids"] if old else None)
+    check_document_target(user, classroom_ids, old["classroom_ids"] if old else None)
     with transaction() as connection:
         for classroom_id in classroom_ids:
             scope.classroom_in_scope(user, classroom_id, connection=connection)
