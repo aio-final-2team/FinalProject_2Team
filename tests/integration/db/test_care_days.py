@@ -160,6 +160,22 @@ def test_a_filled_card_is_read_once_and_the_sibling_gets_every_day(db_client, se
                  ids=[str(m.id) for m in made]) == 1
 
 
+def test_two_medicines_over_days_are_read_once_and_marked_on_every_day(db_client, seeded_db, design_a):
+    """칸이 다 찬 여러 날 부탁은 첫날만 글을 읽고, 약이 둘 이상이라는 표시는 날마다 남아요."""
+    body = "[TEST] 사흘 동안 2시에 감기시럽 3ml, 3시에 가루약 1포 먹여 주세요"
+    ids, _ = send_days(db_client, body, medication_name="감기시럽", medication_dose="3ml", medication_time="2시")
+    read = []
+
+    def answer(system, user):
+        if "many_medications" not in system:
+            return dict(FIELDS, items=[dict(FIELDS, work_type="medication", quote=body)])
+        read.append(1)
+        return dict(many_medications=True, for_children=[], other_child=False)
+    for target in ids:
+        run_all(seeded_db, UUID(target), SimpleNamespace(json=answer))
+    assert len(read) == 1 and all(row(i)["care_detail"]["care_checks"] == ["medications"] for i in ids)
+
+
 def test_the_server_path_takes_the_new_fields_and_starts_every_day_at_once(db_client, seeded_db, design_a, monkeypatch):
     """실제 서버는 요청 모듈을 backend.RequestActions로 감싸 불러요. 새 칸을 받고, 다른 날도 5분 점검을 기다리지 않고 시작해요."""
     from app import backend

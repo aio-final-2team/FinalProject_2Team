@@ -187,6 +187,10 @@ def apply_read(connection, row, values):
         checks.add("medications")
     detail = {**row["care_detail"], **values, READ_MARK: sorted({*row["care_detail"].get(READ_MARK, ()), *values}),
               **({"care_checks": sorted(checks)} if checks or "care_checks" in row["care_detail"] else {})}
+    for other in commands.other_days(connection, row) if many else ():
+        if not empty_fields(row["type"], {k: v for k, v in other["care_detail"].items() if k != READ_MARK}):  # 빈 칸이 있는 날은 제 차례에 스스로 읽어요
+            marked = {**other["care_detail"], "care_checks": sorted({*(other["care_detail"].get("care_checks") or ()), "medications"})}
+            connection.execute(text("UPDATE requests SET care_detail=CAST(:care AS jsonb) WHERE id=:id"), {"id": other["id"], "care": json.dumps(marked)})
     moved = day is not None and day != row.get("care_date")
     if moved:
         commands.set_care_date(connection, row["org_id"], row["id"], day)

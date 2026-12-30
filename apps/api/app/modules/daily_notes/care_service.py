@@ -85,8 +85,8 @@ def _proposal(kind, snapshot, target):
     # 등록된 보호자를 눌러 보내면 빈 칸이 없다. 그래도 형제가 있으면 "둘 다 데리러 가요"인지 글을 읽어야 그 아이 칸도 생긴다.
     # 여러 날 부탁의 둘째 날부터는 첫날이 같은 글을 읽고 형제 칸을 날마다 만들어 두니 다시 읽지 않는다.
     # 투약은 칸이 다 차 있어도 읽는다. 카드가 둘 중 한 약만 채워 보냈으면 담임이 약이 하나인 줄 안다.
-    alone = len(family) < 2 or (first and detail.get("days_from"))
-    if not fields and (detail.get("copied_from") or alone and kind != "medication"):
+    alone = len(family) < 2
+    if not fields and (detail.get("copied_from") or first and detail.get("days_from") or alone and kind != "medication"):
         return {}
     if edited:  # 형제 칸까지 새로 만들지 않고 할 날만 읽는다
         family = []
