@@ -5,7 +5,7 @@ const { default: Buddy, ApiError } = await fixture(`export { default } from '@/v
   react: `export * from 'react'; export const useState = v => globalThis.hooks.state(v), useRef = v => globalThis.hooks.ref(v), useEffect = () => {}, useLayoutEffect = () => {}, useMemo = f => f();`,
   '@tanstack/react-query': 'export const useQuery = () => ({}), useMutation = () => ({}), useQueryClient = () => ({ getQueryData: () => undefined });',
   'react-router': 'export const useSearchParams = () => [new URLSearchParams(globalThis.params)];',
-  '@/api/client': 'export class ApiError extends Error {constructor(status,message){super(message);this.status=status;}}; export const api = () => Promise.resolve(globalThis.plan);',
+  '@/api/client': 'export class ApiError extends Error {constructor(status,message,code,details){super(message);Object.assign(this,{status,code,details});}}; export const api = () => Promise.resolve(globalThis.plan);',
   '@/api/notes': 'export const useNoteReply = () => ({});',
   '@/api/requests': `export const TYPE_LABEL = {}, useMyRequests = () => ({}), usePickupGuardians = () => ({data:globalThis.guardians ?? []}), useCreateRequest = () => ({mutate: (v, callbacks) => {globalThis.created.push(v); globalThis.sendCallbacks = callbacks;}}); export const addToSent = () => {};`,
   '@/api/staff': 'export const kstDate = () => "2026-12-30";',
@@ -301,8 +301,11 @@ test('[TEST] 서버가 알려 준 422의 먹일 양 오류를 다른 문장으�
   globalThis.created=[];
   const render=draft({kind:'medication',body:'약 부탁해요',date:null,parsed:true});
   await button(render(),'보내기').props.onClick();await tick();
-  globalThis.sendCallbacks.onError(new ApiError(422,'먹일 양이 0 이하예요. 약 봉투의 양을 다시 확인해 주세요.'));
+  const refuse=problem=>globalThis.sendCallbacks.onError(new ApiError(422,'입력한 값을 다시 확인해 주세요.','VALIDATION_FAILED',{fields:[{field:'medication_dose',problem}]}));
+  refuse('Value error, 먹일 양이 0 이하예요. 약 봉투의 양을 다시 확인해 주세요.');
   assert.equal(find(render(),n=>n.props?.role==='alert').props.children,'먹일 양이 0 이하예요. 약 봉투의 양을 다시 확인해 주세요.');
+  refuse('String should have at most 100 characters');
+  assert.match(find(render(),n=>n.props?.role==='alert').props.children,/맞지 않는 칸이 있어요/);
 });
 
 
