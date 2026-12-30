@@ -80,7 +80,7 @@ function InPerson({ b, kid, title, requestId, back }: { b: Booking; kid: string;
         {!past && b.expected_start_at && <p className="cnote" role="status">앞 상담이 길어져 {t(b.expected_start_at)}쯤 시작해요</p>}
         {past
           ? <><p className="cnote">상담 시간이 지났어요. 더 할 말이 있으면 이 상담에 이어서 남겨 주세요</p><Link className="cbtn soft" to={`/parent/requests/${requestId}`}>이어서 말하기</Link></>
-          : <><p className="cnote">기록을 위해 상담을 녹음할 수도 있어요. 녹음하면 선생님이 시작할 때 먼저 말씀드려요.</p><p className="cnote">선생님이 화상으로 바꾸면 알림으로 알려 드려요</p><Link className="cbtn soft" to={`/parent/requests/${requestId}`}>선생님께 할 말 남기기</Link>{now < changeUntil(b) && <ChangeLink b={b} kid={kid} requestId={requestId} />}</>}
+          : <><p className="cnote">기록을 위해 상담을 녹음할 수도 있어요. 녹음하면 선생님이 시작할 때 먼저 말씀드려요.</p><p className="cnote">선생님이 화상으로 바꾸면 알림으로 알려 드려요</p><Link className="cbtn soft" to={`/parent/requests/${requestId}`}>선생님께 할 말 남기기</Link><ChangeLink b={b} kid={kid} requestId={requestId} canChange={now < changeUntil(b)} /></>}
       </main>
     </>
   );
@@ -167,7 +167,7 @@ function Video({ b, kid, title, requestId, back }: { b: Booking; kid: string; ti
         {/* #681 태웅님 3번: 403·409는 위에서 따로 안내하고, 서버 오류(500)·연결 끊김은 여기서 알린다 */}
         {join.isError && err?.status !== 403 && err?.status !== 409 && <p className="err" style={{ textAlign: "center" }} role="alert">들어가지 못했어요. 다시 눌러 주세요.</p>}
         {/* 시작 전에만: 시작하면 서버가 409로 막는다(3.70) */}
-        {now < changeUntil(b) && <ChangeLink b={b} kid={kid} requestId={requestId} />}
+        <ChangeLink b={b} kid={kid} requestId={requestId} canChange={now < changeUntil(b)} />
       </main>
     </>
   );
@@ -263,11 +263,11 @@ function LeaveSheet({ onLeave, onStay }: { onLeave: () => void; onStay: () => vo
 
 /* 12/23 성주: 확정 상담 취소·다시 잡기(API 146, 3.70). 이유는 5~300자, 선생님께 알림으로 그대로 가요.
    다시 잡기는 같은 대화에서 새 시간을 고르고, 그냥 취소하면 이 상담은 닫혀요. 시작한 뒤엔 서버가 409로 막아요. */
-function ChangeLink({ b, kid, requestId }: { b: Booking; kid: string; requestId: string }) {
+function ChangeLink({ b, kid, requestId, canChange }: { b: Booking; kid: string; requestId: string; canChange: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" className="cbtn link cchange" onClick={() => setOpen(true)}>시간 바꾸기·취소</button>
+      {canChange && <button type="button" className="cbtn link cchange" onClick={() => setOpen(true)}>시간 바꾸기·취소</button>}
       {open && <ChangeSheet b={b} kid={kid} requestId={requestId} onDone={() => setOpen(false)} />}
     </>
   );
