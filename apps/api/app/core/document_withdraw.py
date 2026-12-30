@@ -17,6 +17,12 @@ def own_digest(digest, classroom_ids):
     return ":".join([digest, *sorted(map(str, classroom_ids))])
 
 
+def check_document_target(user, *targets):
+    """원 전체 자료는 원장만 올리고 바꿔요. 반 목록이 빈 자료가 원 전체 자료예요."""
+    if user.role == "teacher" and any(target is not None and not target for target in targets):
+        raise ApiError(403, "FORBIDDEN_ROLE", "원 전체 자료는 원장님만 올리거나 바꿀 수 있어요.")
+
+
 def permission(user, document, events):
     check_event_change(user, document["classroom_ids"])
     check_closed_day(user, *(e["closed"] for e in events if e["document_id"] == document["id"]))
