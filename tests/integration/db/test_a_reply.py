@@ -70,8 +70,8 @@ def run(engine, rid, supervisor=None):
                 entry.run_dispatch(root["id"])
         else:
             entry.run_dispatch(root["id"])
-    result, = results
-    return result
+    # 분리 실행은 자식마다 결과가 있고 분류 입구 자체의 반환은 None이에요.
+    return tuple(result for group in results if group for result in group)
 
 
 def model(monkeypatch, write):
