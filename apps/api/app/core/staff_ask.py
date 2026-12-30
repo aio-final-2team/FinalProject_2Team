@@ -8,6 +8,7 @@ from agents.ask import About, Door
 from agents.guardrails.sensitive import mask_nested, mask_sensitive
 from agents.llm import ModelError
 from app.core.errors import ApiError
+from app.core.care_date import care_day
 from app.core.memory_rules import mask_child_names, masked_parent
 from app.core.schedule import KST
 from app.modules.consultations.schedule_offers import ScheduleOffers
@@ -64,9 +65,9 @@ def care_answer(requests, named=None):
     if named and named.get("mine"):
         requests = [row for row in requests if row["child_name"] in named["mine"]]
     today = datetime.now(KST).date()
-
-    def on(row):  # '오늘 케어' 화면과 같이, 할 날을 안 적었으면 접수한 날이에요.
-        return row.get("care_date") or row["created_at"].astimezone(KST).date()
+    unknown = sum(care_day(row) is None for row in requests)
+    requests = [row for row in requests if care_day(row) is not None]
+    on = care_day
 
     def told(kind, rows, days=False):
         rows = sorted(rows, key=lambda row: (on(row), row.get(f"{kind}_time") or "99", row["created_at"]))
@@ -101,6 +102,8 @@ def care_answer(requests, named=None):
     parts = [*now, *([f"오늘 남은 {'·'.join(none)} 요청은 없어요."] if none else []), *past]
     if later:
         parts.append(f"앞으로 할 투약·하원 요청 {later}건은 아이 화면에서 볼 수 있어요.")
+    if unknown:
+        parts.append(f"날짜를 확인해야 할 요청 {unknown}건은 돌봄 화면에서 보호자에게 언제 할 일인지 물어봐 주세요.")
     if named and named.get("other"):
         parts.append(OTHER_CARE_NOTE)
     return "\n\n".join(parts)
@@ -234,7 +237,7 @@ def _response(draft, toolbox, records, requests, allergies, named, sources, writ
         else:
             scoped = [row for row in requests if not named or not named.get("mine") or row["child_name"] in named["mine"]]
             today = datetime.now(KST).date()
-            scoped = [row for row in scoped if (row.get("care_date") or row["created_at"].astimezone(KST).date()) == today]
+            scoped = [row for row in scoped if care_day(row) == today]
             counts = ", ".join(f"{label} {n}건" for kind, label in CARE_LABELS.items()
                                if (n := sum(row["type"] == kind for row in scoped)))
             care_count = f"아직 안 끝난 {counts}도 있어요. ‘오늘 케어’ 화면에서 확인해 주세요." if counts else ""

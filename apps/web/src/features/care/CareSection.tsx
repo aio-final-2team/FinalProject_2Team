@@ -49,7 +49,7 @@ export function CareSection({ classroomId, all, initialType = "pickup", request 
   const list = everything.filter((c) => c.type === tab);
   const today = todayKST();
   /* 오늘 할 것만 '오늘 할 일'에 둔다(담임 오늘 케어와 같은 기준). 지난 날·다음 날 것은 날짜를 붙여 아래에 따로 둔다 */
-  const { now: open, past, next } = careByDay(list, today);
+  const { now: open, past, next, unknown } = careByDay(list, today);
   const closed = list.filter((c) => c.status === "completed" || c.status === "rejected");
   const toConfirm = open.filter((c) => c.next_action === "confirm");
   const toDo = open.filter((c) => c.next_action === "complete").sort((a, b) => careOrder(a) - careOrder(b));
@@ -73,7 +73,7 @@ export function CareSection({ classroomId, all, initialType = "pickup", request 
   };
 
   const run = (c: CareItem, after?: () => void) => {
-    if (!c.next_action) return;
+    if (!c.next_action || c.date_unclear) return;
     const what = c.next_action === "confirm" ? "확인" : "완료";
     setBusyId(c.id);
     decide.mutate(
@@ -118,7 +118,7 @@ export function CareSection({ classroomId, all, initialType = "pickup", request 
           <span className="min-w-0 flex-1">
             <span className="flex items-baseline gap-2">
               {c.child_name && <b className="text-callout">{c.child_name}</b>}
-              {careDay(c) !== today && <span className="text-footnote font-semibold tabular-nums text-ink2">{dateLabel(careDay(c))}</span>}
+              {c.date_unclear ? <span className="text-footnote font-semibold text-ink2">날짜 확인</span> : careDay(c) !== today && <span className="text-footnote font-semibold tabular-nums text-ink2">{dateLabel(careDay(c))}</span>}
               {!careSaid(c) && c.medication_time && <span className="text-footnote font-semibold tabular-nums text-ink2">{c.medication_time}</span>}
               {!careSaid(c) && c.type === "pickup" && c.pickup_time && <span className="text-footnote font-semibold tabular-nums text-ink2">{c.pickup_time} 희망</span>}
             </span>
@@ -183,6 +183,7 @@ export function CareSection({ classroomId, all, initialType = "pickup", request 
           <p className="mt-4 rounded-2xl bg-card p-4 text-center text-callout text-ink2 shadow-card">{closed.some((c) => careDay(c) === today && !isCancelled(c)) ? `오늘 ${TYPE[tab].label} 요청을 모두 처리했어요` : `오늘 할 ${TYPE[tab].label} 요청이 없어요`}</p>
         )}
         {group("확인할 요청", toConfirm, `${toConfirm.length}건`, confirmRow)}
+        {group("날짜 확인", unknown, `${unknown.length}건`, (c) => row(c, <p className="text-footnote text-ink2">언제 할 일인지 보호자에게 물어봐 주세요.</p>))}
         {group("오늘 할 일", toDo, tab === "medication" ? "시각 순" : "희망 시각 순", doRow)}
         {group("다음 날 할 일", next, `${next.length}건`, anyRow)}
 

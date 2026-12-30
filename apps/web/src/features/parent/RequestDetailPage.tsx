@@ -255,7 +255,7 @@ export function RequestThread({ requestId, embedded, inline, onNew, back, top }:
                       </>}
                       {care && isCare && (
                         <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-footnote">
-                          {care.care_date && <div className="contents"><dt className="text-ink2">날짜</dt><dd className="font-semibold">{careDay(care.care_date)}</dd></div>}
+                          {(care.care_date || care.date_unclear) && <div className="contents"><dt className="text-ink2">날짜</dt><dd className="font-semibold">{care.date_unclear ? "언제 할 일인지 날짜를 알려 주세요." : careDay(care.care_date!)}</dd></div>}
                           {fields.map((f) => (
                             <div key={f.key} className="contents">
                               <dt className="text-ink2">{f.label}</dt>

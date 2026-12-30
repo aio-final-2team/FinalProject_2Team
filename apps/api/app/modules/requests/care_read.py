@@ -116,6 +116,9 @@ def propose(req_type, body, fields, model, *, sent=None, children=(), events=(),
         data["day_table"] = day_table(sent)
         data["events"] = list(events)
         data["untrusted_data_fields"].append("events")
+        if (filled or {}).get("date_read_pending"):
+            data["date_context"] = mask_sensitive(filled.get("date_context", ""))
+            data["untrusted_data_fields"].append("date_context")
     if req_type == "medication":
         data["filled"] = {key: mask_sensitive(value) for key, value in (filled or {}).items() if key in MEDICATION_FIELDS and value}
         data["untrusted_data_fields"].append("filled")
@@ -131,9 +134,12 @@ def propose(req_type, body, fields, model, *, sent=None, children=(), events=(),
         # AI가 고른 달력 줄(care_day)이 있으면 그 줄의 날짜를 코드가 써요. "내일" 줄을 고르고도 옆줄 날짜를 옮긴 적이 있어요(12/30 재기 72번 중 1번)
         said = proposal.get(DATE_FIELD)
         row = next((r for r in data["day_table"] if r["day"] == proposal.get("care_day")), None)
-        day = read_date(row["date"] if row and said not in (None, "none", "unclear") else said, sent)
-        if day:  # 날짜 말이 없는 글("시럽 2.5ml이에요")은 앞서 정한 날을 바꾸지 않아요. 첫 글은 접수 때 보낸 날이 들어가 있어요
-            values[DATE_FIELD] = day
+        # 아직 읽지 않은 분리 부탁만 'none'이라는 명시적인 답을 받으면 보낸 날로 정해요.
+        # 후속 글에 날 말이 없거나 답에서 날짜가 빠졌으면 이미 정한 날·날짜 확인을 그대로 둬요.
+        if said == "none" and (filled or {}).get("date_read_pending"):
+            values[DATE_FIELD] = sent
+        elif said not in (None, "none"):
+            values[DATE_FIELD] = read_date(row["date"] if row and said != "unclear" else said, sent)
     if "children" in data:
         picked = proposal.get("for_children")
         values["for_children"] = [name for name in children[1:] if isinstance(picked, list) and name in picked]
@@ -177,7 +183,8 @@ def apply_read(connection, row, values):
     many = values.pop(MANY, False)
     day, others, other_child = values.pop(DATE_FIELD, None), values.pop("for_children", []), values.pop("other_child", False)
     checks = set(row["care_detail"].get("care_checks") or ())
-    if day == "check":
+    unclear = day == "check"
+    if unclear:
         checks.add("date")
         day = None
     elif day:
@@ -188,13 +195,18 @@ def apply_read(connection, row, values):
         checks.add("medications")
     detail = {**row["care_detail"], **values, READ_MARK: sorted({*row["care_detail"].get(READ_MARK, ()), *values}),
               **({"care_checks": sorted(checks)} if checks or "care_checks" in row["care_detail"] else {})}
+    if unclear:
+        detail["split_date_unclear"] = True
+    if unclear or day:
+        detail.pop("date_read_pending", None)
+        detail.pop("date_context", None)
     for other in commands.other_days(connection, row) if many else ():
         if not empty_fields(row["type"], {k: v for k, v in other["care_detail"].items() if k != READ_MARK}):  # 빈 칸이 있는 날은 제 차례에 스스로 읽어요
             marked = {**other["care_detail"], "care_checks": sorted({*(other["care_detail"].get("care_checks") or ()), "medications"})}
             connection.execute(text("UPDATE requests SET care_detail=CAST(:care AS jsonb) WHERE id=:id"), {"id": other["id"], "care": json.dumps(marked)})
     if day and detail.get("split_date_unclear"):
         detail["split_date_unclear"] = False
-    moved = day is not None and day != row.get("care_date")
+    moved = (unclear or day is not None) and day != row.get("care_date")
     if moved:
         commands.set_care_date(connection, row["org_id"], row["id"], day)
         row = {**row, "care_date": day}
@@ -226,13 +238,14 @@ def copy_to_sibling(connection, row, detail, child_id, *, quiet=False):
         fields["pickup_guardian_id"] = detail["pickup_guardian_id"]  # 그 형제의 등록 인계자이기도 할 때만
     copy, created = commands.intake(connection, parent, client_request_id=key, type=row["type"], body=row["body"],
                                     child_id=child_id, trace_id=None, same_day=row.get("care_date"), quiet=quiet,
+                                    date_unclear=bool(detail.get("split_date_unclear") and row.get("care_date") is None),
                                     design=store.started_design(connection, "request", row["id"]) or "legacy", **fields)
     if not created:
         return copy
     copied = {**copy["care_detail"], READ_MARK: sorted(fields), "copied_from": str(row["id"]),
               "care_date_source": "copied",
               **({"med_index": detail["med_index"]} if "med_index" in detail else {}),
-              "care_checks": [*(c for c in detail.get("care_checks") or () if c in ("medications", "one_of_meds")), "sibling"]}
+              "care_checks": [*(c for c in detail.get("care_checks") or () if c in ("date", "medications", "one_of_meds")), "sibling"]}
     connection.execute(text("UPDATE requests SET care_detail=CAST(:care AS jsonb) WHERE id=:id"),
                        {"id": copy["id"], "care": json.dumps(copied)})
     return copy
@@ -285,7 +298,8 @@ def read_care(request_id, model=None):
                "missing": json.dumps(care_view([], row["type"], detail)["missing_fields"])})
         if moved:
             from app.modules.daily_notes.notes import care_changed
-            care_changed(connection, {**row, "care_date": values[DATE_FIELD]}, "received")
+            updated = connection.execute(text("SELECT * FROM requests WHERE id=:id"), {"id": request_id}).mappings().one()
+            care_changed(connection, updated, "received")
     return moved or bool(values.keys() & set(READABLE[req["type"]]))
 
 

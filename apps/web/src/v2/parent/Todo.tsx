@@ -140,7 +140,7 @@ export function TodayTodo({ className = "", rail = false, note, noted = true }: 
     /* 12/24 오늘 할 일만(care_date). care_date가 없는 옛 응답은 지금처럼 센다 */
     /* 선생님이 돌려보낸 것(반려)은 끝난 것처럼 지우지 않고 까닭과 함께 남긴다. 보호자가 취소한 것만 뺀다 */
     const returned = (r: RequestSummary) => r.status === "rejected" && !isCancelled(r);
-    const list = items.filter((r) => r.type === type && (!ENDED.has(r.status) || returned(r)) && (r.care_date ? r.care_date === kstDate(0) : r.status !== "completed" || kstDay(r.updated_at) === kstDate(0)));
+    const list = items.filter((r) => r.type === type && r.care_date !== null && (!ENDED.has(r.status) || returned(r)) && (r.care_date ? r.care_date === kstDate(0) : r.status !== "completed" || kstDay(r.updated_at) === kstDate(0)));
     /* 끝난 것은 아직 할 일이 남았을 때만 뺀다. 돌려보낸 것만 있으면 오늘 먹인 투약·끝난 하원도 같이 보인다 */
     return list.some(isOpen) ? list.filter((r) => r.status !== "completed") : list;
   };

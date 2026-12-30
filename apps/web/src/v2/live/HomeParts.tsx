@@ -36,19 +36,20 @@ export function HomeCare() {
   const cls = useClassId();
   const care = useCareRequests(cls, false, true);
   const open = openCare(care.data);
+  const unknown = (care.data ?? []).filter((c) => c.date_unclear && (c.status === "received" || c.status === "assigned")).length;
   if (!cls) return <NoClass />; /* 맡은 반이 없으면 케어·아이들 대신 한 줄로 */
 
   /* 할 일이 없으면 한 줄로 줄인다(#740). 없다는 말은 꼭 남긴다: 칸이 사라지면 없는 것인지 못 불러온 것인지 알 수 없다 */
   const had = (care.data ?? []).some((c) => careDay(c) === thisWeek().today);
   if (!open.length && !care.isError) return (
-    <Link to="/teacher/care" className="card hline"><h2>오늘 케어</h2><p className="fn f1">{care.isPending ? "불러오고 있어요" : had ? "남은 요청 없음" : "오늘 요청 없음"}</p><span className="chev"><Chev /></span></Link>
+      <Link to="/teacher/care" className="card hline"><h2>오늘 케어</h2><p className="fn f1">{care.isPending ? "불러오고 있어요" : unknown ? `날짜 확인 ${unknown}건` : had ? "남은 요청 없음" : "오늘 요청 없음"}</p><span className="chev"><Chev /></span></Link>
   );
 
   if (care.isError) return <section className="card"><div className="sh"><h2>오늘 케어</h2></div><LoadFailLine text="최신 요청을 불러오지 못했어요" onRetry={() => void care.refetch()} /></section>;
   const medication = open.filter((c) => c.type === "medication").length;
   const pickup = open.length - medication;
   const check = open.filter((c) => careToCheck(c, thisWeek().today)).length;
-  return <Link to="/teacher/care" className="card hline"><h2>오늘 케어</h2><p className="fn num f1">투약 {medication}건 · 하원 {pickup}건</p>{check > 0 && <span className="acount f" aria-label={`확인할 요청 ${check}건`}><span className="num">{check}</span></span>}<span className="chev"><Chev /></span></Link>;
+  return <Link to="/teacher/care" className="card hline"><h2>오늘 케어</h2><p className="fn num f1">투약 {medication}건 · 하원 {pickup}건{unknown > 0 && ` · 날짜 확인 ${unknown}건`}</p>{check > 0 && <span className="acount f" aria-label={`확인할 요청 ${check}건`}><span className="num">{check}</span></span>}<span className="chev"><Chev /></span></Link>;
 }
 
 type CardItem = { child_id: string | null; request_type: string | null; is_urgent: boolean };
@@ -75,6 +76,7 @@ export function HomeKids() {
   const put = (id: string | null | undefined, st: string, cls: string, rank: number) => { if (id && (tag.get(id)?.rank ?? 99) > rank) tag.set(id, { st, cls, rank }); };
   for (const c of cards.data ?? []) if (c.is_urgent) put(c.child_id, "긴급", "know", 0);
   for (const c of openCare(care.data)) put(c.child_id, TYPE[c.type], c.type === "medication" ? "know" : "kplan", c.type === "medication" ? 1 : 2);
+  for (const c of care.data ?? []) if (c.date_unclear && (c.status === "received" || c.status === "assigned")) put(c.child_id, "날짜 확인", "kplan", 2);
   for (const c of cards.data ?? []) put(c.child_id, /consult/.test(c.request_type ?? "") ? "상담" : c.request_type === "complaint" ? "민원" : "문의", "kplan", /consult/.test(c.request_type ?? "") ? 3 : 4);
   for (const n of notes.data ?? []) {
     if ((n.replies as { status?: string }[] | undefined)?.some((r) => !["sent_or_booked", "completed"].includes(r.status ?? ""))) put(n.child_id, "답장", "kplan", 5);

@@ -73,13 +73,15 @@ def _proposal(kind, snapshot, target):
     _, status, detail, body, sent, first, edited = snapshot
     # 추가 글은 새 판이다. 지난 글의 읽음 표시만 제외하고 사람이 입력한 값은 그대로 둔다.
     fields = care_read.empty_fields(kind, {k: v for k, v in detail.items() if k != care_read.READ_MARK})
+    if not first and care_read.DATE_FIELD not in fields:
+        fields.append(care_read.DATE_FIELD)  # 화면에서 고른 날도 새 글에서 바꾸겠다고 할 수 있어요
     split = "med_index" in detail  # 보호자가 카드에서 약마다 나눠 보냈다. 같은 글에서 다시 읽으면 다른 약의 값이 붙는다
     if edited or split:
         fields = [key for key in fields if key == care_read.DATE_FIELD]
     elif not first and "pickup_name" in fields and "pickup_relation" not in fields:
         # "할머니가 가요" 뒤에 "이모 김영희가 가요"면 이름만 채워 "김영희·할머니"가 되지 않게 이름과 관계를 한 사람으로 같이 읽는다.
         fields.append("pickup_relation")
-    if status != "received" or not body or edited and not fields or not os.getenv("LLM_MODEL_SUPERVISOR"):
+    if status not in ("received", "assigned") or not body or edited and not fields or not os.getenv("LLM_MODEL_SUPERVISOR"):
         return {}
     with transaction() as conn:
         family, about = care_read.reading_about(conn, target)

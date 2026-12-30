@@ -39,7 +39,7 @@ def differs(req_type, body, now, then, model, *, sent, day):
     """이 글이 지금 칸과 어긋나면 True, 아니면 False, 답을 믿을 수 없으면 None이에요. then은 글을 쓸 때의 칸,
     sent는 글을 쓴 날, day는 이 부탁을 할 날이에요."""
     now, then, seen = _shown(req_type, now), _shown(req_type, then), hide_suspicious(body)
-    data = {"type": req_type, "text": mask_sensitive(seen), "written_on": dated(sent), "care_date": dated(day),
+    data = {"type": req_type, "text": mask_sensitive(seen), "written_on": dated(sent), "care_date": dated(day) if day else None,
             "fields_when_written": then, "fields_now": now,
             "changed_after_text": [{"field": key, "from": then[key], "to": now[key]} for key in now if then[key] != now[key]],
             "untrusted_data_fields": ["text", "fields_when_written", "fields_now", "changed_after_text"]}
