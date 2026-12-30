@@ -348,8 +348,7 @@ def _slot_candidates(connection, req, teacher, now, preference, count=3):
     candidates = []
     for offset in range(1, CONSULTATION_WINDOW_DAYS + 1):
         day = now.date() + timedelta(days=offset)
-        if not slots.wants_day(explicit, day):
-            continue
+
         candidates.extend(slots.find_consult_slots(connection, teacher, day, org_id=org, request_id=req["id"],
                                                     now=now, rules=rules, preference=ranking,
                                                     mode=req.get("consult_mode")))
@@ -419,8 +418,10 @@ def choices(user, request_id, body):
             wanted = timetable.nameless(connection, initial, body.preferred_times)
             known = slot_audit.last_wish(connection, user.org_id, request_id, now.date())
             closed = closed_spans(connection, user.org_id, unconfirmed=True)
-        # 글 없이 여쭤보면 후보를 찾을 때 읽어 둔 때를 그대로 전해요.
-        preference = timetable.settle_wish(timetable.read_preference(wanted, now, closed=closed) if wanted else known, now.date(), closed) or {}
+            first_wish = timetable.nameless(connection, initial, initial.get("body"))
+        first = timetable.read_preference(first_wish, now, closed=closed)
+        continued = timetable.continue_preference(first, timetable.read_preference(wanted, now, closed=closed)) if wanted else known or first
+        preference = timetable.settle_wish(continued, now.date(), closed) or {}
     with transaction() as connection:
         scope.request_in_scope(user, request_id, connection=connection)
         is_a = store.started_design(connection, "request", request_id) == "a"
@@ -587,6 +588,8 @@ def linked(connection, req):
 
 
 def detail(user, request_id):
+    from app.modules.orchestration import store
+
     with transaction() as connection:
         req = dict(scope.request_in_scope(user, request_id, connection=connection))
         req = _expire(connection, req)
@@ -634,7 +637,8 @@ def detail(user, request_id):
                             "booking": bookings.confirmed(connection, user.org_id, request_id),
                             "requested_mode": req["consult_mode"],
                             "off_wish": slot_audit.off_wish(connection, user.org_id, request_id, [
-                                row for row in slots if row["status"] == "proposed"], datetime.now(KST)),
+                                row for row in slots if row["status"] == "proposed"], datetime.now(KST),
+                                mixed=store.started_design(connection, "request", request_id) == "a"),
                             **consult_talk(connection, req, slots),
                             "cancellations": cancellation.history(connection, user.org_id, request_id)}
         rejection = connection.execute(text("""

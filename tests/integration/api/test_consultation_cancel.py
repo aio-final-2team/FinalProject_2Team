@@ -9,7 +9,7 @@ from sqlalchemy import text
 
 from app import backend
 from app.core.db import transaction
-from app.core.schedule import KST
+from app.core.schedule import KST, working_day
 from app.mock import seed, store
 from tests.integration.api.helpers import BASE, err
 from tests.integration.api.test_cards import detail
@@ -253,3 +253,40 @@ def test_reschedule_without_candidates_asks_for_a_new_day_and_none_fit_still_wor
                         json={"none_fit": True, "preferred_times": "[TEST] 다음 주 오후"})
     assert again.status_code == 200 and again.json()["request"]["status"] == "needs_info"
     assert len(again.json()["slots"]) == 3
+
+
+def test_none_fit_and_reschedule_keep_initial_date_and_time_and_mark_fallbacks(
+    client, parent, teacher, consultation_backend
+):
+    if consultation_backend != "db":
+        pytest.skip("A 경로의 DB 후보 생성 계약")
+    day = flow.store.now().date() + timedelta(days=1)
+    while not working_day(day):
+        day += timedelta(days=1)
+    wish = f"[TEST] {day.isoformat()} 14:00~15:30"
+    rid, cid = flow.create(client, parent, teacher, type="consultation", body=wish)
+    initial = view(client, parent, rid)["consultation"]["slots"]
+    assert len(initial) == 3
+    assert all(datetime.fromisoformat(row["period"]["start"]).date() == day for row in initial)
+    assert all(datetime.fromisoformat(row["period"]["start"]).hour < 15 or
+               (datetime.fromisoformat(row["period"]["start"]).hour == 15 and
+                datetime.fromisoformat(row["period"]["start"]).minute == 0) for row in initial)
+
+    response = client.post(f"{BASE}/requests/{rid}/slot-choices", headers=parent,
+                           json={"none_fit": True, "preferred_times": "[TEST] 다른 시간은 없을까요?"})
+    assert response.status_code == 200, response.text
+    updated = view(client, parent, rid)["consultation"]
+    assert len(updated["slots"]) == 3
+    assert updated["off_wish"] is True
+    selected = next(row for row in updated["slots"]
+                    if datetime.fromisoformat(row["period"]["start"]).date() == day
+                    and (datetime.fromisoformat(row["period"]["start"]).hour < 15 or
+                         (datetime.fromisoformat(row["period"]["start"]).hour == 15 and
+                          datetime.fromisoformat(row["period"]["start"]).minute == 0)))
+    assert choose(client, parent, rid, [selected]).status_code == 200
+    booked = book(client, teacher, cid, selected)
+    assert booked.status_code == 200, booked.text
+    assert cancel(client, parent, booked.json()["booking"]["id"], reschedule=True).status_code == 200
+    rescheduled = view(client, parent, rid)["consultation"]
+    assert rescheduled["off_wish"] is True
+    assert len(rescheduled["slots"]) == 3
