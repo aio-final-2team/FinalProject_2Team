@@ -137,7 +137,7 @@ def ask(user, question, writer=None, checker=None, *, conversation=None):
         with ai_run("request", "gather", org_id=user.org_id, target_type="staff_ask"):
             result = respond(question, search, sources, writer, checker, names, care=lambda: open_care(user),
                              allergies=allergies, notes=notes, named=named, offers=offers, role=user.role,
-                             roster=active_roster, recent=recent, conversation=conversation)
+                             roster=active_roster, recent=recent, conversation=conversation, context_user=user)
         return result
     finally:
         staff_question(user, question, result)

@@ -1,8 +1,11 @@
 """[제안] 기존 문의 답변의 인용 검증·가리기를 교직원 질문에도 적용해요."""
 
-from datetime import datetime
+from datetime import datetime, timedelta
+import hashlib
 import json
 import re
+
+import jwt
 
 from agents.graphs import answer as graph
 from agents import care_notes
@@ -10,6 +13,7 @@ from agents.ask import About, Door
 from agents.guardrails.sensitive import mask_nested, mask_sensitive
 from agents.llm import ModelError
 from app.core.errors import ApiError
+from app.core.config import settings
 from app.core.care_date import care_day
 from app.core.memory_rules import mask_child_names, masked_parent
 from app.core.schedule import KST
@@ -54,16 +58,62 @@ CONVERSATION_RULE = (
 )
 
 
-def conversation_question(question, conversation=None):
-    """이전 사용자 원문만 기존 이름·본문 검증에 보태요. AI 답·카드는 원문 증거가 아니에요."""
-    return "\n".join([*(row["question"] for row in (conversation or {}).get("recent", ())[-3:]), question])
+def previous_question(conversation):
+    recent = (conversation or {}).get("recent", ())
+    return recent[-1]["question"] if recent else ""
 
 
-def with_conversation_answer(response, conversation, records=(), names=()):
+def _context_digest(question, answer):
+    return hashlib.sha256(json.dumps([question, answer], ensure_ascii=False).encode()).hexdigest()
+
+
+def _context_scope(user):
+    return [str(user.id), str(user.org_id), user.role] if user is not None else None
+
+
+def with_conversation_answer(response, conversation, records=(), names=(), *, user=None, question=""):
     # 기록을 읽은 답은 종류/낱말로 추측하지 않고 실제 도구 이력으로 재전송을 막아요.
     if conversation is not None:
-        return {**response, "context_answer": "" if records else masked_parent(response["answer"], names)}
+        answer = "" if records or response.get("task_keys") else masked_parent(response["answer"], names)
+        # 브라우저 slice(0, 2000)와 같은 길이로 자른 뒤 그 값 그대로 봉인해요.
+        answer = answer.encode("utf-16-le")[:4000].decode("utf-16-le", errors="ignore")
+        result = {**response, "context_answer": answer}
+        if answer and user is not None:
+            result["context_token"] = jwt.encode({"kind": "staff_context", "scope": _context_scope(user),
+                "digest": _context_digest(question, answer), "exp": datetime.now(KST) + timedelta(minutes=30)},
+                settings.jwt_secret, algorithm="HS256")
+        return result
     return response
+
+
+def safe_conversation(conversation, user):
+    if not conversation or not any(conversation.values()):
+        return None
+    recent = []
+    for row in conversation.get("recent", ()):
+        answer = ""
+        if user is not None and row.get("context_token"):
+            try:
+                claims = jwt.decode(row["context_token"], settings.jwt_secret, algorithms=["HS256"],
+                                    options={"require": ["kind", "scope", "digest", "exp"]})
+                if (claims["kind"] == "staff_context" and claims["scope"] == _context_scope(user)
+                        and claims["digest"] == _context_digest(row["question"], row.get("answer", ""))):
+                    answer = row.get("answer", "")
+            except jwt.PyJWTError:
+                pass
+        recent.append({"question": row["question"], "answer": answer})
+
+    def mask(value):
+        if isinstance(value, str):
+            # 이름은 Door의 값별 자리표로 가려서 도구의 아이 참조만 복원해요.
+            return masked_parent(value, ())
+        if isinstance(value, list):
+            return [mask(item) for item in value]
+        if isinstance(value, dict):
+            return {key: mask(item) for key, item in value.items()}
+        return value
+
+    return mask({"recent": recent, "pending_actions": conversation.get("pending_actions", [])})
 
 
 class ConversationModel:
@@ -381,16 +431,40 @@ READY = "이렇게 해 드릴까요?"
 TOO_MANY = f"한 번에 {MAX_ACTIONS}개까지만 보여요. 나머지는 따로 말씀해 주세요."
 
 
+class ConversationRecordOffers(RecordOffers):
+    """AI가 이어말인지 고르고, 본문은 하나의 사용자 원문에서만 확인해요."""
+
+    def __init__(self, *args, previous="", **kwargs):
+        super().__init__(*args, **kwargs)
+        self.current, self.previous = self.question, previous
+
+    def specs(self):
+        specs = super().specs()
+        specs[0]["args"]["continuation"] = (
+            "이번 말이 직전 관찰 제안의 날짜만 고치는 이어말일 때만 true. "
+            "새 내용·새 화제·새 아이면 false(기본). true일 때 body는 직전 사용자 질문 한 곳에서만 그대로 옮긴다.")
+        return specs
+
+    def add_record(self, args):
+        self.question = self.previous if args.get("continuation") is True and self.previous else self.current
+        return super().add_record(args)
+
+
 def staff_offers(user, question, today, events, sources, class_docs=(), kids=(), other=False, *, conversation=None, roster=()):
     """일정 담당과 알림장 담당의 제안 도구를 모아요. 두 백엔드가 같이 써요."""
-    question = conversation_question(question, conversation)
+    previous = previous_question(conversation)
     if conversation and user.role == "teacher":
         mentioned = [row for row in roster if mask_child_names(question, [row["display_name"]]) != question]
+        current_named = bool(mentioned)
+        if not mentioned:
+            mentioned = [row for row in roster if mask_child_names(previous, [row["display_name"]]) != previous]
         kids = [{"id": row["id"], "name": row["display_name"], "classroom_id": row["classroom_id"]}
                 for row in mentioned if row["in_scope"]]
         other = any(not row["in_scope"] for row in mentioned)
+        if current_named:
+            previous = ""
     return (ScheduleOffers(today, user.role, question, events, sources, class_docs),
-            RecordOffers(today, user.role, question, kids, other))
+            ConversationRecordOffers(today, user.role, question, kids, other, previous=previous))
 
 
 def task_fields(selected, text):
@@ -411,14 +485,13 @@ def offered(toolbox, record_text="", selected=()):
 
 
 def respond(question, search, sources, writer=None, checker=None, names=(), care=lambda: [], allergies=lambda: None, notes=lambda: [],
-            named=None, offers=(), role="teacher", roster=(), recent=lambda rows=(): [], conversation=None):
+            named=None, offers=(), role="teacher", roster=(), recent=lambda rows=(): [], conversation=None, context_user=None):
     def safe_search(kind, query):
         return [mask_nested(chunk) for chunk in search(kind, query)]
 
     try:
         about = About(names)
-        # 화면에 보인 기록 답에도 병명·연락처가 있을 수 있어 새 문맥은 전체를 가려요.
-        safe_context = json.loads(masked_parent(json.dumps(conversation, ensure_ascii=False), ())) if conversation and any(conversation.values()) else None
+        safe_context = safe_conversation(conversation, context_user)
         writer = MaskedModel(ConversationModel(Door("답 쓰기", about, model=writer), safe_context))
         checker = MaskedModel(ConversationModel(Door("답 검사", about, model=checker), safe_context))
         toolbox = StaffToolbox(safe_search, offers, DIRECTOR_TASKS if role == "director" else tuple(STAFF_TASKS))
@@ -441,7 +514,7 @@ def respond(question, search, sources, writer=None, checker=None, names=(), care
     response = _response(draft, toolbox, records, requests, allergies, named, sources, writer, checker, found, recent, role, roster)
     if "care" in records and not (named and named.get("other") and not named.get("mine")):
         response["show_care_link"] = True
-    return with_conversation_answer(response, conversation, records, names)
+    return with_conversation_answer(response, conversation, records, names, user=context_user, question=question)
 
 
 def _response(draft, toolbox, records, requests, allergies, named, sources, writer, checker, notes="", recent=lambda rows=(): [], role="teacher", roster=()):

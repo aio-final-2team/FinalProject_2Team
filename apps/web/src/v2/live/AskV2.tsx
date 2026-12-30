@@ -23,7 +23,7 @@ const { useQuery } = ReactQuery;
  * 연결된 업무는 선생님의 확인을 거쳐 채팅에서 실행한다. 결과는 담당 화면의 같은 상태에 반영한다.
  * 직접 쓴 글은 모두 POST /staff/ask로 보내고, 업무 카드를 볼지 원 자료로 답할지는 서버의 AI가 고른다.
  */
-type Turn = { id: number; q: string; day?: string; log?: string; tasks?: Task[]; snapshot?: Result[]; showCare?: boolean; a?: string; contextAnswer?: string; evidence?: Evidence[]; conflict?: boolean; pending?: boolean; error?: boolean; actions?: ActionCard[]; results?: Record<number, ActionResult> };
+type Turn = { id: number; q: string; day?: string; log?: string; tasks?: Task[]; snapshot?: Result[]; showCare?: boolean; a?: string; contextAnswer?: string; contextToken?: string; evidence?: Evidence[]; conflict?: boolean; pending?: boolean; error?: boolean; actions?: ActionCard[]; results?: Record<number, ActionResult> };
 type NoteLine = { key: string; label: string; value: string; source?: unknown };
 type Note = { id: string; child_id: string; status: string; version?: number; content?: { items: NoteLine[] }; open_checks: { id: string; problem: string; action?: string | null; sentence?: string | null }[] };
 type NotePage = { items: Note[]; total: number; page: number; size: number };
@@ -79,17 +79,18 @@ const settled = (turn: Turn): Turn => turn.results
 export function conversationOf(turns: Turn[]): StaffConversation {
   const recent = turns.filter((turn) => turn.q.trim() && !turn.pending && !turn.error).slice(-3);
   const shownFields = (fields: ActionCard["after"]) => fields.slice(0, 8).map(({ key, text }) => ({ key: key.slice(0, 40), text: text.slice(0, 2000) }));
+  const taskLabels: Record<Task, string> = { today: "오늘 일정", left: "남은 업무", notes: "알림장 준비", consult: "상담 준비" };
+  const isWork = (turn: Turn) => turn.snapshot !== undefined || !!turn.tasks?.length;
   return {
-    recent: recent.map((turn) => ({
+    recent: recent.map((turn) => isWork(turn) ? {
+      question: (turn.tasks ?? []).map((task) => taskLabels[task]).filter(Boolean).join(", ") || "업무 조회",
+      answer: "",
+    } : ({
       question: turn.q.slice(0, 2000),
-      answer: [
-        turn.contextAnswer,
-        ...(turn.snapshot ?? []).map((result) => [result.say, result.title, ...(result.lines ?? []),
-          ...(result.facts ?? []).map((fact) => fact.join(": ")), ...(result.rows ?? []).map((row) => `${row.title}: ${row.line}`)].filter(Boolean).join("\n")),
-        ...(turn.actions ?? []).flatMap((card, i) => turn.results?.[i] ? [`${card.title}: ${turn.results[i].text}`] : []),
-      ].filter(Boolean).join("\n").slice(0, 2000),
+      answer: turn.contextAnswer?.slice(0, 2000) ?? "",
+      ...(turn.contextToken ? { context_token: turn.contextToken } : {}),
     })),
-    pending_actions: recent.flatMap((turn) => (turn.actions ?? []).flatMap((card, i) => turn.results?.[i] ? [] : [{
+    pending_actions: recent.filter((turn) => !isWork(turn)).flatMap((turn) => (turn.actions ?? []).flatMap((card, i) => turn.results?.[i] ? [] : [{
       kind: card.kind, title: card.title.slice(0, 300), before: card.before ? shownFields(card.before) : null, after: shownFields(card.after),
     }])).slice(-3),
   };
@@ -105,7 +106,7 @@ const EXAMPLE_QUESTIONS: { text: string; fill?: string; teacherOnly?: boolean; d
 ];
 export function answerTurn(r: StaffAnswer) {
   const tasks = r.task_keys?.length ? r.task_keys : undefined;
-  return { tasks, showCare: r.show_care_link === true, a: tasks ? (r.display_answer ?? "") : r.answer, contextAnswer: r.context_answer,
+  return { tasks, showCare: r.show_care_link === true, a: tasks ? (r.display_answer ?? "") : r.answer, contextAnswer: r.context_answer, contextToken: r.context_token,
     actions: r.actions, evidence: r.evidence, conflict: r.conflict, error: false };
 }
 const BACK = { back: { to: "/teacher/ask", label: "AI에게 묻기" } }; /* 글에서 뒤로 가면 이 대화로 돌아온다 */

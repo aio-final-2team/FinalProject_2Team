@@ -17,6 +17,7 @@ class StaffRecent(BaseModel):
     model_config = ConfigDict(extra="forbid")
     question: Said
     answer: Annotated[str, StringConstraints(max_length=2000)] = ""
+    context_token: Annotated[str, StringConstraints(max_length=1024)] = ""
 
 
 class ShownActionField(BaseModel):
@@ -72,6 +73,8 @@ class ActionCard(BaseModel):
 
 
 class StaffAskOut(BaseModel):
+    context_token: str | None = Field(default=None, exclude_if=lambda value: value is None,
+                                     description="가린 일반 답의 사용자·원·역할과 유효기간을 확인하는 문맥 근거예요")
     context_answer: str | None = Field(default=None, exclude_if=lambda value: value is None,
                                       description="다음 대화에만 쓰는 가린 답이에요. 아이 기록 도구를 쓴 답은 빈 글이에요")
     task_keys: list[Literal["today", "left", "notes", "consult"]] = Field(

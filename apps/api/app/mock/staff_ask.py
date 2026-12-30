@@ -98,12 +98,12 @@ def ask(user, question, writer=None, checker=None, *, conversation=None):
                 for name, args in FIXED[question](today):
                     toolbox.prepare(())
                     toolbox.call(name, args)
-                result = with_conversation_answer(offered(toolbox), conversation, names=names)
+                result = with_conversation_answer(offered(toolbox), conversation, names=names, user=user, question=question)
                 return result
             result = respond(question, search, sources, writer, checker, names, care=lambda: [
                 row for status in ("received", "assigned")
                 for row in care.listing(user, None, status, 1, 100, "created_at")["items"]], notes=lambda: memories.care_notes_to_ask(user.org_id, ours),
-                named=named_scope, offers=offers, role=user.role, roster=active_roster, recent=recent, conversation=conversation)
+                named=named_scope, offers=offers, role=user.role, roster=active_roster, recent=recent, conversation=conversation, context_user=user)
             return result
         finally:
             store.add_event(None, "tool_called" if result is not None else "tool_failed",

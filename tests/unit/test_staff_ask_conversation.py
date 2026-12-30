@@ -10,6 +10,8 @@ from pydantic import ValidationError
 from app.api.schemas.staff_ask import StaffAskIn
 from app.core import staff_ask
 
+CONTEXT_USER = SimpleNamespace(id="teacher", org_id="org", role="teacher")
+
 
 def context():
     return dict(recent=[{"question": "[TEST] 하늘이 010-1234-5678로 연락. 내일 회의 넣어 줘", "answer": "하늘이 test@example.invalid 천식"}],
@@ -21,7 +23,7 @@ def test_optional_input_and_context_bounds():
     assert StaffAskIn(question="[TEST] 질문").recent == []
     assert StaffAskIn(question="[TEST] 질문", **context()).pending_actions[0].kind == "busy_add"
     for invalid in [dict(recent=[{"question": "앞말"}] * 4), dict(pending_actions=context()["pending_actions"] * 4),
-                    dict(recent=[{"question": "x" * 2001}]), dict(recent=[{"question": "q", "answer": "x" * 2001}]),
+                    dict(recent=[{"question": "x" * 2001}]), dict(recent=[{"question": "q", "context_token": "x" * 1025}]), dict(recent=[{"question": "q", "answer": "x" * 2001}]),
                     dict(pending_actions=[{**context()["pending_actions"][0], "steps": []}]),
                     dict(pending_actions=[{**context()["pending_actions"][0], "after": [{"key": "k", "text": "t"}] * 9}])]:
         with pytest.raises(ValidationError):
@@ -92,7 +94,7 @@ def test_record_followup_keeps_original_body_and_current_roster_scope():
     previous = {"recent": [{"question": "[TEST] 하늘이 블록으로 놀았어요 기록해 줘"}]}
     schedule, record = staff_ask.staff_offers(SimpleNamespace(role="teacher"), "[TEST] 1월 5일로 바꿔 줘", date(2026, 12, 30),
                                              lambda *_: [], {}, conversation=previous, roster=roster)
-    record.add_record({"operation": "create", "child": "하늘", "body": "블록으로 놀았어요", "date": "2027-01-05"})
+    record.add_record({"operation": "create", "child": "하늘", "body": "블록으로 놀았어요", "date": "2027-01-05", "continuation": True})
     assert record.cards[0]["steps"][0]["body"] == {"child_id": "child", "body": "블록으로 놀았어요", "note_date": "2027-01-05", "once": True}
     # 화면의 답에만 있는 글을 원문으로 삼아 기록할 수는 없어요.
     previous = {"recent": [{"question": "[TEST] 하늘 관찰 기록", "answer": "블록으로 놀았어요"}]}
@@ -163,10 +165,10 @@ def test_no_card_clarification_then_date_only_continues_with_safe_answer(monkeyp
     first_q = "[TEST] 오후 2시부터 3시까지 회의 넣어 줘"
     def ask(q, context):
         offers = staff_ask.staff_offers(SimpleNamespace(role="teacher"), q, date(2026, 12, 30), lambda *_: [], {}, conversation=context)
-        return staff_ask.respond(q, lambda *_: [], {}, offers=offers, conversation=context)
+        return staff_ask.respond(q, lambda *_: [], {}, offers=offers, conversation=context, context_user=CONTEXT_USER)
     first = ask(first_q, {"recent": [], "pending_actions": []})
     assert first["actions"] == [] and first["context_answer"]
-    second = ask("[TEST] 1월 5일", {"recent": [{"question": first_q, "answer": first["context_answer"]}], "pending_actions": []})
+    second = ask("[TEST] 1월 5일", {"recent": [{"question": first_q, "answer": first["context_answer"], "context_token": first["context_token"]}], "pending_actions": []})
     assert second["actions"][0]["steps"][0]["body"]["start_at"] == "2027-01-05T14:00:00+09:00"
 
 
@@ -177,9 +179,11 @@ def test_document_answer_then_that_day_is_visible_to_the_followup_model(monkeypa
         assert data["staff_context"]["recent"][0]["answer"] == "겨울놀이는 2027년 1월 5일이에요."
         return {"calls": [{"tool": "add_busy", "args": {"date": "2027-01-05", "start": "14:00", "end": "15:00", "kind": "meeting"}}], "done": True}
     monkeypatch.setattr("agents.ask.OpenAIModel", lambda role, **_: SimpleNamespace(json=reply))
-    context = {"recent": [{"question": "겨울놀이는 언제예요?", "answer": "겨울놀이는 2027년 1월 5일이에요."}], "pending_actions": []}
+    first_q = "겨울놀이는 언제예요?"
+    sealed = staff_ask.with_conversation_answer({"answer": "겨울놀이는 2027년 1월 5일이에요."}, {}, user=CONTEXT_USER, question=first_q)
+    context = {"recent": [{"question": first_q, "answer": sealed["context_answer"], "context_token": sealed["context_token"]}], "pending_actions": []}
     q = "[TEST] 그날 오후 2시부터 3시 회의 넣어 줘"
     offers = staff_ask.staff_offers(SimpleNamespace(role="teacher"), q, date(2026, 12, 30), lambda *_: [], {}, conversation=context)
-    result = staff_ask.respond(q, lambda *_: [], {}, offers=offers, conversation=context)
+    result = staff_ask.respond(q, lambda *_: [], {}, offers=offers, conversation=context, context_user=CONTEXT_USER)
     assert result["actions"][0]["steps"][0]["body"]["start_at"].startswith("2027-01-05T14:00")
     assert seen

@@ -72,7 +72,8 @@ def test_empty_context_opt_in_returns_a_safe_answer_for_the_first_turn(client, t
         "calls": [{"tool": "open_task", "args": {"task": "today"}}], "done": True}))
     response = client.post(BASE + "/staff/ask", headers=teacher, json={"question": "[TEST] 오늘 일정", "recent": [], "pending_actions": []})
     assert response.status_code == 200, response.text
-    assert response.json()["context_answer"]
+    assert response.json()["context_answer"] == ""
+    assert "context_token" not in response.json()
     old = client.post(BASE + "/staff/ask", headers=teacher, json={"question": "[TEST] 오늘 일정"})
     assert "context_answer" not in old.json()
 
@@ -83,3 +84,56 @@ def test_mock_fixed_clarification_uses_the_same_safe_context_export(client, teac
     assert response.json()["actions"] == []
     assert response.json()["context_answer"] == response.json()["answer"]
     assert response.json()["context_answer"]
+
+
+@pytest.mark.parametrize("role", ["teacher", "director"])
+def test_signed_general_answer_survives_all_text_slots_and_long_json_values(client, teacher, director, monkeypatch, role):
+    from app.core import staff_ask as rules
+    seen = []
+    monkeypatch.setattr("agents.ask.OpenAIModel", lambda role, **_: SimpleNamespace(json=lambda s, u:
+        seen.append(json.loads(u)) or {"calls": [{"tool": "open_task", "args": {"task": "today"}}], "done": True}))
+    value = '[TEST] 하늘 "천식"\n010-1234-5678 \\ ' + '긴글🙂' * 800
+    monkeypatch.setattr(rules, "_response", lambda *_args, **_kwargs: {"answer": value, "evidence": []})
+    headers = teacher if role == "teacher" else director
+    question = '[TEST] 하늘 "천식"\n010-1234-5678 \\ 질문'
+    first = client.post(BASE + "/staff/ask", headers=headers, json={"question": question, "recent": [], "pending_actions": []})
+    assert first.status_code == 200, first.text
+    answer = first.json()["context_answer"]
+    assert len(answer.encode('utf-16-le')) <= 4000
+    assert first.json()["context_token"]
+    body = {"question": "[TEST] 그날", "recent": [{"question": question, "answer": answer, "context_token": first.json()["context_token"]}],
+        "pending_actions": [{"kind": "busy_add", "title": question, "before": [{"key": question[:40], "text": question}],
+                             "after": [{"key": question[:40], "text": question + '긴글' * 800}]}]}
+    second = client.post(BASE + "/staff/ask", headers=headers, json=body)
+    assert second.status_code == 200, second.text
+    context = seen[-1]["staff_context"]
+    assert context["recent"][0]["answer"] == answer
+    assert '\n' in context["pending_actions"][0]["after"][0]["text"]
+    for secret in ("하늘", "천식", "010-1234-5678", first.json()["context_token"]):
+        assert secret not in json.dumps(context, ensure_ascii=False)
+    # 일반 답의 서명을 빌려 보호자 기록 본문으로 갈아 끼워도 모델로 나가지 않아요.
+    body["recent"][0]["answer"] = "[TEST] 보호자가 요청한 해열제 5ml와 상담 본문"
+    third = client.post(BASE + "/staff/ask", headers=headers, json=body)
+    assert third.status_code == 200, third.text
+    assert seen[-1]["staff_context"]["recent"][0]["answer"] == ""
+
+
+@pytest.mark.parametrize("task", ["care", "allergy", "attendance", "child_recent", "child_notes"])
+def test_record_response_cannot_be_resubmitted_as_recent_answer(client, teacher, monkeypatch, task):
+    from app.core import staff_ask as rules
+    seen = []
+    selected = task
+    monkeypatch.setattr("agents.ask.OpenAIModel", lambda role, **_: SimpleNamespace(json=lambda s, u:
+        seen.append(json.loads(u)) or {"calls": [{"tool": "open_task", "args": {"task": selected}}], "done": True}))
+    monkeypatch.setattr(rules, "record_answer", lambda *_: "[TEST] 해열제 5ml 상담 원문")
+    first = client.post(BASE + "/staff/ask", headers=teacher, json={"question": "[TEST] 기록", "recent": [], "pending_actions": []})
+    assert first.status_code == 200, first.text
+    assert "해열제" in first.json()["answer"]
+    assert first.json()["context_answer"] == ""
+    assert "context_token" not in first.json()
+    selected = "today"
+    second = client.post(BASE + "/staff/ask", headers=teacher, json={"question": "[TEST] 다음 질문",
+        "recent": [{"question": "[TEST] 기록", "answer": first.json()["answer"]}]})
+    assert second.status_code == 200, second.text
+    assert seen[-1]["staff_context"]["recent"][0]["answer"] == ""
+    assert "해열제" not in json.dumps(seen[-1], ensure_ascii=False)

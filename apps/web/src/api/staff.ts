@@ -125,9 +125,9 @@ export type ActionCard = {
   note: string | null;
 };
 export type StaffTask = "today" | "left" | "notes" | "consult";
-export type StaffAnswer = { task_keys?: StaffTask[]; show_care_link?: boolean; display_answer?: string; context_answer?: string; answer: string; evidence: StaffEvidence[]; conflict?: boolean; actions?: ActionCard[] };
+export type StaffAnswer = { task_keys?: StaffTask[]; show_care_link?: boolean; display_answer?: string; context_answer?: string; context_token?: string; answer: string; evidence: StaffEvidence[]; conflict?: boolean; actions?: ActionCard[] };
 export type StaffConversation = {
-  recent: { question: string; answer: string }[];
+  recent: { question: string; answer: string; context_token?: string }[];
   pending_actions: { kind: ActionCard["kind"]; title: string; before: { key: string; text: string }[] | null; after: { key: string; text: string }[] }[];
 };
 export type StaffQuestion = { question: string } & Partial<StaffConversation>;
