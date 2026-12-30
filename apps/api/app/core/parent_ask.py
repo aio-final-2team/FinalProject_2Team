@@ -25,6 +25,7 @@ WHATS = ("photos", "supplies", "child_day", "meal", "medication", "pickup", "cal
          "my_requests", "consultation", "bus")
 FUTURE = {"calendar", "meal", "notices", "consultation"}  # 앞날 것을 찾을 수 있는 것
 SENDS = {"inquiry", "consultation", "complaint", "medication", "pickup"}
+CANCELS = frozenset({"medication", "pickup", "consultation", "any"})
 MAX_LOOK, MAX_DAYS, OLDEST_DAYS, SEND_AHEAD_DAYS = 4, 31, 366, 31  # 요청의 care_date는 보낸 날~31일 뒤
 # 보통 답은 2~4초인데 가끔 한 번이 8초를 넘겨요. 3.5초까지 답이 없으면 같은 요청을 하나 더 보내 먼저 온 답을 쓰고,
 # 화면이 8초에 끊기 전에 7.2초에서 멈춰 rule로 답해요(data/evaluation/결정_근거/2026-12-24/방법_묻는_말)
@@ -174,14 +175,23 @@ def validate(proposal, today, opened=None, text="", previous=(), *, closed=(), j
     urgent = data.get("risk_level") == "urgent"
     if urgent:  # 급한 신호는 보여 주기보다 선생님께 전하기가 먼저예요. 화면도 찾은 것 대신 확인 카드를 띄워요
         look, send = [], send or {"type": "inquiry", "date": None}
+    raw_cancel = data.get("cancel")
+    cancel = raw_cancel if not chosen and not urgent and raw_cancel in CANCELS else None
     # 보태는 말에 새 부탁이 섞였으면 새 부탁이에요. 확인 카드 없이 약·귀가가 접수되지 않게요. 급한 말은 문의로 다시 묻지 않고 바로 붙여요
     adds = bool(just_sent) and data.get("adds_to_sent") is True and (
         raw.get("type") not in SENDS or urgent and raw["type"] not in ("medication", "pickup"))
+    if cancel:
+        # 취소하려는 뜻은 말로 덧붙이지 않고 확인 카드를 띄워 보호자가 단추를 눌러야 취소돼요.
+        adds = False
+        if send and send["type"] == "inquiry":
+            send = None
     if adds:
         send = None
     result = {"source": "ai", "look": look, "send": send, "risk_level": "urgent" if urgent else "normal"}
     if adds:
         result["adds_to_sent"] = True
+    if cancel:
+        result["cancel"] = cancel
     if remaining and not urgent:
         result["remaining"] = remaining
     return result

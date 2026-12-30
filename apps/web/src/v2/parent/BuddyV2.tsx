@@ -15,7 +15,7 @@ import { api, ApiError } from "@/api/client";
 import { useNoteReply } from "@/api/notes";
 import { RequestThread } from "@/features/parent/RequestDetailPage";
 import { RELATION_LABEL } from "@/api/account";
-import { addToSent, TYPE_LABEL, useCreateRequest, useMyRequests, usePickupGuardians, type CareInput, type RequestDetail, type RequestType } from "@/api/requests";
+import { addToSent, TYPE_LABEL, useCreateRequest, useMyRequests, usePickupGuardians, type CareInput, type RequestDetail, type RequestSummary, type RequestType } from "@/api/requests";
 import { kstDate } from "@/api/staff";
 import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
 import { clockMinutes, findTime, kstMinutes, toHHMM } from "@/v2/live/careClock";
@@ -43,6 +43,7 @@ import {
   type Kind,
   type Sent,
 } from "./buddyHistory";
+import { CancelCard, classifyCancelTargets, irreversibleLine } from "./BuddyCancel";
 const KINDS: RequestType[] = ["inquiry", "consultation", "complaint", "medication", "pickup"];
 const ASK: Record<Kind, string> = {
   inquiry: "궁금한 점을 적어 주세요. 선생님이 확인하고 답해 드려요.",
@@ -312,6 +313,61 @@ export default function BuddyV2() {
         return setTurns((x) => [...x, { id: id.current++, text: "인터넷 연결을 확인하고 다시 보내 주세요." }]);
       }
       const out: Omit<Turn, "id">[] = [];
+      if (p.cancel) {
+        let items: RequestSummary[] = qc.getQueryData<{ items: RequestSummary[]; total: number }>(["my-requests"])?.items ?? [];
+        try {
+          const fresh = await qc.fetchQuery?.({
+            queryKey: ["my-requests"],
+            queryFn: () => api<{ items: RequestSummary[]; total: number }>("/api/v1/requests?size=100"),
+          });
+          if (fresh?.items) items = fresh.items;
+        } catch {
+          /* 최신 목록을 못 불러오면 캐시로 본다 */
+        }
+        if (talk.current !== now) return;
+        const grouped = classifyCancelTargets(items, {
+          childId: child.id,
+          multiChild: kids.length > 1,
+          kind: p.cancel,
+          justSentId: to?.id,
+        });
+        setTyping(false);
+        if (grouped.cancelable.length > 0) {
+          const doneJustSent = to && grouped.irreversible.find((r) => r.id === to.id);
+          const notice = doneJustSent
+            ? `방금 전한 ${TYPE_LABEL[doneJustSent.type] ?? doneJustSent.type}은 이미 마쳐서 취소할 수 없어요.`
+            : undefined;
+          return add([{
+            cancel: {
+              kind: p.cancel,
+              text: q,
+              ids: grouped.cancelable.map((r) => r.id),
+              justSentId: to?.id,
+              ...(notice ? { notice } : {}),
+            },
+          }]);
+        }
+        if (grouped.irreversible.length > 0) {
+          const done = grouped.irreversible[0];
+          return add([
+            { text: irreversibleLine(done), forDraft: true },
+            { draft: { kind: "inquiry", body: q, prev: done.id } },
+          ]);
+        }
+        if (grouped.openOther.length > 0) {
+          return add([
+            { text: "이미 보낸 문의·상담 신청은 바로 취소할 수 없어요. 선생님께 취소 뜻을 전할까요?", forDraft: true },
+            { draft: { kind: "inquiry", body: q, prev: grouped.openOther[0].id } },
+          ]);
+        }
+        if (grouped.alreadyCancelled.length > 0) {
+          return add([{ text: "이미 취소된 부탁이에요. 더 전할 말씀이 있으면 적어 주세요.", sendRaw: q }]);
+        }
+        return add([
+          { text: "취소할 수 있는 진행 중인 부탁이 없어요. 선생님께 여쭤볼까요?", forDraft: true },
+          { draft: { kind: "inquiry", body: q } },
+        ]);
+      }
       if (p.adds_to_sent && to) {
         const done = await attach(q, to);
         if (talk.current !== now) return;
@@ -389,6 +445,15 @@ export default function BuddyV2() {
         {turns.map((t) => t.me ? <p key={t.id} data-turn={t.id} className="bubble me appear">{t.me}</p> : t.sent ? (
           <div key={t.id} data-turn={t.id} className="teamfit thread"><RequestThread requestId={t.sent.id} embedded onNew={restart} inline={{ said: turns.flatMap((x) => (x.me ? [x.me] : [])), active: editing[editing.length - 1] === t.sent.id, onMore: () => input.current?.focus(),
             onEdit: (on) => { const rid = t.sent!.id; setEditing((x) => (on === x.includes(rid) ? x : on ? [...x, rid] : x.filter((v) => v !== rid))); } }} /></div>
+        ) : t.cancel ? (
+          <div key={t.id} data-turn={t.id}>
+            <CancelCard
+              ids={t.cancel.ids}
+              text={t.cancel.text}
+              notice={t.cancel.notice}
+              onTellTeacher={(prevId, body) => add([{ text: OFFER.inquiry, forDraft: true }, { draft: { kind: "inquiry", body, prev: prevId } }])}
+            />
+          </div>
         ) : t.draft ? (
           <Draft key={t.id} {...t.draft} onCare={(v) => { pending.current = v; }} prev={t.draft.prev ?? (sent.length ? null : prev)} note={note} childId={child?.id} childName={child?.display_name} others={kids.filter((k) => k.id !== child?.id).map((k) => k.display_name)}
             onCancel={() => { pending.current = null; setTurns((x) => x.map((v) => v.id === t.id ? { id: v.id, text: "보내지 않았어요. 다시 말씀해 주시면 정리해 드릴게요." } : v)); }}

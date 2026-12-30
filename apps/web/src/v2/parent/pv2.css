@@ -37,6 +37,7 @@
 .pv2 .btn.dark{background:var(--ink);color:#fff}
 .pv2 .btn.light{background:#FFFFFF1F;color:#fff;border:1px solid #FFFFFF33}
 .pv2 .btn.ghost{background:var(--surface);color:var(--ink);border:1px solid var(--line)}
+.pv2 .btn.danger{background:#E5484D;color:#fff}
 .pv2 .btn.ok{background:var(--ok);color:#fff}
 .pv2 .btn.wide{width:100%}
 .pv2 .btn[disabled]{background:#E3E7E4;color:#7A867F}
