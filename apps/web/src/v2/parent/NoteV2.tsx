@@ -24,7 +24,7 @@ export default function NoteV2() {
   const note = notes.data?.find((n) => n.child_id === child?.id);
   const check = useSuppliesCheck(note?.id);
   const items = receivedLines(note?.content.items ?? []);
-  const checked = note?.supplies_checked_at || check.data?.supplies_checked_at;
+  const checked = note?.supplies_checked_at;
   /* 12/23 성주: 지난 알림장은 받은 그대로 보는 기록. 답장·챙겼어요 버튼은 오늘 알림장에만 두고, 지난 것엔 내가 보낸 답장만 함께 보인다 */
   const past = !!date && date < kstDate(0);
   const replies = note?.replies ?? [];

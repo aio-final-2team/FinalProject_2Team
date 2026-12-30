@@ -22,3 +22,10 @@ def restore_supplies(content, checks, resolved, supplies=""):
         return content
     return {**content, "items": [*[line for line in content["items"] if line["key"] != "supplies"], dict(
         key="supplies", label="준비물", value=supplies, source=dict(type="teacher_input"))]}
+
+
+def supplies_changed(before, after):
+    """출처·제목·다른 항목의 정정은 챙긴 준비물을 바꾸지 않아요."""
+    def values(content):
+        return [line["value"].strip() for line in content.get("items", []) if line["key"] == "supplies"]
+    return values(before) != values(after)

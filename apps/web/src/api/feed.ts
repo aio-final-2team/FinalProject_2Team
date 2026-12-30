@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { api, fetchBlobUrl } from "./client";
 import { fitPhotos, UPLOAD_MS } from "@/lib/photoFile";
@@ -29,14 +30,19 @@ export const useAlbum = (l?: Lane, childId?: string) =>
 /** 올린 사람이 아이를 직접 표시한다(사진 AI 전). tags는 파일 순서대로 아이 ID 배열 */
 export function useCreatePost(l?: Lane) {
   const qc = useQueryClient();
+  const pending = useRef<Promise<{ post: Post }> | null>(null);
   return useMutation({
-    mutationFn: async (v: { body: string; files: File[]; tags: string[][]; notify?: boolean }) => {
-      const f = new FormData();
-      f.set("body", v.body);
-      if (l?.kind === "org" && v.notify !== undefined) f.set("notify", String(v.notify));
-      (await fitPhotos(v.files)).forEach((x) => f.append("files", x));
-      f.set("child_ids", JSON.stringify(v.tags));
-      return api<{ post: Post }>(`${base(l!)}/posts`, { method: "POST", body: f, signal: AbortSignal.timeout(UPLOAD_MS) });
+    mutationFn: (v: { body: string; files: File[]; tags: string[][]; notify?: boolean }) => {
+      if (pending.current) return pending.current;
+      pending.current = (async () => {
+        const f = new FormData();
+        f.set("body", v.body);
+        if (l?.kind === "org" && v.notify !== undefined) f.set("notify", String(v.notify));
+        (await fitPhotos(v.files)).forEach((x) => f.append("files", x));
+        f.set("child_ids", JSON.stringify(v.tags));
+        return api<{ post: Post }>(`${base(l!)}/posts`, { method: "POST", body: f, signal: AbortSignal.timeout(UPLOAD_MS) });
+      })().finally(() => { pending.current = null; });
+      return pending.current;
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["feed"] }),
   });
