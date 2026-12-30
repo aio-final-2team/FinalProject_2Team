@@ -3,7 +3,7 @@ import { formatKST } from "@/domain/datetime";
 import { AGENT } from "@/domain/agentNames";
 import { useLiveStream } from "./stream";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { isClosedCard } from "@/domain/status";
+import { isCardReplyDone } from "@/domain/status";
 import type { InboxFilter, RequestIntent, RequestType, Status } from "@/domain/status";
 import type { Card, CardAction, HistoryItem, Role, Slot, Source } from "@/domain/types";
 import { useSession } from "@/app/session";
@@ -151,7 +151,7 @@ const cardFromDetail = (data: CardDetail): CardWithReason => {
       id: data.card.assignee.id, name: data.card.assignee.display_name, role: data.card.assignee.role,
     } : undefined,
     parentConfirmedAt: req?.parent_confirmed_at ?? undefined, slots, directorNote: data.director_instruction?.text, history,
-    closed: data.card.is_closed ?? isClosedCard(data.card.status),
+    closed: isCardReplyDone(data.card),
   };
 };
 

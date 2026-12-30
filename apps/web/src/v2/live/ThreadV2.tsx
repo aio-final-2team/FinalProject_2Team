@@ -1,5 +1,5 @@
 import { dayKST, fmtDate, weekdayKST, parseKST } from "@/domain/datetime";
-import { isClosedCard, TYPE_LABEL } from "@/domain/status";
+import { isCardReplyDone, TYPE_LABEL } from "@/domain/status";
 import { AGENT } from "@/domain/agentNames";
 import type { Cancellation } from "@/api/requests";
 import { Fragment, lazy, Suspense, useEffect, useRef, useState } from "react";
@@ -63,7 +63,6 @@ const chose = (t: Step) => t.action === "checked" && t.actor_type === "user" && 
 const stepText = (t: Step) => t.action === "held" && t.actor_type === "agent" ? "AI가 선생님 확인을 부탁함" : t.action === "checked" && t.actor_type === "user" ? (chose(t) ? "보호자가 상담 시간을 고름" : "선생님이 검토를 남김") : t.action === "checked" && t.agent_name !== "checker" ? (t.detail?.ask_closed ? CLOSED[t.detail.ask_closed] : t.detail?.handoff_reason ? "선생님 확인으로 넘김" : "처리 기록") : t.action === "created" && t.card_id ? "받은함에 올림" : STEP[t.action] ?? actionLabel(t.action, t.detail);
 /** 답장 칸은 글 길이만큼 늘어난다(스크롤 대신 전부 보이게) */
 const CHECK_DRAFT = "답장 초안을 확인하고 보내 주세요";
-const sentDone0 = (st: string) => st === "done" || st === "approved";
 const grow = (el: HTMLTextAreaElement | null) => { if (el) { el.style.height = "auto"; el.style.height = `${Math.min(el.scrollHeight, 200)}px`; } };
 /* 12/24 QA: 어제 글인데 "08:40"만 나왔다. 오늘이 아니면 날짜를 붙인다 */
 const kstDay = dayKST;
@@ -310,9 +309,9 @@ export default function ThreadV2() {
   const reasons = draftReasons(d);
   const warnText = reasons.length ? reasons.join("\n") : review ? reasonText(review) : "";
   /* #569 태웅님 점검: 보호자가 아직 시간을 안 고른 상담은 보낼 답장이 없다(보내면 409). 되묻는 글(reply_draft)만 답장 칸을 연다 */
-  const waitingParent = !choices.length && d.request?.type === "consultation" && d.card.kind !== "reply_draft" && !sentDone0(d.card.status);
+  const waitingParent = !choices.length && d.request?.type === "consultation" && d.card.kind !== "reply_draft" && !isCardReplyDone(d.card);
   /* 이미 처리한 글은 다시 보낼 수 없다(보내면 409). 답장 칸 대신 어떻게 끝났는지를 보여 준다 */
-  const closed = (d.card.is_closed ?? isClosedCard(d.card.status)) || d.card.status === "approved";
+  const closed = isCardReplyDone(d.card);
   /* 원장 보고 카드는 원장님만 처리한다(선생님이 답을 보내면 서버가 막는다). 답장 칸 대신 지금 어떤 글인지 보여 준다 */
   const reported = !closed && d.card.kind === "director_report";
   const told = reported && !!answered?.some((r) => r.id === d.request?.id);
@@ -420,7 +419,7 @@ export default function ThreadV2() {
   /* 12/22 학부모 상세처럼 맨 위 4단계 + 시각. 시각은 처리 기록(timeline)에서 */
   const consult = choices.length > 0 || d.request?.type === "consultation";
   const STEPS = told ? ["접수", "AI 안내", "보냄"] : consult ? ["접수", "시간 후보", "보호자 선택", dropped ? "취소됨" : "확정"] : ["접수", "AI 초안", "선생님 확인", "보냄"];
-  const sentDone = sentDone0(d.card.status);
+  const sentDone = isCardReplyDone(d.card);
   const memo = !sentDone && d.card.draft.teacher_note?.trim() ? d.card.draft.teacher_note.trim() : "";
   const nowStep = (wrote && booked) || (sentDone && (!consult || booked || dropped)) ? 4 : consult ? (choices.length ? 3 : 1) : 2;
   const last = (is: (t: Step) => boolean) => d.timeline.filter(is).at(-1)?.created_at;

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {fixture} from './render.mjs';
-const {legacyRows,readInbox}=await fixture(`export {legacyRows,readInbox} from '@/api/inboxCompat';`,{
+const {legacyRows,readInbox,isCardReplyDone}=await fixture(`export {isCardReplyDone} from "@/domain/status"; export {legacyRows,readInbox} from '@/api/inboxCompat';`,{
  '@/api/client':`export const api=url=>{globalThis.__compatCalls.push(url);return Promise.resolve(globalThis.__compatReply(url));};`,
 });
 const base=(id,more={})=>({id,kind:'reply_draft',request_id:id,request_type:'inquiry',title:'[TEST]',status:'pending',is_urgent:false,...more});
@@ -23,4 +23,14 @@ test('[TEST] queue를 모르는 옛 서버에서도 목록과 숫자가 남아�
  globalThis.__compatCalls=[];
  globalThis.__compatReply=url=>({items:url.includes('filter=needs_review')?[base('reply')]:url.includes('filter=uncertain')?[base('judge')]:[],total:url.includes('filter=needs_review')||url.includes('filter=uncertain')?1:0,page:1,size:100,counts:{}});
  const result=await readInbox('teacher_now');assert.equal(result.total,2);assert.equal(result.summary.teacher_now,2);assert.equal(result.items.length,2);
+});
+
+test('[TEST] 옛 보냄 상태는 입력을 잠그고 서버 false/null은 뒤집지 않아요',()=>{
+ for(const status of ['sent','sent_or_booked','completed','done','approved','rejected']) {
+  assert.equal(isCardReplyDone({status}),true,status);
+  assert.equal(isCardReplyDone({status,is_closed:false}),false,status);
+  assert.equal(isCardReplyDone({status,is_closed:null}),false,status);
+ }
+ assert.equal(isCardReplyDone({status:'pending'}),false);
+ assert.equal(isCardReplyDone({status:'pending',is_closed:true}),true);
 });
