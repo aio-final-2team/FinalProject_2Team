@@ -191,7 +191,6 @@ function Day({ cls, today, sel, focus, stepFocus }: { cls: string; today: string
   const empties = faceless.filter((p) => p.status !== "published" && answer(p) === "empty");
   const sending = sendable.filter((p) => !off[p.id]);
   const sendIds = sending.map((p) => p.id);
-  const wide = sending.some(unsettled);
   const reach = reachOf(sending, groups, kids.data ?? []);
   const homes = reach.size;
   const homeNames = [...reach].map(name).filter(Boolean);
@@ -430,15 +429,15 @@ function Day({ cls, today, sel, focus, stepFocus }: { cls: string; today: string
             ) : (
               <>
                 <div style={{ display: "flex", gap: 6, overflowX: "auto", flex: "none" }} aria-label={`고른 사진 ${chosen.length}장`}>
-                  {chosen.map((p) => <div key={p.id} style={{ width: 64, flex: "none" }}><Thumb p={p} /></div>)}
+                  {chosen.map((p) => <div key={p.id} style={{ width: home ? 112 : 64, flex: "none" }}><Thumb p={p} />{home && <p className="cap" style={{ marginTop: 4 }}>{unsettled(p) ? "반 모든 가정" : "사진 속 아이 가정만"}{!unsettled(p) && <><br />{names3(whoIn(p.id))}</>}</p>}</div>)}
                 </div>
                 <div style={{ display: "grid", gap: 6, flex: "none" }}>
                   <p style={{ fontSize: 15, fontWeight: 700 }}>누가 볼 수 있나요?</p>
                   <div className="row" style={{ gap: 10, alignItems: "flex-start", borderRadius: 12, padding: 12, background: "transparent", boxShadow: "inset 0 0 0 1px var(--line)" }}>
                     <span aria-hidden style={{ flex: "none", width: 18, height: 18, marginTop: 2, borderRadius: "50%", border: "5px solid var(--blue)", background: "var(--card)", boxSizing: "border-box" }} />
                     <div className="f1" style={{ minWidth: 0 }}>
-                      <p className="num" style={{ fontWeight: 700 }}>{home ? (wide ? `반 모든 가정 ${homes}곳` : `사진 속 아이 ${homes}가정만`) : "반 보호자 모두"}</p>
-                      <p className="cap">{home ? (homeNames.length ? `${names3(homeNames)} 가정 앨범에 보여요.` : "보낼 사진이 없어요. 사진을 다시 골라 주세요.") : "반 피드에 글과 함께 올라가요."}</p>
+                      <p className="num" style={{ fontWeight: 700 }}>{home ? `받는 가정 합계 ${homes}곳` : "반 보호자 모두"}</p>
+                      <p className="cap">{home ? (homeNames.length ? `${names3(homeNames)} 가정 앨범에 사진별로 나누어 보여요.` : "보낼 사진이 없어요. 사진을 다시 골라 주세요.") : "반 피드에 글과 함께 올라가요."}</p>
                     </div>
                   </div>
                 </div>

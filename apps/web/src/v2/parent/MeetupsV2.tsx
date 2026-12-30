@@ -4,7 +4,7 @@
    - 정한 모임은 날짜를 왼쪽에 크게, 시각은 16:00 꼴로. */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { api } from "@/api/client";
+import { api, ApiError } from "@/api/client";
 import { kstDate, kstDay } from "@/api/staff";
 import { useToast } from "@/components/Toast";
 import { BState } from "./BState";
@@ -13,7 +13,7 @@ import { hm, md } from "./data";
 import { useOnce } from "./once";
 
 type Slot = { id: string; start_at: string; end_at: string };
-type Meetup = { id: string; organizer_id: string; title: string; place: string; status: "open" | "fixed" | "cancelled"; fixed_slot_id: string | null; slots: Slot[]; attendance_count: number; attendees: string[]; notice: string | null };
+type Meetup = { id: string; organizer_id: string; title: string; place: string; status: "open" | "fixed" | "cancelled"; fixed_slot_id: string | null; slots: Slot[]; my_attendance?: Attendance | null; attendance_count: number; attendees: string[]; notice: string | null };
 type Attendance = "yes" | "no";
 type Input = { title: string; place: string; date_from: string; date_to: string; duration_minutes: number; preference: "weekday_evening" | "weekend_day" };
 
@@ -91,7 +91,7 @@ export function MeetupsV2({ classroomId, viewerId, targetId }: { classroomId: st
           <p className="small">원 행사와 하원 시간을 피해 가능한 시간을 3개까지 보여 드려요.</p>
           <button type="submit" className="btn primary wide" disabled={create.isPending}>{create.isPending ? "여는 중" : "모임 열기"}</button>
           {formErr && <p className="err" role="alert">{formErr}</p>}
-          {create.isError && !formErr && <p className="err" role="alert">모임을 열지 못했어요. 쓴 내용은 그대로 있어요. 다시 눌러 주세요.</p>}
+          {create.isError && !formErr && <p className="err" role="alert">{create.error instanceof ApiError && create.error.status === 422 ? create.error.message : "모임을 열지 못했어요. 쓴 내용은 그대로 있어요. 다시 눌러 주세요."}</p>}
         </form>
       )}
 
@@ -121,8 +121,7 @@ function PastRow({ m }: { m: Meetup }) {
 function MeetupCard({ m, listKey, mine }: { m: Meetup; listKey: string[]; mine: boolean }) {
   const qc = useQueryClient();
   const toast = useToast();
-  /* 서버 목록에는 내가 뭐라고 답했는지가 없어, 이번에 누른 답만 표시한다 */
-  const [answer, setAnswer] = useState<Attendance>();
+  const answer = m.my_attendance;
   const [slot, setSlot] = useState("");
   const [askCancel, setAskCancel] = useState(false);
   const once = useOnce();
@@ -130,7 +129,7 @@ function MeetupCard({ m, listKey, mine }: { m: Meetup; listKey: string[]; mine: 
   const base = `/api/v1/class-meetups/${encodeURIComponent(m.id)}`;
   const rsvp = useMutation({
     mutationFn: (attendance: Attendance) => api<Meetup>(`${base}/rsvp`, { method: "PUT", body: JSON.stringify({ attendance }) }),
-    onSuccess: (u, a) => { setAnswer(a); put(u); toast({ kind: "ok", title: a === "yes" ? "참석한다고 답했어요" : "못 간다고 답했어요" }); },
+    onSuccess: (u, a) => { put(u); toast({ kind: "ok", title: a === "yes" ? "참석한다고 답했어요" : "못 간다고 답했어요" }); },
   });
   const fix = useMutation({
     mutationFn: (slot_id: string) => api<Meetup>(`${base}/fix`, { method: "POST", body: JSON.stringify({ slot_id }) }),
@@ -161,7 +160,7 @@ function MeetupCard({ m, listKey, mine }: { m: Meetup; listKey: string[]; mine: 
       ) : m.notice && <p className="muted">{m.notice}</p>)}
       <p className="mwho"><b>참석 {m.attendance_count}명</b>{m.attendees.length > 0 && <span>{m.attendees.join(", ")}</span>}</p>
       <div className="mrsvp" role="group" aria-label={`${m.title} 참석 답하기`}>
-        {([["yes", "참석할게요"], ["no", "이번엔 어려워요"]] as const).map(([k, t]) => <button key={k} type="button" className={`btn ghost${answer === k ? " on" : ""}`} aria-pressed={answer === k} disabled={rsvp.isPending} onClick={() => { if (answer !== k) once(() => rsvp.mutate(k)); }}>{answer === k && Ic.check}{rsvp.isPending && rsvp.variables === k ? "답하는 중" : t}</button>)}
+        {([["yes", "참석할게요"], ["no", "이번엔 어려워요"]] as const).map(([k, t]) => <button key={k} type="button" className={`btn ghost${answer === k ? " on" : ""}`} aria-pressed={answer === k} disabled={rsvp.isPending || !m.slots.length} onClick={() => { if (answer !== k) once(() => rsvp.mutate(k)); }}>{answer === k && Ic.check}{rsvp.isPending && rsvp.variables === k ? "답하는 중" : t}</button>)}
       </div>
       {rsvp.isError && <p className="err" role="alert">답을 저장하지 못했어요. 다시 눌러 주세요.</p>}
       {mine && (!askCancel ? <button type="button" className="textbtn mcancel" onClick={() => setAskCancel(true)}>모임 취소</button> : (

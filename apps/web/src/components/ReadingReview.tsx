@@ -25,7 +25,7 @@ function Picture({ id, line }: { id: string; line: ReadingLine }) {
       <img src={url} alt={`${line.page}쪽에서 이 줄이 적힌 ${line.has_box ? "곳" : "전체 그림"}`} className="w-full object-contain" style={{ maxHeight: line.has_box ? 220 : 150 }} />
       <span className="block text-caption text-ink2" style={{ padding: 8 }}>{line.page}쪽 · 누르면 크게 볼 수 있어요</span>
     </button> : <p role="status" className="text-footnote text-ink2">{failed ? "그림을 불러오지 못했어요. 원문을 봐 주세요." : "그림을 불러오는 중이에요."}</p>}
-    <Sheet open={large} onClose={() => setLarge(false)} title={`${line.page}쪽 원문`}>
+    <Sheet full open={large} onClose={() => setLarge(false)} title={`${line.page}쪽 원문`}>
       {url && <img src={url} alt={`${line.page}쪽 확인할 그림`} className="w-full" />}
     </Sheet>
   </>;

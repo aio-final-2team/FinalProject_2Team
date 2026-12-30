@@ -57,6 +57,7 @@ class MeetupOut(BaseModel):
     created_at: datetime
     slots: list[MeetupSlot]
     attendees: list[str]
+    my_attendance: Literal["yes", "no"] | None = None
     attendance_count: int
     notice: str | None
 

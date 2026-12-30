@@ -162,38 +162,6 @@ export function ParentV2Layout() {
       stop();
     };
   }, [pathname]); // eslint-disable-line react-hooks/exhaustive-deps -- 들어올 때 한 번만 자리를 잡는다
-  /* 묻고 전하기: 새 말이나 확인 카드가 나온 뒤 늦게 붙는 안내(쉬는 날 등)로 카드가 커지면 끝까지 한 번 더 따라간다.
-     새 말이 나온 뒤 2초 동안만이고, 손으로 움직이면 바로 멈춘다 */
-  useEffect(() => {
-    const el = root.current;
-    if (pathname !== "/parent/buddy" || !el) return;
-    let until = 0, chat: Element | null = null;
-    const follow = () => {
-      if (Date.now() > until) return;
-      const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-      chat?.lastElementChild?.scrollIntoView({ block: "end", behavior: still ? "auto" : "smooth" });
-    };
-    const grown = new ResizeObserver(follow);
-    const said = new MutationObserver(() => { until = Date.now() + 2000; });
-    const find = () => {
-      const now = el.querySelector("main.chat");
-      if (!now || now === chat) return;
-      grown.disconnect(); said.disconnect();
-      chat = now;
-      grown.observe(now); said.observe(now, { childList: true });
-    };
-    const mount = new MutationObserver(find);
-    mount.observe(el, { childList: true });
-    find();
-    const stop = () => { until = 0; };
-    window.addEventListener("wheel", stop, { passive: true });
-    window.addEventListener("touchmove", stop, { passive: true });
-    return () => {
-      [mount, said, grown].forEach((o) => o.disconnect());
-      window.removeEventListener("wheel", stop);
-      window.removeEventListener("touchmove", stop);
-    };
-  }, [pathname]);
   /* 화면 옮김: 더 안쪽으로 가면 오른쪽에서 밀려 들어오고, 돌아가면 왼쪽에서, 탭끼리는 겹쳐 바뀐다 */
   useLayoutEffect(() => {
     const el = root.current;

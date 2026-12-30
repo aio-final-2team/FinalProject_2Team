@@ -1362,14 +1362,13 @@ def test_meetup_candidates_avoid_calendar_and_dismissal_and_validate(client, par
 
 def test_meetup_empty_candidates_and_weekend_window(client, parent, teacher, meetup_backend):
     from tests.integration.api.test_calendar import add, confirm
-    row = meetup(client, parent, date_from=meetup_day(), date_to=meetup_day(), preference="weekend_day").json()
-    assert row["slots"] == [] and "다른 날짜" in row["notice"]
+    err(meetup(client, parent, date_from=meetup_day(), date_to=meetup_day(), preference="weekend_day"), 422, "VALIDATION_FAILED")
     doc = add(meetup_backend, f"- 원 행사: {meetup_day()} ~ {meetup_day(13)}")
     confirm(client, teacher, doc, title="원 행사", day=meetup_day(), end_date=meetup_day(13))
-    row = meetup(client, parent).json()
-    assert row["slots"] == [] and row["notice"]
+    err(meetup(client, parent), 422, "VALIDATION_FAILED")
     confirm(client, teacher, doc, title="원 행사", day=meetup_day(), end_date=meetup_day(13), kind="period")
-    assert len(meetup(client, parent).json()["slots"]) == 3  # 신청 기간처럼 걸쳐 있는 일은 하루도 막지 않아요
+    row = meetup(client, parent).json()
+    assert len(row["slots"]) == 3  # 신청 기간처럼 걸쳐 있는 일은 하루도 막지 않아요
     err(client.post(meetup_url(row, "fix"), headers=parent, json={"slot_id": str(uuid4())}), 422, "VALIDATION_FAILED")
     weekend = meetup(client, parent, date_from=meetup_day(18), date_to=meetup_day(19),
                      preference="weekend_day", duration_minutes=180).json()
@@ -1385,8 +1384,11 @@ def test_meetup_only_yes_names_and_no_or_unanswered_counts_are_private(client, p
         result = result.json()
         assert result["attendees"] == (["바다 보호자(노을)"] if answer == "yes" else [])
         assert result["attendance_count"] == int(answer == "yes")
+        own = client.get(CLASS + "/meetups", headers=parent_other).json()["items"][0]
+        assert own["my_attendance"] == answer
+        assert client.get(CLASS + "/meetups", headers=parent).json()["items"][0]["my_attendance"] is None
         assert not any(key in result for key in ("rsvps", "no_count", "unanswered_count"))
-    assert client.get(CLASS + "/meetups", headers=parent).json()["items"][0] == result
+    assert client.get(CLASS + "/meetups", headers=parent_other).json()["items"][0] == result
     if meetup_backend == "db":
         with transaction() as connection:
             assert connection.scalar(text("SELECT count(*) FROM class_meetup_rsvps WHERE meetup_id=:id AND updated_at IS NOT NULL"),
