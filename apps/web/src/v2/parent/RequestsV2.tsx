@@ -10,6 +10,7 @@ import { term } from "@/domain/wording";
 import { noMd } from "@/domain/notes";
 import { ConsultLine, KidName, ReqLine, statusKind, typeIcon } from "./Todo";
 import { BState } from "./BState";
+import { isReading, RequestReading } from "./RequestReading";
 import { OrgCallCard } from "./OrgCall";
 import { useWide } from "./motion";
 import { TabRow } from "./TabRow";
@@ -37,6 +38,7 @@ export function RequestsV2() {
   /* 웹(1024px 이상)은 목록+대화 두 칸: 줄을 누르면 옆 칸에 그 요청 대화가 열린다(12/23 성주). 휴대폰은 지금처럼 대화 화면으로 */
   const wide = useWide();
   const [search, setSearch] = useSearchParams();
+  const reading = mixed.some(isReading);
   const all = mixed.filter((r) => !CARE.has(r.type));
   const [more, setMore] = useState({ fresh: false, mine: false, booked: false, wait: false, past: false });
   const [type, setType] = useState<string>("all");
@@ -97,6 +99,7 @@ export function RequestsV2() {
                 <OrgCallCard />
               </section>
             )}
+            {reading && !wait.some((r) => r.urgent) && <section className="grp"><RequestReading /></section>}
             {fresh.length > 0 && (
               <section className="grp" aria-labelledby="rq-fresh">
                 <h2 className="sec" id="rq-fresh">답이 왔어요 <span className="n">{fresh.length}</span></h2>
@@ -132,7 +135,7 @@ export function RequestsV2() {
             )}
             {wait.length > 0 && (
               <section className="grp" aria-labelledby="rq-wait">
-                <h2 className="sec" id="rq-wait">선생님이 보고 있어요 <span className="n">{wait.length}</span>{!wait.some((r) => r.urgent) && <span className="hint">따로 하실 일은 없어요</span>}</h2>
+                <h2 className="sec" id="rq-wait">선생님이 보고 있어요 <span className="n">{wait.length}</span>{!reading && !wait.some((r) => r.urgent) && <span className="hint">따로 하실 일은 없어요</span>}</h2>
                 <div className="card rlist">
                   {(more.wait ? wait : wait.slice(0, WAIT_N)).map(line)}
                   {!more.wait && wait.length > WAIT_N && <button type="button" className="rmore" onClick={() => open("wait")}>{wait.length - WAIT_N}건 더 보기</button>}

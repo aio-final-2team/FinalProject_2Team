@@ -1,3 +1,4 @@
+import { isReading, RequestReading } from "./RequestReading";
 /* 학부모 v2 공용: 상태 칩, 요청 한 줄, 오늘 확인할 일(홈·웹 오른쪽 칸), 웹 오른쪽 칸.
    12/22 디자인 점검 결정(성주):
    - 상태 칩은 파랑 한 톤 안에서 4단계(내 차례·진행 중·끝남·취소). 초록·빨강 쓰지 않음. 뜻은 아이콘과 글로.
@@ -170,7 +171,7 @@ export function TodayTodo({ className = "", rail = false, note, noted = true }: 
   );
   const rows: [string, ReactNode][] = [["note", note], ["care", care]];
   rows.splice(!noted ? 0 : cares.every((c) => !c.reqs.length) ? 1 : 2, 0, ["asks", asks]);
-  return <>{rows.map(([k, row]) => <Fragment key={k}>{row}</Fragment>)}</>;
+  return <>{everyone.some(isReading) && <section className="grp"><RequestReading /></section>}{rows.map(([k, row]) => <Fragment key={k}>{row}</Fragment>)}</>;
 }
 
 /** 할 일 한 줄. 여러 건이면 'N건'으로 묶고 주인 화면으로 보낸다 */

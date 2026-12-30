@@ -1,3 +1,4 @@
+import { isReading, RequestReading } from "@/v2/parent/RequestReading";
 import { isCancelled, progressTimes } from "@/domain/status";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
@@ -273,7 +274,8 @@ export function RequestThread({ requestId, embedded, inline, onNew, back, top }:
                 </Fragment>
               );
             })}
-            {thinking && <BuddyThinking label="선생님께 전하고 있어요" />}
+            {r && isReading(r) && <BuddyLine><RequestReading /></BuddyLine>}
+            {thinking && <BuddyThinking label="보내신 글을 읽고 있어요" />}
 
             {/* 처리할 수 없는 요청(보호자가 취소한 것 제외): 선생님이 남긴 이유를 그대로 전한다 */}
             {/* #681 태웅님 4번: 취소한 상담은 서버가 주는 취소 이유(consultation.cancellations)를 그대로 보여 준다. 다시 잡은 상담은 이력이 둘 이상이라 글 사이에 시각 순서로 모두 넣는다 */}
