@@ -151,14 +151,17 @@ def waiting_state(user, request_type, request_status, open_cards, *, in_class=Tr
     if request_status == "on_hold":
         if open_cards and all(c["assignee_id"] is None for c in open_cards):
             return "assigning", card_id
+        if open_cards and all(not my_turn(user, c["assignee_id"]) for c in open_cards):
+            director_card = next((c for c in open_cards if c["assignee_role"] == "director"), None)
+            if director_card is not None:
+                return "director_review", director_card["card_id"]
+            return "other_teacher", card_id
         return "on_hold", card_id
     if request_status == "classified":
         return "assigning", card_id
     if request_status in ("received", "assigned"):
         return ("preparing_slots", card_id) if request_type == "consultation" else (None, None)
     if request_status == "awaiting_review" and open_cards:
-        if all(c["status"] == "on_hold" for c in open_cards):
-            return "on_hold", card_id
         if all(c["assignee_id"] is None for c in open_cards):
             return "assigning", card_id
         if all(not my_turn(user, c["assignee_id"]) for c in open_cards):
@@ -166,6 +169,8 @@ def waiting_state(user, request_type, request_status, open_cards, *, in_class=Tr
             if director_card is not None:
                 return "director_review", director_card["card_id"]
             return "other_teacher", card_id
+        if all(c["status"] == "on_hold" for c in open_cards):
+            return "on_hold", card_id
     return None, None
 
 

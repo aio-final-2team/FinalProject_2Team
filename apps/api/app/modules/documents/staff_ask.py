@@ -19,22 +19,6 @@ from app.modules.documents.search import search_documents
 from app.modules.requests.ports import open_care
 
 
-def _pick_room_matches(question, rows):
-    """동명이인이 여러 반에 있을 때 질문에 반 이름이 함께 나오면 그 반으로 좁혀요."""
-    by_name = {}
-    for row in rows:
-        by_name.setdefault(row["display_name"], []).append(row)
-    picked = []
-    for same in by_name.values():
-        if len(same) > 1:
-            narrowed = [r for r in same if r.get("classroom_name") and any(
-                part and part in question for part in (r["classroom_name"], r["classroom_name"].split()[-1]))]
-            picked.extend(narrowed or same)
-        else:
-            picked.extend(same)
-    return picked
-
-
 def ask(user, question, writer=None, checker=None):
     docs = {d["id"]: d for d in list_documents(user, 1, 2147483647, "-created_at")["items"]}
     with transaction() as connection:
@@ -49,20 +33,31 @@ def ask(user, question, writer=None, checker=None):
             FROM children c LEFT JOIN classrooms r ON (r.id,r.org_id)=(c.classroom_id,c.org_id)
             WHERE c.org_id=:org ORDER BY c.display_name,c.id
         """), {"org": user.org_id}).mappings().all()
-        mentioned = {name for name in set(names)
-                     if mask_child_names(question, [name], replacement="[아이]") != question}
         if user.role == "teacher":
             classrooms = set(users.classroom_ids_of(user.id, connection=connection))
             mine = [row for row in roster if row["classroom_id"] in classrooms and row["withdrawn_at"] is None]
             mine_names = {row["display_name"] for row in mine}
-            picked = _pick_room_matches(question, [row for row in mine if row["display_name"] in mentioned])
-            kids = [{"id": row["id"], "name": row["display_name"], "classroom_id": row["classroom_id"]} for row in picked]
+            mentioned = {name for name in set(names)
+                         if mask_child_names(question, [name], replacement="[아이]") != question}
+            kids = [{"id": row["id"], "name": row["display_name"], "classroom_id": row["classroom_id"]}
+                    for row in mine if row["display_name"] in mentioned]
             named = {"mine": sorted(mentioned & mine_names), "other": bool(mentioned - mine_names)}
+            active_roster = [{
+                "id": row["id"],
+                "display_name": row["display_name"],
+                "classroom_id": row["classroom_id"],
+                "classroom_name": row["classroom_name"],
+                "in_scope": row["classroom_id"] in classrooms,
+            } for row in roster if row["withdrawn_at"] is None]
         else:
-            mine = [row for row in roster if row["withdrawn_at"] is None]
-            picked = _pick_room_matches(question, [row for row in mine if row["display_name"] in mentioned])
-            kids = []
-            named = {"mine": sorted({row["display_name"] for row in picked}), "other": False}
+            mine, kids, named = [], [], None
+            active_roster = [{
+                "id": row["id"],
+                "display_name": row["display_name"],
+                "classroom_id": row["classroom_id"],
+                "classroom_name": row["classroom_name"],
+                "in_scope": True,
+            } for row in roster if row["withdrawn_at"] is None]
     sources = {r["id"]: {"document_id": r["document_id"], "title": docs[r["document_id"]]["title"],
                           "location": r["location"] or "본문",
                           "effective_date": r["effective_from"]} for r in rows}
@@ -87,16 +82,16 @@ def ask(user, question, writer=None, checker=None):
         with transaction() as connection:
             return care_notes_to_ask(connection, user.org_id, [row["id"] for row in mine])
 
-    def recent():
-        if not picked:
+    def recent(picked_rows):
+        if not picked_rows:
             return []
         today = datetime.now(KST).date()
         since = today - timedelta(days=RECENT_DAYS - 1)
         out = []
         with transaction() as connection:
-            for cid in {row["classroom_id"] for row in picked}:
+            for cid in {row["classroom_id"] for row in picked_rows}:
                 scope.classroom_in_scope(user, cid, connection=connection)
-            child_ids = [row["id"] for row in picked]
+            child_ids = [row["id"] for row in picked_rows]
             recs = connection.execute(text("""
                 SELECT child_id,note_date,body FROM daily_records
                 WHERE org_id=:org AND child_id=ANY(CAST(:ids AS uuid[]))
@@ -123,7 +118,7 @@ def ask(user, question, writer=None, checker=None):
                     sent_by.setdefault(n["child_id"], []).append((n["note_date"], line))
             elif n["note_date"] == today and n["child_id"] not in today_draft:
                 today_draft[n["child_id"]] = n["status"]
-        for row in picked:
+        for row in picked_rows:
             out.append({
                 "child_id": row["id"],
                 "child_name": row["display_name"],
@@ -140,7 +135,8 @@ def ask(user, question, writer=None, checker=None):
     try:
         with ai_run("request", "gather", org_id=user.org_id, target_type="staff_ask"):
             result = respond(question, search, sources, writer, checker, names, care=lambda: open_care(user),
-                             allergies=allergies, notes=notes, named=named, offers=offers, role=user.role, recent=recent)
+                             allergies=allergies, notes=notes, named=named, offers=offers, role=user.role,
+                             roster=active_roster, recent=recent)
         return result
     finally:
         staff_question(user, question, result)

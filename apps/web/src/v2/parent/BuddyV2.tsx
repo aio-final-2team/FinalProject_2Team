@@ -132,7 +132,7 @@ export default function BuddyV2() {
   const [opened, setOpened] = useState<{ id: string; action?: "edit" | "cancel" | "reply" } | null>(null);
   const [dismissed, setDismissed] = useState(false);
   const requests = useMyRequests();
-  const { unread } = useUnreadRequestIds();
+  const { unread, isPending: notisPending } = useUnreadRequestIds();
   const openedReq = opened ? (requests?.data?.items ?? []).find((r) => r.id === opened.id) : undefined;
   useReadAnswer(openedReq);
   const qc = useQueryClient();
@@ -159,7 +159,9 @@ export default function BuddyV2() {
     .filter((r) => !isPastRequest(r, { unread, today: todayStr, consultOver: consults?.isOver }))
     .sort((a, b) => compareCurrentRequests(a, b, unread));
   const highlighted = active[0];
-  const showCurrent = !opened && !dismissed && !noteDate && !first && !prev && !turns.length && !!highlighted;
+  const currentLoading = notisPending || !!consults?.loading;
+  const showCurrentError = !opened && !dismissed && !noteDate && !first && !prev && !turns.length && !!requests?.isError;
+  const showCurrent = !opened && !dismissed && !noteDate && !first && !prev && !turns.length && !currentLoading && !requests?.isError && !!highlighted;
 
   /* 입력칸·새로 말하기·아래 메뉴가 차지한 실제 자리만 비운다. 지난 말을 읽으면 따라가지 않는다. */
   useLayoutEffect(() => {
@@ -264,9 +266,22 @@ export default function BuddyV2() {
     if (!child) return later([{ them: "아이 정보를 불러오고 있어요. 잠시 뒤 다시 말해 주세요." }]);
     setTyping(true);
     const now = talk.current;
-    /* 되물은 요청이 있으면 그 요청, 없으면 마지막에 전한 요청에 잇는다. 아직 보내지 않은 카드가 열려 있으면 그 카드 이야기일 수 있어 첫 말처럼 읽는다 */
+    /* 되물은 요청이 있으면 그 요청, 없으면 마지막에 전한 요청(또는 첫 화면의 되물음 카드)에 잇는다. 아직 보내지 않은 카드가 열려 있으면 그 카드 이야기일 수 있어 첫 말처럼 읽는다 */
     const open = turns.some((t) => t.draft);
-    const to = open ? undefined : [...sent].reverse().find((s) => detailOf(s.id)?.request.status === "needs_info") ?? sent[sent.length - 1];
+    const highlightedTarget: Sent | undefined =
+      showCurrent && highlighted && highlighted.status === "needs_info" && KINDS.includes(highlighted.type as RequestType)
+        ? {
+            id: highlighted.id,
+            type: highlighted.type as RequestType,
+            text: detailOf(highlighted.id)?.request.body ?? highlighted.title ?? "",
+            dates: highlighted.care_date ? [highlighted.care_date] : [],
+          }
+        : undefined;
+    const to = open
+      ? undefined
+      : [...sent].reverse().find((s) => detailOf(s.id)?.request.status === "needs_info")
+        ?? sent[sent.length - 1]
+        ?? highlightedTarget;
     void planFor(q, to).then(async (p) => {
       if (talk.current !== now) return;
       if (!p) {
@@ -289,6 +304,9 @@ export default function BuddyV2() {
           return add([{ them: "앞서 전한 요청은 끝났어요. 이어서 새로 전할까요?" }, { draft: { kind: CARE[to.type] ? "inquiry" : to.type, body: q, prev: to.id } }]);
         }
         out.push({ them: "선생님께 덧붙여 전했어요." });
+        if (highlightedTarget && to.id === highlightedTarget.id && !sent.some((s) => s.id === to.id)) {
+          out.push({ sent: to });
+        }
       }
       const question = p.source === "ai" && !!p.send && ["medication", "pickup"].includes(p.send.type) && !!(p.send.question || p.look.length || p.remaining?.length);
       /* 날을 늘리는 부탁은 글에 약 이름이 없을 수 있어 앞서 전한 칸을 그대로 채운다 */
@@ -353,6 +371,14 @@ export default function BuddyV2() {
           </p>
         </Them>
 
+        {showCurrentError && (
+          <section className="card appear" aria-label="보낸 요청 불러오기 오류" style={{ marginLeft: 50, padding: "12px 14px", gap: 8 }}>
+            <p className="small" role="alert" style={{ margin: 0 }}>보낸 요청을 불러오지 못했어요.</p>
+            <div className="row">
+              <button type="button" className="btn ghost" onClick={() => void requests.refetch?.()}>다시 불러오기</button>
+            </div>
+          </section>
+        )}
         {showCurrent && highlighted && <CurrentRequest request={highlighted} others={active.filter((r) => r.id !== highlighted.id)} onOpen={(rid, action) => setOpened({ id: rid, action })} />}
         {opened && (
           <div className="teamfit thread">
@@ -421,8 +447,12 @@ function CurrentRequest({ request, others, onOpen }: { request: RequestSummary; 
   const detail = useQuery({ queryKey: ["request", request.id], queryFn: () => api<RequestDetail>(`/api/v1/requests/${request.id}`), refetchInterval: 15_000 });
   const r = mergeRequestDetail(request, detail.data);
   const messages = detail.data?.messages ?? [];
-  const sent = messages.find((m) => m.sender_role === "parent")?.body ?? detail.data?.request.body;
-  const received = [...messages].reverse().find((m) => m.sender_type !== "system" && m.sender_role !== "parent" && (m.sender_type === "agent" || m.sender_role === "teacher" || m.sender_role === "director"));
+  let lastParentIdx = -1;
+  for (let i = messages.length - 1; i >= 0; i--) {
+    if (messages[i].sender_role === "parent") { lastParentIdx = i; break; }
+  }
+  const sent = (lastParentIdx >= 0 ? messages[lastParentIdx].body : undefined) ?? detail.data?.request.body;
+  const received = [...messages.slice(lastParentIdx + 1)].reverse().find((m) => m.sender_type !== "system" && m.sender_role !== "parent" && (m.sender_type === "agent" || m.sender_role === "teacher" || m.sender_role === "director"));
   const closed = statusKind(r) === "done" || statusKind(r) === "off";
   const needsMe = needsParentAction(r);
   const urgentWait = isUrgentWaiting(r);
@@ -432,10 +462,18 @@ function CurrentRequest({ request, others, onOpen }: { request: RequestSummary; 
   const care = detail.data?.care;
   const canEditCare = !closed && !!care && (r.type === "medication" || r.type === "pickup") && (r.status === "received" || r.status === "assigned");
   const canConfirm = !closed && !!detail.data && r.type === "complaint" && r.status === "sent_or_booked" && !detail.data.request.parent_confirmed_at;
+  const hasProposedSlots = r.type === "consultation"
+    && (detail.data ? !!detail.data.consultation?.slots?.some((s) => s.status === "proposed") : r.next_action === "시간을 골라 주세요");
   const fields: [string, string | null | undefined][] = r.type === "medication"
     ? [["약", care?.medication_name], ["양", care?.medication_dose], ["시간", care?.medication_time]]
     : r.type === "pickup" ? [["오는 분", care?.pickup_name], ["관계", relLabel(care?.pickup_relation)], ["시간", hhmm(care?.pickup_time)]] : [];
-  const primaryLabel = received ? "답장과 대화 보기" : r.status === "needs_info" ? (r.type === "consultation" ? "시간 고르기" : "이어서 말하기") : "보낸 요청 확인";
+  const primaryLabel = r.status === "needs_info"
+    ? (hasProposedSlots ? "시간 고르기" : "이어서 말하기")
+    : canConfirm
+      ? "답장 확인하기"
+      : received
+        ? "답장과 대화 보기"
+        : "보낸 요청 확인";
   const bodyText = sent || shortTitle(r.title) || "선생님께 보낸 글";
   const replyFrom = received ? (received.sender_role === "director" ? "원장님" : received.sender_type === "agent" ? "자동 안내" : "선생님") : "";
   const clampStyle = expanded ? { whiteSpace: "pre-wrap" as const, margin: 0, overflowWrap: "anywhere" as const } : { margin: 0, overflowWrap: "anywhere" as const, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" as const, overflow: "hidden" };
@@ -457,11 +495,17 @@ function CurrentRequest({ request, others, onOpen }: { request: RequestSummary; 
         <p style={clampStyle}>{bodyText}</p>
         {received && (
           <div style={{ width: "100%", borderTop: "1px solid var(--line)", paddingTop: 6 }}>
-            <b className="small" style={{ color: "var(--now-ink)" }}>{replyFrom} 답장</b>
+            <b className="small" style={{ color: "var(--now-ink)" }}>{replyFrom} {r.status === "needs_info" ? "확인 요청" : "답장"}</b>
             <p style={{ ...clampStyle, marginTop: 2 }}>{received.body}</p>
           </div>
         )}
       </button>
+      {detail.isError && (
+        <div className="row" style={{ gap: 8, alignItems: "center", justifyContent: "space-between" }}>
+          <p className="small" role="alert" style={{ margin: 0 }}>자세한 내용을 불러오지 못했어요.</p>
+          <button type="button" className="btn ghost" style={{ height: 32, padding: "0 10px", fontSize: 12.5, flex: "none" }} onClick={() => void detail.refetch?.()}>다시 불러오기</button>
+        </div>
+      )}
       {urgentWait && (
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           <p className="small" style={{ margin: 0, fontWeight: 700, color: "var(--ink)" }}>급한 일이면 답을 기다리지 말고 전화해 주세요</p>
@@ -476,16 +520,14 @@ function CurrentRequest({ request, others, onOpen }: { request: RequestSummary; 
       {expanded && (
         <>
           {detail.isPending && <p className="small" role="status" style={{ margin: 0 }}>보낸 내용과 답장을 불러오고 있어요.</p>}
-          {detail.isError && <p className="small" role="alert" style={{ margin: 0 }}>내용을 불러오지 못했어요. 대화를 열어 다시 확인해 주세요.</p>}
           {care && fields.length > 0 && <dl className="kv" style={{ margin: 0 }}>
             {care.care_date && <Fragment><dt>날짜</dt><dd>{md(care.care_date)}</dd></Fragment>}
             {fields.map(([label, value]) => <Fragment key={label}><dt>{label}</dt><dd>{value || "비워 둠"}</dd></Fragment>)}
           </dl>}
           <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
-            <button type="button" className="btn primary" onClick={() => onOpen(request.id)}>{primaryLabel}</button>
+            <button type="button" className="btn primary" onClick={() => onOpen(request.id, r.status === "needs_info" && !hasProposedSlots ? "reply" : undefined)}>{primaryLabel}</button>
             {canEditCare && <><button type="button" className="btn ghost" onClick={() => onOpen(request.id, "edit")}>고치기</button><button type="button" className="btn ghost" onClick={() => onOpen(request.id, "cancel")}>취소하기</button></>}
-            {canConfirm && <button type="button" className="btn ghost" onClick={() => onOpen(request.id)}>답장 확인하기</button>}
-            {!closed && (received || (r.status === "needs_info" && r.type !== "consultation")) && <button type="button" className="btn ghost" onClick={() => onOpen(request.id, "reply")}>답장하기</button>}
+            {!closed && received && r.status !== "needs_info" && <button type="button" className="btn ghost" onClick={() => onOpen(request.id, "reply")}>답장하기</button>}
           </div>
         </>
       )}

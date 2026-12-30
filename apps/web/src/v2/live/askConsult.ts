@@ -21,6 +21,8 @@ export type ConsultRow = {
   to: string;
   consultSlots?: boolean;
   track?: "card" | "followup" | "consult_wait";
+  waitingState?: WaitingState;
+  waitingCardId?: string | null;
 };
 export type ConsultResult = {
   key: string;
@@ -178,6 +180,8 @@ export function consultResults(
       line: WAIT_LINE[r.waiting_state](r),
       to: waitingTo(r),
       track: "consult_wait" as const,
+      waitingState: r.waiting_state,
+      waitingCardId: r.waiting_card_id ?? null,
     }));
     out.push({
       key: "consult-wait",

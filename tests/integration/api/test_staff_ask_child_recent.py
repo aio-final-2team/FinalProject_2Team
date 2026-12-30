@@ -100,7 +100,7 @@ def _add_note(mode, child_id, classroom_id, child_text, status="sent", days_ago=
     return nid
 
 
-def _gather_task(monkeypatch, task_name):
+def _gather_task(monkeypatch, task_name, *, child=None, classroom=None, calls=None):
     seen = []
 
     class ToolPicker:
@@ -110,7 +110,14 @@ def _gather_task(monkeypatch, task_name):
         def json(self, system, user):
             seen.append((self.role, user))
             if self.role == "GATHER":
-                return {"calls": [{"tool": "open_task", "args": {"task": task_name}}], "done": True}
+                if calls is not None:
+                    return {"calls": calls, "done": True}
+                args = {"task": task_name}
+                if child is not None:
+                    args["child"] = child
+                if classroom is not None:
+                    args["classroom"] = classroom
+                return {"calls": [{"tool": "open_task", "args": args}], "done": True}
             if self.role == "CHECKER":
                 return {"passed": True, "issues": []}
             return {"text": "", "evidence": [], "no_evidence": True, "conflict": False}
@@ -137,7 +144,7 @@ def test_teacher_child_recent_shows_only_named_child_notes_and_observations(
     _add_note(recent_backend, seed.CHILD, seed.CLASS_STAR, "[TEST] 하늘 오늘 초안", status="needs_check", days_ago=0)
     _add_note(recent_backend, seed.CHILD_OTHER, seed.CLASS_SUN, "[TEST] 바다 다른 반 알림장", status="sent", days_ago=3)
 
-    seen = _gather_task(monkeypatch, "child_recent")
+    seen = _gather_task(monkeypatch, "child_recent", child="하늘")
     r = client.post(f"{BASE}/staff/ask", headers=teacher, json={"question": "하늘이 요즘 어때?"})
     assert r.status_code == 200, r.text
     body = r.json()
@@ -160,8 +167,8 @@ def test_named_child_question_never_opens_whole_class_notes_card(
     _add_record(recent_backend, seed.CHILD, seed.CLASS_STAR, "[TEST] 하늘 그림 그리기 좋아했어요.", days_ago=2)
     _add_note(recent_backend, seed.CHILD, seed.CLASS_STAR, "[TEST] 하늘 최근 보낸 알림장 내용이에요.", status="sent", days_ago=6)
 
-    # AI가 실수로 반 전체 notes를 골라도 특정 아이를 물었으면 그 아이 기록만 답하고 반 전체 초안 카드를 열지 않는다
-    _gather_task(monkeypatch, "notes")
+    # AI가 한 아이 근황(child_recent)을 고르면 반 전체 초안 카드(notes)가 아니라 그 아이 기록만 답한다
+    _gather_task(monkeypatch, "child_recent", child="하늘")
     r = client.post(f"{BASE}/staff/ask", headers=teacher, json={"question": "하늘이 요즘 어때?"})
     assert r.status_code == 200, r.text
     body = r.json()
@@ -169,7 +176,8 @@ def test_named_child_question_never_opens_whole_class_notes_card(
     assert "그림 그리기 좋아했어요." in body["answer"]
     assert "최근 보낸 알림장 내용이에요." in body["answer"]
 
-    # 다른 반 아이 이름으로 notes가 골라져도 차단한다
+    # 다른 반 아이 이름으로 child_recent가 골라지면 차단한다
+    _gather_task(monkeypatch, "child_recent", child="바다")
     r_other = client.post(f"{BASE}/staff/ask", headers=teacher, json={"question": "바다 요즘 어때?"})
     assert r_other.status_code == 200, r_other.text
     assert r_other.json()["answer"] == OTHER_ALLERGY_NOTE
@@ -182,15 +190,19 @@ def test_child_recent_enforces_classroom_scope_and_missing_name(
     _add_record(recent_backend, seed.CHILD, seed.CLASS_STAR, "[TEST] 하늘 관찰", days_ago=1)
     _add_record(recent_backend, seed.CHILD_OTHER, seed.CLASS_SUN, "[TEST] 바다 비밀 관찰", days_ago=1, author_id=seed.TEACHER_OTHER)
     _add_note(recent_backend, seed.CHILD_OTHER, seed.CLASS_SUN, "[TEST] 바다 비밀 알림장", status="sent", days_ago=2)
-    _gather_task(monkeypatch, "child_recent")
 
     # 1) 다른 반 아이는 기존 규칙대로 차단
+    _gather_task(monkeypatch, "child_recent", child="바다")
     r_other = client.post(f"{BASE}/staff/ask", headers=teacher, json={"question": "바다 최근 근황 알려줘"})
     assert r_other.status_code == 200
     assert r_other.json()["answer"] == OTHER_ALLERGY_NOTE
     assert "비밀" not in r_other.json()["answer"]
 
     # 2) 우리 반 + 다른 반 함께 물으면 우리 반만 보여 주고 다른 반은 안내
+    _gather_task(monkeypatch, "child_recent", calls=[
+        {"tool": "open_task", "args": {"task": "child_recent", "child": "하늘"}},
+        {"tool": "open_task", "args": {"task": "child_recent", "child": "바다"}},
+    ])
     r_both = client.post(f"{BASE}/staff/ask", headers=teacher, json={"question": "하늘이랑 바다 요즘 어때?"})
     assert r_both.status_code == 200
     assert "하늘 관찰" in r_both.json()["answer"]
@@ -198,12 +210,14 @@ def test_child_recent_enforces_classroom_scope_and_missing_name(
     assert OTHER_ALLERGY_NOTE in r_both.json()["answer"]
 
     # 3) 아이 이름 없이 물으면 어느 아이인지 묻고 다른 아이 기록을 뿌리지 않는다
+    _gather_task(monkeypatch, "child_recent")
     r_none = client.post(f"{BASE}/staff/ask", headers=teacher, json={"question": "요즘 애들 어때?"})
     assert r_none.status_code == 200
     assert "어느 아이" in r_none.json()["answer"]
     assert "하늘 관찰" not in r_none.json()["answer"]
 
     # 4) 맡은 반 없는 보조 교사는 차단
+    _gather_task(monkeypatch, "child_recent", child="하늘")
     aide_token = client.post(f"{BASE}/auth/login", json={"login_id": "teacher03", "password": seed.DEMO_PASSWORD}).json()["access_token"]
     r_aide = client.post(f"{BASE}/staff/ask", headers={"Authorization": f"Bearer {aide_token}"}, json={"question": "하늘이 요즘 어때?"})
     assert r_aide.status_code == 200
@@ -217,20 +231,22 @@ def test_director_can_read_own_org_child_recent_but_not_other_org(
     _add_record(recent_backend, seed.CHILD, seed.CLASS_STAR, "[TEST] 원장 조회 하늘 관찰", days_ago=2)
     _add_note(recent_backend, seed.CHILD, seed.CLASS_STAR, "[TEST] 원장 조회 하늘 알림장", status="sent", days_ago=4)
     _add_note(recent_backend, seed.CHILD_OTHER, seed.CLASS_SUN, "[TEST] 원장 조회 바다 알림장", status="sent", days_ago=3)
-    _gather_task(monkeypatch, "child_recent")
 
+    _gather_task(monkeypatch, "child_recent", child="하늘", classroom="별빛반")
     r_star = client.post(f"{BASE}/staff/ask", headers=director, json={"question": "별빛반 하늘이 최근 알림장 근황 알려줘"})
     assert r_star.status_code == 200, r_star.text
     assert "원장 조회 하늘 관찰" in r_star.json()["answer"]
     assert "원장 조회 하늘 알림장" in r_star.json()["answer"]
     assert "바다" not in r_star.json()["answer"]
 
+    _gather_task(monkeypatch, "child_recent", child="바다")
     r_sun = client.post(f"{BASE}/staff/ask", headers=director, json={"question": "바다 요즘 어때?"})
     assert r_sun.status_code == 200, r_sun.text
     assert "원장 조회 바다 알림장" in r_sun.json()["answer"]
     assert "하늘" not in r_sun.json()["answer"]
 
     # 원장도 아이 이름 없이 물으면 어느 아이인지 묻고, 다른 원 아이는 찾지 않는다
+    _gather_task(monkeypatch, "child_recent")
     r_empty = client.post(f"{BASE}/staff/ask", headers=director, json={"question": "아이 최근 근황 알려줘"})
     assert r_empty.status_code == 200 and "어느 아이" in r_empty.json()["answer"]
 
@@ -239,7 +255,7 @@ def test_teacher_expired_assignment_empty_history_and_whole_class_notes_unchange
     recent_backend, client, teacher, monkeypatch
 ):
     # 기록이 없는 아이는 31일 동안 없다는 안내만
-    _gather_task(monkeypatch, "child_recent")
+    _gather_task(monkeypatch, "child_recent", child="하늘")
     r_none = client.post(f"{BASE}/staff/ask", headers=teacher, json={"question": "하늘이 요즘 어때?"})
     assert r_none.status_code == 200 and "남긴 관찰 기록이나 보낸 알림장이 아직 없어요" in r_none.json()["answer"]
 
@@ -259,7 +275,7 @@ def test_teacher_expired_assignment_empty_history_and_whole_class_notes_unchange
         with transaction() as conn:
             conn.execute(text("UPDATE classroom_staff SET valid_to=:day WHERE user_id=:u"),
                          {"day": yesterday, "u": seed.TEACHER})
-    _gather_task(monkeypatch, "child_recent")
+    _gather_task(monkeypatch, "child_recent", child="하늘")
     r_exp = client.post(f"{BASE}/staff/ask", headers=teacher, json={"question": "하늘이 요즘 어때?"})
     assert r_exp.status_code == 200
     assert r_exp.json()["answer"] == OTHER_ALLERGY_NOTE
