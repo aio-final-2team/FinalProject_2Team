@@ -403,3 +403,11 @@ def test_the_request_just_sent_goes_to_the_model_masked(client, parent, outside)
     sent = json.loads(outside.sent[0][1])
     assert sent["just_sent"]["type"] == "inquiry" and "하늘" not in outside.sent[0][1] and "010-1234" not in outside.sent[0][1]
     assert client.post(URL, headers=parent, json={**body, "just_sent": {"type": "reply", "text": "x"}}).status_code == 422
+
+
+@pytest.mark.parametrize("dose", ["-5ml", "15ml", "2.5ml", "1/5ml", "3-5ml"])
+def test_card_drops_a_dose_cut_from_a_larger_number(client, parent, outside, dose):
+    outside.answer = {"send": {"type": "medication", "care": {"medication_dose": "5ml"}}}
+    res = client.post(URL, headers=parent, json={"child_id": str(seed.CHILD), "text": f"[TEST] 콧물약 {dose} 먹여 주세요"})
+    assert res.status_code == 200
+    assert res.json()["send"]["care"]["medication_dose"] is None

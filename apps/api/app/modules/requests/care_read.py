@@ -59,6 +59,7 @@ def _squeeze(value):
 def _quoted(value, body):
     """값이 글에 글자 그대로 있는지. 숫자나 단위를 잘라 온 인용은 다른 값이라 받지 않아요.
     "2.5ml"에서 "5ml"(앞을 자름)·"2.5"(단위를 뗌)·"2.5m"(단위 중간)은 모두 버려요. 투약 용량은 단위까지 원문 그대로여야 해요.
+    부호·분수·범위의 일부도 버려요. 이음표와 음수 부호를 구분할 수 없는 "시럽-5ml"의 "5ml"도 비워 다시 물어요.
     잘렸는지는 띄어쓰기가 있는 원문에서 봐요. "12ml 12시 30분"처럼 띄어쓰기로 나뉜 두 값은 잘린 값이 아니에요."""
     value, start = _squeeze(value), 0
     places = [i for i, char in enumerate(body) if not char.isspace()]
@@ -66,10 +67,10 @@ def _quoted(value, body):
     while (at := source.find(value, start)) >= 0:
         before, after = body[:places[at]], body[places[at + len(value) - 1] + 1:]
         # 띄어 써도 앞이 숫자면("2. 5ml") 한 값일 수 있고, 숫자로 끝난 값 뒤의 글자("2.5 ml")는 뗀 단위일 수 있어 버려요
-        cut_front = _plain(value[0]) and re.search(r"[0-9A-Za-z][.,]?\Z|[0-9][.,]?\s+\Z", before)
+        cut_front = _plain(value[0]) and re.search(r"[0-9A-Za-z][.,]?\Z|[0-9][.,]?\s+\Z|[+\-−±/⁄／–—]\s*\Z|[.,]\Z", before)
         # "12:30에"처럼 시:분은 그 자체로 끝난 값이라 뒤의 조사를 단위로 보지 않아요
         unit = value[-1].isdigit() and not re.search(r"(?<!\d)\d{1,2}:\d{2}$", value) and after.lstrip()[:1].isalnum()
-        cut_back = unit or (_plain(value[-1]) and re.match(r"[.,]?[0-9A-Za-z]", after))
+        cut_back = unit or (_plain(value[-1]) and re.match(r"[.,]?[0-9A-Za-z]|[+\-−±/⁄／–—]\s*[0-9]", after))
         if not cut_front and not cut_back:
             return True
         start = at + 1
