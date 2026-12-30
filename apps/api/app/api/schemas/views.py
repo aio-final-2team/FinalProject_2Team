@@ -10,7 +10,7 @@ from app.api.schemas.base import BaseModel
 
 from app.api.schemas.common import Page, Period
 from app.api.schemas.requests import (CancellationOut, ConsultMode, MessageOut, RequestIntent, RequestStatus, RequestType, SourceOut, BookingOut,
-                                      RequestView, PickupTime, CareCheck, CARE_CHECKS_NOTE)
+                                      RequestView, PickupTime, CareCheck, CARE_CHECKS_NOTE, PickupNotice)
 from app.api.schemas.actions import CardKind, NoteLine
 
 INTENT_NOTE = "감독 AI의 알림/부탁 분류. 투약·귀가는 늘 ask, 분류가 없으면 null"
@@ -80,6 +80,7 @@ class CareRequestItem(RequestItem):
     intent: RequestIntent | None = Field(default=None, description=INTENT_NOTE)
     care_date: date = Field(description="투약·귀가를 할 날(KST). 오늘 케어·알림장·AI 답은 이 날짜로 걸러요")
     date_unclear: bool = Field(default=False, description="분리된 부탁의 할 날을 아직 몰라요. care_date는 목록 분류 날짜이며, 확인·완료할 수 없어요")
+    pickup_notice: PickupNotice | None = None
     care_checks: list[CareCheck] = Field(default_factory=list, description=CARE_CHECKS_NOTE)
     pickup_name: str | None = None
     pickup_relation: str | None = None

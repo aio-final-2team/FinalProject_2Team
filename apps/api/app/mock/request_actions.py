@@ -114,7 +114,10 @@ def message(user, request_id, body, *, background_tasks=None, all_days=False):
                 card.updated_at = store.now()
                 card.version += 1
             store.set_request_status(req, "awaiting_review", action="returned", card=card, actor_type="user", actor_id=user.id)
-        return {"message": msg.__dict__ | {"sender_role": msg.sender_role}}
+        ids = [r.id for r in day_group(req)] if all_days else [req.id]
+    from app.modules.requests import pickup_notice
+    pickup_notice.enqueue(background_tasks, ids, mode="mock")
+    return {"message": msg.__dict__ | {"sender_role": msg.sender_role}}
 
 
 def choices(user, request_id, body):
@@ -169,7 +172,10 @@ def choices(user, request_id, body):
 
 
 def update_care(user, request_id, body, *, background_tasks=None):
-    return care.update(user, request_id, body)
+    result = care.update(user, request_id, body)
+    from app.modules.requests import pickup_notice
+    pickup_notice.enqueue(background_tasks, [request_id], mode="mock")
+    return result
 
 
 def confirm(user, request_id):
@@ -209,6 +215,9 @@ def create(user, *, background_tasks=None, care_dates=(), medications=(), **valu
             for day in (first, *more) if index else more:
                 store.create_request(user, **{**values, **med, "care_date": day, "client_request_id": f"day:{req.id}:{day}:{index}",
                                               "previous_request_id": None}, days_from=req.id, med_index=index if split else None)
+    if created and req.type == "pickup":
+        from app.modules.requests import pickup_notice
+        pickup_notice.enqueue(background_tasks, [r.id for r in day_group(req)], mode="mock")
     return {"id": req.id, "status": req.status}, created
 
 

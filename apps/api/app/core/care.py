@@ -135,7 +135,7 @@ def input_detail(req_type, *, pickup_guardian_id=None, pickup_name=None, pickup_
 # 교직원 케어 목록 한 줄에 같이 내려 주는 칸(선생님 화면이 이름·양·고친 표시를 그려요)
 LIST_KEYS = ("version", "unregistered_pickup", "missing_fields", "result_line", "medication_time", "pickup_time",
              "completed_at", "care_date", "date_unclear", "care_checks", "pickup_name", "pickup_relation", "medication_name",
-             "medication_dose", "changed_fields", "last_word", "field_edits")
+             "medication_dose", "changed_fields", "last_word", "field_edits", "pickup_notice")
 
 
 def care_view(events, req_type, care_detail):

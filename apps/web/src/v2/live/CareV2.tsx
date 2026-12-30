@@ -1,3 +1,4 @@
+import { pickupNotice } from "@/features/care/pickupNotice";
 import { pickupCheck, term } from "@/domain/wording";
 import { RELATION_LABEL } from "@/api/account";
 import { Fail, LoadFail } from "./OnState";
@@ -124,7 +125,7 @@ export default function CareV2() {
   const row = (c: CareItem) => { const said = careSaid(c); return (
     <ListRow key={c.id} onClick={() => setSheet(c)} name={c.child_name} childId={c.child_id} wrap title={said ? careSaidShort(said.body) : careWhat(c)}
       meta={<><span className={`when${said || careTimeOf(c) ? "" : " needs-time"}`}>{said ? SAID_LABEL : careWhen(c)}</span>{isLate(c, careTimeOf(c)) && <em className="lt">지남</em>} · {c.child_name}</>}
-      note={said ? <span className="cap num">{careWasLine(c)}</span> : !!c.changed_fields?.length && <span className="cap" style={{ color: "var(--blue-ink)", fontWeight: 700 }}>보호자가 고쳤어요</span>}
+      note={<>{said ? <span className="cap num">{careWasLine(c)}</span> : !!c.changed_fields?.length && <span className="cap" style={{ color: "var(--blue-ink)", fontWeight: 700 }}>보호자가 고쳤어요</span>}{pickupNotice(c) && <span role="note" className="cap" style={{ display: "block", color: "var(--danger)", fontWeight: 700 }}>{pickupNotice(c)}</span>}</>}
       state={c.next_action === "confirm" ? "확인 전" : c.next_action === "complete" ? (c.type === "medication" ? "투약 전" : "인계 전") : undefined} mine />
   ); };
   /* 투약과 하원만 나누고 안은 시간순. 시각을 모르는 것이 맨 위에 온다(careOrder) */
@@ -211,7 +212,7 @@ export function CareSheet({ c, busy, saved, fail, onClose, onAct }: { c: CareIte
               {detail.isPending ? <p className="fn">불러오고 있어요</p> : said.some((t) => !t.edit) ? said.map((t, i) => t.edit ? <p key={i} className="cap num" style={{ marginTop: 6 }}>{t.text}</p> : <p key={i} style={{ fontSize: 15, lineHeight: 1.55, whiteSpace: "pre-line", overflowWrap: "anywhere", marginTop: 4 }}>{t.text}</p>)
                 : <><p style={{ fontSize: 15, lineHeight: 1.55, overflowWrap: "anywhere", marginTop: 4 }}>{c.title}</p><button type="button" className="cap" style={{ color: "var(--blue-ink)", fontWeight: 700, minHeight: 32 }} onClick={() => void detail.refetch()}>글 전체를 불러오지 못했어요. 다시 불러오기</button></>}
             </section>
-            {(c.care_checks ?? []).map((k) => <p key={k} className="ai"><img src="/v2/on.svg" alt="" /><span>{k === "date" && c.date_unclear ? "언제 할 일인지 아직 몰라요. 보호자에게 날짜를 확인해 주세요." : CHECK_LABEL[k] ?? k}</span></p>)}
+            {(c.care_checks ?? []).map((k) => <p key={k} className="ai"><img src="/v2/on.svg" alt="" /><span>{k === "pickup_person" ? pickupNotice(c) : k === "date" && c.date_unclear ? "언제 할 일인지 아직 몰라요. 보호자에게 날짜를 확인해 주세요." : CHECK_LABEL[k] ?? k}</span></p>)}
             {c.unregistered_pickup && <p className="ai"><img src="/v2/on.svg" alt="" /><span>{pickupCheck(c)}</span></p>}
             {c.missing_fields.length > 0 && <p className="ai"><img src="/v2/on.svg" alt="" /><span>{c.missing_fields.map((f) => MISSING_LABEL[f] ?? f).join(", ")} 칸이 비어 있어요. 보호자 글을 보고 확인해 주세요.</span></p>}
             {reject ? (

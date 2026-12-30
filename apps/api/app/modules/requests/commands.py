@@ -127,7 +127,8 @@ def intake(conn, user, *, client_request_id, type, body, child_id, trace_id, des
         scope._checked(user, note, note["child_id"] == child_id, "note", source_note_id)
     detail = input_detail(type, pickup_guardian_id=pickup_guardian_id, **care_fields)
     if type == "pickup" and pickup_guardian_id is not None:
-        detail.update(care_service.validate_guardian(conn, user, child_id, pickup_guardian_id))
+        from app.core.pickup_notice import registered_detail
+        detail = registered_detail(detail, care_service.validate_guardian(conn, user, child_id, pickup_guardian_id))
     if previous_request_id is not None:
         prev = scope.request_in_scope(user, previous_request_id, connection=conn)
         if prev["status"] not in ("completed", "rejected"):

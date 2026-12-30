@@ -2,6 +2,7 @@
 
 from uuid import UUID
 
+from app.core.pickup_notice import SENT_RELATION, decorate, registered_detail
 from app.core.schedule import KST
 from app.core.care import LIST_KEYS, sort_minute, care_view, check_decision, check_parent_change, edited_title, request_intent, result_line, updated_detail, with_said_over
 from app.core.constants import CARE_REQUEST_TYPES, UNREGISTERED_PICKUP_CHECK
@@ -13,7 +14,7 @@ def view(req):
     result = {**care_view([e.__dict__ for e in store.events_of(req.id)], req.type, req.care_detail), "care_date": req.care_date or req.created_at.astimezone(KST).date()}
     if last := result["last_word"]:
         last["body"] = next(m.body for m in store.state().messages if m.id == last["message_id"])
-    return result
+    return decorate(req.type, req.care_detail, result)
 
 
 def relation_of(child_id, guardian_id):
@@ -101,7 +102,11 @@ def update(user, request_id, body):
                 raise ApiError(422, "VALIDATION_FAILED", field="care_date")
         detail, fields = updated_detail(req.type, req.care_detail, body)
         if req.type == "pickup" and detail.get("pickup_guardian_id"):
-            detail.update(validate_guardian(user, req.child_id, UUID(detail["pickup_guardian_id"])))
+            if "pickup_guardian_id" in fields:
+                detail.pop(SENT_RELATION, None)
+            detail = registered_detail(detail, validate_guardian(user, req.child_id, UUID(detail["pickup_guardian_id"])), relation_sent="pickup_relation" in fields)
+        if "pickup_guardian_id" in fields and not detail.get("pickup_guardian_id"):
+            detail.pop(SENT_RELATION, None)
         identity = {k: v for k, v in detail.items() if k != "pickup_time"}
         changed_pickup = req.type == "pickup" and not detail.get("pickup_guardian_id") and any(
             v != req.care_detail.get(k) for k, v in identity.items())

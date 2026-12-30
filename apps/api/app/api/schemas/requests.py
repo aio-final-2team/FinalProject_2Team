@@ -16,11 +16,11 @@ RequestIntent = Literal["notice", "ask"]
 ConsultMode = Literal["in_person", "video"]
 PickupTime = Annotated[str, Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$", description="희망 귀가 시각(HH:MM, 24시간)")]
 CARE_AT_ONCE = 60  # 한 번에 만드는 투약 요청 수(약 × 날)
-CareCheck = Literal["date", "sibling", "other_child", "medications", "one_of_meds"]
+CareCheck = Literal["date", "sibling", "other_child", "medications", "one_of_meds", "pickup_person"]
 CARE_CHECKS_NOTE = ("선생님이 확인할 것. date=날짜를 못 정했거나 여러 날이라 보낸 날에 뒀어요, "
                     "sibling=형제 요청 글에서 함께 적혀 이 아이 칸에도 만들었어요, other_child=다른 집 아이 이름이 같이 적혔어요, "
                     "medications=글에 약이 둘 이상이라 약 칸을 믿지 말고 글을 봐야 해요, "
-                    "one_of_meds=글에 적힌 다른 약은 따로 요청이 있어요")
+                    "one_of_meds=글에 적힌 다른 약은 따로 요청이 있어요, pickup_person=글과 고른 분을 확인해 주세요")
 RequestStatus = Literal["received", "classified", "needs_info", "assigned", "awaiting_review", "approved",
                         "sent_or_booked", "completed", "on_hold", "escalated", "rejected"]
 
@@ -147,6 +147,12 @@ class CareUndone(BaseModel):
     at: datetime
 
 
+class PickupNotice(BaseModel):
+    state: Literal["pending", "different"]
+    person: str | None = Field(default=None, description="AI가 읽은 실제 오는 분의 원문 인용. 없는 말을 쓰지 않아요")
+    submitted_relation: str | None = Field(default=None, description="등록 관계로 정규화하기 전에 보낸 관계가 다르면 그 값")
+
+
 class CareOut(BaseModel):
     version: int = Field(ge=1)
     pickup_guardian_id: UUID | None = None
@@ -163,6 +169,7 @@ class CareOut(BaseModel):
     result_line: str | None = Field(default=None, description="완료 때 남긴 처리 결과 한 줄. 그날 알림장 입력의 그 요청 자리에 들어가요")
     care_date: date | None = Field(default=None, description="투약·귀가를 할 날(KST)")
     date_unclear: bool = Field(default=False, description="분리된 부탁의 날짜를 확인해야 해요. true면 확인·완료 전에 보호자가 날짜를 정해야 해요")
+    pickup_notice: PickupNotice | None = None
     care_checks: list[CareCheck] = Field(default_factory=list, description=CARE_CHECKS_NOTE)
     undone: CareUndone | None = Field(default=None, description="마지막으로 완료를 되돌린 기록. 다시 완료하면 사라져요")
 

@@ -1,3 +1,4 @@
+import { pickupNotice } from "@/features/care/pickupNotice";
 import { useEffect, useState } from "react";
 import { RELATION_LABEL, type Relation } from "@/api/account";
 import { ApiError } from "@/api/client";
@@ -125,6 +126,7 @@ export function CareSection({ classroomId, all, initialType = "pickup", request 
             {careSaid(c) && <span className="mt-0.5 block text-callout font-semibold text-ink"><span className="block text-caption text-ink2">{SAID_LABEL}</span>{careSaidShort(careSaid(c)!.body)}</span>}
             <span className="mt-0.5 block text-footnote text-ink">{careSaid(c) ? careWasLine(c) : c.title}</span>
             {w && <span className="mt-1.5 inline-flex h-6 items-center rounded-full bg-[color-mix(in_oklab,var(--danger)_14%,transparent)] px-2 text-caption font-bold text-danger">{w}</span>}
+            {pickupNotice(c) && <span role="note" className="mt-1 block text-footnote font-semibold text-danger">{pickupNotice(c)}</span>}
             {c.result_line && <span className="mt-1 block text-footnote font-semibold text-ok">{c.result_line}</span>}
             {c.status === "rejected" && <span className="mt-1 block text-footnote font-semibold text-ink2">{isCancelled(c) ? "보호자가 취소했어요" : "거절했어요"}</span>}
           </span>
@@ -282,6 +284,7 @@ function Original({ id, type }: { id: string; type: CareItem["type"] }) {
           </div>
         ))}
       </dl>
+      {type === "pickup" && pickupNotice(d) && <p role="note" className="mt-2 text-callout font-semibold text-danger">{pickupNotice(d)}</p>}
     </div>
   );
 }
