@@ -51,7 +51,7 @@ export default function AiAnsweredV2() {
                   <Who side={parent ? "p" : agent ? "a" : "t"} child={child ?? undefined} />
                   <div className={`bub ${parent ? "in" : agent ? "auto" : "me"}`} style={{ whiteSpace: "pre-wrap" }}>{m.body}</div>
                   <p className="meta num" style={{ marginTop: -4, alignSelf: parent ? "flex-start" : "flex-end" }}>{hm(m.created_at)}</p>
-                  {agent && item && <OnSay say={notice(m.scope_notice_kind)} />}
+                  {agent && (item || m.scope_notice_kind) && <OnSay say={notice(m.scope_notice_kind)} />}
                 </div>
               );
             })}
