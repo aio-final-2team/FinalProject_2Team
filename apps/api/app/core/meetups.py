@@ -37,6 +37,8 @@ def candidates(body, dismissal_times, events):
 
 
 def new(user, classroom_id, body, slots):
+    if not slots:
+        raise ApiError(422, "VALIDATION_FAILED", message="가능한 시간이 없어요. 날짜나 시간대를 바꿔 주세요.")
     return {"id": uuid4(), "org_id": user.org_id, "classroom_id": classroom_id, "organizer_id": user.id,
             "title": body.title, "place": body.place, "status": "open", "fixed_slot_id": None,
             "created_at": datetime.now(KST), "slots": slots}
@@ -55,6 +57,8 @@ def view(meetup, children, users, rsvps):
 
 
 def change(meetup, user, action, value):
+    if action == "rsvp" and not meetup["slots"]:
+        raise ApiError(422, "VALIDATION_FAILED", message="후보 시간이 없어 참석에 답할 수 없어요.")
     if action != "rsvp" and meetup["organizer_id"] != user.id:
         raise ApiError(403, "FORBIDDEN")
     target = "fixed" if action == "fix" else "cancelled"

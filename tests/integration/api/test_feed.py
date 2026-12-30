@@ -1362,14 +1362,13 @@ def test_meetup_candidates_avoid_calendar_and_dismissal_and_validate(client, par
 
 def test_meetup_empty_candidates_and_weekend_window(client, parent, teacher, meetup_backend):
     from tests.integration.api.test_calendar import add, confirm
-    row = meetup(client, parent, date_from=meetup_day(), date_to=meetup_day(), preference="weekend_day").json()
-    assert row["slots"] == [] and "다른 날짜" in row["notice"]
+    err(meetup(client, parent, date_from=meetup_day(), date_to=meetup_day(), preference="weekend_day"), 422, "VALIDATION_FAILED")
     doc = add(meetup_backend, f"- 원 행사: {meetup_day()} ~ {meetup_day(13)}")
     confirm(client, teacher, doc, title="원 행사", day=meetup_day(), end_date=meetup_day(13))
-    row = meetup(client, parent).json()
-    assert row["slots"] == [] and row["notice"]
+    err(meetup(client, parent), 422, "VALIDATION_FAILED")
     confirm(client, teacher, doc, title="원 행사", day=meetup_day(), end_date=meetup_day(13), kind="period")
-    assert len(meetup(client, parent).json()["slots"]) == 3  # 신청 기간처럼 걸쳐 있는 일은 하루도 막지 않아요
+    row = meetup(client, parent).json()
+    assert len(row["slots"]) == 3  # 신청 기간처럼 걸쳐 있는 일은 하루도 막지 않아요
     err(client.post(meetup_url(row, "fix"), headers=parent, json={"slot_id": str(uuid4())}), 422, "VALIDATION_FAILED")
     weekend = meetup(client, parent, date_from=meetup_day(18), date_to=meetup_day(19),
                      preference="weekend_day", duration_minutes=180).json()
