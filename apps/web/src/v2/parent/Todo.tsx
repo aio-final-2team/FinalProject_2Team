@@ -87,7 +87,7 @@ function TabLine({ r, to, showWhen, note, label, sel, onPick }: { r: RequestSumm
           <>
             <span className="rmeta"><KidName r={r} /><StatusChip r={r} /></span>
             <b>{noMd(reqTitle(r.title) ?? `${TYPE_LABEL[r.type] ?? ""} 요청`)}</b>
-            {(showWhen || note) && <span className="rwhen">{[showWhen ? when(r.updated_at) : null, note].filter(Boolean).join(" · ")}</span>}
+            {showWhen && <span className="rwhen">{when(r.updated_at)}</span>}
           </>
         ) : (
           <>

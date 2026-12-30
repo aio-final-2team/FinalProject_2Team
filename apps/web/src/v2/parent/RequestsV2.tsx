@@ -18,6 +18,7 @@ import { TabRow } from "./TabRow";
 /* 12/22 성주: 투약·귀가는 요청 탭에서 빼고 홈 '오늘 확인할 일'에서 본다(고치기·취소는 그 칸을 눌러 상세에서) */
 const TYPES = ["inquiry", "consultation", "complaint"] as const;
 const CARE = new Set(["medication", "pickup"]);
+const CONSULT_MODE: Record<string, string> = { in_person: "대면", video: "화상" };
 /* 답변이 온 문의: 읽기만 하면 된다 */
 const answered = (r: Pick<RequestSummary, "type" | "status">) => r.type === "inquiry" && r.status === "sent_or_booked";
 
@@ -116,7 +117,7 @@ export function RequestsV2() {
                   {(more.mine ? mine : mine.slice(0, MINE_N)).map((r) => (
                     <Link key={r.id} className={`rrow${sel === r.id ? " picked" : ""}`} to={href(r)} onClick={(e) => pick(e, r)} aria-current={sel === r.id ? "true" : undefined}>
                       <span className="ric act" aria-hidden="true">{typeIcon(r.type)}</span>
-                      <span className="rmain"><span className="rmeta"><KidName r={r} /><span className="rwhen">{when(r.updated_at)}</span><span className="sr-only">{term(r.next_action!)}</span></span><b>{noMd(reqTitle(r.title) ?? `${TYPE_LABEL[r.type] ?? ""} 요청`)}</b></span>
+                      <span className="rmain"><span className="rmeta"><KidName r={r} /><span className="rwhen">{[when(r.updated_at), r.type === "consultation" && r.consult_mode ? CONSULT_MODE[r.consult_mode] : null].filter(Boolean).join(" · ")}</span><span className="sr-only">{term(r.next_action!)}</span></span><b>{noMd(reqTitle(r.title) ?? `${TYPE_LABEL[r.type] ?? ""} 요청`)}</b></span>
                       <span className="rgo">대화 열기</span>
                     </Link>
                   ))}

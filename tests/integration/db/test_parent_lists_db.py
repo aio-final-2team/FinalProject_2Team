@@ -70,6 +70,63 @@ def test_m028_db_parent_list_returns_consult_mode_and_start(db_client, seeded_db
     assert "consult_mode" not in items[inquiry_id]
 
 
+def test_m028_db_cancelled_and_multi_done_booking_mode(db_client, seeded_db):
+    base = datetime.now(KST).replace(minute=0, second=0, microsecond=0) - timedelta(days=5)
+
+    def add_booking(conn, rid, *, start, mode, status, created_at):
+        bid = uuid4()
+        conn.execute(text("""
+            INSERT INTO consultation_bookings(id, org_id, request_id, teacher_id, room_id, period, status,
+                                              confirmed_by, mode, video_room, created_at)
+            VALUES (:bid, :org, :rid, :teacher, :room, tstzrange(:start, :end, '[)'), :status,
+                    :teacher, :mode, :vroom, :created)
+        """), dict(bid=bid, org=seed.ORG, rid=rid, teacher=seed.TEACHER, room=seed.ROOM,
+                   start=start, end=start + timedelta(minutes=30), status=status, mode=mode,
+                   vroom=("v" * 32) if mode == "video" else None, created=created_at))
+        return bid
+
+    with seeded_db.begin() as conn:
+        # 1) video 신청 -> in_person 확정 -> 취소: 목록은 마지막 취소 예약 방식(in_person)을 보여야 함
+        switched_cancel = _insert_consult(conn, "[TEST] 화상 신청 후 대면 확정 취소", status="rejected", mode="in_person",
+                                          start=base, booking_status="cancelled")
+        conn.execute(text("UPDATE requests SET consult_mode='video' WHERE id=:id"), dict(id=switched_cancel))
+
+        # 2) 방식 미선택 신청 -> in_person 취소 -> video 재예약 취소: 최신 취소 예약(video)
+        multi_cancel = _insert_consult(conn, "[TEST] 두 번 취소된 상담", status="rejected", mode="in_person",
+                                       start=base, booking_status="cancelled")
+        conn.execute(text("UPDATE requests SET consult_mode=NULL WHERE id=:id"), dict(id=multi_cancel))
+        add_booking(conn, multi_cancel, start=base + timedelta(hours=3), mode="video",
+                    status="cancelled", created_at=base + timedelta(hours=2))
+
+        # 3) 다시 잡기 직후(needs_info): 이전 취소 예약(in_person) 대신 신청 희망 방식(video)
+        resched_open = _insert_consult(conn, "[TEST] 다시 잡기 대기 상담", status="needs_info", mode="in_person",
+                                       start=base, booking_status="cancelled")
+        conn.execute(text("UPDATE requests SET consult_mode='video' WHERE id=:id"), dict(id=resched_open))
+
+        # 4) done 2건: 더 최근 created_at(video)이 결정적으로 선택돼야 함
+        multi_done = _insert_consult(conn, "[TEST] 완료 예약 2건 상담", status="completed", mode="in_person",
+                                     start=base, booking_status="done")
+        later_start = base + timedelta(days=1)
+        add_booking(conn, multi_done, start=later_start, mode="video",
+                    status="done", created_at=base + timedelta(hours=5))
+
+        # 5) done(in_person) + confirmed(video): confirmed가 최우선
+        done_plus_confirmed = _insert_consult(conn, "[TEST] 완료 후 재확정 상담", status="sent_or_booked", mode="in_person",
+                                              start=base, booking_status="done")
+        confirmed_start = base + timedelta(days=7)
+        add_booking(conn, done_plus_confirmed, start=confirmed_start, mode="video",
+                    status="confirmed", created_at=base - timedelta(days=2))
+
+    items = {i["id"]: i for i in db_client.get(f"{BASE}/requests", headers=auth(seed.PARENT), params={"size": 100}).json()["items"]}
+    assert items[switched_cancel]["consult_mode"] == "in_person" and items[switched_cancel]["consult_start"] is None
+    assert items[multi_cancel]["consult_mode"] == "video" and items[multi_cancel]["consult_start"] is None
+    assert items[resched_open]["consult_mode"] == "video" and items[resched_open]["consult_start"] is None
+    assert items[multi_done]["consult_mode"] == "video"
+    assert datetime.fromisoformat(items[multi_done]["consult_start"]) == later_start
+    assert items[done_plus_confirmed]["consult_mode"] == "video"
+    assert datetime.fromisoformat(items[done_plus_confirmed]["consult_start"]) == confirmed_start
+
+
 def test_m110_seed_documents_sets_and_backfills_display_title_without_overwriting_rename(db_client, seeded_db):
     with seeded_db.begin() as conn:
         seed_documents(conn)
@@ -77,6 +134,22 @@ def test_m110_seed_documents_sets_and_backfills_display_title_without_overwritin
     def jan_menus():
         docs = db_client.get(f"{BASE}/documents", headers=auth(seed.PARENT), params={"size": 100}).json()["items"]
         return [d for d in docs if d["doc_type"] == "menu" and d["effective_from"] == "2027-01-04"]
+
+    def non_menu_titles():
+        with seeded_db.connect() as conn:
+            return conn.execute(text("""
+                SELECT title, doc_type, display_title FROM documents
+                WHERE org_id=:org AND is_virtual=true AND status='active' AND doc_type<>'menu'
+                  AND id <> ALL(CAST(:demo_ids AS uuid[]))
+            """), dict(org=seed.ORG, demo_ids=[seed.MENU, seed.NOTICE, seed.OLD_NOTICE])).mappings().all()
+
+    def menu_titles():
+        with seeded_db.connect() as conn:
+            return conn.execute(text("""
+                SELECT title, display_title FROM documents
+                WHERE org_id=:org AND is_virtual=true AND status='active' AND doc_type='menu'
+                  AND id <> ALL(CAST(:demo_ids AS uuid[]))
+            """), dict(org=seed.ORG, demo_ids=[seed.MENU, seed.NOTICE, seed.OLD_NOTICE])).mappings().all()
 
     expected = {
         "1월 오전 간식표 (1/04부터)",
@@ -86,6 +159,8 @@ def test_m110_seed_documents_sets_and_backfills_display_title_without_overwritin
     first = jan_menus()
     assert {d["display_title"] for d in first} == expected
     assert all(d["title"] == "식단표 · 1/4" for d in first)
+    assert all(row["display_title"] for row in menu_titles())
+    assert non_menu_titles() and all(row["display_title"] is None for row in non_menu_titles())
 
     # 하나는 NULL(옛 시드 상태), 하나는 교사가 수동으로 고친 제목으로 두고 재시드한다.
     cleared, renamed = first[0]["id"], first[1]["id"]
@@ -97,6 +172,7 @@ def test_m110_seed_documents_sets_and_backfills_display_title_without_overwritin
     second = {d["id"]: d for d in jan_menus()}
     assert second[cleared]["display_title"] == first[0]["display_title"]
     assert second[renamed]["display_title"] == "[TEST] 선생님이 바꾼 제목"
+    assert all(row["display_title"] is None for row in non_menu_titles())
 
 
 def test_m011_db_notice_review_returns_full_masked_text_and_completes_on_confirm(db_client, seeded_db):

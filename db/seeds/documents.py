@@ -50,7 +50,7 @@ def seed_documents(connection) -> dict[str, list[str]]:
         if meta.classroom_keys and not classrooms:
             skipped.append(meta.id)
             continue
-        display_title = meta.title.strip()[:MAX_DISPLAY_TITLE].strip() or None
+        display_title = (meta.title.strip()[:MAX_DISPLAY_TITLE].strip() or None) if meta.doc_type == "menu" else None
         document_id = connection.scalar(text("""
             INSERT INTO documents (org_id, title, display_title, doc_type, visibility, source, effective_from, status,
                                    ingest_status, content_sha256, is_virtual)

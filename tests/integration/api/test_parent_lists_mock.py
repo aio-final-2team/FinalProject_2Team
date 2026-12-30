@@ -68,6 +68,69 @@ def test_m028_consultation_mode_in_parent_list_across_lifecycle(client, parent, 
     assert after_done["consult_start"] == after_book["consult_start"]
 
 
+def test_m028_cancelled_consultation_shows_last_booked_mode_matching_detail(client, parent, teacher, monkeypatch):
+    monkeypatch.setattr(config, "settings", replace(config.settings, optional_features=True))
+
+    def book_first_slot(rid, mode):
+        detail = client.get(f"{BASE}/requests/{rid}", headers=parent).json()
+        proposed = [s for s in detail["consultation"]["slots"] if s["status"] == "proposed"]
+        slot_id = proposed[0]["id"]
+        choose = client.post(f"{BASE}/requests/{rid}/slot-choices", headers=parent, json={"slot_ids": [slot_id]})
+        assert choose.status_code == 200, choose.text
+        card = next(c for c in store.cards_of(UUID(rid)) if c.kind == "consult_slots")
+        booked = client.post(f"{BASE}/cards/{card.id}/bookings", headers=teacher,
+                             json={"version": card.version, "slot_id": slot_id, "mode": mode})
+        assert booked.status_code == 200, booked.text
+        return booked.json()["booking"]["id"]
+
+    # Case A: video 신청 -> in_person 확정 -> 취소(reschedule=False)
+    rid_a = _make_consult(client, parent, "[TEST] 화상 신청 후 대면 확정 취소", mode="video")
+    bid_a = book_first_slot(rid_a, "in_person")
+    cancel_a = client.post(f"{BASE}/consultations/{bid_a}/cancel", headers=parent,
+                           json={"reason": "[TEST] 일정 변경", "reschedule": False})
+    assert cancel_a.status_code == 200, cancel_a.text
+    item_a = _list_by_id(client, parent)[rid_a]
+    detail_a = client.get(f"{BASE}/requests/{rid_a}", headers=parent).json()
+    assert item_a["consult_start"] is None
+    assert item_a["consult_mode"] == "in_person"
+    assert detail_a["consultation"]["cancellations"][-1]["mode"] == "in_person"
+
+    # Case B: 방식 미선택 신청 -> in_person 확정 -> video 변경 -> 취소(reschedule=False)
+    rid_b = _make_consult(client, parent, "[TEST] 방식 미선택 후 화상 변경 취소", mode=None)
+    bid_b = book_first_slot(rid_b, "in_person")
+    patch_b = client.patch(f"{BASE}/consultations/{bid_b}/mode", headers=teacher, json={"mode": "video"})
+    assert patch_b.status_code == 200, patch_b.text
+    cancel_b = client.post(f"{BASE}/consultations/{bid_b}/cancel", headers=teacher,
+                           json={"reason": "[TEST] 사정으로 취소", "reschedule": False})
+    assert cancel_b.status_code == 200, cancel_b.text
+    item_b = _list_by_id(client, parent)[rid_b]
+    detail_b = client.get(f"{BASE}/requests/{rid_b}", headers=parent).json()
+    assert item_b["consult_start"] is None
+    assert item_b["consult_mode"] == "video"
+    assert detail_b["consultation"]["cancellations"][-1]["mode"] == "video"
+
+    # Case C: video 신청 -> in_person 확정 -> 다시 잡기(reschedule=True) -> video 재확정 -> 취소
+    rid_c = _make_consult(client, parent, "[TEST] 다시 잡기 뒤 재취소", mode="video")
+    bid_c1 = book_first_slot(rid_c, "in_person")
+    resched = client.post(f"{BASE}/consultations/{bid_c1}/cancel", headers=parent,
+                          json={"reason": "[TEST] 다른 시간 희망", "reschedule": True})
+    assert resched.status_code == 200, resched.text
+    mid_c = _list_by_id(client, parent)[rid_c]
+    assert mid_c["status"] == "needs_info"
+    assert mid_c["consult_start"] is None
+    assert mid_c["consult_mode"] == "video"
+
+    bid_c2 = book_first_slot(rid_c, "video")
+    cancel_c2 = client.post(f"{BASE}/consultations/{bid_c2}/cancel", headers=parent,
+                            json={"reason": "[TEST] 최종 취소", "reschedule": False})
+    assert cancel_c2.status_code == 200, cancel_c2.text
+    item_c = _list_by_id(client, parent)[rid_c]
+    detail_c = client.get(f"{BASE}/requests/{rid_c}", headers=parent).json()
+    assert item_c["consult_start"] is None
+    assert item_c["consult_mode"] == "video"
+    assert detail_c["consultation"]["cancellations"][-1]["mode"] == "video"
+
+
 def test_m011_notice_review_keeps_full_masked_text_and_completes_on_confirm(client, parent, teacher, monkeypatch):
     monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="a"))
     body = ("[TEST] 오늘 아침 병원 진료 때문에 10시 30분쯤 늦게 등원할 예정입니다. 연락처 010-9876-5432\n"
