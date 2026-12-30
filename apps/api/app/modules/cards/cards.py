@@ -899,6 +899,10 @@ def reassign(user, card_id, body):
         if req:
             req["assignee_id"] = target["id"]
             intake.assign(connection, user.org_id, req["id"], target["id"])
+        if card["links"]:
+            store.hand_over_dispatches(
+                connection, user.org_id, sorted({r["dispatch_id"] for r in card["links"]}), target["id"]
+            )
         # 미해제 agent_holds는 locked에서 이미 차단했다.
         reset = _move(connection, card, req, target["id"])
         if left:

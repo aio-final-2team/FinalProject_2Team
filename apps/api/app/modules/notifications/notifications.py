@@ -56,50 +56,68 @@ def followup_event(conn, req, source, *, retry=False):
         return dict(id=event["added_id"], created_at=event["added_at"])
 
 
-def missing_followups(connection):
-    """담임 없이 접수한 추가 글 중 아직 알리지 못한 판마다 열린 카드 하나만 찾는다."""
-    rows = connection.execute(text("""
+def _followup_cards(connection, *, org_id=None, card_id=None):
+    # 복구 목록과 접수 잠금 안의 재확인에서 같은 순서로 현재 카드 담당을 고른다.
+    scope = "" if card_id is None else """
+          AND r.org_id=:org AND (r.incident_id,r.input_version) IN (
+              SELECT incident_id,input_version FROM agent_reviews WHERE org_id=:org AND card_id=:card)
+    """
+    return connection.execute(text(f"""
         SELECT DISTINCT ON (r.org_id,r.incident_id,r.input_version)
-          r.org_id,r.dispatch_id,r.card_id,r.incident_id,r.input_version
+          r.org_id,r.dispatch_id,r.card_id,r.incident_id,r.input_version,c.assignee_id
         FROM agent_reviews r JOIN agent_dispatch d ON (d.org_id,d.id)=(r.org_id,r.dispatch_id)
+        JOIN cards c ON (c.org_id,c.id,c.request_id)=(r.org_id,r.card_id,r.incident_id)
         JOIN events m ON m.org_id=r.org_id AND m.request_id=r.incident_id AND m.action='message_added'
           AND m.detail->>'message_id'=r.input_version::text
-        WHERE d.source_kind='request' AND d.teacher_id IS NULL
+        WHERE d.source_kind='request'
           AND r.card_id IS NOT NULL AND r.kind<>'director_report' AND r.status IN ('unassigned','pending')
-          AND (r.assignee_id IS NOT NULL OR EXISTS (
-              SELECT FROM users WHERE org_id=r.org_id AND role='director' AND is_active))
+          AND c.status IN ('unassigned','pending')
           AND NOT EXISTS (
               SELECT FROM agent_dispatch s WHERE s.org_id=r.org_id AND s.incident_id=r.incident_id
                 AND s.input_version=r.input_version AND s.status IN ('open','escalated'))
-        ORDER BY r.org_id,r.incident_id,r.input_version,r.assignee_id IS NULL,r.seq,r.created_at,r.id
-    """)).all()
+          {scope}
+        ORDER BY r.org_id,r.incident_id,r.input_version,c.assignee_id IS NULL,r.seq,r.created_at,r.id
+    """), dict(org=org_id, card=card_id)).all()
+
+
+def missing_followups(connection):
+    """추가 글 중 아직 알리지 못한 판마다 현재 담당이 있는 열린 카드를 우선 찾는다."""
     pending = []
-    for row in rows:
+    for row in _followup_cards(connection):
         req = dict(org_id=row.org_id, id=row.incident_id)
         event = followup_event(connection, req, dict(input_version=row.input_version), retry=True)
-        if event and not _followup_notified(connection, req, event):
+        card = dict(id=row.card_id, assignee_id=row.assignee_id)
+        recipient = _followup_recipient(connection, req, card)
+        if event and recipient and not _followup_notified(connection, req, event, card, recipient):
             pending.append(row)
     return pending
 
 
-def _followup_notified(connection, req, event):
+def _followup_notified(connection, req, event, card, recipient):
+    # 같은 수신자에게는 한 번만, 같은 카드로 이미 알린 글은 재배정 알림으로 이어 간다.
+    # 다른 수신자와 형제 카드의 알림은 현재 담당에게 필요한 알림을 대신하지 않는다.
     return connection.scalar(text("""
         SELECT EXISTS (SELECT FROM notifications WHERE org_id=:org AND request_id=:rid
-          AND kind='parent_message' AND dedupe_key='event:'||:event||':'||recipient_id)
-    """), dict(org=req["org_id"], rid=req["id"], event=event["id"]))
+          AND kind='parent_message' AND dedupe_key='event:'||:event||':'||recipient_id
+          AND (card_id=:card OR recipient_id=:recipient))
+    """), dict(org=req["org_id"], rid=req["id"], event=event["id"], card=card["id"], recipient=recipient))
+
+
+def _followup_recipient(connection, req, card, *, lock=False):
+    return connection.scalar(text("""
+        SELECT id FROM users WHERE org_id=:org AND is_active AND
+          ((CAST(:teacher AS uuid) IS NULL AND role='director') OR (id=:teacher AND role IN ('teacher','director')))
+        ORDER BY id LIMIT 1
+    """ + (" FOR SHARE" if lock else "")), dict(org=req["org_id"], teacher=card["assignee_id"]))
 
 
 def enqueue_missing_followup(connection, event, req, card):
-    # 접수 잠금 안에서 묶인 글의 원래 이력 번호로 재확인한다. 재배정·동시 순회로 수신자가 바뀔 수 있다.
-    if _followup_notified(connection, req, event):
-        return
-    recipient = connection.scalar(text("""
-        SELECT id FROM users WHERE org_id=:org AND is_active AND
-          ((CAST(:teacher AS uuid) IS NULL AND role='director') OR (id=:teacher AND role='teacher'))
-        ORDER BY id LIMIT 1 FOR SHARE
-    """), dict(org=req["org_id"], teacher=card["assignee_id"]))
-    if recipient:
-        enqueue(connection, dict(event, card_id=card["id"]), req, recipient, "parent_message")
+    # 접수 잠금 안에서 형제 카드까지 다시 고른다. 목록 뒤 다른 카드를 재배정했을 수도 있다.
+    for row in _followup_cards(connection, org_id=req["org_id"], card_id=card["id"]):
+        card = dict(id=row.card_id, assignee_id=row.assignee_id)
+        recipient = _followup_recipient(connection, req, card, lock=True)
+        if recipient and not _followup_notified(connection, req, event, card, recipient):
+            enqueue(connection, dict(event, card_id=card["id"]), req, recipient, "parent_message")
 
 
 def notify_event(connection, event, req, card):

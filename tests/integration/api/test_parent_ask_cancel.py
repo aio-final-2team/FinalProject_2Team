@@ -110,6 +110,7 @@ def test_request_list_exposes_copied_from_for_sibling_copies(client, parent):
     from uuid import uuid4
     from app.mock import store
 
+    today = store.now().date()  # 지난 날은 접수하지 않으니 박힌 TODAY 대신 돌리는 날을 써요
     origin = uuid4()
     res = client.post(
         "/api/v1/requests",
@@ -119,7 +120,7 @@ def test_request_list_exposes_copied_from_for_sibling_copies(client, parent):
             "type": "medication",
             "body": "[TEST] 형제 복사 약",
             "child_id": str(seed.CHILD),
-            "care_date": TODAY.isoformat(),
+            "care_date": today.isoformat(),
         },
     )
     assert res.status_code == 202, res.text
