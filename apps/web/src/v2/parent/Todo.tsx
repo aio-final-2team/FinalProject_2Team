@@ -14,7 +14,7 @@ import { kstDate, kstDay, useCalendar, useChecking, type CalendarItem } from "@/
 import { noMd } from "@/domain/notes";
 import { term } from "@/domain/wording";
 import { Ic } from "./ParentV2Layout";
-import { consultStart, isOpen, useChild, useMe, useTodayRequests, when } from "./data";
+import { consultStart, isOpen, useChild, useTodayRequests, when } from "./data";
 import { BState } from "./BState";
 
 export type StatusKind = "me" | "wait" | "done" | "off";
@@ -129,7 +129,7 @@ export function splitByStatus(rs: RequestSummary[]) {
 /** 오늘 확인할 일: 오늘 하원·투약 칸 + 보호자 차례인 요청(같은 일은 한 줄로 묶음). 홈과 웹 오른쪽 칸이 같이 쓴다 */
 export function TodayTodo({ className = "", rail = false, note, noted = true, afterNote }: { className?: string; rail?: boolean; note?: ReactNode; noted?: boolean; afterNote?: ReactNode }) {
   const { actNow: all, items, reqs } = useTodayRequests();
-  const multipleChildren = (useMe().data?.children.length ?? 0) > 1;
+  const multipleChildren = useChild().kids.length > 1;
   const acts = all.filter((r) => r.type !== "medication" && r.type !== "pickup");
   const careOf = (type: "pickup" | "medication") => {
     /* 12/24 오늘 할 일만(care_date). care_date가 없는 옛 응답은 지금처럼 센다 */
