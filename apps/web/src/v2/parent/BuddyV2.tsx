@@ -567,6 +567,7 @@ function Draft({ kind: first, body: firstBody, date, dates: firstDates, closed: 
     const currentPerson = personFrom(currentCare, told);
 
     // 3. 읽은 뒤의 날짜·칸·약으로 되물을 것을 한 번에 모은다.
+    if (kind === "pickup" && currentCare.pickup_method === "bus" && typed.pickup_method !== "bus") asks.push("통학버스 하원이 맞는지 하원 방법에서 직접 눌러 확인해 주세요.");
     if (urgent && !readUrgent) asks.push("급한 일이면 답을 기다리지 말고 바로 전화해 주세요.");
     if (list.length > 1 && (list.length > 5 || list.length * now.length > 60)) asks.push("한 번에 약 5개, 모두 60번까지 전할 수 있어요. 나눠서 보내 주세요.");
     if (list.length > 1) list.forEach((m, i) => { if (!m.medication_name?.trim()) asks.push(`${i + 1}번째 약 이름을 적어 주세요.`); });
@@ -621,6 +622,7 @@ function Draft({ kind: first, body: firstBody, date, dates: firstDates, closed: 
             <button type="button" className={`chip${!isBus ? " on" : ""}`} aria-pressed={!isBus} onClick={() => setCare({ pickup_method: "person" })}>직접 하원</button>
             <button type="button" className={`chip${isBus ? " on" : ""}`} aria-pressed={isBus} onClick={() => dropWho({ pickup_method: "bus", pickup_name: undefined, pickup_relation: undefined })}>통학버스</button>
           </span>
+          {isBus && typed.pickup_method !== "bus" && <p className="small" role="status" style={{margin:"4px 0 0",color:"var(--danger)"}}>글에서 통학버스로 읽었어요. 통학버스가 맞으면 위 단추를 눌러 확인해 주세요.</p>}
           {isBus && busInfo.isSuccess && busInfo.data?.outbound_bus_assigned === false && <p className="small" role="status" style={{ margin: "4px 0 0", color: "var(--danger)" }}>하원 통학버스 배정이 등록돼 있지 않아요. 선생님이 먼저 확인해요.</p>}
           {isBus && busInfo.isSuccess && busInfo.data?.outbound_bus_assigned === true && busInfo.data.outbound_bus_stop_name && <p className="small" style={{ margin: "4px 0 0" }}>배정 정류장: {busInfo.data.outbound_bus_stop_name}</p>}
         </dd></>}

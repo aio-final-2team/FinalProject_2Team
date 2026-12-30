@@ -144,13 +144,16 @@ test('[TEST] 원장 화면은 배정 버스에 경고를 띄우지 않고 미배
   assert.match(confirmWarn, /disabled=""[^>]*>확인했어요/);
 });
 
-test('[TEST] 묻고 전하기 확인 카드는 AI 값이나 단추로만 통학버스를 고르고 글 속 낱말은 찾지 않아요', async () => {
+test('[TEST] 묻고 전하기 확인 카드는 AI 제안을 직접 확인하고 글 속 낱말은 찾지 않아요', async () => {
   globalThis.busCreated = [];
   globalThis.busData = { outbound_bus_assigned: false };
   const withAi = makeDraft({ kind: 'pickup', body: '내일 16시에 하원해요', date: '2026-12-31', parsed: true, fill: { pickup_method: 'bus' } });
   const treeAi = withAi();
   assert.equal(find(treeAi, (n) => n.props?.['aria-label'] === '오는 분'), undefined);
   await button(treeAi, '보내기').props.onClick();
+  assert.equal(globalThis.busCreated.length, 0);
+  button(withAi(), '통학버스').props.onClick();
+  await button(withAi(), '보내기').props.onClick();
   assert.equal(globalThis.busCreated[0].pickup_method, 'bus');
 
   const plainBusText = makeDraft({ kind: 'pickup', body: '오늘 16시 버스로 하원해요', date: '2026-12-30', parsed: true, fill: {} });
@@ -187,4 +190,17 @@ test('[TEST] 보호자 요청 상세는 버스 하원을 미등록 방문자처�
   const warnHtml = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(RequestThread, { requestId: 'b1' })));
   assert.match(warnHtml, /하원 통학버스 배정이 등록돼 있지 않아요/);
   assert.doesNotMatch(warnHtml, /등록되지 않은 분/);
+});
+
+test('[TEST] AI가 미리 고른 버스는 보호자가 방법을 직접 누르기 전에는 접수되지 않아요',async()=>{
+ globalThis.busCreated=[];
+ const draw=makeDraft({body:'[TEST] 통학버스로 하원해요',fill:{pickup_method:'bus'},date:'2026-12-30',parsed:true});
+ await button(draw(),'보내기').props.onClick();
+ await new Promise(setImmediate);
+ assert.equal(globalThis.busCreated.length,0);
+ button(draw(),'통학버스').props.onClick();
+ await button(draw(),'보내기').props.onClick();
+ await new Promise(setImmediate);
+ assert.equal(globalThis.busCreated.length,1);
+ assert.equal(globalThis.busCreated[0].pickup_method,'bus');
 });
