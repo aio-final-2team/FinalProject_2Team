@@ -197,7 +197,7 @@ function PastNotes({ childId, today }: { childId: string; today: string }) {
           </div>
         ))
       ) : !qs.isError ? (
-        <p className="small" style={{ textAlign: "center", margin: 0 }}>최근 {PAST_DAYS}일 동안 받은 알림장이 없어요.</p>
+        <p className="small" style={{ textAlign: "center", margin: 0 }}>{hasNextPage ? `최근 ${PAST_DAYS}일 동안 받은 알림장이 없어요.` : "지난 알림장이 아직 없어요."}</p>
       ) : null)}
       {open && !loading && (qs.isError ? <>
         <p className="small">지난 알림장을 다 불러오지 못했어요.</p>
