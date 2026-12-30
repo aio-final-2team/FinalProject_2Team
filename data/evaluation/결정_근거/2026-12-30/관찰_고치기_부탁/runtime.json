@@ -1,0 +1,37 @@
+{
+  "test": "[TEST]",
+  "measured_on": "2026-12-30",
+  "today": "2026-12-30",
+  "model": "gpt-6-luna",
+  "image_id": "sha256:e619cd5eda992f969a278c6510d0b236c6cfad4cb5e7925ec880e6fb1e7527d9",
+  "workers": 3,
+  "rounds": 3,
+  "cases": 42,
+  "rows": 252,
+  "order": [
+    "old1",
+    "new1",
+    "old2",
+    "new2",
+    "old3",
+    "new3"
+  ],
+  "freeze_sha256": "98ba42bb85426d312e535b41bf82c5f4cbf3743397dccb9e9be55f0407f4fd5d",
+  "freeze_at": "2026-12-30T15:29:06+09:00",
+  "initial_job": {
+    "exit_code": 0,
+    "elapsed_seconds": 614
+  },
+  "database": "실행 코드의 DB와 모델 기록 저장을 쓰지 않았어. DATABASE_URL은 연결할 수 없는 주소이고 DATA_BACKEND=mock이야.",
+  "retry": "모델의 기존 전송 재시도만 유지했어. 측정기가 문항을 다시 시도하거나 버리지 않았어.",
+  "sampling": "모델 호출 매개변수는 각 판 agents/llm.py의 기본값 그대로야. 별도 temperature나 seed를 넣지 않았어.",
+  "models_by_role": {
+    "GATHER": [
+      "gpt-6-luna"
+    ]
+  },
+  "model_calls_by_version": {
+    "old": 144,
+    "new": 143
+  }
+}
