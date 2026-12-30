@@ -141,7 +141,7 @@ def test_login_and_me_keep_contract(client, login_id, role):
     assert claims["org"] == str(seed.ORG) and claims["role"] == role and claims["ver"] == 0
     me = client.get(BASE + "/me", headers={"Authorization": "Bearer " + body["access_token"]})
     assert me.status_code == 200
-    assert me.json() == {key: body[key] for key in ("user", "children", "memberships")}
+    assert me.json() == {key: body[key] for key in ("user", "children", "memberships")} | {"org_phone": None}
 
 
 @pytest.mark.parametrize("start,end,allowed", [(-2, -1, False), (0, 0, True), (1, 2, False)])
