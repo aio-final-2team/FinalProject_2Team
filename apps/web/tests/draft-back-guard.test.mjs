@@ -7,7 +7,7 @@ const native = await readFile(new URL('../src/app/native.ts', import.meta.url), 
 
 test('선생님 화면의 헤더 뒤로와 왼쪽 밀기가 같은 초안 확인을 써요', () => {
   assert.match(appFeel, /const dirty = \(\) =>/);
-  assert.match(appFeel, /askBeforeLeaving\(go\)/);
+  assert.match(appFeel, /askBeforeLeaving\(go, back\)/);
   assert.match(appFeel, /\.hd \.back:not\(:disabled\)/);
   assert.match(appFeel, /e\.preventDefault\(\);\s*e\.stopImmediatePropagation\(\)/);
   assert.match(appFeel, /쓰던 글을 지우고 나갈까요\?/);

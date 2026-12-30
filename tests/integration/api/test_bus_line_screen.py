@@ -129,10 +129,10 @@ def test_bus_page_before_the_run_names_stops_only(live, monkeypatch):
 def test_waiting_for_first_position(live, run):
     page, open_page, _ = live
     open_page("parent", "/parent/home")
-    card(page).get_by_text("버스 위치를 받고 있어요").wait_for()
+    card(page).get_by_text("아직 버스 위치가 없어요").wait_for()
     assert not card(page).locator(".busdot").count()
     card(page).click()
-    sheet = page.get_by_role("dialog", name="버스 위치를 받고 있어요")
+    sheet = page.get_by_role("dialog", name="아직 버스 위치가 없어요")
     sheet.wait_for()
     assert sheet.get_by_role("listitem").count() == 4 and not sheet.locator(".busdot").count()
 

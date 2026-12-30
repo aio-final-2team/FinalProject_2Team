@@ -65,12 +65,14 @@ def test_typed_chip_label_keeps_the_open_pickup_form_and_uses_the_plan(tour):
     assert not seen["console"] and not seen["http"], seen
 
 
-def test_clicked_reply_chip_keeps_typed_text_and_opens_the_reply_form(tour):
+def test_clicked_reply_chip_keeps_typed_text_and_opens_the_reply_form(tour, client, teacher, parent):
     """[TEST] 실제 답장 칩만 답장 입력을 열고, 입력창에 쓰던 같은 문구도 남긴다."""
     page, seen = tour
     asks = []
     page.on("request", lambda r: asks.append(r) if r.url.endswith("/api/v1/parent/ask") else None)
-    page.goto("http://localhost/parent/buddy?note=2026-12-21")
+    from tests.integration.api.test_daily_notes import sent_child_note
+    note = sent_child_note(client, teacher)
+    page.goto(f"http://localhost/parent/buddy?note={note['note_date']}")
     box = page.get_by_label("유치온 친구에게 말하기")
     text = "선생님께 답장 쓸게요"
     box.fill(text)
@@ -80,8 +82,13 @@ def test_clicked_reply_chip_keeps_typed_text_and_opens_the_reply_form(tour):
     say(page, "[TEST] 내일은 조금 늦어요.")
     card = page.get_by_role("region", name="보내기 전에 확인")
     card.wait_for()
-    assert "알림장 답장" in card.inner_text()
+    assert not card.get_by_role("group", name="요청 종류").count()  # #937: 종류 이름 대신 전송 경로를 확인해요.
     assert card.get_by_label("선생님께 보낼 말").input_value() == "[TEST] 내일은 조금 늦어요."
+    with page.expect_response(lambda r: r.request.method == "POST" and r.url.endswith(f"/daily-notes/{note['id']}/replies")) as done:
+        card.get_by_role("button", name="보내기", exact=True).click()
+    assert done.value.status == 202
+    detail = client.get(f"{BASE}/requests/{done.value.json()['request_id']}", headers=parent).json()
+    assert detail["request"]["type"] == "inquiry" and detail["request"]["source_note"]["note_id"] == note["id"]
     assert not asks and not seen["console"] and not seen["http"], seen
 
 
@@ -161,13 +168,18 @@ def test_pickup_whose_day_is_unclear_is_asked_not_sent_as_today(tour, planner):
 def test_medication_with_dose_opens_card_with_date(tour, planner):
     page, seen = tour
     from app.core.parent_ask import kst_today
-    planner.plans["5ml"] = {"look": [], "send": {"type": "medication", "date": kst_today().isoformat()}, "risk_level": "normal"}
+    planner.plans["5ml"] = {"look": [], "send": {"type": "medication", "date": kst_today().isoformat(), "care": {"medication_name": "감기약", "medication_dose": "5ml", "medication_time": "간식 먹은 뒤"}}, "risk_level": "normal"}
     page.goto("http://localhost/parent/buddy")
     say(page, "[TEST] 간식 먹은 뒤 감기약 5ml 먹여 주세요")
     card = page.get_by_role("region", name="보내기 전에 확인")
     card.wait_for()
     text = card.inner_text()
-    assert "투약으로 보내요" in text and "오늘(" in text, text
+    assert "오늘(" in text, text
+    with page.expect_response(lambda r: r.request.method == "POST" and r.url.endswith("/api/v1/requests")) as done:
+        card.get_by_role("button", name="보내기", exact=True).click()
+    assert done.value.status == 202
+    payload = done.value.request.post_data_json
+    assert (payload["type"], payload["care_date"], payload["medication_dose"]) == ("medication", kst_today().isoformat(), "5ml")
     assert not seen["console"] and not seen["http"], (seen["console"], seen["http"])
 
 
@@ -181,10 +193,15 @@ def test_model_down_lets_the_parent_pick_the_kind_instead_of_guessing_from_words
     card = page.get_by_role("region", name="보내기 전에 확인")
     card.wait_for()
     assert f"{BASE}/parent/ask" in posts
-    kinds = card.get_by_role("group", name="요청 종류")
-    assert kinds.is_visible() and "투약으로 보내요" not in card.inner_text()
-    kinds.get_by_role("button", name="하원").click()
-    assert "하원으로 보내요" in card.inner_text() and card.get_by_role("textbox", name="오는 분").is_visible()
+    # #937: 못 정한 종류는 문의로 전하고, 보호자 글을 그대로 보존해요.
+    assert not card.get_by_role("group", name="요청 종류").count()
+    assert not card.get_by_role("textbox", name="오는 분", exact=True).count()
+    with page.expect_response(lambda r: r.request.method == "POST" and r.url.endswith("/api/v1/requests")) as done:
+        card.get_by_role("button", name="보내기", exact=True).click()
+    assert done.value.status == 202
+    payload = done.value.request.post_data_json
+    assert payload["type"] == "inquiry" and payload["body"] == "[TEST] 감기약을 보내려면 어떻게 해야 해요?"
+    assert "care_date" not in payload
     assert not seen["console"] and not seen["http"], (seen["console"], seen["http"])
 
 
@@ -193,7 +210,13 @@ def test_model_down_still_sends_a_hurt_child_to_the_teacher_first(tour, planner)
     page.goto("http://localhost/parent/buddy")
     say(page, "[TEST] 하늘이가 어제 원에서 다쳤어요")
     page.get_by_text("선생님이 바로 확인하실 수 있게 먼저 전해 드릴게요").wait_for()
-    assert "문의로 보내요" in page.get_by_role("region", name="보내기 전에 확인").inner_text()
+    card = page.get_by_role("region", name="보내기 전에 확인")
+    assert not card.get_by_role("group", name="요청 종류").count()
+    with page.expect_response(lambda r: r.request.method == "POST" and r.url.endswith("/api/v1/requests")) as done:
+        card.get_by_role("button", name="보내기", exact=True).click()
+    assert done.value.status == 202
+    assert done.value.request.post_data_json["type"] == "inquiry"
+    assert done.value.request.post_data_json["body"] == "[TEST] 하늘이가 어제 원에서 다쳤어요"
     assert not seen["console"] and not seen["http"], (seen["console"], seen["http"])
 
 
@@ -507,15 +530,28 @@ def test_returned_medication_does_not_hide_the_one_given_today(tour, client, par
     assert [("먹인 약" in t, "돌려보낸 약" in t) for t in lines.all_inner_texts()] == [(True, False), (False, True)], lines.all_inner_texts()
 
 
-def test_continuing_a_finished_medication_lets_ai_decide_the_kind(tour, planner):
+def test_continuing_a_finished_medication_lets_ai_decide_the_kind(tour, planner, client, parent, teacher):
     """먹인 투약에서 '이어서 새로 말하기'로 "취소해 주세요"를 쓰면 새 투약 부탁 카드가 뜨던 것. 앞 종류를 강제하지 않고 계획을 따른다"""
     page, seen = tour
     planner.plans["취소해"] = {"look": [], "send": {"type": "inquiry", "date": None}, "risk_level": "urgent"}
-    page.goto("http://localhost/parent/buddy?type=medication&prev=00000000-0000-4000-8000-0000000000ab")
+    from uuid import uuid4
+    made = client.post(f"{BASE}/requests", headers=parent, json={"client_request_id": str(uuid4()), "child_id": str(seed.CHILD),
+                       "type": "medication", "body": "[TEST] 감기약", "medication_name": "감기약", "medication_dose": "5ml", "medication_time": "점심"})
+    previous = made.json()["request"]["id"]
+    for step in ("confirm", "complete"):
+        version = client.get(f"{BASE}/requests/{previous}", headers=teacher).json()["care"]["version"]
+        assert client.post(f"{BASE}/requests/{previous}/care-decisions", headers=teacher, json={"decision": step, "version": version}).status_code == 200
+    page.goto(f"http://localhost/parent/buddy?type=medication&prev={previous}")
     say(page, "[TEST] 아니 잠깐만요 내일 먹이는 거였는데 벌써 먹였어요?? 취소해주세요")
     card = page.get_by_role("region", name="보내기 전에 확인")
     card.wait_for()
-    assert "문의로 보내요" in card.inner_text() and not card.get_by_label("약", exact=True).count(), card.inner_text()
+    assert not card.get_by_label("약", exact=True).count(), card.inner_text()
+    with page.expect_response(lambda r: r.request.method == "POST" and r.url.endswith("/api/v1/requests")) as done:
+        card.get_by_role("button", name="보내기", exact=True).click()
+    assert done.value.status == 202
+    payload = done.value.request.post_data_json
+    assert payload["type"] == "inquiry"
+    assert payload["previous_request_id"] == previous
     assert planner.sent, "AI 계획을 거치지 않았어요"
     assert not seen["console"] and not seen["http"], (seen["console"], seen["http"])
 

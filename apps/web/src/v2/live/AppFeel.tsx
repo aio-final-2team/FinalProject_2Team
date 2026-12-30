@@ -103,8 +103,8 @@ function EdgeBack() {
         window.setTimeout(reset, b.tagName === "BUTTON" ? 0 : 700);
       }, reduced() ? 60 : 200); /* 묻는 창이 쌓은 기록이 먼저 걷힌 뒤에 옮긴다 */
     };
-    const askBeforeLeaving = (leaveBack: () => void) => {
-      if (!dirty() || busyScreen()) return false;
+    const askBeforeLeaving = (leaveBack: () => void, button?: HTMLElement | null) => {
+      if (button?.dataset.keepsDraft === "true" || !dirty() || busyScreen()) return false;
       leave.current = leaveBack;
       setAsk(true);
       return true;
@@ -114,7 +114,7 @@ function EdgeBack() {
       const target = (e.target as Element | null)?.closest<HTMLElement>(".v2.v2-in:not(.split)>.scr .hd .back:not(:disabled)");
       if (!target) return;
       if (allowBack === target) { allowBack = null; return; }
-      if (askBeforeLeaving(() => { back = target; box = target.closest<HTMLElement>(".v2.v2-in:not(.split)>.scr"); go(); })) {
+      if (askBeforeLeaving(() => { back = target; box = target.closest<HTMLElement>(".v2.v2-in:not(.split)>.scr"); go(); }, target)) {
         e.preventDefault();
         e.stopImmediatePropagation();
       }
@@ -161,7 +161,7 @@ function EdgeBack() {
       if (!was) return;
       const quick = v > 0.4 && dx > 40 && e.timeStamp - tp < 80 && e.timeStamp - t0 < 600;
       if (dx < innerWidth * 0.35 && !quick) { home(); return; }
-      if (askBeforeLeaving(go)) { home(); return; }
+      if (askBeforeLeaving(go, back)) { home(); return; }
       go();
     };
     document.addEventListener("click", click, true);

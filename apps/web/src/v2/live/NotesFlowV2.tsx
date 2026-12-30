@@ -290,7 +290,7 @@ function ActivityStep({ onBack, onStarted, onDraftGone, redoInput, inputId }: {
   const photoOf = (id: string | null) => (photos.data?.items ?? []).find((p) => p.id === id)?.file_url;
   return (
     <>
-      <header className="hd sm"><div className="f1"><button type="button" className="back" disabled={working} onClick={back}><Back />알림장 자료</button><h1>{working ? "초안 만드는 중" : redoInput ? "초안 다시 만들기" : "활동 고르기"}</h1></div></header>
+      <header className="hd sm"><div className="f1"><button type="button" className="back" data-keeps-draft={manualOpen && manual === loadAct(cls, today) ? "true" : undefined} disabled={working} onClick={back}><Back />알림장 자료</button><h1>{working ? "초안 만드는 중" : redoInput ? "초안 다시 만들기" : "활동 고르기"}</h1></div></header>
       <main className="main bb">
         <NoteSteps at={inputId ? 2 : 1} onStep={working ? undefined : (i) => { if (i === 0) back(); }} />
         {inputId && <DraftProgress inputId={inputId} onGone={onDraftGone} />}

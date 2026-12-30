@@ -57,7 +57,7 @@ def check(page, open_page, writes, client, waiting):
     page.get_by_role("button", name="가정에 보낼 사진 고르기 · 1장").click()
     page.get_by_role("dialog", name="가정에 보내기").get_by_role("button", name="다음 · 1장").click()
     page.get_by_role("button", name="1장 · 1가정에 보내기").click()
-    page.get_by_text("1장을 1가정 앨범에 보냈어요.", exact=True).wait_for()
+    page.get_by_text("1장을 1가정 앨범에 보냈어요", exact=True).wait_for()
     parent = client.post("/api/v1/auth/login", json={"login_id": "parent01", "password": seed.DEMO_PASSWORD}).json()
     mine = client.get("/api/v1/class-photos", headers={"Authorization": f"Bearer {parent['access_token']}"}).json()
     tagged = next(w[1].split("/")[-2] for w in writes if w[1].endswith("/children"))
