@@ -844,6 +844,7 @@ def test_director_assignment_is_named_on_parent_list_and_detail(client, parent, 
 
 def test_message_author_label_depends_on_viewer(client, parent, teacher, request_backend):
     rid = _create(client, parent, type="inquiry", body="[TEST] 안내 부탁해요").json()["request"]["id"]
+    change_request(request_backend, rid, status="approved")
     if request_backend == "mock":
         store.state().messages.append(store.Message(store.state().next_int(), UUID(rid), "user", seed.TEACHER, "[TEST] 답이에요"))
     else:
