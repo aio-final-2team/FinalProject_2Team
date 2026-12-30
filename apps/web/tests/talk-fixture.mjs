@@ -10,6 +10,7 @@ export const requestScreen = () => fixture(`export {RequestThread} from '@/featu
     export const TYPE_LABEL={inquiry:'문의',complaint:'민원',consultation:'상담'};export const reqTitle=v=>v;export const slotLabel=()=>'';`,
   '@/components/Icon':'export const Icon=()=>null;',
   '@/components/Dock':'export const PrimaryButton=()=>null;',
+  '@/v2/parent/OrgCall': 'export const OrgCallCard=()=>null;',
   '@/api/account': 'export const RELATION_LABEL={};',
   '@/api/staff': 'export const kstDate=()=>"2026-12-30";',
   '@/features/parent/MemoryCandidates':'export const MemoryCandidates=()=>null;',
