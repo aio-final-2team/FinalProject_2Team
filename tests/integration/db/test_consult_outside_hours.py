@@ -133,7 +133,7 @@ def test_the_question_is_shown_when_every_time_is_taken(seeded_db, db_client, ai
     ai["wish"] = {"part_of_day": "am"}
     assert choose(db_client, rid, preferred_times="[TEST] 오전이요").status_code == 200
     view = seen(db_client, rid)
-    assert view["consultation"]["question"] == "다른 가능한 날짜를 알려 주세요." and view["consultation"]["slots"] == []
+    assert view["consultation"]["question"] == "맞는 빈 시간을 찾지 못했어요. 다른 가능한 날짜를 알려 주세요." and view["consultation"]["slots"] == []
     assert view["request"]["status_label"] == "정보가 더 필요해요"
 
 
