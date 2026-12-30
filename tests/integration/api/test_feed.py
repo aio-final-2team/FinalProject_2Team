@@ -1537,7 +1537,9 @@ def test_missed_latest_fifty_and_deleted_post_invalidates_same_last_id(client, p
     mode, calls, _ = missed_backend
     url = CLASS + "/missed"
     client.post(url + "/read", headers=parent)
-    rows = [missed_post(mode, body=f"[TEST] 글 {i}") for i in range(53)]
+    # 빠른 시계에서 같은 시각이 나오면 UUID 정렬이 섞여요. 이 시험의 '최신' 순서를 명시해요.
+    start = store.now()
+    rows = [missed_post(mode, body=f"[TEST] 글 {i}", created_at=start + timedelta(microseconds=i)) for i in range(53)]
     first = client.get(url, headers=parent).json()
     assert first["post_count"] == 50 and len(calls) == 1
     assert [p["id"] for p in calls[0][1]["posts"]] == [str(p["id"]) for p in rows[-50:]]

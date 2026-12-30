@@ -141,12 +141,15 @@ def test_unknown_day_never_becomes_today_only_in_mock(client, parent, teacher, c
         with transaction() as conn:
             conn.execute(
                 text(
-                    'UPDATE requests SET care_date=NULL,care_detail=care_detail || \'{"split_date_unclear":true,"care_checks":["date"]}\'::jsonb WHERE id=:id'
+                    "UPDATE requests SET care_date=NULL,care_detail=care_detail || CAST(:patch AS jsonb) WHERE id=:id"
                 ),
-                {"id": rid},
+                {"id": rid, "patch": '{"split_date_unclear":true,"care_checks":["date"]}'},
             )
     current = client.get(f"{BASE}/requests/{rid}", headers=teacher).json()["care"]
     assert current["care_date"] is None and current["date_unclear"] is True
+    blocked = call(client, teacher, rid, "complete")
+    assert blocked.status_code == 422
+    assert blocked.json()["error"]["details"]["field"] == "care_date"
     assert call(client, teacher, rid, "complete", actual_time="12:40").status_code == 422
 
 

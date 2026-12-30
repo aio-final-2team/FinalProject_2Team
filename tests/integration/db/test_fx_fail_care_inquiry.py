@@ -68,9 +68,9 @@ def test_only_this_guardians_request_on_the_asked_day(seeded_db, monkeypatch, st
     elif state == "rejected":
         care.decision(users.get_user(seed.TEACHER), target, CareDecisionIn(decision="reject", version=1, reason_text="불가"))
     elif state != "received":
-        care.decision(users.get_user(seed.TEACHER), target, CareDecisionIn(decision="confirm", version=1))
+        care.decision(users.get_user(seed.TEACHER), target, CareDecisionIn(decision="confirm", version=1, pickup_check="guardian_call"))
         if state == "completed":
-            care.decision(users.get_user(seed.TEACHER), target, CareDecisionIn(decision="complete", version=1))
+            care.decision(users.get_user(seed.TEACHER), target, CareDecisionIn(decision="complete", version=1, pickup_check="guardian_call"))
     model(monkeypatch, lambda data: pytest.fail("작성 AI를 부르지 않는다"))
     result, = run(seeded_db, rid, Reader({"care_sources": [lookup()]}))
     assert not result.holds and not result.reports

@@ -2,7 +2,6 @@
 
 from sqlalchemy import text
 from agents.ask import About
-from app.core.db import transaction
 from app.core.errors import ApiError
 
 
@@ -31,6 +30,8 @@ def load(org_id, child_id, author_id, *, mode, include_registered_names=True):
             ]
             child_name = child.display_name
     else:
+        from app.core.db import transaction
+
         with transaction() as conn:
             children = (
                 conn.execute(text("SELECT id,display_name FROM children WHERE org_id=:org"), {"org": org_id})
