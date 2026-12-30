@@ -51,13 +51,13 @@ export function queueProgress(leftCount: number, doneCount: number) {
   return { total, doneCount, completed: leftCount === 0 && doneCount > 0 };
 }
 
-/** 앞 화면에서 넘어왔고(history idx > 0) 돌아갈 곳이 방금 있던 화면과 같으면 replace 대신 뒤로 한 칸 팝해 중복 누적을 막는다 */
+/** PUSH로 한 칸 쌓아 들어왔을 때만 돌아간다. REPLACE나 예전 state는 목적지를 replace해 앞 화면을 건너뛰지 않는다. */
 export function canPopToBack(state: unknown, backTo: string, historyIdx?: number): boolean {
   const from =
     typeof state === "object" && state !== null && "from" in state && typeof (state as { from?: unknown }).from === "string"
       ? (state as { from: string }).from
       : "";
-  if (!from) return false;
+  if (!from || (state as { photoFaceEntry?: unknown }).photoFaceEntry !== "push") return false;
   if (historyIdx !== undefined && historyIdx <= 0) return false;
   if (from === backTo) return true;
   const fromUrl = new URL(from, "http://local");

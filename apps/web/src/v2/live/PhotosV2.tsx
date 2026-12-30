@@ -339,7 +339,7 @@ function Day({ cls, today, sel, focus, stepFocus, fromNotes }: { cls: string; to
                     <p style={{ fontSize: 15, fontWeight: 700 }}>이름 확인할 얼굴 <span className="num">{review.length}</span>개</p>
                     <p className="cap">{AGENT.photo}가 누구인지 확신하지 못한 얼굴이에요</p>
                   </div>
-                  <Link to={faceLink} state={{ from: fromHere }} className="btn pri sm" style={{ flex: "none" }}>얼굴 확인</Link>
+                  <Link to={faceLink} state={{ from: fromHere, photoFaceEntry: "push" }} className="btn pri sm" style={{ flex: "none" }}>얼굴 확인</Link>
                 </div>
               )}
               {facelessBox}
@@ -376,7 +376,7 @@ function Day({ cls, today, sel, focus, stepFocus, fromNotes }: { cls: string; to
       )}
       {!isToday && failed.length > 0 && <p className="cap">정리하지 못한 사진 {failed.length}장을 다시 올려 주세요. 이미 다시 올렸다면 그대로 두면 돼요.</p>}
       {!isToday && !processing && (review.length > 0
-        ? <Link to={faceLink} state={{ from: fromHere }} className="btn" style={{ width: "100%" }}>얼굴 확인 · {review.length}개</Link>
+        ? <Link to={faceLink} state={{ from: fromHere, photoFaceEntry: "push" }} className="btn" style={{ width: "100%" }}>얼굴 확인 · {review.length}개</Link>
         : sendable.length > 0 && <button type="button" className="btn" style={{ width: "100%" }} onClick={() => openSheet("home")}>가정에 보낼 사진 고르기 · {sendable.length}장</button>)}
       {!isToday && undecided.length > 0 && !findKid && <button type="button" className="cap" style={{ justifySelf: "start", minHeight: 32, color: "var(--blue-ink)", fontWeight: 700 }} onClick={() => setFindKid(true)}>아이를 찾지 못한 사진 {undecided.length}장 확인하기</button>}
       {isToday && allSent && empties.length > 0 && !findKid && <button type="button" className="cap" style={{ justifySelf: "start", minHeight: 32, color: "var(--blue-ink)", fontWeight: 700 }} onClick={() => setFindKid(true)}>아이 없는 사진 {empties.length}장 다시 보기</button>}
@@ -460,7 +460,7 @@ function Day({ cls, today, sel, focus, stepFocus, fromNotes }: { cls: string; to
                   : <button type="button" className="b1" style={{ flex: 2, ...dimIf(!!chosen.length && !!text.trim() && !post.isPending) }} disabled={!chosen.length || !text.trim() || post.isPending} onClick={() => once(doPost)}>{post.isPending ? "올리는 중" : !text.trim() ? "글을 적어 주세요" : `${chosen.length}장 올리기`}</button>}
                 </div>
                 {sendError && <Fail>{sendError}</Fail>}
-                {home && sendError && blocked.length > 0 && <Link to={`/teacher/photos/faces${fromNotes || !isToday ? `?${new URLSearchParams({ ...(fromNotes ? { return: "photos:notes" } : {}), ...(isToday ? {} : { date: sel }) }).toString()}` : ""}`} replace state={{ from: fromHere }} className="btn" style={{ flex: "none", height: 48 }}>사진 속 아이 확인하기</Link>}
+                {home && sendError && blocked.length > 0 && <Link to={`/teacher/photos/faces${fromNotes || !isToday ? `?${new URLSearchParams({ ...(fromNotes ? { return: "photos:notes" } : {}), ...(isToday ? {} : { date: sel }) }).toString()}` : ""}`} replace state={{ from: fromHere, photoFaceEntry: "replace" }} className="btn" style={{ flex: "none", height: 48 }}>사진 속 아이 확인하기</Link>}
               </>
             )}
           </div>

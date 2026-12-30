@@ -212,6 +212,9 @@ test('[TEST] 4·6번: 앨범 오류 시 성장 영상 버튼을 오잠금하지 
   assert.equal(photoForChild(onlySib2, sib2), true);
   assert.equal(photoForChild(both, sib1), true);
   assert.equal(photoForChild(legacyNoIds, sib1), true);
+  assert.equal(photoForChild({ classroom_id: 'cls1', child_ids: null }, sib1), true);
+  assert.equal(photoForChild({ classroom_id: 'cls1', child_ids: [] }, sib1), false);
+  assert.equal(photoForChild({ classroom_id: 'other', child_ids: null }, sib1), false);
 
   // ChildProfileV2 렌더에서도 sib2의 선생님 사진은 sib1 앨범에 나오지 않는다
   const profileHtml = renderProfile();
@@ -295,4 +298,63 @@ test('[TEST] 10(가)번: videoSourcePhotos는 같은 밀리초 안의 마이크�
   // 오래된 순의 첫 장(12장 경계)은 microNewer여야 하고, microOlder는 잘려야 한다
   assert.equal(result[0].file_url, '/micro-newer');
   assert.equal(result.some((p) => p.file_url === '/micro-older'), false);
+});
+
+test('[TEST] 8번: NotesFlowV2는 빈 photo_ids 모순 문구를 내지 않고, 사진 상태 변경을 감지해요', async () => {
+  const { suggestedPhotoCounts, photoPickState, isPickStale } = await fixture(`
+    export { suggestedPhotoCounts, photoPickState, isPickStale } from '@/v2/live/NotesFlowV2';
+  `, {
+    '@/components/Toast': `export const useToast = () => () => {};`,
+    '@/domain/agentNames': `export const AGENT = { photo: '포토 에이전트', note: '알림장 에이전트' };`,
+    '@/v2/live/OnState': `export const OnState = () => null; export const LoadFail = () => null; export const Fail = () => null;`,
+    '@/v2/live/RecordSheet': `export default () => null;`,
+    '@/v2/live/HomeParts': `export const AddButton = () => null;`,
+    '@tanstack/react-query': `export const useMutation = () => ({}); export const useQuery = () => ({}); export const useQueryClient = () => ({});`,
+    '@/api/client': `export class ApiError extends Error {} export const api = async () => ({});`,
+    '@/api/notes': `export const clearInputId = () => {}; export const fetchNotes = async () => []; export const loadInputId = () => null; export const notesQueryOptions = () => ({ queryKey: [] }); export const replaceNote = (n) => n; export const saveInputId = () => {};`,
+    '@/api/care': `export const careDay = () => ''; export const useCareRequests = () => ({});`,
+    '@/api/feed': `export const usePhotoUrl = () => ({});`,
+    '@/app/session': `export const useSession = () => ({});`,
+    '@/v2/live/Icons': `export const Back = () => null;`,
+    '@/v2/live/media': `export const AiLine = () => null; export const EditField = () => null; export const lenOf = (s) => s.length; export const thisWeek = () => ({ today: '2026-12-30' }); export const useClassId = () => 'c'; export const useKids = () => ({});`,
+    '@/v2/live/SentNotesV2': `export const CommonNote = () => null; export const noteDifferences = () => ({}); export const NotePreview = () => null; export const sharedNote = () => null; export const hasPersonalDiff = () => false;`,
+    '@/v2/live/ThreadActions': `export const Sheet = () => null;`,
+  });
+
+  // 빈 photo_ids일 때 used=0, left=2 (모순 없음)
+  assert.deepEqual(
+    suggestedPhotoCounts(['p1', 'p2'], [{ photo_ids: [] }], []),
+    { used: 0, left: 2, skippedCount: 0 },
+  );
+  // 삭제된 사진이 acts에 남아 있어도 eligible과 교차해 used가 eligible을 넘지 않는다
+  assert.deepEqual(
+    suggestedPhotoCounts(['p2'], [{ photo_ids: ['p1', 'p2'] }], []),
+    { used: 1, left: 0, skippedCount: 0 },
+  );
+
+  // no_children 확인/취소·사진 삭제·추가·제외 사진 얼굴 확인 모두 stale 감지
+  const baseData = {
+    items: [
+      { id: 'p1', status: 'ready', file_url: '/p1', faces: [] },
+      { id: 'p2', status: 'ready', file_url: '/p2', faces: [{ id: 'f2', child_id: null, decision: 'ambiguous', decided_by: null }] },
+    ],
+    no_children: [],
+  };
+  const skipped = [{ photo_id: 'p1', reason: '확인' }, { photo_id: 'p2', reason: '확인' }];
+  const state0 = photoPickState(baseData, ['p1', 'p2'], skipped);
+  const saved = { acts: [], picked: [0], photos: ['p1', 'p2'], photoState: state0, skipped };
+
+  assert.equal(isPickStale(saved, ['p1', 'p2'], state0), false);
+  // p1을 아이 없음으로 확인함 → stale
+  const afterNoChildren = photoPickState({ ...baseData, no_children: ['p1'] }, ['p1', 'p2'], skipped);
+  assert.equal(isPickStale(saved, ['p1', 'p2'], afterNoChildren), true);
+  // p2의 얼굴을 확정함 → stale
+  const afterFace = photoPickState({
+    ...baseData,
+    items: [baseData.items[0], { id: 'p2', status: 'ready', file_url: '/p2', faces: [{ id: 'f2', child_id: 'c1', decision: 'auto', decided_by: 't1' }] }],
+  }, ['p1', 'p2'], skipped);
+  assert.equal(isPickStale(saved, ['p1', 'p2'], afterFace), true);
+  // 사진 삭제됨 → stale
+  const afterDelete = photoPickState({ items: [baseData.items[0]], no_children: [] }, ['p1'], skipped);
+  assert.equal(isPickStale(saved, ['p1'], afterDelete), true);
 });

@@ -216,7 +216,7 @@ export default function ChildV2() {
 
       {sheet && <CareSheet c={sheet} busy={busy} fail={fail} onClose={() => { clear(); setSheet(null); }} onAct={(d, why) => act(sheet, d, why, { stale: () => setSheet(null), done: () => { if (d !== "confirm") setDone((v) => ({ ...v, [sheet.id]: d })); setSheet(null); } })} />}
       {writing && <RecordSheet preset={[id]} onClose={() => setWriting(false)} />}
-      {view !== null && <PhotoViewer photos={photos} start={view} onClose={() => setView(null)} name={name} />}
+      {view !== null && <PhotoViewer photos={photos} start={view} onClose={() => setView(null)} name={name} returnTo={`child:${id}`} />}
     </>
   );
 }

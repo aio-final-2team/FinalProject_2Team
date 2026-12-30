@@ -28,7 +28,7 @@ export default function HomeV2() {
   const bus = useBus(child?.id);
   const unread = (useNotifications().data?.items ?? []).some((n) => !n.read_at);
   /* 선생님이 공개한 반 사진만(12/25 #757 리뷰). 반 피드 앨범은 보호자들이 올린 사진이라 여기 쓰지 않는다 */
-  const photosToday = teacherPhotosOn(useFamilyClassPhotos().data, child?.classroom_id, day);
+  const photosToday = teacherPhotosOn(useFamilyClassPhotos().data, child?.classroom_id, day, child?.id);
   const room = child?.classroom_name ?? undefined;
 
   const busOn = bus.data?.running ? bus.data : null;

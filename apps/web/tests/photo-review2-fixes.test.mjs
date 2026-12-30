@@ -25,7 +25,55 @@ test('[TEST] 2번: teacherPhotosOn과 학부모 홈 오늘 사진은 같은 반 
   // 기존 3인자 호출도 호환 유지
   assert.deepEqual(ids(teacherPhotosOn(all, 'star', DAY)), ['only-sib2', 'only-sib1', 'class-wide', 'legacy-no-ids']);
 
+  assert.deepEqual(ids(teacherPhotosOn([p('null', { child_ids: null }), p('empty', { child_ids: [] })], 'star', DAY, 'sib1')), ['null']);
+
+  // HomeV2 렌더에서도 형제(sib2) 단독 사진은 sib1의 오늘 홈에 뜨지 않는다
+  const { renderHome } = await fixture(`
+    import { renderToStaticMarkup } from 'react-dom/server';
+    import { MemoryRouter } from 'react-router';
+    import HomeV2 from '@/v2/parent/HomeV2';
+    export function renderHome() {
+      return renderToStaticMarkup(<MemoryRouter><HomeV2 /></MemoryRouter>);
+    }
+  `, {
+    '@tanstack/react-query': `export const useInfiniteQuery = () => ({ data: undefined, isPending: false, isError: false, hasNextPage: false, isFetching: false }); export const useQueryClient = () => ({ setQueryData: () => {} });`,
+    '@/api/client': `export const api = async () => ({});`,
+    '@/api/notifications': `export const useNotifications = () => ({ data: { items: [] } });`,
+    '@/api/classPhotos': `export const useFamilyClassPhotos = () => ({ data: globalThis.homePhotos });`,
+    '@/api/staff': `export const kstDate = () => '2026-12-30';`,
+    '@/lib/kstToday': `export const useKstToday = () => '2026-12-30';`,
+    '@/components/AuthPhoto': `export const AuthPhoto = ({ photo }) => <img src={photo.file_url} alt="" />;`,
+    '@/components/Brand': `export const Buddy = () => null; export const MainLogo = () => null;`,
+    '@/domain/notes': `export const dateLabel = () => '12월 30일'; export const nameI = (n) => n + '이'; export const noMd = (s) => s;`,
+    '@/v2/parent/ParentV2Layout': `export const Ic = { bell: null, video: null, chev: null };`,
+    '@/v2/parent/Todo': `export const TodayTodo = ({ note, afterNote }) => <div>{note}{afterNote}</div>; export const useKidPrefix = () => () => '';`,
+    '@/v2/parent/data': `export const hm = () => ''; export const noteItem = () => ''; export const useBus = () => ({ data: null }); export const useChild = () => ({ me: { isPending: false, isError: false }, today: { isPending: false, isError: false }, child: globalThis.homeChild, day: '2026-12-30', note: null }); export const useTodayBooking = () => null; export const useTodayRequests = () => ({ reqs: { isPending: false, failureCount: 0 }, consult: null });`,
+    '@/v2/parent/BState': `export const BState = ({ children }) => <div>{children}</div>;`,
+    '@/v2/parent/KidPick': `export const KidPick = () => null;`,
+    '@/v2/parent/BusLine': `export const BusCard = () => null;`,
+  });
+
+  globalThis.homeChild = { id: 'sib1', display_name: '하늘', classroom_id: 'star', classroom_name: '별빛반' };
+  globalThis.homePhotos = [p('only-sib2', { child_ids: ['sib2'] })];
+  const htmlSib1 = renderHome();
+  assert.doesNotMatch(htmlSib1, /선생님이 사진/);
+  assert.doesNotMatch(htmlSib1, /\/f\/only-sib2/);
+
+  globalThis.homePhotos = [p('only-sib2', { child_ids: ['sib2'] }), p('class-wide', { child_ids: ['sib1', 'sib2'] })];
+  const htmlWithShared = renderHome();
+  assert.match(htmlWithShared, /선생님이 사진 1장을 올렸어요/);
+  assert.match(htmlWithShared, /\/f\/class-wide/);
+  assert.doesNotMatch(htmlWithShared, /\/f\/only-sib2/);
+
+  globalThis.homePhotos = [p('legacy-null', { child_ids: null })];
+  assert.match(renderHome(), /\/f\/legacy-null/);
+  globalThis.homePhotos = [p('empty', { child_ids: [] })];
+  assert.doesNotMatch(renderHome(), /\/f\/empty/);
+
+  delete globalThis.homeChild;
+  delete globalThis.homePhotos;
 });
+
 
 test('[TEST] 3번: FacesV2 돌아가기는 앞 화면에서 넘어왔을 때만 history.back(-1)로 스택 중복을 막아요', async () => {
   const { canPopToBack } = await fixture(`export { canPopToBack } from '@/v2/live/FacesV2';`, {
@@ -40,23 +88,24 @@ test('[TEST] 3번: FacesV2 돌아가기는 앞 화면에서 넘어왔을 때만 
     '@/v2/live/media': `export const AiLine = () => null; export const Face = () => null; export const KidGrid = () => null; export const thisWeek = () => ({ today: '2026-12-30' }); export const useClassId = () => 'cls1'; export const useKids = () => ({});`,
   });
 
+  assert.equal(canPopToBack({ from: '/teacher/child?id=c1' }, '/teacher/child?id=c1', 1), false);
   // 직접 URL 진입이나 idx<=0이면 pop 하지 않고 replace fallback
   assert.equal(canPopToBack(null, '/teacher/photos', 1), false);
-  assert.equal(canPopToBack({ from: '/teacher/photos' }, '/teacher/photos', 0), false);
+  assert.equal(canPopToBack({ photoFaceEntry: 'push', from: '/teacher/photos' }, '/teacher/photos', 0), false);
 
   // 사진·알림장 경유 사진·아이·알림장 활동 화면에서 넘어온 경우 pop
-  assert.equal(canPopToBack({ from: '/teacher/photos' }, '/teacher/photos', 2), true);
-  assert.equal(canPopToBack({ from: '/teacher/photos' }, '/teacher/photos?date=2026-12-24', 2), true);
-  assert.equal(canPopToBack({ from: '/teacher/photos?return=notes' }, '/teacher/photos?return=notes&date=2026-12-24', 2), true);
-  assert.equal(canPopToBack({ from: '/teacher/photos' }, '/teacher/photos?step=destination', 2), true);
-  assert.equal(canPopToBack({ from: '/teacher/child?id=c1' }, '/teacher/child?id=c1', 2), true);
-  assert.equal(canPopToBack({ from: '/teacher/notes?step=activity' }, '/teacher/notes?step=activity', 2), true);
+  assert.equal(canPopToBack({ photoFaceEntry: 'push', from: '/teacher/photos' }, '/teacher/photos', 2), true);
+  assert.equal(canPopToBack({ photoFaceEntry: 'push', from: '/teacher/photos' }, '/teacher/photos?date=2026-12-24', 2), true);
+  assert.equal(canPopToBack({ photoFaceEntry: 'push', from: '/teacher/photos?return=notes' }, '/teacher/photos?return=notes&date=2026-12-24', 2), true);
+  assert.equal(canPopToBack({ photoFaceEntry: 'push', from: '/teacher/photos' }, '/teacher/photos?step=destination', 2), true);
+  assert.equal(canPopToBack({ photoFaceEntry: 'push', from: '/teacher/child?id=c1' }, '/teacher/child?id=c1', 2), true);
+  assert.equal(canPopToBack({ photoFaceEntry: 'push', from: '/teacher/notes?step=activity' }, '/teacher/notes?step=activity', 2), true);
 
   // 경로·return·아이가 다르면 pop 하지 않는다
-  assert.equal(canPopToBack({ from: '/teacher/photos' }, '/teacher/photos?return=notes', 2), false);
-  assert.equal(canPopToBack({ from: '/teacher/child?id=c1' }, '/teacher/child?id=c2', 2), false);
-  assert.equal(canPopToBack({ from: '/teacher/home' }, '/teacher/photos', 1), false);
-  assert.equal(canPopToBack({ from: '/teacher/notes' }, '/teacher/notes?step=activity', 2), false);
+  assert.equal(canPopToBack({ photoFaceEntry: 'push', from: '/teacher/photos' }, '/teacher/photos?return=notes', 2), false);
+  assert.equal(canPopToBack({ photoFaceEntry: 'push', from: '/teacher/child?id=c1' }, '/teacher/child?id=c2', 2), false);
+  assert.equal(canPopToBack({ photoFaceEntry: 'push', from: '/teacher/home' }, '/teacher/photos', 1), false);
+  assert.equal(canPopToBack({ photoFaceEntry: 'push', from: '/teacher/notes' }, '/teacher/notes?step=activity', 2), false);
 });
 
 test('[TEST] 4번(가·나·다): FacesV2는 지울 수 없는 글·대기열 발송 완료·발송+알림장 겸용·알림장 전용 문구를 사실대로 짧게 안내해요', async () => {
@@ -227,4 +276,64 @@ test('[TEST] 4번(라): FeedV2는 삭제 후 오류(404)가 난 50개 밖 옛 �
 
   delete globalThis.feedPosts;
   delete globalThis.focusedQuery;
+});
+
+test('[TEST] 실제 Router PUSH·REPLACE·직접 진입 뒤 돌아가기는 아이 주소를 건너뛰지 않아요', async () => {
+  const { createMemoryRouter } = await import('react-router');
+  const { canPopToBack } = await fixture(`export { canPopToBack } from '@/v2/live/FacesV2';`, {
+    '@/api/consents': `export const useClassroomConsents = () => ({});`,
+    '@/api/client': `export class ApiError extends Error {} export const api = async () => ({});`,
+    '@/api/feed': `export const usePhotoUrl = () => ({});`,
+    '@tanstack/react-query': `export const useQueryClient = () => ({}); export const useQuery = () => ({});`,
+    '@/v2/live/PhotoViewer': `export default () => null;`,
+    '@/v2/live/OnState': `export const OnState = () => null; export const LoadFail = () => null; export const Fail = () => null;`,
+    '@/v2/live/media': `export const AiLine = () => null; export const Face = () => null; export const KidGrid = () => null; export const thisWeek = () => ({ today: '2026-12-30' }); export const useClassId = () => 'cls1'; export const useKids = () => ({});`,
+  });
+  const target = '/teacher/child?id=c1';
+  for (const entry of ['push', 'replace', 'direct', 'legacy-replace']) {
+    const router = createMemoryRouter([{ path: '*', element: null }], {
+      initialEntries: entry === 'direct' ? ['/teacher/photos/faces?return=child:c1'] : ['/teacher/home', target],
+      initialIndex: entry === 'direct' ? 0 : 1,
+    });
+    try {
+      if (entry !== 'direct') await router.navigate('/teacher/photos/faces?return=child:c1', {
+        replace: entry !== 'push',
+        state: { from: target, ...(entry === 'legacy-replace' ? {} : { photoFaceEntry: entry }) },
+      });
+      const index = entry === 'push' ? 2 : entry === 'direct' ? 0 : 1;
+      if (canPopToBack(router.state.location.state, target, index)) await router.navigate(-1);
+      else await router.navigate(target, { replace: true });
+      assert.equal(router.state.location.pathname + router.state.location.search, target, entry);
+    } finally { router.dispose(); }
+  }
+});
+
+
+test('[TEST] 묻기에서 찾은 사진도 null metadata는 반으로, 빈 child_ids는 미수신으로 구분해요', async () => {
+  const { render } = await fixture(`
+    import { renderToStaticMarkup } from 'react-dom/server';
+    import { MemoryRouter } from 'react-router';
+    import { Found } from '@/v2/parent/BuddyFound';
+    export function render() { return renderToStaticMarkup(<MemoryRouter><Found look={{what:'photos',from:'2026-12-30',to:'2026-12-30'}} child={{id:'sib1',classroom_id:'star'}} name="하늘" onAsk={() => {}} /></MemoryRouter>); }
+  `, {
+    '@/api/client': 'export const api = async () => ({});',
+    '@tanstack/react-query': 'export const useQuery = () => ({}); export const useQueries = () => [];',
+    '@/api/feed': 'export const useAlbum = () => ({data: []});',
+    '@/api/classPhotos': 'export const useFamilyClassPhotos = () => ({data: globalThis.foundPhotos}); export const onePerFile = x => x;',
+    '@/api/meals': 'export const allergyLine = () => ""; export const NO_MARK = ""; export const noMark = () => false; export const useMeals = () => ({});',
+    '@/api/requests': 'export const useMyRequests = () => ({});',
+    '@/api/staff': 'export const kstDate = () => "2026-12-30"; export const calendarQuery = () => ({}); export const useCalendar = () => ({}); export const kstDay = x => x; export const kstHm = x => x;',
+    '@/components/AuthPhoto': 'export const AuthPhoto = ({photo}) => <img src={photo.file_url} alt="" />;',
+    '@/domain/notes': 'export const itemLabel = x => x; export const noMd = x => x;',
+    '@/v2/parent/data': 'export const md = x => x; export const notesOn = () => ({}); export const useBus = () => ({});',
+    '@/v2/parent/Todo': 'export const ConsultLine = () => null; export const ReqLine = () => null;',
+  });
+  const p = (id, child_ids) => ({id,child_ids,classroom_id:'star',taken_on:'2026-12-30',file_url:`/photo/${id}`});
+  globalThis.foundPhotos = [p('own',['sib1']),p('other',['sib2']),p('null',null),p('empty',[])];
+  try {
+    const html = render();
+    assert.match(html,/\/photo\/own/);
+    assert.match(html,/\/photo\/null/);
+    assert.doesNotMatch(html,/\/photo\/(other|empty)/);
+  } finally { delete globalThis.foundPhotos; }
 });

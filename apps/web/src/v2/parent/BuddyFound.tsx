@@ -234,7 +234,7 @@ function PhotoFound({ look, child, name, onAsk, onEmpty }: Props) {
   /* 고른 날 안에서만 같은 파일을 하나로 본다. 먼저 하나로 줄이면 다른 날 올린 쪽이 남아 이 날 사진이 사라진다 */
   const photos = onePerFile([
     ...(album.data ?? []).map((ph) => ({ id: ph.id, day: kstDay(ph.created_at), file_url: ph.file_url, same_file_key: ph.same_file_key })),
-    ...(sent.data ?? []).filter((ph) => ((ph as { classroom_id?: string }).classroom_id ?? child.classroom_id) === child.classroom_id)
+    ...(sent.data ?? []).filter((ph) => (ph.child_ids ? ph.child_ids.includes(child.id) : ((ph as { classroom_id?: string }).classroom_id ?? child.classroom_id) === child.classroom_id))
       .map((ph) => ({ id: ph.id, day: ph.taken_on, file_url: ph.file_url, same_file_key: ph.same_file_key })),
   ].filter((ph) => ph.day >= look.from && ph.day <= look.to && !seen.has(ph.file_url) && !!seen.add(ph.file_url)))
     .sort((a, b) => b.day.localeCompare(a.day));
