@@ -40,6 +40,8 @@ def parent_label(status: str, request_type: str, assignee_id, parent_confirmed_a
     if request_type in ("medication", "pickup"):
         if status == "rejected" and cancelled_by_parent:
             return "취소함"
+        if status == "rejected" and request_type == "medication":
+            return "투약하지 않음"
         return {"received": "선생님 확인 대기", "assigned": "선생님 확인 완료",
                 "completed": "투약 완료" if request_type == "medication" else "인계 완료"}.get(status, PARENT_LABELS[status])
     if status in ("assigned", "awaiting_review", "on_hold") and not assignee_id:

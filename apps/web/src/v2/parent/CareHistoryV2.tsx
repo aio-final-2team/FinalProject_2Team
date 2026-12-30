@@ -3,6 +3,7 @@ import { api } from "@/api/client";
 import type { RequestSummary } from "@/api/requests";
 import { useState } from "react";
 import { BackTop, Ic } from "./ParentV2Layout";
+import { isCancelled } from "@/domain/status";
 import { ReqLine, splitByStatus } from "./Todo";
 import { BState } from "./BState";
 
@@ -39,7 +40,10 @@ export default function CareHistoryV2() {
 /** 12/22 점검: 진행 중 / 지난 기록 / 취소한 요청(접기) */
 function CareSections({ items }: { items: RequestSummary[] }) {
   const [more, setMore] = useState(false);
-  const { open, done, off } = splitByStatus(items);
+  const groups = splitByStatus(items);
+  const { open } = groups;
+  const done = [...groups.done, ...groups.off.filter((r) => !isCancelled(r))];
+  const off = groups.off.filter(isCancelled);
   const list = (rs: RequestSummary[]) => <div className="card rlist">{rs.map((r) => <ReqLine key={r.id} r={r} to={`/parent/requests/${r.id}?from=care-history`} />)}</div>;
   return (
     <>

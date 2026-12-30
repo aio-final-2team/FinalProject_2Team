@@ -575,7 +575,7 @@ def test_staff_care_reject_requires_reason_and_notifies_parent(client, parent, t
     detail = client.get(f"{BASE}/requests/{rid}", headers=parent).json()
     assert detail["request"]["resolution"] == "rejected"
     assert detail["rejection"] == {"reason_code": "other", "reason_text": "[TEST] 약을 다시 확인해 주세요"}
-    assert detail["request"]["status_label"] == "처리할 수 없는 요청이에요"
+    assert detail["request"]["status_label"] == ("투약하지 않음" if kind == "medication" else "처리할 수 없는 요청이에요")
     event = next(e for e in events(care_backend, rid) if e["detail"].get("care_decision") == "reject")
     assert event["action"] == "dismissed" and str(event["actor_id"]) == str(seed.TEACHER)
     notice = next(n for n in notices(care_backend, rid) if n["kind"] == "care_rejected")

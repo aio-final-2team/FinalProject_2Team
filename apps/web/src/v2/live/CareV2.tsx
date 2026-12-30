@@ -50,6 +50,7 @@ const today = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 1
 
 /** 끝난 일 한 줄: 처리한 시각과 결과(서버의 상태 이름) */
 const doneLine = (c: CareItem) => [hm(c.completed_at ?? c.updated_at), term(c.status_label)].filter(Boolean).join(" · ");
+const rejectLabel = (kind: CareItem["type"]) => kind === "medication" ? "투약하지 않음" : "거절";
 type CareAct = (d: "confirm" | "complete" | "reject" | "undo", why?: string) => void;
 /** 투약·하원 처리. 서버에 저장된 뒤에만 done을 부르고, 실패하면 시트를 열어 둔 채 알린다(문구는 기존 CareSection과 같음) */
 export function useCareAct() {
@@ -64,7 +65,7 @@ export function useCareAct() {
     decide.mutate({ id: c.id, decision, version: c.version, type: c.type, reason_text }, {
       onSettled: () => { saving.current = false; },
       onSuccess: () => {
-        toast({ kind: "ok", title: decision === "confirm" ? "확인했다고 남겼어요" : decision === "reject" ? "거절했어요" : decision === "undo" ? "완료를 되돌렸어요" : c.type === "medication" ? "투약 완료를 기록했어요" : "인계를 기록했어요" });
+        toast({ kind: "ok", title: decision === "confirm" ? "확인했다고 남겼어요" : decision === "reject" ? `${rejectLabel(c.type)}으로 남겼어요` : decision === "undo" ? "완료를 되돌렸어요" : c.type === "medication" ? "투약 완료를 기록했어요" : "인계를 기록했어요" });
         done();
       },
       onError: (e) => {
@@ -112,7 +113,7 @@ export default function CareV2() {
     const seen = q.dataUpdatedAt;
     save(c, decision, reason_text, { stale: () => setSheet(null), done: () => {
       const now = decision === "complete" ? { status: "completed" as const, status_label: "완료", next_action: null }
-        : decision === "reject" ? { status: "rejected" as const, status_label: "거절", next_action: null }
+        : decision === "reject" ? { status: "rejected" as const, status_label: rejectLabel(c.type), next_action: null }
         : { status: "assigned" as const, status_label: "확인함", next_action: "complete" as const };
       setLocal((v) => ({ ...v, [c.id]: { ...now, at: new Date().toISOString(), seen } }));
       setSheet(null);
@@ -219,12 +220,12 @@ export function CareSheet({ c, busy, fail, onClose, onAct }: { c: CareItem; busy
             ) : c.next_action === "confirm" ? (
               <>
                 <p className="cap">{last ? "마지막 글까지 읽고 확인했으면 눌러 주세요." : "내용을 확인했으면 눌러 주세요."} 보호자에게 확인 알림이 가요.</p>
-                <div className="row" style={{ gap: 8 }}><button type="button" className="btn gray" style={{ height: 52, flex: 1 }} disabled={busy} onClick={() => setReject(true)}>거절</button><button type="button" className="b1" style={{ flex: 2 }} disabled={busy} aria-busy={busy} onClick={() => onAct("confirm")}>{busy ? "확인하는 중" : "확인했어요"}</button></div>
+                <div className="row" style={{ gap: 8 }}><button type="button" className="btn gray" style={{ height: 52, flex: 1 }} disabled={busy} onClick={() => setReject(true)}>{rejectLabel(c.type)}</button><button type="button" className="b1" style={{ flex: 2 }} disabled={busy} aria-busy={busy} onClick={() => onAct("confirm")}>{busy ? "확인하는 중" : "확인했어요"}</button></div>
               </>
             ) : (
               <>
                 <p className="cap">{c.type === "medication" ? "실제로 먹인 뒤에 눌러 주세요." : "아이를 인계한 뒤에 눌러 주세요."} 누르면 보호자에게 완료 알림이 가요.</p>
-                <div className="row" style={{ gap: 8 }}><button type="button" className="btn gray" style={{ height: 52, flex: 1 }} disabled={busy} onClick={() => setReject(true)}>거절</button><button type="button" className="b1" style={{ flex: 2 }} disabled={busy} aria-busy={busy} onClick={() => onAct("complete")}>{busy ? "기록하는 중" : c.type === "medication" ? "투약 완료 기록" : "인계했어요"}</button></div>
+                <div className="row" style={{ gap: 8 }}><button type="button" className="btn gray" style={{ height: 52, flex: 1 }} disabled={busy} onClick={() => setReject(true)}>{rejectLabel(c.type)}</button><button type="button" className="b1" style={{ flex: 2 }} disabled={busy} aria-busy={busy} onClick={() => onAct("complete")}>{busy ? "기록하는 중" : c.type === "medication" ? "투약 완료 기록" : "인계했어요"}</button></div>
               </>
             )}
             {fail && <Fail>{fail}</Fail>}
@@ -250,10 +251,10 @@ function CareFacts({ c, changed }: { c: CareItem; changed: Set<string> }) {
 function RejectBox({ kind, busy, why, setWhy, onCancel, onDone }: { kind: "medication" | "pickup"; busy: boolean; why: string; setWhy: (v: string) => void; onCancel: () => void; onDone: (why: string) => void }) {
   return (
     <>
-      <p className="cap" style={{ fontWeight: 600 }}>거절 사유 · 보호자에게 그대로 전해져요</p>
+      <p className="cap" style={{ fontWeight: 600 }}>{rejectLabel(kind)} 사유 · 보호자에게 그대로 전해져요</p>
       <textarea className="field" style={{ minHeight: 84, padding: 12, borderRadius: 12, background: "var(--card)", font: "inherit" }} placeholder={kind === "medication" ? "예: 약 이름이 가방에 적혀 있지 않아 먹이지 못했어요" : "예: 등록된 분이 아니어서 원에 먼저 연락 부탁드려요"} value={why} maxLength={1000} onChange={(e) => setWhy(e.target.value)} />
       {why.length >= 900 && <p className="cap num" role="status">{why.length} / 1,000자</p>}
-      <div className="row" style={{ gap: 8 }}><button type="button" className="btn gray" style={{ height: 52, flex: 1 }} onClick={onCancel}>취소</button><button type="button" className={`b1${why.trim() ? "" : " off"}`} style={{ flex: 2 }} disabled={busy || !why.trim()} onClick={() => onDone(why.trim())}>거절하기</button></div>
+      <div className="row" style={{ gap: 8 }}><button type="button" className="btn gray" style={{ height: 52, flex: 1 }} onClick={onCancel}>취소</button><button type="button" className={`b1${why.trim() ? "" : " off"}`} style={{ flex: 2 }} disabled={busy || !why.trim()} onClick={() => onDone(why.trim())}>{rejectLabel(kind)} 기록</button></div>
     </>
   );
 }
