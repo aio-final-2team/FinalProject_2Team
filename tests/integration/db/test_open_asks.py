@@ -105,7 +105,9 @@ def test_a_new_message_leaves_the_ask(seeded_db, db_client, shape, later, first_
     assert left(db_client) == [mine]  # 나누는 동안에도 목록에 있다
     reader = Reader(later)
     run_all(seeded_db, rid, reader)
-    assert [(row["no"], row["quote"]) for row in reader.shown] == [(1, mine)]
+    # 아직 답이 안 나간 질문도 거둘 수 있게 함께 보여 준다.
+    waiting = [LUNCH] if shape is SHAPES["question-and-meeting"] and not first_reply else []
+    assert [(row["no"], row["quote"]) for row in reader.shown] == [*enumerate([mine, *waiting], 1)]
     assert left(db_client).count(mine) == 1 and not closed(seeded_db, rid)
     second = go_on(db_client, next(row for row in asks(db_client) if row["request_preview"] == mine))
     assert bodies(seeded_db, second) == [mine] and mine not in left(db_client)  # 뒤에 온 글은 딸려 가지 않는다
@@ -140,7 +142,7 @@ def test_a_message_that_arrives_midway_leaves_one_ask(seeded_db, db_client, monk
 
 
 @every_shape
-@pytest.mark.parametrize("answer", [None, "failure", [2], [[1]], [True]], ids=["no-response", "ai-failed", "unknown-no", "nested", "boolean"])
+@pytest.mark.parametrize("answer", [None, "failure", [9], [[1]], [True]], ids=["no-response", "ai-failed", "unknown-no", "nested", "boolean"])
 def test_a_failed_reading_closes_nothing(seeded_db, db_client, shape, answer):
     class Broken:
         def json(self, *_):
@@ -190,7 +192,7 @@ def test_nothing_is_closed_by_a_version_that_was_passed(seeded_db, db_client):
     assert left(db_client) == [MEET] and not closed(seeded_db, rid)
     reader = Reader(OVER, THANKS)
     run_all(seeded_db, rid, reader)
-    assert [row["quote"] for row in reader.shown] == [MEET]
+    assert [row["quote"] for row in reader.shown] == [MEET, LUNCH]
 
 
 @every_shape
@@ -201,7 +203,7 @@ def test_an_ask_the_teacher_settled_does_not_come_back(seeded_db, db_client, sha
                           json=dict(version=row["version"], action="confirm"))
     assert done.status_code == 200, done.text
     reader = add(seeded_db, rid, THANKS, *(shape[1] if shape[0] == "consultation" else ()), THANKS)
-    assert reader.shown is None and shape[2] not in left(db_client)
+    assert shape[2] not in [row["quote"] for row in reader.shown or ()] and shape[2] not in left(db_client)
 
 
 @pytest.mark.parametrize("name", ["question-and-meeting", "question-under-meeting"])
@@ -220,7 +222,7 @@ def test_an_unclear_risk_does_not_lock_the_ask(seeded_db, db_client):
     rid = ask(seeded_db, SHAPES["question-and-meeting"], marks={MEET: dict(risk_level="uncertain")})
     assert not asks(db_client)
     reader = add(seeded_db, rid, OVER, withdrawn=[1])
-    assert reader.shown is None and left(db_client).count(MEET) == 1  # 위험을 정하지 않은 부탁은 새 글로 닫지 않는다
+    assert [row["quote"] for row in reader.shown] == [LUNCH] and left(db_client).count(MEET) == 1  # 위험을 정하지 않은 부탁은 새 글로 닫지 않는다
     second = go_on(db_client, next(row for row in asks(db_client) if row["request_preview"] == MEET))
     assert bodies(seeded_db, second) == [MEET] and MEET not in left(db_client)
 
