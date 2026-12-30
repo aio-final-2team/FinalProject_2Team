@@ -24,7 +24,7 @@ import { hasDirtyDraft } from "@/lib/draftGuard";
 import { useSheetBack } from "@/components/useSheetBack";
 import { Ic } from "./ParentV2Layout";
 import * as ParentData from "./data";
-import { dayFull, dayName, Found, remainingLine, spans, type Plan, type What } from "./BuddyFound";
+import { dayFull, dayName, Found, remainingLine, spans, type Plan, type PlanSend, type What } from "./BuddyFound";
 import { changedLine, ClosedNote, DayPick, daysOf, readDays, whenOf, type When } from "./careDays";
 import { OrgCallCard } from "./OrgCall";
 import { isReading, RequestReading } from "./RequestReading";
@@ -119,7 +119,10 @@ const OFFER: Record<Kind, string> = {
 };
 
 type Turn = BuddyTurn;
-type PendingCare = { childId?: string; kind: Kind; care: CareInput };
+type PendingCare = { childId?: string; kind: Kind; body: string; dates: string[]; care: CareInput; meds?: Med[] };
+type OpenCard = { type: RequestType; body: string; dates: string[]; care?: CareInput; meds?: Med[]; person_chosen?: boolean };
+const cleanCare = (c?: CareInput | null): CareInput =>
+  Object.fromEntries(Object.entries(c ?? {}).flatMap(([k, v]) => (typeof v === "string" && v.trim() ? [[k, v.trim()]] : []))) as CareInput;
 
 export default function BuddyV2() {
   const [params] = useSearchParams();
@@ -169,7 +172,7 @@ export default function BuddyV2() {
     const st = detailOf(s.id)?.request.status ?? summaryOf(s.id)?.status;
     return st !== "completed" && st !== "rejected";
   });
-  const pending = useRef<PendingCare | null>(null);
+  const pending = useRef<Record<number, PendingCare>>({});
   const id = useRef(Math.max(2, ...initial.turns.map((t) => t.id + 1)));
   const loadedKey = useRef<string | null>(storeKey);
   const dayRef = useRef(todayStr);
@@ -232,7 +235,7 @@ export default function BuddyV2() {
       following.current = true;
       seenAt.current = null;
       talk.current++;
-      pending.current = null;
+      pending.current = {};
       emptyGroups.current = {};
       setTyping(false);
       setEditing([]);
@@ -314,7 +317,7 @@ export default function BuddyV2() {
     };
   }, [turns, typing, editing.length, !!opened]);
   /* 아이를 바꾸면 쓰던 대화를 새 아이 대화에 섞지 않는다 */
-  const switchKid = (k: string) => { if (k === child?.id) return; following.current = true; seenAt.current = null; talk.current++; pending.current = null; emptyGroups.current = {}; setTyping(false); pick(k); setHasRestored(false); setTurns([]); setUsed([]); setKind(null); setText(""); setEditing([]); setOpened(null); setDismissed(false); said.current = []; shown.current = []; };
+  const switchKid = (k: string) => { if (k === child?.id) return; following.current = true; seenAt.current = null; talk.current++; pending.current = {}; emptyGroups.current = {}; setTyping(false); pick(k); setHasRestored(false); setTurns([]); setUsed([]); setKind(null); setText(""); setEditing([]); setOpened(null); setDismissed(false); said.current = []; shown.current = []; };
   /* 열린 요청 대화에서 돌아갈 때는 쓰던 글을 그대로 둔다. 다만 열린 요청 안에서 쓰던 답장이 있으면 지울지 먼저 묻는다 */
   const guardOpenedClose = (run: () => void) => {
     if (openedBox.current && hasDirtyDraft(openedBox.current)) {
@@ -338,7 +341,7 @@ export default function BuddyV2() {
     following.current = true;
     seenAt.current = null;
     talk.current++;
-    pending.current = null;
+    pending.current = {};
     emptyGroups.current = {};
     setTyping(false);
     setEditing([]);
@@ -354,16 +357,40 @@ export default function BuddyV2() {
   };
 
   const add = (ts: Omit<Turn, "id">[]) => {
-    const old = pending.current;
-    pending.current = null;
+    const olds = Object.values(pending.current);
+    const old = olds.length === 1 ? olds[0] : undefined;
+    pending.current = {};
     const next = ts.map((t) => {
       const d = t.draft;
       const same = child?.id && old?.childId === child.id && old.kind === d?.kind;
       // 새 투약 값이 하나라도 있으면 앞 약·양·시간 전체를 이어받지 않는다.
-      const keep = same && !(d?.kind === "medication" && Object.values(d.fill ?? {}).some(Boolean)) ? old.care : undefined;
+      const keep = !d?.typed && same && !(d?.kind === "medication" && Object.values(d.fill ?? {}).some(Boolean)) ? old.care : undefined;
       return { ...t, id: id.current++, ...(d ? { draft: { ...d, keep: d.keep ?? keep } } : {}) };
     });
     setTurns((x) => [...x.filter((t) => !t.draft), ...next]);
+  };
+  const openSnaps = (list: Turn[]): PendingCare[] => list.flatMap((t) => {
+    const d = t.draft;
+    if (!d || d.kind === "reply") return [];
+    const cur = pending.current[t.id];
+    if (cur && cur.childId === child?.id) return [cur];
+    return [{ childId: child?.id, kind: d.kind, body: d.body, dates: CARE[d.kind] ? daysOf(d) : d.date ? [d.date] : [], care: d.typed ?? d.fill ?? {}, meds: d.meds }];
+  });
+  const toOpenCards = (snaps: PendingCare[]): OpenCard[] => snaps.slice(0, 6).map((s) => {
+    /* 등록된 분을 골라 둔 카드는 골랐다는 것만 알린다. 이름과 관계는 AI로 보내지 않고 답을 받은 뒤 화면이 잇는다 */
+    const { pickup_guardian_id: chosen, ...told } = cleanCare(s.care);
+    const care = chosen ? { ...told, pickup_name: undefined, pickup_relation: undefined } : told;
+    const meds = s.kind === "medication" && (s.meds?.length ?? 0) > 1 ? s.meds!.flatMap((m) => (medOf(m) ? [medOf(m)!] : [])) : [];
+    return { type: s.kind as RequestType, body: s.body, dates: s.dates, care, ...(meds.length > 1 ? { meds } : {}), ...(chosen ? { person_chosen: true } : {}) };
+  });
+  const insertAboveDrafts = (x: Turn[], meId: number, added: Omit<Turn, "id">[]) => {
+    const meIdx = x.findIndex((t) => t.id === meId);
+    const meTurn = meIdx >= 0 ? x[meIdx] : undefined;
+    const rest = meIdx >= 0 ? x.filter((_, i) => i !== meIdx) : x;
+    let at = rest.findIndex((t) => t.draft);
+    if (at < 0) return [...x, ...added.map((t) => ({ ...t, id: id.current++ }))];
+    while (at > 0 && rest[at - 1].forDraft) at--;
+    return [...rest.slice(0, at), ...(meTurn ? [meTurn] : []), ...added.map((t) => ({ ...t, id: id.current++ })), ...rest.slice(at)];
   };
   const later = (ts: Omit<Turn, "id">[]) => { const now = talk.current; setTyping(true); window.setTimeout(() => { if (talk.current !== now) return; setTyping(false); add(ts); }, 480); };
   const offer = async (k: Kind, body: string) => {
@@ -393,12 +420,12 @@ export default function BuddyV2() {
   };
 
   /** AI가 고른 계획. AI를 못 쓰면 낱말 대역으로 같은 모양을 만든다. 서버의 답을 받지 못했으면 null */
-  const planFor = async (q: string, target?: Sent): Promise<Plan | null> => {
+  const planFor = async (q: string, target?: Sent, openCards: OpenCard[] = []): Promise<Plan | null> => {
     const recent = said.current.slice(-3);
     said.current = [...said.current, q].slice(-3);
     let ai: Plan | null = null;
     try {
-      ai = await api<Plan>("/api/v1/parent/ask", { method: "POST", signal: AbortSignal.timeout(8000), body: JSON.stringify({ child_id: child!.id, text: q, recent, opened_note_date: noteDate, previous_look: shown.current, ...(target ? { just_sent: justSent(target) } : {}) }) });
+      ai = await api<Plan>("/api/v1/parent/ask", { method: "POST", signal: AbortSignal.timeout(8000), body: JSON.stringify({ child_id: child!.id, text: q, recent, opened_note_date: noteDate, previous_look: shown.current, ...(target ? { just_sent: justSent(target) } : {}), ...(openCards.length ? { open_cards: openCards } : {}) }) });
     } catch (e) {
       /* 서버가 답한 오류만 아래 대역으로 */
       if (!(e instanceof ApiError)) { said.current = said.current.filter((s) => s !== q); return null; }
@@ -408,7 +435,7 @@ export default function BuddyV2() {
     if (ai?.send) return ai; // 위험 여부를 확인하지 못했으면 조회보다 사람 확인이 먼저다.
     const hit = LOOKUP.find((l) => l.re.test(q));
     const [from, to] = ruleRange(q, kstDate(0)) ?? [date, date];
-    return { source: "rule", look: hit ? [{ what: hit.what, from, to }] : [], send: null, risk_level: "normal" };
+    return { source: "rule", look: hit ? [{ what: hit.what, from, to }] : [], send: null, risk_level: "normal", ...(openCards.length ? { cards_changed: false } : {}) };
   };
 
   const respond = (q: string, chipKind?: BuddyChip["kind"]) => {
@@ -424,13 +451,15 @@ export default function BuddyV2() {
       shown.current = [];
       setUsed([]);
     }
-    setTurns((x) => [...(dayChanged ? [] : x), { id: id.current++, me: q }]);
+    const meId = id.current++;
+    setTurns((x) => [...(dayChanged ? [] : x), { id: meId, me: q }]);
     if (chipKind) { setKind(chipKind); return later([{ text: ASK[chipKind] }]); }
     if (kind) { const k = kind; setKind(null); return void offer(k, q); }
     if (!child) return later([{ text: "아이 정보를 불러오고 있어요. 잠시 뒤 다시 말해 주세요." }]);
     setTyping(true);
     const now = talk.current;
     /* 되물은 요청이 있으면 그 요청, 없으면 마지막에 전한 진행 중 요청(또는 첫 화면의 되물음 카드)에 잇는다. 이미 끝난 요청이나 열려 있는 확인 카드가 있으면 첫 말처럼 읽는다 */
+    const snaps = dayChanged ? [] : openSnaps(turns);
     const open = !dayChanged && turns.some((t) => t.draft);
     const highlightedTarget: Sent | undefined =
       !dayChanged && showCurrent && highlighted && highlighted.status === "needs_info" && KINDS.includes(highlighted.type as RequestType)
@@ -446,7 +475,7 @@ export default function BuddyV2() {
       : [...liveSent].reverse().find((s) => detailOf(s.id)?.request.status === "needs_info")
         ?? liveSent[liveSent.length - 1]
         ?? highlightedTarget;
-    void planFor(q, to).then(async (p) => {
+    void planFor(q, to, toOpenCards(snaps)).then(async (p) => {
       if (talk.current !== now) return;
       if (!p) {
         /* 쓴 글은 입력창에 돌려주고(그사이 새로 쓴 글이 있으면 그 글을 둔다), 열려 있던 확인 카드도 그대로 둔다 */
@@ -456,16 +485,49 @@ export default function BuddyV2() {
       }
       const out: Omit<Turn, "id">[] = [];
       let cancelDraft: DraftTurn | null = null;
-      const question = p.source === "ai" && !!p.send && ["medication", "pickup"].includes(p.send.type) && !!(p.send.question || p.look.length || p.remaining?.length);
+      const upcoming = (p.remaining ?? []).filter((l) => l.what === "supplies" && l.need && l.reason === "future");
+      const looks = [...p.look, ...upcoming.filter((l) => !p.look.some((hit) => hit.what === "supplies" && hit.need === l.need))
+        .map((l) => ({ what: l.what, from: l.need!, to: l.need!, need: l.need }))];
+      const remaining = (p.remaining ?? []).filter((l) => !upcoming.includes(l));
+      const keepCards = snaps.length > 0 && p.cards_changed === false;
+      if (keepCards && !p.cancel) {
+        /* 위험한지 확인하지 못한 글은 열어 둔 카드와 따로 바로 보낼 수 있게 한다 */
+        const worry = p.source === "rule" && !!p.send;
+        if (worry) out.push({ text: "선생님이 바로 확인하실 수 있게 먼저 전해 드릴게요." }, { draft: { kind: p.send!.type, body: q } });
+        looks.forEach((l) => out.push({ look: l, q, askable: true }));
+        if (remaining.length) out.push({ remaining });
+        if (!worry && (p.source === "rule" || !looks.length && !remaining.length && !p.adds_to_sent)) out.push({ text: "아직 보내지 않은 글이 있어요. 위 카드를 확인하고 보내 주세요.", sendRaw: q });
+        setTyping(false);
+        return setTurns((x) => insertAboveDrafts(x, meId, out));
+      }
+      const rawSends: PlanSend[] = keepCards ? [] : p.sends?.length ? p.sends : p.send ? [p.send] : [];
+      const firstSend = rawSends[0] ?? null;
+      const question = p.source === "ai" && !!firstSend && ["medication", "pickup"].includes(firstSend.type) && !!(firstSend.question || p.look.length || p.remaining?.length);
       /* 날을 늘리는 부탁은 글에 약 이름이 없을 수 있어 앞서 전한 칸을 그대로 채운다 */
-      const old = p.send?.extends_sent && to ? detailOf(to.id)?.care : null;
-      const keep = old ? Object.fromEntries([...(CARE[p.send!.type] ?? []).map((f) => f.key), "pickup_guardian_id" as const].flatMap((k) => (old[k] ? [[k, k === "pickup_relation" ? RELATION_LABEL[old[k] as keyof typeof RELATION_LABEL] ?? old[k] : old[k]]] : []))) as CareInput : undefined;
+      const old = firstSend?.extends_sent && to ? detailOf(to.id)?.care : null;
+      const keep = old ? Object.fromEntries([...(CARE[firstSend!.type] ?? []).map((f) => f.key), "pickup_guardian_id" as const].flatMap((k) => (old[k] ? [[k, k === "pickup_relation" ? RELATION_LABEL[old[k] as keyof typeof RELATION_LABEL] ?? old[k] : old[k]]] : []))) as CareInput : undefined;
       /* 앞서 약을 여럿 전했으면 늘리는 날에도 모두 전한다. 남은 약의 칸은 그 요청에 있다 */
       const more = old && to ? (detailOf(to.id)?.linked ?? []).filter((x) => x.why === "med" && x.status !== "rejected") : [];
       const rest = await Promise.all(more.map((x) => api<RequestDetail>(`/api/v1/requests/${x.id}`).then((d) => d.care, () => null)));
       if (talk.current !== now) return;
       const oldMeds = more.length ? [old, ...rest].flatMap((c) => { const m = c && medOf({ medication_name: c.medication_name ?? "", medication_dose: c.medication_dose ?? "", medication_time: c.medication_time ?? "" }); return m ? [m] : []; }) : undefined;
-      const send: DraftTurn | null = p.send ? { kind: p.send.type, body: q, ...whenOf(p.send), fill: p.send.care ?? undefined, meds: p.send.meds?.length ? p.send.meds : oldMeds, question, keep } : null;
+      const drafts: DraftTurn[] = rawSends.map((s, idx) => {
+        const body = (p.cards_changed || rawSends.length > 1) && s.body?.trim() || q;
+        const prev = p.cards_changed ? snaps[idx] : undefined;
+        let fill: CareInput | undefined = s.care ?? undefined;
+        let typed: CareInput | undefined;
+        if (p.cards_changed) {
+          const merged = cleanCare(s.care);
+          if (s.type === "pickup" && prev?.kind === "pickup" && prev.care.pickup_guardian_id) {
+            const same = (!merged.pickup_name || merged.pickup_name === prev.care.pickup_name?.trim())
+              && (!merged.pickup_relation || merged.pickup_relation === prev.care.pickup_relation?.trim());
+            if (same) Object.assign(merged, { pickup_guardian_id: prev.care.pickup_guardian_id }, prev.care.pickup_name && !merged.pickup_name ? { pickup_name: prev.care.pickup_name } : {}, prev.care.pickup_relation && !merged.pickup_relation ? { pickup_relation: prev.care.pickup_relation } : {});
+          }
+          fill = merged; typed = merged;
+        }
+        return { kind: s.type, body, ...whenOf(s), fill, ...(typed ? { typed, parsed: true } : {}), meds: s.meds?.length ? s.meds : idx === 0 ? oldMeds : undefined, question: idx === 0 ? question : !!s.question, ...(idx === 0 && keep ? { keep } : {}) };
+      });
+      const send = drafts[0] ?? null;
 
       /* 급한 글이면 전화 안내가 먼저다(취소·새 부탁이 섞여도 전화 안내가 맨 위). */
       const urgentWithSend = (p.risk_level === "urgent" || p.source === "rule") && !!send;
@@ -581,25 +643,25 @@ export default function BuddyV2() {
         }
       }
 
-      if (urgentWithSend && send) {
-        out.push({ draft: send });
+      if (urgentWithSend && drafts.length) {
+        if (drafts.length > 1) out.push({ text: "부탁을 하나씩 나눠 정리했어요. 확인하고 각각 보내 주세요.", forDraft: true });
+        drafts.forEach((d) => out.push({ draft: d }));
       } else if (p.source === "rule") {
         /* AI가 답하지 못했으면 낱말로 찾은 알림장만 보여 주고, 전할 일은 문의 카드로 확인한다 */
         p.look.forEach((l) => out.push({ look: l, q, askable: true }));
         out.push({ text: "글을 다 알아듣지 못했어요. 선생님께 그대로 전할까요?", forDraft: true }, { draft: { kind: noteDate ? "reply" : "inquiry", body: q, unclear: true } });
       } else {
         /* 찾을 것이 여럿이면 모두 비었을 때 한 번만 확인 카드를 띄운다. 전할 일이 있으면 그 카드가 이미 있다 */
-        const upcoming = (p.remaining ?? []).filter((l) => l.what === "supplies" && l.need && l.reason === "future");
-        const looks = [...p.look, ...upcoming.filter((l) => !p.look.some((hit) => hit.what === "supplies" && hit.need === l.need))
-          .map((l) => ({ what: l.what, from: l.need!, to: l.need!, need: l.need }))];
-        const remaining = (p.remaining ?? []).filter((l) => !upcoming.includes(l));
         const groupId = !send && !p.adds_to_sent && !p.cancel && looks.length ? ++id.current : undefined;
         if (groupId !== undefined) emptyGroups.current[groupId] = looks.length;
         looks.forEach((l) => out.push({ look: l, q, askable: !send?.question, emptyGroup: groupId }));
         if (remaining.length) {
           out.push({ remaining });
         }
-        if (send) out.push({ text: OFFER[send.kind], forDraft: true }, { draft: send });
+        if (drafts.length > 1) {
+          out.push({ text: "부탁을 하나씩 나눠 정리했어요. 확인하고 각각 보내 주세요.", forDraft: true });
+          drafts.forEach((d) => out.push({ draft: d }));
+        } else if (send) out.push({ text: OFFER[send.kind], forDraft: true }, { draft: send });
         else if (cancelDraft) out.push({ draft: cancelDraft });
         else if (!p.cancel && !p.look.length && !p.remaining?.length && !p.adds_to_sent && (to || open)) {
           /* 할 말이 없는 말. 열어 둔 카드는 그대로 두고, AI가 잘못 읽었을 때 보낼 길을 작게 남긴다(문의로 보낸다) */
@@ -613,14 +675,14 @@ export default function BuddyV2() {
         } else if (!p.cancel && !p.look.length && !p.remaining?.length && !p.adds_to_sent) out.push({ text: noteDate ? OFFER.reply : "앱에 있는 기록에서는 찾을 수 없는 내용이에요. 선생님께 여쭤볼까요?", forDraft: true }, { draft: { kind: noteDate ? "reply" : "inquiry", body: q } });
       }
       setTyping(false);
-      add(out);
+      if (keepCards) setTurns((x) => insertAboveDrafts(x, meId, out));
+      else add(out);
     });
   };
   /* 누른 단추만 id로 숨긴다. 입력창에 직접 쓰던 글은 그대로 둔다 */
   const tap = (chip: BuddyChip) => { setUsed((u) => [...u, chip.id]); respond(chip.label, chip.kind); };
   const submit = (e: FormEvent) => { e.preventDefault(); const q = text.trim(); if (!q) return; setText(""); respond(q); };
-  const last = turns[turns.length - 1];
-  const showChips = !typing && suggest.length > 0 && !kind && !last?.draft;
+  const showChips = !typing && suggest.length > 0 && !kind && !turns.some((t) => t.draft);
 
   return (
     <>
@@ -671,10 +733,10 @@ export default function BuddyV2() {
             />
           </div>
         ) : t.draft ? (
-          <Draft key={t.id} {...t.draft} onCare={(v) => { pending.current = v; }} prev={t.draft.prev ?? (sent.length ? null : prev)} note={note} childId={child?.id} childName={child?.display_name} others={kids.filter((k) => k.id !== child?.id).map((k) => k.display_name)}
-            onCancel={() => { pending.current = null; setTurns((x) => x.map((v) => v.id === t.id ? { id: v.id, text: "보내지 않았어요. 다시 말씀해 주시면 정리해 드릴게요." } : v)); }}
+          <Draft key={t.id} {...t.draft} onCare={(v) => { pending.current[t.id] = v; }} prev={t.draft.prev ?? (sent.length ? null : prev)} note={note} childId={child?.id} childName={child?.display_name} others={kids.filter((k) => k.id !== child?.id).map((k) => k.display_name)}
+            onCancel={() => { delete pending.current[t.id]; setTurns((x) => x.map((v) => v.id === t.id ? { id: v.id, text: "보내지 않았어요. 다시 말씀해 주시면 정리해 드릴게요." } : v)); }}
             onSent={(s, urgent) => {
-              pending.current = null;
+              delete pending.current[t.id];
               setTurns((x) => {
                 const idx = x.findIndex((v) => v.id === t.id);
                 let keptUrgent = false;
@@ -894,13 +956,13 @@ const serverWhy = (e: ApiError) => {
 };
 const NO_DAY = "언제 할 일인지 날짜를 골라 주세요.", NO_WHO = "누가 오시는지 골라 주세요.";
 /** P12 '보내기 전에 확인해 주세요' */
-function Draft({ kind: first, body: firstBody, date, dates: firstDates, closed: firstClosed, more: firstMore, unclear, fill, meds: firstMeds, question, keep, onCare, parsed, prev, note, childId, childName, others = [], onCancel, onSent }: Omit<DraftTurn, "prev"> & { onCare: (v: PendingCare) => void; prev?: string | null; note?: DailyNote; childId?: string; childName?: string; others?: string[]; onCancel: () => void; onSent: (sent: Sent, urgent?: boolean) => void }) {
+function Draft({ kind: first, body: firstBody, date, dates: firstDates, closed: firstClosed, more: firstMore, unclear, fill, typed: firstTyped, meds: firstMeds, question, keep, onCare, parsed, prev, note, childId, childName, others = [], onCancel, onSent }: Omit<DraftTurn, "prev"> & { onCare: (v: PendingCare) => void; prev?: string | null; note?: DailyNote; childId?: string; childName?: string; others?: string[]; onCancel: () => void; onSent: (sent: Sent, urgent?: boolean) => void }) {
   const create = useCreateRequest();
   const reply = useNoteReply(note?.id);
   const kind = first;
   const [body, setBody] = useState(firstBody);
   const edited = body.trim() !== firstBody.trim();
-  const [typed, setTyped] = useState<CareInput>({});
+  const [typed, setTyped] = useState<CareInput>(firstTyped ?? {});
   /* 할 날. 카드에 보이는 그대로 접수한다. readOf는 이 날을 읽은 글이다. 카드에서 글을 고쳤으면 보내기를 누를 때 AI가 읽고 다시 보여 준다 */
   const [when, setWhen] = useState<When>({ date, dates: firstDates, closed: firstClosed, more: firstMore, unclear });
   const [readOf, setReadOf] = useState(parsed || unclear || (CARE[first] && date !== undefined) ? firstBody.trim() : null);
@@ -964,7 +1026,7 @@ function Draft({ kind: first, body: firstBody, date, dates: firstDates, closed: 
     if (next.length > 1) return setMeds(next);
     setMeds([]); setTyped((t) => ({ ...t, medication_name: "", medication_dose: "", medication_time: "", ...next[0] }));
   };
-  useEffect(() => { onCare({ childId, kind, care }); }, [childId, kind, care, onCare]);
+  useEffect(() => { onCare({ childId, kind, body, dates: CARE[kind] ? days : when.date ? [when.date] : [], care, meds: many ? meds : undefined }); }, [childId, kind, body, days.join(), when.date, care, many, meds, onCare]);
   /* 누르거나 쓴 칸은 미리 채운 값과 같아도 보호자가 정한 값으로 남긴다. 오는 분의 이름과 등록 번호는 늘 같이 바뀐다(이름은 비고 번호만 숨어서 가지 않게) */
   const setCare = (v: CareInput) => setTyped((t) => ({ ...t, ...v }));
   /* 상담 방식: 선택 기능(화상)이 켜져 있을 때만 고르고, 보호자가 누른 방식만 보낸다. 글에서 짐작해 미리 고르지 않는다 */

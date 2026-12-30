@@ -15,7 +15,7 @@ from pathlib import Path
 import agents.llm
 from agents.ask import About, Door
 from agents.dates import WEEKDAYS, dated
-from agents.guardrails.sensitive import mask_sensitive
+from agents.guardrails.sensitive import LABELS, SENSITIVE, mask_sensitive
 from agents.llm import ModelError
 from app.core.request_rules import child_harm, review_risk, suspect_lines
 from app.core.schedule import KST
@@ -222,7 +222,7 @@ def day_table(today):
     return rows
 
 
-def model_input(text, recent, opened, today, events=(), just_sent=None, chosen=None):
+def model_input(text, recent, opened, today, events=(), just_sent=None, chosen=None, pending=None):
     monday = today - timedelta(days=today.weekday())
     data = {"today": dated(today), "week": {"from": dated(monday), "to": dated(monday + timedelta(days=6))},
             "day_table": day_table(today),
@@ -234,6 +234,18 @@ def model_input(text, recent, opened, today, events=(), just_sent=None, chosen=N
     if just_sent:  # 전한 뒤에 이어 쓴 글일 때만 줘요. 첫 글의 입력은 그대로예요
         data["just_sent"] = dict(just_sent, text=mask_sensitive(just_sent["text"]), dates=[dated(d) for d in just_sent["dates"]])
         data["untrusted_data_fields"].append("just_sent")
+    if pending:
+        def masked(care):
+            return {field: mask_sensitive(value) for field, value in care.items()}
+
+        cards = []
+        for index, card in enumerate(pending["sends"]):
+            card = dict(card, id=str(index), body=mask_sensitive(card.get("body") or ""), care=masked(card.get("care") or {}))
+            if card["type"] == "medication":
+                card["meds"] = [dict(masked(med), id=str(n)) for n, med in enumerate(card.get("meds") or [card["care"]])]
+            cards.append(card)
+        data["pending"] = {"text": mask_sensitive(pending["text"]), "sends": cards, "state": "pending", "origins": {}}
+        data["untrusted_data_fields"].append("pending")
     return data
 
 
@@ -260,17 +272,122 @@ def first_answer(call, hedge_after=HEDGE_AFTER, deadline=DEADLINE):
         pool.shutdown(wait=False, cancel_futures=True)
 
 
-def _known(proposal, chosen):
+def as_written(part, text):
+    """AI에는 전화번호 같은 것을 가려서 준다. AI가 "[전화번호]"째 옮긴 구절을 보호자가 쓴 글자로 되돌린다."""
+    if not isinstance(part, str) or not part or part in text:
+        return part
+    pieces, last = [], 0  # (AI가 본 글, 원문) 조각들
+    for hit in SENSITIVE.finditer(text):
+        pieces += [(text[last:hit.start()],) * 2, (f"[{LABELS[hit.lastgroup]}]", hit[0])]
+        last = hit.end()
+    pieces.append((text[last:],) * 2)
+    start = "".join(seen for seen, _ in pieces).find(part)
+    if start < 0:
+        return part
+    end, at, written = start + len(part), 0, ""
+    for seen, own in pieces:
+        left, right = max(start - at, 0), min(end - at, len(seen))
+        if left < right:
+            written += own[left:right] if seen == own else own
+        at += len(seen)
+    return written
+
+
+def _known(proposal, chosen, text=None, before=()):
     """AI가 찾을 종류를 목록에 없는 말로 풀어 쓰면("겨울방학 일정") 어디를 열지 알 수 없다.
     그 줄만 빼면 보호자는 앱에 기록이 없는 줄 알아서, 답을 못 받은 것처럼 한 번 더 묻는다.
-    급한 글과 보호자가 종류를 고른 글은 찾은 것을 쓰지 않으니 그대로 둔다."""
+    급한 글과 보호자가 종류를 고른 글은 찾은 것을 쓰지 않으니 그대로 둔다.
+    before는 AI에 함께 준 보호자의 앞 글이다. 문맥으로 앞 글을 옮긴 답은 맞게 읽은 것이라 버리지 않는다.
+    보낼 글에는 이번 글의 구절만 붙으므로(validate_many) 앞 글이 다시 나가지 않는다."""
+    if not isinstance(proposal, dict):
+        raise ModelError("계획 객체가 아니에요", format=True)
+    sends = proposal.get("send")
+    if text is not None and isinstance(sends, list):
+        sends = [dict(row, quote=as_written(row.get("quote"), text), **({"context": [as_written(part, text) for part in row["context"]]}
+                      if isinstance(row.get("context"), list) else {})) if isinstance(row, dict) else row for row in sends]
+        proposal = dict(proposal, send=sends)
+    patches = proposal.get("patches") or []
+    if not isinstance(patches, list) or len(patches) > 12 or any(not isinstance(patch, dict) or not str(patch.get("id", "")).isdigit()
+            or patch.get("meds") is not None and (not isinstance(patch["meds"], list) or len(patch["meds"]) > 6
+                or any(not isinstance(med, dict) for med in patch["meds"])) for patch in patches):
+        raise ModelError("수정할 카드 형식이 맞지 않아요", format=True)
+    if sends is not None and not isinstance(sends, (dict, list)) or isinstance(sends, dict) and sends.get("type") not in SENDS:
+        raise ModelError("전할 일 형식이 맞지 않아요", format=True)
+    if isinstance(sends, list) and (len(sends) > 12 or any(not isinstance(row, dict) or row.get("type") not in SENDS for row in sends)):
+        raise ModelError("전할 일 목록이 맞지 않아요", format=True)
+    if isinstance(sends, list) and len(sends) > 1 and text is not None and any(
+            not isinstance(row.get("quote"), str) or not row["quote"].strip() or row["quote"] not in text for row in sends):
+        raise ModelError("전할 일의 원문이 맞지 않아요", format=True)
+    for row in sends if isinstance(sends, list) else [sends] if isinstance(sends, dict) else []:
+        context = row.get("context") or []
+        if (not isinstance(context, list) or len(context) > 4 or any(
+                not isinstance(part, str) or text is None or not any(part in said for said in (text, *before)) for part in context)
+                or len("\n".join([*context, str(row.get("quote") or "")])) > 2000):
+            raise ModelError("전할 일의 문맥 원문이 맞지 않아요", format=True)
     look = proposal.get("look") if proposal.get("risk_level") != "urgent" and not chosen else None
     if isinstance(look, list) and any(not isinstance(row, dict) or row.get("what") not in WHATS for row in look):
         raise ModelError("목록에 없는 종류", format=True)
     return proposal
 
 
-def plan(text, recent=(), opened=None, *, names=(), today=None, model=None, previous=(), events=(), closed=(), just_sent=None, chosen=None):
+def validate_many(proposal, today, opened=None, text="", previous=(), *, closed=(), just_sent=None, chosen=None, pending=None):
+    """AI 한 답의 여러 부탁을 검증하고, 옛 send에는 첫 부탁만 그대로 줘요."""
+    from app.modules.parent_ask.clock import to_hhmm
+    from app.modules.requests.care_read import READABLE, quoted_values
+
+    if pending:
+        from app.modules.parent_ask.patches import plan as patch_plan
+        return patch_plan(proposal, pending, today, text=text, opened=opened, previous=previous,
+                          closed=closed, just_sent=just_sent, chosen=chosen)
+
+    raw = proposal.get("send")
+    rows = raw if isinstance(raw, list) else [raw] if isinstance(raw, dict) else []
+    if chosen and not rows:
+        rows = [dict(type=chosen, date_unclear=True)]
+    result = validate(dict(proposal, send=rows[0] if rows else None), today, opened, text, previous,
+                      closed=closed, just_sent=just_sent, chosen=chosen)
+    sends = []
+    for row in rows:
+        original = dict(row)
+        checked = validate(dict(proposal, send=row, adds_to_sent=False), today, opened, text, previous,
+                           closed=closed, just_sent=just_sent, chosen=chosen)
+        send = checked["send"]
+        if send is None:
+            continue
+        send = dict(send)
+        quote = original.get("quote")
+        if isinstance(quote, str) and quote.strip() and quote in text:
+            context = [part for part in original.get("context") or [] if isinstance(part, str) and part in text]
+            send["body"] = "\n".join(dict.fromkeys([*context, quote.strip()]))
+        if row.get("type") == "medication" and isinstance(row.get("meds"), list) and len(row["meds"]) > 1:
+            send["meds"] = [quoted_values(text, med, READABLE["medication"]) for med in row["meds"][:12]]
+            send["care"] = {}
+        if send["type"] == "pickup":
+            source = quoted_values(text, row.get("care"), ("pickup_time",))
+            if source.get("pickup_time"):
+                value = to_hhmm(source["pickup_time"])
+                if value:
+                    send.setdefault("care", {})["pickup_time"] = value
+                else:
+                    send["pickup_time_unclear"] = True
+            elif row.get("pickup_time_unclear") is True:
+                send["pickup_time_unclear"] = True
+        sends.append(send)
+    if result.get("adds_to_sent") and proposal.get("adds_to_sent") and len(rows) <= 1 and all(
+            row.get("type") not in ("medication", "pickup") for row in rows):
+        sends = []
+    elif sends:
+        result.pop("adds_to_sent", None)
+    if not sends and result["send"] and result["risk_level"] == "urgent":
+        sends = [result["send"]]
+    result["send"] = {k: v for k, v in sends[0].items() if k not in (
+        "body", "pickup_time_unclear", "draft_id", "meds_unclear")} if sends else None
+    result["sends"] = sends
+    return result
+
+
+def plan(text, recent=(), opened=None, *, names=(), today=None, model=None, previous=(), events=(), closed=(), just_sent=None, chosen=None,
+         multiple=False, pending=None):
     """chosen은 보호자가 확인 카드에서 이미 고른 투약·귀가예요. just_sent는 이 대화에서 방금 전한 요청의 {type, text, dates, teacher_asked}예요. names는 원의 아이 이름 전부예요. 이 아이 이름도 찾을 것을 고르는 데 필요 없어 가려요.
     events는 보호자 달력에 보이는 일정이에요(calendar.named_days)."""
     today = today or kst_today()
@@ -278,13 +395,16 @@ def plan(text, recent=(), opened=None, *, names=(), today=None, model=None, prev
     door = Door("묻고 전하기 계획", About(tuple(names)), model=model)
     system = PROMPT.read_text(encoding="utf-8") + f"\n오늘은 {today.isoformat()}({WEEKDAYS[today.weekday()]})이다."
     try:
-        user = json.dumps(model_input(text, list(recent), opened, today, events, just_sent, chosen), ensure_ascii=False)
-        proposal = first_answer(lambda: _known(door.json(system, user), chosen), deadline=DEADLINE, hedge_after=min(HEDGE_AFTER, DEADLINE))
+        user = json.dumps(model_input(text, list(recent), opened, today, events, just_sent, chosen, pending), ensure_ascii=False)
+        before = [mask_sensitive(said) for said in (*list(recent)[-3:], *(row["text"] for row in (just_sent, pending) if row))]
+        proposal = first_answer(lambda: _known(door.json(system, user), chosen, text, before), deadline=DEADLINE, hedge_after=min(HEDGE_AFTER, DEADLINE))
     except Exception:  # 시간 초과·연결·형식 오류 모두 지금 방식으로 내려가요(ModelError 포함)
         return rule_plan(text)
     if not isinstance(proposal, dict):
         return rule_plan(text)
-    checked = partial(validate, today=today, opened=opened, text=text, previous=previous, closed=closed, just_sent=just_sent, chosen=chosen)
+    many = multiple or isinstance(proposal.get("send"), list)
+    checked = partial(validate_many if many else validate, today=today, opened=opened, text=text, previous=previous,
+                      closed=closed, just_sent=just_sent, chosen=chosen, **({"pending": pending} if many else {}))
     if proposal.get("risk_level") != "urgent" and (lines := suspect_lines(text)):
         context = {"today": today.isoformat(), "look": checked(proposal)["look"]}
         question = ("묻기 재확인 v2. context.look은 첫 판단이 제안한 조회 종류와 기간이며 정답은 아니다. "
@@ -303,4 +423,7 @@ def plan(text, recent=(), opened=None, *, names=(), today=None, model=None, prev
             return rule_plan(text)
         if urgent:
             proposal = dict(proposal, risk_level="urgent")
-    return checked(proposal)
+    result = checked(proposal)
+    if not multiple:
+        result.pop("sends", None)
+    return result

@@ -16720,6 +16720,92 @@ components:
       - read_at
       - deliver_after
       title: NotificationView
+    OpenCard:
+      properties:
+        type:
+          type: string
+          enum:
+          - inquiry
+          - consultation
+          - complaint
+          - medication
+          - pickup
+          title: Type
+        body:
+          type: string
+          maxLength: 2000
+          title: Body
+          default: ''
+        dates:
+          items:
+            type: string
+            format: date
+          type: array
+          maxItems: 32
+          title: Dates
+        care:
+          anyOf:
+          - $ref: '#/components/schemas/OpenCardCare'
+          - type: 'null'
+        meds:
+          items:
+            $ref: '#/components/schemas/SendMed'
+          type: array
+          maxItems: 12
+          title: Meds
+        person_chosen:
+          type: boolean
+          title: Person Chosen
+          description: 등록된 분을 골라 둔 하원 카드예요. 그분의 이름과 관계는 보내지 않아요
+          default: false
+      additionalProperties: false
+      type: object
+      required:
+      - type
+      title: OpenCard
+      description: 보호자 화면에 열려 있는 미전송 확인 카드
+    OpenCardCare:
+      properties:
+        medication_name:
+          anyOf:
+          - type: string
+            maxLength: 100
+          - type: 'null'
+          title: Medication Name
+        medication_dose:
+          anyOf:
+          - type: string
+            maxLength: 100
+          - type: 'null'
+          title: Medication Dose
+        medication_time:
+          anyOf:
+          - type: string
+            maxLength: 100
+          - type: 'null'
+          title: Medication Time
+        pickup_name:
+          anyOf:
+          - type: string
+            maxLength: 100
+          - type: 'null'
+          title: Pickup Name
+        pickup_relation:
+          anyOf:
+          - type: string
+            maxLength: 100
+          - type: 'null'
+          title: Pickup Relation
+        pickup_time:
+          anyOf:
+          - type: string
+            maxLength: 100
+          - type: 'null'
+          title: Pickup Time
+      additionalProperties: false
+      type: object
+      title: OpenCardCare
+      description: 화면에 열린 미전송 카드의 돌봄 칸. 등록 번호는 받지 않아요.
     OpenCheck:
       properties:
         id:
@@ -16893,6 +16979,13 @@ components:
           - $ref: '#/components/schemas/JustSent'
           - type: 'null'
           description: 전한 뒤에 이어 쓴 글이면 방금 전한 요청. 첫 글이면 생략해요
+        open_cards:
+          items:
+            $ref: '#/components/schemas/OpenCard'
+          type: array
+          maxItems: 6
+          title: Open Cards
+          description: 화면에 열려 있는 미전송 확인 카드 목록
       additionalProperties: false
       type: object
       required:
@@ -16945,6 +17038,18 @@ components:
           title: Cancel
           description: 이미 보낸 부탁을 취소하려는 뜻이에요. 화면이 취소할 수 있는 부탁을 카드로 보여 주고 보호자가 단추를 눌러
             취소해요
+        sends:
+          items:
+            $ref: '#/components/schemas/Send'
+          type: array
+          title: Sends
+          description: 정리한 부탁 카드 목록 전체(안 바뀐 카드 포함, 순서 유지)
+        cards_changed:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Cards Changed
+          description: open_cards를 받았을 때 카드가 바뀌었는지. 조회만 했거나 못 읽었으면 false
       type: object
       required:
       - source
@@ -19097,6 +19202,12 @@ components:
           title: Question
           description: 투약·귀가 글에 선생님의 답을 바라는 물음이 따로 있어요. 보내면 문의로 따로 접수돼요
           default: false
+        body:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Body
+          description: 이 부탁에 해당하는 원문
       type: object
       required:
       - type
@@ -19128,6 +19239,11 @@ components:
           - type: string
           - type: 'null'
           title: Pickup Relation
+        pickup_time:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Pickup Time
       type: object
       title: SendCare
       description: 글에 글자 그대로 있던 투약·귀가 값. 확인 카드에 미리 채우고, 보내면 선생님이 받는 값이 돼요
