@@ -96,7 +96,8 @@ function Editor({ doc, review }: {doc: Doc; review: Review}) {
         <button type="button" style={{minHeight:44}} className="rounded-md bg-accent p-3 font-semibold text-on-accent disabled:opacity-50" disabled={save.isPending}
           onClick={()=>save.mutate()}>{save.isPending ? "저장 중" : other.length ? "이 자료가 맞아요" : "식단 확인"}</button>
         {save.isError && <p role="alert">{save.error instanceof ApiError && save.error.status===409 ?
-          "자료가 바뀌었어요. 다시 열어 주세요." : "날짜·끼니·음식과 번호를 원문에 맞춰 주세요."}</p>}
+          "자료가 바뀌었어요. 다시 열어 주세요."  :
+          save.error instanceof ApiError && save.error.status===422 ? save.error.message : "저장하지 못했어요. 다시 눌러 주세요."}</p>}
       </>}
     </>
   );
