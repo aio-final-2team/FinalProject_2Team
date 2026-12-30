@@ -42,7 +42,7 @@ def test_plan_goes_back_with_dates_checked_and_nothing_but_the_text_is_sent(clie
     assert res.status_code == 200, res.text
     assert res.json() == {"source": "ai", "remaining": [{"what": "photos", "from": "2026-12-25", "to": "2026-12-27", "reason": "future"}], "look": [{"what": "photos", "from": "2026-12-21", "to": "2026-12-24"}], "send": None, "risk_level": "normal"}
     sent = json.loads(outside.sent[0][1])
-    assert set(sent) == {"today", "week", "opened_note_date", "events", "text", "recent", "untrusted_data_fields"}
+    assert set(sent) == {"today", "week", "day_table", "opened_note_date", "events", "text", "recent", "untrusted_data_fields"}
     assert sent["today"] == "2026-12-24(목)" and sent["week"] == {"from": "2026-12-21(월)", "to": "2026-12-27(일)"}
     assert "하늘" not in outside.sent[0][1] and "010-1234-5678" not in outside.sent[0][1]  # 이 아이 이름도, 연락처도 안 가요
 
@@ -289,6 +289,14 @@ def care(**send):
 def test_several_days_are_spread_on_the_school_calendar(days, want):
     send = parent_ask.validate(care(days=days), WED, closed=OFF)["send"]
     assert {k: v for k, v in send.items() if k not in ("type", "care")} == want
+
+
+@pytest.mark.parametrize("today,said,day", [
+    ("2026-12-30", "내일, 이번 주 목요일", "2026-12-31"), ("2026-12-30", "모레, 이번 주 금요일", "2027-01-01"), ("2026-12-30", "다음 주 일요일", "2027-01-10"),
+    ("2027-01-03", "내일, 다음 주 월요일", "2027-01-04"), ("2027-01-04", "어제, 지난주 일요일", "2027-01-03")])
+def test_days_are_counted_by_code_and_the_ai_only_picks_a_row(today, said, day):
+    rows = {row["day"]: row["date"] for row in parent_ask.model_input("[TEST]", [], None, date.fromisoformat(today))["day_table"]}
+    assert rows[said] == day and len(rows) in (14, 15, 16)
 
 
 @pytest.mark.parametrize("answer,adds,kind", [

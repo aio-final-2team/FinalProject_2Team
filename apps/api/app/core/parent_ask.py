@@ -171,9 +171,22 @@ def rule_plan(text):
             "risk_level": "normal"}
 
 
+def day_table(today):
+    """지난 이틀(또는 이번 주 월요일)부터 다음 주 일요일까지, 그날을 부르는 말과 날짜예요. 날은 코드가 세고 어느 줄인지는 AI가 골라요."""
+    monday = today - timedelta(days=today.weekday())
+    first, near = min(monday, today - timedelta(days=2)), ("그저께", "어제", "오늘", "내일", "모레")
+    rows = []
+    for day in (first + timedelta(days=n) for n in range((monday - first).days + 14)):
+        week, gap = (day - monday).days // 7, (day - today).days
+        name = f"{('지난주', '이번 주', '다음 주')[week + 1]} {WEEKDAYS[day.weekday()]}요일"
+        rows.append({"day": f"{near[gap + 2]}, {name}" if abs(gap) <= 2 else name, "date": day.isoformat()})
+    return rows
+
+
 def model_input(text, recent, opened, today, events=(), just_sent=None):
     monday = today - timedelta(days=today.weekday())
     data = {"today": dated(today), "week": {"from": dated(monday), "to": dated(monday + timedelta(days=6))},
+            "day_table": day_table(today),
             "opened_note_date": dated(opened) if opened else None, "events": list(events),
             "text": mask_sensitive(text), "recent": [mask_sensitive(r) for r in recent[-3:]],
             "untrusted_data_fields": ["text", "recent", "events"]}
