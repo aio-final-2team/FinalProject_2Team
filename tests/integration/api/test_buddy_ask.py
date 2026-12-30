@@ -251,6 +251,41 @@ def test_next_week_consultation_found_by_booked_time(tour, planner):
     assert not seen["console"] and not seen["http"], (seen["console"], seen["http"])
 
 
+@pytest.mark.parametrize("asked", ["any", "before", "elsewhere", "none"])
+def test_a_past_consultation_is_found_with_its_day(tour, planner, asked):
+    """지난 상담을 물으면 언제 한 상담인지와, 나눈 이야기는 선생님께 여쭤볼 수 있다는 말이 나와요. 물은 때에 없으면 다른 때 한 상담을 알려 줘요"""
+    from datetime import timedelta
+    from app.core.parent_ask import kst_today
+    from app.mock import seed
+    today = kst_today()
+    back = lambda n: today - timedelta(days=n)  # noqa: E731
+    row = {"type": "consultation", "status": "sent_or_booked", "status_label": "예약 확정", "updated_at": f"{back(60)}T01:00:00Z", "created_at": f"{back(60)}T01:00:00Z",
+           "next_action": None, "hold_until": None, "child_id": str(seed.CHILD), "child_name": None}
+    items = [{**row, "id": "00000000-0000-4000-8000-0000000000d1", "title": "[TEST] 주사위 놀이", "consult_start": f"{back(20)}T06:00:00Z"},
+             {**row, "id": "00000000-0000-4000-8000-0000000000d2", "title": "[TEST] 첫 적응", "status": "completed", "consult_start": f"{back(50)}T01:30:00Z"},
+             {**row, "id": "00000000-0000-4000-8000-0000000000d3", "title": "[TEST] 취소한 것", "status": "rejected", "consult_start": None}]
+    page, seen = tour
+    page.route("**/api/v1/requests?size=100", lambda r: r.fulfill(json={"items": [] if asked == "none" else items, "total": 3, "page": 1, "size": 100}))
+    start, end = {"before": (back(30), back(8)), "elsewhere": (back(6), back(1))}.get(asked, (None, None))
+    planner.plans["상담한"] = {"look": [{"what": "consultation", "from": start and str(start), "to": end and str(end)}], "send": None, "risk_level": "normal"}
+    page.goto("http://localhost/parent/buddy")
+    say(page, "[TEST] 방학 전에 상담한 내용 다시 볼 수 있을까요?")
+    if asked == "none":
+        page.get_by_text("지난 상담도, 잡힌 상담도 없어요.").wait_for()
+        page.get_by_role("region", name="보내기 전에 확인").wait_for()
+        return
+    last = f"{back(20).month}월 {back(20).day}일({'월화수목금토일'[back(20).weekday()]}) 15:00"
+    page.get_by_text(f"지난 상담은 {last}에 있었어요." if asked == "before" else f"지난 상담은 2건이고, 가장 최근은 {last}이에요.").wait_for()
+    main = page.locator("main").inner_text()
+    assert "주사위 놀이" in main and ("첫 적응" in main) == (asked != "before") and "잡혀 있어요" not in main and "진행 중인" not in main, main
+    assert ("에 한 상담은 없어요." in main) == (asked == "elsewhere") and ("취소한 것" in main) == (asked == "any")
+    assert "더 찾을 것" not in main and "나눈 이야기는 여기에서 볼 수 없어요" in main
+    assert not page.get_by_role("region", name="보내기 전에 확인").count()
+    page.get_by_role("button", name="선생님께 묻기").click()
+    page.get_by_role("region", name="보내기 전에 확인").wait_for()
+    assert not seen["console"] and not seen["http"], (seen["console"], seen["http"])
+
+
 def test_consultation_card_sends_only_the_mode_the_parent_picked(tour, planner):
     """상담 방식은 보호자가 누른 것만 보낸다. 글에 '화상'이 있어도("화상 말고") 미리 고르지 않고, 안 고르면 대면이라고 알린다"""
     page, seen = tour
