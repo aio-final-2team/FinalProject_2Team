@@ -2,6 +2,7 @@ import { DocConflicts } from "@/components/DocConflicts";
 import { ReadingReview } from "@/components/ReadingReview";
 import { EventReview } from "@/components/EventReview";
 import { MenuReview } from "@/components/MenuReview";
+import { SameFile } from "@/components/SameFile";
 import { useSheetDrag } from "./useSheetDrag";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -33,7 +34,7 @@ function Choice<T extends string>({ label, items, value, onPick }: { label: stri
   );
 }
 
-export default function DocUploadSheet({ classroomId, onClose, onDone }: { classroomId?: string; onClose: () => void; onDone: (msg: string) => void }) {
+export default function DocUploadSheet({ classroomId, noClass = false, onClose, onDone }: { classroomId?: string; /** 아직 담당 반이 없는 담임. 원 전체 자료는 원장만 올린다 */ noClass?: boolean; onClose: () => void; onDone: (msg: string) => void }) {
   const up = useUploadDocument();
   const input = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -45,8 +46,9 @@ export default function DocUploadSheet({ classroomId, onClose, onDone }: { class
   const [err, setErr] = useState("");
   const selection = useRef(0);
   const [uploaded, setUploaded] = useState<Doc | null>(null);
+  const [same, setSame] = useState<Doc | null>(null);
 
-  const sc = useSheetDrag(onClose, !!file && !uploaded);
+  const sc = useSheetDrag(onClose, !!file && !uploaded && !same);
   useSheetBack(true, () => { void sc.close(); }, true);
   useEffect(() => {
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") void sc.close(); };
@@ -70,6 +72,7 @@ export default function DocUploadSheet({ classroomId, onClose, onDone }: { class
     { file, display_title: title.trim(), doc_type: type, visibility: vis, classroom_ids: classroomId ? [classroomId] : [], effective_from: from },
     {
       onSuccess: (d) => {
+        if (d.existed) return setSame(d);
         if (d.ingest_status === "failed") { setErr(d.error?.message || "자료를 읽지 못했어요. 파일이 열리는지 확인해 주세요"); return; }
         setUploaded(d); /* 올린 뒤 바로 문장별 대상을 확인할 수 있게 한다 */
       },
@@ -87,7 +90,7 @@ export default function DocUploadSheet({ classroomId, onClose, onDone }: { class
           <p className="hl dp" style={{ fontSize: 20 }}>자료 올리기</p>
           <button type="button" aria-label="닫기" onClick={() => void sc.close()} style={{ fontSize: 24, lineHeight: 1, width: 36 }}>×</button>
         </div>
-        {uploaded ? (
+        {noClass ? <p className="m">담당 반이 정해지면 우리 반 자료를 올릴 수 있어요. 원 전체 자료는 원장님이 올려요.</p> : same ? <SameFile doc={same} role={classroomId ? "teacher" : "director"} /> : uploaded ? (
           <>
             <p className="m">{kindName}{ro(kindName)} 올렸어요.</p>
             <DocConflicts id={uploaded.id} />

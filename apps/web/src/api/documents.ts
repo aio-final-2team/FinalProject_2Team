@@ -69,7 +69,8 @@ export function useUploadDocument() {
       f.set("visibility", v.visibility);
       v.classroom_ids.forEach((c) => f.append("classroom_ids", c));
       f.set("effective_from", v.effective_from);
-      return api<{ document: Doc }>("/api/v1/documents", { method: "POST", body: f }).then((r) => r.document);
+      let status = 0; /* 200이면 같은 파일이 이미 있어서 새로 올리지 않고 그 자료를 돌려준 것이다(API 3.22) */
+      return api<{ document: Doc }>("/api/v1/documents", { method: "POST", body: f, onStatus: (s) => { status = s; } }).then((r) => ({ ...r.document, existed: status === 200 }));
     },
     onSuccess: (document) => {
       void qc.invalidateQueries({ queryKey: ["documents"] });

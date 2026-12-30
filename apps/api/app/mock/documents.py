@@ -6,7 +6,8 @@ from uuid import uuid4
 
 from app.core import config
 from app.core.errors import ApiError
-from app.core.document_withdraw import WITHDRAWN
+from app.core.scope import check_document_target
+from app.core.document_withdraw import WITHDRAWN, own_digest
 from app.core.document_text import IMAGE_SUFFIXES, UNREAD_DOCUMENT, extract_text
 from app.modules.documents.parsing import DocumentFormatError, split_chunks
 from app.modules.documents.public_title import new_display_title, public_title
@@ -27,11 +28,15 @@ def daily_note_chunks(req, days=()):
     return [chunk for row in rows if (chunk := note_chunk(row.id, row.note_date, row.content))]
 
 
+def _staff_sees(user, document_id):
+    targets = store.state().document_classrooms.get(document_id, [])
+    return user.role != "teacher" or not targets or bool(set(targets).intersection(store.classroom_ids_of(user.id)))
+
+
 def in_scope(user, document_id):
     doc = store.state().documents.get(document_id)
     targets = store.state().document_classrooms.get(document_id, [])
-    if doc is None or doc.org_id != user.org_id or (user.role == "teacher" and targets
-            and not set(targets).intersection(store.classroom_ids_of(user.id))) or (user.role == "parent" and (
+    if doc is None or doc.org_id != user.org_id or not _staff_sees(user, document_id) or (user.role == "parent" and (
             doc.status != "active" or doc.visibility == "staff" or targets and not set(targets).intersection(
                 c.classroom_id for c in store.children_of(user.id)))):
         store.deny(user)
@@ -84,9 +89,16 @@ def upload(user, filename, data, doc_type, visibility, classroom_ids, effective_
         for classroom_id in classroom_ids:
             store.classroom_in_scope(user, classroom_id)
         old = in_scope(user, replaces_document_id) if replaces_document_id else None
+        check_document_target(user, classroom_ids, store.state().document_classrooms.get(old.id, []) if old else None)
         digest = sha256(data).hexdigest()
-        existing = next((d for d in store.state().documents.values()
+        def same():
+            return next((d for d in store.state().documents.values()
                          if d.org_id == user.org_id and d.content_sha256 == digest), None)
+
+        existing = same()
+        if existing and not _staff_sees(user, existing.id):
+            digest = own_digest(digest, classroom_ids)
+            existing = same()
         if existing:
             return in_scope(user, existing.id), False
         if old and old.status != "active":

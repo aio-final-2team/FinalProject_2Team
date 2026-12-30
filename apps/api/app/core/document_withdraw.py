@@ -12,6 +12,11 @@ def released(document_id, digest):
     return f"{digest}:{document_id}{WITHDRAWN}"
 
 
+def own_digest(digest, classroom_ids):
+    """다른 반에만 있는 파일과 같아도 우리 반 자료로 따로 받아요. 담임에게는 그 자료가 보이지 않아서 이미 있다고 할 수 없어요."""
+    return ":".join([digest, *sorted(map(str, classroom_ids))])
+
+
 def permission(user, document, events):
     check_event_change(user, document["classroom_ids"])
     check_closed_day(user, *(e["closed"] for e in events if e["document_id"] == document["id"]))

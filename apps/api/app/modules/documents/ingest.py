@@ -23,6 +23,7 @@ from sqlalchemy import text
 
 from app.core import ai_runs, page_images, scope
 from app.core.db import transaction
+from app.core.document_withdraw import own_digest
 from app.core.document_text import IMAGE_SUFFIXES, UNREAD_DOCUMENT, extract_text
 from app.core.errors import ApiError
 from app.core.schedule import KST
@@ -59,6 +60,11 @@ def _row(connection, org_id, document_id):
     return connection.execute(text(_ROW), {"id": document_id, "org": org_id}).mappings().one_or_none()
 
 
+def _staff_sees(connection, user, row):
+    return (user.role == "director" or not row["classroom_ids"]
+            or any(scope._classroom(connection, user, c) for c in row["classroom_ids"]))
+
+
 def in_scope(user, document_id):
     """자료 상세 범위: 원장은 같은 기관 전체, 담임은 원 전체 자료와 지금 담당 반 자료(API 3.x ⑤).
     학부모는 원 일정 출처를 열 때만 와요: 사용 중인 보호자용 자료 중 원 전체·아이 반 자료만 봐요."""
@@ -68,8 +74,7 @@ def in_scope(user, document_id):
         row = _row(connection, user.org_id, document_id)
         allowed = row is not None and (
             (row["status"] == "active" and _sees(user, row, _classes(user))) if user.role == "parent" else
-            user.role == "director" or not row["classroom_ids"]
-            or any(scope._classroom(connection, user, c) for c in row["classroom_ids"]))
+            _staff_sees(connection, user, row))
     return scope._checked(user, row, allowed, "document", document_id)
 
 
@@ -100,11 +105,15 @@ def upload(user, filename, data, doc_type, visibility, classroom_ids, effective_
     display_title = new_display_title(display_title, filename)
     classroom_ids = list(dict.fromkeys(classroom_ids))
     old = in_scope(user, replaces_document_id) if replaces_document_id is not None else None
+    scope.check_document_target(user, classroom_ids, old["classroom_ids"] if old else None)
     with transaction() as connection:
         for classroom_id in classroom_ids:
             scope.classroom_in_scope(user, classroom_id, connection=connection)
-        existing = connection.scalar(text("SELECT id FROM documents WHERE org_id=:org AND content_sha256=:sha"),
-                                     {"org": user.org_id, "sha": digest})
+        same = text("SELECT id FROM documents WHERE org_id=:org AND content_sha256=:sha")
+        existing = connection.scalar(same, {"org": user.org_id, "sha": digest})
+        if existing and not _staff_sees(connection, user, _row(connection, user.org_id, existing)):
+            digest = own_digest(digest, classroom_ids)
+            existing = connection.scalar(same, {"org": user.org_id, "sha": digest})
         if existing is None:
             if old is not None and old["status"] != "active":
                 raise ApiError(409, "INVALID_TRANSITION")
@@ -124,8 +133,7 @@ def upload(user, filename, data, doc_type, visibility, classroom_ids, effective_
                         ON CONFLICT DO NOTHING
                     """), {"d": existing, "c": classroom_id, "org": user.org_id})
             else:
-                existing = connection.scalar(text("SELECT id FROM documents WHERE org_id=:org AND content_sha256=:sha"),
-                                             {"org": user.org_id, "sha": digest})
+                existing = connection.scalar(same, {"org": user.org_id, "sha": digest})
         else:
             created = False
     if not created:

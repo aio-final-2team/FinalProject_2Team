@@ -115,7 +115,8 @@ export function sendQuietly(path: string, body: unknown, token: string) {
   void fetch(`${BASE}${path}`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify(body), signal: AbortSignal.timeout(5_000) }).catch(() => {});
 }
 
-export async function api<T>(path: string, init?: RequestInit, retried = false): Promise<T> {
+/** onStatus: 201과 200처럼 성공끼리도 뜻이 다른 응답을 가를 때 쓴다 */
+export async function api<T>(path: string, init?: RequestInit & { onStatus?: (status: number) => void }, retried = false): Promise<T> {
   const token = getToken();
   const res = await fetch(`${BASE}${path}`, {
     ...init,
@@ -151,6 +152,7 @@ export async function api<T>(path: string, init?: RequestInit, retried = false):
     }
     throw new ApiError(res.status, message, code, details);
   }
+  init?.onStatus?.(res.status);
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
 }

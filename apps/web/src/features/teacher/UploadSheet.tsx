@@ -4,8 +4,9 @@ import { EventReview } from "@/components/EventReview";
 import { MenuReview } from "@/components/MenuReview";
 import { useRef, useState } from "react";
 import { ApiError } from "@/api/client";
-import { DOC_FILE_RE, DOC_FILE_TYPES, DOC_FILE_HINT, DOC_IMAGE_RE, fitDocument, DOC_TYPE_LABEL, MAX_DOC_BYTES, VISIBILITY_LABEL, useUploadDocument } from "@/api/documents";
+import { DOC_FILE_RE, DOC_FILE_TYPES, DOC_FILE_HINT, DOC_IMAGE_RE, fitDocument, DOC_TYPE_LABEL, MAX_DOC_BYTES, VISIBILITY_LABEL, useUploadDocument, type Doc } from "@/api/documents";
 import { PrimaryButton, SubButton } from "@/components/Dock";
+import { SameFile } from "@/components/SameFile";
 import { Sheet } from "@/components/Sheet";
 import { useToast } from "@/components/Toast";
 import { MAX_DOC_TITLE, titleFromFile } from "@/domain/docTitle";
@@ -20,6 +21,7 @@ const TYPES = ["notice", "menu", "schedule", "policy"] as const;
 export function UploadSheet({ open, onClose, classroomId }: { open: boolean; onClose: () => void; classroomId?: string }) {
   const up = useUploadDocument();
   const [uploaded, setUploaded] = useState<string>();
+  const [same, setSame] = useState<Doc>();
   const toast = useToast();
   const [file, setFile] = useState<File | null>(null);
   const [title, setTitle] = useState("");
@@ -42,13 +44,14 @@ export function UploadSheet({ open, onClose, classroomId }: { open: boolean; onC
     if (f.size > MAX_DOC_BYTES) return setErr("파일은 2MB까지 올릴 수 있어요");
     setErr(""); setFile(f); setTitle(titleFromFile(f.name));
   };
-  const close = () => { selection.current++; setFile(null); setErr(""); setUploaded(undefined); onClose(); };
+  const close = () => { selection.current++; setFile(null); setErr(""); setUploaded(undefined); setSame(undefined); onClose(); };
   const submit = () =>
     file &&
     up.mutate(
       { file, display_title: title.trim(), doc_type: type, visibility: vis, classroom_ids: classroomId ? [classroomId] : [], effective_from: from },
       {
         onSuccess: (d) => {
+          if (d.existed) return setSame(d);
           if (d.ingest_status === "failed") toast({ kind: "error", title: "자료를 읽지 못했어요", sub: d.error?.message || "파일이 열리는지 확인해 주세요" });
           else toast({ kind: "ok", title: "자료를 올렸어요", sub: `${DOC_TYPE_LABEL[d.doc_type] ?? "자료"}${ro(DOC_TYPE_LABEL[d.doc_type] ?? "자료")} 올렸어요` });
           if (d.menu_review || d.event_review || d.comparison) setUploaded(d.id);
@@ -57,6 +60,8 @@ export function UploadSheet({ open, onClose, classroomId }: { open: boolean; onC
         onError: (e) => toast({ kind: "error", title: e instanceof ApiError && (e.status === 413 || e.status === 422) ? "자료를 올리지 못했어요" : "올리지 못했어요", sub: e instanceof ApiError && (e.status === 413 || e.status === 422) ? "파일 크기와 날짜를 확인해 주세요" : "연결을 확인하고 다시 눌러 주세요" }),
       },
     );
+
+  if (same) return <Sheet open={open} onClose={close} title="자료 올리기"><SameFile doc={same} role={classroomId ? "teacher" : "director"} onLeave={close} /></Sheet>;
 
   if (uploaded) return (
     <Sheet open={open} onClose={close} title="자료 올리기">
