@@ -23,7 +23,7 @@ from app.core.jobs import dispatch
 from app.core.note_activities import cover_photo_ids, validate_covers
 from app.core.schedule import KST, deliver_after, due_at
 from app.modules.cards import commands as card_commands
-from app.modules.daily_notes import audit, missing_fields, review
+from app.modules.daily_notes import audit, missing_fields, review, supplies_refresh
 from app.modules.photos import ports as photos_port
 from app.modules.daily_notes.events import edited_child_ids, record, run_state
 from app.modules.daily_notes.runner import care_requests, requeued
@@ -512,22 +512,24 @@ def patch(user, note_id, body):
         validate_content(body.content.model_dump(mode="json") if body.content is not None else note["content"])
         if not set(body.resolved_checks).issubset({c["id"] for c in note["open_checks"]}):
             raise ApiError(409, "INVALID_TRANSITION", open_checks=note["open_checks"])
-        remaining = [c for c in note["open_checks"] if c["id"] not in body.resolved_checks]
-        if body.confirm and remaining:
-            raise ApiError(409, "INVALID_TRANSITION", open_checks=remaining)
         content = restore_supplies(
             body.content.model_dump(mode="json", exclude_none=True) if body.content is not None else note["content"],
             note["open_checks"], body.resolved_checks, connection.scalar(text(
                 "SELECT supplies FROM daily_note_inputs WHERE id=:id"), {"id": note["input_id"]}))
         validate_content(content)
+        checks = supplies_refresh.edited(note["content"], content, note["open_checks"], body.resolved_checks)
+        remaining = [c for c in checks if c["id"] not in body.resolved_checks]
+        confirm = body.confirm and not supplies_refresh.pending(remaining)
+        if confirm and remaining:
+            raise ApiError(409, "INVALID_TRANSITION", open_checks=remaining)
         updated = connection.execute(text("""
             UPDATE daily_notes SET content=CAST(:content AS jsonb), open_checks=CAST(:checks AS jsonb),
                 status=:status, confirmed_by=:actor, confirmed_at=:at, version=version+:increment
             WHERE id=:id AND org_id=:org RETURNING *
         """), {"id": note_id, "org": user.org_id, "checks": json.dumps(remaining), "increment": int(body.content is not None or content != note["content"]),
                "content": json.dumps(content),
-               "status": "ready" if body.confirm else ("needs_check" if remaining else "draft"),
-               "actor": user.id if body.confirm else None, "at": datetime.now(KST) if body.confirm else None}).mappings().one()
+               "status": "ready" if confirm else ("needs_check" if remaining else "draft"),
+               "actor": user.id if confirm else None, "at": datetime.now(KST) if confirm else None}).mappings().one()
         if updated["content"] != note["content"]:
             audit.record_edit(connection, note, updated, user.id)
         audit.resolved(connection, note, updated, user.id, body.resolved_checks)
@@ -535,7 +537,7 @@ def patch(user, note_id, body):
             record(connection, updated, "returned", actor_id=user.id, from_status="ready")
         if note["status"] == "needs_check" and updated["status"] == "draft":
             record(connection, updated, "checked", actor_id=user.id, from_status="needs_check")
-        if body.confirm:
+        if confirm:
             record(connection, updated, "daily_note_confirmed", actor_id=user.id, from_status=note["status"])
         return {"note": view(updated, connection=connection, user=user)}
 

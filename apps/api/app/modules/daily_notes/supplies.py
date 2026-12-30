@@ -47,7 +47,7 @@ def build(day, following, closed, supplies, rows):
                 teacher=supplies.strip(), documents=list(found.values()))
 
 
-def decide(material, payload, *, live):
+def decide(material, payload, *, live, strict=False):
     """반마다 한 번 정해요. 대역(live=False)은 바깥을 부르지 않아요."""
     if material is None or not live:
         return stand_in(material)
@@ -59,7 +59,7 @@ def decide(material, payload, *, live):
     except Exception as error:  # noqa: BLE001 - 호출·답 모양·원문 대조 실패는 모두 선생님 확인으로 넘겨요
         log.warning("준비물 확인 실패 error_type=%s", type(error).__name__)
         kept = stand_in(material)
-        if not material["documents"]:
+        if not material["documents"] and not strict:
             return kept
         source = _source(*(doc.get("title") for doc in material["documents"]))
         problem, action = ((f"준비물을 {source}와 견줘 보지 못했어요.", f"{source}와 맞는지 직접 확인해 주세요.") if material["teacher"] else

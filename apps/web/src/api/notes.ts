@@ -41,6 +41,7 @@ const noteQuery = (classroomId?: string, date?: string) => ({
   queryKey: ["notes", classroomId, date],
   queryFn: () => fetchNotePage(classroomId, date),
   enabled: !!classroomId && !!date,
+  refetchInterval: (q: { state: { data?: NotePage } }) => q.state.data?.items.some(n => n.open_checks.some(c => c.id.startsWith("supplies-pending-"))) ? 1000 : false,
 });
 
 /** 목록만 쓰는 화면용: 같은 캐시에서 items만 꺼낸다 */

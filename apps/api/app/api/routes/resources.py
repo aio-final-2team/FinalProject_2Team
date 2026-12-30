@@ -148,8 +148,12 @@ def note_list(date: Date, classroom_id: UUID | None = None, page: int = Query(1,
 
 
 @router.patch("/daily-notes/{note_id}", response_model=NoteResponse, responses=errors(401, 403, 404, 409, 422))
-def patch_note(note_id: UUID, body: NotePatchIn, user: CurrentUser = Depends(note_roles("teacher"))):
-    return backend.notes.patch(user, note_id, body)
+def patch_note(note_id: UUID, body: NotePatchIn, background_tasks: BackgroundTasks, user: CurrentUser = Depends(note_roles("teacher"))):
+    from app.modules.daily_notes.supplies_refresh import pending, refresh
+    result = backend.notes.patch(user, note_id, body)
+    if pending(result["note"]["open_checks"]):
+        background_tasks.add_task(refresh, user, note_id, result["note"]["version"])
+    return result
 
 
 @router.post("/daily-notes/{note_id}/correct", response_model=NoteResponse,
