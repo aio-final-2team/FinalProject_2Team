@@ -55,6 +55,14 @@ export function AllV2() {
       ] },
     ];
     const k = q.trim();
+    /* 찾을 때는 아래 메뉴에 있는 화면도 나온다(12/30 QA: "묻고 전하기"를 찾으면 없다고 나옴). 평소에는 메뉴와 겹쳐서 넣지 않는다 */
+    if (k) g.unshift({ name: "메뉴", rows: [
+      { to: "/parent/home", ic: "home", t: "홈", d: "오늘 알림장, 하원·투약" },
+      { to: "/parent/feed", ic: "feed", t: "피드", d: "원 소식과 우리 반 글" },
+      { to: "/parent/buddy", ic: "tInquiry", t: "묻고 전하기", d: "알림장 질문, 문의·상담, 하원·투약 부탁" },
+      { to: "/parent/requests", ic: "req", t: "요청", d: "선생님께 보낸 글과 답" },
+      { to: "/parent/notifications", ic: "bell", t: "알림", d: "지금까지 온 알림" },
+    ] });
     return g.map((x) => ({ ...x, rows: k ? x.rows.filter((r) => (r.t + (r.d ?? "")).includes(k)) : x.rows })).filter((x) => x.rows.length);
   }, [q, name, booking, next, child]);
 

@@ -109,6 +109,20 @@ def test_consents_back_and_quit_lead_to_the_new_parent_screens(tour):
     page.get_by_text("시연 계정은 휴대폰 번호 계정이 아니라서").wait_for()
 
 
+def test_search_in_all_finds_the_screens_in_the_bottom_menu(tour):
+    """12/30 QA: 요청 화면이 "묻고 전하기에서 말하면"이라고 안내하는데 전체에서 그 이름을 찾으면 없다고 나왔다."""
+    page, _ = tour
+    page.goto("http://localhost/parent/all")
+    search, found = page.get_by_label("기능 찾기"), page.locator("main .li p.t")
+    search.wait_for()
+    assert "묻고 전하기" not in found.all_inner_texts()  # 평소에는 메뉴와 겹치지 않게 넣지 않는다
+    search.fill("묻고 전하기")
+    found.filter(has_text="묻고 전하기").wait_for()
+    assert found.all_inner_texts() == ["묻고 전하기"]
+    page.locator("main .li").first.click()
+    page.wait_for_url("**/parent/buddy")
+
+
 def test_notification_without_request_still_leads_somewhere(tour):
     """내 글에 댓글이 달렸다는 알림을 눌러도 아무 데도 안 가던 것: 동네 피드로 간다."""
     page, _ = tour
