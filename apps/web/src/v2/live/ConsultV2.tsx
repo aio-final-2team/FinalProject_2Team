@@ -677,6 +677,7 @@ function RecordFlow({ bookingId, quiet = false }: { bookingId: string; quiet?: b
   const [sure, setSure] = useState(false);
   if (quiet && !saved && !n && !up.isPending) return null;
   if (q.isLoading) return <div className="card" style={{ height: 160 }} />;
+  if (q.isError && q.error instanceof ApiError && q.error.status === 403) return <OnState title="예약한 선생님만 볼 수 있는 상담 기록이에요" sub="이전 담당 선생님의 상담 기록은 열 수 없어요." />;
   if (q.isError) return <LoadFail title="상담 기록을 불러오지 못했어요" onRetry={() => void q.refetch()} />;
   if (n?.status === "confirmed") return <NoteView n={n} />;
 
