@@ -283,7 +283,7 @@ export default function BuddyV2() {
         </Them>
 
         {turns.map((t) => t.me ? <p key={t.id} className="bubble me appear">{t.me}</p> : t.sent ? (
-          <div key={t.id} className="teamfit thread"><RequestThread requestId={t.sent.id} embedded inline={{ said: turns.flatMap((x) => (x.me ? [x.me] : [])), active: editing[editing.length - 1] === t.sent.id, onMore: () => input.current?.focus(),
+          <div key={t.id} className="teamfit thread"><RequestThread requestId={t.sent.id} embedded onNew={restart} inline={{ said: turns.flatMap((x) => (x.me ? [x.me] : [])), active: editing[editing.length - 1] === t.sent.id, onMore: () => input.current?.focus(),
             onEdit: (on) => { const rid = t.sent!.id; setEditing((x) => (on === x.includes(rid) ? x : on ? [...x, rid] : x.filter((v) => v !== rid))); } }} /></div>
         ) : t.draft ? (
           <Draft key={t.id} {...t.draft} onCare={(v) => { pending.current = v; }} prev={t.draft.prev ?? (sent.length ? null : prev)} note={note} childId={child?.id} childName={child?.display_name} others={kids.filter((k) => k.id !== child?.id).map((k) => k.display_name)}

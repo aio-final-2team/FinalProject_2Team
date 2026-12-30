@@ -128,6 +128,7 @@ export function RequestThread({ requestId, embedded, inline, onNew, back, top }:
   const confirmed = r?.type === "complaint" && !!r.parent_confirmed_at;
   const pickSlots = r?.type === "consultation" && !!d?.consultation?.slots.length;
   const stepAt = progressTimes(r?.created_at, d?.timeline);
+  const label = r ? TYPE_LABEL[r.type] : ""; /* 한 대화에 요청이 여럿 이어지면 단추만 보고는 어느 요청인지 모른다 */
   const fields = r && isCare ? CARE_FIELDS[r.type as "medication" | "pickup"] : [];
   const field = fields.find((f) => f.key === editing);
   const editField = field && newName && field.key === "pickup_relation" ? { ...field, q: `${newName} 님은 아이와 어떤 관계인가요? 답해 주시면 함께 전할게요.` } : field;
@@ -143,7 +144,7 @@ export function RequestThread({ requestId, embedded, inline, onNew, back, top }:
 
   const doConfirm = () => confirm.mutate(undefined, { onError: () => add({ who: "buddy", text: "확인을 보내지 못했어요. 다시 눌러 주세요.", error: true }) });
   const doCancel = () => {
-    add({ who: "buddy", text: "정말 취소할까요? 선생님께 취소했다고 알려요." }, { who: "me", text: "취소할게요" });
+    add({ who: "buddy", text: `${label} 요청을 정말 취소할까요? 선생님께 취소했다고 알려요.` }, { who: "me", text: "취소할게요" });
     setAsking(null);
     cancel.mutate(undefined, { onError: (e) => add({ who: "buddy", error: true, text: e instanceof ApiError && e.status === 409 ? "선생님이 이미 처리해서 취소할 수 없어요." : "취소하지 못했어요. 다시 눌러 주세요." }) });
   };
@@ -209,14 +210,14 @@ export function RequestThread({ requestId, embedded, inline, onNew, back, top }:
               const mine = m.sender_role === undefined ? m.sender_type === "user" : m.sender_role === "parent";
               const firstMine = mine && d.messages.findIndex((x) => (x.sender_role === undefined ? x.sender_type === "user" : x.sender_role === "parent")) === k;
               const before = cancelsBetween(cancels, d.messages[k - 1]?.created_at, m.created_at).map((c) => <CancelLine key={c.id} c={c} />);
-              if (m.sender_type === "system") return <Fragment key={m.id}>{before}<p className="text-center text-caption text-ink2">{m.body}</p></Fragment>;
+              if (m.sender_type === "system") return <Fragment key={m.id}>{before}<p className="text-center text-caption text-ink2 [overflow-wrap:anywhere]">{m.body}</p></Fragment>;
               return (
                 <Fragment key={m.id}>
                   {before}
                   {mine ? !inline?.said.includes(m.body.trim()) && <Mine>{m.body}</Mine> : (
                     <div data-teacher={m.sender_type === "agent" ? "agent" : m.sender_role === "director" ? "director" : "teacher"} className="max-w-[86%]">
                       <span className="mb-1 block px-1 text-caption font-bold text-ink2">{m.sender_type === "agent" ? "유치온 자동 안내" : m.sender_role === "director" ? "원장님" : "선생님"}</span>
-                      <p data-bubble="teacher" className="whitespace-pre-line rounded-2xl rounded-tl-sm border-[1.5px] border-sep bg-card px-3.5 py-2.5 text-callout leading-relaxed">
+                      <p data-bubble="teacher" className="whitespace-pre-line [overflow-wrap:anywhere] rounded-2xl rounded-tl-sm border-[1.5px] border-sep bg-card px-3.5 py-2.5 text-callout leading-relaxed">
                         {m.sender_type === "agent" && <span className="mb-1 mr-1.5 inline-flex h-5 items-center rounded-sm bg-[#FFF4DB] px-1.5 align-[1px] text-caption font-bold text-[#8A5A00] dark:bg-[#3a3322] dark:text-[#f3d38c]">자동 안내</span>}
                         {m.body}
                       </p>
@@ -278,7 +279,7 @@ export function RequestThread({ requestId, embedded, inline, onNew, back, top }:
               <button type="button" data-quick data-tone="quiet" className="mx-auto block" onClick={() => { setFixed(false); }}>더 고칠 게 있어요</button>
             )}
             {careEditable && !fixed && !editing && !asking && !cancel.isPending && (
-              <Decide q="바꿀 게 있나요?"><Quick items={[["edit", "고칠래요", "act"], ["cancel", "취소할래요", "danger"]]} onPick={(v) => { add({ who: "me", text: v === "edit" ? "고칠래요" : "취소할래요" }); if (v === "edit") setEditing("pick"); else setAsking("cancel"); }} /></Decide>
+              <Decide q={`${label} 요청에서 바꿀 게 있나요?`}><Quick items={[["edit", "고칠래요", "act"], ["cancel", "취소할래요", "danger"]]} onPick={(v) => { add({ who: "me", text: v === "edit" ? "고칠래요" : "취소할래요" }); if (v === "edit") setEditing("pick"); else setAsking("cancel"); }} /></Decide>
             )}
             {careEditable && editing === "pick" && (
               <>
@@ -286,12 +287,12 @@ export function RequestThread({ requestId, embedded, inline, onNew, back, top }:
               </>
             )}
             {careEditable && editField && <BuddyLine live>{editField.q}</BuddyLine>}
-            {careEditable && editField && newName && !patch.isPending && (
+            {careEditable && editField && !patch.isPending && (
               <button type="button" data-quick data-tone="quiet" className="mx-auto block" onClick={() => { add({ who: "buddy", text: editField.q }, { who: "me", text: "그만둘래요" }, { who: "buddy", text: "그대로 둘게요." }); setEditing(null); setNewName(null); setText(""); }}>그만둘래요</button>
             )}
             {careEditable && asking === "cancel" && (
               <>
-                <Decide q="정말 취소할까요?" sub="선생님께 취소했다고 알려요."><Quick items={[["yes", "취소할게요", "danger"], ["no", "아니요", "quiet"]]} onPick={(v) => { if (v === "yes") doCancel(); else { add({ who: "buddy", text: "정말 취소할까요? 선생님께 취소했다고 알려요." }, { who: "me", text: "아니요" }, { who: "buddy", text: "그대로 둘게요." }); setAsking(null); } }} /></Decide>
+                <Decide q={`${label} 요청을 정말 취소할까요?`} sub="선생님께 취소했다고 알려요."><Quick items={[["yes", "취소할게요", "danger"], ["no", "아니요", "quiet"]]} onPick={(v) => { if (v === "yes") doCancel(); else { add({ who: "buddy", text: `${label} 요청을 정말 취소할까요? 선생님께 취소했다고 알려요.` }, { who: "me", text: "아니요" }, { who: "buddy", text: "그대로 둘게요." }); setAsking(null); } }} /></Decide>
               </>
             )}
             {/* 민원: 답을 보고 확인(12/03 4A — 대화 속 칩과 아래 버튼 둘 다). 확인하면 버디 말로 마무리 */}
