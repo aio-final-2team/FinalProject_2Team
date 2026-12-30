@@ -144,15 +144,17 @@ def test_supplies_this_week_answers_from_notes(tour, planner):
     assert not seen["console"] and not seen["http"], (seen["console"], seen["http"])
 
 
-def test_pickup_without_a_day_says_it_goes_as_today_before_sending(tour, planner):
-    """[TEST] 글에서 할 날을 못 읽으면 보낸 날 일로 가니, 보내기 전 카드에서 보호자가 먼저 알게 한다"""
+def test_pickup_whose_day_is_unclear_is_asked_not_sent_as_today(tour, planner):
+    """[TEST] 날 이야기가 있는데 못 읽으면 오늘로 두지 않고, 보내기 전 카드에서 언제인지 묻는다"""
     page, seen = tour
-    planner.plans["졸업사진"] = {"look": [], "send": {"type": "pickup", "date": None}, "risk_level": "normal"}
+    planner.plans["졸업사진"] = {"look": [], "send": {"type": "pickup", "date": None, "date_unclear": True}, "risk_level": "normal"}
     page.goto("http://localhost/parent/buddy")
     say(page, "[TEST] 졸업사진 찍는 날 4시에 데리러 갈게요")
     card = page.get_by_role("region", name="보내기 전에 확인")
     card.wait_for()
-    assert "오늘 하루만 전해요. 다른 날도 필요하면" in card.inner_text(), card.inner_text()
+    assert "언제 할 일인가요?" in card.inner_text(), card.inner_text()
+    card.get_by_role("button", name="선생님께 보내기").click()
+    card.get_by_text("언제 할 일인지 날짜를 골라 주세요.").wait_for()
     assert not seen["console"] and not seen["http"], (seen["console"], seen["http"])
 
 
@@ -312,6 +314,7 @@ def test_registered_guardian_only_when_the_parent_picks_one(tour, planner, text)
         if pick:
             card.get_by_role("group", name="오는 분 고르기").get_by_role("button").first.click()
             card.get_by_text("등록된 보호자가 오시면 이름을 눌러 주세요").wait_for(state="detached")
+            card.get_by_role("group", name="누가 오시나요").get_by_role("button").last.click()  # 글의 '엄마'와 등록된 관계가 달라 누가 오시는지 묻는다
         send = card.get_by_role("button", name="선생님께 보내기")
         send.click()
         if card.get_by_text("벌써 지난 시각이에요").count():
@@ -386,13 +389,15 @@ def test_changing_tomorrow_to_today_still_asks_about_a_past_time(tour, planner):
     page, _ = tour
     from datetime import timedelta
     from app.core.parent_ask import kst_today
+    planner.plans["오늘"] = {"look": [], "send": {"type": "pickup", "date": kst_today().isoformat()}, "risk_level": "normal"}
     planner.plans["데리러"] = {"look": [], "send": {"type": "pickup", "date": (kst_today() + timedelta(days=1)).isoformat()}, "risk_level": "normal"}
     page.goto("http://localhost/parent/buddy")
     say(page, "[TEST] 내일 할머니가 00:01에 데리러 가요")
     card = page.get_by_role("region", name="보내기 전에 확인")
     card.get_by_label("선생님께 보낼 말").fill("[TEST] 오늘 할머니가 00:01에 데리러 가요")
     card.get_by_role("button", name="선생님께 보내기").click()
-    card.get_by_text("벌써 지난 시각이에요").wait_for()
+    card.get_by_text("글을 읽고 날짜를").wait_for()
+    card.get_by_text("벌써 지난 시각이에요").wait_for()  # 되물을 것은 한 번에 모아 묻는다
     card.get_by_role("button", name="선생님께 보내기").click()
     card.wait_for(state="detached")
 
@@ -501,12 +506,13 @@ def test_answer_for_the_first_child_is_dropped_after_switching(tour, planner, cl
 
 
 @pytest.mark.parametrize("edit", [False, True])
-def test_edited_card_lets_the_server_read_the_day_again(tour, planner, edit):
-    """카드에서 '내일'을 '모레'로 고치면 처음 읽은 날(care_date)을 보내지 않는다. 고치지 않으면 보낸다"""
+def test_edited_card_reads_the_day_again_and_shows_it_before_sending(tour, planner, edit):
+    """카드에서 '내일'을 '모레'로 고치면 보내기를 누를 때 다시 읽고, 바뀐 날을 보여 준 뒤 한 번 더 눌러야 보낸다"""
     page, _ = tour
     from datetime import timedelta
     from app.core.parent_ask import kst_today
-    tomorrow = (kst_today() + timedelta(days=1)).isoformat()
+    tomorrow, after = ((kst_today() + timedelta(days=n)).isoformat() for n in (1, 2))
+    planner.plans["모레"] = {"look": [], "send": {"type": "medication", "date": after}, "risk_level": "normal"}
     planner.plans["감기약"] = {"look": [], "send": {"type": "medication", "date": tomorrow}, "risk_level": "normal"}
     bodies = []
     page.on("request", lambda r: bodies.append(json.loads(r.post_data)) if r.method == "POST" and r.url.endswith("/api/v1/requests") else None)
@@ -517,10 +523,12 @@ def test_edited_card_lets_the_server_read_the_day_again(tour, planner, edit):
     assert "내일(" in card.inner_text()
     if edit:
         card.locator("textarea").first.fill("[TEST] 모레 감기약 5ml 먹여 주세요")
-        assert "내일(" not in card.inner_text()
+        card.get_by_role("button", name="선생님께 보내기").click()
+        card.get_by_text("글을 읽고 날짜를").wait_for()
+        assert not bodies and card.get_by_role("button", name="모레(").get_attribute("aria-pressed") == "true"
     card.get_by_role("button", name="선생님께 보내기").click()
     page.wait_for_function("() => !document.querySelector('[aria-label=\"보내기 전에 확인\"]') || document.querySelector('.err')")
-    assert bodies and bodies[0].get("care_date") == (None if edit else tomorrow), bodies
+    assert bodies and bodies[0].get("care_date") == (after if edit else tomorrow), bodies
 
 
 def test_follow_up_sends_the_range_just_shown(tour, planner):
@@ -563,18 +571,17 @@ def test_same_day_medication_already_sent_is_told_on_the_card(tour, planner):
         assert [t in card.inner_text() for t in (told, fix)] == shown, (change, card.inner_text())
         if change == {}:
             card.get_by_label("선생님께 보낼 말").fill("[TEST] 내일 해열제 먹여 주세요")
-            assert told not in card.inner_text()  # 고친 글의 날은 서버가 다시 읽어 아직 모른다
+            assert told not in card.inner_text()  # 고친 글의 날은 보내기를 눌러야 읽어 아직 모른다
             card.get_by_label("선생님께 보낼 말").fill("[TEST] 오늘 해열제 먹여 주세요")
             card.get_by_text(told).wait_for()
             card.get_by_role("button", name="선생님께 보내기").click()
             card.wait_for(state="detached")
-    # 할 날을 모르면(날짜 말 없음 → null, 종류를 먼저 골라 읽지 않음) 같은 날이라고 단정하지 않고 오늘 투약이 있다는 사실만 알린다
+    # 종류를 먼저 골라 아직 글을 읽지 않았으면 같은 날이라고 단정하지 않고 오늘 투약이 있다는 사실만 알린다
     row = base
     today_told = "오늘 투약 요청이 이미 있어요."
-    planner.plans["감기약"] = {"look": [], "send": {"type": "medication", "date": None}, "risk_level": "normal"}
     with page.expect_response("**/api/v1/requests?size=100"):
-        page.goto("http://localhost/parent/buddy")
-        say(page, "[TEST] 감기약 먹여 주세요")
+        page.goto("http://localhost/parent/buddy?type=medication&form=1")
+    page.get_by_label("선생님께 보낼 말").fill("[TEST] 감기약 먹여 주세요")
     card = page.get_by_role("region", name="보내기 전에 확인")
     card.get_by_text(today_told).wait_for()
     assert told not in card.inner_text() and fix not in card.inner_text()  # 다른 날 부탁일 수 있어 고치라고 하지 않는다
@@ -611,16 +618,21 @@ def test_lost_connection_is_told_and_keeps_the_text(tour, planner):
     page.get_by_text("글을 다 알아듣지 못했어요").wait_for()
 
 
-def test_past_time_says_if_today_when_an_undated_text_is_edited(tour, planner):
-    """날짜가 없던 글을 '내일'로 고쳐도 "00:01은 벌써 지난 시각"이라고 단정하던 것. 고친 글의 날은 모르니 '오늘이면'을 붙인다"""
+def test_undated_text_edited_to_tomorrow_is_not_a_past_time(tour, planner):
+    """날짜가 없던 글을 '내일'로 고쳐도 "00:01은 벌써 지난 시각"이라고 하던 것. 고친 글의 날을 먼저 읽고 그 날로 판단한다"""
+    from datetime import timedelta
+    from app.core.parent_ask import kst_today
     page, _ = tour
+    planner.plans["내일"] = {"look": [], "send": {"type": "pickup", "date": (kst_today() + timedelta(days=1)).isoformat()}, "risk_level": "normal"}
     planner.plans["데리러"] = {"look": [], "send": {"type": "pickup", "date": None}, "risk_level": "normal"}
     page.goto("http://localhost/parent/buddy")
     say(page, "[TEST] 할머니가 00:01에 데리러 가요")
     card = page.get_by_role("region", name="보내기 전에 확인")
     card.get_by_label("선생님께 보낼 말").fill("[TEST] 내일 할머니가 00:01에 데리러 가요")
     card.get_by_role("button", name="선생님께 보내기").click()
-    card.get_by_text("오늘이면 00:01은 벌써 지난 시각이에요").wait_for()
+    card.get_by_text("글을 읽고 날짜를").wait_for()
+    card.get_by_role("button", name="선생님께 보내기").click()
+    card.wait_for(state="detached")
 
 
 @pytest.mark.parametrize("kind,source", [("pickup", "look"), ("medication", "remaining"), ("medication", "question"), ("inquiry", "look")])

@@ -7,6 +7,9 @@ import { toHHMM } from "@/v2/live/careClock";
 import { ApiError } from "@/api/client";
 import { RELATION_LABEL } from "@/api/account";
 import { carePatch, careSaved, type CareKey } from "./careEdit";
+import { ClosedNote, DayInput, useClosedName } from "@/v2/parent/careDays";
+import { dayName } from "@/v2/parent/BuddyFound";
+import { kstDate } from "@/api/staff";
 import { ConsultSlots } from "./ConsultSlots";
 import { PrimaryButton } from "@/components/Dock";
 import { Icon } from "@/components/Icon";
@@ -27,11 +30,13 @@ const STEP_OF: Record<string, number> = { received: 0, classified: 0, needs_info
 const RELATION: Record<string, string> = RELATION_LABEL;
 const hm = (iso: string) => new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(iso));
 
-/** 투약·귀가에서 대화로 고칠 수 있는 칸과 버디가 묻는 말 */
-const CARE_FIELDS: Record<"medication" | "pickup", { key: CareKey; label: string; q: string; placeholder: string }[]> = {
+/** 투약·귀가에서 대화로 고칠 수 있는 칸과 버디가 묻는 말. 날짜는 글로 받지 않고 눌러서 고른다 */
+type Field = { key: CareKey; label: string; q: string; placeholder: string };
+const DAY: Field = { key: "care_date", label: "날짜", q: "언제로 바꿀까요?", placeholder: "" };
+const CARE_FIELDS: Record<"medication" | "pickup", Field[]> = {
   medication: [
     { key: "medication_name", label: "약", q: "어떤 약으로 바꿀까요?", placeholder: "예: 해열 시럽" },
-    { key: "medication_time", label: "먹일 때", q: "언제 먹이면 될까요?", placeholder: "예: 점심 먹고, 12:30" },
+    { key: "medication_time", label: "먹일 때", q: "하루 중 언제 먹이면 될까요?", placeholder: "예: 점심 먹고, 12:30" },
     { key: "medication_dose", label: "먹일 양", q: "얼마나 먹이면 될까요? 약 봉투에 적힌 대로 적어 주세요.", placeholder: "예: 2.5ml" },
   ],
   pickup: [
@@ -42,7 +47,7 @@ const CARE_FIELDS: Record<"medication" | "pickup", { key: CareKey; label: string
 };
 /** 투약·하원을 할 날(서버 care_date, YYYY-MM-DD) */
 const careDay = (d: string) => new Date(`${d}T12:00:00+09:00`).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric", weekday: "short" });
-const careValue = (care: NonNullable<RequestDetail["care"]>, key: CareKey) =>
+const careValue = (care: NonNullable<RequestDetail["care"]>, key: CareKey) => key === "care_date" ? care.care_date && careDay(care.care_date) :
   key === "pickup_relation" ? RELATION[care.pickup_relation ?? ""] ?? care.pickup_relation : key === "pickup_time" ? care.pickup_time?.slice(0, 5) : (care as unknown as Record<string, string | null | undefined>)[key];
 
 /** P-04 요청 상세(요청 탭에서 열 때): 위에 상태바, 아래는 그 요청의 대화 */
@@ -108,12 +113,12 @@ export function RequestThread({ requestId, embedded, inline, onNew, back, top }:
   const [fixed, setFixed] = useState(false);
   const [asking, setAsking] = useState<null | "cancel">(null);
   /* 대화가 이어지면 새 말이 입력창 뒤에 가리지 않게 그 자리까지 내린다 */
+  const [calendar, setCalendar] = useState<string | null | false>(false); /* 달력을 펴고 고른 날. 닫혀 있으면 false, 아직 안 골랐으면 null */
   const end = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (log.length) end.current?.scrollIntoView({ block: "end", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }, [log.length, editing]);
+  useEffect(() => { if (log.length) end.current?.scrollIntoView({ block: "end", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }, [log.length, editing, calendar]);
 
   const d = q.data;
   const r = d?.request;
-  const step = r ? STEP_OF[r.status] ?? 1 : 0;
   const closed = r?.status === "completed" || r?.status === "rejected";
   const isCare = r?.type === "medication" || r?.type === "pickup";
   const care = d?.care ?? null;
@@ -128,17 +133,22 @@ export function RequestThread({ requestId, embedded, inline, onNew, back, top }:
   const confirmed = r?.type === "complaint" && !!r.parent_confirmed_at;
   const pickSlots = r?.type === "consultation" && !!d?.consultation?.slots.length;
   const stepAt = progressTimes(r?.created_at, d?.timeline);
+  /* 취소한 투약·하원은 취소하기 전 단계에서 멈춘다. 끝까지 간 것처럼 '완료'에 시각과 점을 찍지 않는다 */
+  const step = !r ? 0 : cancelled ? (stepAt[1] ? 1 : 0) : STEP_OF[r.status] ?? 1;
   const label = r ? TYPE_LABEL[r.type] : ""; /* 한 대화에 요청이 여럿 이어지면 단추만 보고는 어느 요청인지 모른다 */
   const fields = r && isCare ? CARE_FIELDS[r.type as "medication" | "pickup"] : [];
-  const field = fields.find((f) => f.key === editing);
+  const field = [DAY, ...fields].find((f) => f.key === editing);
   const editField = field && newName && field.key === "pickup_relation" ? { ...field, q: `${newName} 님은 아이와 어떤 관계인가요? 답해 주시면 함께 전할게요.` } : field;
+  const pickingDay = editField?.key === "care_date";
+  const closedOn = useClosedName(pickingDay);
   /* 여러 날 부탁의 다른 날. 하루를 취소하거나 고쳐도 나머지는 그대로라 남은 날을 그 자리에서 알린다 */
   const otherDays = (d?.linked ?? []).filter((x) => x.why === "day" && x.status !== "rejected");
+  const takenDays = [care?.care_date, ...otherDays.map((x) => x.care_date)];
   const leftDays = otherDays.filter((x) => x.status !== "completed");
   /* 대화의 새 칸으로 붙은 뒤 내용을 불러오면 아래로 길어진다. 고치기·취소 단추까지 보이게 한 번 내린다 */
   useEffect(() => { if (inline && d) end.current?.scrollIntoView({ block: "end" }); }, [!!d]); // eslint-disable-line react-hooks/exhaustive-deps
   const onEdit = inline?.onEdit;
-  const asksField = careEditable && !!editField;
+  const asksField = careEditable && !!editField && !pickingDay;
   useEffect(() => { onEdit?.(asksField); }, [asksField]); // eslint-disable-line react-hooks/exhaustive-deps
   const lastTeacher = d ? [...d.messages].reverse().find((m) => m.sender_type === "user" && m.sender_role && m.sender_role !== "parent")?.id : undefined;
 
@@ -151,7 +161,7 @@ export function RequestThread({ requestId, embedded, inline, onNew, back, top }:
   const submit = () => {
     const v = text.trim();
     if (!v) return;
-    if (editField && care) {
+    if (editField && !pickingDay && care) {
       if (editField.key === "pickup_name") {
         add({ who: "buddy", text: editField.q }, { who: "me", text: v });
         setNewName(v); setEditing("pickup_relation"); setText("");
@@ -159,23 +169,26 @@ export function RequestThread({ requestId, embedded, inline, onNew, back, top }:
       }
       /* 서버는 오는 시간을 16:30 꼴로만 받는다. 확인 카드와 같은 읽기로 바꾸고, 다 못 읽으면 보내지 않고 알린다("5시 10분이요" → 17:10) */
       const value = editField.key === "pickup_time" ? toHHMM(v) : v;
-      if (!value) return add({ who: "buddy", error: true, text: "몇 시인지 17:10처럼 적어 주세요." });
-      const sent = carePatch(care, editField.key, value, newName);
-      patch.mutate({ version: care.version, ...sent }, {
-        onSuccess: (res) => {
-          /* 보낸 값이 아니라 서버가 저장한 값으로 말한다 */
-          const saved = res?.care;
-          const now = saved ? fields.map((f) => [f.label, careValue(saved, f.key)]).filter(([, x]) => x).map(([l, x]) => `${l} ${x}`).join(", ") : "";
-          add({ who: "buddy", text: editField.q }, { who: "me", text: v }, careSaved(sent, saved)
-            ? { who: "buddy", text: <>고쳐서 선생님께 다시 전했어요. 선생님이 다시 확인해요.<br />{now}{leftDays.length > 0 && <><br /><Days items={leftDays} /> 부탁은 그대로예요. 그날도 바꾸려면 날짜를 눌러 주세요.</>}</> }
-            : { who: "buddy", error: true, text: <>고친 내용이 그대로 저장되지 않았어요. 바뀐 내용을 선생님께 글로 남겨 주세요.{now ? <><br />지금 전해진 내용: {now}</> : null}</> });
-          setEditing(null); setNewName(null); setText(""); setFixed(true);
-        },
-        onError: (e) => add({ who: "buddy", error: true, text: e instanceof ApiError && e.status === 409 ? "방금 선생님이 상태를 바꿨어요. 최신 내용을 보고 다시 고쳐 주세요." : "고치지 못했어요. 쓴 글은 그대로 있어요. 다시 눌러 주세요." }),
-      });
-      return;
+      if (!value) return add({ who: "buddy", error: true, text: "몇 시인지 17:10처럼 적어 주세요. 날짜는 ‘그만둘래요’를 누르고 ‘날짜’에서 바꿀 수 있어요." });
+      return save(editField, value, v);
     }
     post.mutate(v, { onSuccess: () => setText(""), onError: () => add({ who: "buddy", error: true, text: "보내지 못했어요. 쓴 글은 그대로 있어요. 다시 눌러 주세요." }) });
+  };
+  const save = (f: Field, value: string, v: string) => {
+    if (!care) return;
+    const sent = carePatch(care, f.key, value, newName);
+    patch.mutate({ version: care.version, ...sent }, {
+      onSuccess: (res) => {
+        /* 보낸 값이 아니라 서버가 저장한 값으로 말한다 */
+        const saved = res?.care;
+        const now = saved ? [DAY, ...fields].map((x) => [x.label, careValue(saved, x.key)]).filter(([, x]) => x).map(([l, x]) => `${l} ${x}`).join(", ") : "";
+        add({ who: "buddy", text: f.q }, { who: "me", text: v }, careSaved(sent, saved)
+          ? { who: "buddy", text: <>고쳐서 선생님께 다시 전했어요. 선생님이 다시 확인해요.<br />{now}{leftDays.length > 0 && <><br /><Days items={leftDays} /> 부탁은 그대로예요. 그날도 바꾸려면 날짜를 눌러 주세요.</>}</> }
+          : { who: "buddy", error: true, text: <>고친 내용이 그대로 저장되지 않았어요. 바뀐 내용을 선생님께 글로 남겨 주세요.{now ? <><br />지금 전해진 내용: {now}</> : null}</> });
+        setEditing(null); setCalendar(false); setNewName(null); setText(""); setFixed(true);
+      },
+      onError: (e) => add({ who: "buddy", error: true, text: e instanceof ApiError && e.status === 409 ? "방금 선생님이 상태를 바꿨어요. 최신 내용을 보고 다시 고쳐 주세요." : f.key === "care_date" ? "그날로는 바꾸지 못했어요. 오늘부터 31일 안에서 골라 주세요. 같은 부탁이 이미 있는 날은 고를 수 없어요." : "고치지 못했어요. 쓴 글은 그대로 있어요. 다시 눌러 주세요." }),
+    });
   };
 
   /* "○○으로 선생님께 전했어요" 아래 한 줄: 지금 상태와 다음 일. 보호자 차례·끝은 뒤에 따로 말하므로 비운다 */
@@ -194,9 +207,10 @@ export function RequestThread({ requestId, embedded, inline, onNew, back, top }:
           {!embedded && <ol className="sticky top-2 z-10 mt-4 grid grid-cols-4 gap-1 rounded-lg bg-card p-3 shadow-card" aria-label="진행 단계">
             {STEPS.map((name, i) => { const s = i === 2 ? (THIRD[r.type] ?? name) : name; return (
               <li key={s} className="grid justify-items-center gap-1 text-center">
-                <span className={`size-3.5 rounded-full border-2 ${i < step ? "border-accent bg-accent" : i === step ? "border-accent shadow-[0_0_0_3px_var(--tint)]" : "border-fill2"}`} />
+                <span className={`size-3.5 rounded-full border-2 ${i < step ? "border-accent bg-accent" : i === step ? (cancelled ? "border-ink2" : "border-accent shadow-[0_0_0_3px_var(--tint)]") : "border-fill2"}`} />
                 <span className={`text-caption ${i === step ? "font-bold text-ink" : "text-ink2"}`}>{i === 1 && r.status === "escalated" ? "원장님 확인" : s}</span>
                 {i <= step && stepAt[i] && <time className="-mt-0.5 text-caption tabular-nums text-ink2">{hm(stepAt[i]!)}</time>}
+                {cancelled && i === step && <span className="text-caption font-bold text-ink2">{stepAt[3] ? `${hm(stepAt[3])} ` : ""}취소</span>}
               </li>
             ); })}
           </ol>}
@@ -283,12 +297,26 @@ export function RequestThread({ requestId, embedded, inline, onNew, back, top }:
             )}
             {careEditable && editing === "pick" && (
               <>
-                <Decide q="무엇을 고칠까요?"><Quick items={[...fields.map((f) => [f.key, f.label, "pick"] as [string, string, QuickTone]), ["stop", "그만둘래요", "quiet"]]} onPick={(v) => { const f = fields.find((x) => x.key === v); add({ who: "buddy", text: "무엇을 고칠까요?" }, { who: "me", text: f ? f.label : "그만둘래요" }, ...(f ? [] : [{ who: "buddy" as const, text: "그대로 둘게요." }])); setEditing(f ? f.key : null); setNewName(null); setText(""); if (f) setTimeout(() => box.current?.focus(), 50); }} /></Decide>
+                <Decide q="무엇을 고칠까요?"><Quick items={[...[DAY, ...fields].map((f) => [f.key, f.label, "pick"] as [string, string, QuickTone]), ["stop", "그만둘래요", "quiet"]]} onPick={(v) => { const f = [DAY, ...fields].find((x) => x.key === v); add({ who: "buddy", text: "무엇을 고칠까요?" }, { who: "me", text: f ? f.label : "그만둘래요" }, ...(f ? [] : [{ who: "buddy" as const, text: "그대로 둘게요." }])); setEditing(f ? f.key : null); setNewName(null); setCalendar(false); setText(""); if (f && f !== DAY) setTimeout(() => box.current?.focus(), 50); }} /></Decide>
               </>
             )}
             {careEditable && editField && <BuddyLine live>{editField.q}</BuddyLine>}
+            {/* 할 날은 눌러서 고른다. 지금 날과 같은 부탁이 이미 있는 날은 빼고 보여 준다 */}
+            {careEditable && pickingDay && !patch.isPending && (
+              <>
+                <Quick items={[...[kstDate(0), kstDate(1)].filter((x) => !takenDays.includes(x)).map((x) => [x, `${dayName(x)}${closedOn(x) ? " · 쉬는 날" : ""}`, "pick"] as [string, string, QuickTone]), ["other", "다른 날", "pick"]]} onPick={(v) => (v === "other" ? setCalendar(null) : save(DAY, v, careDay(v)))} />
+                {calendar !== false && (
+                  <div className="ml-[60px] grid justify-items-start gap-2">
+                    <DayInput value="" onPick={setCalendar} />
+                    {calendar && <div className="text-footnote"><ClosedNote days={[calendar]} /></div>}
+                    {calendar && takenDays.includes(calendar) ? <p className="text-footnote text-ink2">그날은 이미 같은 부탁이 있어요. 다른 날을 골라 주세요.</p>
+                      : <button type="button" data-quick data-tone="main" disabled={!calendar} className="disabled:opacity-40" onClick={() => calendar && save(DAY, calendar, careDay(calendar))}>{calendar ? `${careDay(calendar)}로 바꾸기` : "오늘부터 31일 뒤까지 고를 수 있어요"}</button>}
+                  </div>
+                )}
+              </>
+            )}
             {careEditable && editField && !patch.isPending && (
-              <button type="button" data-quick data-tone="quiet" className="mx-auto block" onClick={() => { add({ who: "buddy", text: editField.q }, { who: "me", text: "그만둘래요" }, { who: "buddy", text: "그대로 둘게요." }); setEditing(null); setNewName(null); setText(""); }}>그만둘래요</button>
+              <button type="button" data-quick data-tone="quiet" className="mx-auto block" onClick={() => { add({ who: "buddy", text: editField.q }, { who: "me", text: "그만둘래요" }, { who: "buddy", text: "그대로 둘게요." }); setEditing(null); setCalendar(false); setNewName(null); setText(""); }}>그만둘래요</button>
             )}
             {careEditable && asking === "cancel" && (
               <>
@@ -337,8 +365,8 @@ export function RequestThread({ requestId, embedded, inline, onNew, back, top }:
               )}
               {!closed && (
                 <form className="flex min-w-0 items-end gap-2" onSubmit={(e) => { e.preventDefault(); submit(); }}>
-                  <textarea ref={box} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); } }} rows={1} maxLength={editField ? 100 : 2000} aria-label={editField ? `${editField.label} 고치기` : "이어서 말하기"}
-                    placeholder={editField ? editField.placeholder : r.type === "consultation" ? "상담하고 싶은 내용을 더 적어 주세요" : "이어서 말하기"}
+                  <textarea ref={box} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); } }} rows={1} maxLength={asksField ? 100 : 2000} aria-label={asksField ? `${editField.label} 고치기` : "이어서 말하기"}
+                    placeholder={asksField ? editField.placeholder : r.type === "consultation" ? "상담하고 싶은 내용을 더 적어 주세요" : "이어서 말하기"}
                     className="max-h-32 min-h-11 w-0 min-w-0 flex-1 resize-none rounded-[22px] border-[1.5px] border-line bg-card px-4 py-2.5 text-body outline-none focus:border-accent lg:shadow-card" />
                   <button type="submit" aria-label="보내기" disabled={!text.trim() || post.isPending || patch.isPending} className="grid size-11 shrink-0 place-items-center rounded-full bg-brand-fill text-on-brand active:scale-95 disabled:opacity-40"><Icon name="chevR" className="size-5 -rotate-90" /></button>
                 </form>
