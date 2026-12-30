@@ -11,6 +11,7 @@ import { Link } from "react-router";
 import { TYPE_LABEL, useRequest, type RequestSummary, reqTitle } from "@/api/requests";
 import { RELATION_LABEL } from "@/api/account";
 import { kstDate, kstDay, useCalendar, useChecking, type CalendarItem } from "@/api/staff";
+import { useKstToday } from "@/lib/kstToday";
 import { nameI, noMd } from "@/domain/notes";
 import { term } from "@/domain/wording";
 import { Ic } from "./ParentV2Layout";
@@ -130,6 +131,7 @@ export function splitByStatus(rs: RequestSummary[]) {
     note는 홈의 알림장 칸. 확인할 요청이 '없어요'·'아직'만 있는 칸보다 아래로 내려가지 않게 같이 놓는다(12/29 #740) */
 export function TodayTodo({ className = "", rail = false, note, noted = true, afterNote }: { className?: string; rail?: boolean; note?: ReactNode; noted?: boolean; afterNote?: ReactNode }) {
   const { actNow: all, items: everyone, reqs } = useTodayRequests();
+  const today = useKstToday();
   /* 아이가 둘 이상이면 고른 아이의 투약·하원만(서버가 12/24부터 child_id를 준다). 값이 없는 옛 요청은 그대로 둔다 */
   const { child, kids } = useChild();
   const many = kids.length > 1;
@@ -140,7 +142,7 @@ export function TodayTodo({ className = "", rail = false, note, noted = true, af
     /* 12/24 오늘 할 일만(care_date). care_date가 없는 옛 응답은 지금처럼 센다 */
     /* 선생님이 돌려보낸 것(반려)은 끝난 것처럼 지우지 않고 까닭과 함께 남긴다. 보호자가 취소한 것만 뺀다 */
     const returned = (r: RequestSummary) => r.status === "rejected" && !isCancelled(r);
-    const list = items.filter((r) => r.type === type && r.care_date !== null && (!ENDED.has(r.status) || returned(r)) && (r.care_date ? r.care_date === kstDate(0) : r.status !== "completed" || kstDay(r.updated_at) === kstDate(0)));
+    const list = items.filter((r) => r.type === type && r.care_date !== null && (!ENDED.has(r.status) || returned(r)) && (r.care_date ? r.care_date === today : r.status !== "completed" || kstDay(r.updated_at) === today));
     /* 끝난 것은 아직 할 일이 남았을 때만 뺀다. 돌려보낸 것만 있으면 오늘 먹인 투약·끝난 하원도 같이 보인다 */
     return list.some(isOpen) ? list.filter((r) => r.status !== "completed") : list;
   };
@@ -149,7 +151,7 @@ export function TodayTodo({ className = "", rail = false, note, noted = true, af
   for (const r of acts) { const k = `${r.type}|${r.next_action}|${many ? r.child_id ?? r.child_name ?? "" : ""}`; groups.set(k, [...(groups.get(k) ?? []), r]); }
   const id = rail ? "todo-rail" : "todo-home";
   /* #681 태웅님 2번: 요청을 못 불러오면 칸을 말없이 지우지 않고 다시 불러오기를 보여 준다 */
-  if (reqs.isError || (reqs.isPending && reqs.failureCount > 0)) {
+  if ((reqs.isError && !reqs.data) || (reqs.isPending && reqs.failureCount > 0)) {
     const error = <section className={`grp h-care ${className}`} aria-labelledby={id}>
       <h2 className="sec" id={id}>오늘 하원·투약</h2>
       <BState face="sorry"><h3>확인할 일을 불러오지 못했어요</h3><button type="button" className="btn ghost" onClick={() => reqs.refetch()}>다시 불러오기</button></BState>

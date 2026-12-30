@@ -39,11 +39,11 @@ const TABS: [Tab, string][] = [["ask", "정해 주세요"], ["send", "보내기�
 /* 처리하는 화면에 단추가 없는 드문 확인이 들어갈 줄. 홈의 그 줄에서 아래 창으로 끝낸다(12/28) */
 const placeOf = (r: StaffReview) => {
   const w = r.target.work_type;
-  if (r.target.source_kind === "staff_instruction") return "받은함";
   if (w === "photo") return "사진";
   if (r.kind === "daily_note" || w === "daily_note") return "알림장";
   if (w === "consult_prep" || w === "consult_summary" || r.kind === "consult_summary") return "상담";
   if (w === "event_check" || w === "correction") return "일정";
+  if (r.target.source_kind === "staff_instruction") return "받은함";
   return "받은함"; /* 받은함에서 글을 찾지 못한 섞인 부탁, 오늘 케어에 안 보이는 다른 날의 투약·하원 */
 };
 const TYPE: Record<string, string> = { inquiry: "문의", consultation: "상담", complaint: "민원" };
@@ -110,17 +110,13 @@ export function AgentSummary() {
     { tab: "done", place: "사진", n: photos.data?.sorted ?? 0, to: "/teacher/photos", line: "오늘 사진을 정리했어요" },
     { tab: "done", place: "받은함", n: answered.data?.length ?? 0, to: "/teacher/inbox", line: "권한 밖 문의에 바로 안내했어요" },
   ];
-  /* 화면마다 한 줄. 화면에서 할 일과 드문 확인이 함께 있으면 한 줄에 세고, 누르면 아래 창에서 고른다 */
+  /* 확인 항목은 한 건씩 보여 준다. 홈에서 누른 항목의 상세가 바로 열리도록 한다. */
   const rows: Row[] = [
     ...PLACES.map((place): Row => {
       const own = direct.find((r) => r.tab === "ask" && r.place === place && r.n > 0);
-      const list = extra.filter((r) => placeOf(r) === place);
-      const n = (own?.n ?? 0) + list.length;
-      /* 사진은 얼굴 수를 이미 글에 적었다 */
-      const text = (count: number) => own && !own.many ? (list.length && count > own.n ? `${own.line} 외 ${list.length}건` : own.line)
-        : own ? lineOf(own.line, own.name, count, own.many!) : list[0] ? lineOf(reviewLine(list[0]), list[0].child_name, count, `확인할 ${place === "받은함" ? "글" : place}`) : "";
-      return { tab: "ask", place, n, line: text(n), to: own?.to ?? "", screen: own && text(own.n), ids: list.length ? list.map((r) => r.id) : undefined };
+      return own ? { ...own, line: own.many ? lineOf(own.line, own.name, own.n, own.many) : own.line } : { tab: "ask", place, n: 0, line: "", to: "" };
     }),
+    ...extra.map((r): Row => ({ tab: "ask", place: placeOf(r), n: 1, line: reviewLine(r), to: "", ids: [r.id] })),
     ...direct.filter((r) => r.tab !== "ask"),
   ].filter((r) => r.n > 0);
   const [params, setParams] = useSearchParams();
@@ -169,7 +165,7 @@ export function AgentSummary() {
               </>;
               return !r.ids
                 ? <Link key={r.place} to={r.to} className="li arow" style={{ minHeight: 44, gap: 10 }}>{inner}</Link>
-                : <button key={r.place} type="button" className="li arow" style={{ minHeight: 44, gap: 10, width: "100%", textAlign: "left" }} onClick={() => setSheet(r)}>{inner}</button>;
+                : <button key={r.ids[0]} type="button" className="li arow" style={{ minHeight: 44, gap: 10, width: "100%", textAlign: "left" }} onClick={() => setSheet(r)}>{inner}</button>;
             })}
           </div>
           {hidden > 0 && <button type="button" className="cap" aria-expanded={more} style={{ display: "block", width: "100%", minHeight: 44, padding: "0 16px", color: "var(--blue-ink)", fontWeight: 700, textAlign: "center" }} onClick={() => setMore(!more)}>{more ? "접기" : `나머지 ${hidden}건 보기`}</button>}

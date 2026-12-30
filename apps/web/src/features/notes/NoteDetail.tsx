@@ -14,7 +14,7 @@ import { useRecords } from "@/features/records/store";
 import { fmtDateTime } from "@/domain/datetime";
 import { careStatusText } from "@/domain/notes";
 import { useCareRequests } from "@/api/care";
-import { COMMON_KEYS, NOTE_STATUS, checkActions, checkTitle, dateLabel, itemLabel, nameI, noMd, todayKST, type DailyNote, type MissingField, type NoteItem, type OpenCheck } from "@/domain/notes";
+import { COMMON_KEYS, NOTE_STATUS, checkActions, checkTitle, dateLabel, itemLabel, nameI, noMd, sortChildNotes, todayKST, type DailyNote, type MissingField, type NoteItem, type OpenCheck } from "@/domain/notes";
 import { MissingHint } from "./MissingFields";
 import { NotePhotos } from "./NotePhotos";
 import { Icon } from "@/components/Icon";
@@ -60,6 +60,7 @@ export function NoteDetail() {
   const notes = useNotePage(cid, date);
   const kids = useChildren(cid);
   const names = useMemo(() => Object.fromEntries((kids.data ?? []).map((k) => [k.id, k.display_name])), [kids.data]);
+  const orderedNotes = useMemo(() => sortChildNotes(notes.data?.items ?? [], names), [notes.data?.items, names]);
   const note = notes.data?.items.find((n) => n.id === noteId);
 
   if (notes.isLoading || (notes.isError && notes.data === undefined))
@@ -77,7 +78,7 @@ export function NoteDetail() {
         </Link>
       </div>
     );
-  return <Detail key={note.id} note={note} notes={notes.data!.items} missing={notes.isError ? undefined : notes.data?.missing_fields?.[note.child_id]} name={names[note.child_id] ?? "아이"} />;
+  return <Detail key={note.id} note={note} notes={orderedNotes} missing={notes.isError ? undefined : notes.data?.missing_fields?.[note.child_id]} name={names[note.child_id] ?? "아이"} />;
 }
 
 function Detail({ note, notes, name, missing }: { missing?: MissingField[]; note: DailyNote; notes: DailyNote[]; name: string }) {
