@@ -43,7 +43,7 @@ def test_plan_goes_back_with_dates_checked_and_nothing_but_the_text_is_sent(clie
     assert res.status_code == 200, res.text
     assert res.json() == {"source": "ai", "remaining": [{"what": "photos", "from": "2026-12-25", "to": "2026-12-27", "reason": "future"}], "look": [{"what": "photos", "from": "2026-12-21", "to": "2026-12-24"}], "send": None, "risk_level": "normal"}
     sent = json.loads(outside.sent[0][1])
-    assert set(sent) == {"today", "week", "day_table", "opened_note_date", "events", "text", "recent", "untrusted_data_fields"}
+    assert set(sent) == {"today", "week", "day_table", "opened_note_date", "events", "text", "recent", "untrusted_data_fields", "family_context"}
     assert sent["today"] == "2026-12-24(목)" and sent["week"] == {"from": "2026-12-21(월)", "to": "2026-12-27(일)"}
     assert "하늘" not in outside.sent[0][1] and "010-1234-5678" not in outside.sent[0][1]  # 이 아이 이름도, 연락처도 안 가요
 

@@ -169,7 +169,7 @@ def _is_unregistered(req_type, state):
 LIST_KEYS = ("version", "unregistered_pickup", "missing_fields", "result_line", "medication_time", "pickup_time",
              "completed_at", "actual_time", "actual_at", "care_date", "date_unclear", "care_checks", "pickup_method", "bus_assigned",
              "bus_route_name", "bus_stop_name", "bus_unconfirmed", "pickup_name", "pickup_relation", "medication_name",
-             "medication_dose", "changed_fields", "last_word", "field_edits", "pickup_checks")
+             "medication_dose", "changed_fields", "last_word", "field_edits", "pickup_checks", "pickup_notice")
 
 
 def care_view(events, req_type, care_detail, *, outbound_bus=None):

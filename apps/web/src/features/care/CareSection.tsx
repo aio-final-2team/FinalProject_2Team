@@ -1,3 +1,4 @@
+import { pickupNotice } from "@/features/care/pickupNotice";
 import { useEffect, useState } from "react";
 import { RELATION_LABEL, type Relation } from "@/api/account";
 import { ApiError } from "@/api/client";
@@ -142,6 +143,7 @@ export function CareSection({ classroomId, all, initialType = "pickup", request 
                 ))}
               </span>
             )}
+            {pickupNotice(c) && <span role="note" className="mt-1 block text-footnote font-semibold text-danger">{pickupNotice(c)}</span>}
             {c.result_line && <span className="mt-1 block text-footnote font-semibold text-ok">{c.result_line}</span>}
             {c.status === "rejected" && <span className="mt-1 block text-footnote font-semibold text-ink2">{isCancelled(c) ? "보호자가 취소했어요" : "거절했어요"}</span>}
           </span>
@@ -364,6 +366,7 @@ function Original({ id, type }: { id: string; type: CareItem["type"] }) {
           </div>
         ))}
       </dl>
+      {type === "pickup" && pickupNotice(d) && <p role="note" className="mt-2 text-callout font-semibold text-danger">{pickupNotice(d)}</p>}
     </div>
   );
 }

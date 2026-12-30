@@ -195,6 +195,11 @@ def create(user, *, background_tasks, client_request_id, type, body, child_id, p
             child_id=child_id, previous_request_id=previous_request_id, trace_id=trace_id,
             pickup_guardian_id=pickup_guardian_id, source_note_id=source_note_id, consult_mode=consult_mode,
             **care_fields)
+    if created and req["type"] == "pickup":
+        from app.modules.requests import pickup_notice
+        with transaction() as connection:
+            ids = [r["id"] for r in commands.day_group(connection, req)]
+        pickup_notice.enqueue(background_tasks, ids, mode="db")
     if not created or design == "a":
         return req, created
     if req["type"] not in CARE_REQUEST_TYPES:
@@ -694,7 +699,6 @@ def detail(user, request_id):
 def listing(user, status, page, size, sort, answered_by=None, classroom_id=None, type=None):
     if user.role != "parent":
         return staff_listing(user, status, page, size, sort, answered_by, classroom_id, type)
-    from app.modules.orchestration import store
 
     with transaction() as connection:
         # 본인 요청의 만료를 먼저 반영한 뒤 상태·정렬·쪽 나누기를 적용해요.
@@ -877,13 +881,18 @@ def message(user, request_id, body, *, background_tasks, all_days=False):
         msg, reopened = parent_message(connection, user, ids[0], body)
         for other in ids[1:]:
             parent_message(connection, user, other, body, copied=True)
+    from app.modules.requests import pickup_notice
+    pickup_notice.enqueue(background_tasks, ids, mode="db")
     if reopened:  # 커밋한 뒤 처음 초안과 같은 일꾼이 새 글까지 넣은 대화로 다시 써요. 실패하면 빈 초안 그대로예요
         dispatch("redraft", request_id, background_tasks)
     return {"message": msg}
 
 
 def update_care(user, request_id, body, *, background_tasks=None):
-    return care.update(user, request_id, body)
+    result = care.update(user, request_id, body)
+    from app.modules.requests import pickup_notice
+    pickup_notice.enqueue(background_tasks, [request_id], mode="db")
+    return result
 
 
 def confirm(user, request_id):

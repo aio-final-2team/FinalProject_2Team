@@ -1,6 +1,7 @@
 import { actualTimeLabel } from "@/features/care/actualTime";
 import { needsBusCheck, busCheckWarning, busCheckLabel, busCheckShort, isBusPickup, pickupCheck, pickupCheckShort, term } from "@/domain/wording";
 import { PICKUP_CHECK_OPTIONS, pickupCheckLine, pickupCheckPrompt, pickupCheckSummary, type PickupCheckMethod, type PickupCheckRecord } from "@/features/care/pickupCheck";
+import { pickupNotice } from "@/features/care/pickupNotice";
 import { RELATION_LABEL } from "@/api/account";
 import { Fail, LoadFail } from "./OnState";
 import { ListRow } from "./ListRow";
@@ -150,10 +151,11 @@ export default function CareV2() {
     const said = careSaid(c);
     const baseNote = said ? <span className="cap num">{careWasLine(c)}</span> : !!c.changed_fields?.length && <span className="cap" style={{ color: "var(--blue-ink)", fontWeight: 700 }}>보호자가 고쳤어요</span>;
     const unregNote = needsBusCheck(c) ? `${busCheckShort(c)} · 확인 필요` : pickupCheckSummary(c, pickupCheckShort(c));
+    const modelNote = pickupNotice(c);
     return (
       <ListRow key={c.id} onClick={() => setSheet(c)} name={c.child_name} childId={c.child_id} wrap title={said ? careSaidShort(said.body) : careWhat(c)}
         meta={<><span className={`when${said || careTimeOf(c) ? "" : " needs-time"}`}>{said ? SAID_LABEL : careWhen(c)}</span>{isLate(c, careTimeOf(c)) && <em className="lt">지남</em>} · {c.child_name}</>}
-        note={(baseNote || unregNote) ? <>{baseNote}{unregNote && <span className="cap" style={{ display: "block", color: "var(--danger)", fontWeight: 700 }}>{unregNote}</span>}</> : undefined}
+        note={(baseNote || unregNote || modelNote) ? <>{baseNote}{unregNote && <span className="cap" style={{ display: "block", color: "var(--danger)", fontWeight: 700 }}>{unregNote}</span>}{modelNote && <span role="note" className="cap" style={{display:"block",color:"var(--danger)",fontWeight:700}}>{modelNote}</span>}</> : undefined}
         state={c.next_action === "confirm" ? "확인 전" : c.next_action === "complete" ? (c.type === "medication" ? "투약 전" : "인계 전") : undefined} mine />
     );
   };
@@ -254,7 +256,7 @@ export function CareSheet({ c, busy, saved, fail, onClose, onAct }: { c: CareIte
               {detail.isPending ? <p className="fn">불러오고 있어요</p> : said.some((t) => !t.edit) ? said.map((t, i) => t.edit ? <p key={i} className="cap num" style={{ marginTop: 6 }}>{t.text}</p> : <p key={i} style={{ fontSize: 15, lineHeight: 1.55, whiteSpace: "pre-line", overflowWrap: "anywhere", marginTop: 4 }}>{t.text}</p>)
                 : <><p style={{ fontSize: 15, lineHeight: 1.55, overflowWrap: "anywhere", marginTop: 4 }}>{c.title}</p><button type="button" className="cap" style={{ color: "var(--blue-ink)", fontWeight: 700, minHeight: 32 }} onClick={() => void detail.refetch()}>글 전체를 불러오지 못했어요. 다시 불러오기</button></>}
             </section>
-            {(c.care_checks ?? []).map((k) => <p key={k} className="ai"><img src="/v2/on.svg" alt="" /><span>{k === "date" && c.date_unclear ? "언제 할 일인지 아직 몰라요. 보호자에게 날짜를 확인해 주세요." : CHECK_LABEL[k] ?? k}</span></p>)}
+            {(c.care_checks ?? []).map((k) => <p key={k} className="ai"><img src="/v2/on.svg" alt="" /><span>{k === "pickup_person" ? pickupNotice(c) : k === "date" && c.date_unclear ? "언제 할 일인지 아직 몰라요. 보호자에게 날짜를 확인해 주세요." : CHECK_LABEL[k] ?? k}</span></p>)}
             {unassignedBus && <p className="uband" role="note">{busCheckWarning(c)}</p>}
             {unreg && <p className="uband" role="note">{pickupCheck(c)}</p>}
             {c.missing_fields.length > 0 && <p className="ai"><img src="/v2/on.svg" alt="" /><span>{c.missing_fields.map((f) => MISSING_LABEL[f] ?? f).join(", ")} 칸이 비어 있어요. 보호자 글을 보고 확인해 주세요.</span></p>}

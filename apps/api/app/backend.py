@@ -67,7 +67,7 @@ else:
             return response
 
         def update_care(self, user, request_id, body, *, background_tasks):
-            response = requests.update_care(user, request_id, body)
+            response = requests.update_care(user, request_id, body, background_tasks=background_tasks)
             jobs.dispatch_if_a(request_id, background_tasks)  # 앞서 이어 쓴 글이 고친 칸과 어긋나는지 다시 읽어요
             return response
 

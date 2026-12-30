@@ -6,6 +6,7 @@ from app.core import scope
 from app.core.care import LIST_KEYS, sort_minute, care_view, medication_actual_at, check_decision, check_parent_change, edited_title, request_intent, result_line, updated_detail, with_said_over
 from app.core.constants import UNREGISTERED_PICKUP_CHECK
 from app.core.db import transaction
+from app.core.pickup_notice import SENT_RELATION, decorate, registered_detail
 from app.core.schedule import KST
 from app.core.errors import ApiError
 from app.core.log_policy import visible_events
@@ -55,7 +56,7 @@ def view(connection, req):
                                          {"id": last["message_id"], "rid": req["id"], "org": req["org_id"]})
         if not last["body"]:
             result["last_word"] = None
-    return result
+    return decorate(req["type"], req["care_detail"], result, created_at=req["created_at"], active=req["status"] in ("received", "assigned"))
 
 
 def _guardians(connection, org_id, child_id):
@@ -167,7 +168,13 @@ def update(user, request_id, body):
         check_parent_change(req["type"], req["status"], current, body.version)
         detail, fields = updated_detail(req["type"], req["care_detail"], body)
         if req["type"] == "pickup" and detail.get("pickup_guardian_id"):
-            detail.update(validate_guardian(connection, user, req["child_id"], detail["pickup_guardian_id"]))
+            if "pickup_guardian_id" in fields:
+                detail.pop(SENT_RELATION, None)
+            detail = registered_detail(detail, validate_guardian(connection, user, req["child_id"], detail["pickup_guardian_id"]), relation_sent="pickup_relation" in fields)
+        if "pickup_guardian_id" in fields and not detail.get("pickup_guardian_id"):
+            detail.pop(SENT_RELATION, None)
+        if getattr(body, "pickup_method", None) == "bus":
+            detail.pop(SENT_RELATION, None)
         identity = {k: v for k, v in detail.items() if k != "pickup_time"}
         changed_pickup = req["type"] == "pickup" and detail.get("pickup_method") != "bus" and not detail.get("pickup_guardian_id") and any(
             v != req["care_detail"].get(k) for k, v in identity.items())
