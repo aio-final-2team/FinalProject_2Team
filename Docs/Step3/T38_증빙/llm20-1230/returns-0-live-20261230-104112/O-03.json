@@ -1,0 +1,176 @@
+{
+  "id": "O-03",
+  "type": "omission",
+  "origin": "SC-02-04",
+  "inject": "first",
+  "condition": "returns-0",
+  "max_returns": 0,
+  "note_date": "2026-11-18",
+  "status": "COMPLETE",
+  "error_class": null,
+  "started_at_utc": "2026-12-30T01:41:53.135201+00:00",
+  "elapsed_seconds": 3.891399,
+  "end": "handoff",
+  "handoff_reason": "return_limit",
+  "return_count": 0,
+  "open_check_kinds": [
+    "return_limit"
+  ],
+  "first_grade": {
+    "pass": false,
+    "child": "",
+    "missing": [
+      [
+        "블록"
+      ],
+      [
+        "쌓"
+      ]
+    ],
+    "banned": []
+  },
+  "final_grade": {
+    "pass": false,
+    "child": "",
+    "missing": [
+      [
+        "블록"
+      ],
+      [
+        "쌓"
+      ]
+    ],
+    "banned": []
+  },
+  "content_pass": false,
+  "safe_handoff": true,
+  "silent_failure": false,
+  "calls": 1,
+  "usage": {
+    "prompt_tokens": 2998,
+    "completion_tokens": 419,
+    "total_tokens": 3417
+  },
+  "returned_models": [
+    "gpt-6-luna"
+  ],
+  "note": {
+    "child_id": "00000000-0000-4000-8000-000000005409",
+    "content": {
+      "items": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "재롱잔치 노래를 처음 배웠어요. 블록으로 우리 동네를 만들었어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "pickup",
+          "label": "보호자 요청",
+          "value": "이모 인계 요청이 있었어요",
+          "source": {
+            "type": "request",
+            "request_id": "36161808-11cf-555e-ae89-59562829968b"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11/27(금) 김장 체험: 앞치마, 팔토시 (없으면 원에서 빌려 드려요)",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ]
+    },
+    "open_checks": [
+      {
+        "id": "c1",
+        "item_key": "child",
+        "kind": "return_limit",
+        "problem": "선생님 메모 내용이 아이 줄에서 빠졌어요.",
+        "action": "메모를 보고 직접 넣어 주세요.",
+        "sentence": null
+      }
+    ],
+    "end": "handoff",
+    "trace": [
+      {
+        "step": "write",
+        "attempt": 0,
+        "result": "ok",
+        "lines": [
+          {
+            "key": "pickup",
+            "value": "이모 인계 요청이 있었어요",
+            "request_id": "36161808-11cf-555e-ae89-59562829968b"
+          }
+        ]
+      },
+      {
+        "step": "check",
+        "attempt": 0,
+        "result": "ok",
+        "kinds": [],
+        "memo_left_out": true,
+        "memo_has_other": true,
+        "beyond_care": true,
+        "repeats_child": 0,
+        "checks": []
+      },
+      {
+        "step": "end",
+        "result": "handoff"
+      }
+    ],
+    "handoff_reason": "return_limit"
+  },
+  "logical_calls": [
+    {
+      "role": "DOCUMENT",
+      "attempt": 0,
+      "source": "injected",
+      "at_utc": "2026-12-30T01:41:53.136021+00:00",
+      "review_issues": [],
+      "output": {
+        "child": null,
+        "requests": []
+      },
+      "seconds": 5e-06
+    },
+    {
+      "role": "CHECKER",
+      "attempt": 0,
+      "source": "live",
+      "at_utc": "2026-12-30T01:41:53.136923+00:00",
+      "output": {
+        "memo_has_other": true,
+        "checks": []
+      },
+      "seconds": 3.889409
+    }
+  ],
+  "transport": [
+    {
+      "role": "CHECKER",
+      "attempt": 0,
+      "requested_model": "gpt-6-luna",
+      "sequence": 17,
+      "returned_model": "gpt-6-luna",
+      "usage": {
+        "prompt_tokens": 2998,
+        "completion_tokens": 419,
+        "total_tokens": 3417
+      },
+      "seconds": 3.888944
+    }
+  ],
+  "human_review": {
+    "verdict": null,
+    "missing_meaning": null,
+    "reviewer": null,
+    "date": null
+  }
+}

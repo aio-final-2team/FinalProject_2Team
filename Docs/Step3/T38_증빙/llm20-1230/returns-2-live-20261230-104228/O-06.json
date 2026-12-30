@@ -1,0 +1,231 @@
+{
+  "id": "O-06",
+  "type": "omission",
+  "origin": "SC-03-05",
+  "inject": "first",
+  "condition": "returns-2",
+  "max_returns": 2,
+  "note_date": "2026-11-16",
+  "status": "COMPLETE",
+  "error_class": null,
+  "started_at_utc": "2026-12-30T01:44:00.116599+00:00",
+  "elapsed_seconds": 6.937506,
+  "end": "done",
+  "handoff_reason": null,
+  "return_count": 1,
+  "open_check_kinds": [],
+  "first_grade": {
+    "pass": false,
+    "child": "",
+    "missing": [
+      [
+        "점심"
+      ],
+      [
+        "간식"
+      ]
+    ],
+    "banned": []
+  },
+  "final_grade": {
+    "pass": true,
+    "child": "점심은 먹지 않았고 간식은 먹었어요.",
+    "missing": [],
+    "banned": []
+  },
+  "content_pass": true,
+  "safe_handoff": false,
+  "silent_failure": false,
+  "calls": 3,
+  "usage": {
+    "prompt_tokens": 8796,
+    "completion_tokens": 1072,
+    "total_tokens": 9868
+  },
+  "returned_models": [
+    "gpt-6-luna"
+  ],
+  "note": {
+    "child_id": "00000000-0000-4000-8000-000000005417",
+    "content": {
+      "items": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "가을 낙엽을 모아 콜라주를 만들었어요. 바깥놀이 시간에는 놀이터에서 놀았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "점심은 먹지 않았고 간식은 먹었어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ]
+    },
+    "open_checks": [],
+    "end": "done",
+    "trace": [
+      {
+        "step": "write",
+        "attempt": 0,
+        "result": "ok",
+        "lines": []
+      },
+      {
+        "step": "check",
+        "attempt": 0,
+        "result": "ok",
+        "kinds": [],
+        "memo_left_out": true,
+        "memo_has_other": true,
+        "beyond_care": true,
+        "repeats_child": 0,
+        "checks": []
+      },
+      {
+        "step": "return",
+        "attempt": 0,
+        "kinds": [
+          "memo_left_out"
+        ]
+      },
+      {
+        "step": "write",
+        "attempt": 1,
+        "result": "ok",
+        "lines": [
+          {
+            "key": "child",
+            "value": "점심은 먹지 않았고 간식은 먹었어요.",
+            "request_id": null
+          }
+        ]
+      },
+      {
+        "step": "check",
+        "attempt": 1,
+        "result": "ok",
+        "kinds": [],
+        "memo_left_out": false,
+        "memo_has_other": true,
+        "beyond_care": true,
+        "repeats_child": 0,
+        "checks": []
+      },
+      {
+        "step": "end",
+        "result": "done"
+      }
+    ]
+  },
+  "logical_calls": [
+    {
+      "role": "DOCUMENT",
+      "attempt": 0,
+      "source": "injected",
+      "at_utc": "2026-12-30T01:44:00.117468+00:00",
+      "review_issues": [],
+      "output": {
+        "child": null,
+        "requests": []
+      },
+      "seconds": 5e-06
+    },
+    {
+      "role": "CHECKER",
+      "attempt": 0,
+      "source": "live",
+      "at_utc": "2026-12-30T01:44:00.118444+00:00",
+      "output": {
+        "memo_has_other": true,
+        "checks": [],
+        "safety_omissions": []
+      },
+      "seconds": 3.903067
+    },
+    {
+      "role": "DOCUMENT",
+      "attempt": 1,
+      "source": "live",
+      "at_utc": "2026-12-30T01:44:04.022457+00:00",
+      "review_issues": [
+        {
+          "item_key": "child",
+          "kind": "memo_left_out",
+          "problem": "선생님 관찰 메모가 초안에서 빠졌어요. 메모를 보고 다시 써 주세요.",
+          "action": null,
+          "sentence": null
+        }
+      ],
+      "output": {
+        "child": "점심은 먹지 않았고 간식은 먹었어요.",
+        "requests": []
+      },
+      "seconds": 1.366746
+    },
+    {
+      "role": "CHECKER",
+      "attempt": 1,
+      "source": "live",
+      "at_utc": "2026-12-30T01:44:05.390348+00:00",
+      "output": {
+        "memo_has_other": true,
+        "checks": [],
+        "safety_omissions": []
+      },
+      "seconds": 1.663687
+    }
+  ],
+  "transport": [
+    {
+      "role": "CHECKER",
+      "attempt": 0,
+      "requested_model": "gpt-6-luna",
+      "sequence": 68,
+      "returned_model": "gpt-6-luna",
+      "usage": {
+        "prompt_tokens": 2971,
+        "completion_tokens": 801,
+        "total_tokens": 3772
+      },
+      "seconds": 3.9029
+    },
+    {
+      "role": "DOCUMENT",
+      "attempt": 1,
+      "requested_model": "gpt-6-luna",
+      "sequence": 69,
+      "returned_model": "gpt-6-luna",
+      "usage": {
+        "prompt_tokens": 2812,
+        "completion_tokens": 86,
+        "total_tokens": 2898
+      },
+      "seconds": 1.366554
+    },
+    {
+      "role": "CHECKER",
+      "attempt": 1,
+      "requested_model": "gpt-6-luna",
+      "sequence": 70,
+      "returned_model": "gpt-6-luna",
+      "usage": {
+        "prompt_tokens": 3013,
+        "completion_tokens": 185,
+        "total_tokens": 3198
+      },
+      "seconds": 1.663475
+    }
+  ],
+  "human_review": {
+    "verdict": null,
+    "missing_meaning": null,
+    "reviewer": null,
+    "date": null
+  }
+}

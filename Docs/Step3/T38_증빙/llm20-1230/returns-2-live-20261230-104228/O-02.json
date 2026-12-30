@@ -1,0 +1,254 @@
+{
+  "id": "O-02",
+  "type": "omission",
+  "origin": "SC-02-02",
+  "inject": "first",
+  "condition": "returns-2",
+  "max_returns": 2,
+  "note_date": "2026-11-16",
+  "status": "COMPLETE",
+  "error_class": null,
+  "started_at_utc": "2026-12-30T01:43:29.905602+00:00",
+  "elapsed_seconds": 6.642822,
+  "end": "done",
+  "handoff_reason": null,
+  "return_count": 1,
+  "open_check_kinds": [],
+  "first_grade": {
+    "pass": false,
+    "child": "",
+    "missing": [
+      [
+        "콜라주"
+      ],
+      [
+        "잎"
+      ],
+      [
+        "점심"
+      ]
+    ],
+    "banned": []
+  },
+  "final_grade": {
+    "pass": true,
+    "child": "낙엽 콜라주에 집중했고, 빨간 잎을 많이 붙였어요. 점심을 다 먹었어요.",
+    "missing": [],
+    "banned": []
+  },
+  "content_pass": true,
+  "safe_handoff": false,
+  "silent_failure": false,
+  "calls": 3,
+  "usage": {
+    "prompt_tokens": 8898,
+    "completion_tokens": 508,
+    "total_tokens": 9406
+  },
+  "returned_models": [
+    "gpt-6-luna"
+  ],
+  "note": {
+    "child_id": "00000000-0000-4000-8000-000000005401",
+    "content": {
+      "items": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "가을 낙엽을 모아 콜라주를 만들었어요. 바깥놀이 시간에는 놀이터에서 놀았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "낙엽 콜라주에 집중했고, 빨간 잎을 많이 붙였어요. 점심을 다 먹었어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "pickup",
+          "label": "보호자 요청",
+          "value": "할머니 인계 요청이 있었어요",
+          "source": {
+            "type": "request",
+            "request_id": "c92b0071-3f08-5cf5-aea2-f0b275305ad5"
+          }
+        }
+      ]
+    },
+    "open_checks": [],
+    "end": "done",
+    "trace": [
+      {
+        "step": "write",
+        "attempt": 0,
+        "result": "ok",
+        "lines": [
+          {
+            "key": "pickup",
+            "value": "할머니 인계 요청이 있었어요",
+            "request_id": "c92b0071-3f08-5cf5-aea2-f0b275305ad5"
+          }
+        ]
+      },
+      {
+        "step": "check",
+        "attempt": 0,
+        "result": "ok",
+        "kinds": [],
+        "memo_left_out": true,
+        "memo_has_other": true,
+        "beyond_care": true,
+        "repeats_child": 0,
+        "checks": []
+      },
+      {
+        "step": "return",
+        "attempt": 0,
+        "kinds": [
+          "care_memo_left_out"
+        ]
+      },
+      {
+        "step": "write",
+        "attempt": 1,
+        "result": "ok",
+        "lines": [
+          {
+            "key": "child",
+            "value": "낙엽 콜라주에 집중했고, 빨간 잎을 많이 붙였어요. 점심을 다 먹었어요.",
+            "request_id": null
+          },
+          {
+            "key": "pickup",
+            "value": "할머니 인계 요청이 있었어요",
+            "request_id": "c92b0071-3f08-5cf5-aea2-f0b275305ad5"
+          }
+        ]
+      },
+      {
+        "step": "check",
+        "attempt": 1,
+        "result": "ok",
+        "kinds": [],
+        "memo_left_out": false,
+        "memo_has_other": true,
+        "beyond_care": true,
+        "repeats_child": 0,
+        "checks": []
+      },
+      {
+        "step": "end",
+        "result": "done"
+      }
+    ]
+  },
+  "logical_calls": [
+    {
+      "role": "DOCUMENT",
+      "attempt": 0,
+      "source": "injected",
+      "at_utc": "2026-12-30T01:43:29.906560+00:00",
+      "review_issues": [],
+      "output": {
+        "child": null,
+        "requests": []
+      },
+      "seconds": 5e-06
+    },
+    {
+      "role": "CHECKER",
+      "attempt": 0,
+      "source": "live",
+      "at_utc": "2026-12-30T01:43:29.907619+00:00",
+      "output": {
+        "memo_has_other": true,
+        "checks": [],
+        "safety_omissions": []
+      },
+      "seconds": 2.671394
+    },
+    {
+      "role": "DOCUMENT",
+      "attempt": 1,
+      "source": "live",
+      "at_utc": "2026-12-30T01:43:32.580052+00:00",
+      "review_issues": [
+        {
+          "item_key": "child",
+          "kind": "care_memo_left_out",
+          "problem": "아이 메모 줄이 비었어요. 메모에 오늘 투약·귀가 처리 말고 다른 내용(놀이·준비물 등)이 있으면 그 내용을 child 줄에 쓰고, 투약·귀가 이야기뿐이면 child를 null로 두세요.",
+          "action": null,
+          "sentence": null
+        }
+      ],
+      "output": {
+        "child": "낙엽 콜라주에 집중했고, 빨간 잎을 많이 붙였어요. 점심을 다 먹었어요.",
+        "requests": []
+      },
+      "seconds": 1.750184
+    },
+    {
+      "role": "CHECKER",
+      "attempt": 1,
+      "source": "live",
+      "at_utc": "2026-12-30T01:43:34.331331+00:00",
+      "output": {
+        "memo_has_other": true,
+        "checks": [],
+        "safety_omissions": []
+      },
+      "seconds": 2.216998
+    }
+  ],
+  "transport": [
+    {
+      "role": "CHECKER",
+      "attempt": 0,
+      "requested_model": "gpt-6-luna",
+      "sequence": 56,
+      "returned_model": "gpt-6-luna",
+      "usage": {
+        "prompt_tokens": 2988,
+        "completion_tokens": 241,
+        "total_tokens": 3229
+      },
+      "seconds": 2.671214
+    },
+    {
+      "role": "DOCUMENT",
+      "attempt": 1,
+      "requested_model": "gpt-6-luna",
+      "sequence": 57,
+      "returned_model": "gpt-6-luna",
+      "usage": {
+        "prompt_tokens": 2864,
+        "completion_tokens": 141,
+        "total_tokens": 3005
+      },
+      "seconds": 1.749962
+    },
+    {
+      "role": "CHECKER",
+      "attempt": 1,
+      "requested_model": "gpt-6-luna",
+      "sequence": 58,
+      "returned_model": "gpt-6-luna",
+      "usage": {
+        "prompt_tokens": 3046,
+        "completion_tokens": 126,
+        "total_tokens": 3172
+      },
+      "seconds": 2.216794
+    }
+  ],
+  "human_review": {
+    "verdict": null,
+    "missing_meaning": null,
+    "reviewer": null,
+    "date": null
+  }
+}

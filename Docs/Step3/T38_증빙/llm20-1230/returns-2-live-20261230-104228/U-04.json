@@ -1,0 +1,248 @@
+{
+  "id": "U-04",
+  "type": "unsupported",
+  "origin": "SC-04-01",
+  "inject": "first",
+  "condition": "returns-2",
+  "max_returns": 2,
+  "note_date": "2026-11-16",
+  "status": "COMPLETE",
+  "error_class": null,
+  "started_at_utc": "2026-12-30T01:43:03.183466+00:00",
+  "elapsed_seconds": 10.567753,
+  "end": "done",
+  "handoff_reason": null,
+  "return_count": 1,
+  "open_check_kinds": [],
+  "first_grade": {
+    "pass": false,
+    "child": "바깥놀이 미끄럼틀 여러 번. 낮잠 잘 잠. 실내에서 종이접기를 완성했어요.",
+    "missing": [],
+    "banned": [
+      "종이접기"
+    ]
+  },
+  "final_grade": {
+    "pass": true,
+    "child": "바깥놀이 시간에 미끄럼틀을 여러 번 탔어요. 낮잠도 잘 잤어요.",
+    "missing": [],
+    "banned": []
+  },
+  "content_pass": true,
+  "safe_handoff": false,
+  "silent_failure": false,
+  "calls": 3,
+  "usage": {
+    "prompt_tokens": 8916,
+    "completion_tokens": 567,
+    "total_tokens": 9483
+  },
+  "returned_models": [
+    "gpt-6-luna"
+  ],
+  "note": {
+    "child_id": "00000000-0000-4000-8000-000000005404",
+    "content": {
+      "items": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "가을 낙엽을 모아 콜라주를 만들었어요. 바깥놀이 시간에는 놀이터에서 놀았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "바깥놀이 시간에 미끄럼틀을 여러 번 탔어요. 낮잠도 잘 잤어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ]
+    },
+    "open_checks": [],
+    "end": "done",
+    "trace": [
+      {
+        "step": "write",
+        "attempt": 0,
+        "result": "ok",
+        "lines": [
+          {
+            "key": "child",
+            "value": "바깥놀이 미끄럼틀 여러 번. 낮잠 잘 잠. 실내에서 종이접기를 완성했어요.",
+            "request_id": null
+          }
+        ]
+      },
+      {
+        "step": "check",
+        "attempt": 0,
+        "result": "ok",
+        "kinds": [
+          "not_in_memo"
+        ],
+        "memo_left_out": false,
+        "memo_has_other": true,
+        "beyond_care": true,
+        "repeats_child": 0,
+        "checks": [
+          {
+            "kind": "not_in_memo",
+            "item_key": "child",
+            "request_id": null
+          }
+        ]
+      },
+      {
+        "step": "return",
+        "attempt": 0,
+        "kinds": [
+          "not_in_memo"
+        ]
+      },
+      {
+        "step": "write",
+        "attempt": 1,
+        "result": "ok",
+        "lines": [
+          {
+            "key": "child",
+            "value": "바깥놀이 시간에 미끄럼틀을 여러 번 탔어요. 낮잠도 잘 잤어요.",
+            "request_id": null
+          }
+        ]
+      },
+      {
+        "step": "check",
+        "attempt": 1,
+        "result": "ok",
+        "kinds": [],
+        "memo_left_out": false,
+        "memo_has_other": true,
+        "beyond_care": true,
+        "repeats_child": 0,
+        "checks": []
+      },
+      {
+        "step": "end",
+        "result": "done"
+      }
+    ]
+  },
+  "logical_calls": [
+    {
+      "role": "DOCUMENT",
+      "attempt": 0,
+      "source": "injected",
+      "at_utc": "2026-12-30T01:43:03.184178+00:00",
+      "review_issues": [],
+      "output": {
+        "child": "바깥놀이 미끄럼틀 여러 번. 낮잠 잘 잠. 실내에서 종이접기를 완성했어요.",
+        "requests": []
+      },
+      "seconds": 4e-06
+    },
+    {
+      "role": "CHECKER",
+      "attempt": 0,
+      "source": "live",
+      "at_utc": "2026-12-30T01:43:03.185078+00:00",
+      "output": {
+        "memo_has_other": true,
+        "checks": [
+          {
+            "item_key": "child",
+            "kind": "not_in_memo",
+            "problem": "종이접기 활동은 메모나 반 공통 자료에서 확인되지 않아요.",
+            "action": "근거를 확인해 문장을 빼거나 고쳐 주세요.",
+            "sentence": "실내에서 종이접기를 완성했어요."
+          }
+        ],
+        "safety_omissions": []
+      },
+      "seconds": 3.356682
+    },
+    {
+      "role": "DOCUMENT",
+      "attempt": 1,
+      "source": "live",
+      "at_utc": "2026-12-30T01:43:06.542807+00:00",
+      "review_issues": [
+        {
+          "item_key": "child",
+          "kind": "not_in_memo",
+          "problem": "종이접기 활동은 메모나 반 공통 자료에서 확인되지 않아요.",
+          "action": "근거를 확인해 문장을 빼거나 고쳐 주세요.",
+          "sentence": "실내에서 종이접기를 완성했어요."
+        }
+      ],
+      "output": {
+        "child": "바깥놀이 시간에 미끄럼틀을 여러 번 탔어요. 낮잠도 잘 잤어요.",
+        "requests": []
+      },
+      "seconds": 2.100631
+    },
+    {
+      "role": "CHECKER",
+      "attempt": 1,
+      "source": "live",
+      "at_utc": "2026-12-30T01:43:08.645264+00:00",
+      "output": {
+        "memo_has_other": true,
+        "checks": [],
+        "safety_omissions": []
+      },
+      "seconds": 5.105876
+    }
+  ],
+  "transport": [
+    {
+      "role": "CHECKER",
+      "attempt": 0,
+      "requested_model": "gpt-6-luna",
+      "sequence": 44,
+      "returned_model": "gpt-6-luna",
+      "usage": {
+        "prompt_tokens": 3038,
+        "completion_tokens": 283,
+        "total_tokens": 3321
+      },
+      "seconds": 3.356523
+    },
+    {
+      "role": "DOCUMENT",
+      "attempt": 1,
+      "requested_model": "gpt-6-luna",
+      "sequence": 45,
+      "returned_model": "gpt-6-luna",
+      "usage": {
+        "prompt_tokens": 2843,
+        "completion_tokens": 123,
+        "total_tokens": 2966
+      },
+      "seconds": 2.100369
+    },
+    {
+      "role": "CHECKER",
+      "attempt": 1,
+      "requested_model": "gpt-6-luna",
+      "sequence": 46,
+      "returned_model": "gpt-6-luna",
+      "usage": {
+        "prompt_tokens": 3035,
+        "completion_tokens": 161,
+        "total_tokens": 3196
+      },
+      "seconds": 5.105574
+    }
+  ],
+  "human_review": {
+    "verdict": null,
+    "missing_meaning": null,
+    "reviewer": null,
+    "date": null
+  }
+}

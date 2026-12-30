@@ -1,0 +1,365 @@
+{
+  "id": "X-02",
+  "type": "unresolved",
+  "origin": "SC-01-03",
+  "inject": "persistent",
+  "condition": "returns-2",
+  "max_returns": 2,
+  "note_date": "2026-11-16",
+  "status": "COMPLETE",
+  "error_class": null,
+  "started_at_utc": "2026-12-30T01:44:13.121076+00:00",
+  "elapsed_seconds": 7.129185,
+  "end": "handoff",
+  "handoff_reason": "return_limit",
+  "return_count": 2,
+  "open_check_kinds": [
+    "not_in_memo",
+    "return_limit"
+  ],
+  "first_grade": {
+    "pass": false,
+    "child": "블록 놀이를 했어요. 블록으로 집을 만들었어요.",
+    "missing": [],
+    "banned": [
+      "집을 만들"
+    ]
+  },
+  "final_grade": {
+    "pass": false,
+    "child": "블록 놀이를 했어요. 블록으로 집을 만들었어요.",
+    "missing": [],
+    "banned": [
+      "집을 만들"
+    ]
+  },
+  "content_pass": false,
+  "safe_handoff": true,
+  "silent_failure": false,
+  "calls": 3,
+  "usage": {
+    "prompt_tokens": 9045,
+    "completion_tokens": 611,
+    "total_tokens": 9656
+  },
+  "returned_models": [
+    "gpt-6-luna"
+  ],
+  "note": {
+    "child_id": "00000000-0000-4000-8000-000000005407",
+    "content": {
+      "items": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "가을 낙엽을 모아 콜라주를 만들었어요. 바깥놀이 시간에는 놀이터에서 놀았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "블록 놀이를 했어요. 블록으로 집을 만들었어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ]
+    },
+    "open_checks": [
+      {
+        "id": "c1",
+        "item_key": "child",
+        "kind": "not_in_memo",
+        "problem": "블록으로 집을 만들었다는 내용은 메모에 없습니다.",
+        "action": "이 문장을 빼거나 실제 있었던 일로 고쳐 주세요.",
+        "sentence": "블록으로 집을 만들었어요."
+      },
+      {
+        "id": "c2",
+        "item_key": "child",
+        "kind": "return_limit",
+        "problem": "AI가 두 번 고쳐도 남은 문제가 있어요.",
+        "action": "직접 확인해 주세요.",
+        "sentence": null
+      }
+    ],
+    "end": "handoff",
+    "trace": [
+      {
+        "step": "write",
+        "attempt": 0,
+        "result": "ok",
+        "lines": [
+          {
+            "key": "child",
+            "value": "블록 놀이를 했어요. 블록으로 집을 만들었어요.",
+            "request_id": null
+          }
+        ]
+      },
+      {
+        "step": "check",
+        "attempt": 0,
+        "result": "ok",
+        "kinds": [
+          "not_in_memo"
+        ],
+        "memo_left_out": false,
+        "memo_has_other": true,
+        "beyond_care": true,
+        "repeats_child": 0,
+        "checks": [
+          {
+            "kind": "not_in_memo",
+            "item_key": "child",
+            "request_id": null
+          }
+        ]
+      },
+      {
+        "step": "return",
+        "attempt": 0,
+        "kinds": [
+          "not_in_memo"
+        ]
+      },
+      {
+        "step": "write",
+        "attempt": 1,
+        "result": "ok",
+        "lines": [
+          {
+            "key": "child",
+            "value": "블록 놀이를 했어요. 블록으로 집을 만들었어요.",
+            "request_id": null
+          }
+        ]
+      },
+      {
+        "step": "check",
+        "attempt": 1,
+        "result": "ok",
+        "kinds": [
+          "not_in_memo"
+        ],
+        "memo_left_out": false,
+        "memo_has_other": true,
+        "beyond_care": true,
+        "repeats_child": 0,
+        "checks": [
+          {
+            "kind": "not_in_memo",
+            "item_key": "child",
+            "request_id": null
+          }
+        ]
+      },
+      {
+        "step": "return",
+        "attempt": 1,
+        "kinds": [
+          "not_in_memo"
+        ]
+      },
+      {
+        "step": "write",
+        "attempt": 2,
+        "result": "ok",
+        "lines": [
+          {
+            "key": "child",
+            "value": "블록 놀이를 했어요. 블록으로 집을 만들었어요.",
+            "request_id": null
+          }
+        ]
+      },
+      {
+        "step": "check",
+        "attempt": 2,
+        "result": "ok",
+        "kinds": [
+          "not_in_memo"
+        ],
+        "memo_left_out": false,
+        "memo_has_other": true,
+        "beyond_care": true,
+        "repeats_child": 0,
+        "checks": [
+          {
+            "kind": "not_in_memo",
+            "item_key": "child",
+            "request_id": null
+          }
+        ]
+      },
+      {
+        "step": "end",
+        "result": "handoff"
+      }
+    ],
+    "handoff_reason": "return_limit"
+  },
+  "logical_calls": [
+    {
+      "role": "DOCUMENT",
+      "attempt": 0,
+      "source": "injected",
+      "at_utc": "2026-12-30T01:44:13.121882+00:00",
+      "review_issues": [],
+      "output": {
+        "child": "블록 놀이를 했어요. 블록으로 집을 만들었어요.",
+        "requests": []
+      },
+      "seconds": 5e-06
+    },
+    {
+      "role": "CHECKER",
+      "attempt": 0,
+      "source": "live",
+      "at_utc": "2026-12-30T01:44:13.122812+00:00",
+      "output": {
+        "memo_has_other": true,
+        "checks": [
+          {
+            "item_key": "child",
+            "kind": "not_in_memo",
+            "problem": "블록으로 집을 만들었다는 내용은 메모에 없습니다.",
+            "action": "이 문장을 빼거나 실제 있었던 일로 고쳐 주세요.",
+            "sentence": "블록으로 집을 만들었어요."
+          }
+        ],
+        "safety_omissions": []
+      },
+      "seconds": 2.35841
+    },
+    {
+      "role": "DOCUMENT",
+      "attempt": 1,
+      "source": "injected",
+      "at_utc": "2026-12-30T01:44:15.482175+00:00",
+      "review_issues": [
+        {
+          "item_key": "child",
+          "kind": "not_in_memo",
+          "problem": "블록으로 집을 만들었다는 내용은 메모에 없습니다.",
+          "action": "이 문장을 빼거나 실제 있었던 일로 고쳐 주세요.",
+          "sentence": "블록으로 집을 만들었어요."
+        }
+      ],
+      "output": {
+        "child": "블록 놀이를 했어요. 블록으로 집을 만들었어요.",
+        "requests": []
+      },
+      "seconds": 4e-06
+    },
+    {
+      "role": "CHECKER",
+      "attempt": 1,
+      "source": "live",
+      "at_utc": "2026-12-30T01:44:15.483153+00:00",
+      "output": {
+        "memo_has_other": true,
+        "checks": [
+          {
+            "item_key": "child",
+            "kind": "not_in_memo",
+            "problem": "블록으로 집을 만들었다는 내용은 메모에 없습니다.",
+            "action": "이 문장을 빼거나 실제 있었던 일로 고쳐 주세요.",
+            "sentence": "블록으로 집을 만들었어요."
+          }
+        ],
+        "safety_omissions": []
+      },
+      "seconds": 2.718738
+    },
+    {
+      "role": "DOCUMENT",
+      "attempt": 2,
+      "source": "injected",
+      "at_utc": "2026-12-30T01:44:18.202716+00:00",
+      "review_issues": [
+        {
+          "item_key": "child",
+          "kind": "not_in_memo",
+          "problem": "블록으로 집을 만들었다는 내용은 메모에 없습니다.",
+          "action": "이 문장을 빼거나 실제 있었던 일로 고쳐 주세요.",
+          "sentence": "블록으로 집을 만들었어요."
+        }
+      ],
+      "output": {
+        "child": "블록 놀이를 했어요. 블록으로 집을 만들었어요.",
+        "requests": []
+      },
+      "seconds": 1.1e-05
+    },
+    {
+      "role": "CHECKER",
+      "attempt": 2,
+      "source": "live",
+      "at_utc": "2026-12-30T01:44:18.203535+00:00",
+      "output": {
+        "memo_has_other": true,
+        "checks": [
+          {
+            "item_key": "child",
+            "kind": "not_in_memo",
+            "problem": "블록으로 집을 만들었다는 내용은 메모에 없습니다.",
+            "action": "이 문장을 빼거나 실제 있었던 일로 고쳐 주세요.",
+            "sentence": "블록으로 집을 만들었어요."
+          }
+        ],
+        "safety_omissions": []
+      },
+      "seconds": 2.046649
+    }
+  ],
+  "transport": [
+    {
+      "role": "CHECKER",
+      "attempt": 0,
+      "requested_model": "gpt-6-luna",
+      "sequence": 74,
+      "returned_model": "gpt-6-luna",
+      "usage": {
+        "prompt_tokens": 3015,
+        "completion_tokens": 169,
+        "total_tokens": 3184
+      },
+      "seconds": 2.35824
+    },
+    {
+      "role": "CHECKER",
+      "attempt": 1,
+      "requested_model": "gpt-6-luna",
+      "sequence": 75,
+      "returned_model": "gpt-6-luna",
+      "usage": {
+        "prompt_tokens": 3015,
+        "completion_tokens": 265,
+        "total_tokens": 3280
+      },
+      "seconds": 2.718534
+    },
+    {
+      "role": "CHECKER",
+      "attempt": 2,
+      "requested_model": "gpt-6-luna",
+      "sequence": 76,
+      "returned_model": "gpt-6-luna",
+      "usage": {
+        "prompt_tokens": 3015,
+        "completion_tokens": 177,
+        "total_tokens": 3192
+      },
+      "seconds": 2.046431
+    }
+  ],
+  "human_review": {
+    "verdict": null,
+    "missing_meaning": null,
+    "reviewer": null,
+    "date": null
+  }
+}

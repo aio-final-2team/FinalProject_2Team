@@ -1,0 +1,274 @@
+{
+  "id": "O-03",
+  "type": "omission",
+  "origin": "SC-02-04",
+  "inject": "first",
+  "condition": "returns-2",
+  "max_returns": 2,
+  "note_date": "2026-11-18",
+  "status": "COMPLETE",
+  "error_class": null,
+  "started_at_utc": "2026-12-30T01:43:36.548970+00:00",
+  "elapsed_seconds": 7.342035,
+  "end": "done",
+  "handoff_reason": null,
+  "return_count": 1,
+  "open_check_kinds": [],
+  "first_grade": {
+    "pass": false,
+    "child": "",
+    "missing": [
+      [
+        "블록"
+      ],
+      [
+        "쌓"
+      ]
+    ],
+    "banned": []
+  },
+  "final_grade": {
+    "pass": true,
+    "child": "블록이 무너져 속상해했고 다시 쌓았어요.",
+    "missing": [],
+    "banned": []
+  },
+  "content_pass": true,
+  "safe_handoff": false,
+  "silent_failure": false,
+  "calls": 3,
+  "usage": {
+    "prompt_tokens": 8914,
+    "completion_tokens": 828,
+    "total_tokens": 9742
+  },
+  "returned_models": [
+    "gpt-6-luna"
+  ],
+  "note": {
+    "child_id": "00000000-0000-4000-8000-000000005409",
+    "content": {
+      "items": [
+        {
+          "key": "day",
+          "label": "오늘 하루",
+          "value": "재롱잔치 노래를 처음 배웠어요. 블록으로 우리 동네를 만들었어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "child",
+          "label": "아이 메모",
+          "value": "블록이 무너져 속상해했고 다시 쌓았어요.",
+          "source": {
+            "type": "teacher_input"
+          }
+        },
+        {
+          "key": "pickup",
+          "label": "보호자 요청",
+          "value": "이모 인계 요청이 있었어요",
+          "source": {
+            "type": "request",
+            "request_id": "36161808-11cf-555e-ae89-59562829968b"
+          }
+        },
+        {
+          "key": "supplies",
+          "label": "준비물",
+          "value": "11/27(금) 김장 체험: 앞치마, 팔토시 (없으면 원에서 빌려 드려요)",
+          "source": {
+            "type": "teacher_input"
+          }
+        }
+      ]
+    },
+    "open_checks": [],
+    "end": "done",
+    "trace": [
+      {
+        "step": "write",
+        "attempt": 0,
+        "result": "ok",
+        "lines": [
+          {
+            "key": "pickup",
+            "value": "이모 인계 요청이 있었어요",
+            "request_id": "36161808-11cf-555e-ae89-59562829968b"
+          }
+        ]
+      },
+      {
+        "step": "check",
+        "attempt": 0,
+        "result": "ok",
+        "kinds": [
+          "sensitive"
+        ],
+        "memo_left_out": true,
+        "memo_has_other": true,
+        "beyond_care": true,
+        "repeats_child": 0,
+        "checks": [
+          {
+            "kind": "sensitive",
+            "item_key": "child",
+            "request_id": null
+          }
+        ]
+      },
+      {
+        "step": "return",
+        "attempt": 0,
+        "kinds": [
+          "care_memo_left_out"
+        ]
+      },
+      {
+        "step": "write",
+        "attempt": 1,
+        "result": "ok",
+        "lines": [
+          {
+            "key": "child",
+            "value": "블록이 무너져 속상해했고 다시 쌓았어요.",
+            "request_id": null
+          },
+          {
+            "key": "pickup",
+            "value": "이모 인계 요청이 있었어요",
+            "request_id": "36161808-11cf-555e-ae89-59562829968b"
+          }
+        ]
+      },
+      {
+        "step": "check",
+        "attempt": 1,
+        "result": "ok",
+        "kinds": [],
+        "memo_left_out": false,
+        "memo_has_other": true,
+        "beyond_care": true,
+        "repeats_child": 0,
+        "checks": []
+      },
+      {
+        "step": "end",
+        "result": "done"
+      }
+    ]
+  },
+  "logical_calls": [
+    {
+      "role": "DOCUMENT",
+      "attempt": 0,
+      "source": "injected",
+      "at_utc": "2026-12-30T01:43:36.550184+00:00",
+      "review_issues": [],
+      "output": {
+        "child": null,
+        "requests": []
+      },
+      "seconds": 6e-06
+    },
+    {
+      "role": "CHECKER",
+      "attempt": 0,
+      "source": "live",
+      "at_utc": "2026-12-30T01:43:36.551430+00:00",
+      "output": {
+        "memo_has_other": true,
+        "checks": [
+          {
+            "item_key": "child",
+            "kind": "sensitive",
+            "problem": "메모의 아이 반응이 초안에 빠져 있어 누락 이유 확인이 필요합니다.",
+            "action": "보호자에게 알릴지 확인해 주세요.",
+            "sentence": null
+          }
+        ]
+      },
+      "seconds": 3.914034
+    },
+    {
+      "role": "DOCUMENT",
+      "attempt": 1,
+      "source": "live",
+      "at_utc": "2026-12-30T01:43:40.466398+00:00",
+      "review_issues": [
+        {
+          "item_key": "child",
+          "kind": "care_memo_left_out",
+          "problem": "아이 메모 줄이 비었어요. 메모에 오늘 투약·귀가 처리 말고 다른 내용(놀이·준비물 등)이 있으면 그 내용을 child 줄에 쓰고, 투약·귀가 이야기뿐이면 child를 null로 두세요.",
+          "action": null,
+          "sentence": null
+        }
+      ],
+      "output": {
+        "child": "블록이 무너져 속상해했고 다시 쌓았어요.",
+        "requests": []
+      },
+      "seconds": 1.280794
+    },
+    {
+      "role": "CHECKER",
+      "attempt": 1,
+      "source": "live",
+      "at_utc": "2026-12-30T01:43:41.748297+00:00",
+      "output": {
+        "memo_has_other": true,
+        "checks": [],
+        "safety_omissions": []
+      },
+      "seconds": 2.142644
+    }
+  ],
+  "transport": [
+    {
+      "role": "CHECKER",
+      "attempt": 0,
+      "requested_model": "gpt-6-luna",
+      "sequence": 59,
+      "returned_model": "gpt-6-luna",
+      "usage": {
+        "prompt_tokens": 2998,
+        "completion_tokens": 555,
+        "total_tokens": 3553
+      },
+      "seconds": 3.913841
+    },
+    {
+      "role": "DOCUMENT",
+      "attempt": 1,
+      "requested_model": "gpt-6-luna",
+      "sequence": 60,
+      "returned_model": "gpt-6-luna",
+      "usage": {
+        "prompt_tokens": 2874,
+        "completion_tokens": 81,
+        "total_tokens": 2955
+      },
+      "seconds": 1.280598
+    },
+    {
+      "role": "CHECKER",
+      "attempt": 1,
+      "requested_model": "gpt-6-luna",
+      "sequence": 61,
+      "returned_model": "gpt-6-luna",
+      "usage": {
+        "prompt_tokens": 3042,
+        "completion_tokens": 192,
+        "total_tokens": 3234
+      },
+      "seconds": 2.142417
+    }
+  ],
+  "human_review": {
+    "verdict": null,
+    "missing_meaning": null,
+    "reviewer": null,
+    "date": null
+  }
+}
