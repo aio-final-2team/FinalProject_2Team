@@ -4,7 +4,7 @@ from datetime import date, datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import Field, model_validator
+from pydantic import Field, field_validator, model_validator
 
 from app.api.schemas.base import BaseModel
 
@@ -25,7 +25,17 @@ RequestStatus = Literal["received", "classified", "needs_info", "assigned", "awa
                         "sent_or_booked", "completed", "on_hold", "escalated", "rejected"]
 
 
-class MedicationIn(BaseModel):
+class MedicationFormat(BaseModel):
+    @field_validator("medication_dose", "medication_time", check_fields=False)
+    @classmethod
+    def medication_format(cls, value, info):
+        from app.core.medication_format import medication_problem
+        if problem := medication_problem({info.field_name: value}):
+            raise ValueError(problem[1])
+        return value
+
+
+class MedicationIn(MedicationFormat):
     """함께 부탁한 약 하나. 비운 칸은 담임이 다시 물어요"""
     model_config = {"extra": "forbid"}
 
@@ -40,7 +50,7 @@ class MedicationIn(BaseModel):
         return self
 
 
-class RequestCreateIn(BaseModel):
+class RequestCreateIn(MedicationFormat):
     client_request_id: str = Field(min_length=8, max_length=64, description="같은 제출을 두 번 받지 않기 위한 키")
     type: RequestType
     body: str = Field(min_length=1, max_length=2000)
@@ -100,7 +110,7 @@ class CareDecisionIn(BaseModel):
         return self
 
 
-class CareUpdateIn(BaseModel):
+class CareUpdateIn(MedicationFormat):
     model_config = {"extra": "forbid"}
 
     version: int = Field(ge=1, description="학부모가 본 care.version")

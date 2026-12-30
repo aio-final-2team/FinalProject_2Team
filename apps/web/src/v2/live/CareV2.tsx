@@ -69,7 +69,7 @@ export function useCareAct() {
         /* 내용이 바뀐 때는 창이 닫히므로 위 안내로, 그 밖의 실패는 누른 단추 아래에 알린다 */
         /* 판 번호가 바뀐 때만 보호자가 고친 것이다. 이미 처리된 요청 같은 다른 409는 서버 문구를 그대로 보인다 */
         if (conflict) toast({ kind: "error", title: e.code === "CARD_VERSION_CONFLICT" ? "보호자가 방금 내용을 바꿨어요" : e.message, sub: `최신 내용으로 다시 불러왔어요.\n${decision === "undo" ? "지금 상태를 확인해 주세요" : "확인하고 다시 눌러 주세요"}` });
-        else if (decision === "undo" && e instanceof ApiError && e.status < 500) setFail((e.details as { problem?: string } | undefined)?.problem ?? e.message);
+        else if (e instanceof ApiError && (e.status === 422 || decision === "undo" && e.status < 500)) setFail((e.details as { problem?: string } | undefined)?.problem ?? e.message);
         else setFail(`${{ confirm: "확인", complete: "완료", reject: "거절", undo: "되돌린" }[decision]} 기록을 남기지 못했어요. 다시 눌러 주세요.`);
       },
     });

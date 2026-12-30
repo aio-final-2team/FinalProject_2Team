@@ -8,6 +8,7 @@ from uuid import uuid4
 from agents.graphs.daily_note import care_lines, source_request_ids
 from agents.guardrails.sensitive import mask_sensitive
 from app.core.errors import ApiError
+from app.core.medication_format import medication_problem
 from app.core.constants import CARE_REQUEST_TYPES, MEDICATION_FIELDS
 
 RESULT_DONE = {"medication": "투약 완료 처리했어요", "pickup": "귀가 요청을 완료 처리했어요"}
@@ -197,6 +198,8 @@ def check_decision(req_type, status, care, body):
         if status != "completed" or care["completed_at"] is None:
             raise ApiError(409, "INVALID_TRANSITION")
         return "assigned"
+    if req_type == "medication" and (problem := medication_problem(care, required=True)):
+        raise ApiError(422, "VALIDATION_FAILED", problem[1], field=problem[0])
     expected_guardian = care.get("pickup_guardian_id")
     if (str(body.pickup_guardian_id) if body.pickup_guardian_id else None) != expected_guardian:
         raise ApiError(422, "VALIDATION_FAILED", field="pickup_guardian_id")
