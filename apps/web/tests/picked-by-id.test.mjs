@@ -39,7 +39,7 @@ test('[TEST] W-14 원이 쉰 날과 못 읽은 날은 빠진 알림장이라고 
     '@/api/feed': `export const useAlbum=()=>({});`, '@/api/classPhotos': `export const useFamilyClassPhotos=()=>({}); export const onePerFile=(x)=>x;`,
     '@/api/requests': `export const useMyRequests=()=>({});`, '@/api/meals': `export const useMeals=()=>({data:[]}); export const NO_MARK=''; export const noMark=()=>false;`, '@/api/staff': `export const calendarQuery=()=>({}); export const kstDate=()=>''; export const kstDay=()=>''; export const kstHm=()=>''; export const useCalendar=()=>({});`,
     '@/components/AuthPhoto': `export const AuthPhoto=()=>null;`, '@/v2/parent/data': `export const md=(d)=>d; export const notesOn=()=>({}); export const useBus=()=>({});`,
-    '@/v2/parent/Todo': `export const ReqLine=()=>null;`,
+    '@/v2/parent/Todo': `export const ConsultLine=()=>null; export const ReqLine=()=>null;`,
   });
   const days = ['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04'], mine = [{ child_id: 'me' }], other = [{ child_id: 'you' }];
   assert.deepEqual(missingDays(days, ['2026-12-02'], [mine, [], other, []], 'me'), ['2026-12-03', '2026-12-04']);

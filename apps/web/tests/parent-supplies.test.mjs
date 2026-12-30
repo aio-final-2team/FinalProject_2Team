@@ -16,7 +16,7 @@ const mocks = {
   '@/components/AuthPhoto': 'export const AuthPhoto = () => null;',
   '@/domain/notes': 'export const itemLabel = x => x.label; export const noMd = s => s.replace(/\\*\\*/g, "");',
   '@/v2/parent/data': 'export const md = s => `${Number(s.slice(5,7))}월 ${Number(s.slice(8))}일`; export const notesOn = () => ({}); export const useBus = () => ({});',
-  '@/v2/parent/Todo': 'export const ReqLine = () => null;',
+  '@/v2/parent/Todo': 'export const ConsultLine=()=>null; export const ReqLine = () => null;',
   'react-router': 'export const Link = ({children}) => <a>{children}</a>;',
 };
 const { Found, SuppliesFound, suppliesText, remainingLine } = await fixture(`export { Found, SuppliesFound, suppliesText, remainingLine } from '@/v2/parent/BuddyFound';`, mocks);
