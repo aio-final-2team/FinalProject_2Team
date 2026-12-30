@@ -6,6 +6,7 @@ from app.core.schedule import KST
 CHECK = "pickup_person"
 READ = "pickup_text_check"
 SENT_RELATION = "pickup_relation_submitted"
+INPUT_VERSION = 1  # 아이·글쓴이·등록 인계자 맥락을 넣기 전 답과 구분해요.
 IDENTITY = ("pickup_guardian_id", "pickup_name", "pickup_relation")
 BAD_ANSWER_LIMIT = 3
 NOTICE_AFTER_SECONDS = 60
@@ -41,9 +42,9 @@ def eligible(current, at):
 
 def result_for(detail, current, messages=None):
     result = detail.get(READ) or {}
-    if result.get("token") != token(current):
+    if result.get("token") != token(current) or result.get("input_version") != INPUT_VERSION:
         return {}
-    # 첫 판에서 저장한 정상 답도 그대로 써요. 새 답부터 글 ID까지 묶어요.
+    # 지금 맥락을 넣어 읽은 답만 써요. 요청 판과 별도로 입력의 판을 남겨요.
     if messages is not None and "message_ids" in result and result["message_ids"] != [m["id"] for m in messages]:
         return {}
     return result

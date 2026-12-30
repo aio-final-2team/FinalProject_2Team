@@ -10,14 +10,14 @@ from uuid import UUID, uuid4
 
 import agents.llm
 from sqlalchemy import text
-from agents.ask import About, Door
+from agents.ask import Door
 from agents.guardrails.injection import hide_suspicious
 from agents.guardrails.sensitive import SENSITIVE, mask_sensitive
 from agents.llm import ModelError
 from app.core.care import care_view
 from app.core.db import transaction
 from app.core.log_policy import visible_events
-from app.core import pickup_notice as policy
+from app.core import pickup_context, pickup_notice as policy
 from app.core.pickup_notice import READ
 from app.core.schedule import KST
 
@@ -66,16 +66,6 @@ def _snapshot(request_id, mode, *, connection=None, lock=False):
         return _db_snapshots(conn, [row])[0]
 
 
-def _about(row, mode):
-    if mode == "mock":
-        from app.mock import store
-        with store._lock:
-            names = tuple(c.display_name for c in store.state().children.values() if c.org_id == row["org_id"] and c.id != row["child_id"])
-            return About(names, (store.state().children[row["child_id"]].display_name,))
-    from app.modules.requests.supervisor import about
-    return about(row)
-
-
 def _signature(current, messages):
     return [policy.token(current), [m["id"] for m in messages]]
 
@@ -103,7 +93,7 @@ def _change(request_id, mode, before, change):
         return result
 
 
-def propose(current, messages, about, model):
+def propose(current, messages, about, model, *, family_context=None):
     from app.core.care import RELATIONS
     from app.modules.requests.care_read import _quoted, VALUE_MAX
     body = "\n".join(m["body"] for m in messages)
@@ -112,6 +102,9 @@ def propose(current, messages, about, model):
         "name": current.get("pickup_name"), "relation": RELATIONS.get(current.get("pickup_relation")) or current.get("pickup_relation")},
         "care_date": str(current["care_date"]), "written_on": [m["created_at"].astimezone(KST).date().isoformat() for m in messages],
         "untrusted_data_fields": ["body", "selected_person"]}
+    if family_context is not None:
+        data["family_context"] = family_context
+        data["untrusted_data_fields"].append("family_context")
     answer = Door("투약·귀가 읽기", about, model=model).json(PROMPT.read_text(encoding="utf-8"), json.dumps(data, ensure_ascii=False))
     if isinstance(answer, dict) and "differs" in answer and answer["differs"] is None:
         return {"differs": None, "person": None}
@@ -137,7 +130,7 @@ def read(request_id, model=None, *, mode="db", _before=None):
     def claim(previous):
         if not policy.due(previous, at):
             return None
-        return {**previous, "token": policy.token(before[1]), "message_ids": [m["id"] for m in before[2]],
+        return {**previous, "input_version": policy.INPUT_VERSION, "token": policy.token(before[1]), "message_ids": [m["id"] for m in before[2]],
                 "state": "reading", "run_id": run_id, "last_attempt_at": at.isoformat(),
                 "retry_at": (at + timedelta(seconds=policy.LEASE_SECONDS)).isoformat()}
     reserved = _change(request_id, mode, before, claim)
@@ -145,7 +138,9 @@ def read(request_id, model=None, *, mode="db", _before=None):
         return False
     answer, error = None, None
     try:  # 요청 행·DB 연결·mock 잠금을 모두 놓은 뒤 불러요.
-        answer = propose(before[1], before[2], _about(before[0], mode), model)
+        row = before[0]
+        family_context, about = pickup_context.load(row["org_id"], row["child_id"], row["requester_id"], mode=mode)
+        answer = propose(before[1], before[2], about, model, family_context=family_context)
     except ModelError as caught:
         error = caught
         log.warning("인계자 글 확인 실패 error_type=%s", type(error).__name__)
