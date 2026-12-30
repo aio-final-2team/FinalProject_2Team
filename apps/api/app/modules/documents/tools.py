@@ -46,10 +46,13 @@ SPAN_DAYS = {"calendar": 366, "meals": 31}
 
 STAFF_TASKS = {
     "today": "원 달력에서 오늘 날짜에 잡힌 원의 행사·방학·쉬는 날 제목. 오늘 하루만 나온다. 선생님이 해야 할 일은 여기 안 적혀 있다",
-    "left": "받은함에서 이 선생님이 아직 답하거나 정하지 않은 글 전부(문의·민원·상담 요청)와 그 건수, 긴급 건수. "
-            "약 먹이기·귀가와 알림장도 선생님의 남은 일이지만 여기 안 나온다",
-    "notes": "이 반 아이들의 오늘 알림장 초안. 확인이 필요한 아이, 보낼 준비가 된 수, 보낸 수가 나온다",
-    "consult": "받은함 글 가운데 상담 요청과 상담 기록만",
+    "left": "받은함의 보호자 글(문의·민원·상담 요청 가운데 지금 확인할 것과 보호자 답·원장 확인을 기다리거나 보류한 글). "
+            "받은함 화면으로 안내한다. 약 먹이기·귀가와 알림장도 선생님의 남은 일이지만 여기 안 나온다",
+    "notes": "이 반 전체 아이들의 오늘 알림장 초안 현황 카드(확인이 필요한 아이 수, 보낼 준비가 된 수, 보낸 수). "
+             "반 전체의 오늘 알림장 초안을 확인할 때 연다. "
+             "특정 아이 한 명의 최근 모습·관찰 기록·지난 알림장은 여기 안 나오고 child_recent로 본다",
+    "consult": "이 선생님 반의 상담 요청(지금 확인할 것과 보호자 시간 선택·답변·원장 확인·보류 등 기다리는 중인 상담)과 상담 기록. "
+               "원 전체 행사나 상담 주간 안내는 documents에서 찾는다",
     "care": "보호자가 이 앱으로 보낸 투약(약 먹일 아이)과 귀가(누가 몇 시에 데리러 오는지) 요청 가운데 아직 안 끝난 것. "
             "받은함과 알림장에는 안 나온다",
     "allergy": "이 선생님 반 아이 가운데 보호자가 확인한 알레르기 메모가 있는 아이. 식단표의 알레르기 번호나 대체식은 안 나온다",
@@ -57,16 +60,22 @@ STAFF_TASKS = {
                    "어떤 아이가 그런지, 어떤 아이를 신경 써야 하는지, 한 아이를 어떻게 챙길지 물을 때 연다. "
                    "담임이 맡은 아이들이라 보여 줘도 되고, 적어 준 것이 없으면 없다고 알려 주니 있을지 몰라도 연다. "
                    "모두에게 알린 규정·행사·준비물은 안 나온다. 알레르기를 물었으면 이것 말고 allergy를 연다. "
-                   "알레르기 글도 여기 들어 있어서, 알레르기를 묻지 않았으면 allergy를 같이 열지 않는다",
+                   "알레르기 글도 여기 들어 있어서, 알레르기를 묻지 않았으면 allergy를 같이 열지 않는다. "
+                   "특정 아이의 최근 알림장·관찰 기록(근황)은 child_recent에서 본다",
+    "child_recent": "특정 아이 한 명의 최근 한 달 관찰 기록과 보낸 알림장, 오늘 알림장 초안 상태. "
+                    "반 전체의 오늘 알림장 초안이 아니라 한 아이가 요즘 어떻게 지내는지·최근 활동·생활 모습·알림장을 물을 때 연다. "
+                    "child 인자에 질문에서 묻는 그 아이의 이름(또는 자리표)을 그대로 적고, 반 이름이 함께 나왔으면 classroom에도 적는다. "
+                    "보호자가 적어 준 챙길 것(음식·잠·버릇 부탁)은 child_notes로 본다",
     "attendance": "오늘 몇 명 오는지, 누가 왔거나 결석했는지. 앱에 기록이 없다고 알려 준다",
 }
 # 자료가 아니라 기록이라, 고르기만 하면 답은 코드가 써요.
-RECORD_TASKS = ("care", "allergy", "child_notes", "attendance")
+RECORD_TASKS = ("care", "allergy", "child_notes", "child_recent", "attendance")
 # 자료로 답을 쓰고 검사하는 AI에게, 그 답 아래에 무엇이 따로 붙는지 알려 주는 말이에요.
 RECORD_PARTS = {
     "care": "약 먹일 아이와 누가 언제 데리러 오는지는 보호자가 앱으로 보낸 요청에서",
     "allergy": "알레르기가 있는 아이가 누구인지는 보호자가 적어 준 글에서",
     "child_notes": "어떤 아이가 그런지, 그 아이를 어떻게 챙길지는 보호자가 적어 준 글에서",
+    "child_recent": "그 아이의 최근 알림장과 관찰 기록은 아이 기록에서",
     "attendance": "오늘 누가 왔는지는 출석 기록에서",
 }
 
@@ -151,7 +160,7 @@ class StaffToolbox:
 
     def __init__(self, search, offers=(), cards=tuple(STAFF_TASKS)):
         self.search, self.offers, self.cards = search, offers, cards
-        self.searched, self.opened = False, set()
+        self.searched, self.opened, self.child_picks = False, set(), {}
         self.idle = False  # AI가 아무 데도 찾아보지 않고 끝냈는지
         self.unfinished, self.stuck = False, ""  # 목록만 봤거나 값이 틀려 한 번 더 골라야 하는지, 시킨 일을 끝내 카드로 못 만들면 할 말
         self.guide = guide(offers[0].today) if offers else ""
@@ -214,8 +223,13 @@ class StaffToolbox:
     def specs(self):
         cards = "; ".join(f"{task}={STAFF_TASKS[task]}" for task in self.cards)
         return [documents_spec(DOC_TYPES),
-                {"name": "open_task", "description": "이 앱에 지금 쌓여 있는 선생님 업무를 카드로 보여 줘요. 원이 올린 자료의 내용은 나오지 않아요.",
-                 "args": {"task": f"카드 하나. {cards}"}},
+                {"name": "open_task",
+                 "description": "이 앱에 지금 쌓여 있는 선생님 업무 카드나 반·아이 기록을 열어요. 원이 올린 자료의 내용은 나오지 않아요.",
+                 "args": {
+                     "task": f"열 항목 하나. {cards}",
+                     "child": "특정 아이를 물을 때(특히 child_recent) 그 아이의 이름 하나(질문에 적힌 이름이나 자리표 그대로). 반 전체를 묻거나 아이 이름이 없으면 생략하거나 빈 글. 아이가 둘이면 도구를 두 번 부른다",
+                     "classroom": "질문에 아이의 반 이름이 함께 나왔을 때 그 반 이름(없으면 생략하거나 빈 글)",
+                 }},
                 *(spec for offer in self.offers for spec in offer.specs())]
 
     def call(self, name, args):
@@ -231,10 +245,22 @@ class StaffToolbox:
                     return result
                 return {"listing": [{"result": "처리했어요. 이 일로는 다시 부르지 않아요."}]}
         if name == "open_task":
-            _check_keys(args, ("task",))
-            if args["task"] not in list(self.cards):
+            if not isinstance(args, dict) or "task" not in args or set(args) - {"task", "child", "classroom"}:
+                raise ValueError("인자는 task와 선택 인자 child, classroom만 받아요")
+            task = args["task"]
+            if not isinstance(task, str) or task not in list(self.cards):
                 raise ValueError(f"task는 {'|'.join(self.cards)} 중 하나예요")
-            self.opened.add(args["task"])
+            child = args.get("child")
+            classroom = args.get("classroom")
+            if child is not None and (not isinstance(child, str) or len(child.strip()) > 100):
+                raise ValueError("child는 100자 이내 글이에요")
+            if classroom is not None and (not isinstance(classroom, str) or len(classroom.strip()) > 100):
+                raise ValueError("classroom은 100자 이내 글이에요")
+            self.opened.add(task)
+            child_text = (child or "").strip()
+            room_text = (classroom or "").strip()
+            if child_text or room_text:
+                self.child_picks.setdefault(task, []).append({"child": child_text, "classroom": room_text})
             return []
         if name != "documents":
             raise ValueError("없는 도구예요")

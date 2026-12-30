@@ -60,8 +60,10 @@ export type RequestDetail = {
 };
 export type LinkedRequest = { id: string; type: string; status: string; care_date?: string | null; why: "split" | "day" | "med"; title?: string | null; message_id?: number | null };
 
+/** 지금 교직원이 처리할 차례가 아니라 기다리는 중인 상태(GET /requests 교직원 목록) */
+export type WaitingState = "choosing_slots" | "waiting_parent" | "director_review" | "on_hold" | "assigning" | "preparing_slots" | "other_teacher";
 /** 교직원 요청 목록 항목(API GET /requests, 교직원). 서버가 아직 열지 않았으면 빈 목록이다 */
-export type StaffRequest = RequestSummary & { child_id: string | null; child_name: string | null; requester_name: string | null; answered_by: "agent" | "staff" | null; classroom_id: string | null; intent?: RequestIntent | null };
+export type StaffRequest = RequestSummary & { child_id: string | null; child_name: string | null; requester_name: string | null; answered_by: "agent" | "staff" | null; classroom_id: string | null; intent?: RequestIntent | null; waiting_state?: WaitingState | null; waiting_card_id?: string | null };
 /** AI가 카드 없이 바로 답하고 끝낸 요청을 교사(우리 반)·원장(원 전체)이 읽는다 */
 export const useAiAnswered = (enabled: boolean) =>
   useQuery({
@@ -130,7 +132,10 @@ export function usePostMessage(id: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (body: string) => api(`/api/v1/requests/${id}/messages`, { method: "POST", body: JSON.stringify({ body }) }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["request", id] }),
+    onSuccess: () => Promise.all([
+      qc.invalidateQueries({ queryKey: ["request", id] }),
+      qc.invalidateQueries({ queryKey: ["my-requests"] }),
+    ]),
   });
 }
 

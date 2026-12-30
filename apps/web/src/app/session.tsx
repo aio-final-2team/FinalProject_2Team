@@ -79,7 +79,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const forget = () => {
     qc.clear();
     clearPick();
-    try { localStorage.removeItem(BUS_RUN_KEY); } catch { /* 저장이 막히면 남은 것도 없다 */ }
+    try {
+      localStorage.removeItem(BUS_RUN_KEY);
+      const keys = typeof sessionStorage.length === "number" && typeof sessionStorage.key === "function"
+        ? Array.from({ length: sessionStorage.length }, (_, i) => sessionStorage.key(i)).filter((k): k is string => !!k)
+        : Object.keys(sessionStorage);
+      for (const k of keys) {
+        if (k.startsWith("yuchion.ask.") || k.startsWith("yuchion.v2.ask.") || k.startsWith("yuchion.v2.buddy.")) {
+          sessionStorage.removeItem(k);
+        }
+      }
+    } catch { /* 저장이 막히면 남은 것도 없다 */ }
   };
   const acceptLogin = (r: LoginOut, clearCache = true) => {
     const previous = read();

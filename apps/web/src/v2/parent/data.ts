@@ -162,7 +162,12 @@ export const consultStart = (r: RequestSummary) => (r as RequestSummary & { cons
 export function useBookedConsults(items: RequestSummary[]) {
   const sent = items.filter((r) => r.type === "consultation" && r.status === "sent_or_booked" && !r.next_action);
   const det = useQueries({ queries: sent.map((r) => { const at = consultStart(r); return { queryKey: ["request", r.id], queryFn: () => api<RequestDetail>(`/api/v1/requests/${r.id}`), staleTime: 30_000, enabled: !at || Date.parse(at) <= Date.now() }; }) });
-  const m = new Map(sent.map((r, i) => { const b = det[i]?.data?.consultation?.booking; return [r.id, { start: b?.period.start ?? consultStart(r), over: !!b && homeCardUntil(b) < Date.now() }] as const; }));
+  const m = new Map(sent.map((r, i) => {
+    const at = consultStart(r);
+    const b = det[i]?.data?.consultation?.booking;
+    const over = b ? homeCardUntil(b) < Date.now() : !!at && Date.parse(at) + 60 * 60_000 < Date.now();
+    return [r.id, { start: b?.period.start ?? at, over }] as const;
+  }));
   const start = (id: string) => m.get(id)?.start ?? null;
   return {
     start,
