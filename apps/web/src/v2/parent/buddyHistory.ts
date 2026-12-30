@@ -12,6 +12,7 @@ export type DraftTurn = When & {
   kind: Kind;
   body: string;
   fill?: CareInput;
+  typed?: CareInput;
   meds?: Med[];
   question?: boolean;
   keep?: CareInput;

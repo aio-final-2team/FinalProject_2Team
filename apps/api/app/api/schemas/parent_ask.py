@@ -30,6 +30,27 @@ class JustSent(BaseModel):
     teacher_asked: bool = Field(default=False, description="선생님이 더 알려 달라고 한 상태예요. 짧은 대답도 보태는 말이에요")
 
 
+class OpenCardCare(BaseModel):
+    """화면에 열린 미전송 카드의 돌봄 칸. 등록 번호는 받지 않아요."""
+    model_config = ConfigDict(extra="forbid")
+    medication_name: str | None = Field(default=None, max_length=100)
+    medication_dose: str | None = Field(default=None, max_length=100)
+    medication_time: str | None = Field(default=None, max_length=100)
+    pickup_name: str | None = Field(default=None, max_length=100)
+    pickup_relation: str | None = Field(default=None, max_length=100)
+    pickup_time: str | None = Field(default=None, max_length=100)
+
+
+class OpenCard(BaseModel):
+    """보호자 화면에 열려 있는 미전송 확인 카드"""
+    model_config = ConfigDict(extra="forbid")
+    type: Literal["inquiry", "consultation", "complaint", "medication", "pickup"]
+    body: str = Field(default="", max_length=2000)
+    dates: list[dt.date] = Field(default_factory=list, max_length=32)
+    care: OpenCardCare | None = None
+    meds: list["SendMed"] = Field(default_factory=list, max_length=12)
+
+
 class ParentAskIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     child_id: UUID
@@ -40,6 +61,7 @@ class ParentAskIn(BaseModel):
     chosen_type: Literal["medication", "pickup"] | None = Field(default=None, description=(
         "확인 카드에서 종류를 이미 골랐으면 그 종류. 글에서 할 날만 읽어 send로 주고, look은 비워요"))
     just_sent: JustSent | None = Field(default=None, description="전한 뒤에 이어 쓴 글이면 방금 전한 요청. 첫 글이면 생략해요")
+    open_cards: list[OpenCard] = Field(default_factory=list, max_length=6, description="화면에 열려 있는 미전송 확인 카드 목록")
 
 
 class Look(BaseModel):
@@ -57,6 +79,7 @@ class SendCare(BaseModel):
     medication_time: str | None = None
     pickup_name: str | None = None
     pickup_relation: str | None = None
+    pickup_time: str | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class SendMed(BaseModel):
@@ -81,6 +104,7 @@ class Send(BaseModel):
     extends_sent: bool = Field(default=False, exclude_if=lambda value: not value, description="방금 전한 투약·귀가의 날을 늘리는 부탁이에요. 늘어난 날만 담겨요")
     more: bool = Field(default=False, exclude_if=lambda value: not value, description="31일 뒤의 날도 적혀 있어 그 뒤는 뺐어요")
     question: bool = Field(default=False, description="투약·귀가 글에 선생님의 답을 바라는 물음이 따로 있어요. 보내면 문의로 따로 접수돼요")
+    body: str | None = Field(default=None, exclude_if=lambda value: value is None, description="이 부탁에 해당하는 원문")
 
 
 class Remaining(BaseModel):
@@ -105,6 +129,10 @@ class ParentAskOut(BaseModel):
         "just_sent에 보태는 말이에요. 화면이 그 요청의 대화에 붙여요. 새 부탁이 섞였으면 false이고 send를 줘요"))
     cancel: CancelKind | None = Field(default=None, exclude_if=lambda value: value is None, description=(
         "이미 보낸 부탁을 취소하려는 뜻이에요. 화면이 취소할 수 있는 부탁을 카드로 보여 주고 보호자가 단추를 눌러 취소해요"))
+    sends: list[Send] = Field(default_factory=list, exclude_if=lambda value: not value, description=(
+        "정리한 부탁 카드 목록 전체(안 바뀐 카드 포함, 순서 유지)"))
+    cards_changed: bool | None = Field(default=None, exclude_if=lambda value: value is None, description=(
+        "open_cards를 받았을 때 카드가 바뀌었는지. 조회만 했거나 못 읽었으면 false"))
 
 
 class SuppliesItem(BaseModel):
