@@ -357,7 +357,9 @@ def test_colliding_booking_discards_only_conflict_and_reproposes_for_parent(
     assert saved["consultation"]["booking"] is None
     after = saved["consultation"]["slots"]
     assert slots[1]["id"] not in {s["id"] for s in after}
-    assert {slots[0]["id"], slots[2]["id"]} <= {s["id"] for s in after}
+    # 첫 후보도 방금 확정된 시각과 같아졌으므로 화면에서는 숨겨요. 선택한 비충돌 후보는 남아요.
+    assert slots[0]["id"] not in {s["id"] for s in after}
+    assert slots[2]["id"] in {s["id"] for s in after}
     assert next(s for s in after if s["id"] == slots[2]["id"])["status"] == "chosen_by_parent"
     new_slots = [s for s in after if s["id"] not in {s["id"] for s in slots}]
     assert len(new_slots) == 3
