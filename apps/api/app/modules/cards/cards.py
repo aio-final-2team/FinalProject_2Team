@@ -408,6 +408,10 @@ def decide(user, card_id, body, background_tasks=None):
                 content = {k: v for k, v in content.items() if k != "evidence_chunk_ids"}
             content = {**content, **{key: card["draft"][key] for key in ("note_evidence", "record_evidence", "care_evidence", "photo_evidence")
                                      if card["draft"].get(key)}}
+            # 본문은 그대로 두고 근거 칩만 뺀 partial 문의는 마무리 단계를 유지해요.
+            if (card["draft"].get("partial") and "partial" not in content and isinstance(content.get("text"), str)
+                    and content["text"].strip() == str(card["draft"].get("text") or "").strip()):
+                content = {**content, "partial": True}
         if choice in ("approve", "edit_approve") and (
             not isinstance(content.get("text"), str) or not content["text"].strip()
         ):
@@ -425,15 +429,24 @@ def decide(user, card_id, body, background_tasks=None):
             for hold in card["risk_holds"]:
                 store.release_hold(connection, user.org_id, hold, user.id)
         if keep_evidence is not None:
+            # 보호자에게 보였던 공개 근거만 정리하고 교직원 전용(staff) 등 내부 근거 기록은 보존해요.
+            orig_text = str((original_card["draft"] or {}).get("text") or "")
+            delete_public = """
+                DELETE FROM card_evidence e
+                USING document_chunks ch, documents d
+                WHERE e.org_id=:org AND e.card_id=:card
+                  AND (ch.id,ch.org_id)=(e.chunk_id,e.org_id)
+                  AND (d.id,d.org_id)=(ch.document_id,ch.org_id)
+                  AND d.visibility IN ('parents','all')
+                  AND (d.doc_type<>'law' OR d.source<>'public_api'
+                       OR (split_part(d.title,' ',1)<>'' AND strpos(:orig_text,split_part(d.title,' ',1))>0))
+            """
             if keep_evidence:
-                connection.execute(text("""
-                    DELETE FROM card_evidence WHERE org_id=:org AND card_id=:card
-                      AND NOT (chunk_id=ANY(:keep))
-                """), dict(org=user.org_id, card=card["id"], keep=keep_evidence))
+                connection.execute(text(delete_public + " AND NOT (e.chunk_id=ANY(:keep))"),
+                                   dict(org=user.org_id, card=card["id"], orig_text=orig_text, keep=keep_evidence))
             else:
-                connection.execute(text(
-                    "DELETE FROM card_evidence WHERE org_id=:org AND card_id=:card"
-                ), dict(org=user.org_id, card=card["id"]))
+                connection.execute(text(delete_public),
+                                   dict(org=user.org_id, card=card["id"], orig_text=orig_text))
         approval(connection, card, user, choice, body.reason_code,
                  body.reason_text or ("답장 없이 마무리" if booked and choice == "complete" else None), body.edited_content)
         from app.modules.memories.records import reuse_approval

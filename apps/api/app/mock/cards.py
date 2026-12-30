@@ -126,15 +126,33 @@ def decide(user, card_id, body, background_tasks=None):
                 content = {k: v for k, v in content.items() if k != "evidence_chunk_ids"}
             if card.draft.get("note_evidence"):
                 content = {**content, "note_evidence": card.draft["note_evidence"]}
+            if (card.draft.get("partial") and "partial" not in content and isinstance(content.get("text"), str)
+                    and content["text"].strip() == str(card.draft.get("text") or "").strip()):
+                content = {**content, "partial": True}
         if decision in ("approve", "edit_approve") and not content.get("text", "").strip():
             raise ApiError(409, "INVALID_TRANSITION")
         if decision == "approve" and (card.check_result or {}).get("passed") is False:
             raise ApiError(409, "INVALID_TRANSITION")  # 검사 불합격 초안은 고친 글(edit_approve)만 나가요
         if keep_evidence is not None:
             keep_set = set(keep_evidence)
-            store.state().evidence = [
-                e for e in store.state().evidence if e.card_id != card.id or e.chunk_id in keep_set
-            ]
+            state = store.state()
+            orig_text = str(card.draft.get("text") or "")
+
+            def _preserve(ev):
+                if ev.card_id != card.id or ev.chunk_id in keep_set:
+                    return True
+                chunk = state.chunks.get(ev.chunk_id)
+                doc = state.documents.get(chunk.document_id) if chunk else None
+                if doc is None:
+                    return False
+                if doc.visibility not in ("parents", "all"):
+                    return True
+                if doc.doc_type == "law" and doc.source == "public_api":
+                    first = doc.title.split(" ", 1)[0]
+                    return not (first and first in orig_text)
+                return False
+
+            state.evidence = [e for e in state.evidence if _preserve(e)]
         record(card, user, decision, body.reason_code, body.reason_text, body.edited_content)
         if decision in ("reject", "dismiss"):
             from app.mock.memories import remember_rejection

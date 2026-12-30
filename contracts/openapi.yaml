@@ -13377,6 +13377,18 @@ components:
           title: Source Kind
           description: 원 자료 인용인지, 선생님에게만 보이는 원장님 지시인지
           default: document
+        chunk_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Chunk Id
+          description: 원 자료 조각 ID. 수정 발송 때 보호자에게 뺄 근거를 고를 때 써요
+        parent_visible:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Parent Visible
+          description: 보호자에게 공개되는 자료인지
       type: object
       required:
       - document_title

@@ -81,6 +81,7 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
   const [text, setText] = useState("");
   const [draft, setDraft] = useState("");
   const [excluded, setExcluded] = useState<number[]>([]);
+  const [dropAll, setDropAll] = useState(false);
   const reopened = !!c?.previousText && !c?.draft;
   /* 같은 문장을 제목, 원문, 요약에서 되풀이하지 않는다 */
   const showOriginal = showText(c?.original, role === "director" ? c?.title : undefined);
@@ -99,14 +100,16 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
   /* 카드를 열어 둔 채 새 AI 초안이 오면: 손대지 않았으면 바로 바꾸고, 고치던 중이면 바꿀지 묻는다 */
   useEffect(() => {
     if (!c || base.current === undefined || c.draft === base.current) return;
-    if (draft === base.current) { setDraft(c.draft ?? ""); base.current = c.draft; } else setNewer(true);
+    if (draft === base.current && excluded.length === 0 && !dropAll) { setDraft(c.draft ?? ""); base.current = c.draft; } else setNewer(true);
   }, [c?.draft]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (c) {
       base.current = c.draft;
       setNewer(false);
-      /* 고치다 나간 초안이 있으면 되살린다. 그사이 AI 초안이 새로 왔으면 쓰던 글을 두고 바꿀지 묻는다 */
+      /* 고치다 나간 초안과 뺀 근거가 있으면 함께 되살린다. 그사이 AI 초안이 새로 왔으면 쓰던 글을 두고 바꿀지 묻는다 */
       let saved = c.draft ?? "";
+      let savedExcluded: number[] = [];
+      let savedDropAll = false;
       if (!["sent_or_booked", "completed", "rejected"].includes(c.status)) {
         try {
           const v = JSON.parse(localStorage.getItem(draftKey) ?? "null");
@@ -114,10 +117,15 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
             saved = v.text;
             if (v.base !== (c.draft ?? "") && v.text !== c.draft) { base.current = v.base; setNewer(true); }
           }
+          if (v && Array.isArray(v.excluded)) {
+            savedExcluded = v.excluded.filter((x: unknown): x is number => typeof x === "number");
+          }
+          if (v && v.dropAll === true) savedDropAll = true;
         } catch { /* 저장이 막혀도 서버 초안으로 시작 */ }
       }
       setDraft(saved);
-      setExcluded([]);
+      setExcluded(savedExcluded);
+      setDropAll(savedDropAll);
       setSlot(c.slots?.find((s) => s.picked)?.id ?? "");
     }
   }, [c?.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -207,17 +215,44 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
     toast({ kind: "error", title: "처리하지 못했어요", sub: error instanceof ApiError ? "서버에서 처리하지 못했어요.\n잠시 뒤 다시 눌러 주세요" : "연결을 확인하고 다시 눌러 주세요", action: { label: "다시 시도", run: retry } });
   };
   const editNow = () => { answer.current?.focus(); answer.current?.scrollIntoView({ block: "center" }); };
-  const attachable = c.sources.filter((s): s is typeof s & { chunkId: number } => typeof s.chunkId === "number" && s.parentVisible !== false);
+  const attachable = c.sources.filter((s): s is typeof s & { chunkId: number } => typeof s.chunkId === "number" && s.parentVisible === true);
   const excludedSet = new Set(excluded);
-  const keptAttachable = attachable.filter((s) => !excludedSet.has(s.chunkId));
-  const dropEvidence = excluded.length > 0 && keptAttachable.length < attachable.length;
-  const toggleEvidence = (chunkId: number) => setExcluded((prev) => (prev.includes(chunkId) ? prev.filter((x) => x !== chunkId) : [...prev, chunkId]));
+  const isExcluded = (chunkId: number) => dropAll || excludedSet.has(chunkId);
+  const keptAttachable = attachable.filter((s) => !isExcluded(s.chunkId));
+  const dropEvidence = (dropAll && attachable.length > 0) || (excluded.length > 0 && keptAttachable.length < attachable.length);
+  const persistDraft = (nextText: string, nextExcluded: number[], nextDropAll: boolean) => {
+    try {
+      if (nextText === (c.draft ?? "") && nextExcluded.length === 0 && !nextDropAll) {
+        localStorage.removeItem(draftKey);
+      } else {
+        localStorage.setItem(draftKey, JSON.stringify({
+          base: base.current ?? c.draft ?? "",
+          text: nextText,
+          ...(nextExcluded.length > 0 ? { excluded: nextExcluded } : {}),
+          ...(nextDropAll ? { dropAll: true } : {}),
+        }));
+      }
+    } catch { /* 이번 화면에서만 유지 */ }
+  };
+  const toggleEvidence = (chunkId: number) => {
+    const nextExcluded = dropAll
+      ? attachable.filter((s) => s.chunkId !== chunkId).map((s) => s.chunkId)
+      : excluded.includes(chunkId) ? excluded.filter((x) => x !== chunkId) : [...excluded, chunkId];
+    setExcluded(nextExcluded);
+    setDropAll(false);
+    persistDraft(draft, nextExcluded, false);
+  };
   const editDraft = (v: string) => {
+    let nextExcluded = excluded;
+    let nextDropAll = dropAll;
     if (!v.trim() && draft.trim() && (c.draft ?? "").trim() && attachable.length > 0) {
-      setExcluded(attachable.map((s) => s.chunkId));
+      nextExcluded = attachable.map((s) => s.chunkId);
+      nextDropAll = true;
+      setExcluded(nextExcluded);
+      setDropAll(true);
     }
     setDraft(v);
-    try { if (v === (c.draft ?? "")) localStorage.removeItem(draftKey); else localStorage.setItem(draftKey, JSON.stringify({ base: c.draft ?? "", text: v })); } catch { /* 이번 화면에서만 유지 */ }
+    persistDraft(v, nextExcluded, nextDropAll);
   };
   const run = (body: CardAction, ok: { title: string; sub?: string }) => {
     if (busy.current || (reviewConsult && !(body.action === "resume" ? resume : ready))) return;
@@ -228,6 +263,8 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
         onSettled: () => { busy.current = false; },
         onSuccess: () => {
           try { localStorage.removeItem(draftKey); } catch { /* 무시 */ }
+          setExcluded([]);
+          setDropAll(false);
           setSheet(null);
           toast({ kind: "ok", ...ok });
         },
@@ -243,7 +280,7 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
     const k = key.current;
     const go = () => {
       flush.current = null;
-      act.mutate({ body, card: c, key: k }, { onSuccess: () => { try { localStorage.removeItem(draftKey); } catch { /* 무시 */ } toast({ kind: "ok", title: "보냈어요", sub: `${c.guardianName}에게` }); }, onError: (e) => fail(e, () => send(), true), onSettled: () => setPendingSend(false) });
+      act.mutate({ body, card: c, key: k }, { onSuccess: () => { try { localStorage.removeItem(draftKey); } catch { /* 무시 */ } setExcluded([]); setDropAll(false); toast({ kind: "ok", title: "보냈어요", sub: `${c.guardianName}에게` }); }, onError: (e) => fail(e, () => send(), true), onSettled: () => setPendingSend(false) });
     };
     flush.current = go;
     sendTimer.current = window.setTimeout(go, 5000);
@@ -447,7 +484,7 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
             {newer && isOpen && !reading && c.status !== "sent_or_booked" && (
               <p className="flex items-center justify-between gap-2 rounded-lg bg-card px-2.5 py-1.5 text-footnote">
                 {draftAgent ? `${draftAgent}가 새 초안을 썼어요` : "새 초안이 도착했어요"}
-                <button type="button" onClick={() => { editDraft(c.draft ?? ""); setExcluded([]); base.current = c.draft; setNewer(false); }} className="font-semibold text-accent-ink">새 초안으로 바꾸기</button>
+                <button type="button" onClick={() => { base.current = c.draft; setNewer(false); setExcluded([]); setDropAll(false); setDraft(c.draft ?? ""); try { localStorage.removeItem(draftKey); } catch { /* 무시 */ } }} className="font-semibold text-accent-ink">새 초안으로 바꾸기</button>
               </p>
             )}
             {isOpen && !reading && c.status !== "sent_or_booked" ? (
@@ -528,7 +565,7 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
               <span className="text-ink2">{keptAttachable.length > 0 ? "함께 보낼 근거" : "근거 없이 답장만 보내요"}</span>
               <div className="flex flex-wrap gap-1.5">
                 {attachable.map((s) => {
-                  const out = excludedSet.has(s.chunkId);
+                  const out = isExcluded(s.chunkId);
                   return (
                     <button
                       key={s.chunkId}

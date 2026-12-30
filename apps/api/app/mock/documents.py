@@ -256,8 +256,12 @@ def evidence(card, parent=False):
                 "is_current": doc.status == "active"
                               and (doc.effective_to is None or doc.effective_to >= store.now().date())}
         if not parent:
+            draft_text = str((card.draft or {}).get("text") or "")
+            law_ok = doc.doc_type != "law" or doc.source != "public_api" or (
+                bool(doc.title.split(" ", 1)[0]) and doc.title.split(" ", 1)[0] in draft_text
+            )
             item["chunk_id"] = link.chunk_id
-            item["parent_visible"] = doc.visibility in ("parents", "all")
+            item["parent_visible"] = doc.visibility in ("parents", "all") and law_ok
         result.append(item)
     return result
 

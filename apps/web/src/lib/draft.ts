@@ -21,3 +21,34 @@ export function useDraft(key: string) {
 export function dropDraft(key: string) {
   try { localStorage.removeItem(DRAFT_PREFIX + key); } catch { /* 무시 */ }
 }
+
+export type EvidenceDraft = { excluded: number[]; dropAll?: boolean };
+
+export function readEvidenceDraft(key: string): EvidenceDraft {
+  try {
+    const raw = localStorage.getItem(DRAFT_PREFIX + key);
+    if (!raw) return { excluded: [], dropAll: false };
+    const v = JSON.parse(raw) as { excluded?: unknown; dropAll?: unknown } | null;
+    const excluded = Array.isArray(v?.excluded) ? v.excluded.filter((x): x is number => typeof x === "number") : [];
+    return { excluded, dropAll: v?.dropAll === true };
+  } catch {
+    return { excluded: [], dropAll: false };
+  }
+}
+
+export function keepEvidenceDraft(key: string, value: EvidenceDraft) {
+  try {
+    if (value.excluded.length > 0 || value.dropAll) {
+      localStorage.setItem(
+        DRAFT_PREFIX + key,
+        JSON.stringify({ excluded: value.excluded, ...(value.dropAll ? { dropAll: true } : {}) }),
+      );
+    } else {
+      localStorage.removeItem(DRAFT_PREFIX + key);
+    }
+  } catch { /* 저장이 막히면 이번 화면에서만 유지 */ }
+}
+
+export function dropEvidenceDraft(key: string) {
+  try { localStorage.removeItem(DRAFT_PREFIX + key); } catch { /* 무시 */ }
+}
