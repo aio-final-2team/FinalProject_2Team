@@ -286,7 +286,8 @@ class ConsultWishOut(BaseModel):
 
 class ConsultationOut(BaseModel):
     slots: list[SlotOut]
-    chosen_slots: list[SlotOut] = Field(default_factory=list, description="보호자가 골랐던 시간 후보(확정·취소 뒤에도 남아요)")
+    chosen_slots: list[SlotOut] = Field(default_factory=list, exclude_if=lambda value: not value,
+                                        description="보호자가 골랐던 시간 후보(확정·취소 뒤에도 남아요)")
     booking: BookingOut | None = None
     requested_mode: ConsultMode | None = Field(default=None, description="신청 때 보호자가 고른 방식. 고르지 않았으면 null")
     cancellations: list[CancellationOut] = Field(default_factory=list)

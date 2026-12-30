@@ -1,6 +1,7 @@
 """[TEST] 보호자가 고른 상담 시간(chosen_slots)이 확정·방식 변경·덧붙이기·취소 뒤에도 남고, 다시 잡으면 새로 바뀌는지 확인해요."""
 
 from tests.integration.api.helpers import BASE
+from tests.integration.api.test_consultation_cancel import cancel_backend as cancel_backend  # 방식 바꾸기·취소도 같은 판으로
 from tests.integration.api.test_consultations import book, choose, consultation_backend as consultation_backend, prepare
 
 
@@ -44,7 +45,7 @@ def test_chosen_slots_persist_after_booking_mode_change_followup_cancel_and_rese
     assert resched.status_code == 200, resched.text
     reopened = client.get(f"{BASE}/requests/{rid}", headers=parent).json()["consultation"]
     assert reopened["booking"] is None
-    assert reopened["chosen_slots"] == []
+    assert "chosen_slots" not in reopened
     new_slots = [s for s in reopened["slots"] if s["status"] == "proposed"]
     assert len(new_slots) >= 2
 
