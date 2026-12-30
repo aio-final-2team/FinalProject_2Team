@@ -242,7 +242,9 @@ function Day({ cls, today, sel, focus, stepFocus }: { cls: string; today: string
     try {
       const files = await Promise.all(postIds.map(async (id, i) => {
         const p = items.find((x) => x.id === id)!;
-        const blob = await (await fetch(await fetchBlobUrl(p.file_url))).blob();
+        const url = await fetchBlobUrl(p.file_url);
+        const blob = await (await fetch(url)).blob();
+        URL.revokeObjectURL(url);
         return new File([blob], `photo-${i + 1}.jpg`, { type: blob.type || "image/jpeg" });
       }));
       await post.mutateAsync({ body: text.trim(), files, tags: postIds.map((id) => groups.filter((g) => g.photo_ids.includes(id)).map((g) => g.child_id)) });

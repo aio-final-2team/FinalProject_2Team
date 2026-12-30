@@ -1,6 +1,6 @@
 """아이 퇴소 관리 작업. DB 설계서 '아이가 퇴소할 때' 네 단계를 그대로 한다. 기본은 할 일만 출력한다.
 
-1. 보호자 연결을 끝낸다. 2. 얼굴 모음과 자동 태그를 지운다.
+1. 보호자 연결을 끝내고, 아직 안 쓴 초대와 기다리는 연결 요청을 닫는다. 2. 얼굴 모음과 자동 태그를 지운다.
 3. 그 아이만 태그된 사진은 태그·사진 행·파일 순서로 지우고, 함께 찍힌 사진은 태그를 남긴다.
    프로필 사진(0021)도 경로를 비우고 파일을 지운다.
 4. 그 아이 요청에서 나온 기억의 내용을 비우고 지운 시각을 남긴다.
@@ -41,6 +41,10 @@ def plan(connection, child_id, lock=False):
         "face_count": face_count,
         "guardian_ids": list(connection.scalars(text(
             "SELECT user_id FROM child_guardians WHERE child_id=:child AND org_id=:org ORDER BY user_id"), key)),
+        "invite_ids": list(connection.scalars(text(
+            "SELECT id FROM invites WHERE child_id=:child AND org_id=:org AND used_at IS NULL AND revoked_at IS NULL ORDER BY id"), key)),
+        "join_request_ids": list(connection.scalars(text(
+            "SELECT id FROM join_requests WHERE child_id=:child AND org_id=:org AND status='pending' ORDER BY id"), key)),
         "solo_photos": [{"id": p["id"], "storage_path": p["storage_path"]} for p in photos if p["tags"] == 1],
         "shared_photo_ids": [p["id"] for p in photos if p["tags"] > 1],
         "growth_video_ids": list(connection.scalars(text("SELECT id FROM growth_videos WHERE child_id=:child"), key)),
@@ -56,7 +60,7 @@ def plan(connection, child_id, lock=False):
 
 def pending(todo):
     return bool(todo["withdrawn_at"] is None or todo["guardian_ids"] or todo["solo_photos"] or todo["memory_ids"]
-                or todo["profile_photo"] or todo["face_count"] or todo["growth_video_ids"])
+                or todo["invite_ids"] or todo["join_request_ids"] or todo["profile_photo"] or todo["face_count"] or todo["growth_video_ids"])
 
 
 def clear_faces(connection, child_id, org_id):
@@ -96,6 +100,8 @@ def run(connection, child_id, record=True, at=None):
         from app.modules.photos.class_photos import lock_org
         org_id = connection.scalar(text("SELECT org_id FROM children WHERE id=:id"), {"id": child_id})
         lock_org(connection, org_id)
+    # 가입·승인(accounts/invites)이 초대 → 아이 순서로 잠가요. 순서를 맞춰야 서로 기다리다 멈추지 않아요.
+    connection.execute(text("SELECT id FROM invites WHERE child_id=:id ORDER BY id FOR UPDATE"), {"id": child_id})
     todo = plan(connection, child_id, lock=True)
     if todo is None or not pending(todo):
         return todo, []
@@ -111,6 +117,10 @@ def run(connection, child_id, record=True, at=None):
     clear_faces(connection, child_id, todo["org_id"])
     video_files = [name for name in growth_videos.delete_child(connection, child_id) if name]
     connection.execute(text("DELETE FROM child_guardians WHERE child_id=:child AND org_id=:org"), key)
+    connection.execute(text("UPDATE invites SET revoked_at=now() WHERE id = ANY(:ids) AND org_id=:org"),
+                       {**key, "ids": todo["invite_ids"]})
+    connection.execute(text("UPDATE join_requests SET status='rejected',decided_at=now() WHERE id = ANY(:ids) AND org_id=:org"),
+                       {**key, "ids": todo["join_request_ids"]})
     connection.execute(text("UPDATE children SET profile_photo_path=NULL, "
                             "withdrawn_at=coalesce(withdrawn_at,:at,now()) "
                             "WHERE id=:child AND org_id=:org"), {**key, "at": at})

@@ -27,7 +27,7 @@ def _event(connection, org_id, actor_id, action, **detail):
 def _child(connection, user, child_id):
     row = connection.execute(text("SELECT * FROM children WHERE id=:id AND org_id=:org"),
                              {"id": child_id, "org": user.org_id}).mappings().one_or_none()
-    scope._checked(user, row, row is not None, "child", child_id)
+    scope._checked(user, row, row is not None and row["withdrawn_at"] is None, "child", child_id)
     _roster_classroom(connection, user, row["classroom_id"])
     return row
 
@@ -128,6 +128,8 @@ def join(account, body):
                     {"code": signup.hash_code(body.code, purpose="invite")}).mappings().one_or_none()
         child = connection.execute(text("SELECT * FROM children WHERE id=:id AND org_id=:org FOR UPDATE"),
                     {"id": invite["child_id"], "org": invite["org_id"]}).mappings().one_or_none() if invite else None
+        if child and child["withdrawn_at"]:
+            invite = child = None  # 퇴소와 겹쳐 남은 초대는 없는 초대처럼 막아요.
         requested = connection.scalar(text("SELECT EXISTS(SELECT 1 FROM join_requests WHERE invite_id=:id)"),
                                       {"id": invite["id"]}) if invite else False
         error = rules.join_error(invite, account, body.child_birth_date, child["birth_date"] if child else None, requested)

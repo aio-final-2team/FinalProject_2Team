@@ -243,8 +243,9 @@ def test_document_list_and_detail_show_error_only_for_current_failure(
 @pytest.mark.parametrize("old_status", ["superseded", "conflict_pending"])
 def test_document_duplicate_precedes_replacement_state_check(client, teacher, read_backend, old_status):
     def upload(content, **extra):
+        room = {} if any("classroom_ids" in key for key in extra) else {"classroom_ids[]": str(seed.CLASS_STAR)}
         return client.post(BASE + "/documents", headers=teacher, data={
-            "doc_type": "notice", "visibility": "all", "effective_from": "2026-11-23", **extra},
+            "doc_type": "notice", "visibility": "all", "effective_from": "2026-11-23", **room, **extra},
             files={"file": ("[TEST] 자료.txt", content.encode(), "text/plain")})
 
     original = upload("[TEST] 기존 안내")

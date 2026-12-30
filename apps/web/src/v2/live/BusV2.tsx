@@ -11,6 +11,7 @@ import { api, ApiError } from "@/api/client";
 import { Back, Chev } from "./Icons";
 import { OnLine, OnState, LoadFail, Fail } from "./OnState";
 import { hm } from "./when";
+import { BUS_RUN_KEY } from "@/lib/busRun";
 import { Sheet } from "./ThreadActions";
 
 type Stop = { id: string; name: string; stop_order: number };
@@ -19,7 +20,7 @@ type Run = { id: string; route_id: string; direction: Dir; status: "running" | "
 type Route = { id: string; name: string; stops: Stop[]; running?: (Run & { mine: boolean }) | null };
 type Saved = Run & { route_name: string };
 
-const KEY = "v2-bus-run";
+const KEY = BUS_RUN_KEY;
 const DIR: Record<Dir, string> = { inbound: "등원", outbound: "하원" };
 const SEND_EVERY = 20_000; /* 팀 문서: 15~30초마다 */
 const ago = (t: number, now: number) => { const s = Math.max(0, Math.round((now - t) / 1000)); return s < 10 ? "방금" : s < 60 ? `${s}초 전` : `${Math.floor(s / 60)}분 전`; };
@@ -85,7 +86,10 @@ export function BusV2() {
   useEffect(() => {
     if (!routes.data) return;
     const mine = routes.data.items.find((r) => r.running?.mine);
-    if (run && routes.dataUpdatedAt > startedHere.current && !routes.data.items.some((r) => r.running?.id === run.id)) { saveRun(null); setRun(null); setEnded({ run, auto: true }); }
+    if (run && routes.dataUpdatedAt > startedHere.current && mine?.running?.id !== run.id) {
+      saveRun(null); setRun(null);
+      if (!routes.data.items.some((r) => r.running?.id === run.id)) setEnded({ run, auto: true }); /* 아직 도는 운행이면 다른 선생님의 것이라 끝났다고 하지 않는다 */
+    }
     else if (!run && mine) { const s = { ...mine.running!, route_name: mine.name }; saveRun(s); setRun(s); }
   }, [routes.data]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -183,7 +187,7 @@ function Running({ run, routes, onUpdate, onEnd }: { run: Saved; routes: Route[]
         if (r.status === "ended") cb.current.onEnd(next, false); else cb.current.onUpdate(next);
       } catch (e) {
         if (e instanceof ApiError && (e.status === 409 || e.status === 404)) cb.current.onEnd(ref.current, true);
-        else last.current = 0; /* 네트워크가 끊기면 다음 위치에서 다시 보낸다 */
+        else if (!(e instanceof ApiError && e.status === 403)) last.current = 0; /* 네트워크가 끊기면 다음 위치에서 다시 보낸다. 권한이 없으면 서두르지 않는다 */
       }
     }, (e) => setGeo(e.code === e.PERMISSION_DENIED ? "denied" : "wait"), { enableHighAccuracy: true, maximumAge: 10_000 });
     return () => navigator.geolocation.clearWatch(id);

@@ -32,14 +32,14 @@ def test_teacher_supplies_without_matching_document(client, teacher, note_backen
 
 
 @pytest.mark.parametrize("days", [1, 0])
-def test_teacher_supplies_stay_as_written_without_outside_ai(client, teacher, note_backend, days):  # noqa: F811
+def test_teacher_supplies_stay_as_written_without_outside_ai(client, teacher, director, note_backend, days):  # noqa: F811
     """바깥 AI를 쓰지 않는 환경은 통신문을 읽지 못해요. 날짜가 같든 다르든 선생님 글을 그대로 두고 판단한 척하지 않아요."""
     from datetime import timedelta
     from app.mock import store
     from tests.integration.api.test_resources import upload
     event = store.now().date()
     other = event + timedelta(days=days)
-    response = upload(client, teacher, content=(f"{event.month}월 {event.day}일({'월화수목금토일'[event.weekday()]}) "
+    response = upload(client, director, content=(f"{event.month}월 {event.day}일({'월화수목금토일'[event.weekday()]}) "
                                                 "현장학습 — 도시락을 챙겨 주세요").encode())
     assert response.status_code == 202, response.text
     supplies = f"현장학습 날 도시락 챙겨 보내 주세요 {other.month}/{other.day}"
@@ -91,7 +91,7 @@ def test_teacher_original_survives_edit_regeneration_and_send(client, teacher, p
     assert next(line["value"] for line in parent_note["content"]["items"] if line["key"] == "supplies") == sentence
 
 
-def test_blank_supplies_adds_nothing_without_outside_ai(client, teacher, note_backend, monkeypatch):  # noqa: F811
+def test_blank_supplies_adds_nothing_without_outside_ai(client, teacher, director, note_backend, monkeypatch):  # noqa: F811
     """비워 두면 AI가 통신문을 읽어 채워요. 바깥 AI를 쓰지 않는 환경은 통신문 글을 잘라 넣지 않고 줄을 비워 둬요."""
     from dataclasses import replace
     from datetime import datetime
@@ -102,7 +102,7 @@ def test_blank_supplies_adds_nothing_without_outside_ai(client, teacher, note_ba
     monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="a"))
     following = next_attendance(datetime.now(KST).date())
     body = f"## 행사 준비\n{following.month}/{following.day} 공방 — [TEST] 개인 물통"
-    assert upload(client, teacher, content=body.encode()).status_code == 202
+    assert upload(client, director, content=body.encode()).status_code == 202
     assert draft(client, teacher, supplies="").status_code == 202
     notes = note_list(client, teacher).json()["items"]
     assert notes

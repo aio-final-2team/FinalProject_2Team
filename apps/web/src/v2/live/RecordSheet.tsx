@@ -61,6 +61,8 @@ export default function RecordSheet({ preset = [], onClose, start = "rec", date 
      폰 사진첩을 시트 안에 바로 띄우려면 앱 플러그인이 필요해서, 격자 맨 앞 칸 '+ 더 고르기'로 선택 창을 다시 연다 */
   const [shots, setShots] = useState<{ f: File; url: string; on: boolean }[]>([]);
   const [cur, setCur] = useState(0);
+  const kept = useRef(shots); kept.current = shots;
+  useEffect(() => () => kept.current.forEach((x) => URL.revokeObjectURL(x.url)), []); /* 올리지 않고 닫은 사진도 놓아준다 */
   const onList = shots.filter((x) => x.on);
   const choose = (fs: File[]) => {
     if (!fs.length) return;

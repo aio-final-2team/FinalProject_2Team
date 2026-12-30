@@ -348,7 +348,7 @@ CREATE INDEX document_chunks_embedding_idx ON document_chunks
 CREATE INDEX document_chunks_org_idx ON document_chunks (org_id, document_id);
 
 -- 반 자료의 대상 반. 대상 반마다 한 줄, 줄이 없으면 원 전체 자료(v0.6).
--- 한 통신문이 여러 반 대상일 수 있고(예: 김장 체험 만 4·5세반), 같은 파일은 documents에 한 번만 들어가서(content_sha256) 반마다 문서를 따로 둘 수 없다
+-- 한 통신문이 여러 반 대상일 수 있고(예: 김장 체험 만 4·5세반), 한 사람이 볼 수 있는 자료에서 같은 파일은 한 번만 들어간다(content_sha256). 담임에게 안 보이는 다른 반 자료와 같으면 우리 반 ID를 붙인 값으로 따로 둔다
 CREATE TABLE document_classrooms (
     document_id   uuid NOT NULL,
     classroom_id  uuid NOT NULL,
