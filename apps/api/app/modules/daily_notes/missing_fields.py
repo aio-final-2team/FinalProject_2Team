@@ -45,7 +45,8 @@ def for_class(conn, user, room, day):
     children = conn.scalars(text("""
         SELECT c.id FROM children c LEFT JOIN daily_notes n
           ON (n.org_id,n.input_id,n.child_id)=(c.org_id,:input,c.id)
-        WHERE c.org_id=:org AND c.classroom_id=:room AND (n.status<>'sent' OR (:failed AND n.id IS NULL))
+        WHERE c.org_id=:org AND c.classroom_id=:room AND c.withdrawn_at IS NULL
+          AND (n.status<>'sent' OR (:failed AND n.id IS NULL))
         ORDER BY c.display_name,c.id
     """), dict(values, input=entry["id"], failed=entry["draft_status"] == "failed")).all()
     if not children:

@@ -100,7 +100,7 @@ def batch_views(connection, input_ids, org_id):
             SELECT i.id,c.id AS child_id,c.display_name,n.id AS note_id,coalesce(n.status,'missing') AS status
             FROM daily_note_inputs i JOIN children c ON (c.org_id,c.classroom_id)=(i.org_id,i.classroom_id)
             LEFT JOIN daily_notes n ON (n.child_id,n.org_id,n.input_id)=(c.id,c.org_id,i.id)
-            WHERE i.org_id=:org AND i.id=ANY(CAST(:ids AS uuid[])) ORDER BY c.display_name,c.id
+            WHERE i.org_id=:org AND i.id=ANY(CAST(:ids AS uuid[])) AND c.withdrawn_at IS NULL ORDER BY c.display_name,c.id
         """), values).mappings():
             views[row["id"]]["children"].append({k: row[k] for k in ("child_id", "display_name", "note_id", "status")})
     return views
@@ -175,7 +175,7 @@ def classroom_children(user, classroom_id, *, connection=None, care=False):
         scope.classroom_in_scope(user, classroom_id, connection=connection)
         items = connection.execute(text("""
             SELECT id, display_name, classroom_id, birth_date, profile_photo_path FROM children
-            WHERE org_id=:org AND classroom_id=:class ORDER BY display_name, id
+            WHERE org_id=:org AND classroom_id=:class AND withdrawn_at IS NULL ORDER BY display_name, id
         """), {"org": user.org_id, "class": classroom_id}).mappings().all()
         notes = {}
         if care:  # 돌봄 메모는 화면 응답에만 실어요. 알림장을 만드는 길(AI)은 부르지 않아요
@@ -422,7 +422,7 @@ def list_notes(user, note_date, classroom_id, page, size, sort, *, days=1):
     if user.role == "teacher" and classroom_id is None:
         raise ApiError(422, "VALIDATION_FAILED", fields=[{"field": "classroom_id", "problem": "담임은 반을 골라 주세요"}])
     start = date.fromordinal(max(1, note_date.toordinal() - days + 1))
-    conditions = "n.org_id=:org"
+    conditions = "n.org_id=:org AND (c.withdrawn_at IS NULL OR n.status='sent')"
     if classroom_id is not None:
         conditions += " AND i.classroom_id=:class"
     if user.role == "parent":
@@ -597,7 +597,9 @@ def send(user, body):
             raise ApiError(409, "NOTE_BATCH_BLOCKED", blocked=[])
         values["input"] = entry["id"]
         selected = connection.execute(text("""
-            SELECT * FROM daily_notes WHERE org_id=:org AND input_id=:input AND status<>'sent' ORDER BY id FOR UPDATE
+            SELECT * FROM daily_notes WHERE org_id=:org AND input_id=:input AND status<>'sent'
+              AND EXISTS (SELECT 1 FROM children c WHERE (c.org_id,c.id)=(daily_notes.org_id,daily_notes.child_id)
+                          AND c.withdrawn_at IS NULL) ORDER BY id FOR UPDATE
         """), values).mappings().all()
         blocked = [{"note_id": n["id"], "child_id": n["child_id"], "open_checks": n["open_checks"]}
                    for n in selected if n["status"] != "ready" or n["open_checks"]]
