@@ -9,7 +9,7 @@
      전할 것도 물을 것도 없는 말("야")은 선생님께 보내지 않고 지금 상태를 답한다. AI가 답하지 못하면 첫 말과 같이 문의로 확인한다.
    - 투약 양·시간은 보호자가 쓴 그대로 보낸다(짐작하지 않음). */
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
 import { api, ApiError } from "@/api/client";
 import { useNoteReply } from "@/api/notes";
@@ -21,10 +21,11 @@ import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
 import { clockMinutes, findTime, kstMinutes, toHHMM } from "@/v2/live/careClock";
 import { nameI, type DailyNote } from "@/domain/notes";
 import { Ic } from "./ParentV2Layout";
-import { BUDDY, isOpen, md, ro, useChild, useNotesOn } from "./data";
+import * as ParentData from "./data";
 import { dayFull, dayName, Found, remainingLine, spans, type Plan, type What } from "./BuddyFound";
 import { changedLine, ClosedNote, DayPick, daysOf, readDays, whenOf, type When } from "./careDays";
 import { OrgCallCard } from "./OrgCall";
+import { isReading, RequestReading } from "./RequestReading";
 import { medOf, Meds, type Med } from "./meds";
 import { guardianChips } from "./guardianChips";
 import { buddyChips, type BuddyChip } from "./buddyChips";
@@ -44,6 +45,9 @@ import {
   type Sent,
 } from "./buddyHistory";
 import { CancelCard, classifyCancelTargets, irreversibleLine } from "./BuddyCancel";
+import { compareCurrentRequests, isPastRequest, isUrgentWaiting, mergeRequestDetail, needsParentAction, useReadAnswer, useUnreadRequestIds } from "./requestState";
+
+const { BUDDY, isOpen, md, ro, useChild, useNotesOn } = ParentData;
 const KINDS: RequestType[] = ["inquiry", "consultation", "complaint", "medication", "pickup"];
 const ASK: Record<Kind, string> = {
   inquiry: "궁금한 점을 적어 주세요. 선생님이 확인하고 답해 드려요.",
@@ -143,6 +147,12 @@ export default function BuddyV2() {
   const [typing, setTyping] = useState(false);
   const [text, setText] = useState("");
   const [editing, setEditing] = useState<string[]>([]); /* 약·시간을 고치는 중인 요청. 그동안 입력칸은 그 칸을 받는다 */
+  const [opened, setOpened] = useState<{ id: string; action?: "edit" | "cancel" | "reply" } | null>(null);
+  const [dismissed, setDismissed] = useState(false);
+  const requests = useMyRequests();
+  const { unread } = useUnreadRequestIds();
+  const openedReq = opened ? (requests?.data?.items ?? []).find((r) => r.id === opened.id) : undefined;
+  useReadAnswer(openedReq);
   const qc = useQueryClient();
   const sent = turns.flatMap((t) => (t.sent ? [t.sent] : []));
   const detailOf = (rid: string) => qc.getQueryData<RequestDetail>(["request", rid]);
@@ -161,6 +171,16 @@ export default function BuddyV2() {
   const input = useRef<HTMLInputElement>(null);
   const name = child ? nameI(child.display_name) : "아이";
   const suggest = buddyChips(name, !!noteDate, used);
+  /* 진행 중이거나 아직 안 읽은 답장이 있는 요청만 고른 아이 기준으로 추린다. 요청 탭과 같은 기준(isPastRequest·useBookedConsults)을 쓴다 */
+  const isMyChild = (r: RequestSummary) => !!child && (kids.length > 1 ? r.child_id === child.id : !r.child_id || r.child_id === child.id);
+  const myItems = (requests?.data?.items ?? []).filter(isMyChild);
+  const consults = typeof ParentData.useBookedConsults === "function" ? ParentData.useBookedConsults(myItems) : null;
+  const todayStr = kstDate(0);
+  const active = myItems
+    .filter((r) => !isPastRequest(r, { unread, today: todayStr, consultOver: consults?.isOver }))
+    .sort((a, b) => compareCurrentRequests(a, b, unread));
+  const highlighted = active[0];
+  const showCurrent = !opened && !dismissed && !noteDate && !first && !prev && !turns.length && !!highlighted;
 
   /* 출처 링크를 보고 돌아오면 사용자·아이별 대화를 복원하고, 확인 카드는 빼고 저장한다 */
   useEffect(() => {
@@ -207,15 +227,16 @@ export default function BuddyV2() {
     const el = body.current, tail = end.current;
     if (!el || !tail) return;
     let frame = 0;
-    const bar = dock.current ?? el.querySelector<HTMLElement>("[data-bottom-bar]");
-    const bottom = () => bar?.getBoundingClientRect().top ?? window.innerHeight;
+    const getBar = () => (dock.current?.isConnected ? dock.current : null) ?? el.querySelector<HTMLElement>("[data-bottom-bar]");
+    const bar = getBar();
+    const bottom = () => getBar()?.getBoundingClientRect().top ?? window.innerHeight;
     const measure = () => {
       const covered = Math.max(0, window.innerHeight - bottom());
       el.style.setProperty("padding-bottom", `${covered}px`, "important");
       tail.style.scrollMarginBottom = `${covered}px`;
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
-        if (following.current) tail.scrollIntoView({ behavior: "auto", block: "end" });
+        if (following.current && (turns.length > 0 || !!opened)) tail.scrollIntoView({ behavior: "auto", block: "end" });
       });
     };
     const scroll = () => { following.current = tail.getBoundingClientRect().bottom <= bottom() + 24; };
@@ -231,11 +252,13 @@ export default function BuddyV2() {
       window.removeEventListener("scroll", scroll);
       window.removeEventListener("resize", measure);
     };
-  }, [turns, typing, editing.length]);
+  }, [turns, typing, editing.length, !!opened]);
   /* 아이를 바꾸면 쓰던 대화를 새 아이 대화에 섞지 않는다 */
-  const switchKid = (k: string) => { if (k === child?.id) return; following.current = true; seenAt.current = null; talk.current++; pending.current = null; emptyGroups.current = {}; setTyping(false); pick(k); setTurns([]); setUsed([]); setKind(null); setText(""); setEditing([]); said.current = []; shown.current = []; };
+  const switchKid = (k: string) => { if (k === child?.id) return; following.current = true; seenAt.current = null; talk.current++; pending.current = null; emptyGroups.current = {}; setTyping(false); pick(k); setTurns([]); setUsed([]); setKind(null); setText(""); setEditing([]); setOpened(null); setDismissed(false); said.current = []; shown.current = []; };
+  /* 열린 요청 대화에서 돌아갈 때는 쓰던 글을 그대로 둔다 */
+  const closeOpened = () => { setOpened(null); setDismissed(true); };
   /* '다른 내용 새로 말하기': 보낸 요청은 요청 탭에 남기고 대화를 새로 시작한다 */
-  const restart = () => { if (storeKey) clearBuddyHistory(storeKey); following.current = true; seenAt.current = null; talk.current++; pending.current = null; emptyGroups.current = {}; setTyping(false); setEditing([]); setTurns([]); setUsed([]); setKind(null); setText(""); said.current = []; shown.current = []; };
+  const restart = () => { if (storeKey) clearBuddyHistory(storeKey); following.current = true; seenAt.current = null; talk.current++; pending.current = null; emptyGroups.current = {}; setTyping(false); setEditing([]); setOpened(null); setDismissed(true); setTurns([]); setUsed([]); setKind(null); setText(""); said.current = []; shown.current = []; };
 
   const add = (ts: Omit<Turn, "id">[]) => {
     const old = pending.current;
@@ -271,7 +294,8 @@ export default function BuddyV2() {
   /** 전한 요청에 보탠다. 그새 끝난 요청이면 앞 요청에 이어 새로 전할 카드를 연다 */
   const attach = async (q: string, to: Sent): Promise<"added" | "closed" | "failed"> => {
     try { await addToSent(to.id, q); } catch (e) { return e instanceof ApiError && e.status === 409 ? "closed" : "failed"; }
-    void qc.invalidateQueries({ queryKey: ["request"] });
+    void qc.invalidateQueries?.({ queryKey: ["request"] });
+    void qc.invalidateQueries?.({ queryKey: ["my-requests"] });
     return "added";
   };
 
@@ -442,7 +466,16 @@ export default function BuddyV2() {
           </p>
         </Them>
 
-        {turns.map((t) => t.me ? <p key={t.id} data-turn={t.id} className="bubble me appear">{t.me}</p> : t.sent ? (
+        {showCurrent && highlighted && <CurrentRequest request={highlighted} others={active.filter((r) => r.id !== highlighted.id)} onOpen={(rid, action) => setOpened({ id: rid, action })} />}
+        {opened && (
+          <div className="teamfit thread">
+            <div className="row" style={{ marginBottom: 4 }}>
+              <button type="button" className="btn ghost" onClick={() => { setOpened(null); void qc.invalidateQueries?.({ queryKey: ["my-requests"] }); }}>돌아가기</button>
+            </div>
+            <RequestThread key={`${opened.id}-${opened.action ?? ""}`} requestId={opened.id} embedded onNew={closeOpened} initialAction={opened.action} />
+          </div>
+        )}
+        {!opened && turns.map((t) => t.me ? <p key={t.id} data-turn={t.id} className="bubble me appear">{t.me}</p> : t.sent ? (
           <div key={t.id} data-turn={t.id} className="teamfit thread"><RequestThread requestId={t.sent.id} embedded onNew={restart} inline={{ said: turns.flatMap((x) => (x.me ? [x.me] : [])), active: editing[editing.length - 1] === t.sent.id, onMore: () => input.current?.focus(),
             onEdit: (on) => { const rid = t.sent!.id; setEditing((x) => (on === x.includes(rid) ? x : on ? [...x, rid] : x.filter((v) => v !== rid))); } }} /></div>
         ) : t.cancel ? (
@@ -484,7 +517,7 @@ export default function BuddyV2() {
           </div></Them>
         ))}
         {typing && <Them><span className="bubble them dots" aria-label="입력 중"><i /><i /><i /></span></Them>}
-        {showChips && !sent.length && (
+        {showChips && !sent.length && !opened && (
           <div className="chips sugg" role="group" aria-label={turns.length ? "이어서 물어보기" : "자주 묻는 말"}>
             {suggest.map((chip) => <button key={chip.id} type="button" className="chip" onClick={() => tap(chip)}>{chip.label}</button>)}
           </div>
@@ -492,7 +525,7 @@ export default function BuddyV2() {
         <div ref={end} />
       </main>
 
-      {!editing.length && <div ref={dock} className="dock">
+      {!editing.length && !opened && <div ref={dock} className="dock">
         <div className="between" style={{ fontSize: 12.5, color: "var(--ink3)" }}>
           <span>{child ? <b style={{ color: "var(--ink2)" }}>{child.display_name}</b> : "아이"} · {md(date)}{kind ? ` · ${kind === "reply" ? "답장" : TYPE_LABEL[kind]}` : ""}</span>
           {kids.length > 1 && (
@@ -520,6 +553,90 @@ function Them({ children, appear, turnId }: { children: ReactNode; appear?: bool
       <img src={BUDDY} alt="" style={{ width: 40, height: 40, flex: "none" }} />
       <div style={{ display: "flex", flexDirection: "column", gap: 8, minWidth: 0, maxWidth: "calc(100% - 50px)" }}>{children}</div>
     </div>
+  );
+}
+
+const shortTitle = (t?: string | null) => (t && t.length >= 40 ? `${t.trimEnd()}…` : t ?? null);
+const relLabel = (v?: string | null) => (v ? (RELATION_LABEL as Record<string, string>)[v] ?? v : v);
+const hhmm = (v?: string | null) => (v ? (/^\d{2}:\d{2}/.test(v) ? v.slice(0, 5) : v) : v);
+
+/** 이미 보낸 진행 중 요청을 작게 보여 주고, 누르면 자세한 칸과 단추를 펼친다. 선생님이 되물었거나 보호자가 답할 차례면 처음부터 펼친다. */
+function CurrentRequest({ request, others, onOpen }: { request: RequestSummary; others: RequestSummary[]; onOpen: (id: string, action?: "edit" | "cancel" | "reply") => void }) {
+  const detail = useQuery({ queryKey: ["request", request.id], queryFn: () => api<RequestDetail>(`/api/v1/requests/${request.id}`), refetchInterval: 15_000 });
+  const r = mergeRequestDetail(request, detail.data);
+  const messages = detail.data?.messages ?? [];
+  const sent = messages.find((m) => m.sender_role === "parent")?.body ?? detail.data?.request.body;
+  const received = [...messages].reverse().find((m) => m.sender_type !== "system" && m.sender_role !== "parent" && (m.sender_type === "agent" || m.sender_role === "teacher" || m.sender_role === "director"));
+  const closed = statusKind(r) === "done" || statusKind(r) === "off";
+  const needsMe = needsParentAction(r);
+  const urgentWait = isUrgentWaiting(r);
+  const readingWait = !urgentWait && !closed && !needsMe && !CARE[r.type as Kind] && isReading(r);
+  const [toggled, setToggled] = useState<{ id: string; open: boolean } | null>(null);
+  const expanded = toggled?.id === request.id ? toggled.open : needsMe;
+  const care = detail.data?.care;
+  const canEditCare = !closed && !!care && (r.type === "medication" || r.type === "pickup") && (r.status === "received" || r.status === "assigned");
+  const canConfirm = !closed && !!detail.data && r.type === "complaint" && r.status === "sent_or_booked" && !detail.data.request.parent_confirmed_at;
+  const fields: [string, string | null | undefined][] = r.type === "medication"
+    ? [["약", care?.medication_name], ["양", care?.medication_dose], ["시간", care?.medication_time]]
+    : r.type === "pickup" ? [["오는 분", care?.pickup_name], ["관계", relLabel(care?.pickup_relation)], ["시간", hhmm(care?.pickup_time)]] : [];
+  const primaryLabel = received ? "답장과 대화 보기" : r.status === "needs_info" ? (r.type === "consultation" ? "시간 고르기" : "이어서 말하기") : "보낸 요청 확인";
+  const bodyText = sent || shortTitle(r.title) || "선생님께 보낸 글";
+  const replyFrom = received ? (received.sender_role === "director" ? "원장님" : received.sender_type === "agent" ? "자동 안내" : "선생님") : "";
+  const clampStyle = expanded ? { whiteSpace: "pre-wrap" as const, margin: 0, overflowWrap: "anywhere" as const } : { margin: 0, overflowWrap: "anywhere" as const, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" as const, overflow: "hidden" };
+  return (
+    <section className="card appear" aria-label="현재 보낸 요청" style={{ marginLeft: 50, padding: expanded ? 14 : "12px 14px", gap: expanded ? 10 : 8 }}>
+      <button
+        type="button"
+        aria-expanded={expanded}
+        onClick={() => setToggled({ id: request.id, open: !expanded })}
+        style={{ display: "flex", flexDirection: "column", gap: 6, width: "100%", padding: 0, border: 0, background: "transparent", color: "inherit", font: "inherit", textAlign: "left", cursor: "pointer" }}
+      >
+        <div className="between" style={{ width: "100%", alignItems: "center", gap: 8 }}>
+          <span className="small" style={{ fontWeight: 700, color: "var(--ink)" }}>{TYPE_LABEL[r.type] ?? r.type}</span>
+          <span className="row" style={{ gap: 8, flex: "none" }}>
+            <span className={`pill ${needsMe ? "now" : "gray"}`} style={needsMe ? undefined : { height: 24, padding: "0 8px" }}>{r.status_label}</span>
+            <span className="small" style={{ color: "var(--now-ink)", fontWeight: 600 }}>{expanded ? "접기" : "자세히"}</span>
+          </span>
+        </div>
+        <p style={clampStyle}>{bodyText}</p>
+        {received && (
+          <div style={{ width: "100%", borderTop: "1px solid var(--line)", paddingTop: 6 }}>
+            <b className="small" style={{ color: "var(--now-ink)" }}>{replyFrom} 답장</b>
+            <p style={{ ...clampStyle, marginTop: 2 }}>{received.body}</p>
+          </div>
+        )}
+      </button>
+      {urgentWait && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          <p className="small" style={{ margin: 0, fontWeight: 700, color: "var(--ink)" }}>급한 일이면 답을 기다리지 말고 전화해 주세요</p>
+          <OrgCallCard />
+        </div>
+      )}
+      {readingWait && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          <RequestReading />
+        </div>
+      )}
+      {expanded && (
+        <>
+          {detail.isPending && <p className="small" role="status" style={{ margin: 0 }}>보낸 내용과 답장을 불러오고 있어요.</p>}
+          {detail.isError && <p className="small" role="alert" style={{ margin: 0 }}>내용을 불러오지 못했어요. 대화를 열어 다시 확인해 주세요.</p>}
+          {care && fields.length > 0 && <dl className="kv" style={{ margin: 0 }}>
+            {care.care_date && <Fragment><dt>날짜</dt><dd>{md(care.care_date)}</dd></Fragment>}
+            {fields.map(([label, value]) => <Fragment key={label}><dt>{label}</dt><dd>{value || "비워 둠"}</dd></Fragment>)}
+          </dl>}
+          <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
+            <button type="button" className="btn primary" onClick={() => onOpen(request.id)}>{primaryLabel}</button>
+            {canEditCare && <><button type="button" className="btn ghost" onClick={() => onOpen(request.id, "edit")}>고치기</button><button type="button" className="btn ghost" onClick={() => onOpen(request.id, "cancel")}>취소하기</button></>}
+            {canConfirm && <button type="button" className="btn ghost" onClick={() => onOpen(request.id)}>답장 확인하기</button>}
+            {!closed && (received || (r.status === "needs_info" && r.type !== "consultation")) && <button type="button" className="btn ghost" onClick={() => onOpen(request.id, "reply")}>답장하기</button>}
+          </div>
+        </>
+      )}
+      {others.length > 0 && <details><summary className="small" style={{ cursor: "pointer" }}>진행 중인 다른 요청 {others.length}건</summary>
+        <div style={{ display: "grid", gap: 6, marginTop: 8 }}>{others.map((item) => <button key={item.id} type="button" className="btn ghost" style={{ height: "auto", minHeight: 44, padding: "10px 14px", lineHeight: 1.4, justifyContent: "space-between", textAlign: "left", gap: 8, overflowWrap: "anywhere" }} onClick={() => onOpen(item.id)}><span style={{ minWidth: 0, overflowWrap: "anywhere" }}>{TYPE_LABEL[item.type] ?? item.type} · {shortTitle(item.title) ?? "보낸 글"}</span><span style={{ flex: "none" }}>{item.status_label}</span></button>)}</div>
+      </details>}
+    </section>
   );
 }
 

@@ -112,8 +112,10 @@ def list_requests(status: RequestStatus | None = None, page: int = Query(1, ge=1
                   sort: Literal["-created_at", "created_at", "-updated_at", "updated_at"] = "-created_at",
                   answered_by: Literal["agent", "staff"] | None = None, classroom_id: UUID | None = None,
                   type: RequestType | None = None,
+                  waiting_only: bool = Query(False, description="교직원이 지금 처리할 차례가 아니라 기다리는 중인 요청만 불러와요"),
                   user: CurrentUser = Depends(require_roles("parent", "teacher", "director"))):
-    result = backend.request_actions.listing(user, status, page, size, sort, answered_by, classroom_id, type)
+    result = backend.request_actions.listing(user, status, page, size, sort, answered_by, classroom_id, type,
+                                             waiting_only=waiting_only)
     return (RequestList if user.role == "parent" else StaffRequestList).model_validate(result)
 
 

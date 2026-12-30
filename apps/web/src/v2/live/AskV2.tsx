@@ -1,7 +1,7 @@
 import { flushSync } from "react-dom";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
-import { useQuery } from "@tanstack/react-query";
+import * as ReactQuery from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { useFollowups } from "@/api/reviews";
 import { useStaffAsk, type ActionCard, type StaffAnswer, type StaffTask as Task } from "@/api/staff";
@@ -9,9 +9,11 @@ import { useSession } from "@/app/session";
 import { ActionCards, type ActionResult } from "./ActionCards";
 import { Chev, Send } from "./Icons";
 import { EvidenceChips, thisWeek, useClassId, useKids, type Evidence } from "./media";
-import { togetherLine } from "./cardState";
+import { consultResults, loadAskCards, loadConsultRequests } from "./askConsult";
 import { Facts } from "./OnState";
 import "./AskV2.css";
+
+const { useQuery } = ReactQuery;
 
 /**
  * AI에게 묻기(v2) = 선생님 비서. 12/21 성주 와이어프레임 그대로: 인사 → 지금 확인하면 좋은 업무 칩 → 대화.
@@ -21,7 +23,6 @@ import "./AskV2.css";
  * 직접 쓴 글은 모두 POST /staff/ask로 보내고, 업무 카드를 볼지 원 자료로 답할지는 서버의 AI가 고른다.
  */
 type Turn = { id: number; q: string; log?: string; tasks?: Task[]; showCare?: boolean; a?: string; evidence?: Evidence[]; conflict?: boolean; pending?: boolean; error?: boolean; actions?: ActionCard[]; results?: Record<number, ActionResult> };
-type CardItem = { id: string; kind: string; request_type?: string | null; child_name?: string | null; title: string; is_urgent?: boolean };
 type NoteLine = { key: string; label: string; value: string; source?: unknown };
 type Note = { id: string; child_id: string; status: string; version?: number; content?: { items: NoteLine[] }; open_checks: { id: string; problem: string; action?: string | null; sentence?: string | null }[] };
 type NotePage = { items: Note[]; total: number; page: number; size: number };
@@ -72,8 +73,6 @@ export function answerTurn(r: StaffAnswer) {
   return { tasks, showCare: r.show_care_link === true, a: tasks ? r.display_answer ?? r.answer : r.answer,
     actions: r.actions, evidence: r.evidence, conflict: r.conflict, error: false };
 }
-const who = (c: CardItem) => c.child_name || "반 전체";
-const isConsult = (c: CardItem) => c.kind === "consult_slots" || c.kind === "consult_summary" || c.request_type === "consultation" || c.request_type === "consult";
 const BACK = { back: { to: "/teacher/ask", label: "AI에게 묻기" } }; /* 글에서 뒤로 가면 이 대화로 돌아온다 */
 const still = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 const wait = (ms: number) => new Promise((r) => setTimeout(r, still() ? 0 : ms));
@@ -81,20 +80,11 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, still() ? 0 : ms))
 function useToday(tasks: Task[]) {
   const cls = useClassId();
   const { today } = thisWeek();
-  const cards = useQuery({ enabled: tasks.includes("consult"), queryKey: ["ask-cards"], refetchOnMount: "always", queryFn: async () => {
-    const path = "/api/v1/cards?filter=needs_review&size=100";
-    const first = await api<{ items: CardItem[]; total: number }>(`${path}&page=1`);
-    const items = [...first.items];
-    for (let page = 2; items.length < first.total; page++) {
-      const next = await api<{ items: CardItem[]; total: number }>(`${path}&page=${page}`);
-      if (!next.items.length) throw new Error("받은 글을 모두 불러오지 못했어요.");
-      items.push(...next.items);
-    }
-    return items;
-  } });
+  const cards = useQuery({ enabled: tasks.includes("consult"), queryKey: ["ask-cards"], refetchOnMount: "always", refetchOnWindowFocus: false, refetchOnReconnect: false, queryFn: loadAskCards });
+  const consults = useQuery({ enabled: tasks.includes("consult"), queryKey: ["ask-consult-requests"], refetchOnMount: "always", refetchOnWindowFocus: false, refetchOnReconnect: false, queryFn: loadConsultRequests });
   const notes = useQuery({ enabled: tasks.includes("notes"), queryKey: ["ask-notes", cls, today], queryFn: () => loadNotes(cls, today) });
   const cal = useQuery({ enabled: tasks.includes("today"), queryKey: ["ask-cal", today], queryFn: () => api<{ items: Cal[] }>(`/api/v1/calendar?from=${today}&to=${today}`).then((r) => r.items) });
-  return { cards, notes, cal };
+  return { cards, consults, notes, cal };
 }
 
 /** 온: 몸은 천천히 숨 쉬고 눈은 가끔 깜빡인다. think = 눈을 굴림 */
@@ -323,73 +313,245 @@ function Answer({ turn, onRetry, onResult, onOther }: { turn: Turn; onRetry: (id
   );
 }
 
-type Row = { id: string; child: string; title: string; line: string; to: string };
+type Row = { id: string; child: string; title: string; line: string; to: string; consultSlots?: boolean };
 /** say = 답 한 문장. 카드에는 여는 줄(rows)이나 값(facts)만 두고, 단추는 처리하는 화면으로 간다. title이 없으면 카드 없이 갈 곳만 */
-type Result = { key: string; say: string; title?: string; go?: string; to: string; rows?: Row[]; facts?: [string, string][]; lines?: string[] };
+type Result = { key: string; say: string; title?: string; head?: boolean; go?: string; to: string; rows?: Row[]; facts?: [string, string][]; lines?: string[] };
+
+type ConsultCard = {
+  card: { version: number; status: string; kind: string; my_turn?: boolean; assignee?: { id?: string; display_name?: string; role?: string } | null };
+  request: { id?: string; status?: string } | null;
+  parent_choices: { slot_id: number; period: { start: string; end: string }; room: string }[];
+  requested_mode?: "in_person" | "video" | null;
+  director_instruction?: { text: string } | null;
+};
+type HttpErr = { status?: number; code?: string; message?: string; details?: { director_instruction?: boolean } };
+const asHttpErr = (e: unknown): HttpErr => (e && typeof e === "object" ? (e as HttpErr) : {});
+const formatSlot = (p: { start: string; end: string }) => {
+  const a = new Date(p.start);
+  const b = new Date(p.end);
+  const day = a.toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric", weekday: "short" });
+  const t = (d: Date) => d.toLocaleTimeString("ko-KR", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", hour12: false });
+  return `${day} ${t(a)} ~ ${t(b)}`;
+};
+
+async function readAllPages<T extends { id: string }>(url: string, signal?: AbortSignal): Promise<T[]> {
+  const rows = new Map<string, T>();
+  let total = 0;
+  for (let page = 1; page <= 100; page++) {
+    const data = await api<{ items: T[]; total: number; page: number; size: number }>(`${url}page=${page}&size=100`, { signal });
+    total = data.total;
+    for (const item of data.items) rows.set(item.id, item);
+    if (rows.size >= total || !data.items.length) break;
+  }
+  return [...rows.values()];
+}
+
+function ConsultRow({ row }: { row: Row }) {
+  const { id, to } = row;
+  const qc = ReactQuery.useQueryClient?.();
+  const { user } = useSession();
+  const detail = useQuery({ queryKey: ["v2-card", id], queryFn: () => api<ConsultCard>(`/api/v1/cards/${id}`), refetchOnMount: "always" });
+  const d = detail.data;
+  const hasChoices = !!d?.parent_choices.length;
+  const mine = useQuery({
+    queryKey: ["cards", "detail", id, "assignee", user?.org_id, user?.id, d?.card.version],
+    enabled: hasChoices && user?.role === "teacher",
+    gcTime: 0,
+    staleTime: 0,
+    retry: false,
+    queryFn: async ({ signal }) => {
+      if (!user?.id) return null;
+      const cards = await readAllPages<{ id: string; kind: string; version: number; assignee?: { id: string } | null; parent_choice_count?: number | null }>("/api/v1/cards?assignee=me&kind=consult_slots&", signal);
+      const found = cards.find((c) => c.id === id && c.kind === "consult_slots" && c.assignee?.id === user.id);
+      if (found && d?.card.version !== undefined && found.version !== d.card.version) {
+        const err = new Error("카드가 바뀌었어요.") as Error & { status: number };
+        err.status = 409;
+        throw err;
+      }
+      return found?.parent_choice_count ?? null;
+    },
+  });
+  const reviews = useQuery({
+    queryKey: ["cards", "detail", id, "staff", "reviews", user?.org_id, user?.id],
+    enabled: hasChoices,
+    gcTime: 0,
+    staleTime: 0,
+    retry: false,
+    queryFn: ({ signal }) => readAllPages<{ id: string; target: { card_id: string | null } }>("/api/v1/staff/reviews?", signal),
+  });
+  const review = reviews.data?.find((r) => r.target.card_id === id);
+  const [chosen, setChosen] = useState<number>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [lastErrCode, setLastErrCode] = useState<string>();
+  const [done, setDone] = useState(false);
+  const [bookedPeriod, setBookedPeriod] = useState<{ start: string; end: string } | null>(null);
+  const lock = useRef(false);
+
+  const choices = d?.parent_choices ?? [];
+  const picked = choices.some((c) => c.slot_id === chosen) ? chosen : choices[0]?.slot_id;
+  const closed = !!d && (["done", "rejected"].includes(d.card.status) || ["sent_or_booked", "completed", "rejected"].includes(d.request?.status ?? ""));
+  const dropped = !!d && (d.card.status === "rejected" || d.request?.status === "rejected");
+  const bookedAlready = !!d && !dropped && (d.card.status === "done" || ["sent_or_booked", "completed"].includes(d.request?.status ?? ""));
+  const held = !!d && d.request?.status === "escalated";
+  const paused = !!d && d.card.status === "on_hold";
+  const notMine = !!d && (d.card.my_turn === false || d.card.assignee?.role === "director" || user?.role !== "teacher" || mine.data === null);
+  const canBook = !!d && choices.length > 0 && !done && !closed && !held && !paused && !notMine
+    && d.card.kind === "consult_slots" && d.card.status === "pending" && d.request?.status === "awaiting_review"
+    && mine.data !== undefined && mine.data !== null && !mine.isFetching && !mine.isError
+    && !reviews.isFetching && !reviews.isError && !review;
+  const consultTo = d?.request?.id ? `/teacher/consults/${d.request.id}` : to;
+  const reproposed = !!d && d.request?.status === "needs_info" && lastErrCode === "SLOT_TAKEN";
+
+  const book = async () => {
+    if (!canBook || picked === undefined || lock.current || busy || !d) return;
+    lock.current = true;
+    setBusy(true);
+    setError("");
+    setLastErrCode(undefined);
+    const chosenSlot = choices.find((c) => c.slot_id === picked);
+    try {
+      await api(`/api/v1/cards/${id}/bookings`, { method: "POST", body: JSON.stringify({ version: d.card.version, slot_id: picked }) });
+      setBookedPeriod(chosenSlot?.period ?? null);
+      setDone(true);
+      /* 현재 턴의 확정 완료 안내가 바로 사라지지 않게 ask-cards는 즉시 무효화하지 않는다 */
+      void qc?.invalidateQueries({ queryKey: ["v2-inbox"] });
+      void qc?.invalidateQueries({ queryKey: ["v2-card", id] });
+      void qc?.invalidateQueries({ queryKey: ["cards"] });
+    } catch (e) {
+      const err = asHttpErr(e);
+      setLastErrCode(err.code);
+      if (err.status === 409) {
+        if (err.details?.director_instruction) setError(err.message || "원장님 지시를 먼저 확인해 주세요.");
+        else if (err.code === "CARD_VERSION_CONFLICT") setError("그사이 글이 바뀌어서 최신 상태를 불러왔어요.");
+        else if (err.code === "ALREADY_DECIDED" || err.message === "이미 결정한 카드예요.") setError("다른 분이 먼저 정했어요.");
+        else setError(err.message || "시간을 확정하지 못했어요. 최신 상태를 확인해 주세요.");
+        void detail.refetch();
+        void mine.refetch();
+        void reviews.refetch();
+      } else if (err.status === 403) {
+        setError(err.message || "담당 선생님만 시간을 확정할 수 있어요.");
+        void detail.refetch();
+        void mine.refetch();
+      } else {
+        setError(err.status && err.status < 500 && err.message ? err.message : "시간을 확정하지 못했어요. 다시 확인해 주세요.");
+      }
+    } finally {
+      lock.current = false;
+      setBusy(false);
+    }
+  };
+
+  const rowLine = done ? "상담 시간을 확정했어요"
+    : bookedAlready ? "이미 확정된 상담이에요"
+    : dropped ? "진행하지 않는 상담이에요"
+    : reproposed ? "다른 시간을 다시 제안했어요"
+    : row.line;
+  const rowTo = done || bookedAlready ? consultTo : to;
+  const lineStyle = done || bookedAlready ? { fontSize: 14, lineHeight: 1.45 } : { fontSize: 14, color: "var(--ink2)", lineHeight: 1.45 };
+  const head = (
+    <Link to={rowTo} state={BACK} className="li" style={{ minHeight: 56, gap: 10, padding: "8px 0" }}>
+      <span className="f1" style={{ minWidth: 0 }}>
+        <b style={{ display: "block", fontSize: 15, fontWeight: 700, overflowWrap: "anywhere" }}>{row.title}</b>
+        <span className={done || bookedAlready ? "s-ok" : undefined} style={lineStyle}>{rowLine}</span>
+      </span>
+      <span className="chev"><Chev /></span>
+    </Link>
+  );
+
+  if (detail.isError) return <>{head}<p role="alert" className="fn" style={{ margin: "0 0 8px" }}>시간을 불러오지 못했어요. <button type="button" className="pill chipb" onClick={() => void detail.refetch()}>다시 불러오기</button></p></>;
+  if (!d) return <>{head}<p className="fn" style={{ margin: "0 0 8px" }}>보호자가 고른 시간을 불러오고 있어요.</p></>;
+  const note = d.director_instruction?.text ? <p className="fn" style={{ margin: 0, whiteSpace: "pre-wrap" }}><b>원장님 지시</b> · {d.director_instruction.text}</p> : null;
+  if (done) return <>{head}<div className="col" style={{ gap: 8, padding: "4px 0 12px" }}>
+    <p role="status" className="fn" style={{ margin: 0 }}>{bookedPeriod ? `${formatSlot(bookedPeriod)}으로 확정했어요.` : "상담 시간을 확정했어요."}</p>
+    <Link to={consultTo} state={BACK} className="btn gray">상담 보기</Link>
+  </div></>;
+  if (!choices.length || bookedAlready || dropped) {
+    const statusMsg = bookedAlready ? "이미 상담 시간이 확정된 글이에요."
+      : dropped ? "진행하지 않는 상담이에요."
+      : reproposed ? "보호자에게 다른 상담 시간을 다시 제안했어요. 보호자가 새 시간을 고르면 다시 확정할 수 있어요."
+      : held ? "원장님 지시를 기다리고 있어요."
+      : paused ? "보류해 둔 상담이에요."
+      : notMine ? "담당 선생님만 시간을 확정할 수 있어요."
+      : "아직 보호자가 고른 시간이 없어요.";
+    return <>{head}<div className="col" style={{ gap: 8, padding: "4px 0 12px" }}>
+      {note}
+      {error && <p role="alert" className="fn" style={{ margin: 0 }}>{error}</p>}
+      <p className="fn" style={{ margin: 0 }}>{statusMsg}</p>
+      <Link to={bookedAlready ? consultTo : to} state={BACK} className={bookedAlready ? "btn gray" : "btn sm gray"} style={bookedAlready ? undefined : { alignSelf: "flex-start" }}>{bookedAlready ? "상담 보기" : "글 보기"}</Link>
+    </div></>;
+  }
+  const reason = review ? "시간을 확정하기 전에 확인할 일이 있어요."
+    : held ? "원장님 지시를 기다리고 있어요."
+    : paused ? "보류해 둔 상담이에요. 보류가 끝나면 확정할 수 있어요."
+    : notMine ? "담당 선생님만 시간을 확정할 수 있어요."
+    : reproposed ? "보호자에게 다른 상담 시간을 다시 제안했어요. 상태를 확인해 주세요."
+    : "현재 상태를 확인한 뒤 시간을 확정할 수 있어요.";
+  return <>{head}<div className="col" style={{ gap: 10, padding: "8px 0 12px" }}>
+    {note}
+    <div role="radiogroup" aria-label="보호자가 고른 상담 시간" className="col" style={{ gap: 8 }}>
+      {choices.map((c) => <label key={c.slot_id} className="row" style={{ gap: 10, alignItems: "center", minHeight: 44 }}>
+        <input type="radio" name={`ask-slot-${id}`} checked={picked === c.slot_id} onChange={() => setChosen(c.slot_id)} disabled={!canBook} style={{ width: 20, height: 20, accentColor: "var(--blue)" }} />
+        <span className="f1" style={{ fontSize: 14 }}><b>{formatSlot(c.period)}</b><span className="fn" style={{ display: "block" }}>{d.requested_mode === "video" ? "화상 상담" : c.room ? `${c.room} · 대면 상담` : "대면 상담"}</span></span>
+      </label>)}
+    </div>
+    {canBook && <button type="button" className="btn pri" disabled={busy} onClick={() => void book()}>{busy ? "확정 중이에요" : "이 시간으로 확정"}</button>}
+    {!canBook && <div className="col" style={{ gap: 8 }}>
+      <p className="fn" style={{ margin: 0 }}>{reason}</p>
+      <Link to={to} state={BACK} className="btn sm gray" style={{ alignSelf: "flex-start" }}>글에서 확인</Link>
+    </div>}
+    {error && <p role="alert" className="fn" style={{ margin: 0 }}>{error}</p>}
+  </div></>;
+}
 
 /**
  * 맡긴 일 답. 조회 중에는 실제 요청 상태를 보여 주고, 조회가 끝난 뒤 결과 카드를 보여 준다.
  */
 function TaskReply({ tasks }: { tasks: Task[] }) {
   const director = useSession().role === "director";
-  const { cards, notes, cal } = useToday(tasks);
+  const { cards, consults, notes, cal } = useToday(tasks);
   const mixed = useFollowups(tasks.includes("consult"));
   const kids = useKids(tasks.includes("notes"));
-  const ready = !((tasks.includes("consult") && (cards.isFetching || mixed.loading)) || (tasks.includes("notes") && (notes.isFetching || kids.isFetching)) || (tasks.includes("today") && cal.isFetching));
-  const failed = (tasks.includes("consult") && (cards.isError || mixed.failed)) || (tasks.includes("notes") && (notes.isError || kids.isError)) || (tasks.includes("today") && cal.isError);
+  const ready = !((tasks.includes("consult") && (cards.isFetching || consults.isFetching || mixed.loading)) || (tasks.includes("notes") && (notes.isFetching || kids.isFetching)) || (tasks.includes("today") && cal.isFetching));
+  const failed = (tasks.includes("consult") && (cards.isError || consults.isError || mixed.failed)) || (tasks.includes("notes") && (notes.isError || kids.isError)) || (tasks.includes("today") && cal.isError);
   const possessive = (name: string) => {
     const last = name.charCodeAt(name.length - 1) - 0xac00;
     const hasFinal = last >= 0 && last <= 11171 && last % 28 !== 0;
     return `${name}${hasFinal ? "이" : ""}의`;
   };
-  const make = (t: Task): Result => {
+  const make = (t: Task): Result[] => {
     if (t === "today") {
       const items = cal.data ?? [];
       const odd = items.filter((e) => e.conflict).length;
       const to = `${director ? "/director" : "/teacher"}/calendar?date=${thisWeek().today}`;
-      if (!items.length) return { key: t, say: "오늘 잡힌 원 일정은 없어요.", go: "일정 열기", to };
-      return { key: t, say: `오늘 원 일정은 ${items.length}개예요.${odd ? ` 날짜가 다른 자료가 ${odd}개 있어요.` : ""}`, title: "오늘 일정", lines: items.slice(0, 3).map((e) => e.title), go: "일정 열기", to };
+      if (!items.length) return [{ key: t, say: "오늘 잡힌 원 일정은 없어요.", go: "일정 열기", to }];
+      return [{ key: t, say: `오늘 원 일정은 ${items.length}개예요.${odd ? ` 날짜가 다른 자료가 ${odd}개 있어요.` : ""}`, title: "오늘 일정", lines: items.slice(0, 3).map((e) => e.title), go: "일정 열기", to }];
     }
     /* 서버가 아직 '남은 업무'로 답할 때가 있다. 여기에는 할 일을 두지 않고 받은함으로 보낸다(12/28) */
-    if (t === "left") return { key: t, say: "보호자 글은 받은함에서 확인해 주세요.", go: "받은함 열기", to: "/teacher/inbox" };
+    if (t === "left") return [{ key: t, say: "보호자 글은 받은함에서 확인해 주세요.", go: "받은함 열기", to: "/teacher/inbox" }];
     if (t === "notes") {
       const all = notes.data ?? [];
-      if (!all.length) return { key: t, say: "오늘 알림장 초안이 아직 없어요.", go: "알림장 열기", to: "/teacher/notes" };
+      if (!all.length) return [{ key: t, say: "오늘 알림장 초안이 아직 없어요.", go: "알림장 열기", to: "/teacher/notes" }];
       const needs = all.filter((n) => n.status === "needs_check" && n.open_checks.length > 0);
       const sent = all.filter((n) => n.status === "sent").length;
-      if (sent === all.length) return { key: t, say: `오늘 알림장은 ${sent}명 모두 보냈어요.`, title: "오늘 알림장", facts: [["보낸 알림장", `${sent}명`]], go: "보낸 알림장 보기", to: "/teacher/notes/sent" };
+      if (sent === all.length) return [{ key: t, say: `오늘 알림장은 ${sent}명 모두 보냈어요.`, title: "오늘 알림장", facts: [["보낸 알림장", `${sent}명`]], go: "보낸 알림장 보기", to: "/teacher/notes/sent" }];
       const names = needs.map((note) => kids.data?.find((kid) => kid.id === note.child_id)?.display_name).filter((name): name is string => !!name);
       const say = !needs.length ? "초안을 모아 봤어요. 따로 확인을 부탁한 초안은 없어요."
         : names.length === needs.length ? `${names.slice(0, 2).map(possessive).join(", ")}${names.length > 2 ? ` 외 ${names.length - 2}명` : ""} 초안은 확인이 필요해요.`
           : `${needs.length}명 초안은 확인이 필요해요.`;
       /* 기록이 없는 아이 수는 서버가 주지 않아 적지 않는다 */
-      return { key: t, say, title: "오늘 알림장", facts: [["확인할 초안", `${needs.length}명`], sent ? ["보낸 알림장", `${sent}명`] : ["그 밖의 초안", `${all.length - needs.length}명`]], go: "알림장 열기", to: "/teacher/notes/check" };
+      return [{ key: t, say, title: "오늘 알림장", facts: [["확인할 초안", `${needs.length}명`], sent ? ["보낸 알림장", `${sent}명`] : ["그 밖의 초안", `${all.length - needs.length}명`]], go: "알림장 열기", to: "/teacher/notes/check" }];
     }
-    /* 상담 글과, 다른 글에 섞인 상담 부탁. 처리는 그 글에서 하므로 건마다 그 글을 연다 */
-    const asks = mixed.mixed.filter((r) => r.target.work_type === "consultation");
-    const items: Row[] = [
-      ...(cards.data ?? []).filter(isConsult).map((c) => ({ id: c.id, child: c.child_name ?? "", title: `${who(c)} 상담`, to: `/teacher/inbox/${c.id}`, line: c.kind === "consult_summary" ? "최근 관찰기록 정리 완료" : c.kind === "consult_slots" ? "보호자가 고른 시간을 확정해 주세요" : "확인할 글이 있어요" })),
-      ...asks.map((r) => {
-        const c = mixed.cardOf(r), said = r.request_preview, line = togetherLine(c?.request_type, r.target.work_type);
-        return { id: r.id, child: r.child_name ?? "", title: said ? `“${said}${said.length >= 40 ? "…" : ""}”` : `${r.child_name || "보호자"} 상담`, line, to: c ? `/teacher/inbox/${c.id}` : `/teacher/home?review=${r.id}` };
-      }),
-    ];
-    const n = items.length;
-    if (!n) return { key: t, say: "지금 확인할 상담 요청은 없어요.", go: "상담 열기", to: "/teacher/consults" };
-    const child = items.every((x) => x.child && x.child === items[0].child) ? items[0].child : "";
-    const what = asks.length === n ? "상담 부탁이 있어요." : "상담으로 확인할 일이 있어요.";
-    const say = `${child ? `${child} 보호자 글` : "보호자 글"}${n > 1 ? ` ${n}건` : ""}에 ${what}${n > 1 ? " 어떤 글부터 볼까요?" : ""}`;
-    /* 아이가 여럿이면 줄마다 누구 글인지 적는다 */
-    const rows = items.slice(0, 3).map((x) => (child || !x.child || x.title.startsWith(x.child) ? x : { ...x, line: `${x.child} 보호자 · ${x.line}` }));
-    return { key: t, say, title: "상담", rows, go: n > 3 ? "받은함에서 더 보기" : undefined, to: "/teacher/inbox" };
+    /* 상담 글과, 다른 글에 섞인 상담 부탁, 그리고 기다리는 중인 상담을 나눠서 보여 준다 */
+    return consultResults(cards.data, mixed, consults.data);
   };
-  const results = ready && !failed ? tasks.map(make) : [];
+  const results = ready && !failed ? tasks.flatMap(make) : [];
   const steps = tasks.map((task) => task === "today" ? { name: "원 일정", what: "오늘 일정 조회", done: cal.isSuccess && !cal.isFetching }
     : task === "notes" ? { name: "알림장", what: "오늘 초안 조회", done: notes.isSuccess && !notes.isFetching }
-      : task === "consult" ? { name: "상담", what: "상담 요청 조회", done: cards.isSuccess && !cards.isFetching && !mixed.loading }
+      : task === "consult" ? { name: "상담", what: "상담 요청 조회", done: cards.isSuccess && !cards.isFetching && consults.isSuccess && !consults.isFetching && !mixed.loading }
         : { name: "받은함", what: "가는 길 확인", done: true });
 
-  if (failed) return <OnGroup><div className="col" style={{ alignItems: "flex-start", gap: 8 }}><div className="bub ans in" role="alert">업무를 불러오지 못했어요.</div><button type="button" className="pill chipb" onClick={() => { if (tasks.includes("consult")) { void cards.refetch(); mixed.refetch(); } if (tasks.includes("notes")) { void notes.refetch(); void kids.refetch(); } if (tasks.includes("today")) void cal.refetch(); }}>다시 불러오기</button></div></OnGroup>;
+  if (failed) return <OnGroup><div className="col" style={{ alignItems: "flex-start", gap: 8 }}><div className="bub ans in" role="alert">업무를 불러오지 못했어요.</div><button type="button" className="pill chipb" onClick={() => { if (tasks.includes("consult")) { void cards.refetch(); void consults.refetch(); mixed.refetch(); } if (tasks.includes("notes")) { void notes.refetch(); void kids.refetch(); } if (tasks.includes("today")) void cal.refetch(); }}>다시 불러오기</button></div></OnGroup>;
   return (
     <OnGroup>
       {/* 찾아서 보여 준 것뿐이라 준비했다거나 처리했다고 말하지 않는다 */}
@@ -411,8 +573,10 @@ function TaskReply({ tasks }: { tasks: Task[] }) {
       )}
       {results.map((r, i) => (r.title ? (
         <section key={r.key} className="card in oncard" aria-label={r.title} style={{ width: "100%", animationDelay: `${i * 120}ms` }}>
-          {!r.rows && <p className="ct" style={{ margin: 0 }}>{r.title}</p>}
-          {r.rows && <div className="list">{r.rows.map((x) => (
+          {(!r.rows || r.head) && <p className="ct" style={{ margin: 0 }}>{r.title}</p>}
+          {r.rows && <div className="list">{r.rows.map((x) => r.key !== "consult-wait" && x.consultSlots ? (
+            <ConsultRow key={x.id} row={x} />
+          ) : (
             <Link key={x.id} to={x.to} state={BACK} className="li" style={{ minHeight: 56, gap: 10, padding: "8px 0" }}>
               <span className="f1" style={{ minWidth: 0 }}><b style={{ display: "block", fontSize: 15, fontWeight: 700, overflowWrap: "anywhere" }}>{x.title}</b><span style={{ fontSize: 14, color: "var(--ink2)", lineHeight: 1.45 }}>{x.line}</span></span>
               <span className="chev"><Chev /></span>
