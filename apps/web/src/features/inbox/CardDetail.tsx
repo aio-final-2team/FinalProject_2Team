@@ -345,7 +345,7 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
           <ul className="grid gap-2" aria-label="주고받은 글">
             {c.messages.map((m) => (
               <li key={m.id} className={`max-w-[88%] rounded-2xl px-3.5 py-2.5 text-callout ${m.from === "teacher" ? "ml-auto rounded-br-sm bg-brand-fill text-on-brand" : m.from === "ai" ? "rounded-bl-sm bg-lav-tint" : m.from === "system" ? "rounded-bl-sm bg-fill" : "rounded-bl-sm bg-card shadow-card"}`}>
-                <span className="mb-0.5 block text-caption font-semibold opacity-70">{m.from === "parent" ? "학부모" : m.from === "teacher" ? "선생님" : m.from === "ai" ? "바로 안내 · 정해진 문구" : "시스템"}</span>
+                <span className="mb-0.5 block text-caption font-semibold opacity-70">{m.from === "parent" ? "학부모" : m.from === "teacher" ? m.author ?? "선생님" : m.from === "ai" ? "바로 안내 · 정해진 문구" : "시스템"}</span>
                 <span className="whitespace-pre-line break-keep [overflow-wrap:anywhere]">{m.body}</span>
               </li>
             ))}
