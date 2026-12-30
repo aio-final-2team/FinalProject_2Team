@@ -130,7 +130,8 @@ def update(user, request_id, body):
         moved = body.care_date is not None and body.care_date != current["care_date"]
         if moved:
             if not commands.valid_care_date(body.care_date, commands.sent_date(connection)) or any(
-                    r["care_date"] == body.care_date and r["status"] != "rejected" for r in commands.day_group(connection, req)):
+                    r["care_date"] == body.care_date and r["status"] != "rejected" and r["care_detail"].get("med_index") == req["care_detail"].get("med_index")
+                    for r in commands.day_group(connection, req)):
                 raise ApiError(422, "VALIDATION_FAILED", field="care_date")  # 같은 부탁이 이미 있는 날로 옮기면 약이 두 번 가요
             commands.set_care_date(connection, user.org_id, request_id, body.care_date)
             req["care_date"] = body.care_date

@@ -55,7 +55,7 @@ else:
         def create(self, user, *, background_tasks, **data):
             req, created = requests.create(user, background_tasks=background_tasks, **data)
             if created:
-                for day in requests.open_days(user, req["id"]) if data.get("care_dates") else [req["id"]]:
+                for day in requests.open_days(user, req["id"]) if data.get("care_dates") or data.get("medications") else [req["id"]]:
                     jobs.dispatch_if_a(day, background_tasks)
             return req, created
 

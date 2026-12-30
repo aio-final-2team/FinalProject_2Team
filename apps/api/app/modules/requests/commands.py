@@ -13,7 +13,7 @@ from app.modules.orchestration import flow_audit
 from app.api.schemas.actions import MessageIn
 from app.api.schemas.requests import RequestCreateIn
 from app.core import config, scope, users
-from app.core.care import care_view, check_parent_change, input_detail, request_intent
+from app.core.care import care_view, check_parent_change, edited_title, input_detail, request_intent
 from app.core.consents import require_complete
 from app.core.constants import CARE_REQUEST_TYPES
 from app.core.errors import ApiError
@@ -104,11 +104,16 @@ def valid_care_date(value, sent):
 
 def intake(conn, user, *, client_request_id, type, body, child_id, trace_id, design, previous_request_id=None,
            pickup_guardian_id=None, source_note_id=None, consult_mode=None, care_date=None, same_day=None, sent_at=None,
-           care_dates=(), days_from=None, quiet=False, **care_fields):
-    """care_dates는 여러 날 부탁이에요. 첫날 요청을 돌려주고, 나머지 날은 days_from에 첫 요청을 적어 하나씩 더 만들어요."""
+           care_dates=(), medications=(), med_index=None, days_from=None, quiet=False, **care_fields):
+    """care_dates는 여러 날, medications는 약이 둘 이상인 부탁이에요. 날마다 약마다 요청 하나예요.
+    첫날의 첫 약 요청을 돌려주고, 나머지는 days_from에 첫 요청을, med_index에 몇 번째 약인지를 적어 하나씩 더 만들어요."""
     from app.modules.daily_notes.notes import request_received
 
     care_date, *more_days = sorted(set(care_dates)) or [care_date]
+    if len(medications) > 1:
+        med_index = 0
+    if medications:
+        care_fields |= medications[0]
     values = {"org": user.org_id, "user": user.id, "key": client_request_id}
     existing = text("SELECT * FROM requests WHERE requester_id=:user AND client_request_id=:key")
     old = conn.execute(existing, values).mappings().one_or_none()
@@ -142,13 +147,15 @@ def intake(conn, user, *, client_request_id, type, body, child_id, trace_id, des
         day = day or today
         if days_from is not None:
             detail["days_from"] = str(days_from)
+        if med_index is not None:
+            detail |= {"med_index": med_index, "care_checks": ["one_of_meds"]}  # 글에는 다른 약도 적혀 있어 두 번 먹이지 않게 알려요
     row = conn.execute(text("""
         INSERT INTO requests (org_id,classroom_id,child_id,requester_id,client_request_id,type,body,title,
                               previous_request_id,missing_fields,care_detail,source_note_id,intent,consult_mode,care_date,created_at)
         VALUES (:org,:class,:child,:user,:key,:type,:body,:title,:previous,CAST(:missing AS jsonb),CAST(:care AS jsonb),:note,:intent,:consult_mode,:day,COALESCE(:sent,now()))
         ON CONFLICT (requester_id,client_request_id) DO NOTHING RETURNING *
     """), {**values, "class": child["classroom_id"], "child": child_id, "type": type, "body": body,
-           "intent": request_intent(type, None), "title": body.split("\n")[0][:40], "previous": previous_request_id,
+           "intent": request_intent(type, None), "title": (body.split("\n")[0] if med_index is None else edited_title(type, detail, body.split("\n")[0]))[:40], "previous": previous_request_id,
            "care": json.dumps(detail), "note": source_note_id, "missing": json.dumps(missing),
            "consult_mode": consult_mode, "day": day, "sent": sent_at}).mappings().one_or_none()
     if row is None:
@@ -162,20 +169,21 @@ def intake(conn, user, *, client_request_id, type, body, child_id, trace_id, des
         req["assignee_id"] = homeroom_teacher(conn, req)
         assign(conn, user.org_id, req["id"], req["assignee_id"])
     event = record(conn, req, "created", actor_type="user", actor_id=user.id, to_status="received", trace_id=trace_id,
-                   **({"fields": [k for k in detail if k not in ("care_date_source", "days_from")]} if type in CARE_REQUEST_TYPES else {}),
+                   **({"fields": [k for k in detail if k not in ("care_date_source", "days_from", "med_index", "care_checks")]} if type in CARE_REQUEST_TYPES else {}),
                    **({"copied": True} if quiet or days_from is not None else {}))
     if design == "a":
         _enqueue(conn, req, msg["id"], trace_id, req["assignee_id"])
     request_received(conn, req, event)
-    for other in more_days:
-        key = "day:" + sha256(f"{req['id']}:{other}".encode()).hexdigest()
+    for index, med, other in [(med_index, {}, other) for other in more_days] + [
+            (index, med, other) for index, med in enumerate(medications) if index for other in (care_date, *more_days)]:
+        key = "day:" + sha256(f"{req['id']}:{other}{f':{index}' if index else ''}".encode()).hexdigest()
         intake(conn, user, client_request_id=key, type=type, body=body, child_id=child_id, trace_id=trace_id, design=design,
-               pickup_guardian_id=pickup_guardian_id, care_date=other, days_from=req["id"], **care_fields)
+               pickup_guardian_id=pickup_guardian_id, care_date=other, days_from=req["id"], med_index=index, **{**care_fields, **med})
     return req, True
 
 
 def day_group(conn, req):
-    """여러 날로 함께 접수한 요청들이에요(이 요청 포함, 할 날 순서)."""
+    """여러 날이나 여러 약으로 함께 접수한 요청들이에요(이 요청 포함, 할 날 순서)."""
     return [dict(row) for row in conn.execute(text("""
         SELECT * FROM requests WHERE org_id=:org AND requester_id=:user AND (id::text=:first OR care_detail->>'days_from'=:first)
         ORDER BY care_date,id

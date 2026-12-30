@@ -226,6 +226,14 @@ def updated_detail(req_type, previous, body):
 RELATIONS = {"mother": "엄마", "father": "아빠", "grandparent": "조부모", "other": None}  # 등록된 보호자의 관계 값. 직접 적은 관계는 그대로 써요
 
 
+def together(first, rows, *, detail=lambda r: r["care_detail"], day=lambda r: r["care_date"]):
+    """함께 접수한 요청 가운데 보호자에게 이어 보일 것 (요청, 까닭): 같은 약의 다른 날은 "day", 같은 날의 다른 약은 "med".
+    날도 약도 다른 것은 그날이나 그 약의 요청에서 이어 볼 수 있어 뺀다."""
+    med = detail(first).get("med_index")
+    return [(row, "day" if detail(row).get("med_index") == med else "med") for row in rows
+            if row is not first and (detail(row).get("med_index") == med or day(row) == day(first))]
+
+
 def edited_title(req_type, detail, title):
     """보호자가 칸을 고친 뒤의 제목. 알림과 요청 목록에 고치기 전 약의 양이나 시각이 남지 않게 해요. 보호자 글(body)은 그대로예요."""
     keys = MEDICATION_FIELDS if req_type == "medication" else ("pickup_name", "pickup_relation", "pickup_time")

@@ -93,7 +93,8 @@ def update(user, request_id, body):
         if body.care_date is not None and body.care_date != current["care_date"]:
             from app.mock.request_actions import day_group
             if not 0 <= (body.care_date - store.now().astimezone(KST).date()).days <= 31 or any(
-                    r.care_date == body.care_date and r.status != "rejected" for r in day_group(req)):
+                    r.care_date == body.care_date and r.status != "rejected"
+                    and r.care_detail.get("med_index") == req.care_detail.get("med_index") for r in day_group(req)):
                 raise ApiError(422, "VALIDATION_FAILED", field="care_date")
         detail, fields = updated_detail(req.type, req.care_detail, body)
         if req.type == "pickup" and detail.get("pickup_guardian_id"):

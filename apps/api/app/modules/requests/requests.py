@@ -11,7 +11,7 @@ from app.api.labels import notice_kinds, parent_label, resolution, staff_label, 
 from app.api.schemas.requests import RequestType
 from app.core import config, scope
 from app.core.constants import CARE_REQUEST_TYPES, CONSULTATION_WINDOW_DAYS, MEDICATION_FIELDS
-from app.core.care import request_intent
+from app.core.care import request_intent, together
 from app.core.db import transaction
 from app.core.schedule import KST
 from app.core.errors import ApiError
@@ -535,8 +535,8 @@ def linked(connection, req):
         WHERE e.org_id=:org_id AND e.request_id=:id AND e.detail ? 'care_split_request_id'
         GROUP BY r.id ORDER BY r.created_at,r.id
     """), req).mappings().all()
-    days = [dict(row, why="day") for row in commands.day_group(connection, req)
-            if row["id"] != req["id"]] if req["type"] in CARE_REQUEST_TYPES else []
+    days = [dict(row, why=why, title=row["title"] if why == "med" else None) for row, why in together(req, [
+        row for row in commands.day_group(connection, req) if row["id"] != req["id"]])] if req["type"] in CARE_REQUEST_TYPES else []
     return [*map(dict, rows), *days]
 
 

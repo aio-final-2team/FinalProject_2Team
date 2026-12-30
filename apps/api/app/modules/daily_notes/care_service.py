@@ -73,7 +73,8 @@ def _proposal(kind, snapshot, target):
     _, status, detail, body, sent, first, edited = snapshot
     # 추가 글은 새 판이다. 지난 글의 읽음 표시만 제외하고 사람이 입력한 값은 그대로 둔다.
     fields = care_read.empty_fields(kind, {k: v for k, v in detail.items() if k != care_read.READ_MARK})
-    if edited:
+    split = "med_index" in detail  # 보호자가 카드에서 약마다 나눠 보냈다. 같은 글에서 다시 읽으면 다른 약의 값이 붙는다
+    if edited or split:
         fields = [key for key in fields if key == care_read.DATE_FIELD]
     elif not first and "pickup_name" in fields and "pickup_relation" not in fields:
         # "할머니가 가요" 뒤에 "이모 김영희가 가요"면 이름만 채워 "김영희·할머니"가 되지 않게 이름과 관계를 한 사람으로 같이 읽는다.
@@ -86,7 +87,8 @@ def _proposal(kind, snapshot, target):
     # 여러 날 부탁의 둘째 날부터는 첫날이 같은 글을 읽고 형제 칸을 날마다 만들어 두니 다시 읽지 않는다.
     # 투약은 칸이 다 차 있어도 읽는다. 카드가 둘 중 한 약만 채워 보냈으면 담임이 약이 하나인 줄 안다.
     alone = len(family) < 2
-    if not fields and (detail.get("copied_from") or first and detail.get("days_from") or alone and kind != "medication"):
+    if not fields and (detail.get("copied_from") or first and detail.get("days_from")
+                       or alone and (kind != "medication" or split and first)):
         return {}
     if edited:  # 형제 칸까지 새로 만들지 않고 할 날만 읽는다
         family = []
@@ -94,6 +96,8 @@ def _proposal(kind, snapshot, target):
     # 지시로 보이는 문장만 가리고 나머지 칸은 읽는다. 글자 위치가 그대로라 인용 대조도 같다.
     values = care_read.propose(kind, hide_suspicious(body), fields, Door("투약·귀가 읽기", about), sent=sent,
                                children=family, events=care_read.requester_days(target, fields, sent), filled=detail)
+    if split and first:
+        values.pop(care_read.MANY, None)
     return values if fields or not alone or values.get(care_read.MANY) else {}
 
 

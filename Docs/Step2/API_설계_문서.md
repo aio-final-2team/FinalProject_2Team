@@ -3207,7 +3207,7 @@ AI 에이전트가 사람에게 확인을 청한 일을 담임·원장이 모아
 
 `POST /requests/{id}/messages`의 `all_days`가 true면 함께 접수한 날 가운데 끝나지 않은 모든 날에 같은 글을 붙인다. 글에 섞인 질문·급한 말은 한 번만 처리한다. 취소와 고치기는 그날 요청에만 적용된다.
 
-요청 상세의 `linked[]`는 보호자에게만 준다. 항목은 `id`, `type`, `status`, `care_date`, `why`, `message_id`다. `why`가 `split`이면 `message_id` 글에 함께 적힌 부탁이나 질문을 따로 접수한 것이고, `day`면 여러 날 부탁의 다른 날이다.
+`medications[]`에 약을 둘 이상 보내면 약마다 요청이 하나씩 생기고, 여러 날이면 날마다 생긴다. 응답은 첫날의 첫 약 요청이다. 약 하나의 칸(`medication_name` 등)과 같이 보내거나, 약이 6개 이상이거나, 약과 날을 곱해 60개가 넘으면 422다. 요청 상세의 `linked[]`는 보호자에게만 준다. 항목은 `id`, `type`, `status`, `care_date`, `why`, `message_id`이고, `why`가 `med`(같은 날 함께 부탁한 다른 약)이면 `title`에 그 약의 이름·양·먹일 때가 있다. `why`가 `split`이면 `message_id` 글에 함께 적힌 부탁이나 질문을 따로 접수한 것이고, `day`면 여러 날 부탁의 다른 날이다.
 
 ### 앞날 준비물 (`GET /children/{child_id}/supplies?date=2027-01-07`)
 
@@ -4166,6 +4166,7 @@ MVP 설정값은 서버 설정(`.env`)으로 관리한다. `.env.example`에는 
 | v0.22.66 | 2026-12-30 | 칸만 더해요. `POST /parent/ask` 응답의 `send`에 `question`(투약·귀가 글에 선생님께 묻는 말이 따로 있으면 true). |
 | v0.22.67 | 2026-12-30 | 칸만 더해요. `POST /parent/ask` 요청에 `just_sent`, 응답에 `adds_to_sent`와 `send`의 `dates[]`·`closed[]`·`more`·`extends_sent`. `POST /requests`에 `care_dates[]`(날마다 요청 하나), `POST /requests/{id}/messages`에 `all_days`, 요청 상세에 `linked[]`(보호자만). DB는 그대로예요. | 태웅 |
 | v0.22.68 | 2026-12-30 | 칸만 더해요. `POST /parent/ask` 요청에 `chosen_type`, 응답의 `send`에 `date_unclear`. `PATCH /requests/{id}/care`에 `care_date`(할 날 고치기). 교직원 케어 목록의 `care_checks`에 `medications`(글에 약이 둘 이상). DB는 그대로예요. | 태웅 |
+| v0.22.69 | 2026-12-30 | 칸만 더해요. `POST /requests`에 `medications[]`(한 글에 부탁한 약이 둘 이상일 때, 약마다 요청 하나), `POST /parent/ask` 응답의 `send`에 `meds[]`, 요청 상세의 `linked[]`에 `why: med`와 `title`. DB는 그대로예요. | 태웅 |
 
 장부에 아직 없는 새 일정도 이름 글자를 원문에서 다시 찾지 않아요. 인용이 고른 자료 조각에 있는지만 차단 조건으로 확인해요. 시작 날짜를 못 찾거나 요일이 다르거나 이름이 원문 그대로가 아니면 확인 카드의 기존 안내 칸(note)에 원문 문장을 함께 보여 주고 사람이 정해요. 날짜·요일은 공백을 지우지 않은 인용에서 일정 추출과 같은 날짜 대조 함수로 의심만 확인해요. 표의 다른 칸이나 윗줄 날짜가 인용에 없더라도 카드를 만들 수 있어요. API 응답 칸은 그대로예요.
 

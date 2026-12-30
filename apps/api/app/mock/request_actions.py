@@ -5,7 +5,7 @@ from datetime import timedelta
 from app.core.schedule import KST
 from app.core.errors import ApiError
 from app.core.consents import require_complete
-from app.core.care import request_intent
+from app.core.care import request_intent, together
 from app.core.constants import CARE_REQUEST_TYPES
 from app.api.labels import notice_kinds, parent_label, resolution, staff_label, timeline_stage
 from app.api.schemas.common import Period
@@ -183,17 +183,20 @@ def day_group(req):
 
 def linked(req):
     """mock엔 글을 나누는 AI가 없어 여러 날 부탁의 다른 날만 있어요."""
-    return [dict(id=r.id, type=r.type, status=r.status, care_date=r.care_date, why="day") for r in day_group(req) if r.id != req.id
-            ] if req.type in CARE_REQUEST_TYPES else []
+    rows = together(req, day_group(req), detail=lambda r: r.care_detail, day=lambda r: r.care_date) if req.type in CARE_REQUEST_TYPES else []
+    return [dict(id=r.id, type=r.type, status=r.status, care_date=r.care_date, why=why, title=r.title if why == "med" else None) for r, why in rows]
 
 
-def create(user, *, background_tasks=None, care_dates=(), **values):
+def create(user, *, background_tasks=None, care_dates=(), medications=(), **values):
     first, *more = sorted(set(care_dates)) or [values.pop("care_date", None)]
     with store._lock:
-        req, created = store.create_request(user, **{**values, "care_date": first})
-        for day in more if created else ():
-            store.create_request(user, **{**values, "care_date": day, "client_request_id": f"day:{req.id}:{day}",
-                                          "previous_request_id": None}, days_from=req.id)
+        split = len(medications) > 1
+        req, created = store.create_request(user, **{**values, **(medications[0] if medications else {}), "care_date": first},
+                                            med_index=0 if split else None)
+        for index, med in enumerate(medications or [{}]) if created else ():
+            for day in (first, *more) if index else more:
+                store.create_request(user, **{**values, **med, "care_date": day, "client_request_id": f"day:{req.id}:{day}:{index}",
+                                              "previous_request_id": None}, days_from=req.id, med_index=index if split else None)
     return {"id": req.id, "status": req.status}, created
 
 

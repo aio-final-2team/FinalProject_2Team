@@ -59,10 +59,19 @@ class SendCare(BaseModel):
     pickup_relation: str | None = None
 
 
+class SendMed(BaseModel):
+    """글에 적힌 약 하나"""
+    medication_name: str | None = None
+    medication_dose: str | None = None
+    medication_time: str | None = None
+
+
 class Send(BaseModel):
     type: Literal["inquiry", "consultation", "complaint", "medication", "pickup"]
     date: dt.date | None = None
     care: SendCare | None = Field(default=None, description="투약·귀가일 때만. 글에 없던 칸은 비워요")
+    meds: list[SendMed] = Field(default_factory=list, exclude_if=lambda value: not value, description=(
+        "투약 글에 원에서 먹일 약이 둘 이상이면 모두(한 약을 두 번 먹이면 두 줄). 이때 care의 칸은 비어 있고, 접수할 때 medications로 보내요"))
     date_unclear: bool = Field(default=False, exclude_if=lambda value: not value, description=(
         "투약·귀가 글에 날 이야기가 있는데 며칠인지 못 정했어요. 보호자가 카드에서 날을 골라야 해요. 날 이야기가 없으면 이 칸도 없고 오늘 일로 봐요"))
     dates: list[dt.date] = Field(default_factory=list, exclude_if=lambda value: not value,

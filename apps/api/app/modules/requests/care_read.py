@@ -200,7 +200,9 @@ def apply_read(connection, row, values):
         for sibling in siblings(connection, row):
             if sibling["display_name"] in others:
                 for day in days:
-                    copy_to_sibling(connection, day, detail, sibling["id"], quiet=day is not row)
+                    # 다른 약의 요청은 그 약의 칸을 옮겨요. 같은 약의 다른 날은 방금 읽은 칸 그대로예요
+                    same = day["care_detail"].get("med_index") == detail.get("med_index")
+                    copy_to_sibling(connection, day, detail if same else day["care_detail"], sibling["id"], quiet=day is not row)
     return detail, moved
 
 
@@ -226,7 +228,8 @@ def copy_to_sibling(connection, row, detail, child_id, *, quiet=False):
         return copy
     copied = {**copy["care_detail"], READ_MARK: sorted(fields), "copied_from": str(row["id"]),
               "care_date_source": "copied",
-              "care_checks": [*(c for c in detail.get("care_checks") or () if c == "medications"), "sibling"]}
+              **({"med_index": detail["med_index"]} if "med_index" in detail else {}),
+              "care_checks": [*(c for c in detail.get("care_checks") or () if c in ("medications", "one_of_meds")), "sibling"]}
     connection.execute(text("UPDATE requests SET care_detail=CAST(:care AS jsonb) WHERE id=:id"),
                        {"id": copy["id"], "care": json.dumps(copied)})
     return copy
