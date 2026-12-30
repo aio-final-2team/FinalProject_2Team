@@ -30,21 +30,24 @@ class Site:
     timeout: float = TIMEOUT_SECONDS
     retry: bool = True  # 시간 초과·연결 오류 때 다시 부를지
     contacts: bool = True  # 자료 전체의 연락처를 가릴지. False면 원 안내문의 문의처는 두고, 나머지는 부르는 쪽이 가려요
+    # 가린 말이 보통 낱말일 수도 있다는 설명(masked_names.md)을 붙일지. 글을 문장으로 옮기거나 누구 일인지 읽는 자리에만 붙여요.
+    # 정해진 종류를 고르는 자리에 붙이면 AI가 종류 대신 글을 옮겨 적고 늦어졌어요. 새 자리에 켤 때는 먼저 재요
+    masked_note: bool = False
 
 
 SITES = {
     "분류": Site("SUPERVISOR", "classify"),
     "업무 고르기": Site("SUPERVISOR", "assignment"),
-    "투약·귀가 읽기": Site("SUPERVISOR", "care_read", retry=False),
+    "투약·귀가 읽기": Site("SUPERVISOR", "care_read", retry=False, masked_note=True),
     "상담 희망 시간": Site("SUPERVISOR", "consultation_time", timeout=8.0, retry=False),
     "자료 찾기": Site("GATHER", "answer", contacts=False),
-    "답 쓰기": Site("DOCUMENT", "answer", contacts=False),
-    "답 검사": Site("CHECKER", "answer", contacts=False),
+    "답 쓰기": Site("DOCUMENT", "answer", contacts=False, masked_note=True),
+    "답 검사": Site("CHECKER", "answer", contacts=False, masked_note=True),
     "권한 밖 안내 쓰기": Site("SUPERVISOR", "out_of_scope", retry=False),
     "권한 밖 안내 검사": Site("CHECKER", "out_of_scope", retry=False),
     "알림장 자료 찾기": Site("GATHER", "note"),
-    "알림장 쓰기": Site("DOCUMENT", "note"),
-    "알림장 검사": Site("CHECKER", "note"),
+    "알림장 쓰기": Site("DOCUMENT", "note", masked_note=True),
+    "알림장 검사": Site("CHECKER", "note", masked_note=True),
     "준비물 쓰기": Site("DOCUMENT", "supplies_text"),
     "보호자 준비물 찾기": Site("DOCUMENT", "supplies_text", timeout=20.0, retry=False),
     "상담 요약": Site("DOCUMENT", "consultation"),
@@ -120,7 +123,7 @@ class Door:
                 user = json.dumps(masked, ensure_ascii=False)
         outside = self._outside()
         return NameModel(_Images(outside, images, image_detail) if images else outside, self.about.names,
-                         protected=self.about.protected, family=self.about.family).json(system, user)
+                         protected=self.about.protected, family=self.about.family, note=self.spec.masked_note).json(system, user)
 
 
 class _Images:
