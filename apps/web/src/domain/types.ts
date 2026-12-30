@@ -62,6 +62,8 @@ export type Card = {
   parentChoiceCount?: number;
   groupedCount?: number;
   directorNote?: string;
+  /** 이 카드로 할 일이 끝났는지(카드 상태 done·rejected). status는 요청 상태라 보고만 끝난 글과 다를 수 있다 */
+  closed?: boolean;
   escalationNote?: { text: string; by: { id: string; display_name: string }; at: string };
   history: HistoryItem[];
 };

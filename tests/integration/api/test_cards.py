@@ -271,7 +271,7 @@ def test_escalated_reply_waits_in_progress_until_director_instruction(client, pa
     assert director_view["director_instruction"]["at"]
     assert director_view["card"]["status"] == "done"
     done = client.get(BASE + "/cards?filter=done&size=100", headers=director).json()["items"]
-    assert report["id"] in {c["id"] for c in done}
+    assert report["id"] not in {c["id"] for c in done}  # 같은 글을 답장 카드가 이어받아 한 줄만 보여요
     reply_bucket = "uncertain" if report["risk_level"] == "uncertain" else "needs_review"
     rows = client.get(f"{BASE}/cards?filter={reply_bucket}&size=100", headers=teacher).json()["items"]
     assert next(c for c in rows if c["id"] == cid)["status_label"] == "확인 필요"

@@ -9,7 +9,7 @@ import { useCardsOf, useFollowups, useMyConsultation, useReviewList, useStaffRev
 import { ACTION, STAYS } from "./ReviewsV2";
 import { reasonText } from "@/features/reviews/ReviewsPage";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { actionLabel } from "@/api/cards";
+import { actionLabel, directorSpoke } from "@/api/cards";
 import { ApiError, api } from "@/api/client";
 import { MIXED, allNames, draftReasons, editOnly, inboxReply, mixedNames, replyCard, reviewActions, togetherLine } from "./cardState";
 import { Back, Chev } from "./Icons";
@@ -246,7 +246,7 @@ export default function ThreadV2() {
   const failed = (error: unknown, fallback: string) => {
     if (error instanceof ApiError && error.status === 409) {
       refresh();
-      setSendError(error.code === "CARD_VERSION_CONFLICT" ? "그 사이 글이 바뀌어서 새로 불러왔어요. 내용을 보고 다시 눌러 주세요." : `${error.message} 최신 내용을 새로 불러왔어요.`);
+      setSendError(directorSpoke(error) ?? (error.code === "CARD_VERSION_CONFLICT" ? "그 사이 글이 바뀌어서 새로 불러왔어요. 내용을 보고 다시 눌러 주세요." : `${error.message} 최신 내용을 새로 불러왔어요.`));
     } else setSendError(error instanceof ApiError && error.status < 500 && error.message ? error.message : fallback); /* 서버가 멈췄거나 인터넷이 끊기면 무엇이 안 됐는지로 알린다 */
   };
   const send = async () => {

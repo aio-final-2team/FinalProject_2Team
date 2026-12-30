@@ -4,10 +4,11 @@ from dataclasses import replace
 
 from app.api.labels import parent_label
 from app.core.care import unregistered_pickup_key
-from app.core.constants import (CARE_REQUEST_TYPES, CARE_MESSAGE_NOTICE, CARE_UPDATED_NOTICE, UNREGISTERED_PICKUP_CHECK,
-                                NOTIFICATION_TITLES as TITLES, care_undone_body, consultation_booking_body, notification_title,
+from app.core.constants import (CARE_REQUEST_TYPES, CARE_MESSAGE_NOTICE, CARE_UPDATED_NOTICE, DIRECTOR_NOTE_NOTICE,
+                                UNREGISTERED_PICKUP_CHECK,
+                                NOTIFICATION_TITLES as TITLES, care_done_body, care_undone_body, consultation_booking_body, notification_title,
                                 rejection_body)
-from app.core.schedule import deliver_after
+from app.core.schedule import KST, deliver_after
 from app.core.errors import ApiError
 from app.mock import store, notification_settings
 from app.mock.records import Notification
@@ -56,6 +57,11 @@ def notify_event(ev, req, card):
                     create(ev, guardian_id, "note_corrected", subject_id=note.id,
                            dedupe_key=f"daily_note_corrected:{note.id}:{note.version}:{guardian_id}")
         return
+    if ev.action == "instructed" and ev.to_status is None:  # 원장이 말만 남긴 글(DB와 같아요)
+        teacher = req.assignee_id if card.kind == "director_report" else card.assignee_id
+        if teacher and teacher != ev.actor_id:
+            create(ev, teacher, "new_card", DIRECTOR_NOTE_NOTICE)
+        return
     if req.type == "consultation" and ev.action == "cancelled":
         from app.mock import consultation_cancellation
 
@@ -86,7 +92,8 @@ def notify_event(ev, req, card):
             create(ev, req.assignee_id or store.director_of(req.org_id), "care_requested")
         elif ev.detail.get("care_decision") in ("confirm", "complete"):
             create(ev, req.requester_id, "care_confirmed" if ev.to_status == "assigned" else "completed",
-                   parent_label(ev.to_status, req.type, req.assignee_id))
+                   care_done_body(parent_label(ev.to_status, req.type, req.assignee_id),
+                                  req.care_date or req.created_at.astimezone(KST).date(), ev.created_at))
         return
     if ev.action == "message_added":
         if req.type == "consultation" and req.status in ("needs_info", "sent_or_booked"):

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { UploadSheet } from "@/features/teacher/UploadSheet";
-import { useCareRequests } from "@/api/care";
+import { careByDay, useCareRequests } from "@/api/care";
 import { useCards } from "@/api/cards";
 import { useOverview, type Overview } from "@/api/overview";
 import { Icon } from "@/components/Icon";
@@ -23,8 +23,9 @@ export function OverviewPage() {
   const care = useCareRequests(undefined, true);
   const o = q.data;
   /* 12/24 QA: 원장님 첫 화면에서 긴급 보고가 안 보였다. 받은함과 같은 목록에서 세어 맨 위에 둔다 */
-  const reports = (useCards("review").data?.items ?? []).filter((c) => c.escalated).length;
-  const careOpen = (care.data ?? []).filter((c) => c.status !== "completed").length;
+  const reports = (useCards("review").data?.items ?? []).filter((c) => c.kind === "director_report").length;
+  /* 누르면 나오는 귀가·투약 화면(CareSection)과 같은 기준. 취소·거절한 요청은 빼고 지난 날 것은 따로 센다 */
+  const careOpen = careByDay(care.data ?? [], todayKST());
 
   const tiles: { label: string; n: number; to: string; alert?: boolean }[] = o
     ? [
@@ -112,8 +113,8 @@ export function OverviewPage() {
             <Link to="/director/care" className="flex min-h-16 items-center gap-3 rounded-xl bg-card p-4 shadow-card active:scale-[.99]">
               <span className="grid size-10 shrink-0 place-items-center rounded-md bg-tint text-accent-ink"><Icon name="medication" className="size-5" /></span>
               <span className="min-w-0 flex-1">
-                <b className="block text-headline">귀가·투약 대기 {careOpen}건</b>
-                <span className="text-footnote text-ink2">담임이 확인하고 완료하는 요청이에요</span>
+                <b className="block text-headline">오늘 귀가·투약 대기 {careOpen.now.length}건</b>
+                <span className="text-footnote text-ink2">{careOpen.past.length ? `지난 날 못 마친 요청이 ${careOpen.past.length}건 있어요` : "담임이 확인하고 완료하는 요청이에요"}</span>
               </span>
               <Icon name="chevR" className="size-4 shrink-0 text-ink2" />
             </Link>

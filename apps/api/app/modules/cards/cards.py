@@ -13,7 +13,8 @@ from app.core import scope
 from app.core.consultation_video import booking_mode
 from app.core.db import transaction
 from app.core.errors import ApiError
-from app.core.constants import CARE_REQUEST_TYPES, CLASS_HANDOVER_REASON, REASSIGN_AFTER_INSTRUCTION
+from app.core.constants import (CARE_REQUEST_TYPES, CLASS_HANDOVER_REASON, DIRECTOR_NOTE_FIRST, NOTE_ON_CLOSED,
+                                NOTE_ON_REPORT, NOTE_ON_UNCERTAIN, REASSIGN_AFTER_INSTRUCTION)
 from app.core.request_rules import RECLASSIFY_TYPES, my_turn, wrap_up_left
 from app.core.schedule import due_at
 from app.modules.cards import commands, ports, reply_audit
@@ -31,7 +32,15 @@ from app.modules.memories.memories import remember_rejection
 log = logging.getLogger(__name__)
 
 
+def _answers_report(card, req):
+    """담임이 올린 보고에 원장이 답하는 자리인지. 그 밖의 글에서는 원장이 말만 남기고 아무것도 정하지 않아요."""
+    return bool(req and card["kind"] == "director_report" and card["status"] in ("pending", "in_review")
+                and req["status"] == "escalated")
+
+
 def _lock_items(conn, card, req, decision):
+    if decision == "instruct" and not (_answers_report(card, req) or req and card["kind"] == "director_report" and commands.after_booking(conn, card, req)):
+        return [], []  # 말만 남기므로 AI가 일하는 중이거나 멈춰 둔 글에도 되고, 멈춘 까닭도 풀지 않아요.
     org = card["org_id"]
     links = conn.execute(text("""
         SELECT dispatch_id,kind,purpose FROM agent_reviews
@@ -57,6 +66,8 @@ def _lock_items(conn, card, req, decision):
     """), dict(org=org, ids=ids)).all()
     releasable = {"reclassify": HoldCode.RISK, "instruct": HoldCode.OUT_OF_SCOPE}
     # 근거가 모자라 멈춘 글(H3)도 선생님이 까닭을 적어 거절하고(dismiss) 미뤄 두고(hold) 다시 꺼내고(resume) 위험을 정할(reclassify) 수 있어요. 근거는 고친 답을 보낼 때 풀려요.
+    if decision == "instruct" and any(h.code == HoldCode.RISK for h in holds):
+        raise ApiError(409, "INVALID_TRANSITION", NOTE_ON_UNCERTAIN)
     if any(h.code != releasable.get(decision)
            and not (h.code == HoldCode.ANSWER_GAP
                     and decision in ("edit_approve", "escalate", "instruct", "reject", "dismiss", "hold", "resume", "reclassify")) for h in holds):
@@ -100,6 +111,12 @@ def locked(user, card_id, *, decision=None):
 
 
 def version(connection, card, value, approval=True):
+    if card["status"] not in ("done", "rejected") and connection.scalar(text("""
+        SELECT EXISTS (SELECT 1 FROM approvals WHERE card_id=:id AND decision='instruct' AND card_version>=:v)
+    """), {"id": card["id"], "v": value}):
+        # 화면을 열어 둔 사이 원장이 말을 남겼어요. 담임이 못 보고 답을 보내지 않게 그 까닭으로 멈춰요.
+        raise ApiError(409, "CARD_VERSION_CONFLICT", DIRECTOR_NOTE_FIRST, current_version=card["version"],
+                       director_instruction=True)
     if approval and connection.scalar(
         text("SELECT EXISTS (SELECT 1 FROM approvals WHERE card_id=:id AND card_version=:v)"),
         {"id": card["id"], "v": value},
@@ -638,7 +655,8 @@ def reclassify(user, card_id, body):
                     touch(connection, dict(reply))
         closed_target = False
         if user.role == "director" and body.risk_level == "normal":
-            if card["links"] and card["kind"] == "director_report" and previous == "urgent":
+            if card["links"] and card["kind"] == "director_report":
+                # 다른 가정 이야기 같다고 답장 없이 올린 보고(uncertain)도 담임이 쓸 카드가 없어요. 이미 있으면 그 카드를 써요.
                 _reply_for_report(connection, req, card)
             for report_card in reports:
                 if card["links"] and not _related(connection, card, report_card["id"]):
@@ -715,20 +733,23 @@ def instruct(user, card_id, body):
         raise ApiError(403, "FORBIDDEN_ROLE")
     with locked(user, card_id, decision="instruct") as (connection, card, req):
         version(connection, card, body.version)
-        booked = False
         for hold in card["risk_holds"]:
             store.release_hold(connection, user.org_id, hold, user.id, reason="director_instruction")
-        if (
-            req is None
-            or card["kind"] != "director_report"
-            or card["status"] not in ("pending", "in_review")
-            or not (req["status"] == "escalated" or (booked := commands.after_booking(connection, card, req)))
-        ):
+        if req is None:
             raise ApiError(409, "INVALID_TRANSITION")
-        reply = _reply_for_report(connection, req, card)
-        if reply is None:
-            raise ApiError(409, "INVALID_TRANSITION")
+        if card["status"] in ("done", "rejected") or req["status"] in ("completed", "rejected"):
+            raise ApiError(409, "INVALID_TRANSITION", NOTE_ON_CLOSED)
+        if card["kind"] != "director_report" and req["status"] == "escalated" and open_director_report(connection, req):
+            raise ApiError(409, "INVALID_TRANSITION", NOTE_ON_REPORT)
+        # 상담 시간을 확정한 뒤 이어 쓴 글의 보고면 예약과 요청 상태는 두고 담임 카드에만 전해요.
+        booked = card["kind"] == "director_report" and commands.after_booking(connection, card, req)
+        reply = _reply_for_report(connection, req, card) if booked or _answers_report(card, req) else None
         approval(connection, card, user, "instruct", reason_text=body.instruction)
+        if reply is None:
+            # 원장이 말만 했어요. 상태와 담당은 그대로 두고 판만 올려, 열어 둔 담임 화면이 이 말을 읽고 이어 가게 해요.
+            touch(connection, card)
+            record(connection, req, "instructed", card=card, actor_type="user", actor_id=user.id)
+            return result(card, req)
         touch(connection, card, "done")
         pending = card["links"] and open_director_report(connection, req)
         if booked:

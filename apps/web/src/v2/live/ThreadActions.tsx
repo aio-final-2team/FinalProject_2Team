@@ -5,6 +5,7 @@ import { mdDow, mdText } from "./when";
 import { createPortal } from "react-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { ApiError, api } from "@/api/client";
+import { directorSpoke } from "@/api/cards";
 import { useClosedDays } from "@/api/staff";
 import { useSheetBack } from "@/components/useSheetBack";
 import { addDays, HOLD_RANGE, holdDays, ymd } from "./holdDays";
@@ -97,7 +98,7 @@ export function ReasonSheet({ kind, onClose, onSubmit }: { kind: SheetKind; onCl
       /* 409면 최신 글을 새로 불러온다. 목록·글은 30초 동안 옛 판 번호를 쓰므로 닫고 다시 열기만 해서는 계속 막힌다 */
       if (e instanceof ApiError && e.status === 409) {
         void qc.invalidateQueries();
-        setErr(e.code === "CARD_VERSION_CONFLICT" ? "그 사이 글이 바뀌어서 새로 불러왔어요. 닫고 내용을 본 뒤 다시 눌러 주세요." : `${e.message} 최신 내용을 새로 불러왔어요.`);
+        setErr(directorSpoke(e) ?? (e.code === "CARD_VERSION_CONFLICT" ? "그 사이 글이 바뀌어서 새로 불러왔어요. 닫고 내용을 본 뒤 다시 눌러 주세요." : `${e.message} 최신 내용을 새로 불러왔어요.`));
       } else setErr(e instanceof ApiError && e.message ? e.message : "처리하지 못했어요. 다시 눌러 주세요.");
       setBusy(false);
     }

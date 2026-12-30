@@ -199,7 +199,7 @@ FastAPI가 기본으로 내는 422 응답은 예외 처리기에서 위 형식�
 | 15 | POST | `/api/v1/cards/{card_id}/decisions` | 담임(우리 반)·원장 | 카드 결정(승인·거절·보류·재개·반려·처리 완료·원장님께 올리기) | 200 | FR-05~FR-09 | 3.3 | DB 연결 | — | — |
 | 16 | POST | `/api/v1/cards/{card_id}/reclassify` | 담임(우리 반)·원장 | 문의·민원 위험 등급 다시 분류 | 200 | FR-03, FR-07 | 3.14 | DB 연결 | — | — |
 | 17 | POST | `/api/v1/cards/{card_id}/bookings` | 담임(우리 반) | 상담 확정 | 200 | FR-05 | 3.4 | DB 연결 | — | — |
-| 18 | POST | `/api/v1/cards/{card_id}/instructions` | 원장·원감 | 원장 보고 지시 | 200 | FR-07 | 3.15 | DB 연결 | — | — |
+| 18 | POST | `/api/v1/cards/{card_id}/instructions` | 원장·원감 | 원장 보고 지시·담임에게 말 남기기 | 200 | FR-07 | 3.15 | DB 연결 | — | — |
 | 19 | POST | `/api/v1/cards/{card_id}/reassign` | 원장·원감 | 담당 재배정 | 200 | FR-09, FR-19 | 3.16 | DB 연결 | — | — |
 | 20 | POST | `/api/v1/memory-rules/{rule_id}/decision` | 규칙 주인 | 개인 규칙 제안 켜기·거절 | 200 | FR-06 | 3.17 | DB 연결 | — | — |
 | 21 | GET | `/api/v1/overview` | 원장·원감 | 원장 현황(미배정·대기·지연·완료·학부모 미확인 완료) | 200 | FR-09, FR-19 | 3.18 | DB 연결 | — | — |
@@ -1246,22 +1246,24 @@ HTTP/1.1 200 OK
 
 | 칸 | 내용 |
 | --- | --- |
-| ① 호출 목적 | 원장이 보고 카드에 지시를 남기고 담임에게 처리를 넘긴다(FR-07). |
+| ① 호출 목적 | 원장이 끝나지 않은 글에 담임에게 할 말을 남긴다. 담임이 올린 보고 카드라면 그 말이 지시가 되어 담임에게 처리를 넘긴다(FR-07). |
 | ② 요청 헤더 | `Authorization`(필수), `X-Request-ID`(권장), `Content-Type: application/json`. |
-| ③ 경로·쿼리 | card_id(UUID, 원장 보고 카드). |
+| ③ 경로·쿼리 | card_id(UUID, 같은 기관의 끝나지 않은 카드). |
 | ④ 요청 본문 | version·instruction. |
 | ⑤ 검증·권한 | 역할은 director만. 카드는 같은 기관의 director_report이면서 pending·in_review 상태여야 하고, 요청은 escalated여야 한다. 상담 시간을 확정한 뒤 이어 쓴 글의 보고(`card.after_booking`이 참)는 요청 상태와 상관없이 받고, 요청 상태를 바꾸지 않는다. 담임이 이미 답했으면 그 답장 카드를 비워 다시 연다. 판과 함께, 같은 판에 이미 내린 결정이 있는지도 확인한다. |
 | ⑥ 정상 응답 | 200 + done 카드(판 +1)·awaiting_review 요청·next_card_id=null. 회신 담당이 없으면 next_action="reassign"과 재배정 안내 message, 담당이 있으면 두 칸은 null. |
+| ⑤ 검증·권한 | 역할은 director만. 카드와 요청이 끝나지 않았으면 종류·담당·보류와 관계없이 남길 수 있다. 끝난 글, 급한지 아직 정하지 않은 보고, 원장 보고가 열려 있는 글의 답장 카드는 409로 막고 message에 까닭과 다음에 할 일을 적는다. 판과 함께, 같은 판에 이미 내린 결정이 있는지도 확인한다. |
+| ⑥ 정상 응답 | 보고 카드에 지시하면 200 + done 카드(판 +1)·awaiting_review 요청·next_card_id=null. 그 밖의 글이면 카드 판만 +1이고 카드·요청 상태는 그대로다. 보고 카드의 회신 담당이 없으면 next_action="reassign"과 재배정 안내 message, 담당이 있으면 두 칸은 null. |
 | ⑦ 오류 응답 | 아래 오류 표. |
-| ⑧ 실행 규칙 | 결정은 instruct로, 지시 내용은 reason_text로 기록한다. 같은 요청의 원장 보고 카드와 회신 카드 상세 director_instruction에 최신 지시의 본문·작성자·시각을 함께 제공한다. 목록은 기존 요약 계약을 유지하고 지시 본문은 상세에서 조회한다. pending·in_review뿐 아니라 unassigned 회신 카드에도 지시를 붙인다. 회신 카드는 미배정 상태·담당 없음 그대로 두고, 응답의 next_action="reassign"과 message="지시를 남겼어요. 회신 카드를 담당 선생님에게 재배정해 주세요."로 다음 행동을 안내한다. 회신 카드의 판과 초안은 바꾸지 않고, 승인·발송은 따로 한다. |
+| ⑧ 실행 규칙 | 결정은 instruct로, 지시 내용은 reason_text로 기록한다. 같은 요청의 원장 보고 카드와 회신 카드 상세 director_instruction에 최신 지시의 본문·작성자·시각을 함께 제공한다. 목록은 기존 요약 계약을 유지하고 지시 본문은 상세에서 조회한다. pending·in_review뿐 아니라 unassigned 회신 카드에도 지시를 붙인다. 회신 카드는 미배정 상태·담당 없음 그대로 두고, 응답의 next_action="reassign"과 message="지시를 남겼어요. 회신 카드를 담당 선생님에게 재배정해 주세요."로 다음 행동을 안내한다. 회신 카드의 판과 초안은 바꾸지 않고, 승인·발송은 따로 한다. 보고가 아닌 글에 남긴 말은 상태·담당·초안·멈춘 까닭을 바꾸지 않는다. 담당 선생님에게 new_card 알림을 보내고 말의 내용은 알림·이력·보호자 화면·AI 입력에 싣지 않는다. 그 전에 글을 열어 둔 담임이 결정을 보내면 409 `CARD_VERSION_CONFLICT`와 함께 `details.director_instruction=true`를 준다. 지시를 마친 보고 카드는 같은 글의 답장 카드가 이어받으므로 카드 목록과 현황의 done_today에서 뺀다. |
 
 | 필드 | 위치 | 타입 | 필수 | 빈값 | 제약 | 설명 |
 | --- | --- | --- | --- | --- | --- | --- |
-| `card_id` | 경로 | string(UUID) | 필수 | 불가 | 원장 보고 카드 | 3.3 원장 보고 결과나 받은함에서 받은 ID |
+| `card_id` | 경로 | string(UUID) | 필수 | 불가 | 끝나지 않은 카드 | 받은함에서 받은 ID |
 | `version` | 본문 | integer | 필수 | 불가 | 1 이상 | 화면이 본 카드 판 |
 | `instruction` | 본문 | string | 필수 | 불가 | 1~500자, 공백만 불가 | 원장 지시 |
-| `card.id`·`status`·`version` | 응답 | UUID·string·integer | 항상 | 불가 | status=`done` | 끝난 보고 카드와 새 판 |
-| `request`·`next_card_id` | 응답 | object·UUID | 항상 | next_card_id는 null | request={id, status, parent_confirmed_at} | 요청 상태는 awaiting_review |
+| `card.id`·`status`·`version` | 응답 | UUID·string·integer | 항상 | 불가 | 보고 카드는 status=`done`, 그 밖은 원래 상태 | 카드와 새 판 |
+| `request`·`next_card_id` | 응답 | object·UUID | 항상 | next_card_id는 null | request={id, status, parent_confirmed_at} | 보고에 지시하면 awaiting_review, 그 밖은 원래 상태 |
 | `next_action`·`message` | 응답 | string | 항상 | 담당 있으면 null | next_action은 reassign 또는 null | 미배정 회신은 재배정 안내 문구를 함께 돌려줌 |
 
 ```http
@@ -1277,7 +1279,7 @@ HTTP/1.1 200 OK
 | 401 | `UNAUTHENTICATED` | 토큰 없음·만료·무효 |
 | 403 | `FORBIDDEN_ROLE` | 허용하지 않은 역할 |
 | 404 | `NOT_FOUND` | 없거나 기관·반·소유 범위 밖 |
-| 409 | `ALREADY_DECIDED`·`CARD_VERSION_CONFLICT`·`INVALID_TRANSITION` | 같은 판의 기존 결정·판 불일치·카드 종류나 상태 불일치 |
+| 409 | `ALREADY_DECIDED`·`CARD_VERSION_CONFLICT`·`INVALID_TRANSITION` | 같은 판의 기존 결정·판 불일치·끝난 글이거나 다른 자리에서 지시할 글(message에 까닭) |
 | 422 | `VALIDATION_FAILED` | 필수 칸·타입·허용 값·길이가 맞지 않음 |
 
 ### 3.16 담당 재배정 — `POST /api/v1/cards/{card_id}/reassign`
@@ -1943,7 +1945,7 @@ API 51은 requests.care_detail을 부분 수정하고 missing_fields를 다시 �
 
 CareOut은 version·pickup_guardian_id·pickup_name·pickup_relation·pickup_time·unregistered_pickup, medication_name·medication_dose·medication_time·missing_fields·confirmed_at·completed_at·result_line으로 이뤄진다. result_line은 complete 때 교직원이 남긴 처리 결과 한 줄이고, 비우면 시각 없는 기본 문장("투약 완료 처리했어요"·"귀가 요청을 완료 처리했어요")을 넣는다. completed_at은 완료 버튼을 누른 시각이라 실제 투약·인계 시각과 다를 수 있어 기본 문장에 넣지 않는다(PM 결정 12/02, #453). 완료 전에는 null이다. 다른 요청 유형이면 care는 null이다. 확인·완료 시각은 한국 시각으로 주고, 교직원 신원은 응답에 넣지 않는다. 학부모는 기존 목록·상세·대화·SSE에서도 자기 요청을 볼 수 있다. 이때 SSE는 AI 단계 없이 현재 상태를 담은 done 하나로 끝난다. 민원용 POST /confirm과 상담 시간 선택은 409 INVALID_TRANSITION이다.
 
-알림 종류는 접수·입력 수정 때 담당자에게 가는 care_requested, confirm하면 신청 학부모에게 가는 care_confirmed, 완료하면 학부모에게 가는 completed, 반려하면 학부모에게 가는 care_rejected, 학부모 취소 때 담당자에게 가는 cancelled다. 정정과 미등록 인계자 경고에는 기존 care_requested를 고정 본문과 함께 쓰며, 알림에 투약 지시나 추가 대화 원문은 싣지 않는다. 귀가 알림은 아이 안전 때문에 18시 뒤나 주말에도 즉시 보내고, 발송에 실패해 재시도할 때도 근무일로 미루지 않는다. 반면 투약의 교직원 알림은 기존 근무 시간 규칙을 유지한다. 같은 이벤트·같은 수신자 알림은 한 번만 만든다.
+확인·완료 알림의 body는 상태 이름이고, 할 날(care_date)이 누른 날과 다르면 "12월 24일 요청 · 인계 완료"처럼 그 날짜를 앞에 적는다. 알림 종류는 접수·입력 수정 때 담당자에게 가는 care_requested, confirm하면 신청 학부모에게 가는 care_confirmed, 완료하면 학부모에게 가는 completed, 반려하면 학부모에게 가는 care_rejected, 학부모 취소 때 담당자에게 가는 cancelled다. 정정과 미등록 인계자 경고에는 기존 care_requested를 고정 본문과 함께 쓰며, 알림에 투약 지시나 추가 대화 원문은 싣지 않는다. 귀가 알림은 아이 안전 때문에 18시 뒤나 주말에도 즉시 보내고, 발송에 실패해 재시도할 때도 근무일로 미루지 않는다. 반면 투약의 교직원 알림은 기존 근무 시간 규칙을 유지한다. 같은 이벤트·같은 수신자 알림은 한 번만 만든다.
 
 알림장 초안은 같은 날 요청의 구조화 입력·완료 기록과 request 출처를 medication·pickup 줄로 연결한다. content.items[].request_status는 읽기 전용이며, 연결된 요청의 현재 상태(received·assigned·completed·rejected)를 보여 준다. 같은 아이·종류의 돌봄 요청에서 코드가 만든 줄 글이 글자까지 같고 정보가 채워져 있으면 한 줄로 합친다. 빈칸 안내 줄은 합치지 않는다. source.request_id는 대표 번호로 유지하며, 합친 줄의 source.request_ids에는 대표를 포함한 모든 요청 번호를 담는다. 출처 검사·수정·정정·다시 쓰기·발송 감사는 전체 번호에 적용한다. 한 요청만 완료·수정되면 해당 번호를 원래 줄에서 떼어 새 줄로 옮기고, 취소·반려는 그 번호만 뺀다. 합친 줄은 읽기 전용 request_statuses(요청 번호→현재 상태)도 주며 화면은 각 결론의 건수를 표시한다. 이미 보낸 본문은 바꾸지 않고 현재 상태만 새로 읽는다. 보호자가 정정한 뒤에는 received로 보인다. 이 조회 값은 PATCH에 담아 보내도 저장하지 않는다. 보호자 입력 수정(`care_updated`) 때 아직 안 보낸 알림장에 해당 요청 줄이 있으면 코드가 새 문장으로 교체하고 `sensitive`의 `sentence`도 갱신한다. 보호자 추가 글(`care_message`)도 해당 요청 줄이 있는 미발송 알림장에 새 글을 읽어 달라는 `sensitive` 확인을 다시 만들고 `needs_check`로 돌린다. 보호자 취소·담임 반려로 `rejected`가 되면 해당 요청 줄과 확인 항목을 뺀다. 교직원의 완료(`completed`)도 해당 요청 줄이 있는 미발송 알림장에 완료 결과를 동기화한다. 줄이 바뀌면 "투약·귀가 완료가 줄에 반영됐어요 / 줄을 확인해 주세요"라는 `sensitive` 확인을 만들고, 줄이 같으면 확인을 새로 만들지 않는다. 이런 변경은 `needs_check`로 두고 확인자·시각을 비우며 `returned` 이력의 `detail.care_change`·`request_id`를 남긴다. `ai_original`과 이미 보낸 알림장 본문·확인·상태는 유지한다. 알림장을 확인하거나 발송해도 투약·인계가 완료되지는 않고, 거꾸로 투약·인계가 완료되지 않았어도 알림장 발송을 막지 않는다. 대신 API 24 목록의 pending_medication_count(교직원만, 학부모는 null)에 그날 그 반(반을 고르지 않은 원장은 기관 전체)의 received·assigned 투약 요청 수를 준다. 알림장 작성기 입력의 children[].requests[]에는 request_id·type·text와 함께 result_line(완료 때 남긴 처리 결과 원문, 완료 전 null)과 care(구조화 입력·missing_fields·확인/완료 시각·취소/거절 상태)가 들어간다. 여기서 children[].requests[].care.pickup_time은 보호자가 선택한 희망 귀가 시각 그대로이며, 없으면 null이다. DB의 _payload와 mock 입력 모두 같다. 이 돌봄 값은 코드에만 전달하며 모델에 보내지 않는다. 출처는 같은 아이·같은 유형의 request만 허용하며, 다른 출처는 422다. 목록은 한 연결에서 연결된 요청 상태를 한 번에 읽는다.
 
@@ -3716,7 +3718,7 @@ def decide(card_id: UUID, body: CardDecision, user: User = Depends(current_staff
 | --- | --- | --- | --- | --- | --- | --- |
 | 분류·카드 두 장 | 학부모·감독 AI | `POST /requests`, `route_request`, `create_card` | `type=complaint` → `risk_level=urgent`, `risk_category`; `escalate_to_director=true` → `card_id` | 학부모 본인 아이. 위험 등급은 감독 AI가 분류한 뒤 사람이 판단 | 요청 `received → classified → assigned → escalated`, 초안 없는 `reply_draft` + `director_report` 카드 `pending`, 원장 보고 카드는 담당자 필수 | 분류·저장이 실패하면 재시도한 뒤 사람에게 인계(5.4·6.3). 자동 회신 없음 |
 | 알림·상세 | 감독 AI·교직원 | `notify_staff`, `GET /cards`, `GET /cards/{card_id}` | `card_id`, `reason` → `notification_id`; 상세 `warnings[]`·`timeline[]` | 담임은 우리 반, 원장은 원 전체 | 요청 `escalated` 유지, 알림 `dedupe_key` 유니크·`deliver_after`(6.6) | 알림이 실패해도 카드는 유지. 긴급·판단 필요 카드에 `notify_failed`를 붙이고 실패 이력을 남김 |
-| 사람 지시·재분류 | 원장·담임 | `POST /cards/{card_id}/instructions`, `POST /cards/{card_id}/reclassify` | 지시 `version`, `instruction` → 상태; 재분류 `version`, `risk_level`, `risk_category`, `reason` → 요청 | 지시는 원장만, 다시 분류는 담임·원장(원장 보고 카드는 원장만) | 지시: `approvals.decision=instruct`, 원장 카드 `done`, 요청 `awaiting_review`. 판단 필요 민원도 같은 인계 경로를 따르고, 긴급으로 재분류하면 `escalated` | 403 `FORBIDDEN_ROLE`, 409 `INVALID_TRANSITION`·`CARD_VERSION_CONFLICT` |
+| 사람 지시·재분류 | 원장·담임 | `POST /cards/{card_id}/instructions`, `POST /cards/{card_id}/reclassify` | 지시 `version`, `instruction` → 상태; 재분류 `version`, `risk_level`, `risk_category`, `reason` → 요청 | 지시는 원장만, 다시 분류는 담임·원장(원장 보고 카드는 원장만) | 지시: `approvals.decision=instruct`, 원장 보고 카드면 `done`, 요청 `awaiting_review`. 그 밖의 글이면 판만 올리고 상태는 그대로. 판단 필요 민원도 같은 인계 경로를 따르고, 긴급으로 재분류하면 `escalated` | 403 `FORBIDDEN_ROLE`, 409 `INVALID_TRANSITION`·`CARD_VERSION_CONFLICT` |
 | 직접 작성·승인 | 카드 담당 담임 또는 본인에게 배정된 원비·환불 회신 카드의 원장 | `POST /cards/{card_id}/decisions` | `version`, `decision=edit_approve`, `edited_content.text` → 회신 | 원장이 직접 맡은 원비·환불 회신 카드는 원장이 보낼 수 있고, 담임 담당 민원은 원장이 보낼 수 없음 | 요청 `approved → sent_or_booked`, 회신 카드 `done` | 초안도 직접 쓴 본문도 없거나 판단 필요 상태가 남아 있으면 409 `INVALID_TRANSITION` |
 
 **도구 이름 대조.** 5.4의 도구 15개 가운데 `search_documents`·`find_consult_slots`·`request_consultation`·`get_my_requests`·`create_card` 5개는 30문항 2장과 이름이 같다. 나머지 10개는 30문항에 나오지 않아 대조할 대상이 없다. T12 화면 지도는 도구 이름 대신 화면과 API 필드로 적혀 있으므로, 세 문서의 이름이 모두 같다고 판정할 수는 없다. T12 화면과 API가 어떻게 이어지는지는 6.7에서 대조한다.

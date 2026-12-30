@@ -62,6 +62,11 @@ export const careSaidShort = (body: string) => { const t = body.replace(/\s+/g, 
 
 /** 이 요청을 할 날. 서버가 care_date를 주기 전 판은 접수 날로 센다 */
 export const careDay = (c: Pick<CareItem, "care_date" | "created_at" | "updated_at">) => c.care_date ?? new Date(Date.parse(c.created_at ?? c.updated_at) + 9 * 3600_000).toISOString().slice(0, 10);
+/** 아직 안 끝난 요청을 할 날로 나눈다. 지난 요청이 오늘 할 일에 섞이면 오늘 인계했다고 보호자께 알림이 간다(12/30) */
+export const careByDay = (items: CareItem[], today: string) => {
+  const open = items.filter((c) => c.status === "received" || c.status === "assigned");
+  return { now: open.filter((c) => careDay(c) === today), past: open.filter((c) => careDay(c) < today), next: open.filter((c) => careDay(c) > today) };
+};
 /** 오늘 할 요청 가운데 선생님이 아직 확인하지 않은 것 */
 export const careToCheck = (c: CareItem, today: string) => c.status === "received" && careDay(c) === today;
 export const CHECK_LABEL: Record<string, string> = { date: "날짜를 못 정해 보낸 날에 뒀어요. 보호자 글을 보고 날짜를 확인해 주세요.", sibling: "형제 요청 글에 함께 적혀 이 아이 칸에도 올렸어요. 맞는지 확인해 주세요.", other_child: "다른 집 아이 이름이 함께 적혀 있어요. 그 아이 칸에는 올리지 않았으니 확인해 주세요.", medications: "글에 약이 둘 이상 적혀 있어요. 위 칸만 보지 말고 보호자 글을 보고 모두 확인해 주세요." };
