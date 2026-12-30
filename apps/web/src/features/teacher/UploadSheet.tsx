@@ -100,6 +100,7 @@ export function UploadSheet({ open, onClose, classroomId }: { open: boolean; onC
         <span className="text-footnote font-semibold">적용 시작일</span>
         <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="h-12 rounded-md border-[1.5px] border-line bg-card px-3 text-body outline-none focus:border-accent focus:shadow-[0_0_0_3px_var(--tint)]" />
       </label>
+        <p className="text-footnote text-ink2">적용 시작일은 자료를 쓸 날짜예요. 공개 예약이 아니에요. 올리면 고른 공개 범위에 바로 보여요.</p>
       {!from && <p className="text-footnote text-ink2">언제부터 쓸 자료인지 골라 주세요</p>}
       {err && <p role="alert" className="text-footnote font-medium text-danger">{err}</p>}
       <div className="grid grid-cols-[1fr_2fr] gap-2">
