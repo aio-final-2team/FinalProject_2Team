@@ -642,14 +642,14 @@ function TeacherActions({ c, open, draft, editNow, slot, pending, run, directorR
   );
 }
 
-function DirectorActions({ c, open }: { c: Card; open: (k: SheetKind) => void }) {
+function DirectorActions({ c, open }: { c: Card & { afterBooking?: boolean }; open: (k: SheetKind) => void }) {
   const all = useAllCards();
   if (c.requestId === "-") return <Reassign c={c} />; /* 보호자 글이 아닌 카드(반 알림장)는 담당만 바꾼다 */
   const others = all.filter((x) => x.requestId === c.requestId && x.id !== c.id && x.inboxFilter !== "done");
   /* 담임이 보고의 지시를 기다리는 동안 답장 카드에 남긴 말은 담임을 풀어 주지 못한다. 보고로 보낸다 */
   const report = c.kind !== "director_report" && c.status === "escalated" ? others.find((x) => x.kind === "director_report") : undefined;
   const next = c.closed ? others.find((x) => x.kind !== "director_report") : undefined;
-  const over = ["sent_or_booked", "completed", "rejected"].includes(c.status);
+  const over = !c.afterBooking && ["sent_or_booked", "completed", "rejected"].includes(c.status);
   const rule = over || c.status === "needs_info" ? "" : c.type === "consult" ? "상담 시간은 담임이 정해요." : c.type === "complaint" ? "민원 답은 담임이 확인한 뒤에 나가요." : c.kind === "director_report" && c.status !== "escalated" ? "" : "답은 담임이 확인한 뒤에 나가요.";
   const link = "flex min-h-11 items-center justify-center rounded-xl bg-tint px-3 font-semibold text-accent-ink";
   return (
