@@ -1,5 +1,6 @@
 """학부모 요청·대화·확인. 범위 검사와 SQL 변경을 같은 트랜잭션에서 해요."""
 
+from contextlib import nullcontext
 from datetime import datetime
 from typing import get_args
 
@@ -795,13 +796,17 @@ def parent_message(connection, user, request_id, body, *, copied=False):
     return msg, reopened
 
 
+def open_days(user, request_id, connection=None):
+    """이 요청과, 여러 날로 함께 접수한 요청 가운데 끝나지 않은 다른 날이에요. 이 요청이 먼저예요."""
+    with transaction() if connection is None else nullcontext(connection) as connection:
+        days = commands.day_group(connection, scope.request_in_scope(user, request_id, connection=connection))
+    return [request_id, *sorted(r["id"] for r in days if r["id"] != request_id and r["status"] not in ("completed", "rejected"))]
+
+
 def message(user, request_id, body, *, background_tasks, all_days=False):
     with transaction() as connection:
-        ids = [request_id]
-        if all_days:  # 양을 덧붙인 말이 첫날에만 붙으면 다음 날 선생님이 못 봐요
-            req = scope.request_in_scope(user, request_id, connection=connection)
-            days = [r["id"] for r in commands.day_group(connection, req) if r["status"] not in ("completed", "rejected")]
-            ids = sorted(days, key=lambda i: (i != request_id, i)) or ids
+        # 양을 덧붙인 말이 첫날에만 붙으면 다음 날 선생님이 못 봐요
+        ids = open_days(user, request_id, connection) if all_days else [request_id]
         msg, reopened = parent_message(connection, user, ids[0], body)
         for other in ids[1:]:
             parent_message(connection, user, other, body, copied=True)

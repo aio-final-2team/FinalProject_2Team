@@ -104,7 +104,7 @@ def valid_care_date(value, sent):
 
 def intake(conn, user, *, client_request_id, type, body, child_id, trace_id, design, previous_request_id=None,
            pickup_guardian_id=None, source_note_id=None, consult_mode=None, care_date=None, same_day=None, sent_at=None,
-           care_dates=(), days_from=None, **care_fields):
+           care_dates=(), days_from=None, quiet=False, **care_fields):
     """care_dates는 여러 날 부탁이에요. 첫날 요청을 돌려주고, 나머지 날은 days_from에 첫 요청을 적어 하나씩 더 만들어요."""
     from app.modules.daily_notes.notes import request_received
 
@@ -163,7 +163,7 @@ def intake(conn, user, *, client_request_id, type, body, child_id, trace_id, des
         assign(conn, user.org_id, req["id"], req["assignee_id"])
     event = record(conn, req, "created", actor_type="user", actor_id=user.id, to_status="received", trace_id=trace_id,
                    **({"fields": [k for k in detail if k not in ("care_date_source", "days_from")]} if type in CARE_REQUEST_TYPES else {}),
-                   **({"copied": True} if days_from is not None else {}))
+                   **({"copied": True} if quiet or days_from is not None else {}))
     if design == "a":
         _enqueue(conn, req, msg["id"], trace_id, req["assignee_id"])
     request_received(conn, req, event)
@@ -180,6 +180,14 @@ def day_group(conn, req):
         SELECT * FROM requests WHERE org_id=:org AND requester_id=:user AND (id::text=:first OR care_detail->>'days_from'=:first)
         ORDER BY care_date,id
     """), dict(org=req["org_id"], user=req["requester_id"], first=req["care_detail"].get("days_from") or str(req["id"]))).mappings()]
+
+
+def other_days(conn, req):
+    """첫날 요청의 첫 글이면 함께 접수한 열린 다른 날이에요. 나중에 하루에만 덧붙인 글은 다른 날의 글이 아니라서 비어요."""
+    if req["care_detail"].get("days_from") or conn.scalar(text("""
+            SELECT count(*) FROM request_messages WHERE org_id=:org_id AND request_id=:id AND sender_id=:requester_id"""), req) != 1:
+        return []
+    return [row for row in day_group(conn, req) if row["id"] != req["id"] and row["status"] in ("received", "assigned")]
 
 
 def copied_input(conn, req, message_id):

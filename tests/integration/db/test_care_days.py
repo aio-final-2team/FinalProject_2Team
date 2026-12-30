@@ -132,3 +132,47 @@ def test_a_sibling_copy_does_not_ask_the_same_question_again(db_client, seeded_d
     for target in (UUID(rid), copy["id"]):
         run_all(seeded_db, target, reader(("medication", ASK), ("inquiry", QUESTION)))
     assert count(seeded_db, SPLIT) == 1
+
+
+def test_a_filled_card_is_read_once_and_the_sibling_gets_every_day(db_client, seeded_db, design_a):
+    """카드에서 칸이 다 찬 여러 날 부탁은 첫날만 읽어요. 같이 부탁한 형제 칸은 날마다 생기고 알림은 하나예요."""
+    noeul, bada = UUID(str(seed.demo_id("503"))), seed.CHILD_OTHER
+    body = "[TEST] 노을이랑 바다 둘 다 3일간 점심 먹고 감기약 5ml 먹여 주세요"
+    days = [str(TODAY() + timedelta(days=n)) for n in (0, 1, 3)]
+    rid = submit(db_client, "medication", body, who="parent02", child=noeul, care_dates=days, medication_name="감기약",
+                 medication_dose="5ml", medication_time="점심 먹고").json()["request"]["id"]
+    shown = db_client.get(f"{BASE}/requests/{rid}", headers=login(db_client, "parent02")).json()
+    read = []
+
+    def answer(system, user):
+        if "for_children" not in system:
+            return dict(FIELDS, items=[dict(FIELDS, work_type="medication", quote=body)])
+        read.append(1)
+        return dict(for_children=["노을", "바다"], other_child=False)
+    for target in (rid, *(x["id"] for x in shown["linked"])):
+        run_all(seeded_db, UUID(target), SimpleNamespace(json=answer))
+    assert len(read) == 1
+    with seeded_db.connect() as conn:
+        made = conn.execute(text("SELECT id,care_date,care_detail FROM requests WHERE child_id=:c AND body=:b ORDER BY care_date"),
+                            dict(c=bada, b=body)).all()
+    assert [str(m.care_date) for m in made] == days and {m.care_detail["medication_dose"] for m in made} == {"5ml"}
+    assert count(seeded_db, "SELECT count(*) FROM notifications WHERE org_id=:o AND request_id=ANY(CAST(:ids AS uuid[]))",
+                 ids=[str(m.id) for m in made]) == 1
+
+
+def test_the_server_path_takes_the_new_fields_and_starts_every_day_at_once(db_client, seeded_db, design_a, monkeypatch):
+    """실제 서버는 요청 모듈을 backend.RequestActions로 감싸 불러요. 새 칸을 받고, 다른 날도 5분 점검을 기다리지 않고 시작해요."""
+    from app import backend
+    from app.core import jobs
+
+    started = []
+    monkeypatch.setattr(backend, "request_actions", backend.RequestActions())
+    monkeypatch.setattr(jobs, "dispatch", lambda job, key, _: started.append(str(key)))
+    ids, _ = send_days(db_client)
+    assert started == [ids[0], *sorted(ids[1:])]
+    parent = login(db_client, "parent01")
+    assert db_client.post(f"{BASE}/requests/{ids[2]}/cancel", headers=parent).status_code == 200
+    for body, days in (dict(body="[TEST] 5ml이에요", all_days=True), ids[:2]), (dict(body="[TEST] 이날만요"), ids[:1]):
+        started.clear()
+        sent = db_client.post(f"{BASE}/requests/{ids[0]}/messages", headers=parent, json=body)
+        assert sent.status_code == 201 and started == days, sent.text

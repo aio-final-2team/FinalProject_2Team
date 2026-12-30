@@ -65,11 +65,12 @@ def _snapshot(conn, incident, item, *, lock=False):
     # 양식 수정으로 비운 칸에 예전 글의 약이나 인계자를 다시 넣지 않는다.
     latest = next((e for e in reversed(history) if e["action"] == "care_updated" or e["detail"].get("care_message")), None)
     body = "" if latest and latest["action"] == "care_updated" else messages[-1]["body"]
-    return current["version"], req["status"], req["care_detail"], body, messages[-1]["created_at"]
+    first = sum(m["sender_role"] == "parent" for m in messages) == 1
+    return current["version"], req["status"], req["care_detail"], body, messages[-1]["created_at"], first
 
 
 def _proposal(kind, snapshot, target):
-    _, status, detail, body, sent = snapshot
+    _, status, detail, body, sent, first = snapshot
     # 추가 글은 새 판이다. 지난 글의 읽음 표시만 제외하고 사람이 입력한 값은 그대로 둔다.
     fields = care_read.empty_fields(kind, {k: v for k, v in detail.items() if k != care_read.READ_MARK})
     if status != "received" or not body or not os.getenv("LLM_MODEL_SUPERVISOR"):
@@ -77,7 +78,8 @@ def _proposal(kind, snapshot, target):
     with transaction() as conn:
         family, about = care_read.reading_about(conn, target)
     # 등록된 보호자를 눌러 보내면 빈 칸이 없다. 그래도 형제가 있으면 "둘 다 데리러 가요"인지 글을 읽어야 그 아이 칸도 생긴다.
-    if not fields and (detail.get("copied_from") or len(family) < 2):
+    # 여러 날 부탁의 둘째 날부터는 첫날이 같은 글을 읽고 형제 칸을 날마다 만들어 두니 다시 읽지 않는다.
+    if not fields and (detail.get("copied_from") or len(family) < 2 or (first and detail.get("days_from"))):
         return {}
     sent = sent.astimezone(KST).date()
     # 지시로 보이는 문장만 가리고 나머지 칸은 읽는다. 글자 위치가 그대로라 인용 대조도 같다.

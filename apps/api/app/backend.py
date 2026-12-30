@@ -55,12 +55,15 @@ else:
         def create(self, user, *, background_tasks, **data):
             req, created = requests.create(user, background_tasks=background_tasks, **data)
             if created:
-                jobs.dispatch_if_a(req["id"], background_tasks)
+                for day in requests.open_days(user, req["id"]) if data.get("care_dates") else [req["id"]]:
+                    jobs.dispatch_if_a(day, background_tasks)
             return req, created
 
-        def message(self, user, request_id, body, *, background_tasks):
-            response = requests.message(user, request_id, body, background_tasks=background_tasks)
-            jobs.dispatch_if_a(request_id, background_tasks)
+        def message(self, user, request_id, body, *, background_tasks, all_days=False):
+            days = requests.open_days(user, request_id) if all_days else [request_id]  # 글을 붙인 날을 모두 바로 읽어요
+            response = requests.message(user, request_id, body, background_tasks=background_tasks, all_days=all_days)
+            for day in days:
+                jobs.dispatch_if_a(day, background_tasks)
             return response
 
     class NoteActions:
