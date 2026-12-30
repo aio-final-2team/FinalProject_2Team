@@ -35,7 +35,7 @@ export function AiAnsweredPage({ role }: { role: Role }) {
               return (
                 <li key={m.id} className={`max-w-[88%] rounded-2xl px-3.5 py-2.5 text-callout ${mine ? "bg-card" : "ml-auto bg-tint text-accent-ink"}`}>
                   <span className="mb-0.5 block text-caption font-semibold opacity-70">{mine ? "학부모" : m.sender_type === "agent" ? "바로 안내 · 정해진 문구" : m.sender_type === "system" ? "시스템" : "교직원"}</span>
-                  <span className="whitespace-pre-line break-keep">{m.body}</span>
+                  <span className="whitespace-pre-line break-keep [overflow-wrap:anywhere]">{m.body}</span>
                 </li>
               );
             })}

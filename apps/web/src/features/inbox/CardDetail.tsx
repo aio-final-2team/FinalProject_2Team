@@ -244,7 +244,7 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
       {!director ? (
         /* 캔버스 V2T13: 제목 = 아이 · 종류, 아래 = 보낸 분 · 지금 상태. 칩 줄은 두지 않는다 */
         <header className="grid gap-1">
-          <h1 className="text-large-title font-bold tracking-[-0.01em]">{[c.childName, c.kind === "rule_proposal" ? "규칙 제안" : TYPE_LABEL[c.type]].filter(Boolean).join(" · ")}</h1>
+          <h1 className="[overflow-wrap:anywhere] text-large-title font-bold tracking-[-0.01em]">{[c.childName, c.kind === "rule_proposal" ? "규칙 제안" : TYPE_LABEL[c.type]].filter(Boolean).join(" · ")}</h1>
           <p className="text-sub text-ink2">{[c.requesterName, c.status === "awaiting_review" ? "확인 필요" : isOpen || unowned ? "진행 중" : "끝남"].filter(Boolean).join(" · ")}</p>
           {c.sourceNote && (
             <p className="text-sub text-ink2">
@@ -267,7 +267,7 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
           {c.check && !c.check.passed && <Pill tone="action">검사 확인 필요</Pill>}
           {c.noEvidence && !c.warnings?.length && <Pill tone="action">근거 없음</Pill>}
         </div>
-        <h1 className="text-large-title font-bold tracking-[-0.01em]">{c.title}</h1>
+        <h1 className="[overflow-wrap:anywhere] text-large-title font-bold tracking-[-0.01em]">{c.title}</h1>
         {c.sourceNote && (
           <p className="text-sub text-ink2">
             {dateLabel(c.sourceNote.note_date)} 알림장에 대한 답장
@@ -284,7 +284,7 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
 
       {c.escalationNote && <section aria-label="원장님께 물은 말" className="grid gap-2 rounded-2xl bg-g px-4 py-3">
         <h3 className="text-sub font-medium text-ink2">원장님께 물은 말</h3>
-        <p className="whitespace-pre-wrap text-callout text-ink">{c.escalationNote.text}</p>
+        <p className="whitespace-pre-wrap text-callout text-ink [overflow-wrap:anywhere]">{c.escalationNote.text}</p>
         <p className="text-caption text-ink2">{c.escalationNote.by.display_name} · {fmtDateTime(c.escalationNote.at)}</p>
       </section>}
       {reportOnly && (
@@ -331,21 +331,21 @@ export function CardDetail({ id, role, backTo }: { id: string; role: Exclude<Rol
             {c.messages.map((m) => (
               <li key={m.id} className={`max-w-[88%] rounded-2xl px-3.5 py-2.5 text-callout ${m.from === "teacher" ? "ml-auto rounded-br-sm bg-brand-fill text-on-brand" : m.from === "ai" ? "rounded-bl-sm bg-lav-tint" : m.from === "system" ? "rounded-bl-sm bg-fill" : "rounded-bl-sm bg-card shadow-card"}`}>
                 <span className="mb-0.5 block text-caption font-semibold opacity-70">{m.from === "parent" ? "학부모" : m.from === "teacher" ? "선생님" : m.from === "ai" ? "바로 안내 · 정해진 문구" : "시스템"}</span>
-                <span className="whitespace-pre-line break-keep">{m.body}</span>
+                <span className="whitespace-pre-line break-keep [overflow-wrap:anywhere]">{m.body}</span>
               </li>
             ))}
           </ul>
-          {showSummary && <p className="px-1 text-sub text-ink2">요청 내용: {c.summary}</p>}
+          {showSummary && <p className="px-1 text-sub text-ink2 [overflow-wrap:anywhere]">요청 내용: {c.summary}</p>}
         </Section>
       ) : (
         <>
           {showOriginal && (
             <div className="grid gap-1">
-              <blockquote className="max-w-[88%] rounded-2xl rounded-bl-sm bg-card px-4 py-3 text-[15px] leading-relaxed shadow-card">{c.original}</blockquote>
+              <blockquote className="max-w-[88%] [overflow-wrap:anywhere] rounded-2xl rounded-bl-sm bg-card px-4 py-3 text-[15px] leading-relaxed shadow-card">{c.original}</blockquote>
               <p className="px-1 text-caption text-ink2">{[c.childName, c.requesterName ?? c.guardianName].filter(Boolean).join(" ")}</p>
             </div>
           )}
-          {showSummary && <p className="px-1 text-sub text-ink2">요청 내용: {c.summary}</p>}
+          {showSummary && <p className="px-1 text-sub text-ink2 [overflow-wrap:anywhere]">요청 내용: {c.summary}</p>}
         </>
       )}
       {/* 12/18 성주·캔버스 V2T13: 맨 위는 맡은 AI가 '확인할 것' 한 문장. 나머지 경고는 같은 칸 아래 작은 줄, AI 과정은 맨 아래 처리 기록 */}
