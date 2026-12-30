@@ -19193,6 +19193,12 @@ components:
       title: StaffAskIn
     StaffAskOut:
       properties:
+        context_token:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Context Token
+          description: 가린 일반 답의 사용자·원·역할과 유효기간을 확인하는 문맥 근거예요
         context_answer:
           anyOf:
           - type: string
@@ -19305,6 +19311,11 @@ components:
           type: string
           maxLength: 2000
           title: Answer
+          default: ''
+        context_token:
+          type: string
+          maxLength: 1024
+          title: Context Token
           default: ''
       additionalProperties: false
       type: object
