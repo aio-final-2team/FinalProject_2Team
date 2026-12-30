@@ -55,7 +55,7 @@ export default function V2T22All() {
   return (
     <>
       <header className="hd"><div className="f1"><h1>전체</h1>{sub && <p className="sub num">{sub}</p>}</div><div className="acts"><AddButton /></div></header>
-      <main className="main" style={{ gap: "10px" }}>
+      <main className="main">
         <label className="srch" role="search"><Ic><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></Ic>
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="기능 이름으로 찾기 (예: 일정, 동의)" aria-label="기능 찾기" style={{ flex: 1, minWidth: 0, border: 0, outline: 0, background: "transparent", font: "inherit", color: "var(--ink)" }} />
         </label>
@@ -63,7 +63,7 @@ export default function V2T22All() {
           const last = i === groups.length - 1 && theme;
           return (g.rows.length > 0 || last) && (
             <Fragment key={g.name}>
-              <p className="gt" style={{ fontSize: "16px" }}>{g.name}</p>
+              <p className="gt">{g.name}</p>
               <section className="card flush"><div className="list">
                 {g.rows.map((r) => (
                   <Link key={r.to} to={r.to} className="li">

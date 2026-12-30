@@ -15,6 +15,7 @@ import { MIXED, allNames, draftReasons, editOnly, inboxReply, mixedNames, replyC
 import { Back, Chev } from "./Icons";
 import { EvidenceChips, type Evidence } from "./media";
 import { Facts, OnCard, OnSay, Fail, LoadFail, Who } from "./OnState";
+import { useLatest } from "./keepScroll";
 import { hm, mdText } from "./when";
 import { useToast } from "@/components/Toast";
 import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
@@ -207,20 +208,8 @@ export default function ThreadV2() {
   const answered = useAiAnswered(d?.card.kind === "director_report").data;
   /* 12/22: 메신저처럼 처음 열면 맨 아래(최근 글과 AI 요청)가 보이게 */
   const mainRef = useRef<HTMLElement>(null);
-  const loaded = !!d;
-  useEffect(() => {
-    const main = mainRef.current;
-    if (!loaded || !main) return;
-    const down = () => { for (const el of [main, document.scrollingElement]) if (el) el.scrollTop = el.scrollHeight; };
-    down();
-    /* 상담 부탁과 이어 간 카드는 글보다 늦게 온다. 입력창에 가려지지 않게, 손을 대기 전까지 맨 아래를 따라간다 */
-    const mo = new MutationObserver(down);
-    mo.observe(main, { childList: true, subtree: true, attributes: true, attributeFilter: ["style"] });
-    const stop = () => mo.disconnect();
-    const on = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
-    on.forEach((e) => window.addEventListener(e, stop, { passive: true }));
-    return () => { stop(); on.forEach((e) => window.removeEventListener(e, stop)); };
-  }, [loaded, cardId, mixed.length]);
+  const lock = useRef(false); /* 버튼이 잠긴 모양으로 바뀌기 전에 한 번 더 눌려도 한 번만 보낸다 */
+  const latest = useLatest(mainRef, !!d, cardId, d?.messages.length ?? 0);
   if (!d) return (
     <>
       <header className="hd sm"><div className="f1"><Link to={back.to} className="back"><Back />{back.label}</Link><h1> </h1></div></header>
@@ -250,18 +239,18 @@ export default function ThreadV2() {
     } else setSendError(error instanceof ApiError && error.status < 500 && error.message ? error.message : fallback); /* 서버가 멈췄거나 인터넷이 끊기면 무엇이 안 됐는지로 알린다 */
   };
   const send = async () => {
-    if (busy) return;
-    setBusy(true); setSendError("");
+    if (lock.current) return;
+    lock.current = true; setBusy(true); setSendError("");
     try {
       await api(`/api/v1/cards/${cardId}/decisions`, { method: "POST", body: JSON.stringify({ version: d.card.version, decision: changed ? "edit_approve" : "approve", ...(changed ? { edited_content: { text: draft } } : {}) }) });
       done("보호자에게 보냈어요", mixed.length ? "이 글에 이어 갈 일이 남아 있어요" : undefined);
     } catch (error) {
       failed(error, "보내지 못했어요. 쓴 글은 그대로 있어요. 다시 눌러 주세요.");
-    } finally { setBusy(false); }
+    } finally { lock.current = false; setBusy(false); }
   };
   const book = async () => {
-    if (busy || picked === undefined) return;
-    setBusy(true); setSendError("");
+    if (lock.current || picked === undefined) return;
+    lock.current = true; setBusy(true); setSendError("");
     try {
       await api(`/api/v1/cards/${cardId}/bookings`, { method: "POST", body: JSON.stringify({ version: d.card.version, slot_id: picked }) });
       /* 12/22 확정하면 그 상담 화면으로 이어진다(들어가기·늦어짐·녹음은 거기서) */
@@ -269,7 +258,7 @@ export default function ThreadV2() {
       done("상담 시간을 확정했어요", undefined, rid ? `/teacher/consults/${rid}` : undefined);
     } catch (error) {
       failed(error, "상담 시간을 확정하지 못했어요. 다시 눌러 주세요.");
-    } finally { setBusy(false); }
+    } finally { lock.current = false; setBusy(false); }
   };
   const DONE: Partial<Record<SheetKind, (b: ActionBody) => [string, string?]>> = {
     escalate: () => ["원장님께 보고했어요"],
@@ -289,15 +278,15 @@ export default function ThreadV2() {
   };
   /* 시트 없이 바로 하는 행동(일반으로·재개·원장님께 보고·이유 없이 처리 완료) */
   const quick = async (path: "reclassify" | "decisions", body: object, ok?: string) => {
-    if (busy) return;
-    setBusy(true); setSendError("");
+    if (lock.current) return;
+    lock.current = true; setBusy(true); setSendError("");
     try {
       await api(`/api/v1/cards/${cardId}/${path}`, { method: "POST", body: JSON.stringify({ version: d.card.version, ...body }) });
       refresh();
       if (ok) done(ok);
     } catch (error) {
       failed(error, "처리하지 못했어요. 다시 눌러 주세요.");
-    } finally { setBusy(false); }
+    } finally { lock.current = false; setBusy(false); }
   };
   /* AI가 부탁한 확인도 이 글에서 끝낸다(12/28 성주: 한 가지 일은 한 화면에서만) */
   const check = (r: StaffReview, action: ReviewAction, ok = ACTION[action].done) => {
@@ -552,6 +541,7 @@ export default function ThreadV2() {
             </div>
           </details>
         )}
+        {latest.fresh && <button type="button" className="newmsg" style={{ bottom: barH + 8 }} onClick={() => latest.down(true)}>새 말 보기<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6" /></svg></button>}
       </main>
       <div className="bbar" ref={barRef} style={!sendError && (sent || (closed && !moved && !wrap && !idle)) ? { display: "none" } : undefined}>
         {sent ? null : idle ? (

@@ -75,7 +75,7 @@ export default function HomeV2() {
                 {note ? <TodayNote note={note} /> : (
                   <div className="card h-wait">
                     <Buddy face="waiting" className="size-11 shrink-0" />
-                    <div style={{ minWidth: 0 }}><h3>아직 오늘 알림장이 오지 않았어요</h3><p className="muted">선생님이 보내면 여기에 바로 보여요.</p></div>
+                    <div style={{ minWidth: 0 }}><h3>아직 도착하지 않았어요</h3><p className="muted">선생님이 보내면 여기에 바로 보여요.</p></div>
                   </div>
                 )}
               </section>
@@ -104,13 +104,13 @@ export default function HomeV2() {
 /** P3 오늘 알림장 카드 */
 function TodayNote({ note }: { note: DailyNote }) {
   const photo = note.photos?.[0];
+  const preview = noMd(noteItem(note, "child") || noteItem(note, "day")) || "알림장 내용 보기";
   return (
-    <Link className="card" to={`/parent/notes/${note.note_date}`} style={{ textDecoration: "none", color: "inherit", padding: 0, overflow: "hidden", gap: 0 }}>
-      {photo && <AuthPhoto photo={photo} alt={photo.caption || "오늘의 대표 사진"} className="photo full flat" fit="contain" />}
-      <div style={{ padding: 16, display: "flex", flexDirection: "column", gap: 8 }}>
-        <div className="between"><h3>오늘 알림장이 왔어요</h3>{note.corrected_at ? <span className="pill ai">고친 내용 있음</span> : <span className="pill now">새 글</span>}</div>
-        <p className="muted">{noMd(noteItem(note, "child") || noteItem(note, "day"))}</p>
-        <p className="small">선생님 · {hm(note.sent_at)}</p>
+    <Link className="card today-note-card" to={`/parent/notes/${note.note_date}`}>
+      {photo && <AuthPhoto photo={photo} alt={photo.caption || "오늘의 대표 사진"} className="photo today-note-thumb" fit="contain" />}
+      <div className="today-note-copy">
+        <h3>{preview}</h3>
+        <div className="today-note-meta"><p className="small">선생님 · {hm(note.sent_at)}</p>{note.corrected_at && <span className="pill ai">고친 내용 있음</span>}</div>
       </div>
     </Link>
   );
@@ -175,7 +175,7 @@ function PastNotes({ childId }: { childId: string }) {
   return (
     <section className="grp" aria-label="지난 알림장">
       <button type="button" className="fold" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-        <span>지난 알림장</span><span className="fold-r">{open && !loading ? <small>{(qs.data?.pages.length ?? 0) > 1 ? "불러온 알림장" : "최근 2주"} {notes.length}개</small> : null}<span className={open ? "chev up" : "chev"}>{Ic.chev}</span></span>
+        <span>지난 알림장</span><span className="fold-r">{open && notes.length ? <small>{(qs.data?.pages.length ?? 0) > 1 ? "불러온 알림장" : "최근 2주"} {notes.length}개</small> : null}<span className={open ? "chev up" : "chev"}>{Ic.chev}</span></span>
       </button>
       {open && (loading && !notes.length ? <div className="skel" style={{ height: 120 }} /> : notes.length ? (
         /* 12/23 성주 A안: 주별로 묶고, 줄은 날짜(숫자·요일) + 한 줄 내용으로 높이를 맞춘다. 달은 주 제목에서 한 번만 */
@@ -201,7 +201,7 @@ function PastNotes({ childId }: { childId: string }) {
         <button type="button" className="btn ghost" disabled={qs.isFetching} onClick={() => qs.isFetchNextPageError ? qs.fetchNextPage() : qs.refetch()}>다시 불러오기</button>
       </> : qs.hasNextPage ? (
         <button type="button" className="btn ghost" disabled={qs.isFetching} onClick={() => qs.fetchNextPage()}>{qs.isFetching ? "불러오는 중…" : "더 보기"}</button>
-      ) : <p className="small" style={{ textAlign: "center", margin: 0 }}>더 지난 알림장은 없어요</p>)}
+      ) : notes.length ? <p className="small" style={{ textAlign: "center", margin: 0 }}>더 지난 알림장은 없어요</p> : null)}
     </section>
   );
 }

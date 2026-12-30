@@ -89,7 +89,7 @@ function EdgeBack() {
     const put = (x: number, anim: boolean) => {
       if (!box || reduced()) return;
       moved.current = box;
-      box.style.transition = anim ? "transform .24s cubic-bezier(.32,.72,0,1)" : "none";
+      box.style.transition = anim ? "transform var(--dur-move) var(--ease-out)" : "none";
       box.style.transform = x ? `translateX(${x}px)` : "";
     };
     const go = () => {

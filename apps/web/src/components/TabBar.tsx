@@ -32,11 +32,11 @@ export function TabBar({ items, center, extra, className = "" }: { items: TabIte
     <nav data-bottom-bar className={`glass fixed inset-x-0 bottom-0 z-30 mx-auto grid grid-flow-col items-end bg-bar pb-[max(10px,env(safe-area-inset-bottom))] pt-2 shadow-[0_-1px_0_var(--sep)] backdrop-blur-xl backdrop-saturate-[1.8] ${className}`} aria-label="주 메뉴">
       {left.map(tab)}
       {center?.mascot && (
-        /* 대표 캐릭터('온' 심볼)가 탭 사이에 둥둥 떠 있다. 눈을 깜빡이고 눈동자를 좌우로 굴린다 */
+        /* 대표 캐릭터('온' 심볼)가 탭 사이에 솟아 있다. 눈만 움직이고, 어느 탭에서나 크기와 자리는 같다(12/30) */
         <Link to={center.to} aria-current={tabOn(pathname, { to: center.to }) ? "page" : undefined} className={`${cell} ${tabOn(pathname, { to: center.to }) ? "text-accent" : "text-ink2"}`}>
           {center.mascot === "buddy"
             ? <BuddyMotion face="ring" className="-mt-8 size-[56px] drop-shadow-[0_6px_10px_rgba(36,64,200,.28)] dark:drop-shadow-none" />
-            : <SymbolMark motion="curious" className="m-float -mt-7 size-[54px] drop-shadow-[0_6px_10px_rgba(36,64,200,.28)] dark:drop-shadow-none" />}
+            : <SymbolMark motion="curious" className="-mt-7 size-[54px] drop-shadow-[0_6px_10px_rgba(36,64,200,.28)] dark:drop-shadow-none" />}
           {center.label}
         </Link>
       )}

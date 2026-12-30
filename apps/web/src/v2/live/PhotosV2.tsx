@@ -204,6 +204,8 @@ function Day({ cls, today, sel, focus, stepFocus }: { cls: string; today: string
 
   /* 잘못 올린 사진 지우기(DELETE /class-photos/{id}) */
   const removePhoto = async (id: string) => { await remove.mutateAsync(id); };
+  const lock = useRef(false); /* 두 번 눌려도 한 번만 보낸다 */
+  const once = (run: () => Promise<void>) => { if (lock.current) return; lock.current = true; void run().finally(() => { lock.current = false; }); };
   const doSend = async () => {
     const sentIds: string[] = [];
     setSendError("");
@@ -212,7 +214,7 @@ function Day({ cls, today, sel, focus, stepFocus }: { cls: string; today: string
         await publish.mutateAsync(ids);
         sentIds.push(...ids);
       }
-      setSheet(null); setOff({}); toast({ kind: "ok", title: `${sendIds.length}장을 ${homes}가정 앨범에 보냈어요.` });
+      sc.leave(); setOff({}); toast({ kind: "ok", title: `${sendIds.length}장을 ${homes}가정 앨범에 보냈어요` });
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {
         const faces = (error.details as { faces?: { photo_id?: string; face_id?: string }[] } | undefined)?.faces ?? [];
@@ -249,7 +251,7 @@ function Day({ cls, today, sel, focus, stepFocus }: { cls: string; today: string
       }));
       await post.mutateAsync({ body: text.trim(), files, tags: postIds.map((id) => groups.filter((g) => g.photo_ids.includes(id)).map((g) => g.child_id)) });
       setSheet(null); setPick([]);
-      if (fromFeed) nav("/teacher/feed"); else toast({ kind: "ok", title: `반 피드에 사진 ${files.length}장을 올렸어요.` });
+      if (fromFeed) nav("/teacher/feed"); else toast({ kind: "ok", title: `반 피드에 사진 ${files.length}장을 올렸어요` });
     } catch {
       setSendError("반 피드에 올리지 못했어요. 다시 눌러 주세요.");
     }
@@ -302,7 +304,7 @@ function Day({ cls, today, sel, focus, stepFocus }: { cls: string; today: string
   const tagSc = useSheetDrag(() => setTagging(null));
   return (
     <section ref={boxRef} aria-label={`${selLabel} 사진`} className={isToday ? undefined : "card"} style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr)", gap: isToday ? 12 : 10, scrollMarginTop: 12 }}>
-      <div className="sh">
+      <div className="sh" style={isToday ? { marginBottom: -4 } : undefined}>
         <div className="f1" style={{ minWidth: 0 }}>
           <h2>{isToday ? "오늘 사진" : dayLong(sel)}</h2>
           {items.length > 0 && <p className="cap num" style={{ marginTop: 2, fontSize: 13 }}>{status.count}</p>}
@@ -449,9 +451,12 @@ function Day({ cls, today, sel, focus, stepFocus }: { cls: string; today: string
                     {dayLine && text === dayLine && <p className="cap">알림장 '오늘 하루'에서 가져왔어요.</p>}
                   </>
                 )}
+                <div className="row" style={{ gap: 8, flex: "none" }}>
+                <button type="button" className="btn gray" style={{ height: 52, flex: 1 }} disabled={publish.isPending || post.isPending} onClick={() => void sc.close()}>취소하기</button>
                 {home
-                  ? <button type="button" className="b1" style={{ flex: "none", ...dimIf(!!sendIds.length && !publish.isPending) }} disabled={!sendIds.length || publish.isPending} onClick={doSend}>{publish.isPending ? "보내는 중" : `${sendIds.length}장 · ${homes}가정에 보내기`}</button>
-                  : <button type="button" className="b1" style={{ flex: "none", ...dimIf(!!chosen.length && !!text.trim() && !post.isPending) }} disabled={!chosen.length || !text.trim() || post.isPending} onClick={doPost}>{post.isPending ? "올리는 중" : !text.trim() ? "글을 적어 주세요" : `${chosen.length}장 올리기`}</button>}
+                  ? <button type="button" className="b1" style={{ flex: 2, ...dimIf(!!sendIds.length && !publish.isPending) }} disabled={!sendIds.length || publish.isPending} onClick={() => once(doSend)}>{publish.isPending ? "보내는 중" : `${sendIds.length}장 · ${homes}가정에 보내기`}</button>
+                  : <button type="button" className="b1" style={{ flex: 2, ...dimIf(!!chosen.length && !!text.trim() && !post.isPending) }} disabled={!chosen.length || !text.trim() || post.isPending} onClick={() => once(doPost)}>{post.isPending ? "올리는 중" : !text.trim() ? "글을 적어 주세요" : `${chosen.length}장 올리기`}</button>}
+                </div>
                 {sendError && <Fail>{sendError}</Fail>}
                 {home && sendError && blocked.length > 0 && <Link to={`/teacher/photos/faces${isToday ? "" : `?date=${sel}`}`} className="btn" style={{ flex: "none", height: 48 }}>사진 속 아이 확인하기</Link>}
               </>
@@ -486,7 +491,7 @@ export default function PhotosV2() {
       <main className="main">
         <Day key={`${cls}:${today}`} cls={cls} today={today} sel={today} stepFocus={step && sel === today} />
         <section aria-label="지난 사진" style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr)", gap: 12, marginTop: 8 }}>
-          <div className="sh"><h2>지난 사진</h2></div>
+          <div className="sh" style={{ marginBottom: -4 }}><h2>지난 사진</h2></div>
           {shown.map((d) => <Day key={`${cls}:${d}`} cls={cls} today={today} sel={d} focus={d === sel && !loading} />)}
           {broken.length > 0 && <LoadFail title="지난 사진을 모두 불러오지 못했어요" onRetry={() => broken.forEach((q) => void q.refetch())} />}
           {!shown.length && !loading && !broken.length && <p className="cap">지난 {span}일 동안 올린 사진이 없어요.</p>}
