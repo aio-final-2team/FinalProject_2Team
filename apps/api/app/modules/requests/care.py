@@ -69,7 +69,12 @@ def _guardians(connection, org_id, child_id):
 def guardians(user, child_id):
     with transaction() as connection:
         scope.child_in_scope(user, child_id, connection=connection)
-        return {"items": _guardians(connection, user.org_id, child_id)}
+        bus = _outbound_bus(connection, user.org_id, child_id)
+        return {
+            "items": _guardians(connection, user.org_id, child_id),
+            "outbound_bus_assigned": bus is not None,
+            "outbound_bus_stop_name": bus["stop_name"] if bus else None,
+        }
 
 
 def validate_guardian(connection, user, child_id, guardian_id):

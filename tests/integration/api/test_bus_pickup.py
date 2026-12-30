@@ -107,6 +107,10 @@ def test_assigned_bus_pickup_has_no_unregistered_warning_and_keeps_route_info(
     client, parent, teacher, director, care_backend,
 ):
     """[TEST] 하원 버스가 배정된 아이의 버스 하원은 미등록 경고가 뜨지 않고 노선·정류장이 함께 보여요."""
+    guard = client.get(f"{BASE}/children/{seed.CHILD}/pickup-guardians", headers=parent).json()
+    assert guard["outbound_bus_assigned"] is True
+    assert guard["outbound_bus_stop_name"] == "가상 놀이터(가상)"
+
     rid = create_pickup(client, parent)
     care = client.get(f"{BASE}/requests/{rid}", headers=teacher).json()["care"]
     assert care["pickup_method"] == "bus"
@@ -137,6 +141,10 @@ def test_inbound_only_child_is_flagged_as_unassigned_outbound_bus(
 ):
     """[TEST] 등원 버스만 있고 하원 버스가 없는 아이도 미배정으로 구분하며 사람 미등록 알림은 보내지 않아요."""
     drop_outbound_bus(care_backend, seed.CHILD)
+    guard = client.get(f"{BASE}/children/{seed.CHILD}/pickup-guardians", headers=parent).json()
+    assert guard["outbound_bus_assigned"] is False
+    assert guard["outbound_bus_stop_name"] is None
+
     rid = create_pickup(client, parent)
     care = client.get(f"{BASE}/requests/{rid}", headers=teacher).json()["care"]
     assert care["pickup_method"] == "bus"

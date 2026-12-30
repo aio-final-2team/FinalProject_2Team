@@ -49,7 +49,7 @@ const careSectionMod = await fixture(sectionSource, {
 
 const { default: Buddy } = await fixture(`export { default } from '@/v2/parent/BuddyV2';`, {
   react: `export * from 'react'; export const useState = v => globalThis.hooks.state(v), useRef = v => globalThis.hooks.ref(v), useEffect = () => {}, useLayoutEffect = () => {}, useMemo = f => f();`,
-  '@tanstack/react-query': 'export const useQuery = () => ({ isSuccess: true, data: globalThis.busData ?? { stops: [] } }), useMutation = () => ({}), useQueryClient = () => ({ getQueryData: () => undefined });',
+  '@tanstack/react-query': 'export const useQuery = () => ({ isSuccess: true, data: globalThis.busData ?? { outbound_bus_assigned: false } }), useMutation = () => ({}), useQueryClient = () => ({ getQueryData: () => undefined });',
   'react-router': 'export const useSearchParams = () => [new URLSearchParams(globalThis.params)];',
   '@/api/client': 'export class ApiError extends Error {}; export const api = () => Promise.resolve({});',
   '@/api/notes': 'export const useNoteReply = () => ({});',
@@ -146,7 +146,7 @@ test('[TEST] 원장 화면은 배정 버스에 경고를 띄우지 않고 미배
 
 test('[TEST] 묻고 전하기 확인 카드는 AI 값이나 단추로만 통학버스를 고르고 글 속 낱말은 찾지 않아요', async () => {
   globalThis.busCreated = [];
-  globalThis.busData = { stops: [] };
+  globalThis.busData = { outbound_bus_assigned: false };
   const withAi = makeDraft({ kind: 'pickup', body: '내일 16시에 하원해요', date: '2026-12-31', parsed: true, fill: { pickup_method: 'bus' } });
   const treeAi = withAi();
   assert.equal(find(treeAi, (n) => n.props?.['aria-label'] === '오는 분'), undefined);

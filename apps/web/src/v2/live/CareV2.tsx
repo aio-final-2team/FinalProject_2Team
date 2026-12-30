@@ -56,7 +56,7 @@ const today = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 1
 /** 끝난 일 한 줄: 투약 완료는 단추 누른 시각이 아니라 선생님이 적은 실제 시각만 보여 준다 */
 const doneLine = (c: CareItem) => {
   if (c.status === "completed" && c.type === "medication") {
-    return c.actual_time ? `${c.actual_time} 투약 · ${term(c.status_label)}` : term(c.status_label);
+    return c.actual_time ? `${c.actual_time} ${term(c.status_label)}` : term(c.status_label);
   }
   return [hm(c.completed_at ?? c.updated_at), term(c.status_label)].filter(Boolean).join(" · ");
 };
@@ -328,17 +328,17 @@ export function CareSheet({ c, busy, saved, fail, onClose, onAct }: { c: CareIte
 function CareFacts({ c, changed }: { c: CareItem; changed: Set<string> }) {
   if (isBusPickup(c)) {
     return (
-      <dl style={{ flex: "none", margin: 0, display: "grid", gridTemplateColumns: "68px 1fr", gap: "6px 10px", fontSize: 15, lineHeight: 1.45 }}>
+      <dl style={{ flex: "none", margin: 0, display: "grid", gridTemplateColumns: "auto 1fr", gap: "6px 12px", fontSize: 15, lineHeight: 1.45 }}>
         <div style={{ display: "contents" }}>
-          <dt style={{ color: "var(--ink2)" }}>하원 방법</dt>
+          <dt style={{ color: "var(--ink2)", whiteSpace: "nowrap" }}>하원 방법</dt>
           <dd style={{ margin: 0, fontWeight: 700 }}>통학버스{changed.has("pickup_method") && <span className="chip blue" style={{ marginLeft: 6 }}>고침</span>}</dd>
         </div>
         <div style={{ display: "contents" }}>
-          <dt style={{ color: "var(--ink2)" }}>배정 정류장</dt>
+          <dt style={{ color: "var(--ink2)", whiteSpace: "nowrap" }}>배정 정류장</dt>
           <dd style={{ margin: 0, fontWeight: 700, color: c.bus_stop_name ? undefined : "var(--danger)" }}>{c.bus_stop_name || "하원 버스 미배정"}</dd>
         </div>
         <div style={{ display: "contents" }}>
-          <dt style={{ color: "var(--ink2)" }}>시간</dt>
+          <dt style={{ color: "var(--ink2)", whiteSpace: "nowrap" }}>시간</dt>
           <dd style={{ margin: 0, fontWeight: 700, color: c.pickup_time?.trim() ? undefined : "var(--ink3)" }}>{c.pickup_time?.trim() || "비어 있어요"}{changed.has("pickup_time") && <span className="chip blue" style={{ marginLeft: 6 }}>고침</span>}</dd>
         </div>
       </dl>

@@ -93,13 +93,13 @@ test('[TEST] 담임 완료 시트는 누른 시각 대신 실제 먹인 시각�
   const withTime = careV2Mod.renderSheet({
     ...baseMed,
     status: 'completed',
-    status_label: '완료',
+    status_label: '투약 완료',
     next_action: null,
     completed_at: '2026-12-30T13:15:00+09:00',
     actual_time: '12:40',
     result_line: '12:40에 투약했어요',
   });
-  assert.match(withTime, /12:40 투약 · 완료/);
+  assert.match(withTime, /12:40 투약 완료/);
   assert.match(withTime, /12:40에 투약했어요/);
   assert.doesNotMatch(withTime, /13:15/);
 

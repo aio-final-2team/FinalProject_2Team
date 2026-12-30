@@ -164,6 +164,8 @@ class PickupGuardian(BaseModel):
 
 class PickupGuardiansOut(BaseModel):
     items: list[PickupGuardian]
+    outbound_bus_assigned: bool | None = Field(default=None, description="아이의 하원 통학버스 배정 여부")
+    outbound_bus_stop_name: str | None = Field(default=None, description="배정된 하원 통학버스 정류장 이름")
 
 
 class CareUndone(BaseModel):

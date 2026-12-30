@@ -468,9 +468,9 @@ function Draft({ kind: first, body: firstBody, date, dates: firstDates, closed: 
   const care: CareInput = useMemo(() => careFrom(late ?? fill), [body, fill, first, keep, late, said, typed, unread]);
   const isBus = kind === "pickup" && care.pickup_method === "bus";
   const busInfo = useQuery({
-    queryKey: ["bus", childId],
+    queryKey: ["pickup-bus", childId],
     enabled: isBus && !!childId,
-    queryFn: () => api<{ stops?: { name: string }[] }>(`/api/v1/children/${childId}/bus`),
+    queryFn: () => api<{ outbound_bus_assigned?: boolean | null; outbound_bus_stop_name?: string | null }>(`/api/v1/children/${childId}/pickup-guardians`),
   });
   shown.current = JSON.stringify([kind, saying, mine, dropped, care, meds]);
   const changeMeds = (next: Med[]) => {
@@ -621,7 +621,8 @@ function Draft({ kind: first, body: firstBody, date, dates: firstDates, closed: 
             <button type="button" className={`chip${!isBus ? " on" : ""}`} aria-pressed={!isBus} onClick={() => setCare({ pickup_method: "person" })}>직접 하원</button>
             <button type="button" className={`chip${isBus ? " on" : ""}`} aria-pressed={isBus} onClick={() => dropWho({ pickup_method: "bus", pickup_name: undefined, pickup_relation: undefined })}>통학버스</button>
           </span>
-          {isBus && busInfo.isSuccess && !(busInfo.data?.stops?.length) && <p className="small" role="status" style={{ margin: "4px 0 0", color: "var(--danger)" }}>하원 통학버스 배정이 등록돼 있지 않아요. 선생님이 먼저 확인해요.</p>}
+          {isBus && busInfo.isSuccess && busInfo.data?.outbound_bus_assigned === false && <p className="small" role="status" style={{ margin: "4px 0 0", color: "var(--danger)" }}>하원 통학버스 배정이 등록돼 있지 않아요. 선생님이 먼저 확인해요.</p>}
+          {isBus && busInfo.isSuccess && busInfo.data?.outbound_bus_assigned === true && busInfo.data.outbound_bus_stop_name && <p className="small" style={{ margin: "4px 0 0" }}>배정 정류장: {busInfo.data.outbound_bus_stop_name}</p>}
         </dd></>}
         {many && <><dt>약</dt><dd><Meds meds={meds} fields={CARE.medication!} days={days.length} onChange={changeMeds} /></dd></>}
         {!many && CARE[kind]?.filter((f) => !(isBus && (f.key === "pickup_name" || f.key === "pickup_relation"))).map((f) => {

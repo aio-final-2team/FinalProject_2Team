@@ -55,11 +55,14 @@ def guardians(user, child_id):
             store.deny(user)
     else:
         store.classroom_in_scope(user, child.classroom_id)
+    bus = _outbound_bus(user.org_id, child_id)
     return {"items": sorted([{"id": u.id, "display_name": u.display_name,
                               "relation": relation_of(child_id, u.id)}
                              for u in store.state().users.values() if u.id in child.guardian_ids
                              and u.org_id == child.org_id and u.is_active and u.role == "parent"],
-                            key=lambda u: (u["display_name"], str(u["id"])))}
+                            key=lambda u: (u["display_name"], str(u["id"]))),
+            "outbound_bus_assigned": bus is not None,
+            "outbound_bus_stop_name": bus["stop_name"] if bus else None}
 
 
 def validate_guardian(user, child_id, guardian_id):
