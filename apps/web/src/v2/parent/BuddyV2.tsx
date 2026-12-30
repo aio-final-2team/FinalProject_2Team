@@ -182,8 +182,7 @@ export default function BuddyV2() {
     const next = ts.map((t) => {
       const d = t.draft;
       const same = child?.id && old?.childId === child.id && old.kind === d?.kind;
-      // 새 투약 값이 하나라도 있으면 앞 약·양·시간 전체를 이어받지 않는다.
-      const keep = same && !(d?.kind === "medication" && Object.values(d.fill ?? {}).some(Boolean)) ? old.care : undefined;
+      const keep = same ? old.care : undefined;
       return { ...t, id: id.current++, ...(d ? { draft: { ...d, keep: d.keep ?? keep } } : {}) };
     });
     setTurns((x) => [...x.filter((t) => !t.draft), ...next]);
@@ -217,10 +216,14 @@ export default function BuddyV2() {
   /** AI가 고른 계획. AI를 못 쓰면 낱말 대역으로 같은 모양을 만든다. 서버의 답을 받지 못했으면 null */
   const planFor = async (q: string, target?: Sent): Promise<Plan | null> => {
     const recent = said.current.slice(-3);
+    /* 아직 보내지 않은 하원·투약 카드는 AI도 알아야 "4시 반으로 바꿔 주세요"를 그 카드 이야기로 읽는다. 등록 번호는 보내지 않는다 */
+    const open = pending.current;
+    const openCard = open && open.childId === child?.id && (open.kind === "pickup" || open.kind === "medication")
+      ? { type: open.kind, care: { ...open.care, pickup_guardian_id: undefined } } : undefined;
     said.current = [...said.current, q].slice(-3);
     let ai: Plan | null = null;
     try {
-      ai = await api<Plan>("/api/v1/parent/ask", { method: "POST", signal: AbortSignal.timeout(8000), body: JSON.stringify({ child_id: child!.id, text: q, recent, opened_note_date: noteDate, previous_look: shown.current, ...(target ? { just_sent: justSent(target) } : {}) }) });
+      ai = await api<Plan>("/api/v1/parent/ask", { method: "POST", signal: AbortSignal.timeout(8000), body: JSON.stringify({ child_id: child!.id, text: q, recent, opened_note_date: noteDate, previous_look: shown.current, ...(target ? { just_sent: justSent(target) } : {}), ...(openCard ? { open_card: openCard } : {}) }) });
     } catch (e) {
       /* 서버가 답한 오류만 아래 대역으로 */
       if (!(e instanceof ApiError)) { said.current = said.current.filter((s) => s !== q); return null; }
@@ -457,8 +460,9 @@ function Draft({ kind: first, body: firstBody, date, dates: firstDates, closed: 
       if (t) c.pickup_time = t;
     }
     if (first === "medication" && said && !c.medication_time) c.medication_time = said;
-    /* 앞 카드 값은 새 글과 섞여도 되는 것만 잇는다. 사람이 바뀌면 앞사람의 이름·관계·등록 번호를, 시간을 다시 말했으면 앞 시간을, 새 약 값이 있으면 앞 약을 모두 뺀다 */
-    const old: CareInput = first === "medication" && Object.values(c).some(Boolean) ? {} : { ...keep };
+    /* 앞 카드 값은 새 글과 섞여도 되는 것만 잇는다. 사람이 바뀌면 앞사람의 이름·관계·등록 번호를, 시간을 다시 말했으면 앞 시간을, 약 이름이 바뀌면 앞 약의 양·시간을 뺀다(다른 약 값이 섞이지 않게, #834) */
+    const old: CareInput = { ...keep };
+    if (c.medication_name && c.medication_name !== old.medication_name) { delete old.medication_dose; delete old.medication_time; }
     if (c.pickup_name || c.pickup_relation) { delete old.pickup_name; delete old.pickup_relation; delete old.pickup_guardian_id; }
     if (unread) delete old.pickup_time;
     return { ...old, ...c, ...typed };

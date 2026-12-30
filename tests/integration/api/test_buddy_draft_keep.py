@@ -25,7 +25,7 @@ def scene(request):
         user = dict(id="parent-test", org_id="org-test", role="parent", display_name="[TEST] 보호자",
                     classroom_ids=[], consents_complete=True)
         kids = [dict(id=f"child-{n}", display_name=f"[TEST] 아이{n}") for n in (1, 2)]
-        state = dict(kind="pickup", care={}, look=[], asked=[], notes=[], replies=[], detail={}, messages=[], writes=[], errors=[])
+        state = dict(kind="pickup", care={}, look=[], asked=[], notes=[], asks=[], replies=[], detail={}, messages=[], writes=[], errors=[])
         page.on("pageerror", lambda error: state["errors"].append(str(error)))
 
         def route(r):
@@ -45,6 +45,7 @@ def scene(request):
                 return r.fulfill(json={"items": [dict(id="guardian-test", display_name="[TEST] 김봄", relation="엄마")]})
             if url.path.endswith("/parent/ask"):
                 state["asked"].append(r.request.post_data_json["text"])
+                state["asks"].append(r.request.post_data_json)
                 return r.fulfill(json={"source": "ai", "look": state["look"], "risk_level": "normal", "send": state["kind"] and {
                     "type": state["kind"], "date": None, "care": state["care"]}})
             if url.path.endswith("/replies") and r.request.method == "POST":
@@ -100,6 +101,8 @@ def test_pickup_keeps_unsent_fields_and_prefers_new_server_values(scene):
     card.get_by_label("관계", exact=True).fill("엄마")
     card.get_by_label("시간", exact=True).fill("23:50")
     card = say(page, "[TEST] 하원 부탁을 덧붙여요")
+    assert state["asks"][-1]["open_card"] == {"type": "pickup", "care": {"pickup_name": "[TEST] 김봄",
+                                                                       "pickup_relation": "엄마", "pickup_time": "23:50"}}
     photo(page)
     assert card.get_by_label("오는 분", exact=True).input_value() == "[TEST] 김봄"
     assert card.get_by_label("시간", exact=True).input_value() == "23:50"
@@ -159,24 +162,39 @@ def test_sent_card_never_inherits(scene):
     assert len(state["writes"]) == 1
     page.get_by_role("button", name="다른 내용 새로 말하기", exact=True).click()
     card = say(page, "[TEST] 새 하원 부탁이에요")
+    assert "open_card" not in state["asks"][-1]
     assert card.get_by_label("오는 분", exact=True).input_value() == ""
     assert card.get_by_label("시간", exact=True).input_value() == ""
 
 
-def test_medication_keeps_only_when_no_new_medication_field_exists(scene):
+def test_medication_keeps_other_fields_unless_name_changes(scene):
     page, state = scene
     for care, body, expected in [
         ({}, "[TEST] 부탁을 덧붙여요", ("[TEST] 시럽", "5ml", "점심 먹은 뒤")),
         ({"medication_name": "새약"}, "[TEST] 새약 부탁해요", ("새약", "", "")),
-        ({"medication_dose": "2ml"}, "[TEST] 2ml 부탁해요", ("", "2ml", "")),
-        ({"medication_time": "간식 먹은 뒤"}, "[TEST] 간식 먹은 뒤 부탁해요", ("", "", "간식 먹은 뒤")),
+        ({"medication_dose": "2ml"}, "[TEST] 2ml 부탁해요", ("[TEST] 시럽", "2ml", "점심 먹은 뒤")),
+        ({"medication_time": "간식 먹은 뒤"}, "[TEST] 간식 먹은 뒤 부탁해요", ("[TEST] 시럽", "5ml", "간식 먹은 뒤")),
     ]:
         card = open_card(page, "medication")
         for label, value in zip(("약", "양", "시간"), ("[TEST] 시럽", "5ml", "점심 먹은 뒤")):
             card.get_by_label(label, exact=True).fill(value)
         state.update(kind="medication", care=care)
         card = say(page, body)
+        assert state["asks"][-1]["open_card"] == {"type": "medication", "care": {
+            "medication_name": "[TEST] 시럽", "medication_dose": "5ml", "medication_time": "점심 먹은 뒤"}}
         assert tuple(card.get_by_label(label, exact=True).input_value() for label in ("약", "양", "시간")) == expected
+
+
+def test_pickup_time_change_keeps_typed_person(scene):
+    page, state = scene
+    card = open_card(page)
+    card.get_by_label("오는 분", exact=True).fill("김하늘")
+    card.get_by_label("관계", exact=True).fill("이모")
+    state["care"] = {}
+    card = say(page, "4시 반으로 바꿔 주세요")
+    assert state["asks"][-1]["open_card"] == {"type": "pickup", "care": {"pickup_name": "김하늘", "pickup_relation": "이모"}}
+    assert [card.get_by_label(label, exact=True).input_value() for label in ("오는 분", "관계", "시간")] == [
+        "김하늘", "이모", "16:30"]
 
 
 def fix(page, body):

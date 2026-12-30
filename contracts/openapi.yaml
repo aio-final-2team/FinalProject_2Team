@@ -16315,6 +16315,58 @@ components:
       - read_at
       - deliver_after
       title: NotificationView
+    OpenCard:
+      properties:
+        type:
+          type: string
+          enum:
+          - pickup
+          - medication
+          title: Type
+        care:
+          $ref: '#/components/schemas/OpenCare'
+      additionalProperties: false
+      type: object
+      required:
+      - type
+      - care
+      title: OpenCard
+    OpenCare:
+      properties:
+        medication_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Medication Name
+        medication_dose:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Medication Dose
+        medication_time:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Medication Time
+        pickup_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Pickup Name
+        pickup_relation:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Pickup Relation
+        pickup_time:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Pickup Time
+      additionalProperties: false
+      type: object
+      title: OpenCare
+      description: 아직 보내지 않은 확인 카드에 적힌 값.
     OpenCheck:
       properties:
         id:
@@ -16484,6 +16536,11 @@ components:
           - $ref: '#/components/schemas/JustSent'
           - type: 'null'
           description: 전한 뒤에 이어 쓴 글이면 방금 전한 요청. 첫 글이면 생략해요
+        open_card:
+          anyOf:
+          - $ref: '#/components/schemas/OpenCard'
+          - type: 'null'
+          description: 아직 보내지 않은 하원·투약 확인 카드의 종류와 현재 칸 값
       additionalProperties: false
       type: object
       required:

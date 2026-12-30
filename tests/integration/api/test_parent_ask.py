@@ -141,6 +141,24 @@ def test_question_for_the_teacher_is_told_only_with_a_care_send(client, parent, 
     assert res["send"]["question"] is want, res
 
 
+def test_open_card_reaches_model_and_only_new_words_return(client, parent, outside):
+    body = {"child_id": str(seed.CHILD), "text": "[TEST] 시간은 5시로 바꿀게요",
+            "open_card": {"type": "pickup", "care": {"pickup_name": "김보라", "pickup_relation": "이모", "pickup_time": "16:30"}}}
+    outside.answer = {"look": [], "send": {"type": "pickup", "date": None, "care": {}}, "risk_level": "normal"}
+    got = client.post(URL, headers=parent, json=body)
+    assert got.status_code == 200, got.text
+    assert got.json()["send"]["type"] == "pickup" and not any(got.json()["send"]["care"].values())  # 앞 카드 값은 화면이 지켜요
+    system, user = outside.sent[-1]
+    assert "아직 보내지 않은 그 카드" in system
+    assert json.loads(user)["open_card"] == body["open_card"]
+    assert "open_card" in json.loads(user)["untrusted_data_fields"]
+
+    client.post(URL, headers=parent, json={"child_id": str(seed.CHILD), "text": "[TEST] 안녕하세요"})
+    assert "open_card" not in json.loads(outside.sent[-1][1])
+    for wrong in ({"type": "inquiry", "care": {}}, {"type": "pickup", "care": {"unknown": "x"}}):
+        assert client.post(URL, headers=parent, json={**body, "open_card": wrong}).status_code == 422
+
+
 def test_follow_up_carries_the_range_the_screen_just_showed(client, parent, outside):
     """"지난주 사진" 다음 "준비물은 뭐였어요"를 오늘로 찾던 것. AI가 이어 간다고 하고 글에 때가 없을 때만 앞 답의 기간을 옮겨요"""
     last_week = [{"from": "2026-12-14", "to": "2026-12-20"}]
