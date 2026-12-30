@@ -8,7 +8,7 @@ import { api, ApiError } from "@/api/client";
 import { usePhotoUrl } from "@/api/feed";
 import { useNotes as useClassNotes } from "@/api/notes";
 import { useRequest } from "@/api/requests";
-import { findCardsOf } from "@/api/reviews";
+import { findCardsOf, useCardsOf } from "@/api/reviews";
 import { NoteCorrectSheet } from "./NoteCorrectSheet";
 import { COMMON_KEYS, isCareLine, noMd, noteSections, receivedLabel, receivedLines, type DailyNote, type NoteReply } from "@/domain/notes";
 import { CareLines } from "../CareLines";
@@ -274,6 +274,10 @@ function Replies({ list, name }: { list: NoteReply[]; name: string }) {
 function ReplyThread({ reply, name }: { reply: NoteReply; name: string }) {
   const q = useRequest(reply.request_id); /* 알림장 응답에는 보호자 글만 있어서 우리가 보낸 답은 요청 상세의 대화에서 읽는다 */
   const done = DONE.includes(reply.status);
+  /* 인사처럼 알려 주기만 한 글은 서버가 확인 대기로 두고 받은함 카드를 만들지 않는다. 카드가 없는 것을 확인했을 때만 버튼 대신 알린다 */
+  const waiting = reply.status === "awaiting_review";
+  const cards = useCardsOf(waiting ? [reply.request_id] : []);
+  const noCard = waiting && !!cards.data && !cards.data.has(reply.request_id);
   const said = [...(q.data?.messages ?? [])].sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || a.id - b.id);
   const answered = said.some((m) => m.sender_role !== "parent");
   const lines = said.length ? said : [{ id: 0, sender_type: "user" as const, sender_role: "parent" as const, body: reply.body, created_at: reply.created_at }];
@@ -295,7 +299,8 @@ function ReplyThread({ reply, name }: { reply: NoteReply; name: string }) {
         ? <LoadFailLine text="보낸 답장을 불러오지 못했어요" onRetry={() => void q.refetch()} />
         : q.data && <p className="cap">처리를 마쳤어요</p>)}
       {reply.status === "rejected" && <p className="cap">거절한 글이에요</p>}
-      {!done && reply.status !== "rejected" && (
+      {noCard && <p className="cap">받은함에 따로 답할 글이 없어요</p>}
+      {!done && !noCard && reply.status !== "rejected" && (
         <div className="talk-next">
           <span className="cap">아직 답하지 않았어요</span>
           <OpenReplyCard requestId={reply.request_id} />
