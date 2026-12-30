@@ -13,7 +13,7 @@ from app import backend
 from app.core import media
 from app.core.errors import ApiError
 
-PHOTO_SECONDS, TRANSITION_SECONDS, MAX_PHOTOS = 2.5, 0.5, 12
+PHOTO_SECONDS, TRANSITION_SECONDS, MIN_PHOTOS, MAX_PHOTOS = 2.5, 0.5, 3, 12
 # ffmpeg 기본(자동)은 컨테이너 cpus 한도를 몰라 서버 코어를 전부 잡아요. 쓸 스레드 수를 서버에 맞춰 정해요.
 THREADS = str(max(1, int(os.getenv("GROWTH_VIDEO_THREADS", "1"))))
 EXPIRED = "사진이 지워졌거나 볼 수 없게 됐어요. 영상을 다시 만들어 주세요."
@@ -36,39 +36,60 @@ def locked(video_id):
         yield videos, videos.get(video_id)
 
 
-def sources(row, viewer=None):
+def source_items(row, viewer=None):
     author = backend.users.get_user(row["requester_id"])
     if author is None or not author.is_active or author.org_id != row["org_id"]:
         raise ApiError(404, "NOT_FOUND")
     backend.feed.guardian_check(author, row["child_id"])
-    paths = []
+    items = []
     for photo_id in row["photo_ids"]:
         photo = backend.feed.file(author, photo_id)
         if viewer is not None and viewer.id != author.id:
             backend.feed.file(viewer, photo_id)
         if row["child_id"] not in photo["child_ids"] or not media.path(photo["storage_path"]).is_file():
             raise ApiError(404, "NOT_FOUND")
-        paths.append(media.path(photo["storage_path"]))
-    return paths
+        items.append(photo)
+    return items
+
+
+def sources(row, viewer=None):
+    return [media.path(photo["storage_path"]) for photo in source_items(row, viewer)]
+
+
+def photo_view(photo):
+    return {
+        "file_url": f"/api/v1/photos/{photo['id']}/file",
+        "created_at": photo["created_at"],
+        "lane": photo.get("lane", "class"),
+    }
+
+
+def view(row, items=()):
+    return row | {
+        "file_url": f"/api/v1/growth-videos/{row['id']}/file" if row["status"] == "done" else None,
+        "photos": [photo_view(photo) for photo in items],
+    }
 
 
 def refresh(videos, row, viewer=None):
     if row["status"] in ("expired", "failed"):
-        return
+        return []
     # 보호자가 볼 때만 바꿔요. 일꾼이 아직 만드는 중이었다면 끝낸 파일을 버리고, 보호자는 새로 만들 수 있어요.
     if viewer is not None and row["status"] != "done" and datetime.now(timezone.utc) - row["created_at"] > STUCK_AFTER:
         row.update(status="failed", error=FAILED)
         videos.save(row)
-        return
+        return []
     try:
-        sources(row, viewer)
+        items = source_items(row, viewer)
         if row["status"] == "done" and not media.path(row["storage_path"]).is_file():
             raise ApiError(404, "NOT_FOUND")
+        return items
     except ApiError:
         if row["storage_path"]:
             media.remove(row["storage_path"])
         row.update(status="expired", storage_path=None, size_bytes=None, error=EXPIRED)
         videos.save(row)
+        return []
 
 
 def create(user, child_id):
@@ -76,22 +97,22 @@ def create(user, child_id):
         guardian(user, videos.child)
         active = videos.active()
         if active:
-            refresh(videos, active, user)
+            items = refresh(videos, active, user)
             if active["status"] in ("queued", "running"):
-                return active, False
+                return view(active, items), False
         photos = {}
         for lane, target in (("org", user.org_id), ("class", videos.child["classroom_id"])):
             album = backend.feed.album(user, lane, target, child_id, 1, MAX_PHOTOS, "-created_at")
             photos.update((p["id"], p) for p in album["items"])
         recent = sorted(photos.values(), key=lambda p: (p["created_at"], p["id"]), reverse=True)[:MAX_PHOTOS]
-        if len(recent) < 3:
+        if len(recent) < MIN_PHOTOS:
             raise ApiError(422, "VALIDATION_FAILED", problem="아이 앨범에 보이는 사진이 3장 이상 필요해요.")
         row = {"id": uuid4(), "org_id": user.org_id, "child_id": child_id, "requester_id": user.id,
                "status": "queued", "photo_ids": [p["id"] for p in reversed(recent)], "storage_path": None,
                "size_bytes": None, "created_at": datetime.now(timezone.utc), "error": None}
-        sources(row)
+        items = source_items(row)
         videos.save(row)
-        return row, True
+        return view(row, items), True
 
 
 def detail(user, video_id):
@@ -99,8 +120,8 @@ def detail(user, video_id):
         if row is None or row["org_id"] != user.org_id:
             raise ApiError(404, "NOT_FOUND")
         guardian(user, videos.child)
-        refresh(videos, row, user)
-        return row | {"file_url": f"/api/v1/growth-videos/{video_id}/file" if row["status"] == "done" else None}
+        items = refresh(videos, row, user)
+        return view(row, items)
 
 
 def latest(user, child_id):
@@ -109,8 +130,8 @@ def latest(user, child_id):
         row = videos.latest()
         if row is None:
             return []
-        refresh(videos, row, user)
-        return [row | {"file_url": f"/api/v1/growth-videos/{row['id']}/file" if row["status"] == "done" else None}]
+        items = refresh(videos, row, user)
+        return [view(row, items)]
 
 
 def queue_failed(video_id):

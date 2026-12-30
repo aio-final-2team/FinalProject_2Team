@@ -9653,6 +9653,21 @@ components:
           type: string
           format: uuid
           title: Face Id
+        sent_audience_count:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Sent Audience Count
+        has_unsettled_faces:
+          type: boolean
+          title: Has Unsettled Faces
+          default: false
+        sent_in_note:
+          type: boolean
+          title: Sent In Note
+          default: false
+        remaining_copies:
+          $ref: '#/components/schemas/RemainingCopies'
       additionalProperties: false
       type: object
       required:
@@ -11871,6 +11886,15 @@ components:
           - type: 'null'
           title: Same File Key
           description: 같은 원에서 파일이 같으면 값이 같아요. 반 사진과 소식에 같은 파일이 있으면 앨범에서 한 번만 보여요
+        child_ids:
+          anyOf:
+          - items:
+              type: string
+              format: uuid
+            type: array
+          - type: 'null'
+          title: Child Ids
+          description: 학부모 목록에서 이 보호자의 자녀 중 이 사진을 받는 아이 번호 목록이에요. 다른 집 아이는 넣지 않아요
       type: object
       required:
       - id
@@ -13812,6 +13836,11 @@ components:
           - type: string
           - type: 'null'
           title: File Url
+        photos:
+          items:
+            $ref: '#/components/schemas/GrowthVideoPhoto'
+          type: array
+          title: Photos
       type: object
       required:
       - id
@@ -13819,6 +13848,27 @@ components:
       - status
       - created_at
       title: GrowthVideo
+    GrowthVideoPhoto:
+      properties:
+        file_url:
+          type: string
+          title: File Url
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        lane:
+          type: string
+          enum:
+          - class
+          - org
+          title: Lane
+      type: object
+      required:
+      - file_url
+      - created_at
+      - lane
+      title: GrowthVideoPhoto
     GrowthVideos:
       properties:
         items:
@@ -17885,6 +17935,47 @@ components:
       - what
       - reason
       title: Remaining
+    RemainingCopies:
+      properties:
+        org_posts:
+          items:
+            $ref: '#/components/schemas/RemainingPost'
+          type: array
+          title: Org Posts
+        class_post_count:
+          type: integer
+          title: Class Post Count
+          default: 0
+        growth_video_count:
+          type: integer
+          title: Growth Video Count
+          default: 0
+      type: object
+      title: RemainingCopies
+    RemainingPost:
+      properties:
+        post_id:
+          type: string
+          format: uuid
+          title: Post Id
+        lane:
+          type: string
+          const: org
+          title: Lane
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        can_delete:
+          type: boolean
+          title: Can Delete
+          default: false
+      type: object
+      required:
+      - post_id
+      - lane
+      - created_at
+      title: RemainingPost
     RequestAccepted:
       properties:
         id:
@@ -20271,11 +20362,24 @@ components:
           - type: 'null'
           title: Same File Key
           description: 같은 원에서 파일이 같으면 값이 같아요. 반 사진과 소식에 같은 파일이 있으면 앨범에서 한 번만 보여요
+        child_ids:
+          anyOf:
+          - items:
+              type: string
+              format: uuid
+            type: array
+          - type: 'null'
+          title: Child Ids
+          description: 학부모 목록에서 이 보호자의 자녀 중 이 사진을 받는 아이 번호 목록이에요. 다른 집 아이는 넣지 않아요
         faces:
           items:
             $ref: '#/components/schemas/FaceView'
           type: array
           title: Faces
+        sent_in_note:
+          type: boolean
+          title: Sent In Note
+          default: false
       type: object
       required:
       - id

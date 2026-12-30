@@ -420,12 +420,12 @@ def file(user, photo_id):
             shared = next((p for p in neighborhood_photos(connection, [row["post_id"]]) if p["id"] == photo_id), None)
             if shared is None:  # 확인하는 사이 글이 지워져 사진 행이 없어졌어요.
                 raise ApiError(404, "NOT_FOUND")
-            return shared
+            return {**shared, "lane": "org"}
         post, children = checked(connection, user, row["post_id"])
         photo = next((p for p in photos(connection, user.org_id, [post["id"]]) if p["id"] == photo_id), None)
         if photo is None or not rules.visible(user, post, photo, children):  # 사이에 글이 지워졌으면 사진 행도 없어요.
             raise ApiError(404, "NOT_FOUND")
-        return photo
+        return {**photo, "lane": post["lane"]}
 
 
 def notify_face(connection, event, photo_id, face, children, consented):

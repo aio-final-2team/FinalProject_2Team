@@ -1,6 +1,6 @@
 """DB 판과 같은 정리 규칙을 쓰고, 확인한 얼굴도 원별 메모리에 남겨요."""
 
-from uuid import uuid4
+from uuid import UUID, uuid4
 import logging
 
 from agents.photos.org_model import forget
@@ -84,12 +84,82 @@ def run(photo_id):
         photo.update(blur_score=score, status="blurry" if score < BLUR_THRESHOLD else "ready")
 
 
+def sent_note_cover_ids(org_id, classroom_id, taken_on):
+    state = store.state()
+    covers = set()
+    for note in state.notes.values():
+        if note.org_id != org_id or note.status != "sent" or note.note_date != taken_on:
+            continue
+        entry = state.note_inputs.get(note.input_id)
+        if entry is None or entry.classroom_id != classroom_id:
+            continue
+        for item in entry.activity_items:
+            if item.get("cover_photo_id"):
+                covers.add(str(item["cover_photo_id"]))
+    return covers
+
+
+def initial_sent_audience(org_id, photo_id):
+    pid = str(photo_id)
+    for ev in store.state().events:
+        if ev.org_id == org_id and ev.action == "class_photo_published":
+            audiences = ev.detail.get("sent_audiences")
+            if isinstance(audiences, dict) and pid in audiences:
+                raw = audiences[pid]
+                return [UUID(str(cid)) for cid in raw] if isinstance(raw, list) else None
+    return None
+
+
+def remaining_copies(photo, user_id):
+    state = store.state()
+    matches = []
+    for fp in state.feed_photos.values():
+        if fp["org_id"] != photo["org_id"] or fp.get("sha256") != photo.get("sha256"):
+            continue
+        post = state.feed_posts.get(fp["post_id"])
+        if post is None:
+            continue
+        matches.append((post, fp["id"]))
+    matches.sort(key=lambda pair: (pair[0]["created_at"], str(pair[0]["id"])), reverse=True)
+    org_posts, seen_org, class_posts, feed_photo_ids = [], set(), set(), set()
+    for post, fp_id in matches:
+        feed_photo_ids.add(fp_id)
+        if post["deleted_at"] is not None or post["status"] != "published":
+            continue
+        if post["lane"] == "org":
+            if post["id"] not in seen_org:
+                seen_org.add(post["id"])
+                org_posts.append({
+                    "post_id": post["id"],
+                    "lane": "org",
+                    "created_at": post["created_at"],
+                    "can_delete": post["author_id"] == user_id,
+                })
+        elif post["lane"] == "class":
+            class_posts.add(post["id"])
+    gv_count = sum(
+        1 for gv in state.growth_videos.values()
+        if gv["org_id"] == photo["org_id"] and gv["status"] in ("queued", "running", "done")
+        and feed_photo_ids.intersection(gv["photo_ids"])
+    ) if feed_photo_ids else 0
+    return {
+        "org_posts": org_posts,
+        "class_post_count": len(class_posts),
+        "growth_video_count": gv_count,
+    }
+
+
 def day(user, classroom_id, taken_on):
     with store._lock:
         check_access(user, classroom_id)
         rows = [p for p in store.state().class_photos.values() if p["org_id"] == user.org_id
                 and p["classroom_id"] == classroom_id and p["taken_on"] == taken_on and p["status"] != "removed"]
-        return rules.day_view(rows, [f for p in rows for f in faces_of(p["id"])], empty_by(user.org_id))
+        return rules.day_view(
+            rows,
+            [f for p in rows for f in faces_of(p["id"])],
+            empty_by(user.org_id),
+            sent_note_ids=sent_note_cover_ids(user.org_id, classroom_id, taken_on),
+        )
 
 
 def assign(user, photo_id, face_id, child_id):
@@ -101,11 +171,13 @@ def assign(user, photo_id, face_id, child_id):
         face = next((f for f in rows if f["id"] == face_id), None)
         if face is None:
             raise ApiError(404, "NOT_FOUND")
+        if rules.erased(face):
+            raise ApiError(409, "INVALID_TRANSITION", problem="얼굴 자료가 지워졌어요. 사진을 다시 올려 주세요.")
         # 아이를 정하면 그 얼굴의 특징값을 남기고(없으면 사진에서 다시 읽어요), 정한 것을 풀면 지워요.
         embedding = None
         if child_id is not None:
             embedding = face["embedding"]
-            if embedding is None and not rules.erased(face):
+            if embedding is None:
                 try:
                     embedding = rules.face_embedding(media.path(photo["storage_path"]).read_bytes(), face["box"])
                 except OSError:
@@ -123,12 +195,28 @@ def assign(user, photo_id, face_id, child_id):
             key = uuid4()
             state.face_gallery[key] = {"id": key, "org_id": user.org_id, "child_id": child_id,
                                        "embedding": face["embedding"], "source": "confirmed", "source_face_id": face_id}
+        unsettled = rules.has_unsettled_faces(rows)
+        sent_count = None
         if photo["status"] == "published":  # 보낸 뒤 고치면 그 사진만 다시 정해요.
-            photo["sent_audience"] = rules.decide_audience(photo, rows, children)
+            initial_audience = initial_sent_audience(user.org_id, photo_id) if unsettled else None
+            photo["sent_audience"] = rules.update_sent_audience(
+                photo, rows, children,
+                before_child_id=before, added_child_id=child_id,
+                initial_sent_audience=initial_audience,
+            )
+            sent_count = len(photo["sent_audience"]) if photo["sent_audience"] is not None else None
         record(user, "class_photo_face_decided", photo_id=str(photo_id), face_id=str(face_id),
                before=str(before) if before else None, child_id=str(child_id) if child_id else None)
         forget(user.org_id)
-        return {"photo_id": photo_id, "face_id": face_id, "child_id": child_id}
+        return {
+            "photo_id": photo_id,
+            "face_id": face_id,
+            "child_id": child_id,
+            "sent_audience_count": sent_count,
+            "has_unsettled_faces": unsettled,
+            "sent_in_note": str(photo_id) in sent_note_cover_ids(user.org_id, photo["classroom_id"], photo["taken_on"]),
+            "remaining_copies": remaining_copies(photo, user.id),
+        }
 
 
 def confirm_no_children(user, photo_id, confirmed):
@@ -193,11 +281,21 @@ def publish(user, classroom_id, taken_on, photo_ids):
         if any(rules.nobody_left(rows, rules.hidden_children(rows, children, face_consented))
                for rows in (faces_of(p["id"]) for p in photos)):
             raise ApiError(409, "INVALID_TRANSITION")
+        sent = []
         for photo in photos:  # 받는 아이는 보낼 때 정해 두고, 이미 보낸 사진은 다시 정하지 않아요.
             if photo["status"] != "published":
                 photo.update(status="published", published_by=user.id, published_at=store.now(),
                              sent_audience=rules.decide_audience(photo, faces_of(photo["id"]), children))
-        record(user, "class_photo_published", photo_ids=[str(p) for p in photo_ids])
+                sent.append(photo)
+        sent_audiences = {
+            str(photo["id"]): ([str(c) for c in photo["sent_audience"]] if photo["sent_audience"] is not None else None)
+            for photo in sent
+        }
+        record(
+            user, "class_photo_published",
+            photo_ids=[str(p) for p in photo_ids],
+            **({"sent_audiences": sent_audiences} if sent_audiences else {}),
+        )
         return {"photo_ids": photo_ids}
 
 
@@ -217,9 +315,13 @@ def parent_list(user):
         children, consented = context(user.org_id)
         rows = sorted((p for p in store.state().class_photos.values() if p["org_id"] == user.org_id),
                       key=lambda p: (p["taken_on"], p["created_at"]), reverse=True)
-        return {"items": [rules.photo_view(p, parent=True) for p in rows
-                          if rules.can_receive(user, p, faces_of(p["id"]), children,
-                                               rules.hidden_children(faces_of(p["id"]), children, consented))]}
+        items = []
+        for p in rows:
+            f = faces_of(p["id"])
+            mine = rules.received_children(user, p, f, children, rules.hidden_children(f, children, consented))
+            if mine:
+                items.append(rules.photo_view(p, parent=True, child_ids=mine))
+        return {"items": items}
 
 
 def file(user, photo_id):

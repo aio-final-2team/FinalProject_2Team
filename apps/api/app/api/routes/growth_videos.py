@@ -6,7 +6,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Depends
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.api.routes.feed import OpenPhotoResponse
 from app.api.schemas.common import errors
@@ -17,6 +17,12 @@ from app.core.errors import ApiError
 router = APIRouter(tags=["성장 영상"])
 
 
+class GrowthVideoPhoto(BaseModel):
+    file_url: str
+    created_at: datetime
+    lane: Literal["class", "org"]
+
+
 class GrowthVideo(BaseModel):
     id: UUID
     child_id: UUID
@@ -25,6 +31,7 @@ class GrowthVideo(BaseModel):
     size_bytes: int | None = None
     error: str | None = None
     file_url: str | None = None
+    photos: list[GrowthVideoPhoto] = Field(default_factory=list)
 
 
 class GrowthVideos(BaseModel):
