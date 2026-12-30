@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router";
 import { addDays, mondayOf, useMeals } from "@/api/meals";
 import { kstDate } from "@/api/staff";
 import { dateLabel } from "@/domain/notes";
@@ -41,6 +42,7 @@ export default function WeekMeals() {
               <h3>{on === today ? "오늘 식단" : dateLabel(on)}</h3>
               {!day && (closed ? <><p className="wp-off" style={{ margin: 0 }}>{closed}</p><p className="small" style={{ margin: 0 }}>원이 쉬는 날이라 식단이 없어요.</p></> : <p className="small" style={{ margin: 0 }}>등록된 식단이 없어요.</p>)}
               {day && <MealList meals={day.meals} unknown="원에 확인 중" />}
+              {day?.meals.some((m) => m.allergy?.some((a) => a.answer === "unknown")) && <Link className="btn ghost" to="/parent/buddy?type=inquiry">선생님께 물어보기</Link>}
               {day && day.missing.length > 0 && <p className="small" style={{ margin: 0 }}>{day.missing.join(", ")}은 원에 확인 중이에요</p>}
             </section>
           </DaySlide>

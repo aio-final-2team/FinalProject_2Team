@@ -634,9 +634,16 @@ class MealDish(BookedDish):
     uncertain: bool
 
 
+class MealAllergy(BaseModel):
+    item: str  # 보호자가 적은 주의 품목. 보호자에게는 자기 아이 것만, 교직원에게는 반 것을 누구 것인지 없이 줘요
+    answer: Literal["yes", "unknown"]  # 들어간 음식 / 아직 확인하지 못한 음식
+    foods: list[str]
+
+
 class MealView(BaseModel):
     meal: str
     dishes: list[MealDish]
+    allergy: list[MealAllergy] = []  # 오늘부터의 식단에만 있어요. 안 들어간 것이 확인된 음식은 없어요
     status: Literal["pending", "confirmed"] | None = None
 
 

@@ -7,7 +7,7 @@ import { Link } from "react-router";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useAlbum } from "@/api/feed";
 import { onePerFile, useFamilyClassPhotos } from "@/api/classPhotos";
-import { NO_MARK, noMark, useMeals, type Dish } from "@/api/meals";
+import { allergyLine, NO_MARK, noMark, useMeals, type Dish } from "@/api/meals";
 import { useMyRequests, type CareInput, type RequestSummary, type RequestType } from "@/api/requests";
 import { calendarQuery, kstDate, kstDay, kstHm, useCalendar } from "@/api/staff";
 import { AuthPhoto } from "@/components/AuthPhoto";
@@ -145,7 +145,7 @@ function MealFound({ look, child, name, onAsk, onEmpty }: Props) {
       {shown.map((d) => (
         <Link key={d.date} className="src" to="/parent/all/meals"><b>{md(d.date)}({weekday(d.date)}) 식단표</b>
           {/* 끼니 끝에 붙이면 마지막 음식 하나에 대한 말로 읽혀 줄을 따로 둔다 */}
-          {d.meals.map((m) => <Fragment key={m.meal}><span>{m.meal} · {m.dishes.map(dishText).join(", ")}</span>{noMark(m) && <span>{m.meal} · {NO_MARK}</span>}</Fragment>)}
+          {d.meals.map((m) => <Fragment key={m.meal}><span>{m.meal} · {m.dishes.map(dishText).join(", ")}</span>{noMark(m) && <span>{m.meal} · {NO_MARK}</span>}{m.allergy?.map((a) => <strong key={a.item + a.answer}>{m.meal} · {allergyLine(a)}</strong>)}</Fragment>)}
           {d.missing.length > 0 && <span>{d.missing.join(", ")} · 원에 확인 중이에요</span>}
         </Link>
       ))}

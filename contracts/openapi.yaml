@@ -13778,6 +13778,28 @@ components:
       required:
       - user
       title: MeOut
+    MealAllergy:
+      properties:
+        item:
+          type: string
+          title: Item
+        answer:
+          type: string
+          enum:
+          - 'yes'
+          - unknown
+          title: Answer
+        foods:
+          items:
+            type: string
+          type: array
+          title: Foods
+      type: object
+      required:
+      - item
+      - answer
+      - foods
+      title: MealAllergy
     MealDay:
       properties:
         date:
@@ -13882,6 +13904,12 @@ components:
             $ref: '#/components/schemas/MealDish'
           type: array
           title: Dishes
+        allergy:
+          items:
+            $ref: '#/components/schemas/MealAllergy'
+          type: array
+          title: Allergy
+          default: []
         status:
           anyOf:
           - type: string
