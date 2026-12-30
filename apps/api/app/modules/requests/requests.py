@@ -600,7 +600,7 @@ def detail(user, request_id):
             # 대화와 입력 판을 같은 순간으로 읽어요. 새 글이 판 조회 사이에 끼지 않게 해요.
             req = _lock(connection, request_id)
         values = {"id": request_id, "org": user.org_id, "parent": user.role == "parent"}
-        messages = ports.messages(connection, user.org_id, request_id)
+        messages = ports.messages(connection, user.org_id, request_id, user.id)
         parent = user.role == "parent"
         role = _assignee_roles(connection, user.org_id, [req]).get(req["assignee_id"])
         label = parent_label if parent else staff_label

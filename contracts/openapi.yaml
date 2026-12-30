@@ -15051,6 +15051,12 @@ components:
       title: MenuTasks
     MessageOut:
       properties:
+        sender_label:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Sender Label
+          description: 작성자 표시 이름. 지금 보는 사람이 쓴 글이면 나
         scope_notice_kind:
           anyOf:
           - type: string

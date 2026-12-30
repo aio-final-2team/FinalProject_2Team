@@ -30,12 +30,13 @@ def get_requests(conn: Connection, org_id: UUID, request_ids) -> dict[UUID, dict
     return {row["id"]: dict(row) for row in rows}
 
 
-def messages(conn: Connection, org_id: UUID, request_id: UUID) -> list[dict]:
+def messages(conn: Connection, org_id: UUID, request_id: UUID, viewer_id=None) -> list[dict]:
     return [dict(row) for row in conn.execute(text("""
-        SELECT m.id,m.sender_type,CASE WHEN m.sender_type='user' THEN u.role END AS sender_role,m.body,m.created_at
+        SELECT m.id,m.sender_type,CASE WHEN m.sender_type='user' THEN u.role END AS sender_role,m.body,m.created_at,
+            CASE WHEN m.sender_type='user' THEN CASE WHEN m.sender_id=CAST(:viewer AS uuid) THEN '나' ELSE u.display_name END END AS sender_label
         FROM request_messages m LEFT JOIN users u ON (u.id,u.org_id)=(m.sender_id,m.org_id)
         WHERE m.request_id=:id AND m.org_id=:org ORDER BY m.id
-    """), dict(org=org_id, id=request_id)).mappings()]
+    """), dict(org=org_id, id=request_id, viewer=viewer_id)).mappings()]
 
 
 def latest_parent_version(rows: list[dict]) -> int | None:

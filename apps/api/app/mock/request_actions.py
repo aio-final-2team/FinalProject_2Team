@@ -65,7 +65,7 @@ def detail(user, request_id):
                                 hold_until=store.hold_until_of(req.id), parent_confirmed_at=req.parent_confirmed_at,
                                 created_at=req.created_at, updated_at=req.updated_at, source_note=source_note(req),
                                 child_id=req.child_id, child_name=_child_name(req)),
-            messages=[MessageOut(id=m.id, sender_type=m.sender_type, sender_role=m.sender_role, body=m.body,
+            messages=[MessageOut(id=m.id, sender_type=m.sender_type, sender_role=m.sender_role, sender_label=m.sender_label(user.id), body=m.body,
                                  created_at=m.created_at, scope_notice_kind=kinds.get(m.id)) for m in messages],
             timeline=timeline, consultation=consultation, linked=linked(req) if user.role == "parent" else [],
             care=care_state,

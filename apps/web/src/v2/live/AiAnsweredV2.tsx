@@ -48,7 +48,7 @@ export default function AiAnsweredV2() {
               const agent = m.sender_type === "agent";
               return (
                 <div key={m.id} style={{ display: "contents" }}>
-                  <Who side={parent ? "p" : agent ? "a" : "t"} child={child ?? undefined} />
+                  <Who side={parent ? "p" : agent ? "a" : "t"} child={child ?? undefined} sender={m.sender_label} role={m.sender_role} />
                   <div className={`bub ${parent ? "in" : agent ? "auto" : "me"}`} style={{ whiteSpace: "pre-wrap" }}>{m.body}</div>
                   <p className="meta num" style={{ marginTop: -4, alignSelf: parent ? "flex-start" : "flex-end" }}>{hm(m.created_at)}</p>
                   {agent && (item || m.scope_notice_kind) && <OnSay say={notice(m.scope_notice_kind)} />}

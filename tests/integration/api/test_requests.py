@@ -840,3 +840,16 @@ def test_director_assignment_is_named_on_parent_list_and_detail(client, parent, 
     assert detail["assignee_role"] == "director"
     items = client.get("/api/v1/requests", headers=parent).json()["items"]
     assert next(r for r in items if r["id"] == rid)["status_label"] == "원장님 확인 중"
+
+
+def test_message_author_label_depends_on_viewer(client, parent, teacher, request_backend):
+    rid = _create(client, parent, type="inquiry", body="[TEST] 안내 부탁해요").json()["request"]["id"]
+    if request_backend == "mock":
+        store.state().messages.append(store.Message(store.state().next_int(), UUID(rid), "user", seed.TEACHER, "[TEST] 답이에요"))
+    else:
+        from app.modules.requests import commands
+        with transaction() as conn:
+            commands.append_message(conn, seed.ORG, UUID(rid), seed.TEACHER, "[TEST] 답이에요")
+    get = lambda actor: client.get(f"/api/v1/requests/{rid}", headers=actor).json()["messages"][-1]
+    assert get(teacher)["sender_label"] == "나"
+    assert get(parent)["sender_label"] and get(parent)["sender_label"] != "나"

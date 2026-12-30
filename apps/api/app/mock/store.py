@@ -127,6 +127,11 @@ class Message:
         return user.role if user else None
 
 
+    def sender_label(self, viewer_id):
+        user = _state.users.get(self.sender_id) if self.sender_type == "user" else None
+        return ("나" if self.sender_id == viewer_id else user.display_name) if user else None
+
+
 @dataclass
 class Card:
     id: UUID
