@@ -115,7 +115,7 @@ export function RequestThread({ requestId, embedded, inline, onNew, back, top }:
   /* 대화가 이어지면 새 말이 입력창 뒤에 가리지 않게 그 자리까지 내린다 */
   const [calendar, setCalendar] = useState<string | null | false>(false); /* 달력을 펴고 고른 날. 닫혀 있으면 false, 아직 안 골랐으면 null */
   const end = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (log.length) end.current?.scrollIntoView({ block: "end", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }, [log.length, editing, calendar]);
+  useEffect(() => { if (!inline && log.length) end.current?.scrollIntoView({ block: "end", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }, [log.length, editing, calendar, !!inline]);
 
   const d = q.data;
   const r = d?.request;
@@ -145,8 +145,7 @@ export function RequestThread({ requestId, embedded, inline, onNew, back, top }:
   const otherMeds = (d?.linked ?? []).filter((x) => x.why === "med" && x.status !== "rejected"); /* 같은 날 함께 부탁한 다른 약 */
   const takenDays = [care?.care_date, ...otherDays.map((x) => x.care_date)];
   const leftDays = otherDays.filter((x) => x.status !== "completed");
-  /* 대화의 새 칸으로 붙은 뒤 내용을 불러오면 아래로 길어진다. 고치기·취소 단추까지 보이게 한 번 내린다 */
-  useEffect(() => { if (inline && d) end.current?.scrollIntoView({ block: "end" }); }, [!!d]); // eslint-disable-line react-hooks/exhaustive-deps
+  /* 묻고 전하기 안에서는 그 대화가 입력칸 높이와 지난 말을 읽는 중인지를 보고 자리를 맞춘다. */
   const onEdit = inline?.onEdit;
   const asksField = careEditable && !!editField && !pickingDay;
   useEffect(() => { onEdit?.(asksField); }, [asksField]); // eslint-disable-line react-hooks/exhaustive-deps
