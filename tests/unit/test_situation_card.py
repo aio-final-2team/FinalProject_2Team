@@ -296,3 +296,32 @@ def test_scope_goes_only_to_the_checker(scope, no_evidence, passed):
         parent = "classroom" in who
         assert (answer.SCOPE_WRITE in writer.calls[0][0]) is (answer.SCOPE_WRITE_RULE in writer.calls[0][0]) is parent
         assert (answer.SCOPE_CHECK_RULE in sent) is ("scope" in payload) is (parent and bool(scope))
+
+
+# 12/30 QA: 활동 주제 줄에 행사와 준비물이 함께 적혀 있는데 '행사 준비물이라고 적히지 않았다'며 버렸어요.
+THEME = {"chunk_id": 21, "document_title": "1월 월간 일정 — 개학·겨울 놀이·생일잔치", "location": "1월 우리 반 활동 주제",
+         "effective_from": "2027-01-04",
+         "content": "- 1/11~1/15는 겨울 놀이입니다. 얼음 관찰과 겨울 놀이 한마당을 합니다. 준비물은 물통·원 가방입니다."}
+NOTICE = {"chunk_id": 22, "document_title": "1월 가정통신문 — 개학·행사·연말정산 서류", "location": "1월 겨울 놀이·생일잔치",
+          "effective_from": "2026-12-28", "content": "- 1/15(금) 겨울 놀이 한마당을 합니다."}
+
+
+def test_event_week_supplies_are_searched_and_the_rule_lets_writer_and_checker_use_them():
+    from app.modules.documents.search import rank
+
+    question = "1월 겨울 놀이 한마당 준비물은 뭐야? 참고한 통신문도 보여줘."
+    rows = [{**chunk, "vector_score": None, "effective_from": date.fromisoformat(chunk["effective_from"])}
+            for chunk in (NOTICE, THEME)]
+    found = rank(rows, "겨울 놀이 한마당 준비물", date(2026, 12, 30), 8)
+    assert found[0]["chunk_id"] == THEME["chunk_id"]
+
+    text = "1월 15일 겨울 놀이 한마당이 있는 주의 준비물은 물통·원 가방이에요."
+    writer = Model({"text": text, "evidence": [{"chunk_id": 21, "quote": "준비물은 물통·원 가방입니다"}],
+                    "no_evidence": False, "conflict": False})
+    checker = Model({"passed": True, "issues": []})
+    result = answer.write_answer(question, found, writer, checker, today=date(2026, 12, 30), who={"role": "교직원"})
+
+    assert result["text"] == text and [e["chunk_id"] for e in result["evidence"]] == [21]
+    for system, payload in (writer.calls[0], checker.calls[0]):
+        assert "행사 이름과 준비물이 같은 항목에 함께 적혀 있으면" in system
+        assert "다른 항목에만 있는 준비물은 섞지 않는다" in system
