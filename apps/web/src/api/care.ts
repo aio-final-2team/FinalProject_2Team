@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { RequestIntent } from "@/domain/status";
+import type { PickupCheckMethod, PickupCheckRecord } from "@/features/care/pickupCheck";
 import { api } from "./client";
 
 /**
@@ -52,6 +53,8 @@ export type CareItem = {
   field_edits?: { at: string; fields: string[] }[];
   /** 접수 뒤 이어 쓴 마지막 글. differs: AI가 칸과 어긋난다고 읽었는지(null이면 아직 못 읽음). edited_after: 이 글 뒤에 고친 칸 */
   last_word?: { message_id: number; body: string; sent_at: string; differs: boolean | null; edited_after: string[] } | null;
+  /** 등록 안 된 분 하원에서 교직원이 직접 확인한 기록(확인·인계 순서, 현재 판 기준) */
+  pickup_checks?: PickupCheckRecord[];
 };
 
 /** 칸보다 먼저 보여 줄 마지막 글. AI가 칸과 어긋나지 않는다고 읽은 글만 뒤로 둔다. 못 읽었으면 먼저 보인다 */
@@ -101,14 +104,14 @@ export function useCareDecision() {
   return useMutation({
     /* reject는 사유(reason_text 1~1000자)가 필요하고, 사유는 보호자에게 전달된다 */
     /* result_line은 완료 때만 보내는 선택 칸. 비우면 서버가 시각 없는 종류별 기본 문장을 만든다 */
-    mutationFn: async (v: { id: string; decision: "confirm" | "complete" | "reject" | "undo"; version: number; reason_text?: string; result_line?: string; type?: CareType }) => {
+    mutationFn: async (v: { id: string; decision: "confirm" | "complete" | "reject" | "undo"; version: number; reason_text?: string; result_line?: string; pickup_check?: PickupCheckMethod; type?: CareType }) => {
       /* 등록된 인계자로 접수된 귀가 요청은 confirm·complete에 같은 pickup_guardian_id를 다시 보낸다(문서 3.27). 미등록이면 생략한다 */
       let guardian: string | undefined;
       if (v.type === "pickup" && v.decision !== "reject" && v.decision !== "undo") {
         const d = await api<{ care?: { pickup_guardian_id?: string | null } | null }>(`/api/v1/requests/${v.id}`).catch(() => null);
         guardian = d?.care?.pickup_guardian_id ?? undefined;
       }
-      return api(`/api/v1/requests/${v.id}/care-decisions`, { method: "POST", body: JSON.stringify({ decision: v.decision, version: v.version, ...(guardian ? { pickup_guardian_id: guardian } : {}), ...(v.reason_text ? { reason_text: v.reason_text } : {}), ...(v.decision === "complete" && v.result_line?.trim() ? { result_line: v.result_line.trim() } : {}) }) });
+      return api(`/api/v1/requests/${v.id}/care-decisions`, { method: "POST", body: JSON.stringify({ decision: v.decision, version: v.version, ...(guardian ? { pickup_guardian_id: guardian } : {}), ...(v.pickup_check ? { pickup_check: v.pickup_check } : {}), ...(v.reason_text ? { reason_text: v.reason_text } : {}), ...(v.decision === "complete" && v.result_line?.trim() ? { result_line: v.result_line.trim() } : {}) }) });
     },
     /* 알림장의 투약·하원 줄도 같은 요청의 상태를 보여 준다 */
     onSettled: () => { void qc.invalidateQueries({ queryKey: ["notes"] }); return qc.invalidateQueries({ queryKey: ["care-requests"] }); },

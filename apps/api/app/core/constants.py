@@ -122,6 +122,18 @@ NOTE_REQUEST_TYPES = CARE_REQUEST_TYPES
 LATE_NOTE_REQUEST_NOTICE = "초안 뒤에 보호자 요청이 왔어요. 아이 알림장을 확인해 주세요."
 MEDICATION_FIELDS = ("medication_name", "medication_dose", "medication_time")
 UNREGISTERED_PICKUP_CHECK = "미등록 인계자 확인"
+PICKUP_CHECK_LABELS = {
+    "guardian_call": "보호자 전화 확인",
+    "guardian_direct": "보호자 직접 확인",
+    "id_checked": "오신 분 신분 확인",
+    "both": "보호자·신분 모두 확인",
+}
+
+
+def unregistered_pickup_notice_body(method=None):
+    """미등록 인계자 원장 알림 본문. 확인 방법이 있으면 고정 문구 뒤에 짧게 붙여요."""
+    label = PICKUP_CHECK_LABELS.get(method)
+    return f"{UNREGISTERED_PICKUP_CHECK} · {label}" if label else UNREGISTERED_PICKUP_CHECK
 CARE_MESSAGE_NOTICE = "보호자가 내용을 추가했어요. 다시 확인해 주세요."
 CARE_UPDATED_NOTICE = "보호자가 입력을 수정했어요. 다시 확인해 주세요."
 REJECTION_RULE_THRESHOLD = 3

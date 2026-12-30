@@ -14,6 +14,7 @@ RequestType = Literal["inquiry", "consultation", "complaint", "medication", "pic
 RequestReadType = RequestType
 RequestIntent = Literal["notice", "ask"]
 ConsultMode = Literal["in_person", "video"]
+PickupCheck = Literal["guardian_call", "guardian_direct", "id_checked", "both"]
 PickupTime = Annotated[str, Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$", description="희망 귀가 시각(HH:MM, 24시간)")]
 CARE_AT_ONCE = 60  # 한 번에 만드는 투약 요청 수(약 × 날)
 CareCheck = Literal["date", "sibling", "other_child", "medications", "one_of_meds"]
@@ -95,6 +96,11 @@ class CareDecisionIn(BaseModel):
         description="undo=잘못 누른 완료를 되돌려 확인한 상태로 돌려요(이유 필수, 보호자에게도 보여요)")
     version: int = Field(ge=1, description="교직원이 본 care.version. 보호자 새 글·입력 수정마다 증가해요")
     pickup_guardian_id: UUID | None = None
+    pickup_check: PickupCheck | None = Field(
+        default=None,
+        description="미등록 인계자 하원에서 교직원이 직접 확인한 방법. "
+                    "guardian_call=보호자 전화 확인, guardian_direct=보호자 직접 확인, "
+                    "id_checked=오신 분 신분 확인, both=보호자·신분 모두 확인")
     reason_text: str | None = Field(default=None, max_length=1000)
     result_line: str | None = Field(default=None, max_length=200,
                                     description="완료 때 알림장에 남길 처리 결과 한 줄(선택). 비우면 시각 없는 기본 문장('투약 완료 처리했어요'·'귀가 요청을 완료 처리했어요')이 들어가요")
@@ -107,6 +113,8 @@ class CareDecisionIn(BaseModel):
             raise ValueError("되돌리는 이유를 적어 주세요")
         if self.decision != "complete" and self.result_line is not None:
             raise ValueError("처리 결과는 완료할 때만 적어요")
+        if self.decision not in ("confirm", "complete") and self.pickup_check is not None:
+            raise ValueError("미등록 인계자 확인 방법은 확인·완료할 때만 보내요")
         return self
 
 
@@ -147,6 +155,12 @@ class CareUndone(BaseModel):
     at: datetime
 
 
+class CarePickupCheck(BaseModel):
+    step: Literal["confirm", "complete"]
+    method: PickupCheck | None = Field(default=None, description="직접 확인한 방법. 예전 화면에서 확인해 남지 않았으면 null")
+    at: datetime
+
+
 class CareOut(BaseModel):
     version: int = Field(ge=1)
     pickup_guardian_id: UUID | None = None
@@ -164,6 +178,7 @@ class CareOut(BaseModel):
     care_date: date | None = Field(default=None, description="투약·귀가를 할 날(KST)")
     date_unclear: bool = Field(default=False, description="분리된 부탁의 날짜를 확인해야 해요. true면 확인·완료 전에 보호자가 날짜를 정해야 해요")
     care_checks: list[CareCheck] = Field(default_factory=list, description=CARE_CHECKS_NOTE)
+    pickup_checks: list[CarePickupCheck] = Field(default_factory=list, description="미등록 인계자 하원에서 직접 확인한 기록(현재 판 기준). 학부모 응답에는 교직원 신원을 넣지 않아요")
     undone: CareUndone | None = Field(default=None, description="마지막으로 완료를 되돌린 기록. 다시 완료하면 사라져요")
 
 

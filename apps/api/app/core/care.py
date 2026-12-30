@@ -135,7 +135,7 @@ def input_detail(req_type, *, pickup_guardian_id=None, pickup_name=None, pickup_
 # 교직원 케어 목록 한 줄에 같이 내려 주는 칸(선생님 화면이 이름·양·고친 표시를 그려요)
 LIST_KEYS = ("version", "unregistered_pickup", "missing_fields", "result_line", "medication_time", "pickup_time",
              "completed_at", "care_date", "date_unclear", "care_checks", "pickup_name", "pickup_relation", "medication_name",
-             "medication_dose", "changed_fields", "last_word", "field_edits")
+             "medication_dose", "changed_fields", "last_word", "field_edits", "pickup_checks")
 
 
 def care_view(events, req_type, care_detail):
@@ -145,7 +145,7 @@ def care_view(events, req_type, care_detail):
               "cancelled_by_parent": False, "rejection": None,
               "confirmed_at": None, "completed_at": None, "result_line": None,
               "care_checks": list(care_detail.get("care_checks") or ()), "changed_fields": [], "undone": None,
-              "last_word": None, "field_edits": [],
+              "last_word": None, "field_edits": [], "pickup_checks": [],
               "missing_fields": [key for key in MEDICATION_FIELDS if not (fields.get(key) or "").strip()]
               if req_type == "medication" else []}
     for event in events:
@@ -154,6 +154,8 @@ def care_view(events, req_type, care_detail):
             result["version"] += 1
             result["confirmed_at"] = None
             result.update(fields)  # 확인이 풀리면 확인할 때 찍어 둔 인계자도 놓고 지금 저장된 사람을 보여요
+            result["unregistered_pickup"] = req_type == "pickup" and not result.get("pickup_guardian_id")
+            result["pickup_checks"] = []
             if event["action"] == "care_updated":
                 edited = sorted(detail.get("fields") or ())
                 result["changed_fields"] = sorted({*result["changed_fields"], *edited})
@@ -168,15 +170,28 @@ def care_view(events, req_type, care_detail):
                 result["last_word"]["differs"] = detail["last_word_differs"]
         elif detail.get("care_decision") == "confirm":
             result.update(detail.get("pickup_snapshot", {}))
+            result["unregistered_pickup"] = req_type == "pickup" and not result.get("pickup_guardian_id")
             result["confirmed_at"] = event["created_at"]
+            if result["unregistered_pickup"]:
+                result["pickup_checks"] = [
+                    {"step": "confirm", "method": detail.get("pickup_check"),
+                     "at": event["created_at"], "by": event.get("actor_name")},
+                ]
         elif detail.get("care_decision") == "complete":
             result["completed_at"] = event["created_at"]
             result["result_line"] = detail.get("result_line")
             result["undone"] = None
+            if result["unregistered_pickup"]:
+                result["pickup_checks"] = [
+                    *(c for c in result["pickup_checks"] if c["step"] != "complete"),
+                    {"step": "complete", "method": detail.get("pickup_check"),
+                     "at": event["created_at"], "by": event.get("actor_name")},
+                ]
         elif detail.get("care_decision") == "undo":
-            # 잘못 누른 완료를 되돌려요. 확인한 상태는 그대로고, 결과 한 줄도 같이 지워요.
+            # 잘못 누른 완료를 되돌려요. 확인한 상태는 그대로고, 결과 한 줄과 인계 확인 기록도 같이 지워요.
             result.update(completed_at=None, result_line=None,
                           undone={"reason_text": detail.get("reason_text"), "at": event["created_at"]})
+            result["pickup_checks"] = [c for c in result["pickup_checks"] if c["step"] != "complete"]
         elif detail.get("care_decision") == "reject":
             result["rejection"] = {"reason_code": "other", "reason_text": detail["reason_text"]}
         elif detail.get("cancelled_by_parent"):
@@ -203,6 +218,8 @@ def check_decision(req_type, status, care, body):
     expected_guardian = care.get("pickup_guardian_id")
     if (str(body.pickup_guardian_id) if body.pickup_guardian_id else None) != expected_guardian:
         raise ApiError(422, "VALIDATION_FAILED", field="pickup_guardian_id")
+    if body.pickup_check is not None and (req_type != "pickup" or not care["unregistered_pickup"]):
+        raise ApiError(422, "VALIDATION_FAILED", field="pickup_check")
     target = "assigned" if body.decision == "confirm" else "completed"
     # 같은 입력 판의 같은 단계 재전송은 이력·알림을 늘리지 않아요.
     if status == target and care["confirmed_at"] is not None:

@@ -16,8 +16,10 @@ from app.modules.requests.events import record, set_status
 
 def history(connection, req):
     return connection.execute(text(f"""
-        SELECT action,to_status,detail,created_at FROM events
-        WHERE request_id=:id AND org_id=:org AND card_id IS NULL AND {visible_events()} ORDER BY id
+        SELECT e.action,e.to_status,e.detail,e.created_at,u.display_name AS actor_name
+        FROM events e
+        LEFT JOIN users u ON (u.id,u.org_id)=(e.actor_id,e.org_id)
+        WHERE e.request_id=:id AND e.org_id=:org AND e.card_id IS NULL AND {visible_events("e")} ORDER BY e.id
     """), {"id": req["id"], "org": req["org_id"]}).mappings().all()
 
 
@@ -79,6 +81,7 @@ def decision(user, request_id, body):
             event = set_status(connection, req, target, action=action,
                        actor_type="user", actor_id=user.id, care_decision=body.decision,
                        version=current["version"], pickup_snapshot=snapshot,
+                       **({"pickup_check": body.pickup_check} if body.pickup_check else {}),
                        **audit.completion(req, current, body),
                        **({"reason_text": body.reason_text.strip()} if body.decision in ("reject", "undo") else {}),
                        **({"result_line": result_line(req["type"], body.result_line)}
@@ -89,7 +92,8 @@ def decision(user, request_id, body):
             if body.decision == "confirm" and current["unregistered_pickup"]:
                 record(connection, req, "checked", actor_type="user", actor_id=user.id,
                        unregistered_pickup=True, label=UNREGISTERED_PICKUP_CHECK, version=current["version"],
-                       pickup_snapshot=snapshot)
+                       pickup_snapshot=snapshot,
+                       **({"pickup_check": body.pickup_check} if body.pickup_check else {}))
             if body.decision in ("reject", "complete", "undo"):
                 from app.modules.daily_notes.notes import care_changed
                 care_changed(connection, req, "undone" if body.decision == "undo" else target)

@@ -5,9 +5,8 @@ from sqlalchemy import text
 from app.api.labels import PARENT_LABELS, parent_label
 from app.core.care import unregistered_pickup_key
 from app.core.constants import (CARE_REQUEST_TYPES, CARE_MESSAGE_NOTICE, CARE_UPDATED_NOTICE, DIRECTOR_NOTE_NOTICE,
-                                UNREGISTERED_PICKUP_CHECK,
                                 care_done_body, care_report_body, care_undone_body, consultation_booking_body, notification_title,
-                                rejection_body)
+                                rejection_body, unregistered_pickup_notice_body)
 from app.core.schedule import IMMEDIATE_KINDS, KST, deliver_after
 from app.modules.notifications import audit
 
@@ -153,7 +152,8 @@ def notify_event(connection, event, req, card):
             director = connection.scalar(text(
                 "SELECT id FROM users WHERE org_id=:org AND role='director' AND is_active ORDER BY id LIMIT 1"),
                 {"org": req["org_id"]})
-            enqueue(connection, event, req, director, "care_requested", UNREGISTERED_PICKUP_CHECK,
+            enqueue(connection, event, req, director, "care_requested",
+                    unregistered_pickup_notice_body(event["detail"].get("pickup_check")),
                     dedupe_key=unregistered_pickup_key(req["id"], event["detail"].get("pickup_snapshot", {})))
         elif action == "escalated" and card and card["kind"] == "director_report":
             director = connection.scalar(text(

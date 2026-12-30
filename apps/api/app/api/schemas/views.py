@@ -9,7 +9,7 @@ from pydantic import Field
 from app.api.schemas.base import BaseModel
 
 from app.api.schemas.common import Page, Period
-from app.api.schemas.requests import (CancellationOut, ConsultMode, MessageOut, RequestIntent, RequestStatus, RequestType, SourceOut, BookingOut,
+from app.api.schemas.requests import (CancellationOut, CarePickupCheck, ConsultMode, MessageOut, RequestIntent, RequestStatus, RequestType, SourceOut, BookingOut,
                                       RequestView, PickupTime, CareCheck, CARE_CHECKS_NOTE)
 from app.api.schemas.actions import CardKind, NoteLine
 
@@ -65,6 +65,10 @@ class CareLastWord(BaseModel):
     edited_after: list[str] = Field(description="이 글을 쓴 뒤에 보호자가 고친 칸 이름")
 
 
+class StaffPickupCheck(CarePickupCheck):
+    by: str | None = Field(default=None, description="직접 확인하거나 인계한 교직원 이름")
+
+
 class CareRequestItem(RequestItem):
     sort_minute: int | None = Field(default=None, ge=0, lt=1440, description="정렬용 한국 시각. 자정부터 분, 미정이면 null")
     child_id: UUID
@@ -88,6 +92,7 @@ class CareRequestItem(RequestItem):
     changed_fields: list[str] = Field(default_factory=list, description="보호자가 접수 뒤 고친 칸 이름(바뀐 표시용). 고친 적 없으면 빈 목록")
     field_edits: list[CareFieldEdit] = Field(default_factory=list, description="보호자가 칸을 고친 때와 고친 칸. 오래된 것부터")
     last_word: CareLastWord | None = Field(default=None, description="보호자가 접수 뒤 이어 쓴 마지막 글. 이어 쓴 글이 없으면 null")
+    pickup_checks: list[StaffPickupCheck] = Field(default_factory=list, description="미등록 인계자 하원에서 교직원이 직접 확인한 기록(확인·인계 순서, 현재 판 기준)")
 
 
 class CareRequestList(Page):

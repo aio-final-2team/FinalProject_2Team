@@ -7,6 +7,7 @@ import { isCancelled } from "@/domain/status";
 import { dateLabel, todayKST } from "@/domain/notes";
 import { careWasLine } from "@/v2/live/CareV2";
 import { pickupCheck, pickupCheckShort } from "@/domain/wording";
+import { PICKUP_CHECK_OPTIONS, pickupCheckLine, pickupCheckPrompt, type PickupCheckMethod } from "@/features/care/pickupCheck";
 import { useRequest } from "@/api/requests";
 import { Button } from "@/components/Button";
 import { Icon } from "@/components/Icon";
@@ -37,6 +38,7 @@ export function CareSection({ classroomId, all, initialType = "pickup", request 
   const [rejecting, setRejecting] = useState<CareItem | null>(null);
   const [reason, setReason] = useState("");
   const [results, setResults] = useState<Record<string, string>>({});
+  const [handoverChecks, setHandoverChecks] = useState<Record<string, PickupCheckMethod>>({});
 
   const [tab, setTab] = useState<CareType>(initialType);
   const [target, setTarget] = useState(request);
@@ -72,19 +74,22 @@ export function CareSection({ classroomId, all, initialType = "pickup", request 
     void c;
   };
 
-  const run = (c: CareItem, after?: () => void) => {
+  const run = (c: CareItem, after?: () => void, pickupCheckMethod?: PickupCheckMethod) => {
     if (!c.next_action) return;
     const what = c.next_action === "confirm" ? "확인" : "완료";
     setBusyId(c.id);
     decide.mutate(
-      { id: c.id, decision: c.next_action, version: c.version, type: c.type, result_line: results[c.id] },
+      { id: c.id, decision: c.next_action, version: c.version, type: c.type, result_line: results[c.id], ...(pickupCheckMethod ? { pickup_check: pickupCheckMethod } : {}) },
       {
         onSuccess: () => {
           after?.();
-          if (c.next_action === "complete") setResults((r) => { const next = { ...r }; delete next[c.id]; return next; });
+          if (c.next_action === "complete") {
+            setResults((r) => { const next = { ...r }; delete next[c.id]; return next; });
+            setHandoverChecks((m) => { const next = { ...m }; delete next[`${c.id}:${c.version}`]; return next; });
+          }
           toast({ kind: "ok", title: c.next_action === "confirm" ? "요청을 확인했어요" : c.type === "medication" ? "투약을 기록했어요" : "인계를 기록했어요", sub: c.next_action === "confirm" ? "보호자에게 확인했다는 알림이 가요" : "보호자에게 완료 알림이 가고, 결과 한 줄은 오늘 알림장을 만들 때 들어가요" });
         },
-        onError: (e) => fail(e, c, what, () => run(c)),
+        onError: (e) => fail(e, c, what, () => run(c, after, pickupCheckMethod)),
         onSettled: () => setBusyId(null),
       },
     );
@@ -125,6 +130,14 @@ export function CareSection({ classroomId, all, initialType = "pickup", request 
             {careSaid(c) && <span className="mt-0.5 block text-callout font-semibold text-ink"><span className="block text-caption text-ink2">{SAID_LABEL}</span>{careSaidShort(careSaid(c)!.body)}</span>}
             <span className="mt-0.5 block text-footnote text-ink">{careSaid(c) ? careWasLine(c) : c.title}</span>
             {w && <span className="mt-1.5 inline-flex h-6 items-center rounded-full bg-[color-mix(in_oklab,var(--danger)_14%,transparent)] px-2 text-caption font-bold text-danger">{w}</span>}
+            {c.type === "pickup" && !!c.pickup_checks?.length && (
+              <span className="mt-1.5 grid gap-0.5 rounded-lg bg-g px-2.5 py-1.5 text-caption" aria-label="직접 확인 기록">
+                <span className="font-bold text-ink2">직접 확인 기록</span>
+                {c.pickup_checks.map((chk, idx) => (
+                  <span key={`${chk.step}-${idx}`} className="tabular-nums text-ink">{pickupCheckLine(chk, today)}</span>
+                ))}
+              </span>
+            )}
             {c.result_line && <span className="mt-1 block text-footnote font-semibold text-ok">{c.result_line}</span>}
             {c.status === "rejected" && <span className="mt-1 block text-footnote font-semibold text-ink2">{isCancelled(c) ? "보호자가 취소했어요" : "거절했어요"}</span>}
           </span>
@@ -139,21 +152,38 @@ export function CareSection({ classroomId, all, initialType = "pickup", request 
       <button type="button" disabled={busyId === c.id} onClick={() => setConfirming(c)} className="h-10 rounded-lg bg-tint text-footnote font-semibold text-accent-ink active:scale-[.97] disabled:opacity-50">확인했어요</button>
     </div>
   ));
-  const doRow = (c: CareItem) => row(c, c.type === "medication" ? (
-    <button type="button" disabled={busyId === c.id} onClick={() => setGiving(c)} className="h-10 rounded-lg bg-tint text-footnote font-semibold text-accent-ink active:scale-[.97] disabled:opacity-50">투약했어요</button>
-  ) : (
-    <div className="grid gap-2">
-      {lineOpen === c.id ? (
-        <input autoFocus value={results[c.id] ?? ""} onChange={(e) => setResults((r) => ({ ...r, [c.id]: e.target.value }))} maxLength={200} aria-label="알림장에 남길 한 줄" placeholder="비우면 “귀가 요청을 완료 처리했어요”" className="h-10 rounded-lg border-[1.5px] border-line bg-card px-3 text-body outline-none focus:border-accent" />
-      ) : (
-        <button type="button" onClick={() => setLineOpen(c.id)} className="h-8 w-fit text-footnote font-semibold text-accent-ink">+ 알림장에 한 줄 남기기</button>
-      )}
-      <div className="grid grid-cols-[1fr_2fr] gap-2">
-        <button type="button" disabled={busyId === c.id} onClick={() => { setReason(""); setRejecting(c); }} className="h-10 rounded-lg bg-fill text-footnote font-semibold text-ink active:scale-[.97] disabled:opacity-50">내용과 달라요</button>
-        <button type="button" disabled={busyId === c.id} onClick={() => (careDay(c) === today ? run(c, () => setLineOpen(null)) : setHanding(c))} className="h-10 rounded-lg bg-tint text-footnote font-semibold text-accent-ink active:scale-[.97] disabled:opacity-50">인계했어요</button>
+  const doRow = (c: CareItem) => {
+    const checkKey = `${c.id}:${c.version}`;
+    const selectedCheck = handoverChecks[checkKey];
+    const needHandoverCheck = c.type === "pickup" && c.unregistered_pickup;
+    return row(c, c.type === "medication" ? (
+      <button type="button" disabled={busyId === c.id} onClick={() => setGiving(c)} className="h-10 rounded-lg bg-tint text-footnote font-semibold text-accent-ink active:scale-[.97] disabled:opacity-50">투약했어요</button>
+    ) : (
+      <div className="grid gap-2">
+        {needHandoverCheck && (
+          <div className="grid gap-1.5">
+            <span className="text-caption font-semibold text-ink2">{pickupCheckPrompt("complete")}</span>
+            <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={pickupCheckPrompt("complete")}>
+              {PICKUP_CHECK_OPTIONS.complete.map((opt) => (
+                <button key={opt.value} type="button" role="radio" aria-checked={selectedCheck === opt.value} onClick={() => setHandoverChecks((m) => ({ ...m, [checkKey]: opt.value }))} className={`min-h-9 rounded-full px-3 text-footnote font-semibold ${selectedCheck === opt.value ? "bg-tint text-accent-ink ring-1 ring-[var(--accent)]" : "bg-fill text-ink"}`}>
+                  {opt.short}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        {lineOpen === c.id ? (
+          <input autoFocus value={results[c.id] ?? ""} onChange={(e) => setResults((r) => ({ ...r, [c.id]: e.target.value }))} maxLength={200} aria-label="알림장에 남길 한 줄" placeholder="비우면 “귀가 요청을 완료 처리했어요”" className="h-10 rounded-lg border-[1.5px] border-line bg-card px-3 text-body outline-none focus:border-accent" />
+        ) : (
+          <button type="button" onClick={() => setLineOpen(c.id)} className="h-8 w-fit text-footnote font-semibold text-accent-ink">+ 알림장에 한 줄 남기기</button>
+        )}
+        <div className="grid grid-cols-[1fr_2fr] gap-2">
+          <button type="button" disabled={busyId === c.id} onClick={() => { setReason(""); setRejecting(c); }} className="h-10 rounded-lg bg-fill text-footnote font-semibold text-ink active:scale-[.97] disabled:opacity-50">내용과 달라요</button>
+          <button type="button" disabled={busyId === c.id || (needHandoverCheck && !selectedCheck)} onClick={() => (careDay(c) === today ? run(c, () => setLineOpen(null), selectedCheck) : setHanding(c))} className="h-10 rounded-lg bg-tint text-footnote font-semibold text-accent-ink active:scale-[.97] disabled:opacity-50">인계했어요</button>
+        </div>
       </div>
-    </div>
-  ));
+    ));
+  };
   const anyRow = (c: CareItem) => (c.next_action === "confirm" ? confirmRow(c) : doRow(c));
 
   const showPast = pastOpen || past.some((c) => c.id === target);
@@ -207,20 +237,47 @@ export function CareSection({ classroomId, all, initialType = "pickup", request 
         )}
       </QueryState>
 
-      {confirming && <ConfirmSheet c={confirming} busy={busyId === confirming.id} onClose={() => setConfirming(null)} onReject={() => { const c = confirming; setConfirming(null); setReason(""); setRejecting(c); }} onConfirm={() => run(confirming, () => setConfirming(null))} />}
+      {confirming && <ConfirmSheet c={confirming} busy={busyId === confirming.id} onClose={() => setConfirming(null)} onReject={() => { const c = confirming; setConfirming(null); setReason(""); setRejecting(c); }} onConfirm={(method) => run(confirming, () => setConfirming(null), method)} />}
       {giving && <GiveSheet onMissed={() => { const c = giving; setGiving(null); setReason(""); setRejecting(c); }} c={giving} busy={busyId === giving.id} line={results[giving.id] ?? ""} setLine={(v) => setResults((r) => ({ ...r, [giving.id]: v }))} onClose={() => setGiving(null)} onDone={() => run(giving, () => setGiving(null))} />}
 
-      {handing && (
-        <Sheet open onClose={() => setHanding(null)} title={`${handing.child_name ?? ""} 귀가`.trim()}>
-          <OtherDay c={handing} />
-          <Said c={handing} />
-          <Original id={handing.id} type="pickup" />
-          <div className="grid grid-cols-[1fr_2fr] gap-2">
-            <Button variant="plain" onClick={() => setHanding(null)}>닫기</Button>
-            <Button loading={busyId === handing.id} onClick={() => run(handing, () => { setHanding(null); setLineOpen(null); })}>인계했어요</Button>
-          </div>
-        </Sheet>
-      )}
+      {handing && (() => {
+        const key = `${handing.id}:${handing.version}`;
+        const picked = handoverChecks[key];
+        const needCheck = handing.unregistered_pickup;
+        return (
+          <Sheet open onClose={() => setHanding(null)} title={`${handing.child_name ?? ""} 귀가`.trim()}>
+            <OtherDay c={handing} />
+            <Said c={handing} />
+            <Original id={handing.id} type="pickup" />
+            {!!handing.pickup_checks?.length && (
+              <div className="grid gap-0.5 rounded-xl bg-g px-3 py-2 text-caption" aria-label="직접 확인 기록">
+                <span className="font-bold text-ink2">직접 확인 기록</span>
+                {handing.pickup_checks.map((chk, idx) => (
+                  <span key={`${chk.step}-${idx}`} className="tabular-nums text-ink">{pickupCheckLine(chk, today)}</span>
+                ))}
+              </div>
+            )}
+            {needCheck && (
+              <div className="grid gap-2">
+                <p className="text-footnote font-bold text-danger">{pickupCheck(handing)}</p>
+                <p className="text-caption font-semibold text-ink2">{pickupCheckPrompt("complete")}</p>
+                <div className="grid gap-1.5" role="radiogroup" aria-label={pickupCheckPrompt("complete")}>
+                  {PICKUP_CHECK_OPTIONS.complete.map((opt) => (
+                    <button key={opt.value} type="button" role="radio" aria-checked={picked === opt.value} onClick={() => setHandoverChecks((m) => ({ ...m, [key]: opt.value }))} className={`flex min-h-11 items-center gap-2.5 rounded-xl px-3.5 text-left text-callout font-semibold ${picked === opt.value ? "bg-tint text-accent-ink ring-1 ring-[var(--accent)]" : "bg-fill text-ink"}`}>
+                      <span className={`size-4 shrink-0 rounded-full border-2 ${picked === opt.value ? "border-accent bg-accent" : "border-ink2"}`} />
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            <div className="grid grid-cols-[1fr_2fr] items-end gap-2">
+              <Button variant="plain" onClick={() => setHanding(null)}>닫기</Button>
+              <Button loading={busyId === handing.id} lockedReason={needCheck && !picked ? "직접 확인한 내용을 골라 주세요" : undefined} onClick={() => run(handing, () => { setHanding(null); setLineOpen(null); }, picked)}>인계했어요</Button>
+            </div>
+          </Sheet>
+        );
+      })()}
 
       <Sheet open={!!rejecting} onClose={() => setRejecting(null)} title={COPY.title}>
         <p className="text-footnote text-ink2">{rejecting?.child_name ? `${rejecting.child_name}의 ` : ""}{rejecting ? TYPE[rejecting.type].label : ""} 요청이에요. 적은 사유가 보호자에게 전달돼요.</p>
@@ -286,26 +343,33 @@ function Original({ id, type }: { id: string; type: CareItem["type"] }) {
   );
 }
 
-function ConfirmSheet({ c, busy, onClose, onConfirm, onReject }: { c: CareItem; busy: boolean; onClose: () => void; onConfirm: () => void; onReject: () => void }) {
-  const [checked, setChecked] = useState(false);
+function ConfirmSheet({ c, busy, onClose, onConfirm, onReject }: { c: CareItem; busy: boolean; onClose: () => void; onConfirm: (method?: PickupCheckMethod) => void; onReject: () => void }) {
+  const [method, setMethod] = useState<PickupCheckMethod | null>(null);
   const unregistered = c.type === "pickup" && c.unregistered_pickup;
+  useEffect(() => { setMethod(null); }, [c.id, c.version]);
   return (
     <Sheet open onClose={onClose} title={`${c.child_name ?? ""} ${TYPE[c.type].label} 요청 확인`.trim()}>
       <OtherDay c={c} />
       <Said c={c} />
       <Original id={c.id} type={c.type} />
       {unregistered && (
-        <>
-          <label className="flex items-center gap-2.5 text-callout font-semibold">
-            <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} className="size-5 accent-[var(--accent)]" />
-            보호자와 직접 확인했어요
-          </label>
-          <p className="-mt-1 text-caption text-ink2">{pickupCheck(c)} 확인하면 오늘 알림장에 “미등록 인계자 확인”이 함께 남아요.</p>
-        </>
+        <div className="grid gap-2">
+          <p className="text-footnote font-bold text-danger">{pickupCheck(c)}</p>
+          <p className="text-caption font-semibold text-ink2">{pickupCheckPrompt("confirm")}</p>
+          <div className="grid gap-1.5" role="radiogroup" aria-label={pickupCheckPrompt("confirm")}>
+            {PICKUP_CHECK_OPTIONS.confirm.map((opt) => (
+              <button key={opt.value} type="button" role="radio" aria-checked={method === opt.value} onClick={() => setMethod(opt.value)} className={`flex min-h-11 items-center gap-2.5 rounded-xl px-3.5 text-left text-callout font-semibold ${method === opt.value ? "bg-tint text-accent-ink ring-1 ring-[var(--accent)]" : "bg-fill text-ink"}`}>
+                <span className={`size-4 shrink-0 rounded-full border-2 ${method === opt.value ? "border-accent bg-accent" : "border-ink2"}`} />
+                {opt.label}
+              </button>
+            ))}
+          </div>
+          <p className="text-caption text-ink2">확인 기록은 원장님과 선생님 화면에 함께 남아요.</p>
+        </div>
       )}
-      <div className="grid grid-cols-[1fr_2fr] gap-2">
+      <div className="grid grid-cols-[1fr_2fr] items-end gap-2">
         <Button variant="plain" onClick={onReject}>거절</Button>
-        <Button loading={busy} lockedReason={unregistered && !checked ? "보호자와 직접 확인해 주세요" : undefined} onClick={onConfirm}>확인했어요</Button>
+        <Button loading={busy} lockedReason={unregistered && !method ? "직접 확인한 내용을 골라 주세요" : undefined} onClick={() => onConfirm(method ?? undefined)}>확인했어요</Button>
       </div>
     </Sheet>
   );

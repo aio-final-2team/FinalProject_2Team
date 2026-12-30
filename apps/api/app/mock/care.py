@@ -10,7 +10,10 @@ from app.mock import seed, store
 
 
 def view(req):
-    result = {**care_view([e.__dict__ for e in store.events_of(req.id)], req.type, req.care_detail), "care_date": req.care_date or req.created_at.astimezone(KST).date()}
+    users = store.state().users
+    events = [{**e.__dict__, "actor_name": users[e.actor_id].display_name if e.actor_id in users else None}
+              for e in store.events_of(req.id)]
+    result = {**care_view(events, req.type, req.care_detail), "care_date": req.care_date or req.created_at.astimezone(KST).date()}
     if last := result["last_word"]:
         last["body"] = next(m.body for m in store.state().messages if m.id == last["message_id"])
     return result
@@ -61,13 +64,15 @@ def decision(user, request_id, body):
             store.set_request_status(req, target, action=action,
                                      actor_type="user", actor_id=user.id, care_decision=body.decision,
                                      version=current["version"], pickup_snapshot=snapshot,
+                                     **({"pickup_check": body.pickup_check} if body.pickup_check else {}),
                                      **({"reason_text": body.reason_text.strip()} if body.decision in ("reject", "undo") else {}),
                                      **({"result_line": result_line(req.type, body.result_line)}
                                         if body.decision == "complete" else {}))
             if body.decision == "confirm" and current["unregistered_pickup"]:
                 store.add_event(req, "checked", actor_type="user", actor_id=user.id,
                                 unregistered_pickup=True, label=UNREGISTERED_PICKUP_CHECK, version=current["version"],
-                                pickup_snapshot=snapshot)
+                                pickup_snapshot=snapshot,
+                                **({"pickup_check": body.pickup_check} if body.pickup_check else {}))
             if body.decision == "undo":
                 req.closed_at = None
             if body.decision in ("reject", "complete", "undo"):
