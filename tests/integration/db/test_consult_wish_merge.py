@@ -90,3 +90,34 @@ def test_keep_plan_uses_saved_conditions_and_still_offers_candidates(db_client, 
     result = change(db_client, rid, '[TEST] 병원 일정이 생겨 다른 시간으로 부탁드려요')
     assert result.json()['slots']
     assert wish(seeded_db, rid) == original
+
+
+def test_excluding_days_keeps_the_original_span_and_skips_excluded_slots(db_client, seeded_db, monkeypatch):
+    from datetime import datetime, timedelta
+    from app.core.schedule import KST, working_day
+    cursor = future(2)
+    while not all(working_day(cursor + timedelta(days=n)) for n in range(3)):
+        cursor += timedelta(days=1)
+    first_day, middle_day, last_day = (cursor + timedelta(days=n) for n in range(3))
+    rid, state = create(seeded_db, monkeypatch, body='[TEST] 다음 주 여러 날 사이에 상담 부탁해요')
+    span = dict(date_from=str(first_day), date_to=str(last_day))
+    state['answer'] = dict(span, _complete=True)
+    change(db_client, rid, '[TEST] 이 기간으로 할게요')
+    assert wish(seeded_db, rid) == span
+    state['answer'] = slots._revision_preference(
+        {'revision': 'change', 'exclude': [{'calendar': {'date_from': str(middle_day), 'date_to': str(middle_day)}}]},
+        wish(seeded_db, rid), [],
+    )
+    change(db_client, rid, '[TEST] 가운데 날은 안 돼요')
+    assert wish(seeded_db, rid) == dict(date_from=str(first_day), date_to=str(last_day), except_dates=[str(middle_day)])
+    mid_offered = db_client.get(f'{BASE}/requests/{rid}', headers=auth(seed.PARENT)).json()['consultation']['slots']
+    assert mid_offered and {datetime.fromisoformat(row['period']['start']).astimezone(KST).date() for row in mid_offered} <= {first_day, last_day}
+    state['answer'] = slots._revision_preference(
+        {'revision': 'change', 'exclude': [{'calendar': {'date_from': str(first_day), 'date_to': str(first_day)}}]},
+        wish(seeded_db, rid), [],
+    )
+    change(db_client, rid, '[TEST] 첫날도 안 돼요')
+    assert wish(seeded_db, rid) == dict(date_from=str(last_day), date_to=str(last_day))
+    view = db_client.get(f'{BASE}/requests/{rid}', headers=auth(seed.PARENT)).json()
+    offered = view['consultation']['slots']
+    assert offered and {datetime.fromisoformat(row['period']['start']).astimezone(KST).date() for row in offered} == {last_day}

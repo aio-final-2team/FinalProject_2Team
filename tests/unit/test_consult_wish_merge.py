@@ -341,3 +341,150 @@ def test_inherited_explicit_morning_clock_is_not_reinterpreted_as_an_afternoon_c
     prior = dict(date_from='2027-01-06', date_to='2027-01-06', after='06:00', before='07:00')
     changed = revision({'revision': 'change', 'wishes': [{'calendar': {'date_from': '2027-01-08', 'date_to': '2027-01-08'}, 'time': {'from': 0}}]}, prior)
     assert changed == dict(date_from='2027-01-08', date_to='2027-01-08', after='06:00', before='07:00')
+
+
+TUE_FRI = dict(date_from='2027-01-05', date_to='2027-01-08')
+
+
+@pytest.mark.parametrize('answer,expected', [
+    ({'revision': 'change', 'exclude': [{'calendar': {'date_from': '2027-01-06', 'date_to': '2027-01-06'}}]},
+     dict(date_from='2027-01-05', date_to='2027-01-08', except_dates=['2027-01-06'])),
+    ({'revision': 'change', 'wishes': [], 'exclude': [{'calendar': {'date_from': None, 'date_to': None, 'weekdays': [2], 'except_dates': []}, 'time': {'after': None, 'before': None, 'part_of_day': None}}]},
+     dict(date_from='2027-01-05', date_to='2027-01-08', except_dates=['2027-01-06'])),
+    ({'revision': 'change', 'wishes': [{'calendar': {'from': 0}, 'time': {'from': 0}}], 'exclude': [{'calendar': {'date_from': '2027-01-07', 'date_to': '2027-01-07'}, 'time': {}}]},
+     dict(date_from='2027-01-05', date_to='2027-01-08', except_dates=['2027-01-07'])),
+    ({'revision': 'change', 'exclude': [{'calendar': {'date_from': '2027-01-05', 'date_to': '2027-01-05'}}]},
+     dict(date_from='2027-01-06', date_to='2027-01-08')),
+    ({'revision': 'change', 'exclude': [{'calendar': {'weekdays': [4]}}]},
+     dict(date_from='2027-01-05', date_to='2027-01-07')),
+    ({'revision': 'change', 'exclude': [{'calendar': {'weekdays': [2, 4]}}]},
+     dict(date_from='2027-01-05', date_to='2027-01-07', except_dates=['2027-01-06'])),
+])
+def test_excluding_a_day_or_weekday_from_a_date_range_preserves_the_range(answer, expected):
+    assert revision(answer, TUE_FRI, text='[TEST] 수요일은 안 돼요') == expected
+
+
+def test_chained_exclusions_accumulate_without_dropping_prior_exclusions():
+    step1 = revision({'revision': 'change', 'exclude': [{'calendar': {'date_from': '2027-01-06', 'date_to': '2027-01-06'}}]}, TUE_FRI)
+    step2 = revision({'revision': 'change', 'exclude': [{'calendar': {'date_from': '2027-01-07', 'date_to': '2027-01-07'}}]}, step1)
+    assert step2 == dict(date_from='2027-01-05', date_to='2027-01-08', except_dates=['2027-01-06', '2027-01-07'])
+
+
+@pytest.mark.parametrize('prior,answer,expected', [
+    (dict(weekdays=[0, 1, 2, 3, 4], part_of_day='pm'),
+     {'revision': 'change', 'exclude': [{'calendar': {'weekdays': [2]}}]},
+     dict(weekdays=[0, 1, 3, 4], part_of_day='pm')),
+    (dict(weekdays=[0, 2, 4], part_of_day='pm'),
+     {'revision': 'change', 'exclude': [{'calendar': {'weekdays': [2]}}]},
+     dict(weekdays=[0, 4], part_of_day='pm')),
+    (dict(weekdays=[0, 1, 2, 3, 4], part_of_day='pm'),
+     {'revision': 'change', 'exclude': [{'calendar': {'date_from': '2027-01-06', 'date_to': '2027-01-06'}}]},
+     dict(weekdays=[0, 1, 2, 3, 4], except_dates=['2027-01-06'], part_of_day='pm')),
+    (dict(weekdays=[0, 1, 2, 3, 4]),
+     {'revision': 'change', 'exclude': [{'calendar': {'date_from': '2027-01-08'}}]},
+     dict(weekdays=[0, 1, 2, 3, 4], date_to='2027-01-07')),
+    ({},
+     {'revision': 'change', 'exclude': [{'calendar': {'date_from': '2027-01-06', 'date_to': '2027-01-06'}}]},
+     dict(except_dates=['2027-01-06'])),
+    (FIRST,
+     {'revision': 'change', 'wishes': [{'calendar': {}, 'time': {}}], 'exclude': [{'calendar': {'date_from': '2027-01-06', 'date_to': '2027-01-06'}}]},
+     dict(except_dates=['2027-01-06'])),
+])
+def test_excluding_weekdays_or_dates_from_recurring_or_open_wishes(prior, answer, expected):
+    assert revision(answer, prior) == expected
+
+
+@pytest.mark.parametrize('prior,answer,text,expected', [
+    (TUE_FRI, {'revision': 'change', 'exclude': [{'time': {'part_of_day': 'am'}}]}, '[TEST] 오전은 안 돼요',
+     dict(date_from='2027-01-05', date_to='2027-01-08', part_of_day='pm')),
+    (FIRST, {'revision': 'change', 'exclude': [{'time': {'part_of_day': 'am'}}]}, '[TEST] 오전은 안 돼요',
+     dict(date_from='2027-01-06', date_to='2027-01-06', after='12:00', before='16:00')),
+    (dict(date_from='2027-01-06', date_to='2027-01-06', after='10:00', before='16:00'),
+     {'revision': 'change', 'exclude': [{'time': {'after': '14:00'}}]}, '[TEST] 2시 이후는 안 돼요',
+     dict(date_from='2027-01-06', date_to='2027-01-06', after='10:00', before='14:00')),
+    (dict(date_from='2027-01-06', date_to='2027-01-06', after='10:00', before='16:00'),
+     {'revision': 'change', 'exclude': [{'time': {'after': '13:00', 'before': '14:00'}}]}, '[TEST] 1시~2시는 안 돼요',
+     dict(date_from='2027-01-06', date_to='2027-01-06', after='10:00', before='13:00',
+          others=[dict(date_from='2027-01-06', date_to='2027-01-06', after='14:00', before='16:00')])),
+    (dict(date_from='2027-01-06', date_to='2027-01-06', after='06:00', before='16:00'),
+     {'revision': 'change', 'exclude': [{'time': {'after': '02:00'}}]}, '[TEST] 2시 이후는 안 돼요',
+     dict(date_from='2027-01-06', date_to='2027-01-06', after='06:00', before='14:00')),
+])
+def test_excluding_a_time_of_day_or_clock_span_narrows_the_previous_time(prior, answer, text, expected):
+    assert revision(answer, prior, text=text) == expected
+
+
+def test_excluding_a_day_and_time_together_splits_only_that_day_and_allows_its_other_hours(monkeypatch):
+    got = revision({'revision': 'change', 'exclude': [{'calendar': {'weekdays': [2]}, 'time': {'part_of_day': 'am'}}]},
+                   TUE_FRI, text='[TEST] 수요일 오전은 안 돼요')
+    assert got == dict(date_from='2027-01-05', date_to='2027-01-08', except_dates=['2027-01-06'],
+                       others=[dict(date_from='2027-01-06', date_to='2027-01-06', part_of_day='pm')])
+    from datetime import date, timedelta
+    from app.modules.documents import ports as docports
+    monkeypatch.setattr(docports, 'closed_spans', lambda *a, **kw: [])
+    class Conn:
+        def execute(self, sql, params):
+            start, end, rows = params['start'], params['end'], []
+            while start + timedelta(minutes=30) <= end:
+                rows.append(dict(start=start, end=start + timedelta(minutes=30), room_id=uuid4(), room='[TEST] 상담실'))
+                start += timedelta(minutes=30)
+            return NS(mappings=lambda: rows)
+    wed_slots = slots.find_consult_slots(Conn(), uuid4(), date(2027, 1, 6), org_id=uuid4(), now=NOW, preference=got)
+    assert wed_slots and all(row['start'].astimezone(KST).hour >= 12 for row in wed_slots)
+
+
+def test_exclusion_combines_with_time_change_addition_and_multiple_previous_wishes():
+    prior = dict(TUE_FRI, part_of_day='pm')
+    assert revision({
+        'revision': 'change',
+        'wishes': [{'calendar': {'from': 0}, 'time': {'after': '15:00'}}],
+        'exclude': [{'calendar': {'date_from': '2027-01-06', 'date_to': '2027-01-06'}}],
+    }, prior, text='[TEST] 수요일은 안 되고 3시 이후로 해 주세요') == dict(
+        date_from='2027-01-05', date_to='2027-01-08', except_dates=['2027-01-06'], after='15:00')
+    assert revision({
+        'revision': 'change',
+        'wishes': [
+            {'calendar': {'from': 0}, 'time': {'from': 0}},
+            {'calendar': {'date_from': '2027-01-04', 'date_to': '2027-01-04'}, 'time': {'part_of_day': 'am'}},
+        ],
+        'exclude': [{'calendar': {'date_from': '2027-01-06', 'date_to': '2027-01-06'}}],
+    }, TUE_FRI, text='[TEST] 수요일은 안 되고 다음 주 월요일 오전도 괜찮아요') == dict(
+        date_from='2027-01-05', date_to='2027-01-08', except_dates=['2027-01-06'],
+        others=[dict(date_from='2027-01-04', date_to='2027-01-04', part_of_day='am')])
+    two = dict(FIRST, others=[dict(date_from='2027-01-07', date_to='2027-01-07', after='15:00')])
+    assert revision({'revision': 'change', 'exclude': [{'calendar': {'date_from': '2027-01-06', 'date_to': '2027-01-06'}}]},
+                    two, text='[TEST] 6일은 안 돼요') == dict(date_from='2027-01-07', date_to='2027-01-07', after='15:00')
+
+
+def test_written_clock_consumed_by_exclude_does_not_trigger_a_second_ai_call():
+    model = Mock()
+    model.json.return_value = {'revision': 'change', 'exclude': [{'time': {'before': '12:00'}}]}
+    got = slots.continue_preference(TUE_FRI, slots.read_preference('[TEST] 오후 12시 전은 안 돼요', NOW, model=model, previous=TUE_FRI))
+    assert got == dict(date_from='2027-01-05', date_to='2027-01-08', part_of_day='pm')
+    assert model.json.call_count == 1
+
+
+@pytest.mark.parametrize('prior,answer', [
+    (FIRST, {'revision': 'change', 'exclude': [{'calendar': {'date_from': '2027-01-06', 'date_to': '2027-01-06'}}]}),
+    (dict(date_from='2027-01-06', date_to='2027-01-06', part_of_day='am'), {'revision': 'change', 'exclude': [{'time': {'part_of_day': 'am'}}]}),
+    ({'invalid_date': True}, {'revision': 'change', 'exclude': [{'calendar': {'weekdays': [2]}}]}),
+    (TUE_FRI, {'revision': 'keep', 'exclude': [{'calendar': {'weekdays': [2]}}]}),
+    (TUE_FRI, {'revision': 'unclear', 'exclude': [{'calendar': {'weekdays': [2]}}]}),
+    (TUE_FRI, {'revision': 'change', 'exclude': [{}]}),
+    (TUE_FRI, {'revision': 'change', 'exclude': [{'calendar': {}, 'time': {}}]}),
+    (TUE_FRI, {'revision': 'change', 'exclude': [{'calendar': {'except_dates': ['2027-01-06']}}]}),
+    (TUE_FRI, {'revision': 'change', 'exclude': [{'calendar': {'from': 0}}]}),
+])
+def test_empty_or_invalid_exclusions_require_confirmation(prior, answer):
+    assert revision(answer, prior) == {'invalid_date': True}
+
+
+def test_date_weekday_mismatch_in_exclude_retries_once():
+    model = Mock()
+    model.json.side_effect = [
+        {'revision': 'change', 'exclude': [{'calendar': {'date_from': '2027-01-06', 'date_to': '2027-01-06', 'weekdays': [3]}}]},
+        {'revision': 'change', 'exclude': [{'calendar': {'date_from': '2027-01-06', 'date_to': '2027-01-06'}}]},
+    ]
+    got = slots.continue_preference(TUE_FRI, slots.read_preference('[TEST] 수요일은 안 돼요', NOW, model=model, previous=TUE_FRI))
+    assert got == dict(date_from='2027-01-05', date_to='2027-01-08', except_dates=['2027-01-06'])
+    assert model.json.call_count == 2
