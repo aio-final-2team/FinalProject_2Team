@@ -620,6 +620,9 @@ def listing(user, status, page, size, sort, answered_by=None, classroom_id=None,
         # 본인 요청의 만료를 먼저 반영한 뒤 상태·정렬·쪽 나누기를 적용해요.
         rows = connection.execute(text("""
             SELECT * FROM requests WHERE org_id=:org AND requester_id=:user
+              AND (child_id IS NULL OR EXISTS (
+                  SELECT 1 FROM child_guardians g
+                  WHERE (g.org_id,g.child_id,g.user_id)=(requests.org_id,requests.child_id,:user)))
               ORDER BY id
         """), {"org": user.org_id, "user": user.id}).mappings().all()
         due = _expire_due(connection, user.org_id, [row["id"] for row in rows])

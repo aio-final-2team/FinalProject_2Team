@@ -335,7 +335,9 @@ def director_of(org_id: UUID) -> UUID | None:
 def request_visible(user, req) -> bool:
     """지금 이 요청을 볼 수 있는지만 봐요(DB의 scope.request_visible과 같은 판정)."""
     if user.role == "parent":
-        return req.requester_id == user.id
+        child = _state.children.get(req.child_id)
+        return req.requester_id == user.id and (
+            req.child_id is None or child is not None and user.id in child.guardian_ids)
     return user.role != "teacher" or req.classroom_id in classroom_ids_of(user.id) or any(
         c.request_id == req.id and c.assignee_id == user.id for c in _state.cards.values())
 
@@ -745,7 +747,7 @@ def get_request(request_id: UUID | None) -> Request | None:
 
 
 def requests_of(user, status=None) -> list[Request]:
-    return [r for r in _state.requests.values() if r.org_id == user.org_id and r.requester_id == user.id
+    return [r for r in _state.requests.values() if r.org_id == user.org_id and request_visible(user, r)
             and (status is None or r.status == status)]
 
 

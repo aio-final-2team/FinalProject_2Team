@@ -51,6 +51,30 @@ def change_request(request_backend, request_id, **values):
                                {"id": request_id, **values})
 
 
+def test_unlinked_child_requests_disappear_before_count_and_pagination(client, parent, request_backend):
+    baseline = client.get("/api/v1/requests", headers=parent).json()["total"]
+    def add():
+        response = client.post("/api/v1/requests", headers=parent, json={
+            "client_request_id": str(uuid4()), "child_id": str(seed.CHILD), "type": "pickup", "body": "[TEST] 하원 요청"})
+        assert response.status_code == 202, response.text
+        return response.json()["request"]["id"]
+    linked, hidden = add(), add()
+    # 다른 연결이 살아 있어도, 끊긴 아이 요청만 숨겨야 해요.
+    change_request(request_backend, hidden, child_id=seed.CHILD_OTHER)
+    result = client.get("/api/v1/requests?size=1", headers=parent).json()
+    assert result["total"] == baseline + 1 and [r["id"] for r in result["items"]] == [linked]
+    assert client.get(f"/api/v1/requests/{hidden}", headers=parent).status_code == 404
+    if request_backend == "mock":
+        store.state().children[seed.CHILD].guardian_ids.remove(seed.PARENT)
+    else:
+        with transaction() as connection:
+            connection.execute(text("DELETE FROM child_guardians WHERE child_id=:c AND user_id=:u"),
+                               {"c": seed.CHILD, "u": seed.PARENT})
+    result = client.get("/api/v1/requests", headers=parent).json()
+    assert result["items"] == [] and result["total"] == 0
+    assert client.get(f"/api/v1/requests/{linked}", headers=parent).status_code == 404
+
+
 def reply_card(request_backend, request_id):
     if request_backend == "mock":
         return next(c.__dict__.copy() for c in reversed(store.cards_of(UUID(request_id))) if c.kind == "reply_draft")
