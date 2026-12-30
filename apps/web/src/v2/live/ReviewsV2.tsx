@@ -50,8 +50,10 @@ function compactPhotoLines(text: string): string {
   return [...[...counts].map(([state, count]) => `사진 ${count}장: ${state}`),
     ...lines.filter((_, i) => !states[i])].join("\n");
 }
-export const reviewPreview = (r: StaffReview): string | null => r.request_preview
-  ? r.target.work_type === "photo" ? compactPhotoLines(r.request_preview) : r.request_preview : null;
+export const reviewPreview = (r: StaffReview): string | null => {
+  const text = r.request_text ?? r.request_preview;
+  return text ? r.target.work_type === "photo" ? compactPhotoLines(text) : text : null;
+};
 
 export function reviewReason(r: StaffReview): string {
   if (r.target.work_type !== "photo" || !r.reason_note) return reasonText(r);

@@ -30,6 +30,9 @@ class RequestItem(BaseModel):
     hold_until: date | None = None
     created_at: datetime | None = Field(default=None, description="보낸 때")
     consult_start: datetime | None = Field(default=None, description="확정했거나 끝난 상담의 시작 시각. 상담이 아니거나 아직 안 잡혔거나 취소했으면 null")
+    consult_mode: ConsultMode | None = Field(
+        default=None, exclude_if=lambda value: value is None,
+        description="확정했거나 끝난 상담의 방식(대면/화상), 또는 예약 전에 보호자가 고른 방식. 상담이 아니거나 정해지지 않았으면 생략해요")
     child_id: UUID | None = Field(default=None, description="어느 아이의 요청인지")
     child_name: str | None = Field(default=None, description="그 아이 이름. 아이가 둘 이상인 가정에서 나눠 보여요")
     care_date: date | None = Field(default=None, description="투약·귀가를 할 날(KST). 다른 요청은 null")

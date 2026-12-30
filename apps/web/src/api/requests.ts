@@ -30,6 +30,7 @@ export type RequestSummary = {
   /** 보낸 때와 확정된 상담의 시작 시각(묻고 전하기가 기간으로 찾을 때) */
   created_at?: string | null;
   consult_start?: string | null;
+  consult_mode?: "in_person" | "video" | null;
   /** 어느 아이의 요청인지(12/24 추가). 아이가 둘 이상인 가정에서 나눠 보여요 */
   child_id?: string | null;
   child_name?: string | null;
