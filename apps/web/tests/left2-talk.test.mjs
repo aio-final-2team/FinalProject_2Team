@@ -13,3 +13,8 @@ test('[TEST] U42 보호자에게 보류 해제 날짜를 보여요',()=>{
   assert.match(showRequest(),/1월 4일.*다시 확인/);
   assert.doesNotMatch(showRequest({status:'awaiting_review'}),/다시 확인/);
 });
+test('[TEST] U01 원장이 맡은 문의는 진행 단계와 전달받은 역할이 같아요',()=>{
+  const html=showRequest({status:'awaiting_review',assignee_role:'director'});
+  assert.match(html,/원장님 확인/);assert.match(html,/원장님께 전했어요/);
+  assert.doesNotMatch(html,/선생님이 확인하고/);
+});

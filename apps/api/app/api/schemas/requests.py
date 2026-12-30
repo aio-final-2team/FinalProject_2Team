@@ -182,6 +182,7 @@ class SourceNote(BaseModel):
 
 
 class RequestView(BaseModel):
+    assignee_role: Literal["teacher", "director"] | None = Field(default=None, description="지금 이 요청의 담당 역할")
     resolution: Literal["cancelled", "rejected"] | None = Field(
         default=None, exclude_if=lambda value: value is None, description="현재 요청의 취소 또는 거절 결과")
     id: UUID

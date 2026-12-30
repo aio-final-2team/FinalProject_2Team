@@ -586,6 +586,12 @@ def linked(connection, req):
     return [*map(dict, rows), *days]
 
 
+def _assignee_roles(connection, org_id, requests):
+    ids = [str(r["assignee_id"]) for r in requests if r["assignee_id"]]
+    return dict(connection.execute(text("SELECT id,role FROM users WHERE org_id=:org AND id=ANY(CAST(:ids AS uuid[]))"),
+                                   dict(org=org_id, ids=ids)).all()) if ids else {}
+
+
 def detail(user, request_id):
     with transaction() as connection:
         req = dict(scope.request_in_scope(user, request_id, connection=connection))
@@ -596,6 +602,7 @@ def detail(user, request_id):
         values = {"id": request_id, "org": user.org_id, "parent": user.role == "parent"}
         messages = ports.messages(connection, user.org_id, request_id)
         parent = user.role == "parent"
+        role = _assignee_roles(connection, user.org_id, [req]).get(req["assignee_id"])
         label = parent_label if parent else staff_label
         timeline = []
         events = connection.execute(text("""
@@ -667,12 +674,12 @@ def detail(user, request_id):
         return {"request": {"resolution": resolution(req["status"], cancelled_by_parent, consult_cancelled),
                             **{key: req[key] for key in (
                     "id", "type", "title", "status", "missing_fields", "parent_confirmed_at", "created_at", "updated_at", "child_id")},
-                    "child_name": _child_names(connection, user.org_id, [req]).get(req["child_id"]),
+                    "child_name": _child_names(connection, user.org_id, [req]).get(req["child_id"]), "assignee_role": role,
                     "status_label": label(req["status"], req["type"], req["assignee_id"], req["parent_confirmed_at"],
                                           cancelled_by_parent=cancelled_by_parent,
                                           consult_cancelled=consult_cancelled,
                                           **(dict(consult_question=_consult_questions(connection, user.org_id, [req]).get(req["id"], False),
-                                                    intent=req["intent"]) if parent else {})),
+                                                    intent=req["intent"], assignee_role=role) if parent else {})),
                     "hold_until": _hold_until(connection, req), "source_note": source_note(connection, req)},
                 "messages": messages, "sources": [dict(row) for row in sources],
                 "timeline": timeline, "consultation": consultation,
@@ -702,6 +709,7 @@ def listing(user, status, page, size, sort, answered_by=None, classroom_id=None,
         questions = _consult_questions(connection, user.org_id, shown)
         names = _child_names(connection, user.org_id, shown)
         starts = _consult_starts(connection, user.org_id, shown)
+        roles = _assignee_roles(connection, user.org_id, shown)
         for req in shown:
             action = None
             question = questions.get(req["id"], False)
@@ -718,7 +726,7 @@ def listing(user, status, page, size, sort, answered_by=None, classroom_id=None,
                           "status_label": parent_label(req["status"], req["type"], req["assignee_id"], req["parent_confirmed_at"],
                                                        cancelled_by_parent=by_parent,
                                                        consult_cancelled=req["id"] in cancelled, consult_question=question,
-                                                       intent=req["intent"]),
+                                                       intent=req["intent"], assignee_role=roles.get(req["assignee_id"])),
                           "next_action": action, "care_date": (req.get("care_date") or req["created_at"].astimezone(KST).date())
                           if req["type"] in CARE_REQUEST_TYPES else None,
                           "hold_until": holds.get(req["id"]), "urgent": "urgent" in (req["urgency"], req["risk_level"])})

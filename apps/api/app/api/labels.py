@@ -33,7 +33,7 @@ CONSULT_REPLIED = "선생님 글을 확인해 주세요"  # 상담에서 담임�
 
 
 def parent_label(status: str, request_type: str, assignee_id, parent_confirmed_at=None, *, cancelled_by_parent=False,
-                 consult_cancelled=False, consult_question=False, intent=None) -> str:
+                 consult_cancelled=False, consult_question=False, intent=None, assignee_role=None) -> str:
     """상담은 같은 상태라도 표시가 다르다(needs_info = 시간 고르기, 고를 시간 없이 되물었으면 정보 요청, sent_or_booked = 예약 확정)."""
     if consult_cancelled and request_type == "consultation" and status == "rejected":
         return "상담 취소됨"
@@ -55,6 +55,8 @@ def parent_label(status: str, request_type: str, assignee_id, parent_confirmed_a
         return "선생님이 확인했어요"  # 답을 바라지 않고 알려 준 글이다. 답장을 받은 것처럼 읽히지 않게 한다
     if request_type == "complaint" and status == "sent_or_booked" and parent_confirmed_at:
         return "확인함 · 선생님이 마무리하고 있어요"
+    if assignee_role == "director":
+        return {"assigned": "원장님께 전달됨", "awaiting_review": "원장님 확인 중", "approved": "원장님 확인 완료"}.get(status, PARENT_LABELS[status])
     return PARENT_LABELS[status]
 
 

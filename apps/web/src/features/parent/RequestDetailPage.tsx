@@ -119,6 +119,7 @@ export function RequestThread({ requestId, embedded, inline, onNew, back, top }:
 
   const d = q.data;
   const r = d?.request;
+  const owner = r?.assignee_role === "director" ? "원장님" : "선생님";
   const closed = r?.status === "completed" || r?.status === "rejected";
   const isCare = r?.type === "medication" || r?.type === "pickup";
   const care = d?.care ?? null;
@@ -154,7 +155,7 @@ export function RequestThread({ requestId, embedded, inline, onNew, back, top }:
 
   /* 답을 바라지 않고 알려 준 글은 선생님이 확인하면 끝난다. 답장이 온 것처럼 보이지 않게 '답변' 단계를 빼고 말한다 */
   const seenOnly = r?.type === "inquiry" && r.status === "completed" && !lastTeacher;
-  const steps = STEPS.map((name, i) => ({ i, name: i === 1 && r?.status === "escalated" ? "원장님 확인" : i === 2 ? THIRD[r?.type ?? ""] ?? name : name })).filter(({ i }) => !(seenOnly && i === 2));
+  const steps = STEPS.map((name, i) => ({ i, name: i === 1 ? `${r?.status === "escalated" ? "원장님" : owner} 확인` : i === 2 ? THIRD[r?.type ?? ""] ?? name : name })).filter(({ i }) => !(seenOnly && i === 2));
 
   const doConfirm = () => confirm.mutate(undefined, { onError: () => add({ who: "buddy", text: "확인을 보내지 못했어요. 다시 눌러 주세요.", error: true }) });
   const doCancel = () => {
@@ -245,7 +246,7 @@ export function RequestThread({ requestId, embedded, inline, onNew, back, top }:
                   )}
                   {firstMine && !thinking && (
                     <BuddyLine live={!closed && step < 2 && r.status !== "needs_info" && !canConfirm && !editing && !asking}>
-                      <b className="font-semibold">{d.consultation?.requested_mode ? { video: "화상 ", in_person: "대면 " }[d.consultation.requested_mode] : ""}{TYPE_LABEL[r.type]}{ro(TYPE_LABEL[r.type] ?? "")} 선생님께 전했어요.</b>
+                      <b className="font-semibold">{d.consultation?.requested_mode ? { video: "화상 ", in_person: "대면 " }[d.consultation.requested_mode] : ""}{TYPE_LABEL[r.type]}{ro(TYPE_LABEL[r.type] ?? "")} {owner}께 전했어요.</b>
                       {embedded && r.status !== "rejected" && <>
                         <span aria-label={`진행 단계 ${steps.filter(({ i }) => i <= step).length}/${steps.length}`} className="mt-2 flex items-center gap-1">
                           {steps.map(({ i }) => <span key={i} className={`h-1.5 flex-1 rounded-full ${i <= step ? "bg-accent" : "bg-fill2"}`} />)}
@@ -266,7 +267,7 @@ export function RequestThread({ requestId, embedded, inline, onNew, back, top }:
                       {otherMeds.length > 0 && <span className="mt-2 block">같은 날 먹일 다른 약도 따로 전했어요.{otherMeds.map((x) => <Link key={x.id} to={`/parent/requests/${x.id}`} className="block font-semibold text-accent-ink underline underline-offset-2">{x.title || "다른 약"}</Link>)}고치거나 취소할 때는 약마다 해 주세요.</span>}
                       {otherDays.length > 0 && <span className="mt-2 block"><Days items={otherDays} />에도 같은 부탁을 따로 전했어요. 고치거나 취소할 때는 날마다 해 주세요.</span>}
                       {now && <span className="mt-2 block">{now}</span>}
-                      {!now && !closed && step < 2 && !canConfirm && r.status !== "needs_info" && <span className="mt-2 block">선생님이 확인하고 있어요. 답이 오면 알림으로 알려 드리고, <RequestsTabLink />에서도 볼 수 있어요.</span>}
+                      {!now && !closed && step < 2 && !canConfirm && r.status !== "needs_info" && <span className="mt-2 block">{owner}이 확인하고 있어요. 답이 오면 알림으로 알려 드리고, <RequestsTabLink />에서도 볼 수 있어요.</span>}
                     </BuddyLine>
                   )}
                   {(d.linked ?? []).filter((x) => x.why === "split" && (x.message_id ? x.message_id === m.id : firstMine)).map((x) => <SplitLine key={x.id} x={x} />)}

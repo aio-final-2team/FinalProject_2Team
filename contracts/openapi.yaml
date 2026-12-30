@@ -17831,6 +17831,15 @@ components:
       title: RequestState
     RequestView:
       properties:
+        assignee_role:
+          anyOf:
+          - type: string
+            enum:
+            - teacher
+            - director
+          - type: 'null'
+          title: Assignee Role
+          description: 지금 이 요청의 담당 역할
         resolution:
           anyOf:
           - type: string
@@ -18893,6 +18902,15 @@ components:
       title: StaffOut
     StaffRequest:
       properties:
+        assignee_role:
+          anyOf:
+          - type: string
+            enum:
+            - teacher
+            - director
+          - type: 'null'
+          title: Assignee Role
+          description: 지금 이 요청의 담당 역할
         resolution:
           anyOf:
           - type: string
