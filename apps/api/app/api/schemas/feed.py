@@ -104,15 +104,24 @@ class NeighborhoodList(Page):
 class CommentBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
     body: str = Field(min_length=1, max_length=1000, pattern=r"\S")
+    reply_to: UUID | None = Field(None, description="답할 댓글이나 답글. 답글에 답해도 같은 원댓글 밑에 붙어요")
 
 
-class CommentView(BaseModel):
+class CommentLikes(BaseModel):
+    like_count: int
+    liked_by_me: bool
+
+
+class CommentView(CommentLikes):
     id: UUID
     post_id: UUID
     body: str
     created_at: datetime
     author_label: str
     can_delete: bool
+    parent_id: UUID | None = Field(None, description="답글이면 원댓글. 원댓글이면 null")
+    reply_to_label: str | None = Field(None, description="답글에 단 답글이면 받은 사람 이름")
+    deleted: bool = Field(False, description="지웠지만 답글이 남아 자리만 보이는 원댓글")
 
 
 class CommentResponse(BaseModel):

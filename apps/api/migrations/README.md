@@ -105,3 +105,5 @@ DB 시험은 upgrade → downgrade → upgrade의 카탈로그 수와 `pg_dump -
 0049는 보호자 연결을 지울 때 그 아이의 `enrollment`만 지워요. 다른 동의 보호자가 남아 있어도 탈퇴 전에 등록한 값이 남지 않으며 `profile`·`side`·`confirmed`는 이 트리거로 지우지 않아요.
 
 0077은 0076 다음에 원 소식 알림 `org_post`만 더해요. 내릴 때 이 종류의 알림을 지운 뒤 이전 제약을 복원해요.
+
+0078은 0077 다음에 댓글의 `parent_id`·`reply_to_id` 두 칸과 댓글 좋아요 표 `feed_comment_likes`를 더해요. 있던 댓글은 두 칸이 비어 원댓글이에요. 내리면 좋아요는 지우고 답글은 보통 댓글로 남아요.

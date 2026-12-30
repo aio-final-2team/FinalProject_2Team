@@ -1028,7 +1028,8 @@ def test_feed_comments_names_pagination_validation_and_author_notice(client, par
     assert [c["author_label"] for c in rows["items"]] == ["나", seed.NEIGHBORHOOD_NAME + " 학부모", "가상 햇살유치원 학부모"]
     foreign = client.get(path, headers=peer).json()["items"]
     assert [c["author_label"] for c in foreign[:2]] == ["가상 햇살유치원 학부모", "나"]
-    assert all(set(c) == {"id", "post_id", "body", "created_at", "author_label", "can_delete"} for c in foreign)
+    assert all(set(c) == {"id", "post_id", "body", "created_at", "author_label", "can_delete", "parent_id",
+                          "reply_to_label", "like_count", "liked_by_me", "deleted"} for c in foreign)
     page = client.get(path, headers=parent, params={"page": 2, "size": 1}).json()
     assert page["total"] == 3 and page["items"] == [rows["items"][1]]
     assert client.get(path, headers=peer, params={"page": 10**30}).json()["items"] == []
@@ -1038,7 +1039,7 @@ def test_feed_comments_names_pagination_validation_and_author_notice(client, par
         err(client.get(path, headers=peer, params=params), 422, "VALIDATION_FAILED")
     notices = [n for n in client.get(BASE + "/notifications", headers=parent).json()["items"] if n["kind"] == "feed_comment"]
     assert len(notices) == 2
-    assert all(n["title"] == "내 글에 새 댓글이 달렸어요" and n["body"] is None
+    assert all(n["title"] == "새 댓글이 달렸어요" and n["body"] is None
                and n["subject_type"] == "feed_post" and n["subject_id"] == own["id"] for n in notices)
     assert not [n for n in client.get(BASE + "/notifications", headers=peer).json()["items"] if n["kind"] == "feed_comment"]
 
@@ -1072,6 +1073,134 @@ def test_neighborhood_responses_carry_no_child_or_guardian_names(client, parent,
     assert labels(parent) == ["나", org_label, peer_label]  # 동네에 걸린 글이면 같은 원끼리도 이름 대신 원 이름
     assert labels(parent_other) == [org_label, "나", peer_label]
     assert labels(peer) == [org_label, org_label, "나"]
+
+
+def reply(client, actor, comment, body="[TEST] 답글"):
+    response = client.post(f"{BASE}/posts/{comment['post_id']}/comments", headers=actor,
+                           json={"body": body, "reply_to": comment["id"]})
+    assert response.status_code == 201, response.text
+    return response.json()["comment"]
+
+
+def comment_notes(client, actor):
+    return [n["body"] for n in client.get(BASE + "/notifications", headers=actor).json()["items"] if n["kind"] == "feed_comment"]
+
+
+def test_replies_stay_one_level_under_their_comment(client, parent, parent_other, teacher):
+    own = post(client, teacher, root=ORG)
+    path = f"{BASE}/posts/{own['id']}/comments"
+    first, second = add_comment(client, parent, own["id"], "[TEST] 1"), add_comment(client, teacher, own["id"], "[TEST] 2")
+    one = reply(client, parent_other, first, "[TEST] 1-1")
+    deep = reply(client, teacher, one, "[TEST] 1-2")
+    late = add_comment(client, parent, own["id"], "[TEST] 3")
+    assert (one["parent_id"], one["reply_to_label"]) == (first["id"], None)
+    assert (deep["parent_id"], deep["reply_to_label"]) == (first["id"], one["author_label"])  # 같은 원댓글 밑, 받은 사람 이름
+    rows = client.get(path, headers=parent).json()
+    # 답글을 모르는 옛 앱은 이 순서대로 한 줄씩 보여요. 답글이 답한 댓글 바로 밑에 와요.
+    assert [c["id"] for c in rows["items"]] == [c["id"] for c in (first, one, deep, second, late)] and rows["total"] == 5
+    pages = [client.get(path, headers=parent, params={"size": 2, "page": n}).json()["items"] for n in (1, 2, 3)]
+    assert sum(pages, []) == rows["items"]
+    assert client.get(f"{BASE}/posts/{own['id']}", headers=parent).json()["post"]["comment_count"] == 5
+
+
+def test_deleted_comment_keeps_its_place_only_while_replies_remain(client, parent, parent_other, teacher):
+    own = post(client, teacher, root=ORG)
+    path = f"{BASE}/posts/{own['id']}/comments"
+    first = add_comment(client, parent, own["id"], "[TEST] 지울 말")
+    one, two = reply(client, parent_other, first), reply(client, teacher, first)
+    client.put(f"{BASE}/comments/{first['id']}/like", headers=teacher)
+    assert client.delete(f"{BASE}/comments/{first['id']}", headers=parent).status_code == 204
+    seat, *rest = client.get(path, headers=parent).json()["items"]
+    assert seat["deleted"] and seat["body"] == "지운 댓글이에요" and seat["author_label"] == ""
+    assert (seat["like_count"], seat["liked_by_me"], seat["can_delete"]) == (0, False, False)
+    assert [c["id"] for c in rest] == [one["id"], two["id"]]
+    count = lambda: client.get(f"{BASE}/posts/{own['id']}", headers=parent).json()["post"]["comment_count"]
+    assert count() == 2  # 지운 자리는 안 세요.
+    err(client.post(path, headers=parent, json={"body": "[TEST]", "reply_to": first["id"]}), 404, "NOT_FOUND")
+    err(client.put(f"{BASE}/comments/{first['id']}/like", headers=parent), 404, "NOT_FOUND")
+    assert reply(client, parent, two)["parent_id"] == first["id"]  # 남은 답글에는 이어 쓸 수 있어요.
+    for c in client.get(path, headers=teacher).json()["items"][1:]:
+        author = next(a for a in (parent, parent_other, teacher) if any(
+            i["id"] == c["id"] and i["can_delete"] for i in client.get(path, headers=a).json()["items"]))
+        assert client.delete(f"{BASE}/comments/{c['id']}", headers=author).status_code == 204
+    assert client.get(path, headers=parent).json()["items"] == [] and count() == 0
+
+
+def test_comment_hearts_count_once_and_leave_no_notice(client, parent, parent_other, teacher):
+    own = post(client, teacher, root=ORG)
+    c = reply(client, teacher, add_comment(client, parent, own["id"]))
+    path, before = f"{BASE}/comments/{c['id']}/like", len(comment_notes(client, teacher))
+    for actor, total in ((parent, 1), (parent, 1), (parent_other, 2)):
+        response = client.put(path, headers=actor)
+        assert response.status_code == 200 and response.json() == {"like_count": total, "liked_by_me": True}
+    row = client.get(f"{BASE}/posts/{own['id']}/comments", headers=teacher).json()["items"][1]
+    assert (row["like_count"], row["liked_by_me"]) == (2, False)
+    for _ in range(2):
+        assert client.delete(path, headers=parent).json() == {"like_count": 1, "liked_by_me": False}
+    assert client.get(f"{BASE}/posts/{own['id']}", headers=parent).json()["post"]["like_count"] == 0
+    assert len(comment_notes(client, teacher)) == before
+
+
+def test_replies_and_hearts_follow_the_posts_own_access(client, parent, teacher, director):
+    mine = add_comment(client, parent, post(client, parent)["id"])  # 별빛반 글
+    peer = neighbor(client)
+    sun = next(u["id"] for u in seed.USERS if u["login_id"] == "parent-c5-01")  # 햇님반에만 아이가 있는 보호자
+    sun = {"Authorization": "Bearer " + issue_token(backend.users.get_user(sun))}
+    for actor, code, name in ((sun, 403, "FORBIDDEN"), (teacher, 403, "FORBIDDEN"),
+                              (director, 403, "FORBIDDEN"), (peer, 404, "NOT_FOUND")):
+        err(client.post(f"{BASE}/posts/{mine['post_id']}/comments", headers=actor,
+                        json={"body": "[TEST]", "reply_to": mine["id"]}), code, name)
+        for method in (client.put, client.delete):
+            err(method(f"{BASE}/comments/{mine['id']}/like", headers=actor), code, name)
+    # 볼 수 있는 글에 쓰더라도 다른 글의 댓글은 가리킬 수 없어요.
+    open_post = post(client, parent, root=ORG)
+    err(client.post(f"{BASE}/posts/{open_post['id']}/comments", headers=parent,
+                    json={"body": "[TEST]", "reply_to": mine["id"]}), 404, "NOT_FOUND")
+
+
+def test_reply_notices_reach_each_person_once(client, parent, parent_other, teacher, director):
+    own = post(client, teacher, root=ORG)
+    seen = {name: len(comment_notes(client, a)) for name, a in
+            {"parent": parent, "other": parent_other, "teacher": teacher, "director": director}.items()}
+    new = lambda name, actor: comment_notes(client, actor)[:len(comment_notes(client, actor)) - seen[name]]
+    first = add_comment(client, parent, own["id"])
+    one = reply(client, parent_other, first)
+    reply(client, director, one)
+    line = "내 댓글에 답글이 달렸어요"
+    assert new("teacher", teacher) == [None, None, None]  # 글쓴이는 댓글마다 한 번
+    assert new("parent", parent) == [line, line] and new("other", parent_other) == [line] and new("director", director) == []
+    # 글쓴이가 원댓글도 썼으면 한 번만, 내 댓글에 내가 답하면 안 가요.
+    mine = add_comment(client, teacher, own["id"])
+    reply(client, teacher, mine)
+    reply(client, parent, mine)
+    assert new("teacher", teacher) == [line, None, None, None]
+    # 지운 댓글의 주인에게는 안 가요.
+    client.delete(f"{BASE}/comments/{first['id']}", headers=parent)
+    reply(client, director, one)
+    assert new("parent", parent) == [line, line] and new("other", parent_other) == [line, line]
+
+
+def test_neighborhood_replies_hide_names_and_stop_after_unsharing(client, parent, parent_other, feed_backend):
+    peer = neighbor(client)
+    own = post(client, parent, root=ORG)
+    share(client, parent, own["id"])
+    asked = add_comment(client, peer, own["id"])
+    answer = reply(client, parent_other, reply(client, parent, asked))
+    assert answer["reply_to_label"] == "가상 햇살유치원 학부모"
+    reply(client, peer, answer)
+    seen = client.get(f"{BASE}/posts/{own['id']}/comments", headers=peer)
+    assert not [n for n in private_names(feed_backend, seed.ORG) if n in seen.text]
+    assert [c["reply_to_label"] for c in client.get(f"{BASE}/posts/{own['id']}/comments", headers=parent_other).json()["items"]] == [
+        None, None, "가상 햇살유치원 학부모", "나"]
+    count = len(comment_notes(client, peer))
+    assert count == 2
+    share(client, parent, own["id"], False)
+    reply(client, parent_other, asked)
+    assert len(comment_notes(client, peer)) == count  # 더는 못 여는 글이에요.
+    client.delete(f"{BASE}/posts/{own['id']}", headers=parent)
+    if feed_backend == "db":  # 글을 지우면 다른 원 사람이 쓴 말도 남기지 않아요.
+        with transaction() as connection:
+            assert set(connection.scalars(text("SELECT body FROM feed_comments WHERE post_id=:id"), {"id": own["id"]})) == {"(지운 글)"}
 
 
 def test_feed_comment_delete_is_author_or_posts_director_only(client, parent, parent_other, teacher, director, feed_backend):

@@ -12,7 +12,6 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import text
 
 from app.core.db import transaction
-from app.core.feed import ERASED
 from app.maintenance import withdraw_child
 
 FEED_ACTIONS = ("feed_post_deleted", "feed_post_hidden", "photo_scope_changed", "feed_comment_deleted")
@@ -55,7 +54,7 @@ def export(connection, since):
 def apply(connection, data):
     from app.maintenance.purge_org import delete_in
     from app.modules.accounts.accounts import withdraw_in
-    from app.modules.feed.feed import erase
+    from app.modules.feed.feed import erase, erase_comments
     from app.modules.photos.class_photos import lock_org
     from db.seeds.qa_orgs import signup_accounts
     count = {}
@@ -92,9 +91,9 @@ def apply(connection, data):
     run("memories_deleted", "UPDATE memories SET deleted_at=:deleted_at,content='',structured='{}'::jsonb "
                             "WHERE id=:id AND org_id=:org_id AND deleted_at IS NULL", data["memories_deleted"])
     # 아래 셋은 예전에 뽑은 JSON에는 없어요.
-    run("comments_deleted", "UPDATE feed_comments SET deleted_at=:deleted_at,body=:gone "
-                            "WHERE id=:id AND org_id=:org_id AND deleted_at IS NULL",
-        [{**item, "gone": ERASED} for item in data.get("comments_deleted", [])])
+    count["comments_deleted"] = sum(
+        erase_comments(connection, "id=:id AND org_id=:org_id AND deleted_at IS NULL", id=item["id"],
+                       org_id=item["org_id"], at=item["deleted_at"]) for item in data.get("comments_deleted", []))
     run("records_deleted", "UPDATE daily_records SET deleted_at=:deleted_at,body='' "
                            "WHERE id=:id AND org_id=:org_id AND deleted_at IS NULL", data.get("records_deleted", []))
     # 탈퇴는 같은 작업을 본인 확인 없이 다시 돌려요. 남은 파일은 media_sweep이 정리해요.

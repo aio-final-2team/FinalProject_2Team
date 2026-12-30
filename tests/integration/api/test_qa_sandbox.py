@@ -424,7 +424,7 @@ def test_info_is_public_allowlisted_and_reports_deployment(client, qa_db, monkey
     response = client.get(BASE + "/qa/info")
     assert response.status_code == 200
     info = response.json()
-    assert info["commit"] == "[TEST] abc123" and info["migration"] == "0077"
+    assert info["commit"] == "[TEST] abc123" and info["migration"] == "0078"
     assert info["deployed_at"] == "2026-11-27T12:00:00+09:00" and info["data_backend"] == "db"
     assert info["qa_orgs"] == [{key: org[key] for key in ("tag", "name", "login_prefix")} for org in QA_ORGS]
     assert not any(word in response.text.lower() for word in ("password", "secret", "key", "postgresql"))
@@ -511,6 +511,7 @@ def test_feed_reactions_qa_reset_cleans_cross_org_references_and_keeps_other_pai
     others = {org: snapshot(org) for org in (qa_id("ym", seed.ORG), qa_id("ym", seed.NEIGHBORHOOD_ORG))}
     response = client.post(RESET, headers=login(client, role="parent01"))
     assert response.status_code == 200, response.text
+    assert len(snapshot(qa_id("sj", seed.ORG))["feed_comment_likes"]) == len(seeded["feed_comment_likes"]) > 0
     for table in ("feed_likes", "feed_comments"):
         assert response.json()["deleted"][table] == len(seeded[table]) + 1
         assert len(snapshot(qa_id("sj", seed.ORG))[table]) == len(seeded[table])
