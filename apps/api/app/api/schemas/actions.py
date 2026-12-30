@@ -4,7 +4,7 @@ from datetime import date
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import Field, StringConstraints, field_validator, model_validator
+from pydantic import Field, StringConstraints, field_validator, model_serializer, model_validator
 
 from app.api.schemas.base import BaseModel, NulFreeString
 from app.core.constants import MAX_DISPLAY_TITLE
@@ -196,6 +196,13 @@ class NoteLine(BaseModel):
     value: str = Field(min_length=1)
     source: NoteSource
     meal_photo_hidden: bool = Field(default=False, description="정정한 식단의 옛 참고 사진을 숨겨요")
+
+    @model_serializer(mode="wrap")
+    def stored_line(self, handler):
+        row = handler(self)
+        if not self.meal_photo_hidden:
+            row.pop("meal_photo_hidden", None)
+        return row
 
     @model_validator(mode="after")
     def child_source(self):

@@ -38,3 +38,12 @@ def test_mock_correction_persists_only_in_target_note(monkeypatch):
                   NoteCorrectIn(version=1, content=after, reason_text='[TEST] 식단 정정'))
     assert target.content['items'][0]['meal_photo_hidden'] is True
     assert other.content == old
+
+
+def test_unchanged_line_does_not_add_a_storage_flag():
+    from app.api.schemas.actions import NoteLine
+
+    line = dict(key="day", label="오늘 하루", value="[TEST] 블록 놀이", source=dict(type="teacher_input"))
+    assert NoteLine.model_validate(line).model_dump(exclude_none=True) == line
+    hidden = dict(line, key="meal", meal_photo_hidden=True)
+    assert NoteLine.model_validate(hidden).model_dump(exclude_none=True) == hidden
