@@ -47,6 +47,7 @@ def detail(user, request_id):
             consultation = ConsultationOut(slots=[
                 SlotOut(id=s.id, period=Period(**s.period), room=store.room_name(s.room_id), status=s.status)
                 for s in store.slots_of_request(req.id) if s.status != "discarded"
+                and (s.status != "proposed" or not store.slot_conflicts(req.org_id, s.teacher_id, s.room_id, s.period, req.consult_mode))
             ], booking=consultation_video.confirmed(req.id), requested_mode=req.consult_mode,
                 cancellations=cancellation.history(req.id), open_hours={"opens": "09:00", "closes": "18:00"},
                 wishes=[{"text": e.detail["preferred_times"], "at": e.created_at} for e in events if e.detail.get("preferred_times")])
@@ -141,6 +142,8 @@ def choices(user, request_id, body):
             if len(chosen) != len(body.slot_ids):
                 store.deny(user)
             for slot in chosen:
+                if store.slot_conflicts(req.org_id, slot.teacher_id, slot.room_id, slot.period, req.consult_mode):
+                    raise ApiError(409, "SLOT_TAKEN")
                 if slot.period["start"] <= store.now():
                     raise ApiError(409, "SLOT_PAST")
                 room_free = req.consult_mode == "video"

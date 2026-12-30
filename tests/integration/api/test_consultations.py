@@ -1484,3 +1484,20 @@ def test_parent_list_carries_booked_start_for_buddy(client, parent, teacher):
     assert book(client, teacher, cid, slots[0]).status_code == 200
     got = datetime.fromisoformat(row()["consult_start"])
     assert got == datetime.fromisoformat(slots[0]["period"]["start"])
+
+
+def test_old_candidate_is_removed_after_teacher_adds_meeting(client, parent, teacher, consultation_backend, monkeypatch):
+    if consultation_backend == "db":
+        from app.modules.consultations import busy_blocks
+    else:
+        from app.mock import busy_blocks
+    monkeypatch.setattr(backend, "busy_blocks", busy_blocks)
+    rid, cid, slots = prepare(client, parent, teacher)
+    taken = slots[0]
+    meeting = client.post(f"{BASE}/staff/busy-blocks", headers=teacher, json={
+        "start_at": taken["period"]["start"], "end_at": taken["period"]["end"], "kind": "meeting"})
+    assert meeting.status_code == 201, meeting.text
+    offered = client.get(f"{BASE}/requests/{rid}", headers=parent).json()["consultation"]["slots"]
+    assert taken["id"] not in [s["id"] for s in offered]
+    err(choose(client, parent, rid, [taken]), 409, "SLOT_TAKEN")
+    assert choose(client, parent, rid, slots[1:2]).status_code == 200

@@ -480,20 +480,10 @@ def choices(user, request_id, body):
             for row in selected:
                 if connection.scalar(text("SELECT :start<=clock_timestamp()"), {"start": row["period"].lower}):
                     raise ApiError(409, "SLOT_PAST")
-                taken = connection.scalar(text("""
-                    SELECT EXISTS (
-                      SELECT 1 FROM consultation_bookings b
-                      WHERE b.org_id=:org AND b.status='confirmed' AND b.request_id<>:request
-                        AND (b.teacher_id=:teacher OR (b.room_id=:room AND :in_person AND b.mode='in_person'))
-                        AND tstzrange(lower(b.period),coalesce(b.expected_end_at,upper(b.period)),'[)') && :period
-                      UNION ALL
-                      SELECT 1 FROM consultation_slots s JOIN cards c ON c.id=s.card_id JOIN requests r ON r.id=c.request_id
-                      WHERE s.org_id=:org AND c.request_id<>:request AND s.status='chosen_by_parent'
-                        AND s.chosen_at>clock_timestamp()-interval '24 hours'
-                        AND (s.teacher_id=:teacher OR (s.room_id=:room AND :in_person
-                             AND r.consult_mode IS DISTINCT FROM 'video')) AND s.period && :period)
-                """), {"org": user.org_id, "request": request_id, "teacher": row["teacher_id"],
-                       "room": row["room_id"], "in_person": req["consult_mode"] != "video", "period": row["period"]})
+                from app.modules.consultations import slots as timetable
+                taken = not timetable.still_available(connection, card,
+                    dict(start=row["period"].lower, end=row["period"].upper, room_id=row["room_id"]),
+                    timetable.slot_rules(connection, user.org_id, row["teacher_id"]), mode=req["consult_mode"])
                 if taken:
                     raise ApiError(409, "SLOT_TAKEN")
             if is_a:
@@ -631,11 +621,16 @@ def detail(user, request_id):
         consultation = None
         if req["type"] == "consultation":
             slots = connection.execute(text("""
-                SELECT s.id,lower(s.period) AS start,upper(s.period) AS end,r.name AS room,s.status
+                SELECT s.id,s.teacher_id,s.room_id,c.id AS card_id,lower(s.period) AS start,upper(s.period) AS end,r.name AS room,s.status
                 FROM consultation_slots s JOIN cards c ON (c.id,c.org_id)=(s.card_id,s.org_id)
                 JOIN rooms r ON (r.id,r.org_id)=(s.room_id,s.org_id)
                 WHERE c.request_id=:id AND c.org_id=:org AND s.status<>'discarded' ORDER BY s.round,s.rank,s.id
             """), values).mappings().all()
+            from app.modules.consultations import slots as timetable
+            rules = {r["teacher_id"]: timetable.slot_rules(connection, user.org_id, r["teacher_id"]) for r in slots}
+            slots = [r for r in slots if r["status"] != "proposed" or r["start"] <= datetime.now(KST) or timetable.still_available(
+                connection, dict(id=r["card_id"], org_id=user.org_id, assignee_id=r["teacher_id"]), r,
+                rules[r["teacher_id"]], mode=req["consult_mode"])]
             consultation = {"slots": [{"id": row["id"], "period": {"start": row["start"], "end": row["end"]},
                                        "room": row["room"], "status": row["status"]} for row in slots],
                             "booking": bookings.confirmed(connection, user.org_id, request_id),
