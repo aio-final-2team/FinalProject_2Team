@@ -222,7 +222,7 @@ export function RequestThread({ requestId, embedded, inline, onNew, back, top, i
           </ol>}
 
           {top}
-          {!!d.memory_candidates?.length && <MemoryCandidates items={d.memory_candidates} onSay={(t, error) => add({ who: "buddy", text: t, error })} />}
+          {(!!d.memory_candidates?.length || !!d.allergy_check) && <MemoryCandidates items={d.memory_candidates ?? []} allergyCheck={d.allergy_check} onSay={(t, error) => add({ who: "buddy", text: t, error })} />}
 
           {/* 대화 항목은 한 목록에 나란히 둔다(버디가 연달아 말하면 마지막에만 캐릭터 — chat.tsx 규칙) */}
           <div className={`${embedded ? "mt-2.5" : "mt-4"} grid gap-2.5`} aria-live="polite">

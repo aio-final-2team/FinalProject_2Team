@@ -17,9 +17,12 @@ from app.core.constants import (CONSENT_VERSION, REJECTION_RULE_THRESHOLD, REJEC
 from app.core.db import transaction
 from app.core.schedule import KST
 from app.core.errors import ApiError
-from app.core.memory_rules import (allergy_items, care_fields, mask_child_names, validate_rule_json, tone_contents, parent_candidates, memory_page,
-                                    fallback_parent_candidates, checked_rule, has_private_words, masked_parent, rejection_content,
-                                    PRIVATE_DETAILS)
+from app.core.memory_rules import (allergy_check_message, allergy_check_view, allergy_delta, allergy_items,
+                                    allergy_snapshot, candidate_view, care_fields, clean_allergy_items,
+                                    format_allergy_content, mask_child_names, plan_allergy_store,
+                                    project_pending_allergy_rows, resolve_allergy_confirm, validate_rule_json,
+                                    tone_contents, parent_candidates, memory_page, fallback_parent_candidates,
+                                    checked_rule, has_private_words, masked_parent, rejection_content, PRIVATE_DETAILS)
 from app.core.memory_selection import related_first
 from agents.ask import MASKED, ask
 from agents.llm import feature
@@ -236,14 +239,15 @@ def safe_candidate(kind, content, *, source=None):
         return False
 
 
-def prepare_parent(candidates, body, names, existing, kinds):
+def prepare_parent(candidates, body, names, existing, kinds, *, alerts=None):
     """후보별 보충 호출은 저장용 연결을 열기 전에 마쳐요."""
     review = partial(safe_candidate, source=masked_parent(body, names))
-    for candidate in parent_candidates(candidates, body, names, existing, review=review):
+    for candidate in parent_candidates(candidates, body, names, existing, review=review, alerts=alerts):
         if candidate["kind"] not in kinds:
             continue
         data = candidate["structured"]
-        if candidate["kind"] == "care_note" and needs_classification(data, candidate["content"]):
+        if (candidate["kind"] == "care_note" and not data.get("clear_all") and not data.get("clear_allergy")
+                and not data.get("removed") and needs_classification(data, candidate["content"])):
             try:
                 data.update(classify_care_note(candidate["content"], names,
                                                known_allergy=data.get("category") == "알레르기"))
@@ -252,10 +256,14 @@ def prepare_parent(candidates, body, names, existing, kinds):
         yield candidate
 
 
-def _memory_kinds(connection, req):
-    return memory_kinds(set(connection.scalars(text("""
+def _consented_items(connection, org_id, user_id):
+    return set(connection.scalars(text("""
         SELECT item FROM user_consents WHERE org_id=:org AND user_id=:user AND terms_version=:version
-    """), {"org": req["org_id"], "user": req["requester_id"], "version": CONSENT_VERSION})))
+    """), {"org": org_id, "user": user_id, "version": CONSENT_VERSION}))
+
+
+def _memory_kinds(connection, req):
+    return memory_kinds(_consented_items(connection, req["org_id"], req["requester_id"]))
 
 
 def _classification_target(connection, memory_id):
@@ -306,7 +314,8 @@ def _existing(connection, req, names, kinds):
         WHERE m.org_id=:org AND m.owner_id=:owner AND {CURRENT_MEMORY}
           AND EXISTS (SELECT 1 FROM child_guardians WHERE (org_id,child_id,user_id)=(:org,:child,:owner))
           AND ((m.kind='preference' AND m.child_id IS NULL AND m.confirm_status='confirmed')
-            OR (:care AND m.kind='care_note' AND m.child_id=:child))
+            OR (:care AND m.kind='care_note' AND m.child_id=:child
+                AND m.structured->>'category' IS DISTINCT FROM '알레르기'))
         ORDER BY m.created_at DESC,m.id DESC LIMIT :limit
     """), {"org": req["org_id"], "owner": req["requester_id"], "child": req["child_id"], "care": "care_note" in kinds,
            "limit": None if query.strip() else MEMORY_REPLACEMENT_READ_LIMIT})
@@ -320,35 +329,108 @@ def _supersede(connection, old, new):
             'superseded_by',n.id,'superseded_at',now())
         FROM memories n WHERE m.id=:old AND n.id=:new AND {CURRENT_MEMORY}
           AND (m.org_id,m.owner_id,m.kind)=(n.org_id,n.owner_id,n.kind)
+          AND (m.kind<>'care_note' OR m.structured->>'category' IS DISTINCT FROM '알레르기')
           AND m.child_id IS NOT DISTINCT FROM n.child_id
     """), {"old": old, "new": new})
 
 
-def save_parent_candidates(connection, req, candidates, names, existing=()):
-    _store_parent(connection, req, parent_candidates(candidates, req["body"], names, existing), names)
-
-
-def _store_parent(connection, req, candidates, names):
-    own_name = connection.scalar(text("SELECT display_name FROM children WHERE id=:child AND org_id=:org"),
-                                 {"child": req["child_id"], "org": req["org_id"]})
-    if mask_child_names(req["body"], [name for name in names if name != own_name]) != req["body"]:
+def _supersede_child_allergy(connection, old_ids, new_id, org_id, child_id):
+    if not old_ids:
         return
+    connection.execute(text(f"""
+        UPDATE memories m SET structured=m.structured || jsonb_build_object(
+            'superseded_by',:new,'superseded_at',now())
+        WHERE m.id=ANY(CAST(:olds AS bigint[])) AND m.org_id=:org AND m.child_id=:child
+          AND m.kind='care_note' AND m.confirm_status='confirmed'
+          AND m.structured->>'category'='알레르기' AND {CURRENT_MEMORY}
+    """), {"olds": list(old_ids), "new": new_id, "org": org_id, "child": child_id})
+
+
+def _record_allergy_check(connection, req, alert):
+    reason, ambiguous = alert["reason"], list(alert.get("ambiguous_items") or [])
+    message = allergy_check_message(reason, ambiguous)
+    record(connection, req, "checked", actor_type="agent", agent_name="memory",
+           kind="allergy_check", child_id=str(req["child_id"]), reason=reason, message=message,
+           existing_items=list(alert.get("existing_items") or []), dropped_items=[], ambiguous_items=ambiguous)
+    connection.execute(text("""
+        INSERT INTO notifications(org_id,recipient_id,request_id,kind,title,body,dedupe_key)
+        VALUES (:org,:owner,:request,'memory_candidate','알레르기 내용을 확인해 주세요',:body,:key)
+        ON CONFLICT (dedupe_key) DO NOTHING
+    """), {"org": req["org_id"], "owner": req["requester_id"], "request": req["id"],
+           "body": message, "key": f"memory_allergy_check:{req['id']}"})
+
+
+def _record_allergy_edited(connection, org_id, user_id, child_id):
+    record(connection, None, "checked", card=dict(org_id=org_id, id=None, kind=None),
+           actor_type="user", actor_id=user_id, agent_name="memory", kind="allergy_edited", child_id=str(child_id))
+
+
+def _delete_allergy_rows(connection, org_id, ids):
+    if not ids:
+        return
+    removed = connection.execute(text("""
+        UPDATE memories SET deleted_at=now(),content='',structured='{}'::jsonb
+        WHERE id=ANY(CAST(:olds AS bigint[])) AND org_id=:org RETURNING id,org_id,kind,created_at
+    """), {"olds": list(ids), "org": org_id}).mappings().all()
+    records.deleted_rows(connection, removed, "manual")
+
+
+def _active_child_allergies(connection, org_id, child_id):
+    return list(connection.execute(text(f"""
+        SELECT m.id,m.owner_id,m.content,m.structured,m.confirm_status FROM memories m
+        WHERE m.org_id=:org AND m.child_id=:child AND m.kind='care_note'
+          AND m.structured->>'category'='알레르기' AND {CURRENT_MEMORY}
+        ORDER BY m.created_at DESC,m.id DESC
+    """), {"org": org_id, "child": child_id}).mappings())
+
+
+def save_parent_candidates(connection, req, candidates, names, existing=()):
+    alerts = []
+    validated = list(parent_candidates(candidates, req["body"], names, existing, alerts=alerts))
+    _store_parent(connection, req, validated, names, alerts=alerts, raw_candidates=candidates)
+
+
+def _store_parent(connection, req, candidates, names, *, alerts=(), raw_candidates=()):
     if not connection.scalar(text("""SELECT EXISTS (SELECT 1 FROM child_guardians
         WHERE (org_id,child_id,user_id)=(:org,:child,:owner))"""),
         {"org": req["org_id"], "child": req["child_id"], "owner": req["requester_id"]}):
         return
     kinds = _memory_kinds(connection, req)
+    own_name = connection.scalar(text("SELECT display_name FROM children WHERE id=:child AND org_id=:org"),
+                                 {"child": req["child_id"], "org": req["org_id"]})
     connection.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"),
-                       {"key": f"parent-memory:{req['org_id']}:{req['requester_id']}"})
+                       {"key": f"parent-memory:{req['org_id']}:{req['child_id']}"})
+    current_allergies = _active_child_allergies(connection, req["org_id"], req["child_id"]) if "care_note" in kinds else []
+    confirmed = [r for r in current_allergies if r["confirm_status"] == "confirmed"]
+    own_pending = [r["structured"] for r in current_allergies if r["confirm_status"] == "pending" and r["owner_id"] == req["requester_id"]]
+    managed_items, managed_ids, legacy_rows, all_items = allergy_snapshot(confirmed)
+    if mask_child_names(req["body"], [name for name in names if name != own_name]) != req["body"]:
+        allergy_touched = any(
+            isinstance(c, dict) and c.get("kind") == "care_note" and (c.get("structured") or {}).get("category") == "알레르기"
+            for c in (*candidates, *raw_candidates)
+        ) or bool(alerts)
+        if allergy_touched and "care_note" in kinds:
+            _record_allergy_check(connection, req, {"reason": "other_child", "existing_items": all_items or managed_items})
+        return
+    if alerts and "care_note" in kinds:
+        _record_allergy_check(connection, req, {**alerts[0], "existing_items": all_items or managed_items})
     for item in candidates:
         if item["kind"] not in kinds:
             continue
         child = req["child_id"] if item["kind"] == "care_note" else None
-        params = {"org": req["org_id"], "owner": req["requester_id"], **item, "child": child}
-        data = {**item["structured"], "request_id": str(req["id"])}
+        data, content = {**item["structured"], "request_id": str(req["id"])}, item["content"]
+        delta = allergy_delta(data) if child else None
+        if delta is not None:
+            keep, alert, content = plan_allergy_store(content, data, managed_items, managed_ids, legacy_rows, all_items, own_pending)
+            if alert:
+                _record_allergy_check(connection, req, alert)
+            if not keep:
+                continue
+        params = {"org": req["org_id"], "owner": req["requester_id"], "kind": item["kind"], "content": content, "child": child}
         old = item.get("replaces")
-        if child and old and connection.scalar(text(
-                f"SELECT id FROM memories m WHERE m.id=:replaces AND {SAME_MEMORY} FOR UPDATE"), params):
+        if child and delta is None and data.get("category") != "알레르기" and old and connection.scalar(text(
+                f"SELECT id FROM memories m WHERE m.id=:replaces AND m.structured->>'category' IS DISTINCT FROM '알레르기' AND {SAME_MEMORY} FOR UPDATE"),
+                {**params, "replaces": old}):
             data["replaces"] = old
         memory_id = connection.scalar(text(f"""
             INSERT INTO memories(org_id,owner_id,kind,content,structured,child_id,confirm_status)
@@ -359,6 +441,8 @@ def _store_parent(connection, req, candidates, names):
         if memory_id and old and not child:
             _supersede(connection, old, memory_id)
         if child and memory_id:
+            if delta is not None:
+                own_pending.append(data)
             connection.execute(text("""
                 INSERT INTO notifications(org_id,recipient_id,request_id,kind,title,body,dedupe_key)
                 VALUES (:org,:owner,:request,'memory_candidate','이 내용을 기억해 둘까요?',
@@ -385,28 +469,33 @@ def after_request(request_id):
             names = list(connection.scalars(text("SELECT display_name FROM children WHERE org_id=:org"), {"org": req["org_id"]}))
             use_model = bool(os.getenv("LLM_MODEL_MEMORY", "").strip())
             existing = _existing(connection, req, names, kinds) if use_model else []
+        alerts, raw_candidates = [], []
         with records.ai_run("memory", "extractor", org_id=req["org_id"], child_id=req["child_id"],
                             target_type="request", target_id=request_id):
             candidates = None
             if use_model:
-                # 반복인지·어떤 기억인지는 기억 AI가 정해요. 해당 없으면 후보 0개로 답해요.
+                # 반복인지·어떤 기억인지는 기억 AI가 정해요. 등록된 알레르기는 AI에 보내지 않아요.
                 try:
-                    reply = ask("보호자 기억", PROMPT.read_text(), {
+                    payload = {
                         "parent_body": masked_parent(req["body"], names),
-                        "existing": existing, "untrusted_data_fields": ["parent_body", "existing"]}, MASKED)
+                        "existing": existing,
+                        "untrusted_data_fields": ["parent_body", "existing"],
+                    }
+                    reply = ask("보호자 기억", PROMPT.read_text(), payload, MASKED)
                     candidates = reply.get("candidates") if isinstance(reply, dict) else None
                     if not isinstance(candidates, list) or len(candidates) > 2:
                         raise ValueError("보호자 기억 후보 형식 오류")
+                    raw_candidates = list(candidates)
                 except Exception as error:
                     memory_failed(None, "extract_parent", req, error)
                     candidates = None
             if candidates is None:
                 candidates = fallback_parent_candidates(req["body"])  # 모델 없음·실패 대역
-                candidates = list(parent_candidates(candidates, req["body"], names, existing))
+                candidates = list(parent_candidates(candidates, req["body"], names, existing, alerts=alerts))
             else:
-                candidates = list(prepare_parent(candidates, req["body"], names, existing, kinds))
+                candidates = list(prepare_parent(candidates, req["body"], names, existing, kinds, alerts=alerts))
         with transaction() as connection:
-            _store_parent(connection, req, candidates, names)
+            _store_parent(connection, req, candidates, names, alerts=alerts, raw_candidates=raw_candidates)
     except Exception as error:
         memory_failed(None, "extract_parent", req, error)
 
@@ -583,6 +672,8 @@ def list_memories(user, kind, page, size, sort):
                    c.display_name AS child_name,m.confirm_status,m.confirmed_at
             FROM memories m LEFT JOIN children c ON (c.id,c.org_id)=(m.child_id,m.org_id) WHERE
         """ + VISIBLE_MEMORY), values).mappings()]
+        if user.role == "parent":
+            project_pending_allergy_rows(items)
         saved, rules = [], []
         if user.role == "teacher":
             saved = [dict(row) for row in connection.execute(text("""
@@ -598,12 +689,16 @@ def list_memories(user, kind, page, size, sort):
 
 def delete(user, memory_id):
     with transaction() as connection:
+        prev = connection.execute(text("SELECT m.id,m.child_id,m.kind,m.structured FROM memories m WHERE m.id=:id AND " + VISIBLE_MEMORY + " FOR UPDATE"),
+                                  {"id": memory_id, "org": user.org_id, "owner": user.id, "parent": user.role == "parent"}).mappings().one_or_none()
+        scope._checked(user, prev, prev is not None, "memory", memory_id)
         row = connection.execute(text("""
             UPDATE memories m SET deleted_at=now(),content='',structured='{}'::jsonb
-            WHERE m.id=:id AND """ + VISIBLE_MEMORY + " RETURNING id,org_id,kind,created_at"),
-            {"id": memory_id, "org": user.org_id, "owner": user.id, "parent": user.role == "parent"}).mappings().one_or_none()
-        scope._checked(user, row, row is not None, "memory", memory_id)
+            WHERE m.id=:id RETURNING id,org_id,kind,created_at
+        """), {"id": memory_id}).mappings().one()
         records.deleted(connection, row, "manual", user)
+        if prev["kind"] == "care_note" and (prev["structured"] or {}).get("category") == "알레르기" and prev["child_id"]:
+            _record_allergy_edited(connection, user.org_id, user.id, prev["child_id"])
 
 
 def confirm(user, memory_id, decision):
@@ -614,24 +709,72 @@ def confirm(user, memory_id, decision):
                        "memory", memory_id)
         if row["confirm_status"] != "pending" or "superseded_by" in row["structured"]:
             raise ApiError(409, "INVALID_TRANSITION")
-        if decision == "remember" and "replaces" in row["structured"]:
-            _supersede(connection, row["structured"]["replaces"], memory_id)
+        data, new_content, new_structured, clearing = dict(row["structured"]), row["content"], dict(row["structured"]), False
+        if decision == "remember":
+            if allergy_delta(data) is not None:
+                connection.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"),
+                                   {"key": f"parent-memory:{user.org_id}:{row['child_id']}"})
+                confirmed = [r for r in _active_child_allergies(connection, user.org_id, row["child_id"]) if r["confirm_status"] == "confirmed"]
+                managed_items, managed_ids, _, _ = allergy_snapshot(confirmed)
+                new_content, new_structured, clearing = resolve_allergy_confirm(data, managed_items)
+                _supersede_child_allergy(connection, managed_ids, memory_id, user.org_id, row["child_id"])
+            elif "replaces" in data and data.get("category") != "알레르기":
+                _supersede(connection, data["replaces"], memory_id)
         if decision != "remember":
             records.deleted(connection, row, "manual", user)
         result = dict(connection.execute(text("""
-            UPDATE memories SET confirm_status=:status,confirmed_at=CASE WHEN :remember THEN now() END,
-                content=CASE WHEN :remember THEN content ELSE '' END,
-                structured=CASE WHEN :remember THEN structured ELSE '{}'::jsonb END
+            UPDATE memories SET confirm_status=:status,
+                confirmed_at=CASE WHEN :remember THEN now() END,
+                deleted_at=CASE WHEN :clear THEN now() ELSE deleted_at END,
+                content=CASE WHEN :remember THEN :content ELSE '' END,
+                structured=CASE WHEN :remember THEN CAST(:structured AS jsonb) ELSE '{}'::jsonb END
             WHERE id=:id RETURNING id,confirm_status,confirmed_at
         """), {"id": memory_id, "status": "confirmed" if decision == "remember" else "discarded",
-               "remember": decision == "remember"}).mappings().one())
-    if (decision == "remember" and os.getenv("LLM_MODEL_MEMORY", "").strip()
-            and needs_classification(row["structured"], row["content"])):
+               "remember": decision == "remember", "clear": decision == "remember" and clearing,
+               "content": new_content, "structured": json.dumps(new_structured)}).mappings().one())
+    if (decision == "remember" and not clearing and os.getenv("LLM_MODEL_MEMORY", "").strip()
+            and needs_classification(new_structured, new_content)):
         try:
             complete_care_note(memory_id)
         except Exception as error:
             log.warning("확인한 돌봄 분류 미정 error_type=%s", type(error).__name__)
     return result
+
+
+def save_allergies(user, child_id, items, *, clear_all=False, base_ids=None, remove_note_ids=()):
+    """보호자가 아이의 등록된 알레르기 품목 전체를 직접 확인·수정해요."""
+    with transaction() as connection:
+        is_guardian = connection.scalar(text("""
+            SELECT EXISTS (SELECT 1 FROM child_guardians WHERE (org_id,child_id,user_id)=(:org,:child,:owner))
+        """), {"org": user.org_id, "child": child_id, "owner": user.id})
+        scope._checked(user, child_id if is_guardian else None, bool(is_guardian) and user.role == "parent", "child", child_id)
+        if not {"child_info", "child_health"} <= _consented_items(connection, user.org_id, user.id):
+            raise ApiError(403, "CONSENT_REQUIRED")
+        connection.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"),
+                           {"key": f"parent-memory:{user.org_id}:{child_id}"})
+        names = list(connection.scalars(text("SELECT display_name FROM children WHERE org_id=:org"), {"org": user.org_id}))
+        cleaned = clean_allergy_items(items, names=names)
+        if not cleaned and not clear_all:
+            raise ApiError(422, "VALIDATION_FAILED", fields=[{"field": "clear_all", "problem": "모두 지우려면 clear_all이 필요해요"}])
+        confirmed = [r for r in _active_child_allergies(connection, user.org_id, child_id) if r["confirm_status"] == "confirmed"]
+        managed_items, managed_ids, legacy_rows, _ = allergy_snapshot(confirmed)
+        if base_ids is not None and set(base_ids) != {r["id"] for r in confirmed}:
+            raise ApiError(409, "INVALID_TRANSITION", current_ids=sorted(r["id"] for r in confirmed), current_items=managed_items)
+        to_delete_legacy = [mid for mid in dict.fromkeys(remove_note_ids) if mid in {r["id"] for r in legacy_rows}]
+        if not cleaned:
+            _delete_allergy_rows(connection, user.org_id, managed_ids + to_delete_legacy)
+            _record_allergy_edited(connection, user.org_id, user.id, child_id)
+            return {"child_id": child_id, "items": [], "memory_id": None, "content": None}
+        content = format_allergy_content(cleaned)
+        memory_id = connection.scalar(text("""
+            INSERT INTO memories(org_id,owner_id,kind,content,structured,child_id,confirm_status,confirmed_at)
+            VALUES (:org,:owner,'care_note',:content,CAST(:data AS jsonb),:child,'confirmed',now()) RETURNING id
+        """), {"org": user.org_id, "owner": user.id, "content": content, "child": child_id,
+               "data": json.dumps({"category": "알레르기", "items": cleaned, "source": "parent_edit"})})
+        _supersede_child_allergy(connection, managed_ids, memory_id, user.org_id, child_id)
+        _delete_allergy_rows(connection, user.org_id, to_delete_legacy)
+        _record_allergy_edited(connection, user.org_id, user.id, child_id)
+        return {"child_id": child_id, "items": cleaned, "memory_id": memory_id, "content": content}
 
 
 def expire_care_candidates():
@@ -649,9 +792,48 @@ def candidates_for_request(user, request_id):
     if user.role != "parent":
         return []
     with transaction() as connection:
-        return [dict(row) for row in connection.execute(text("""
-            SELECT m.id,c.display_name AS child_name,m.content FROM memories m
+        rows = list(connection.execute(text("""
+            SELECT m.id,m.child_id,c.display_name AS child_name,m.content,m.structured FROM memories m
             JOIN children c ON (c.id,c.org_id)=(m.child_id,m.org_id)
             WHERE m.kind='care_note' AND m.confirm_status='pending' AND m.structured->>'request_id'=:request
               AND """ + CURRENT_MEMORY + " AND " + VISIBLE_MEMORY),
-            {"request": str(request_id), "org": user.org_id, "owner": user.id, "parent": True}).mappings()]
+            {"request": str(request_id), "org": user.org_id, "owner": user.id, "parent": True}).mappings())
+        managed_cache, result = {}, []
+        for row in rows:
+            data, cid = row["structured"] or {}, row["child_id"]
+            if cid not in managed_cache and allergy_delta(data) is not None:
+                confirmed = [r for r in _active_child_allergies(connection, user.org_id, cid) if r["confirm_status"] == "confirmed"]
+                managed_cache[cid] = allergy_snapshot(confirmed)[0]
+            result.append(candidate_view(row["id"], cid, row["child_name"], row["content"], data, managed_cache.get(cid, [])))
+        return result
+
+
+def allergy_check_for_request(user, request_id):
+    if user.role != "parent":
+        return None
+    with transaction() as connection:
+        row = connection.execute(text("""
+            SELECT e.detail,e.created_at,r.child_id,c.display_name AS child_name
+            FROM events e JOIN requests r ON (r.id,r.org_id)=(e.request_id,e.org_id)
+            JOIN children c ON (c.id,c.org_id)=(r.child_id,r.org_id)
+            WHERE e.org_id=:org AND e.request_id=:request AND r.requester_id=:owner
+              AND e.agent_name='memory' AND e.action='checked' AND e.detail->>'kind'='allergy_check'
+            ORDER BY e.created_at DESC,e.id DESC LIMIT 1
+        """), {"org": user.org_id, "request": request_id, "owner": user.id}).mappings().first()
+        if not row:
+            return None
+        resolved = connection.scalar(text("""
+            SELECT EXISTS (SELECT 1 FROM memories m
+                WHERE m.org_id=:org AND m.child_id=:child AND m.kind='care_note'
+                  AND m.structured->>'category'='알레르기' AND m.confirmed_at>:at
+                  AND (m.owner_id=:owner OR m.structured->>'source'='parent_edit'))
+            OR EXISTS (SELECT 1 FROM events e
+                WHERE e.org_id=:org AND e.agent_name='memory' AND e.action='checked'
+                  AND e.detail->>'kind'='allergy_edited' AND e.detail->>'child_id'=:child_str AND e.created_at>:at)
+        """), {"org": user.org_id, "child": row["child_id"], "child_str": str(row["child_id"]),
+               "owner": user.id, "at": row["created_at"]})
+        if resolved:
+            return None
+        confirmed = [r for r in _active_child_allergies(connection, user.org_id, row["child_id"]) if r["confirm_status"] == "confirmed"]
+        managed_items, _, _, all_items = allergy_snapshot(confirmed)
+        return allergy_check_view(row["child_id"], row["child_name"], row["detail"] or {}, all_items or managed_items)

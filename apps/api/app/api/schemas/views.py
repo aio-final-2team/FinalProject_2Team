@@ -569,6 +569,13 @@ class MemoryConfirmation(BaseModel):
     confirmed_at: datetime | None
 
 
+class ChildAllergiesResponse(BaseModel):
+    child_id: UUID
+    items: list[str]
+    memory_id: int | None = None
+    content: str | None = None
+
+
 class MemoryList(Page):
     items: list[MemoryView]
     saved_answers: list[SavedAnswerView] = Field(default_factory=list)

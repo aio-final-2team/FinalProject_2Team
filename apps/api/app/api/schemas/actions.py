@@ -119,6 +119,19 @@ class MemoryConfirmIn(BaseModel):
     decision: Literal["remember", "discard"]
 
 
+class ChildAllergiesIn(BaseModel):
+    items: list[NulFreeString] = Field(..., max_length=12)
+    clear_all: bool = False
+    base_ids: list[int] | None = Field(default=None, description="편집 화면을 열 때 본 확인된 알레르기 기억 id 목록. 보내면 현재 목록과 다를 때 409예요")
+    remove_note_ids: list[int] = Field(default_factory=list, description="보호자가 따로 지우겠다고 고른 기존 알레르기 메모 id 목록")
+
+    @model_validator(mode="after")
+    def require_clear_all_for_empty(self):
+        if not self.items and not self.clear_all:
+            raise ValueError("알레르기를 모두 지우려면 clear_all을 true로 보내 주세요")
+        return self
+
+
 class SavedAnswerStatusIn(BaseModel):
     status: Literal["off", "active"]
 
