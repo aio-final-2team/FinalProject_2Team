@@ -8,7 +8,7 @@
    - 전한 뒤에 이어 쓴 말도 AI가 먼저 읽는다(12/30). 전한 요청은 대화의 한 칸으로 남고, 새 부탁이면 다시 확인 카드, 전한 글에 보태는 말이면 그 요청에 붙이고 붙였다고 알린다.
      전할 것도 물을 것도 없는 말("야")은 선생님께 보내지 않고 지금 상태를 답한다. AI가 답하지 못하면 첫 말과 같이 문의로 확인한다.
    - 투약 양·시간은 보호자가 쓴 그대로 보낸다(짐작하지 않음). */
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
 import { api, ApiError } from "@/api/client";
@@ -30,8 +30,19 @@ import { guardianChips } from "./guardianChips";
 import { buddyChips, type BuddyChip } from "./buddyChips";
 import { quoted } from "./quoted";
 import { statusKind } from "./Todo";
-
-type Kind = RequestType | "reply";
+import {
+  clearBuddyHistory,
+  EMPTY_HISTORY,
+  historyKey,
+  readBuddyHistory,
+  saveScrollAt,
+  takeScrollAt,
+  writeBuddyHistory,
+  type BuddyTurn,
+  type DraftTurn,
+  type Kind,
+  type Sent,
+} from "./buddyHistory";
 const KINDS: RequestType[] = ["inquiry", "consultation", "complaint", "medication", "pickup"];
 const ASK: Record<Kind, string> = {
   inquiry: "궁금한 점을 적어 주세요. 선생님이 확인하고 답해 드려요.",
@@ -98,10 +109,7 @@ const OFFER: Record<Kind, string> = {
   reply: "선생님께 이렇게 답장할까요?",
 };
 
-type DraftTurn = When & { kind: Kind; body: string; fill?: CareInput; meds?: Med[]; question?: boolean; keep?: CareInput; parsed?: boolean; prev?: string };
-/** 이 대화에서 전한 요청 */
-type Sent = { id: string; type: RequestType; text: string; dates: string[] };
-type Turn = { id: number; me?: string; them?: ReactNode; draft?: DraftTurn; sent?: Sent };
+type Turn = BuddyTurn;
 type PendingCare = { childId?: string; kind: Kind; care: CareInput };
 
 export default function BuddyV2() {
@@ -117,11 +125,20 @@ export default function BuddyV2() {
   /* 종류를 미리 정한 경우(요청 탭의 '상담 신청' 등)에만 다음 한 마디를 그 종류로 정리한다 */
   /* 홈 하원·투약 칸의 [부탁하기](form=1): 한 마디 묻지 않고 보내기 전 확인 칸을 바로 연다(12/23 성주) */
   const form = first != null && params.get("form") === "1";
+  const persist = !first && !form && !prev;
+  const storeKey = persist && child?.id ? historyKey(child.id, noteDate) : null;
+  const [initial] = useState(() => (storeKey ? readBuddyHistory(storeKey) : EMPTY_HISTORY));
   /* 끝난 요청의 '이어서 새로 말하기'(prev)는 앞 요청의 종류일 뿐 보호자가 고른 종류가 아니다. 다음 말은 AI가 무엇인지 판단한다
      (먹인 투약을 "취소해 주세요"가 새 투약 부탁으로 정리되던 것) */
   const [kind, setKind] = useState<Kind | null>(form || prev ? null : first);
-  const [turns, setTurns] = useState<Turn[]>(() => (form && first ? [{ id: 0, them: FORM[first] ?? ASK[first] }, { id: 1, draft: { kind: first, body: "" } }] : first ? [{ id: 0, them: ASK[first] }] : []));
-  const [used, setUsed] = useState<string[]>([]);
+  const [turns, setTurns] = useState<Turn[]>(() =>
+    form && first
+      ? [{ id: 0, text: FORM[first] ?? ASK[first], forDraft: true }, { id: 1, draft: { kind: first, body: "" } }]
+      : first
+        ? [{ id: 0, text: ASK[first] }]
+        : initial.turns,
+  );
+  const [used, setUsed] = useState<string[]>(() => (persist ? initial.used : []));
   const [typing, setTyping] = useState(false);
   const [text, setText] = useState("");
   const [editing, setEditing] = useState<string[]>([]); /* 약·시간을 고치는 중인 요청. 그동안 입력칸은 그 칸을 받는다 */
@@ -129,17 +146,60 @@ export default function BuddyV2() {
   const sent = turns.flatMap((t) => (t.sent ? [t.sent] : []));
   const detailOf = (rid: string) => qc.getQueryData<RequestDetail>(["request", rid]);
   const pending = useRef<PendingCare | null>(null);
-  const id = useRef(2);
+  const id = useRef(Math.max(2, ...initial.turns.map((t) => t.id + 1)));
+  const loadedKey = useRef<string | null>(storeKey);
+  const seenAt = useRef<{ id: number; top: number } | null>(storeKey ? takeScrollAt(storeKey) : null);
+  const emptyGroups = useRef<Record<number, number>>({});
   const end = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLElement>(null);
   const dock = useRef<HTMLDivElement>(null);
-  const following = useRef(true);
-  const said = useRef<string[]>([]); /* 이 대화에서 앞서 쓴 글(최대 3개). '그날' 같은 말을 AI가 풀 때만 쓴다 */
-  const shown = useRef<{ from: string; to: string }[]>([]); /* 바로 앞 답에서 보여 준 기간. "사진은요?"처럼 이어 물으면 서버가 이 기간을 이어 쓴다 */
+  const following = useRef(!seenAt.current);
+  const said = useRef<string[]>(persist ? initial.said : []); /* 이 대화에서 앞서 쓴 글(최대 3개). '그날' 같은 말을 AI가 풀 때만 쓴다 */
+  const shown = useRef<{ from: string; to: string }[]>(persist ? initial.shown : []); /* 바로 앞 답에서 보여 준 기간. "사진은요?"처럼 이어 물으면 서버가 이 기간을 이어 쓴다 */
   const talk = useRef(0); /* 지금 대화 번호. 아이를 바꾸거나 새로 시작하면 늘어나고, 앞 대화에서 기다리던 답은 버린다(첫째 부탁이 둘째 카드로 가지 않게) */
   const input = useRef<HTMLInputElement>(null);
   const name = child ? nameI(child.display_name) : "아이";
   const suggest = buddyChips(name, !!noteDate, used);
+
+  /* 출처 링크를 보고 돌아오면 사용자·아이별 대화를 복원하고, 확인 카드는 빼고 저장한다 */
+  useEffect(() => {
+    if (!storeKey) return;
+    if (loadedKey.current !== storeKey) {
+      loadedKey.current = storeKey;
+      const saved = readBuddyHistory(storeKey);
+      id.current = Math.max(2, ...saved.turns.map((t) => t.id + 1));
+      said.current = saved.said;
+      shown.current = saved.shown;
+      seenAt.current = takeScrollAt(storeKey);
+      following.current = !seenAt.current;
+      setTurns(saved.turns);
+      setUsed(saved.used);
+      return;
+    }
+    writeBuddyHistory(storeKey, { turns, used, said: said.current, shown: shown.current });
+  }, [storeKey, turns, used]);
+
+  /* 출처에서 돌아온 직후 보던 말풍선 위치로 맞춘다. 손을 대면 자동 이동을 멈춘다 */
+  useEffect(() => {
+    const stop = () => { seenAt.current = null; };
+    const events = ["wheel", "touchstart", "keydown", "pointerdown"] as const;
+    events.forEach((e) => window.addEventListener(e, stop, { passive: true }));
+    return () => events.forEach((e) => window.removeEventListener(e, stop));
+  }, []);
+  useEffect(() => {
+    if (!seenAt.current || !body.current) return;
+    const el = body.current.querySelector<HTMLElement>(`[data-turn="${seenAt.current.id}"]`);
+    if (!el) return;
+    const scroller = document.scrollingElement;
+    if (scroller) scroller.scrollTop += el.getBoundingClientRect().top - seenAt.current.top;
+    seenAt.current = null;
+  }, [turns]);
+  const keepScroll = (e: MouseEvent) => {
+    if (!storeKey) return;
+    const target = e.target as HTMLElement;
+    const turn = target.closest("a") && target.closest<HTMLElement>("[data-turn]");
+    if (turn?.dataset.turn) saveScrollAt(storeKey, Number(turn.dataset.turn), turn.getBoundingClientRect().top);
+  };
 
   /* 입력칸·새로 말하기·아래 메뉴가 차지한 실제 자리만 비운다. 지난 말을 읽으면 따라가지 않는다. */
   useLayoutEffect(() => {
@@ -172,9 +232,9 @@ export default function BuddyV2() {
     };
   }, [turns, typing, editing.length]);
   /* 아이를 바꾸면 쓰던 대화를 새 아이 대화에 섞지 않는다 */
-  const switchKid = (k: string) => { if (k === child?.id) return; following.current = true; talk.current++; pending.current = null; setTyping(false); pick(k); setTurns([]); setUsed([]); setKind(null); setText(""); setEditing([]); said.current = []; shown.current = []; };
+  const switchKid = (k: string) => { if (k === child?.id) return; following.current = true; seenAt.current = null; talk.current++; pending.current = null; emptyGroups.current = {}; setTyping(false); pick(k); setTurns([]); setUsed([]); setKind(null); setText(""); setEditing([]); said.current = []; shown.current = []; };
   /* '다른 내용 새로 말하기': 보낸 요청은 요청 탭에 남기고 대화를 새로 시작한다 */
-  const restart = () => { following.current = true; talk.current++; pending.current = null; setTyping(false); setEditing([]); setTurns([]); setUsed([]); setKind(null); setText(""); said.current = []; shown.current = []; };
+  const restart = () => { if (storeKey) clearBuddyHistory(storeKey); following.current = true; seenAt.current = null; talk.current++; pending.current = null; emptyGroups.current = {}; setTyping(false); setEditing([]); setTurns([]); setUsed([]); setKind(null); setText(""); said.current = []; shown.current = []; };
 
   const add = (ts: Omit<Turn, "id">[]) => {
     const old = pending.current;
@@ -190,17 +250,17 @@ export default function BuddyV2() {
   };
   const later = (ts: Omit<Turn, "id">[]) => { const now = talk.current; setTyping(true); window.setTimeout(() => { if (talk.current !== now) return; setTyping(false); add(ts); }, 480); };
   const offer = async (k: Kind, body: string) => {
-    if (k !== "medication" && k !== "pickup") return later([{ them: OFFER[k] }, { draft: { kind: k, body } }]);
+    if (k !== "medication" && k !== "pickup") return later([{ text: OFFER[k], forDraft: true }, { draft: { kind: k, body } }]);
     const now = talk.current;
     setTyping(true);
     const got = child ? await readDays(child.id, k, body) : null;
     if (talk.current !== now) return;
     setTyping(false);
-    add([{ them: got?.urgent ? <>선생님이 바로 확인하실 수 있게 먼저 전해 드릴게요.<OrgCallCard /></> : OFFER[k] },
+    add([{ text: got?.urgent ? "선생님이 바로 확인하실 수 있게 먼저 전해 드릴게요." : OFFER[k], urgentCall: !!got?.urgent, forDraft: true },
       { draft: { kind: k, body, ...(got?.when ?? { unclear: true }), fill: got?.care, meds: got?.meds, parsed: true } }]);
   };
   /* 찾아봤는데 하나도 없을 때만 확인 카드를 띄운다(찾은 답 아래에는 늘 작은 '선생님께 묻기'가 있다) */
-  const empty = (q: string) => () => add([{ them: noteDate ? OFFER.reply : "앱에 있는 기록에서는 찾지 못했어요. 선생님께 여쭤볼까요?" }, { draft: { kind: noteDate ? "reply" : "inquiry", body: q } }]);
+  const empty = (q: string) => () => add([{ text: noteDate ? OFFER.reply : "앱에 있는 기록에서는 찾지 못했어요. 선생님께 여쭤볼까요?", forDraft: true }, { draft: { kind: noteDate ? "reply" : "inquiry", body: q } }]);
 
   const justSent = ({ id: rid, type, text, dates }: Sent) => {
     const d = detailOf(rid);
@@ -235,9 +295,9 @@ export default function BuddyV2() {
 
   const respond = (q: string, chipKind?: BuddyChip["kind"]) => {
     setTurns((x) => [...x, { id: id.current++, me: q }]);
-    if (chipKind) { setKind(chipKind); return later([{ them: ASK[chipKind] }]); }
+    if (chipKind) { setKind(chipKind); return later([{ text: ASK[chipKind] }]); }
     if (kind) { const k = kind; setKind(null); return void offer(k, q); }
-    if (!child) return later([{ them: "아이 정보를 불러오고 있어요. 잠시 뒤 다시 말해 주세요." }]);
+    if (!child) return later([{ text: "아이 정보를 불러오고 있어요. 잠시 뒤 다시 말해 주세요." }]);
     setTyping(true);
     const now = talk.current;
     /* 되물은 요청이 있으면 그 요청, 없으면 마지막에 전한 요청에 잇는다. 아직 보내지 않은 카드가 열려 있으면 그 카드 이야기일 수 있어 첫 말처럼 읽는다 */
@@ -249,7 +309,7 @@ export default function BuddyV2() {
         /* 쓴 글은 입력창에 돌려주고(그사이 새로 쓴 글이 있으면 그 글을 둔다), 열려 있던 확인 카드도 그대로 둔다 */
         setTyping(false);
         setText((t) => t || q);
-        return setTurns((x) => [...x, { id: id.current++, them: "인터넷 연결을 확인하고 다시 보내 주세요." }]);
+        return setTurns((x) => [...x, { id: id.current++, text: "인터넷 연결을 확인하고 다시 보내 주세요." }]);
       }
       const out: Omit<Turn, "id">[] = [];
       if (p.adds_to_sent && to) {
@@ -258,13 +318,13 @@ export default function BuddyV2() {
         if (done === "failed") {
           setTyping(false);
           setText((t) => t || q);
-          return setTurns((x) => [...x, { id: id.current++, them: "덧붙여 전하지 못했어요. 쓴 글은 그대로 있어요. 다시 보내 주세요." }]);
+          return setTurns((x) => [...x, { id: id.current++, text: "덧붙여 전하지 못했어요. 쓴 글은 그대로 있어요. 다시 보내 주세요." }]);
         }
         if (done === "closed") {
           setTyping(false);
-          return add([{ them: "앞서 전한 요청은 끝났어요. 이어서 새로 전할까요?" }, { draft: { kind: CARE[to.type] ? "inquiry" : to.type, body: q, prev: to.id } }]);
+          return add([{ text: "앞서 전한 요청은 끝났어요. 이어서 새로 전할까요?", forDraft: true }, { draft: { kind: CARE[to.type] ? "inquiry" : to.type, body: q, prev: to.id } }]);
         }
-        out.push({ them: "선생님께 덧붙여 전했어요." });
+        out.push({ text: "선생님께 덧붙여 전했어요." });
       }
       const question = p.source === "ai" && !!p.send && ["medication", "pickup"].includes(p.send.type) && !!(p.send.question || p.look.length || p.remaining?.length);
       /* 날을 늘리는 부탁은 글에 약 이름이 없을 수 있어 앞서 전한 칸을 그대로 채운다 */
@@ -278,32 +338,29 @@ export default function BuddyV2() {
       const send: DraftTurn | null = p.send ? { kind: p.send.type, body: q, ...whenOf(p.send), fill: p.send.care ?? undefined, meds: p.send.meds?.length ? p.send.meds : oldMeds, question, keep } : null;
       if ((p.risk_level === "urgent" || p.source === "rule") && send) {
         /* 다쳤다·아프다는 보여 주기보다 선생님께 먼저 전한다. AI가 답하지 못해 급한지 모를 때도 같은 말로 전한다 */
-        out.push({ them: <>선생님이 바로 확인하실 수 있게 먼저 전해 드릴게요.{p.risk_level === "urgent" && <OrgCallCard />}</> }, { draft: send });
+        out.push({ text: "선생님이 바로 확인하실 수 있게 먼저 전해 드릴게요.", urgentCall: p.risk_level === "urgent", forDraft: true }, { draft: send });
       } else if (p.source === "rule") {
         /* AI가 답하지 못했으면 낱말로 찾은 알림장만 보여 주고, 전할 일은 문의 카드로 확인한다 */
-        p.look.forEach((l) => out.push({ them: <Found look={l} child={child} name={name} onAsk={() => offer("inquiry", q)} /> }));
-        out.push({ them: "글을 다 알아듣지 못했어요. 선생님께 그대로 전할까요?" }, { draft: { kind: noteDate ? "reply" : "inquiry", body: q, unclear: true } });
+        p.look.forEach((l) => out.push({ look: l, q, askable: true }));
+        out.push({ text: "글을 다 알아듣지 못했어요. 선생님께 그대로 전할까요?", forDraft: true }, { draft: { kind: noteDate ? "reply" : "inquiry", body: q, unclear: true } });
       } else {
         /* 찾을 것이 여럿이면 모두 비었을 때 한 번만 확인 카드를 띄운다. 전할 일이 있으면 그 카드가 이미 있다 */
         const upcoming = (p.remaining ?? []).filter((l) => l.what === "supplies" && l.need && l.reason === "future");
         const looks = [...p.look, ...upcoming.filter((l) => !p.look.some((hit) => hit.what === "supplies" && hit.need === l.need))
           .map((l) => ({ what: l.what, from: l.need!, to: l.need!, need: l.need }))];
         const remaining = (p.remaining ?? []).filter((l) => !upcoming.includes(l));
-        let left = looks.length;
-        const each = send || p.adds_to_sent ? undefined : () => { if (--left === 0) empty(q)(); };
-        looks.forEach((l) => out.push({ them: <Found look={l} child={child} name={name} onAsk={send?.question ? undefined : () => offer("inquiry", q)} onEmpty={each} /> }));
+        const groupId = !send && !p.adds_to_sent && looks.length ? ++id.current : undefined;
+        if (groupId !== undefined) emptyGroups.current[groupId] = looks.length;
+        looks.forEach((l) => out.push({ look: l, q, askable: !send?.question, emptyGroup: groupId }));
         if (remaining.length) {
-          out.push({ them: <><b>더 찾을 것</b>{remaining.map((item, i) => <span key={i}>{remainingLine(item)}</span>)}</> });
+          out.push({ remaining });
         }
-        if (send) out.push({ them: OFFER[send.kind] }, { draft: send });
+        if (send) out.push({ text: OFFER[send.kind], forDraft: true }, { draft: send });
         else if (!p.look.length && !p.remaining?.length && !p.adds_to_sent && (to || open)) {
           /* 할 말이 없는 말. 열어 둔 카드는 그대로 두고, AI가 잘못 읽었을 때 보낼 길을 작게 남긴다(문의로 보낸다) */
           setTyping(false);
-          return setTurns((x) => [...x, { id: id.current++, them: <>
-            <span>{to ? stateLine(to.type, detailOf(to.id)) : "아직 보내지 않은 글이 있어요. 위 카드를 확인하고 보내 주세요."}</span>
-            <button type="button" className="lnk" style={{ alignSelf: "flex-start" }} onClick={() => add([{ them: OFFER.inquiry }, { draft: { kind: "inquiry", body: q } }])}>선생님께 그대로 전하기</button>
-          </> }]);
-        } else if (!p.look.length && !p.remaining?.length && !p.adds_to_sent) out.push({ them: noteDate ? OFFER.reply : "앱에 있는 기록에서는 찾을 수 없는 내용이에요. 선생님께 여쭤볼까요?" }, { draft: { kind: noteDate ? "reply" : "inquiry", body: q } });
+          return setTurns((x) => [...x, { id: id.current++, text: to ? stateLine(to.type, detailOf(to.id)) : "아직 보내지 않은 글이 있어요. 위 카드를 확인하고 보내 주세요.", sendRaw: q }]);
+        } else if (!p.look.length && !p.remaining?.length && !p.adds_to_sent) out.push({ text: noteDate ? OFFER.reply : "앱에 있는 기록에서는 찾을 수 없는 내용이에요. 선생님께 여쭤볼까요?", forDraft: true }, { draft: { kind: noteDate ? "reply" : "inquiry", body: q } });
       }
       setTyping(false);
       add(out);
@@ -320,7 +377,7 @@ export default function BuddyV2() {
       <header className="top">
         <div><h1 className="ttl">묻고 전하기</h1><p className="sub">알림장을 묻거나 선생님께 전할 말을 남겨요</p></div>
       </header>
-      <main ref={body} className="body chat" role="log" aria-live="polite" aria-label="유치온 친구와 나눈 대화">
+      <main ref={body} className="body chat" role="log" aria-live="polite" aria-label="유치온 친구와 나눈 대화" onClickCapture={keepScroll}>
         <Them>
           <p className="bubble them">
             {noteDate
@@ -329,15 +386,37 @@ export default function BuddyV2() {
           </p>
         </Them>
 
-        {turns.map((t) => t.me ? <p key={t.id} className="bubble me appear">{t.me}</p> : t.sent ? (
-          <div key={t.id} className="teamfit thread"><RequestThread requestId={t.sent.id} embedded onNew={restart} inline={{ said: turns.flatMap((x) => (x.me ? [x.me] : [])), active: editing[editing.length - 1] === t.sent.id, onMore: () => input.current?.focus(),
+        {turns.map((t) => t.me ? <p key={t.id} data-turn={t.id} className="bubble me appear">{t.me}</p> : t.sent ? (
+          <div key={t.id} data-turn={t.id} className="teamfit thread"><RequestThread requestId={t.sent.id} embedded onNew={restart} inline={{ said: turns.flatMap((x) => (x.me ? [x.me] : [])), active: editing[editing.length - 1] === t.sent.id, onMore: () => input.current?.focus(),
             onEdit: (on) => { const rid = t.sent!.id; setEditing((x) => (on === x.includes(rid) ? x : on ? [...x, rid] : x.filter((v) => v !== rid))); } }} /></div>
         ) : t.draft ? (
           <Draft key={t.id} {...t.draft} onCare={(v) => { pending.current = v; }} prev={t.draft.prev ?? (sent.length ? null : prev)} note={note} childId={child?.id} childName={child?.display_name} others={kids.filter((k) => k.id !== child?.id).map((k) => k.display_name)}
-            onCancel={() => { pending.current = null; setTurns((x) => x.map((v) => v.id === t.id ? { id: v.id, them: "보내지 않았어요. 다시 말씀해 주시면 정리해 드릴게요." } : v)); }}
+            onCancel={() => { pending.current = null; setTurns((x) => x.map((v) => v.id === t.id ? { id: v.id, text: "보내지 않았어요. 다시 말씀해 주시면 정리해 드릴게요." } : v)); }}
             onSent={(s) => { pending.current = null; setTurns((x) => [...x.filter((v) => v.id !== t.id), { id: id.current++, sent: s }]); }} />
+        ) : t.look && child ? (
+          <Them key={t.id} appear turnId={t.id}><div className="bubble them" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <Found look={t.look} child={child} name={name}
+              onAsk={t.askable ? () => offer("inquiry", t.q ?? "") : undefined}
+              onEmpty={t.restored || t.emptyGroup === undefined ? undefined : () => {
+                const g = t.emptyGroup!;
+                if (g in emptyGroups.current && --emptyGroups.current[g] === 0) {
+                  delete emptyGroups.current[g];
+                  empty(t.q ?? "")();
+                }
+              }} />
+          </div></Them>
+        ) : t.remaining ? (
+          <Them key={t.id} appear turnId={t.id}><div className="bubble them" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <b>더 찾을 것</b>{t.remaining.map((item, i) => <span key={i}>{remainingLine(item)}</span>)}
+          </div></Them>
         ) : (
-          <Them key={t.id} appear><div className="bubble them" style={{ display: "flex", flexDirection: "column", gap: 8 }}>{t.them}</div></Them>
+          <Them key={t.id} appear turnId={t.id}><div className="bubble them" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            {t.urgentCall || t.sendRaw ? <>
+              <span>{t.text}</span>
+              {t.urgentCall && <OrgCallCard />}
+              {t.sendRaw && <button type="button" className="lnk" style={{ alignSelf: "flex-start" }} onClick={() => add([{ text: OFFER.inquiry, forDraft: true }, { draft: { kind: "inquiry", body: t.sendRaw! } }])}>선생님께 그대로 전하기</button>}
+            </> : t.text}
+          </div></Them>
         ))}
         {typing && <Them><span className="bubble them dots" aria-label="입력 중"><i /><i /><i /></span></Them>}
         {showChips && !sent.length && (
@@ -370,9 +449,9 @@ export default function BuddyV2() {
   );
 }
 
-function Them({ children, appear }: { children: ReactNode; appear?: boolean }) {
+function Them({ children, appear, turnId }: { children: ReactNode; appear?: boolean; turnId?: number }) {
   return (
-    <div className={`row${appear ? " appear" : ""}`} style={{ alignItems: "flex-start", gap: 10 }}>
+    <div data-turn={turnId} className={`row${appear ? " appear" : ""}`} style={{ alignItems: "flex-start", gap: 10 }}>
       <img src={BUDDY} alt="" style={{ width: 40, height: 40, flex: "none" }} />
       <div style={{ display: "flex", flexDirection: "column", gap: 8, minWidth: 0, maxWidth: "calc(100% - 50px)" }}>{children}</div>
     </div>
