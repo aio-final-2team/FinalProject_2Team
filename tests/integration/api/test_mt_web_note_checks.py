@@ -120,7 +120,9 @@ def test_checks_stay_with_teacher(notebook, client, teacher, parent, note_photo_
     assert_private(dialog.inner_text())
     params = {"date": batch()["note_date"]}
     assert not client.get(BASE + "/daily-notes", headers=parent, params=params).json()["items"]
-    dialog.get_by_role("button", name="20명에게 보내기", exact=True).click()
+    with page.expect_response("**/api/v1/daily-notes/send") as sent:
+        dialog.get_by_role("button", name="20명에게 보내기", exact=True).click(delay=500)
+    assert sent.value.status == 200 and sent.value.json()["sent_count"] == 20
     page.wait_for_url("**/teacher/notes/history?date=*")
     note, = client.get(BASE + "/daily-notes", headers=parent, params=params).json()["items"]
     assert note["status"] == "sent"
