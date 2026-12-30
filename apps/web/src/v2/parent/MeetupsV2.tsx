@@ -10,6 +10,7 @@ import { useToast } from "@/components/Toast";
 import { BState } from "./BState";
 import { Ic } from "./ParentV2Layout";
 import { hm, md } from "./data";
+import { useOnce } from "./once";
 
 type Slot = { id: string; start_at: string; end_at: string };
 type Meetup = { id: string; organizer_id: string; title: string; place: string; status: "open" | "fixed" | "cancelled"; fixed_slot_id: string | null; slots: Slot[]; attendance_count: number; attendees: string[]; notice: string | null };
@@ -47,6 +48,7 @@ export function MeetupsV2({ classroomId, viewerId }: { classroomId: string; view
   const [writing, setWriting] = useState(false);
   const [v, setV] = useState<Input>(empty);
   const [formErr, setFormErr] = useState("");
+  const once = useOnce();
   const [more, setMore] = useState(false);
   const create = useMutation({
     mutationFn: (body: Input) => api<Meetup>(url, { method: "POST", body: JSON.stringify(body) }),
@@ -63,7 +65,7 @@ export function MeetupsV2({ classroomId, viewerId }: { classroomId: string; view
     const days = (Date.parse(`${v.date_to}T00:00:00Z`) - Date.parse(`${v.date_from}T00:00:00Z`)) / 86400000;
     if (!title || !place || !Number.isInteger(days) || days < 0 || days >= 14) { setFormErr("이름과 장소를 적고, 날짜는 14일 이내로 골라 주세요."); return; }
     setFormErr("");
-    create.mutate({ ...v, title, place });
+    once(() => create.mutate({ ...v, title, place }));
   };
   const g = split(q.data?.items ?? []);
   const cards = (ms: Meetup[]) => ms.map((m) => <MeetupCard key={m.id} m={m} listKey={key} mine={!!viewerId && m.organizer_id === viewerId} />);
@@ -118,6 +120,7 @@ function MeetupCard({ m, listKey, mine }: { m: Meetup; listKey: string[]; mine: 
   const [answer, setAnswer] = useState<Attendance>();
   const [slot, setSlot] = useState("");
   const [askCancel, setAskCancel] = useState(false);
+  const once = useOnce();
   const put = (u: Meetup) => qc.setQueryData<{ items: Meetup[] }>(listKey, (c) => c && { items: c.items.map((x) => (x.id === u.id ? u : x)) });
   const base = `/api/v1/class-meetups/${encodeURIComponent(m.id)}`;
   const rsvp = useMutation({
@@ -146,14 +149,14 @@ function MeetupCard({ m, listKey, mine }: { m: Meetup; listKey: string[]; mine: 
         mine ? (
           <fieldset className="mslots"><legend>모임 시간을 골라 주세요</legend>
             {left.map((x) => <label key={x.id} className={slot === x.id ? "on" : ""}><input type="radio" name={`slot-${m.id}`} checked={slot === x.id} onChange={() => setSlot(x.id)} />{slotText(x)}</label>)}
-            <button type="button" className="btn primary wide" disabled={!slot || fix.isPending} onClick={() => fix.mutate(slot)}>{fix.isPending ? "정하는 중" : "이 시간으로 정하기"}</button>
+            <button type="button" className="btn primary wide" disabled={!slot || fix.isPending} onClick={() => once(() => fix.mutate(slot))}>{fix.isPending ? "정하는 중" : "이 시간으로 정하기"}</button>
             {fix.isError && <p className="err" role="alert">시간을 정하지 못했어요. 다시 눌러 주세요.</p>}
           </fieldset>
         ) : <div className="mslots"><p className="small">후보 시간</p><ul>{left.map((x) => <li key={x.id}>{slotText(x)}</li>)}</ul></div>
       ) : m.notice && <p className="muted">{m.notice}</p>)}
       <p className="mwho"><b>참석 {m.attendance_count}명</b>{m.attendees.length > 0 && <span>{m.attendees.join(", ")}</span>}</p>
       <div className="mrsvp" role="group" aria-label={`${m.title} 참석 답하기`}>
-        {([["yes", "참석할게요"], ["no", "이번엔 어려워요"]] as const).map(([k, t]) => <button key={k} type="button" className={`btn ghost${answer === k ? " on" : ""}`} aria-pressed={answer === k} disabled={rsvp.isPending} onClick={() => { if (answer !== k) rsvp.mutate(k); }}>{answer === k && Ic.check}{t}</button>)}
+        {([["yes", "참석할게요"], ["no", "이번엔 어려워요"]] as const).map(([k, t]) => <button key={k} type="button" className={`btn ghost${answer === k ? " on" : ""}`} aria-pressed={answer === k} disabled={rsvp.isPending} onClick={() => { if (answer !== k) once(() => rsvp.mutate(k)); }}>{answer === k && Ic.check}{rsvp.isPending && rsvp.variables === k ? "답하는 중" : t}</button>)}
       </div>
       {rsvp.isError && <p className="err" role="alert">답을 저장하지 못했어요. 다시 눌러 주세요.</p>}
       {mine && (!askCancel ? <button type="button" className="textbtn mcancel" onClick={() => setAskCancel(true)}>모임 취소</button> : (
@@ -161,7 +164,7 @@ function MeetupCard({ m, listKey, mine }: { m: Meetup; listKey: string[]; mine: 
           <p>이 모임을 취소할까요?</p>
           <div className="row">
             <button type="button" className="btn ghost" style={{ flex: 1 }} disabled={cancel.isPending} onClick={() => setAskCancel(false)}>그대로 두기</button>
-            <button type="button" className="btn danger" style={{ flex: 1 }} disabled={cancel.isPending} onClick={() => cancel.mutate()}>{cancel.isPending ? "취소하는 중" : "모임 취소"}</button>
+            <button type="button" className="btn danger" style={{ flex: 1 }} disabled={cancel.isPending} onClick={() => once(() => cancel.mutate())}>{cancel.isPending ? "취소하는 중" : "모임 취소"}</button>
           </div>
           {cancel.isError && <p className="err" role="alert" style={{ marginTop: 8 }}>모임을 취소하지 못했어요. 다시 눌러 주세요.</p>}
         </div>

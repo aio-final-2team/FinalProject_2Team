@@ -22,6 +22,7 @@ import { isTodayKST } from "../live/when";
 import { useChild, when } from "./data";
 import { BState } from "./BState";
 import { KidPick } from "./KidPick";
+import { TabRow } from "./TabRow";
 
 type FeedTab = "class" | "meetup" | "org" | "neighborhood";
 /* 12/22 성주: 놓친 이야기는 뺌, 반 모임은 글 목록 위 접기 대신 따로 칸. 반 모임·동네는 팀 화면처럼 선택 기능이 켜졌을 때만 */
@@ -94,9 +95,9 @@ export default function FeedV2() {
         {/* 우리 반 소식·모임은 고른 아이의 반 것이다. 형제가 같은 반이면 바꿔도 같아서 두지 않는다 */}
         {(tab === "class" || tab === "meetup") && new Set(kids.map((k) => k.classroom_id)).size > 1 && <KidPick />}
         {/* 위의 아이 버튼과 헷갈리지 않게 이 줄은 밑줄만(12/25). 요청 탭의 종류 줄과 같은 모양 */}
-        <div className="under" role="tablist" aria-label="소식 고르기">
+        <TabRow look="under" label="소식 고르기" picked={tab}>
           {FEED_TABS.map((t) => <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} className={tab === t.key ? "on" : ""} onClick={() => setParams({ tab: t.key }, { replace: true })}>{t.label}</button>)}
-        </div>
+        </TabRow>
 
         {tab === "meetup" ? (
           /* 형제 반을 오가도 쓰던 모임 글이 지워지지 않게, 연 반은 가려만 둔다 */
@@ -207,7 +208,7 @@ function InstaPost({ row, fresh }: { row: Row; fresh?: boolean }) {
       )}
       {row.hood && <div className="teamfit ipost-act"><NeighborhoodActions post={row.hood} page={1} /></div>}
       {text && (
-        <p className={`ipost-c${more || !long ? "" : " clamp"}`}><b>{row.who}</b> {text}</p>
+        <p className={`ipost-c${more || !long ? "" : " clamp"}`}>{text}</p>
       )}
       {text && long && !more && <button type="button" className="ipost-more" onClick={() => setMore(true)}>더 보기</button>}
       {!row.hood && row.like !== undefined && <PostActions postId={row.id} like={row.like} liked={!!row.liked} comment={row.comment ?? 0} />}

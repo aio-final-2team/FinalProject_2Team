@@ -121,11 +121,11 @@ export function SentList() {
         {deliveryInput && <DeliveryBand inputId={deliveryInput} />}
         {notes.isError && !notes.data ? (
           <LoadFail title="알림장을 불러오지 못했어요" onRetry={() => void notes.refetch()} />
-        ) : !notes.isLoading && list.length === 0 && <p className="cap">이 날 알림장이 없어요</p>}
+        ) : !notes.isLoading && list.length === 0 && <OnState title="이 날 알림장이 없어요" />}
         <CommonNote note={common} notes={list.filter((n) => n.status === "sent")} />
         {list.length > 0 && (
           <>
-            <p className="gt" style={{ fontSize: 16 }}>아이별 알림장</p>
+            <p className="gt">아이별 알림장</p>
             {(replied > 0 || list.length > sent) && <div className="chips">
               <button type="button" className={`pill${f === "all" ? " on" : ""}`} onClick={() => setF("all")}>전체 {list.length}</button>
               {replied > 0 && <button type="button" className={`pill${f === "reply" ? " on" : ""}`} onClick={() => setF("reply")}>답장 온 {replied}</button>}
@@ -207,9 +207,9 @@ export function PastList() {
     <>
       <Head back={fromAll ? "전체" : "오늘 알림장"} to={fromAll ? "/teacher/all" : "/teacher/notes"} title="보낸 알림장" sub="" />
       <main className="main">
-        <p className="gt" style={{ fontSize: 16 }}>오늘</p>
+        <p className="gt">오늘</p>
         <section className="card flush"><div className="list"><PastRow date={today} today /></div></section>
-        <p className="gt" style={{ fontSize: 16 }}>지난 알림장</p>
+        <p className="gt">지난 알림장</p>
         {days.length > 0 && <section className="card flush"><div className="list">{days.map((d) => <PastRow key={d.date} {...d} />)}</div></section>}
         {wait >= 0 ? <p className="cap" role="status">불러오고 있어요</p> : asked < 60 && <button type="button" className="btn gray" onClick={more}>더 보기</button>}
       </main>
@@ -337,7 +337,7 @@ export function CommonNote({ note, notes }: { note: Pick<Note, "content" | "note
   const got = (id: string) => notes.filter((n) => n.photos?.some((p) => p.photo_id === id)).length;
   return (
     <>
-      <p className="gt" style={{ fontSize: 16 }}>반 공통 내용</p>
+      <p className="gt">반 공통 내용</p>
       <NotePics photos={photos} cap={(id) => (got(id) < notes.length ? `이 사진을 받는 아이 ${got(id)}명` : null)} />
       <NoteBody items={receivedLines(note.content.items)} date={note.note_date} />
     </>

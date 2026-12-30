@@ -1,5 +1,5 @@
 /* 학부모 v2 틀. 캔버스 '학부모 · 첫 화면은 우리 아이 하나'(P1~P13)의 5칸 탭 그대로. 12/22 */
-import { Link, Outlet, useLocation, useNavigate } from "react-router";
+import { Link, Outlet, useLocation, useNavigate, useNavigationType } from "react-router";
 import { useSession } from "@/app/session";
 import { THEME_KEY } from "@/app/theme";
 import { Suspense, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
@@ -86,6 +86,8 @@ export function useBackTo(base: { to: string; label: string }) {
 }
 
 const parentScrollPositions = new Map<string, number>();
+/** 지나온 화면. 이미 지나온 곳으로 가면 돌아온 것으로 본다(뒤로 가기 글자도 링크라 주소만으로는 모른다) */
+const trail: string[] = [];
 
 export function ParentV2Layout() {
   const { pathname, search } = useLocation();
@@ -100,7 +102,8 @@ export function ParentV2Layout() {
   /* 웹 오른쪽 칸은 홈에만(12/22 성주 A안: 요청·피드·전체는 본문만 넓게) */
   const rail = false; /* 12/23 성주: 웹 홈도 오른쪽 칸 없이 가로로 펼친다 */
   const homeWide = pathname === "/parent/home";
-  const wide = ["/parent/feed", "/parent/requests", "/parent/all"].includes(pathname);
+  /* 대화 화면(묻고 전하기·요청 상세)과 상담 방은 읽는 폭이 따로다 */
+  const wide = !homeWide && !/^\/parent\/(requests\/.|consultations\/.)/.test(pathname);
   /* 떠 있는 밝게·어둡게 버튼은 이 틀에서 숨긴다(아래 탭을 가린다) */
   useEffect(() => { document.documentElement.classList.add("pv2-on"); return () => document.documentElement.classList.remove("pv2-on"); }, []);
   /* 12/24 #740: 폰 설정이 어두우면 공용 카드 색만 어두워지고 학부모 글자는 남색으로 남아 안 보였다.
@@ -121,30 +124,76 @@ export function ParentV2Layout() {
     window.history.scrollRestoration = "manual";
     return () => { window.history.scrollRestoration = prior; };
   }, []);
+  const prev = useRef(pathname);
+  /* 새로 들어가면 맨 위(요청 대화는 최신 말), 돌아오거나 탭을 오가면 보던 자리에서 시작한다(12/30).
+     내용이 늦게 와서 자리가 모자랄 때만 잠깐 따라가고, 손을 대거나 자리에 닿으면 멈춰 다시 끌고 가지 않는다 */
+  const navType = useNavigationType();
   useLayoutEffect(() => {
-    const target = parentScrollPositions.get(pathname) ?? 0;
-    let observer: MutationObserver | undefined;
-    const restore = () => {
-      window.scrollTo(0, target);
-      if (Math.abs(window.scrollY - target) < 2) observer?.disconnect();
+    const from = prev.current;
+    const at = trail.indexOf(pathname);
+    const back = at >= 0 || (from !== pathname && navDir(from, pathname) !== "push") || (from !== pathname && navType === "POP");
+    if (at >= 0) trail.length = at + 1; else trail.push(pathname);
+    if (!back) parentScrollPositions.delete(pathname);
+    const chat = /^\/parent\/requests\/./.test(pathname);
+    /* 묻고 전하기는 들어올 때마다 새 대화라 예전 자리가 없다. 새 말은 그 화면이 스스로 따라 내려간다 */
+    const target = chat ? Infinity : pathname === "/parent/buddy" ? 0 : parentScrollPositions.get(pathname) ?? 0;
+    let settling = target > 0;
+    const place = () => {
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      window.scrollTo(0, Math.min(target, Math.max(0, max)));
+      if (!chat && max >= target) stop();
     };
-    if (target > 0 && root.current) {
-      observer = new MutationObserver(restore);
+    const observer = new MutationObserver(() => { if (settling) place(); });
+    const stop = () => { settling = false; observer.disconnect(); };
+    const HANDS = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
+    if (settling && root.current) {
       observer.observe(root.current, { childList: true, subtree: true });
+      HANDS.forEach((k) => window.addEventListener(k, stop, { passive: true }));
     }
-    const frameId = requestAnimationFrame(restore);
-    const timer = window.setTimeout(() => observer?.disconnect(), 1200);
-    const save = () => parentScrollPositions.set(pathname, window.scrollY);
+    place();
+    const timer = window.setTimeout(stop, 1200);
+    const save = () => { if (!settling) parentScrollPositions.set(pathname, window.scrollY); };
     window.addEventListener("scroll", save, { passive: true });
     return () => {
       window.removeEventListener("scroll", save);
-      cancelAnimationFrame(frameId);
+      HANDS.forEach((k) => window.removeEventListener(k, stop));
       window.clearTimeout(timer);
-      observer?.disconnect();
+      stop();
+    };
+  }, [pathname]); // eslint-disable-line react-hooks/exhaustive-deps -- 들어올 때 한 번만 자리를 잡는다
+  /* 묻고 전하기: 새 말이나 확인 카드가 나온 뒤 늦게 붙는 안내(쉬는 날 등)로 카드가 커지면 끝까지 한 번 더 따라간다.
+     새 말이 나온 뒤 2초 동안만이고, 손으로 움직이면 바로 멈춘다 */
+  useEffect(() => {
+    const el = root.current;
+    if (pathname !== "/parent/buddy" || !el) return;
+    let until = 0, chat: Element | null = null;
+    const follow = () => {
+      if (Date.now() > until) return;
+      const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      chat?.lastElementChild?.scrollIntoView({ block: "end", behavior: still ? "auto" : "smooth" });
+    };
+    const grown = new ResizeObserver(follow);
+    const said = new MutationObserver(() => { until = Date.now() + 2000; });
+    const find = () => {
+      const now = el.querySelector("main.chat");
+      if (!now || now === chat) return;
+      grown.disconnect(); said.disconnect();
+      chat = now;
+      grown.observe(now); said.observe(now, { childList: true });
+    };
+    const mount = new MutationObserver(find);
+    mount.observe(el, { childList: true });
+    find();
+    const stop = () => { until = 0; };
+    window.addEventListener("wheel", stop, { passive: true });
+    window.addEventListener("touchmove", stop, { passive: true });
+    return () => {
+      [mount, said, grown].forEach((o) => o.disconnect());
+      window.removeEventListener("wheel", stop);
+      window.removeEventListener("touchmove", stop);
     };
   }, [pathname]);
   /* 화면 옮김: 더 안쪽으로 가면 오른쪽에서 밀려 들어오고, 돌아가면 왼쪽에서, 탭끼리는 겹쳐 바뀐다 */
-  const prev = useRef(pathname);
   useLayoutEffect(() => {
     const el = root.current;
     const from = prev.current;
@@ -193,11 +242,11 @@ export function ParentV2Layout() {
         {TABS.map((t) => {
           const on = isOn(t);
           return (
-            <Link key={t.to} to={t.to} className={`tab${t.icon ? "" : " ctr"}${on ? " on" : ""}`} aria-current={on ? "page" : undefined} aria-label={t.icon ? undefined : t.label}>
+            <Link key={t.to} to={t.to} className={`tab${t.icon ? "" : " ctr"}${on ? " on" : ""}`} aria-current={on ? "page" : undefined} aria-label={t.icon ? undefined : "묻기, 묻고 전하기"}>
               {t.icon ?? <img src={BUDDY} alt="" />}
               {t.label === "요청" && actNow.length > 0 && <span className="nb" aria-label={`할 일 ${actNow.length}건`}>{actNow.length}</span>}
-              {/* 가운데 캐릭터는 모바일에서 글자 없이 캐릭터만(12/22 성주). 이름은 aria-label로 읽힌다. 웹은 왼쪽 메뉴 카드에 글로 보인다 */}
-              {t.icon ? t.label : null}
+              {/* 가운데 캐릭터 아래에도 이름을 적는다. 그림만으로는 못 찾는 분이 있었다(12/30 QA, 성주님 '묻기'로 정함). 좁은 칸이라 짧게 */}
+              {t.icon ? t.label : "묻기"}
             </Link>
           );
         })}

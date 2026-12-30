@@ -11,6 +11,7 @@ import { noMd } from "@/domain/notes";
 import { ConsultLine, KidName, ReqLine, statusKind, typeIcon } from "./Todo";
 import { BState } from "./BState";
 import { useWide } from "./motion";
+import { TabRow } from "./TabRow";
 
 /* 12/22 성주: 투약·귀가는 요청 탭에서 빼고 홈 '오늘 확인할 일'에서 본다(고치기·취소는 그 칸을 눌러 상세에서) */
 const TYPES = ["inquiry", "consultation", "complaint"] as const;
@@ -84,9 +85,9 @@ export function RequestsV2() {
         ) : (
           <>
             {kinds.length > 1 && (
-              <div className="under" role="tablist" aria-label="요청 종류">
+              <TabRow look="under" label="요청 종류" picked={type}>
                 {[{ k: "all", l: "전체" }, ...kinds.map((k) => ({ k, l: TYPE_LABEL[k] }))].map(({ k, l }) => <button key={k} type="button" role="tab" className={type === k ? "on" : ""} aria-selected={type === k} onClick={() => setType(k)}>{l}</button>)}
-              </div>
+              </TabRow>
             )}
             {fresh.length > 0 && (
               <section className="grp" aria-labelledby="rq-fresh">

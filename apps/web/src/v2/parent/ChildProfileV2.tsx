@@ -21,6 +21,7 @@ import { Ic } from "./ParentV2Layout";
 import { md, useChild } from "./data";
 import { BState } from "./BState";
 import { KidPick } from "./KidPick";
+import { TabRow } from "./TabRow";
 import PhotoZoom from "./PhotoZoom";
 
 const month = (d: string) => d.slice(0, 7);
@@ -100,7 +101,7 @@ export default function ChildProfileV2() {
             <div><b>{thisMonth}</b><span>이번 달</span></div>
           </div>
         </section>
-        <div style={{ margin: "-4px 4px 0" }}>
+        <div style={{ marginTop: -4 }}>
           <h1 className="prof-name">{name} 사진</h1>
           <p className="small" style={{ margin: "2px 0 0" }}>{room}</p>
           {/* 둘째 문장은 #767(단체 사진은 반 모든 집이 받음)이 develop에 들어간 뒤에 맞는 말이다. 그보다 먼저 올리지 않는다 */}
@@ -109,10 +110,10 @@ export default function ChildProfileV2() {
         {child && <FaceRow childId={child.id} name={name} />}
 
         {SHOW_OPTIONAL_FEATURES && (
-          <div className="segtabs" role="tablist" aria-label="사진과 영상 고르기">
+          <TabRow look="segtabs" label="사진과 영상 고르기" picked={tab}>
             <button type="button" role="tab" aria-selected={tab === "photo"} onClick={() => setTab("photo")}>사진</button>
             <button type="button" role="tab" aria-selected={tab === "video"} onClick={() => { setTab("video"); setSelecting(false); setSel([]); }}>성장 영상</button>
-          </div>
+          </TabRow>
         )}
 
         {tab === "video" ? (child && <GrowthVideoCard key={child.id} childId={child.id} viewerId={user?.id} childName={name} />) : album.isPending ? <div className="skel" /> : album.isError ? (

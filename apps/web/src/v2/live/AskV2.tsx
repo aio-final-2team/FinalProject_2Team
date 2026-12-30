@@ -16,7 +16,7 @@ import "./AskV2.css";
 /**
  * AI에게 묻기(v2) = 선생님 비서. 12/21 성주 와이어프레임 그대로: 인사 → 지금 확인하면 좋은 업무 칩 → 대화.
  * 대화: 내 말 → 자료 조회 상태 → 결과 요약과 업무 카드(→ 주인 화면).
- * 온은 듣는 중(깜빡임)·생각 중(눈 굴림)·말하는 중(통통)으로 움직이고, 글은 한 글자씩 나온다. 움직임 줄이기 설정이면 바로 다 보여 준다.
+ * 온은 평소에는 눈을 깜빡이고, 답을 기다리는 동안(점점점)에만 눈을 굴린다. 답이 오면 전체를 한 번에 보인다(12/30 성주).
  * 연결된 업무는 선생님의 확인을 거쳐 채팅에서 실행한다. 결과는 담당 화면의 같은 상태에 반영한다.
  * 직접 쓴 글은 모두 POST /staff/ask로 보내고, 업무 카드를 볼지 원 자료로 답할지는 서버의 AI가 고른다.
  */
@@ -114,25 +114,6 @@ function OnFace({ size = 32, mood = "idle" }: { size?: number; mood?: Mood }) {
   );
 }
 
-/** 한 글자씩 쓰기. 읽기 프로그램에는 처음부터 전체 문장을 준다 */
-function Typed({ text, onDone, speed = 22 }: { text: string; onDone?: () => void; speed?: number }) {
-  const [n, setN] = useState(() => (still() ? text.length : 0));
-  const done = useRef(onDone);
-  done.current = onDone;
-  useEffect(() => {
-    if (n >= text.length) { done.current?.(); return; }
-    const step = Math.max(1, Math.ceil(text.length / 60)); // 긴 답도 1.5초 안쪽
-    const id = setTimeout(() => setN((v) => Math.min(text.length, v + step)), speed);
-    return () => clearTimeout(id);
-  }, [n, text, speed]);
-  return (
-    <>
-      <span aria-hidden="true" className={n < text.length ? "caret" : undefined}>{text.slice(0, n)}</span>
-      <span className="sr-only">{text}</span>
-    </>
-  );
-}
-
 const Dots = () => <div className="bub ans in" aria-label="온이 입력하고 있어요" role="status"><span className="dots"><i /><i /><i /></span></div>;
 
 /** 온의 말 묶음. 얼굴은 맨 위에 한 번만 있다 */
@@ -152,7 +133,6 @@ export default function AskV2() {
   const body = useRef<HTMLDivElement>(null);
   const composer = useRef<HTMLFormElement>(null);
   const questionInput = useRef<HTMLInputElement>(null);
-  const end = useRef<HTMLDivElement>(null);
   /* 모바일 키보드가 visual viewport를 줄이면 입력창도 키보드 위로 올린다. */
   useEffect(() => {
     const viewport = window.visualViewport;
@@ -177,13 +157,21 @@ export default function AskV2() {
   const atKey = `${storeKey}.at`;
   const [saved] = useState(() => { try { return JSON.parse(sessionStorage.getItem(atKey) ?? "null") as { id: string; top: number } | null; } catch { return null; } });
   const seen = useRef(saved);
-  const count = useRef(turns.length);
+  const lastId = turns.at(-1)?.id; /* 대화는 20개까지만 남아 개수로는 새 질문을 알 수 없다 */
+  const asked = useRef(lastId);
+  /* 화면이 스스로 자리를 잡는 방식(12/30 성주: 긴 답은 첫 줄부터).
+     answer = 마지막 답에 맞춘다. 다 들어가면 맨 아래, 길면 첫 줄 / end = 손으로 맨 아래에 갔으니 거기 머문다 / null = 읽는 중이라 그대로 둔다 */
+  const follow = useRef<"answer" | "end" | null>("answer");
+  const placed = useRef(-1);
   const toSeen = () => {
     const el = seen.current && body.current?.querySelector(`[data-turn="${seen.current.id}"]`);
     if (!el || !seen.current) return false;
     const main = el.closest(".main") as HTMLElement | null;
     const scroller = main && main.scrollHeight > main.clientHeight + 1 && getComputedStyle(main).overflowY !== "visible" ? main : document.scrollingElement;
-    if (scroller) scroller.scrollTop += el.getBoundingClientRect().top - seen.current.top;
+    if (scroller) {
+      scroller.scrollTop += el.getBoundingClientRect().top - seen.current.top;
+      follow.current = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 2 ? "end" : null;
+    }
     return true;
   };
   useEffect(() => {
@@ -197,32 +185,39 @@ export default function AskV2() {
     const turn = (e.target as HTMLElement).closest("a") && (e.target as HTMLElement).closest<HTMLElement>("[data-turn]");
     if (turn) try { sessionStorage.setItem(atKey, JSON.stringify({ id: turn.dataset.turn, top: turn.getBoundingClientRect().top })); } catch { /* 저장을 못 하면 맨 아래로 돌아온다 */ }
   };
-  /* 답이 자라는 동안 맨 아래를 따라간다(위로 올려 읽는 중이면 따라가지 않음) */
+  /* 답이 나오거나 카드가 늦게 와도 같은 기준으로 다시 맞춘다 */
+  const place = () => {
+    const sc = body.current?.closest<HTMLElement>(".main");
+    if (!sc || toSeen() || !follow.current) return;
+    const turn = [...sc.querySelectorAll<HTMLElement>("[data-turn]")].at(-1);
+    const first = turn?.querySelector(":scope > .bub.me")?.nextElementSibling ?? turn;
+    const bottom = sc.scrollHeight - sc.clientHeight;
+    const start = first ? sc.scrollTop + first.getBoundingClientRect().top - sc.getBoundingClientRect().top - 8 : bottom;
+    sc.scrollTop = follow.current === "end" ? bottom : Math.min(bottom, start);
+    placed.current = sc.scrollTop;
+  };
   useEffect(() => {
     const el = body.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => {
-      if (toSeen()) return;
-      const sc = el.closest(".main") as HTMLElement | null;
-      const near = !sc || sc.scrollHeight - sc.scrollTop - sc.clientHeight < 220;
-      if (near && sc) sc.scrollTop = sc.scrollHeight;
-      else if (near) end.current?.scrollIntoView({ behavior: "auto", block: "end" });
-    });
+    const sc = el?.closest<HTMLElement>(".main");
+    if (!el || !sc) return;
+    const read = () => {
+      if (Math.abs(sc.scrollTop - placed.current) < 2) return; /* 화면이 스스로 옮긴 것 */
+      const low = sc.scrollHeight - sc.scrollTop - sc.clientHeight < 40;
+      follow.current = !low ? null : sc.querySelector("[data-turn]:last-child .dots") ? "answer" : "end";
+      placed.current = -1;
+    };
+    const ro = new ResizeObserver(place);
     ro.observe(el);
-    return () => ro.disconnect();
+    sc.addEventListener("scroll", read, { passive: true });
+    return () => { ro.disconnect(); sc.removeEventListener("scroll", read); };
   }, []);
   useEffect(() => {
-    if (!turns.length) return;
-    if (count.current !== turns.length) seen.current = null; /* 새로 물으면 맨 아래 답을 따라간다 */
-    count.current = turns.length;
-    const frame = requestAnimationFrame(() => {
-      if (toSeen()) return;
-      const scroller = body.current?.closest(".main") as HTMLElement | null;
-      if (scroller) scroller.scrollTop = scroller.scrollHeight;
-      else end.current?.scrollIntoView({ behavior: "auto", block: "end" });
-    });
+    if (lastId === undefined) return;
+    if (asked.current !== lastId) seen.current = null; /* 새로 물으면 새 질문과 답을 보인다 */
+    asked.current = lastId;
+    const frame = requestAnimationFrame(() => { if (!seen.current) follow.current = "answer"; place(); });
     return () => cancelAnimationFrame(frame);
-  }, [turns.length]);
+  }, [lastId]);
   useEffect(() => {
     if (loadedKey.current !== storeKey) {
       loadedKey.current = storeKey;
@@ -294,7 +289,6 @@ export default function AskV2() {
               </>}
             </div>
           ))}
-          <div ref={end} />
         </div>
       </main>
       <form ref={composer} className="bbar ask ask-composer" style={{ display: "flex", flexDirection: "column", gap: 8 }} onSubmit={(e) => { e.preventDefault(); if (!busy) ask(text); }}>
@@ -313,18 +307,17 @@ export default function AskV2() {
   );
 }
 
-/** 묻는 말의 답: 입력 중 → 한 글자씩 → 근거 */
+/** 묻는 말의 답: 기다리는 동안 점점점 → 답과 근거, 단추를 한 번에 */
 function Answer({ turn, onRetry, onResult, onOther }: { turn: Turn; onRetry: (id: number) => void; onResult: (index: number, r: ActionResult) => void; onOther: () => void }) {
   const base = useSession().role === "director" ? "/director" : "/teacher";
-  const [typed, setTyped] = useState(turn.a === "");
   if (turn.pending || turn.a === undefined) return <OnGroup><Dots /></OnGroup>;
   return (
     <OnGroup>
       {turn.conflict && <span className="chip ai in">자료끼리 내용이 달라요</span>}
-      {turn.a && <div className="bub ans in" style={{ whiteSpace: "pre-line" }}><Typed text={turn.a} onDone={() => setTyped(true)} /></div>}
-      {typed && turn.evidence && turn.evidence.length > 0 && <div className="in"><EvidenceChips items={turn.evidence} /></div>}
-      {typed && turn.actions && turn.actions.length > 0 && <ActionCards cards={turn.actions} results={turn.results} onResult={onResult} onOther={onOther} />}
-      {typed && turn.showCare && <Link to={`${base}/care`} className="pill chipb in">오늘 케어 열기</Link>}
+      {turn.a && <div className="bub ans in" style={{ whiteSpace: "pre-line" }}>{turn.a}</div>}
+      {turn.evidence && turn.evidence.length > 0 && <div className="in"><EvidenceChips items={turn.evidence} /></div>}
+      {turn.actions && turn.actions.length > 0 && <ActionCards cards={turn.actions} results={turn.results} onResult={onResult} onOther={onOther} />}
+      {turn.showCare && <Link to={`${base}/care`} className="pill chipb in">오늘 케어 열기</Link>}
       {turn.error && <button type="button" className="pill chipb in" onClick={() => onRetry(turn.id)}>다시 시도</button>}
     </OnGroup>
   );

@@ -1,5 +1,6 @@
+import { useToast } from "@/components/Toast";
 import { AGENT } from "@/domain/agentNames";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { OnState, LoadFail, Fail } from "./OnState";
 import RecordSheet from "./RecordSheet";
 import { AddButton } from "./HomeParts";
@@ -163,8 +164,9 @@ function SourceStep({ onNext, redoInput, onStarted }: { onNext: () => void; redo
         </section>
         {kids.length > 0 && noRec.length > 0 && (
           <section className="card tight">
-            <p className="hl" style={{ fontSize: 15 }}>기록이 없는 아이 {noRec.length}명 <span className="fn" style={{ fontSize: 12 }}>이대로 두면 반 활동 문장만 들어가요.</span></p>
+            <div className="sh"><h2>기록이 없는 아이 {noRec.length}명</h2></div>
             <p className="fn">{noRec.slice(0, 6).map((k) => k.display_name).join(" · ")}{noRec.length > 6 ? ` 외 ${noRec.length - 6}명` : ""}</p>
+            <p className="cap">이대로 두면 반 활동 문장만 들어가요.</p>
             <div className="row" style={{ marginTop: 4 }}><button type="button" className="btn gray sm" onClick={() => setRecOpen(true)}>기록 남기기</button></div>
           </section>
         )}
@@ -304,7 +306,7 @@ function ActivityStep({ onBack, onStarted, redoInput, inputId }: {
         )}
         {!redoInput && !manualOpen && acts.length > 0 && (
           <>
-            <div className="sh" style={{ padding: "4px 4px 0" }}><h2>활동 후보 {acts.length}개</h2><span className="cap">{picked.length}개 고름</span></div>
+            <div className="sh"><h2>활동 후보 {acts.length}개</h2><span className="cap">{picked.length}개 고름</span></div>
             <div style={{ display: "grid", gap: 10 }}>
               {acts.map((a, i) => {
                 const on = picked.includes(i);
@@ -410,6 +412,8 @@ export function SendPreview({ notes }: { notes: TodayNote[] }) {
   const cls = useClassId();
   const { today } = thisWeek();
   const nav = useNavigate();
+  const toast = useToast();
+  const lock = useRef(false); /* 두 번 눌려도 한 번만 보낸다 */
   const qc = useQueryClient();
   const kids = useKids().data ?? [];
   const queryKey = notesQueryOptions(cls, today).queryKey;
@@ -465,6 +469,7 @@ export function SendPreview({ notes }: { notes: TodayNote[] }) {
       /* 여기서 바로 다시 읽으면 이 화면이 먼저 '보낸 알림장'으로 옮겨 몇 명에게 보냈는지가 사라진다. 옮긴 화면이 새로 읽는다.
          확인 창은 닫지 않고 화면째 옮긴다(useSheetBack: 닫으며 뒤로 가면 옮기던 것이 취소된다) */
       void qc.invalidateQueries({ queryKey, refetchType: "none" });
+      toast({ kind: "ok", title: `${sentCount}명에게 알림장을 보냈어요` });
       nav(`/teacher/notes/history?date=${today}`, { replace: true, state: { sentCount } });
     },
     onError: (error) => {
@@ -529,7 +534,7 @@ export function SendPreview({ notes }: { notes: TodayNote[] }) {
         </button>
         {err && <Fail>{err}</Fail>}
       </div>
-      {ask && <SendAsk notes={ask} busy={send.isPending} onClose={() => { if (!send.isPending) setAsk(null); }} onSend={() => send.mutate(ask)} />}
+      {ask && <SendAsk notes={ask} busy={send.isPending} onClose={() => { if (!send.isPending) setAsk(null); }} onSend={() => { if (lock.current) return; lock.current = true; send.mutate(ask, { onSettled: () => { lock.current = false; } }); }} />}
     </section>
   );
 }
@@ -558,7 +563,7 @@ function SendAsk({ notes, busy, onClose, onSend }: { notes: TodayNote[]; busy: b
         </section>
       )}
       <p className="fn">아이별 이야기와 보호자 요청은 그 아이 보호자에게만 보여요. 보낸 알림장은 거둘 수 없어요.</p>
-      <div className="row" style={{ gap: 8 }}><button type="button" className="btn gray" style={{ height: 52, flex: 1 }} disabled={busy} onClick={onClose}>취소</button><button type="button" className="b1" style={{ flex: 2 }} disabled={busy} onClick={onSend}>{busy ? "보내는 중" : `${count}명에게 보내기`}</button></div>
+      <div className="row" style={{ gap: 8 }}><button type="button" className="btn gray" style={{ height: 52, flex: 1 }} disabled={busy} onClick={onClose}>취소하기</button><button type="button" className="b1" style={{ flex: 2 }} disabled={busy} onClick={onSend}>{busy ? "보내는 중" : `${count}명에게 보내기`}</button></div>
     </Sheet>
   );
 }

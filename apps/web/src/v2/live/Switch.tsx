@@ -9,8 +9,8 @@ export function Switch({ on, label, disabled, onChange }: { on: boolean; label: 
   return (
     <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={onChange}
       style={{ flex: "none", minWidth: 52, minHeight: 44, padding: 0, border: 0, background: "none", display: "grid", placeItems: "center", opacity: disabled ? 0.5 : 1 }}>
-      <span aria-hidden="true" style={{ boxSizing: "border-box", width: 48, height: 28, padding: 2, borderRadius: 14, display: "block", border: `2px solid ${on ? "var(--blue)" : "var(--ink3)"}`, background: on ? "var(--blue)" : "transparent", transition: "background .16s ease" }}>
-        <span style={{ display: "block", width: 20, height: 20, borderRadius: 10, background: on ? "#fff" : "var(--ink3)", transform: `translateX(${on ? 20 : 0}px)`, transition: "transform .16s ease" }} />
+      <span aria-hidden="true" style={{ boxSizing: "border-box", width: 48, height: 28, padding: 2, borderRadius: 14, display: "block", border: `2px solid ${on ? "var(--blue)" : "var(--ink3)"}`, background: on ? "var(--blue)" : "transparent", transition: "background var(--dur-fast) var(--ease-out)" }}>
+        <span style={{ display: "block", width: 20, height: 20, borderRadius: 10, background: on ? "#fff" : "var(--ink3)", transform: `translateX(${on ? 20 : 0}px)`, transition: "transform var(--dur-fast) var(--ease-out)" }} />
       </span>
     </button>
   );

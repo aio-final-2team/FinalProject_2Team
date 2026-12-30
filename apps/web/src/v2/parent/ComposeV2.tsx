@@ -10,6 +10,7 @@ import { dropDraft, useDraft } from "@/lib/draft";
 import { useSheetBack } from "@/components/useSheetBack";
 import { Ic } from "./ParentV2Layout";
 import { useDragDismiss, useSheetClose } from "./motion";
+import { useOnce } from "./once";
 
 export type Kid = { id: string; display_name: string };
 
@@ -21,6 +22,7 @@ export function ComposeV2({ lane, laneLabel, kids, initialFiles = [], initialKid
   const [files, setFiles] = useState<File[]>(initialFiles);
   const [picked, setPicked] = useState<string[]>(initialKids);
   const [err, setErr] = useState("");
+  const once = useOnce();
   /* 고른 사진이나 쓰던 글이 있으면 글 화면부터 연다(쓰던 글이 안 보여 사라진 줄 알지 않게) */
   const [step, setStep] = useState<"photo" | "write">(() => (initialFiles.length || body.trim() ? "write" : "photo"));
   const [at, setAt] = useState(0);
@@ -98,7 +100,7 @@ export function ComposeV2({ lane, laneLabel, kids, initialFiles = [], initialKid
           <h2 className="psheet-ttl">새 글</h2>
           {step === "photo"
             ? <button type="button" className="chead-b go" disabled={!files.length} onClick={() => { setErr(""); setStep("write"); }}>다음</button>
-            : <button type="button" className="chead-b go" disabled={create.isPending || !body.trim()} onClick={submit}>{create.isPending ? "올리는 중" : "올리기"}</button>}
+            : <button type="button" className="chead-b go" disabled={create.isPending || !body.trim()} onClick={() => once(submit)}>{create.isPending ? "올리는 중" : "올리기"}</button>}
         </div>
 
         {step === "photo" ? (

@@ -9,6 +9,8 @@ import { useRequest } from "@/api/requests";
 import { kstDate, kstDay } from "@/api/staff";
 import { askMedia, jitsiRoomUrl, useConsultCancel } from "@/api/consult";
 import { useSheetBack } from "@/components/useSheetBack";
+import { dropDraft, useDraft } from "@/lib/draft";
+import { useOnce } from "./once";
 import waitingUrl from "@/assets/brand/buddy-waiting.svg";
 import guideUrl from "@/assets/brand/buddy-guide.svg";
 import doneUrl from "@/assets/brand/buddy-done.svg";
@@ -277,12 +279,13 @@ function ChangeSheet({ b, requestId, onDone }: { b: Booking; requestId: string; 
   /* #724와 같게: 시트가 열린 동안 뒤로 가기는 시트만 닫는다 */
   useSheetBack(true, close);
   const [re, setRe] = useState(true);
-  const [reason, setReason] = useState("");
+  const [reason, setReason] = useDraft(`consult-change.${b.id}`); /* 시트를 닫아도 쓰던 이유가 남게 */
+  const once = useOnce();
   const n = reason.trim().length;
   const ok = n >= 5 && n <= 300;
   const err = m.error instanceof ApiError ? m.error : null;
   const send = () => m.mutate({ bookingId: b.id, reason: reason.trim(), reschedule: re }, {
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["consults"] }); nav(`/parent/requests/${requestId}`, { replace: true }); },
+    onSuccess: () => { dropDraft(`consult-change.${b.id}`); setReason(""); qc.invalidateQueries({ queryKey: ["consults"] }); nav(`/parent/requests/${requestId}`, { replace: true }); },
   });
   return (
     <div className={`csheet-bg${closing ? " closing" : ""}`} onClick={close}>
@@ -297,7 +300,7 @@ function ChangeSheet({ b, requestId, onDone }: { b: Booking; requestId: string; 
         <textarea id="cchg-r" className="cchg-r" rows={3} maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="예: 아이 병원 예약과 겹쳤어요" />
         <p className="cchg-hint">{n > 0 && n < 5 ? "5자 이상 적어 주세요" : "이유는 선생님께 알림으로 그대로 가요"}</p>
         {m.isError && <p className="cchg-err" role="alert">{err?.status === 409 ? "지금은 바꿀 수 없어요. 상담이 이미 시작됐거나 바뀌었을 수 있어요." : err?.status === 404 || err?.status === 405 ? "아직 이 기능을 쓸 수 없어요. 상담 대화로 선생님께 남겨 주세요." : "보내지 못했어요. 다시 눌러 주세요."}</p>}
-        <button type="button" className={`cbtn ${re ? "main" : "danger"}`} disabled={!ok || m.isPending} onClick={send}>{m.isPending ? "보내는 중" : re ? "시간 다시 고르기" : "상담 취소하기"}</button>
+        <button type="button" className={`cbtn ${re ? "main" : "danger"}`} disabled={!ok || m.isPending} onClick={() => once(send)}>{m.isPending ? "보내는 중" : re ? "시간 다시 고르기" : "상담 취소하기"}</button>
         <button type="button" className="cbtn link" onClick={close}>그대로 두기</button>
       </section>
     </div>

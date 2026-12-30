@@ -10,13 +10,13 @@ import { useNotes } from "@/api/notes";
 import { useFollowups, useReviewList } from "@/api/reviews";
 import { todayKST } from "@/domain/notes";
 import { useSession } from "@/app/session";
+import { navKind } from "@/v2/live/keepScroll";
 import { OfflineBar } from "@/components/OfflineBar";
 import { MainLogo, SymbolMark } from "@/components/Brand";
 import { Icon } from "@/components/Icon";
 import type { Role } from "@/domain/types";
 
 /** 안쪽으로 가면 오른쪽에서, 돌아가면 왼쪽에서, 탭끼리는 겹쳐 바뀐다. 규칙과 시간은 학부모 화면과 같다(12/24 두 화면 통일) */
-const ROOTS = ["/teacher/home", "/teacher/notes", "/teacher/ask", "/teacher/inbox", "/teacher/all", "/director/overview", "/director/inbox", "/director/reviews", "/director/feed"];
 function useNavMotion() {
   const { pathname } = useLocation();
   const prev = useRef(pathname);
@@ -24,10 +24,8 @@ function useNavMotion() {
     const from = prev.current;
     prev.current = pathname;
     if (from === pathname) return;
-    const root = (p: string) => ROOTS.includes(p);
-    const depth = (p: string) => p.split("/").length;
     const el = document.documentElement;
-    el.dataset.vnav = root(from) && root(pathname) ? "tab" : root(from) ? "push" : root(pathname) || depth(pathname) < depth(from) ? "pop" : "push";
+    el.dataset.vnav = navKind(from, pathname);
     const t = window.setTimeout(() => delete el.dataset.vnav, 420);
     return () => window.clearTimeout(t);
   }, [pathname]);

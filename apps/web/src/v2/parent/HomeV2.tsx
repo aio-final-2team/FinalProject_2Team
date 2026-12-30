@@ -174,7 +174,7 @@ function PastNotes({ childId }: { childId: string }) {
   return (
     <section className="grp" aria-label="지난 알림장">
       <button type="button" className="fold" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-        <span>지난 알림장</span><span className="fold-r">{open && !loading ? <small>{(qs.data?.pages.length ?? 0) > 1 ? "불러온 알림장" : "최근 2주"} {notes.length}개</small> : null}<span className={open ? "chev up" : "chev"}>{Ic.chev}</span></span>
+        <span>지난 알림장</span><span className="fold-r">{open && notes.length ? <small>{(qs.data?.pages.length ?? 0) > 1 ? "불러온 알림장" : "최근 2주"} {notes.length}개</small> : null}<span className={open ? "chev up" : "chev"}>{Ic.chev}</span></span>
       </button>
       {open && (loading && !notes.length ? <div className="skel" style={{ height: 120 }} /> : notes.length ? (
         /* 12/23 성주 A안: 주별로 묶고, 줄은 날짜(숫자·요일) + 한 줄 내용으로 높이를 맞춘다. 달은 주 제목에서 한 번만 */
@@ -200,7 +200,7 @@ function PastNotes({ childId }: { childId: string }) {
         <button type="button" className="btn ghost" disabled={qs.isFetching} onClick={() => qs.isFetchNextPageError ? qs.fetchNextPage() : qs.refetch()}>다시 불러오기</button>
       </> : qs.hasNextPage ? (
         <button type="button" className="btn ghost" disabled={qs.isFetching} onClick={() => qs.fetchNextPage()}>{qs.isFetching ? "불러오는 중…" : "더 보기"}</button>
-      ) : <p className="small" style={{ textAlign: "center", margin: 0 }}>더 지난 알림장은 없어요</p>)}
+      ) : notes.length ? <p className="small" style={{ textAlign: "center", margin: 0 }}>더 지난 알림장은 없어요</p> : null)}
     </section>
   );
 }

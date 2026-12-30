@@ -108,7 +108,7 @@ export function BusV2() {
       <header className="hd"><div className="f1"><Link to="/teacher/all" className="back"><Back />전체</Link><h1>통학버스</h1><p className="sub">운행 중일 때만 보호자에게 남은 정류장이 보여요</p></div></header>
       {run ? <Running run={run} routes={items} onUpdate={(r) => { saveRun(r); setRun(r); }} onEnd={finish} /> : (
         <>
-          <main className="main">
+          <main className={items.length ? "main bb" : "main"}>
             {ended && (
               <OnState mood="done" title="운행을 마쳤어요" sub={ended.auto ? "다른 기기에서 끝냈거나 10분 동안 위치가 오지 않아 운행이 끝났어요. 위치 기록은 지워졌어요." : "위치 기록은 지웠고, 시작·끝·정류장 도착 시각만 남아요."} />
             )}
@@ -203,7 +203,7 @@ function Running({ run, routes, onUpdate, onEnd }: { run: Saved; routes: Route[]
     : sentAt ? `${ago(sentAt, now)} 위치 보냄` : "위치를 찾는 중";
   return (
     <>
-      <main className="main" data-noswipe="">{/* 운행 중에 화면을 나가면 위치를 보내지 못한다. 실수로 밀려 나가지 않게 뒤로 단추로만 나간다 */}
+      <main className="main bb" data-noswipe="">{/* 운행 중에 화면을 나가면 위치를 보내지 못한다. 실수로 밀려 나가지 않게 뒤로 단추로만 나간다 */}
         {geo === "denied" && <p role="alert" className="fn" style={{ color: "var(--danger)", fontWeight: 700 }}>설정에서 이 앱의 위치 권한을 켜 주세요. 위치가 오지 않으면 보호자에게 도착 예정이 보이지 않고, 10분 뒤 운행이 끝나요.</p>}
         <OnLine motion="scan">화면을 켜 둔 채로 두세요. 다른 화면으로 가면 위치를 보내지 않아요.</OnLine>
         <section className="card buscard">
