@@ -7,6 +7,7 @@ from app.core.errors import ApiError
 from app.core.consents import require_complete
 from app.core.care import request_intent, together
 from app.core.constants import CARE_REQUEST_TYPES
+from app.core.request_rules import waiting_state
 from app.api.labels import notice_kinds, parent_label, resolution, staff_label, timeline_stage
 from app.api.schemas.common import Period
 from app.api.schemas.requests import (ConsultationOut, MessageOut, RequestDetailOut,
@@ -272,9 +273,20 @@ def staff_listing(user, status, page, size, sort, answered_by, classroom_id, typ
         rows.sort(key=lambda pair: (getattr(pair[0], sort.lstrip("-")), str(pair[0].id)), reverse=sort.startswith("-"))
         items = []
         cancelled = cancellation.cancelled({req.id for req, _ in rows})
+        slots_by_card = {s.card_id for s in store.state().slots.values() if s.status == "proposed"}
         for req, answer in rows[(page-1)*size:page*size]:
             is_care = req.type in CARE_REQUEST_TYPES
             cancelled_by_parent = care.view(req)["cancelled_by_parent"] if is_care and req.status == "rejected" else False
+            open_cards = sorted(
+                (c for c in store.cards_of(req.id) if c.kind != "director_report"
+                 and c.status in ("pending", "in_review", "unassigned", "on_hold")
+                 and (user.role == "director" or c.assignee_id == user.id or req.classroom_id in classes)),
+                key=lambda c: (c.created_at, str(c.id)), reverse=True,
+            )
+            card_rows = [{"card_id": c.id, "kind": c.kind, "status": c.status, "assignee_id": c.assignee_id,
+                          "assignee_role": owner.role if (owner := store.get_user(c.assignee_id)) else None,
+                          "has_proposed": c.id in slots_by_card} for c in open_cards]
+            wait_kind, wait_card = waiting_state(user, req.type, req.status, card_rows)
             items.append({**{k: getattr(req, k) for k in ("id", "type", "title", "status", "updated_at", "classroom_id")},
                           **requester_fields(req), "answered_by": answer, "intent": request_intent(req.type, req.intent),
                           "resolution": resolution(req.status, cancelled_by_parent, req.id in cancelled),
@@ -282,7 +294,8 @@ def staff_listing(user, status, page, size, sort, answered_by, classroom_id, typ
                                                       consult_cancelled=req.id in cancelled),
                           "next_action": ("confirm" if req.status == "received" else
                                           "complete" if req.status == "assigned" else None) if is_care else None,
-                          "hold_until": store.hold_until_of(req.id), "urgent": "urgent" in (req.urgency, req.risk_level)})
+                          "hold_until": store.hold_until_of(req.id), "urgent": "urgent" in (req.urgency, req.risk_level),
+                          "waiting_state": wait_kind, "waiting_card_id": wait_card})
         return {"items": items, "total": len(rows), "page": page, "size": size}
 
 

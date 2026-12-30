@@ -19212,6 +19212,27 @@ components:
           - type: 'null'
           title: Intent
           description: 감독 AI의 알림/부탁 분류. 투약·귀가는 늘 ask, 분류가 없으면 null
+        waiting_state:
+          anyOf:
+          - type: string
+            enum:
+            - choosing_slots
+            - waiting_parent
+            - director_review
+            - on_hold
+            - assigning
+            - preparing_slots
+            - other_teacher
+          - type: 'null'
+          title: Waiting State
+          description: 지금 교직원이 처리할 차례가 아니라 기다리는 중인 상태. 할 일이거나 끝났으면 생략해요
+        waiting_card_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Waiting Card Id
+          description: 기다리는 중인 요청에 열린 비-원장보고 카드 번호. 없거나 기다리는 중이 아니면 생략해요
       type: object
       required:
       - id

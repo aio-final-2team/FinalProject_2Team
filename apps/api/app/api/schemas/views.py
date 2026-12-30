@@ -12,6 +12,7 @@ from app.api.schemas.common import Page, Period
 from app.api.schemas.requests import (CancellationOut, ConsultMode, MessageOut, RequestIntent, RequestStatus, RequestType, SourceOut, BookingOut,
                                       RequestView, PickupTime, CareCheck, CARE_CHECKS_NOTE)
 from app.api.schemas.actions import CardKind, NoteLine
+from app.core.request_rules import WaitingState
 
 INTENT_NOTE = "감독 AI의 알림/부탁 분류. 투약·귀가는 늘 ask, 분류가 없으면 null"
 
@@ -46,6 +47,12 @@ class StaffRequestItem(RequestItem):
     requester_name: str | None
     answered_by: Literal["agent", "staff"] | None
     intent: RequestIntent | None = Field(default=None, description=INTENT_NOTE)
+    waiting_state: WaitingState | None = Field(
+        default=None, exclude_if=lambda value: value is None,
+        description="지금 교직원이 처리할 차례가 아니라 기다리는 중인 상태. 할 일이거나 끝났으면 생략해요")
+    waiting_card_id: UUID | None = Field(
+        default=None, exclude_if=lambda value: value is None,
+        description="기다리는 중인 요청에 열린 비-원장보고 카드 번호. 없거나 기다리는 중이 아니면 생략해요")
 
 
 class StaffRequestList(Page):

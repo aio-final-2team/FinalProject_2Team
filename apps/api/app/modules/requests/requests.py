@@ -17,7 +17,7 @@ from app.core.schedule import KST
 from app.core.errors import ApiError
 from app.core.consents import require_complete
 from app.core.jobs import dispatch
-from app.core.request_rules import RECLASSIFY_TYPES
+from app.core.request_rules import RECLASSIFY_TYPES, waiting_state
 from app.modules.cards import commands as card_commands
 from app.modules.consultations import cancellation, commands as schedule
 from app.modules.requests import care, commands, ports, supervisor
@@ -740,6 +740,35 @@ def listing(user, status, page, size, sort, answered_by=None, classroom_id=None,
         return {"items": items, "total": len(requests), "page": page, "size": size}
 
 
+def _waiting_info(connection, user, shown):
+    """목록의 아직 안 끝난 요청마다 기다리는 상태와 열린 카드 번호를 한 번에 읽어요."""
+    open_reqs = [req for req in shown if req["type"] not in CARE_REQUEST_TYPES
+                 and req["status"] not in ("sent_or_booked", "completed", "rejected")]
+    if not open_reqs:
+        return {}
+    by_request = {}
+    for row in connection.execute(text("""
+        SELECT c.request_id,c.id AS card_id,c.kind,c.status,c.assignee_id,u.role AS assignee_role,
+               EXISTS (SELECT 1 FROM consultation_slots s
+                       WHERE (s.org_id,s.card_id)=(c.org_id,c.id) AND s.status='proposed') AS has_proposed
+        FROM cards c
+        JOIN requests r ON (r.id,r.org_id)=(c.request_id,c.org_id)
+        LEFT JOIN users u ON (u.id,u.org_id)=(c.assignee_id,c.org_id)
+        WHERE c.org_id=:org AND c.request_id=ANY(CAST(:ids AS uuid[]))
+          AND c.kind<>'director_report' AND c.status IN ('pending','in_review','unassigned','on_hold')
+          AND (:director OR c.assignee_id=:user OR EXISTS (
+               SELECT 1 FROM classroom_staff s WHERE s.org_id=r.org_id AND s.classroom_id=r.classroom_id
+                 AND s.user_id=:user
+                 AND (s.valid_from IS NULL OR s.valid_from<=CURRENT_DATE)
+                 AND (s.valid_to IS NULL OR s.valid_to>=CURRENT_DATE)))
+        ORDER BY c.created_at DESC,c.id DESC
+    """), {"org": user.org_id, "ids": [str(req["id"]) for req in open_reqs],
+           "user": user.id, "director": user.role == "director"}).mappings():
+        by_request.setdefault(row["request_id"], []).append(dict(row))
+    return {req["id"]: waiting_state(user, req["type"], req["status"], by_request.get(req["id"], ()))
+            for req in open_reqs}
+
+
 def staff_listing(user, status, page, size, sort, answered_by, classroom_id, type):
     with transaction() as connection:
         if classroom_id:
@@ -785,9 +814,11 @@ def staff_listing(user, status, page, size, sort, answered_by, classroom_id, typ
         shown = requests[(page-1)*size:page*size]
         consult_cancelled = cancellation.cancelled(connection, user.org_id, [req["id"] for req in shown])
         holds = _hold_untils(connection, shown)
+        waiting = _waiting_info(connection, user, shown)
         for req in shown:
             is_care = req["type"] in CARE_REQUEST_TYPES
             cancelled = care.view(connection, req)["cancelled_by_parent"] if is_care and req["status"] == "rejected" else False
+            wait_kind, wait_card = waiting.get(req["id"], (None, None))
             items.append({**{k: req[k] for k in ("id", "type", "title", "status", "updated_at", "classroom_id",
                                                "child_id", "child_name", "requester_name", "answered_by")},
                           "intent": request_intent(req["type"], req["intent"]),
@@ -796,7 +827,8 @@ def staff_listing(user, status, page, size, sort, answered_by, classroom_id, typ
                                                       consult_cancelled=req["id"] in consult_cancelled),
                           "next_action": ("confirm" if req["status"] == "received" else
                                           "complete" if req["status"] == "assigned" else None) if is_care else None,
-                          "hold_until": holds.get(req["id"]), "urgent": "urgent" in (req["urgency"], req["risk_level"])})
+                          "hold_until": holds.get(req["id"]), "urgent": "urgent" in (req["urgency"], req["risk_level"]),
+                          "waiting_state": wait_kind, "waiting_card_id": wait_card})
         return {"items": items, "total": len(requests), "page": page, "size": size}
 
 
