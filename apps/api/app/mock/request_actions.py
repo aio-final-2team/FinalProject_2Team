@@ -64,7 +64,7 @@ def detail(user, request_id):
                                 child_id=req.child_id, child_name=_child_name(req)),
             messages=[MessageOut(id=m.id, sender_type=m.sender_type, sender_role=m.sender_role, body=m.body,
                                  created_at=m.created_at, scope_notice_kind=kinds.get(m.id)) for m in messages],
-            timeline=timeline, consultation=consultation,
+            timeline=timeline, consultation=consultation, linked=linked(req) if user.role == "parent" else [],
             care=care_state,
             rejection=(care_state["rejection"] if care_state else store.rejection_of(req.id))
                       if req.status == "rejected" else None,
@@ -74,9 +74,14 @@ def detail(user, request_id):
         )
 
 
-def message(user, request_id, body, *, background_tasks=None):
+def message(user, request_id, body, *, background_tasks=None, all_days=False):
     with store._lock:
         req = store.request_in_scope(user, request_id)
+        if all_days and req.type in CARE_REQUEST_TYPES:
+            days = sorted((r for r in day_group(req) if r.status not in ("completed", "rejected")), key=lambda r: r.id != request_id)
+            for other in days[1:]:
+                message(user, other.id, body)
+            req = days[0] if days else req
         require_complete(user)
         if req.status in ("completed", "rejected"):
             raise ApiError(409, "INVALID_TRANSITION")
@@ -170,8 +175,25 @@ def request_state(req):
     return {"id": req.id, "status": req.status, "parent_confirmed_at": req.parent_confirmed_at}
 
 
-def create(user, *, background_tasks=None, **values):
-    req, created = store.create_request(user, **values)
+def day_group(req):
+    first = req.care_detail.get("days_from") or str(req.id)
+    return sorted((r for r in store.state().requests.values() if r.requester_id == req.requester_id
+                   and first in (str(r.id), r.care_detail.get("days_from"))), key=lambda r: (r.care_date, str(r.id)))
+
+
+def linked(req):
+    """mock엔 글을 나누는 AI가 없어 여러 날 부탁의 다른 날만 있어요."""
+    return [dict(id=r.id, type=r.type, status=r.status, care_date=r.care_date, why="day") for r in day_group(req) if r.id != req.id
+            ] if req.type in CARE_REQUEST_TYPES else []
+
+
+def create(user, *, background_tasks=None, care_dates=(), **values):
+    first, *more = sorted(set(care_dates)) or [values.pop("care_date", None)]
+    with store._lock:
+        req, created = store.create_request(user, **{**values, "care_date": first})
+        for day in more if created else ():
+            store.create_request(user, **{**values, "care_date": day, "client_request_id": f"day:{req.id}:{day}",
+                                          "previous_request_id": None}, days_from=req.id)
     return {"id": req.id, "status": req.status}, created
 
 

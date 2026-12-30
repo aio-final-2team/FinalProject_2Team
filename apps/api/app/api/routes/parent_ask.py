@@ -11,7 +11,7 @@ from app.api.schemas.parent_ask import ParentAskIn, ParentAskOut, SuppliesOut
 from app.core import parent_ask
 from app.core.ai_runs import ai_run
 from app.core.auth import CurrentUser, require_roles
-from app.core.calendar import named_days
+from app.core.calendar import days_around
 from app.core.consents import complete
 from app.core.errors import ApiError
 
@@ -37,10 +37,11 @@ def parent_question(body: ParentAskIn, user: CurrentUser = Depends(require_roles
         raise ApiError(404, "NOT_FOUND")
     if not complete(user):  # AI 처리 동의가 없으면 글을 국외 AI에 보내지 않고 지금 방식으로 답해요
         return parent_ask.rule_plan(body.text)
-    names, events = org_names(user.org_id), named_days(user, parent_ask.kst_today())
+    names, (events, closed) = org_names(user.org_id), days_around(user, parent_ask.kst_today())
     with ai_run("request", "supervisor", org_id=user.org_id, child_id=body.child_id, target_type="parent_ask"):
         return parent_ask.plan(body.text, body.recent, body.opened_note_date, names=names,
-                               previous=[(s.from_, s.to) for s in body.previous_look], events=events)
+                               previous=[(s.from_, s.to) for s in body.previous_look], events=events, closed=closed,
+                               just_sent=body.just_sent and body.just_sent.model_dump())
 
 
 @router.get("/children/{child_id}/supplies", response_model=SuppliesOut, responses=errors(401, 403, 404, 422, 503))

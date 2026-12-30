@@ -403,7 +403,8 @@ def set_request_status(req: Request, to: str, **event_kw) -> None:
 def create_request(user, *, client_request_id: str, type: str, body: str, child_id: UUID,
                    previous_request_id: UUID | None, trace_id: str | None,
                    pickup_guardian_id: UUID | None = None, source_note_id: UUID | None = None,
-                   consult_mode: str | None = None, care_date: date | None = None, **care_fields) -> tuple[Request, bool]:
+                   consult_mode: str | None = None, care_date: date | None = None,
+                   days_from: UUID | None = None, **care_fields) -> tuple[Request, bool]:
     """(요청, 새로 만들었는지). 같은 client_request_id면 처음 요청을 돌려준다(6.4)."""
     with _lock:
         for r in _state.requests.values():
@@ -439,6 +440,8 @@ def create_request(user, *, client_request_id: str, type: str, body: str, child_
                 raise ApiError(422, "VALIDATION_FAILED", field="care_date")
             detail["care_date_source"] = "screen" if care_date is not None else None
             req.care_date = care_date or today
+            if days_from is not None:
+                detail["days_from"] = str(days_from)
         if type == "medication":
             req.missing_fields = [key for key in MEDICATION_FIELDS if not (detail.get(key) or "").strip()]
         _state.requests[req.id] = req
@@ -447,7 +450,7 @@ def create_request(user, *, client_request_id: str, type: str, body: str, child_
         if type in CARE_REQUEST_TYPES:
             req.assignee_id, req.intent = homeroom_teacher(req.classroom_id), "ask"
         event = add_event(req, "created", actor_type="user", actor_id=user.id, to_status="received", trace_id=trace_id,
-                  **({"fields": [k for k in detail if k != "care_date_source"]} if type in CARE_REQUEST_TYPES else {}))
+                  **({"fields": [k for k in detail if k not in ("care_date_source", "days_from")]} if type in CARE_REQUEST_TYPES else {}))
         from app.mock.notes import request_received
         request_received(req, event)
         _run_mock_ai(req, trace_id)

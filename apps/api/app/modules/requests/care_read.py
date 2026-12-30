@@ -176,14 +176,17 @@ def apply_read(connection, row, values):
         commands.set_care_date(connection, row["org_id"], row["id"], day)
         row = {**row, "care_date": day}
     if not row["care_detail"].get("copied_from"):
+        days = [row, *(commands.other_days(connection, row) if others else ())]
         for sibling in siblings(connection, row):
             if sibling["display_name"] in others:
-                copy_to_sibling(connection, row, detail, sibling["id"])
+                for day in days:
+                    copy_to_sibling(connection, day, detail, sibling["id"], quiet=day is not row)
     return detail, moved
 
 
-def copy_to_sibling(connection, row, detail, child_id):
-    """형제 칸에 같은 부탁을 확인 전으로 만들어요. 같은 요청·아이는 한 번만, 복사본은 다시 읽거나 복사하지 않아요."""
+def copy_to_sibling(connection, row, detail, child_id, *, quiet=False):
+    """형제 칸에 같은 부탁을 확인 전으로 만들어요. 같은 요청·아이는 한 번만, 복사본은 다시 읽거나 복사하지 않아요.
+    quiet면 담임에게 새 요청 알림을 보내지 않아요(여러 날 부탁은 첫날 알림 하나)."""
     from hashlib import sha256
     from app.core import users
     from app.modules.requests import care, commands
@@ -197,7 +200,7 @@ def copy_to_sibling(connection, row, detail, child_id):
             str(g["id"]) for g in care._guardians(connection, row["org_id"], child_id)}:
         fields["pickup_guardian_id"] = detail["pickup_guardian_id"]  # 그 형제의 등록 인계자이기도 할 때만
     copy, created = commands.intake(connection, parent, client_request_id=key, type=row["type"], body=row["body"],
-                                    child_id=child_id, trace_id=None, same_day=row.get("care_date"),
+                                    child_id=child_id, trace_id=None, same_day=row.get("care_date"), quiet=quiet,
                                     design=store.started_design(connection, "request", row["id"]) or "legacy", **fields)
     if not created:
         return copy

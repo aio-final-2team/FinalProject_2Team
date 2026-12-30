@@ -24,6 +24,10 @@ class MessageIn(BaseModel):
     body: str = Field(min_length=1, max_length=2000)
 
 
+class RequestMessageIn(MessageIn):
+    all_days: bool = Field(default=False, description="여러 날로 접수한 투약·귀가면 아직 끝나지 않은 모든 날에 같은 글을 붙여요")
+
+
 class NoteReplyIn(MessageIn):
     client_request_id: str | None = Field(default=None, min_length=8, max_length=64,
                                           description="같은 답장을 두 번 받지 않기 위한 키. 보내지 않으면 누를 때마다 새로 접수해요")

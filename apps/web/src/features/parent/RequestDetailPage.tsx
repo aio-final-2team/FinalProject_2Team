@@ -2,7 +2,7 @@ import { isCancelled, progressTimes } from "@/domain/status";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
 import { confirmedLine } from "@/v2/parent/consultTime";
-import { slotLabel, TYPE_LABEL, useCancelRequest, useConfirmRequest, usePatchCare, usePostMessage, useRequest, type Cancellation, type RequestDetail, reqTitle } from "@/api/requests";
+import { slotLabel, TYPE_LABEL, useCancelRequest, useConfirmRequest, usePatchCare, usePostMessage, useRequest, type Cancellation, type LinkedRequest, type RequestDetail, reqTitle } from "@/api/requests";
 import { toHHMM } from "@/v2/live/careClock";
 import { ApiError } from "@/api/client";
 import { RELATION_LABEL } from "@/api/account";
@@ -62,6 +62,20 @@ function CancelLine({ c }: { c: Cancellation }) {
   );
 }
 
+/** 이 글에서 따로 접수한 부탁·질문(서버가 나눈 것). 보호자가 접수된 줄 모르지 않게 그 글 바로 아래에 알린다 */
+function SplitLine({ x }: { x: LinkedRequest }) {
+  const label = TYPE_LABEL[x.type] ?? "요청";
+  const care = x.type === "medication" || x.type === "pickup";
+  return (
+    <BuddyLine>
+      {care ? `글에 있는 ${label} 부탁은 ${x.care_date ? `${careDay(x.care_date)} 하루로 ` : ""}따로 접수했어요.` : `글에 있는 ${x.type === "inquiry" ? "질문은" : `${label} 이야기는`} ${label}${ro(label)} 따로 접수했어요.`}
+      {" "}<Link to={`/parent/requests/${x.id}`} className="font-semibold text-accent-ink underline underline-offset-2">{label} 요청 보기</Link>
+    </BuddyLine>
+  );
+}
+/** 여러 날 부탁의 다른 날. 누르면 그날 요청으로 간다 */
+const Days = ({ items }: { items: LinkedRequest[] }) => <>{items.map((x, i) => <Fragment key={x.id}>{i ? ", " : ""}<Link to={`/parent/requests/${x.id}`} className="font-semibold text-accent-ink underline underline-offset-2">{x.care_date ? careDay(x.care_date) : "다른 날"}</Link></Fragment>)}</>;
+
 export function RequestDetailPage() {
   const { requestId } = useParams();
   return <RequestThread requestId={requestId} />;
@@ -73,9 +87,10 @@ type Entry = { who: "me" | "buddy"; text: ReactNode; error?: boolean };
  * - 진행은 "○○으로 선생님께 전했어요" 버디 말풍선(단계 막대 + 지금 상태)이 알려 준다. 투약·귀가는 그 안에 보낸 내용 요약.
  * - 투약·귀가 고치기·취소, 민원 확인했어요, 상담 시간 고르기는 대화 속 칩으로 한다(양식 카드·시트·토스트 없음).
  * - 서버는 이런 안내 말을 대화에 넣지 않는다(서버 말 = 보호자·선생님 글, AI 범위 밖 안내). 버디 말은 상태를 보고 정한 문구다.
+ * inline: '묻고 전하기' 대화의 한 칸으로 그릴 때. 말하는 칸은 그 화면에 하나뿐이라, 여기 입력창은 약·시간을 고치는 동안(active)만 나온다. said는 이미 대화에 보인 내 말(두 번 그리지 않는다).
  * embedded: 유치온 친구 안에서 보낸 직후 이어 붙일 때(머리 제목·상태바 없음, 아래에 '다른 내용 새로 말하기').
  */
-export function RequestThread({ requestId, embedded, onNew, back, top }: { requestId?: string; embedded?: boolean; onNew?: () => void; back?: { to: string; label: string }; top?: ReactNode }) {
+export function RequestThread({ requestId, embedded, inline, onNew, back, top }: { requestId?: string; embedded?: boolean; inline?: { said: string[]; active: boolean; onEdit: (on: boolean) => void; onMore: () => void }; onNew?: () => void; back?: { to: string; label: string }; top?: ReactNode }) {
   const q = useRequest(requestId, true);
   const confirm = useConfirmRequest(requestId ?? "");
   const post = usePostMessage(requestId ?? "");
@@ -113,14 +128,23 @@ export function RequestThread({ requestId, embedded, onNew, back, top }: { reque
   const confirmed = r?.type === "complaint" && !!r.parent_confirmed_at;
   const pickSlots = r?.type === "consultation" && !!d?.consultation?.slots.length;
   const stepAt = progressTimes(r?.created_at, d?.timeline);
+  const label = r ? TYPE_LABEL[r.type] : ""; /* 한 대화에 요청이 여럿 이어지면 단추만 보고는 어느 요청인지 모른다 */
   const fields = r && isCare ? CARE_FIELDS[r.type as "medication" | "pickup"] : [];
   const field = fields.find((f) => f.key === editing);
   const editField = field && newName && field.key === "pickup_relation" ? { ...field, q: `${newName} 님은 아이와 어떤 관계인가요? 답해 주시면 함께 전할게요.` } : field;
+  /* 여러 날 부탁의 다른 날. 하루를 취소하거나 고쳐도 나머지는 그대로라 남은 날을 그 자리에서 알린다 */
+  const otherDays = (d?.linked ?? []).filter((x) => x.why === "day" && x.status !== "rejected");
+  const leftDays = otherDays.filter((x) => x.status !== "completed");
+  /* 대화의 새 칸으로 붙은 뒤 내용을 불러오면 아래로 길어진다. 고치기·취소 단추까지 보이게 한 번 내린다 */
+  useEffect(() => { if (inline && d) end.current?.scrollIntoView({ block: "end" }); }, [!!d]); // eslint-disable-line react-hooks/exhaustive-deps
+  const onEdit = inline?.onEdit;
+  const asksField = careEditable && !!editField;
+  useEffect(() => { onEdit?.(asksField); }, [asksField]); // eslint-disable-line react-hooks/exhaustive-deps
   const lastTeacher = d ? [...d.messages].reverse().find((m) => m.sender_type === "user" && m.sender_role && m.sender_role !== "parent")?.id : undefined;
 
   const doConfirm = () => confirm.mutate(undefined, { onError: () => add({ who: "buddy", text: "확인을 보내지 못했어요. 다시 눌러 주세요.", error: true }) });
   const doCancel = () => {
-    add({ who: "buddy", text: "정말 취소할까요? 선생님께 취소했다고 알려요." }, { who: "me", text: "취소할게요" });
+    add({ who: "buddy", text: `${label} 요청을 정말 취소할까요? 선생님께 취소했다고 알려요.` }, { who: "me", text: "취소할게요" });
     setAsking(null);
     cancel.mutate(undefined, { onError: (e) => add({ who: "buddy", error: true, text: e instanceof ApiError && e.status === 409 ? "선생님이 이미 처리해서 취소할 수 없어요." : "취소하지 못했어요. 다시 눌러 주세요." }) });
   };
@@ -143,7 +167,7 @@ export function RequestThread({ requestId, embedded, onNew, back, top }: { reque
           const saved = res?.care;
           const now = saved ? fields.map((f) => [f.label, careValue(saved, f.key)]).filter(([, x]) => x).map(([l, x]) => `${l} ${x}`).join(", ") : "";
           add({ who: "buddy", text: editField.q }, { who: "me", text: v }, careSaved(sent, saved)
-            ? { who: "buddy", text: <>고쳐서 선생님께 다시 전했어요. 선생님이 다시 확인해요.<br />{now}</> }
+            ? { who: "buddy", text: <>고쳐서 선생님께 다시 전했어요. 선생님이 다시 확인해요.<br />{now}{leftDays.length > 0 && <><br /><Days items={leftDays} /> 부탁은 그대로예요. 그날도 바꾸려면 날짜를 눌러 주세요.</>}</> }
             : { who: "buddy", error: true, text: <>고친 내용이 그대로 저장되지 않았어요. 바뀐 내용을 선생님께 글로 남겨 주세요.{now ? <><br />지금 전해진 내용: {now}</> : null}</> });
           setEditing(null); setNewName(null); setText(""); setFixed(true);
         },
@@ -186,14 +210,14 @@ export function RequestThread({ requestId, embedded, onNew, back, top }: { reque
               const mine = m.sender_role === undefined ? m.sender_type === "user" : m.sender_role === "parent";
               const firstMine = mine && d.messages.findIndex((x) => (x.sender_role === undefined ? x.sender_type === "user" : x.sender_role === "parent")) === k;
               const before = cancelsBetween(cancels, d.messages[k - 1]?.created_at, m.created_at).map((c) => <CancelLine key={c.id} c={c} />);
-              if (m.sender_type === "system") return <Fragment key={m.id}>{before}<p className="text-center text-caption text-ink2">{m.body}</p></Fragment>;
+              if (m.sender_type === "system") return <Fragment key={m.id}>{before}<p className="text-center text-caption text-ink2 [overflow-wrap:anywhere]">{m.body}</p></Fragment>;
               return (
                 <Fragment key={m.id}>
                   {before}
-                  {mine ? <Mine>{m.body}</Mine> : (
+                  {mine ? !inline?.said.includes(m.body.trim()) && <Mine>{m.body}</Mine> : (
                     <div data-teacher={m.sender_type === "agent" ? "agent" : m.sender_role === "director" ? "director" : "teacher"} className="max-w-[86%]">
                       <span className="mb-1 block px-1 text-caption font-bold text-ink2">{m.sender_type === "agent" ? "유치온 자동 안내" : m.sender_role === "director" ? "원장님" : "선생님"}</span>
-                      <p data-bubble="teacher" className="whitespace-pre-line rounded-2xl rounded-tl-sm border-[1.5px] border-sep bg-card px-3.5 py-2.5 text-callout leading-relaxed">
+                      <p data-bubble="teacher" className="whitespace-pre-line [overflow-wrap:anywhere] rounded-2xl rounded-tl-sm border-[1.5px] border-sep bg-card px-3.5 py-2.5 text-callout leading-relaxed">
                         {m.sender_type === "agent" && <span className="mb-1 mr-1.5 inline-flex h-5 items-center rounded-sm bg-[#FFF4DB] px-1.5 align-[1px] text-caption font-bold text-[#8A5A00] dark:bg-[#3a3322] dark:text-[#f3d38c]">자동 안내</span>}
                         {m.body}
                       </p>
@@ -221,10 +245,12 @@ export function RequestThread({ requestId, embedded, onNew, back, top }: { reque
                           ))}
                         </dl>
                       )}
+                      {otherDays.length > 0 && <span className="mt-2 block"><Days items={otherDays} />에도 같은 부탁을 따로 전했어요. 고치거나 취소할 때는 날마다 해 주세요.</span>}
                       {now && <span className="mt-2 block">{now}</span>}
                       {!now && !closed && step < 2 && !canConfirm && r.status !== "needs_info" && <span className="mt-2 block">선생님이 확인하고 있어요. 답이 오면 알림으로 알려 드리고, <RequestsTabLink />에서도 볼 수 있어요.</span>}
                     </BuddyLine>
                   )}
+                  {(d.linked ?? []).filter((x) => x.why === "split" && (x.message_id ? x.message_id === m.id : firstMine)).map((x) => <SplitLine key={x.id} x={x} />)}
                 </Fragment>
               );
             })}
@@ -253,7 +279,7 @@ export function RequestThread({ requestId, embedded, onNew, back, top }: { reque
               <button type="button" data-quick data-tone="quiet" className="mx-auto block" onClick={() => { setFixed(false); }}>더 고칠 게 있어요</button>
             )}
             {careEditable && !fixed && !editing && !asking && !cancel.isPending && (
-              <Decide q="바꿀 게 있나요?"><Quick items={[["edit", "고칠래요", "act"], ["cancel", "취소할래요", "danger"]]} onPick={(v) => { add({ who: "me", text: v === "edit" ? "고칠래요" : "취소할래요" }); if (v === "edit") setEditing("pick"); else setAsking("cancel"); }} /></Decide>
+              <Decide q={`${label} 요청에서 바꿀 게 있나요?`}><Quick items={[["edit", "고칠래요", "act"], ["cancel", "취소할래요", "danger"]]} onPick={(v) => { add({ who: "me", text: v === "edit" ? "고칠래요" : "취소할래요" }); if (v === "edit") setEditing("pick"); else setAsking("cancel"); }} /></Decide>
             )}
             {careEditable && editing === "pick" && (
               <>
@@ -261,18 +287,18 @@ export function RequestThread({ requestId, embedded, onNew, back, top }: { reque
               </>
             )}
             {careEditable && editField && <BuddyLine live>{editField.q}</BuddyLine>}
-            {careEditable && editField && newName && !patch.isPending && (
+            {careEditable && editField && !patch.isPending && (
               <button type="button" data-quick data-tone="quiet" className="mx-auto block" onClick={() => { add({ who: "buddy", text: editField.q }, { who: "me", text: "그만둘래요" }, { who: "buddy", text: "그대로 둘게요." }); setEditing(null); setNewName(null); setText(""); }}>그만둘래요</button>
             )}
             {careEditable && asking === "cancel" && (
               <>
-                <Decide q="정말 취소할까요?" sub="선생님께 취소했다고 알려요."><Quick items={[["yes", "취소할게요", "danger"], ["no", "아니요", "quiet"]]} onPick={(v) => { if (v === "yes") doCancel(); else { add({ who: "buddy", text: "정말 취소할까요? 선생님께 취소했다고 알려요." }, { who: "me", text: "아니요" }, { who: "buddy", text: "그대로 둘게요." }); setAsking(null); } }} /></Decide>
+                <Decide q={`${label} 요청을 정말 취소할까요?`} sub="선생님께 취소했다고 알려요."><Quick items={[["yes", "취소할게요", "danger"], ["no", "아니요", "quiet"]]} onPick={(v) => { if (v === "yes") doCancel(); else { add({ who: "buddy", text: `${label} 요청을 정말 취소할까요? 선생님께 취소했다고 알려요.` }, { who: "me", text: "아니요" }, { who: "buddy", text: "그대로 둘게요." }); setAsking(null); } }} /></Decide>
               </>
             )}
             {/* 민원: 답을 보고 확인(12/03 4A — 대화 속 칩과 아래 버튼 둘 다). 확인하면 버디 말로 마무리 */}
             {canConfirm && (
               <>
-                <Decide q="답을 보셨나요?" sub="확인하면 선생님이 마무리해요."><Quick items={[["ok", confirm.isPending ? "보내는 중" : "확인했어요", "main"], ["more", "더 물어볼래요", "quiet"]]} onPick={(v) => (v === "ok" ? doConfirm() : box.current?.focus())} /></Decide>
+                <Decide q="답을 보셨나요?" sub="확인하면 선생님이 마무리해요."><Quick items={[["ok", confirm.isPending ? "보내는 중" : "확인했어요", "main"], ["more", "더 물어볼래요", "quiet"]]} onPick={(v) => (v === "ok" ? doConfirm() : inline ? inline.onMore() : box.current?.focus())} /></Decide>
               </>
             )}
             {confirmed && (
@@ -288,24 +314,24 @@ export function RequestThread({ requestId, embedded, onNew, back, top }: { reque
             {/* 투약·귀가 완료: 선생님이 남긴 한 줄(result_line)이 있으면 함께. 완료 '시각'은 실제 시각이 아니라 쓰지 않는다 */}
             {isCare && r.status === "completed" && <BuddyLine>{r.type === "medication" ? "투약을 마쳤어요." : "인계를 마쳤어요."}{care?.result_line ? <><br />{care.result_line}</> : null}</BuddyLine>}
 
-            {cancelled && <BuddyLine>요청을 취소했다고 선생님께 알렸어요.</BuddyLine>}
+            {cancelled && <BuddyLine>요청을 취소했다고 선생님께 알렸어요.{leftDays.length > 0 && <><br /><Days items={leftDays} /> 부탁은 그대로 남아 있어요. 그날도 취소하려면 날짜를 눌러 주세요.</>}</BuddyLine>}
 
             {(post.isPending || patch.isPending || cancel.isPending) && <BuddyThinking label="보내고 있어요" />}
             {/* 끝난 요청: 버디 말로 마무리하고, 더 할 말이 있으면 새로 이어서(previous_request_id) */}
             {closed && !confirmed && (
               <>
-                <BuddyLine>끝난 요청이에요. 더 할 말이 있으면 이어서 새로 말해 주세요.</BuddyLine>
-                <div className="ml-[60px]"><Link to={`/parent/requests/new?type=${r.type}&prev=${r.id}`} className="inline-flex h-10 items-center rounded-full border-[1.5px] border-sep bg-card px-3.5 text-footnote font-bold text-ink active:scale-[.97]">이어서 새로 말하기</Link></div>
+                <BuddyLine>끝난 요청이에요. 더 할 말이 있으면 {inline ? "아래에 적어" : "이어서 새로 말해"} 주세요.</BuddyLine>
+                {!inline && <div className="ml-[60px]"><Link to={`/parent/requests/new?type=${r.type}&prev=${r.id}`} className="inline-flex h-10 items-center rounded-full border-[1.5px] border-sep bg-card px-3.5 text-footnote font-bold text-ink active:scale-[.97]">이어서 새로 말하기</Link></div>}
               </>
             )}
             <div ref={end} className="scroll-mb-[160px] lg:scroll-mb-[120px]" />
           </div>
 
           {/* 아래 고정: 민원 확인 버튼(대화 속 칩과 같은 동작) + 입력창. 고치는 중이면 입력창이 그 칸을 받는다 */}
-          <div data-bottom-bar className="glass fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-20 border-t border-sep bg-bar px-4 py-2.5 backdrop-blur-xl lg:left-[232px] lg:bottom-0 lg:border-0 lg:bg-transparent lg:bg-gradient-to-t lg:from-page lg:from-55% lg:to-transparent lg:px-6 lg:pb-7 lg:pt-10 lg:shadow-none lg:backdrop-blur-none">
+          {(!inline || (inline.active && asksField)) && <div data-bottom-bar className="glass fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-20 border-t border-sep bg-bar px-4 py-2.5 backdrop-blur-xl lg:left-[232px] lg:bottom-0 lg:border-0 lg:bg-transparent lg:bg-gradient-to-t lg:from-page lg:from-55% lg:to-transparent lg:px-6 lg:pb-7 lg:pt-10 lg:shadow-none lg:backdrop-blur-none">
             {/* #681 10번: 폭 360에서 입력 칸이 제 기본 폭(cols)만큼 버티며 보내기 버튼을 밀어내던 것. 칸을 화면 폭 안에 묶는다 */}
             <div className="mx-auto grid max-w-[680px] grid-cols-[minmax(0,1fr)] gap-2">
-              {canConfirm && <PrimaryButton loading={confirm.isPending} onClick={doConfirm}>확인했어요</PrimaryButton>}
+              {canConfirm && !inline && <PrimaryButton loading={confirm.isPending} onClick={doConfirm}>확인했어요</PrimaryButton>}
               {embedded && onNew && (
                 <button type="button" onClick={onNew} className="mx-auto flex h-8 items-center gap-1 rounded-full bg-fill px-3 text-footnote font-semibold text-ink active:scale-[.97]"><Icon name="plus" className="size-3.5" />다른 내용 새로 말하기</button>
               )}
@@ -318,7 +344,7 @@ export function RequestThread({ requestId, embedded, onNew, back, top }: { reque
                 </form>
               )}
             </div>
-          </div>
+          </div>}
         </>
       )}
       </QueryState>

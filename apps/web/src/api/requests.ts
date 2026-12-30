@@ -49,7 +49,10 @@ export type RequestDetail = {
   rejection?: { reason_code: string; reason_text: string } | null;
   /** 투약·귀가 요청일 때만 있다 */
   care?: CareView | null;
+  /** 이어진 다른 요청. split=이 글에서 따로 접수한 부탁·질문, day=여러 날 부탁의 다른 날 */
+  linked?: LinkedRequest[];
 };
+export type LinkedRequest = { id: string; type: string; status: string; care_date?: string | null; why: "split" | "day"; message_id?: number | null };
 
 /** 교직원 요청 목록 항목(API GET /requests, 교직원). 서버가 아직 열지 않았으면 빈 목록이다 */
 export type StaffRequest = RequestSummary & { child_id: string | null; child_name: string | null; requester_name: string | null; answered_by: "agent" | "staff" | null; classroom_id: string | null; intent?: RequestIntent | null };
@@ -98,7 +101,7 @@ export function useCreateRequest() {
   const sent = useRef({ content: "", key: "" });
   return useMutation({
     /* consult_mode: 상담 신청에서 보호자가 고른 방식(화상·대면). 선택 기능이 꺼져 있으면 보내지 않는다(서버가 화상을 422로 거절) */
-    mutationFn: (b: { type: RequestType; body: string; child_id: string; previous_request_id?: string | null; consult_mode?: "in_person" | "video" } & CareInput) => {
+    mutationFn: (b: { type: RequestType; body: string; child_id: string; previous_request_id?: string | null; consult_mode?: "in_person" | "video"; care_date?: string; care_dates?: string[] } & CareInput) => {
       const content = JSON.stringify([new Date().toDateString(), b]);
       if (sent.current.content !== content) sent.current = { content, key: uuid() };
       return api<{ request: { id: string; status: string } }>("/api/v1/requests", {
@@ -113,6 +116,9 @@ export function useCreateRequest() {
     },
   });
 }
+
+/** 전한 요청에 보태는 말. 여러 날로 접수한 투약·귀가면 아직 끝나지 않은 모든 날에 붙는다 */
+export const addToSent = (id: string, body: string) => api(`/api/v1/requests/${id}/messages`, { method: "POST", body: JSON.stringify({ body, all_days: true }) });
 
 export function usePostMessage(id: string) {
   const qc = useQueryClient();
