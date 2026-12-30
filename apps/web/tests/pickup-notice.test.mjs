@@ -66,3 +66,9 @@ for (const who of ['teacher','director']) test(`[TEST] ${who} 요청 목록에�
  const html=who==='teacher'?teacherList():renderToStaticMarkup(createElement(CareSection,{all:true}));
  assert.match(html,/글에는 “엄마”/);assert.match(html,/누가 오시는지 보호자에게 물어봐 주세요/);
 });
+
+test('[TEST] 버스 하원과 사람 원문이 다르면 고른 하원 방법을 정확히 알려요',()=>{
+ const html=teacher({...base,pickup_method:'bus',pickup_name:null,pickup_relation:null,pickup_notice:{state:'different',person:'엄마',submitted_relation:null}});
+ assert.match(html,/글에는 “엄마”/);assert.match(html,/고른 하원 방법은 통학버스예요/);
+ assert.match(html,/하원 방법과 오는 분/);assert.doesNotMatch(html,/고른 분은 칸에 적힌 분/);
+});

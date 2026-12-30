@@ -6,7 +6,7 @@ from app.core.schedule import KST
 CHECK = "pickup_person"
 READ = "pickup_text_check"
 SENT_RELATION = "pickup_relation_submitted"
-INPUT_VERSION = 1  # 아이·글쓴이·등록 인계자 맥락을 넣기 전 답과 구분해요.
+INPUT_VERSION = 2  # 아이·글쓴이·등록 인계자 맥락을 넣기 전 답과 구분해요.
 IDENTITY = ("pickup_guardian_id", "pickup_name", "pickup_relation")
 BAD_ANSWER_LIMIT = 3
 NOTICE_AFTER_SECONDS = 60
@@ -32,12 +32,12 @@ def registered_detail(detail, guardian, *, relation_sent=True):
 
 def token(current):
     day = current.get("care_date")
-    return [current["version"], str(day) if day else None, *(current.get(k) for k in IDENTITY)]
+    return [current["version"], str(day) if day else None, *(current.get(k) for k in IDENTITY), current.get("pickup_method") or "person"]
 
 
 def eligible(current, at):
     day = current.get("care_date")
-    return day is not None and day >= at.astimezone(KST).date() and any(current.get(k) for k in IDENTITY)
+    return day is not None and day >= at.astimezone(KST).date() and (current.get("pickup_method") == "bus" or any(current.get(k) for k in IDENTITY))
 
 
 def result_for(detail, current, messages=None):

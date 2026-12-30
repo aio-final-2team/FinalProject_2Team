@@ -45,6 +45,7 @@ export type CareItem = {
   care_checks?: ("date" | "sibling" | "other_child" | "medications" | "one_of_meds" | "pickup_person")[];
   /** 글과 고른 인계자 대조. pending은 아직 못 읽음이며 접수를 막지 않는다 */
   pickup_notice?: PickupNotice | null;
+  pickup_method?: "person" | "bus" | null;
   pickup_name?: string | null;
   pickup_relation?: string | null;
   medication_name?: string | null;

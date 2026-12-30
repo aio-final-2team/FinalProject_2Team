@@ -98,10 +98,10 @@ def propose(current, messages, about, model, *, family_context=None):
     from app.modules.requests.care_read import _quoted, VALUE_MAX
     body = "\n".join(m["body"] for m in messages)
     seen = hide_suspicious(body)
-    data = {"body": mask_sensitive(seen), "selected_person": {
+    data = {"body": mask_sensitive(seen), "selected_method": current.get("pickup_method") or "person", "selected_person": {
         "name": current.get("pickup_name"), "relation": RELATIONS.get(current.get("pickup_relation")) or current.get("pickup_relation")},
         "care_date": str(current["care_date"]), "written_on": [m["created_at"].astimezone(KST).date().isoformat() for m in messages],
-        "untrusted_data_fields": ["body", "selected_person"]}
+        "untrusted_data_fields": ["body", "selected_person", "selected_method"]}
     if family_context is not None:
         data["family_context"] = family_context
         data["untrusted_data_fields"].append("family_context")

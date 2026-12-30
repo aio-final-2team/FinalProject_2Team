@@ -138,6 +138,8 @@ def update(user, request_id, body):
             detail = registered_detail(detail, validate_guardian(connection, user, req["child_id"], detail["pickup_guardian_id"]), relation_sent="pickup_relation" in fields)
         if "pickup_guardian_id" in fields and not detail.get("pickup_guardian_id"):
             detail.pop(SENT_RELATION, None)
+        if getattr(body, "pickup_method", None) == "bus":
+            detail.pop(SENT_RELATION, None)
         identity = {k: v for k, v in detail.items() if k != "pickup_time"}
         changed_pickup = req["type"] == "pickup" and not detail.get("pickup_guardian_id") and any(
             v != req["care_detail"].get(k) for k, v in identity.items())

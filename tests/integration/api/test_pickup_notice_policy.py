@@ -256,3 +256,31 @@ def test_an_inflight_attempt_is_not_called_twice_and_an_expired_attempt_cannot_o
 
     assert not read(rid, Reader(True, "엄마", during), care_backend)
     assert nested.calls == 1 and shown(client, teacher, rid)["pickup_notice"] is None
+
+
+def test_bus_method_is_compared_without_person_fields_and_invalidates_a_person_answer():
+    from agents.ask import About
+    from app.core import pickup_notice as policy
+    from app.modules.requests import pickup_notice
+
+    at = policy.now()
+    current = dict(
+        version=1,
+        care_date=at.date(),
+        pickup_guardian_id=None,
+        pickup_name=None,
+        pickup_relation=None,
+        pickup_method="bus",
+    )
+    assert policy.eligible(current, at)
+    assert policy.token(current) != policy.token({**current, "pickup_method": "person"})
+
+    class Model:
+        def json(self, system, user):
+            assert json.loads(user)["selected_method"] == "bus"
+            return {"differs": True, "person": "엄마"}
+
+    answer = pickup_notice.propose(
+        current, [dict(id=1, body="[TEST] 엄마가 데리러 가요", created_at=at)], About(), Model()
+    )
+    assert answer == {"differs": True, "person": "엄마"}
