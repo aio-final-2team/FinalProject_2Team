@@ -38,6 +38,7 @@ export function CareSection({ classroomId, all, initialType = "pickup", request 
   const [rejecting, setRejecting] = useState<CareItem | null>(null);
   const [reason, setReason] = useState("");
   const [results, setResults] = useState<Record<string, string>>({});
+  const [actualTimes, setActualTimes] = useState<Record<string, string>>({});
   const [handoverChecks, setHandoverChecks] = useState<Record<string, PickupCheckMethod>>({});
 
   const [tab, setTab] = useState<CareType>(initialType);
@@ -79,12 +80,13 @@ export function CareSection({ classroomId, all, initialType = "pickup", request 
     const what = c.next_action === "confirm" ? "확인" : "완료";
     setBusyId(c.id);
     decide.mutate(
-      { id: c.id, decision: c.next_action, version: c.version, type: c.type, result_line: results[c.id], ...(pickupCheckMethod ? { pickup_check: pickupCheckMethod } : {}) },
+      { id: c.id, decision: c.next_action, version: c.version, type: c.type, result_line: results[c.id], ...(c.type === "medication" && c.next_action === "complete" && actualTimes[c.id] ? { actual_time: actualTimes[c.id] } : {}), ...(pickupCheckMethod ? { pickup_check: pickupCheckMethod } : {}) },
       {
         onSuccess: () => {
           after?.();
           if (c.next_action === "complete") {
             setResults((r) => { const next = { ...r }; delete next[c.id]; return next; });
+            setActualTimes((r) => { const next = { ...r }; delete next[c.id]; return next; });
             setHandoverChecks((m) => { const next = { ...m }; delete next[`${c.id}:${c.version}`]; return next; });
           }
           toast({ kind: "ok", title: c.next_action === "confirm" ? "요청을 확인했어요" : c.type === "medication" ? "투약을 기록했어요" : "인계를 기록했어요", sub: c.next_action === "confirm" ? "보호자에게 확인했다는 알림이 가요" : "보호자에게 완료 알림이 가고, 결과 한 줄은 오늘 알림장을 만들 때 들어가요" });
@@ -238,7 +240,7 @@ export function CareSection({ classroomId, all, initialType = "pickup", request 
       </QueryState>
 
       {confirming && <ConfirmSheet c={confirming} busy={busyId === confirming.id} onClose={() => setConfirming(null)} onReject={() => { const c = confirming; setConfirming(null); setReason(""); setRejecting(c); }} onConfirm={(method) => run(confirming, () => setConfirming(null), method)} />}
-      {giving && <GiveSheet onMissed={() => { const c = giving; setGiving(null); setReason(""); setRejecting(c); }} c={giving} busy={busyId === giving.id} line={results[giving.id] ?? ""} setLine={(v) => setResults((r) => ({ ...r, [giving.id]: v }))} onClose={() => setGiving(null)} onDone={() => run(giving, () => setGiving(null))} />}
+      {giving && <GiveSheet onMissed={() => { const c = giving; setGiving(null); setReason(""); setRejecting(c); }} c={giving} busy={busyId === giving.id} line={results[giving.id] ?? ""} setLine={(v) => setResults((r) => ({ ...r, [giving.id]: v }))} actualTime={actualTimes[giving.id] ?? ""} setActualTime={(v) => setActualTimes((r) => ({ ...r, [giving.id]: v }))} onClose={() => setGiving(null)} onDone={() => run(giving, () => setGiving(null))} />}
 
       {handing && (() => {
         const key = `${handing.id}:${handing.version}`;
@@ -375,7 +377,7 @@ function ConfirmSheet({ c, busy, onClose, onConfirm, onReject }: { c: CareItem; 
   );
 }
 
-function GiveSheet({ c, busy, line, setLine, onClose, onDone, onMissed }: { onMissed: () => void; c: CareItem; busy: boolean; line: string; setLine: (v: string) => void; onClose: () => void; onDone: () => void }) {
+function GiveSheet({ c, busy, line, setLine, actualTime, setActualTime, onClose, onDone, onMissed }: { onMissed: () => void; c: CareItem; busy: boolean; line: string; setLine: (v: string) => void; actualTime: string; setActualTime: (v: string) => void; onClose: () => void; onDone: () => void }) {
   return (
     <Sheet open onClose={onClose} title={`${c.child_name ?? ""} 투약`.trim()}>
       <p className="-mt-1 text-footnote text-ink2">투약 전에 보호자 원문을 한 번 더 봐 주세요</p>
@@ -383,8 +385,12 @@ function GiveSheet({ c, busy, line, setLine, onClose, onDone, onMissed }: { onMi
       <Said c={c} />
       <Original id={c.id} type="medication" />
       <label className="grid gap-1.5">
+        <span className="text-footnote font-semibold">실제 먹인 시각 (선택)</span>
+        <span className="text-caption text-ink2">비우면 시각 없이 완료로 남겨요.</span>
+        <input type="time" aria-label="실제 먹인 시각" value={actualTime} onChange={(e) => setActualTime(e.target.value)} className="h-11 rounded-lg border-[1.5px] border-line bg-card px-3 text-body outline-none focus:border-accent" />
+      </label>
+      <label className="grid gap-1.5">
         <span className="text-footnote font-semibold">알림장에 남길 한 줄 (선택)</span>
-        <span className="text-caption text-ink2">실제 먹인 시각은 결과에 적어 주세요.</span>
         <input value={line} onChange={(e) => setLine(e.target.value)} maxLength={200} placeholder="비우면 “투약 완료 처리했어요”" className="h-11 rounded-lg border-[1.5px] border-line bg-card px-3 text-body outline-none focus:border-accent" />
       </label>
       <div className="grid grid-cols-[1fr_2fr] gap-2">

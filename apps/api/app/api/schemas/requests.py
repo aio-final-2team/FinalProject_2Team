@@ -102,6 +102,10 @@ class CareDecisionIn(BaseModel):
                     "guardian_call=보호자 전화 확인, guardian_direct=보호자 직접 확인, "
                     "id_checked=오신 분 신분 확인, both=보호자·신분 모두 확인")
     reason_text: str | None = Field(default=None, max_length=1000)
+    actual_time: PickupTime | None = Field(
+        default=None,
+        description="실제로 약을 먹인 시각(HH:MM, 24시간). 투약 완료할 때만 선택으로 보내요",
+    )
     result_line: str | None = Field(default=None, max_length=200,
                                     description="완료 때 알림장에 남길 처리 결과 한 줄(선택). 비우면 시각 없는 기본 문장('투약 완료 처리했어요'·'귀가 요청을 완료 처리했어요')이 들어가요")
 
@@ -113,6 +117,8 @@ class CareDecisionIn(BaseModel):
             raise ValueError("되돌리는 이유를 적어 주세요")
         if self.decision != "complete" and self.result_line is not None:
             raise ValueError("처리 결과는 완료할 때만 적어요")
+        if self.decision != "complete" and self.actual_time is not None:
+            raise ValueError("실제 먹인 시각은 완료할 때만 보내요")
         if self.decision not in ("confirm", "complete") and self.pickup_check is not None:
             raise ValueError("미등록 인계자 확인 방법은 확인·완료할 때만 보내요")
         return self
@@ -153,6 +159,7 @@ class PickupGuardiansOut(BaseModel):
 class CareUndone(BaseModel):
     reason_text: str
     at: datetime
+    actual_time: PickupTime | None = None
 
 
 class CarePickupCheck(BaseModel):
@@ -174,6 +181,7 @@ class CareOut(BaseModel):
     missing_fields: list[str] = Field(default_factory=list)
     confirmed_at: datetime | None = None
     completed_at: datetime | None = None
+    actual_time: PickupTime | None = Field(default=None, description="선생님이 직접 적은 실제 투약 시각(HH:MM). 적지 않았으면 null")
     result_line: str | None = Field(default=None, description="완료 때 남긴 처리 결과 한 줄. 그날 알림장 입력의 그 요청 자리에 들어가요")
     care_date: date | None = Field(default=None, description="투약·귀가를 할 날(KST)")
     date_unclear: bool = Field(default=False, description="분리된 부탁의 날짜를 확인해야 해요. true면 확인·완료 전에 보호자가 날짜를 정해야 해요")

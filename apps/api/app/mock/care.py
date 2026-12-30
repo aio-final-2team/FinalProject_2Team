@@ -66,7 +66,9 @@ def decision(user, request_id, body):
                                      version=current["version"], pickup_snapshot=snapshot,
                                      **({"pickup_check": body.pickup_check} if body.pickup_check else {}),
                                      **({"reason_text": body.reason_text.strip()} if body.decision in ("reject", "undo") else {}),
-                                     **({"result_line": result_line(req.type, body.result_line)}
+                                     **({"actual_time": body.actual_time} if body.decision == "complete" and body.actual_time else {}),
+                                     **({"undone_actual_time": current["actual_time"]} if body.decision == "undo" and current.get("actual_time") else {}),
+                                     **({"result_line": result_line(req.type, body.result_line, actual_time=body.actual_time)}
                                         if body.decision == "complete" else {}))
             if body.decision == "confirm" and current["unregistered_pickup"]:
                 store.add_event(req, "checked", actor_type="user", actor_id=user.id,

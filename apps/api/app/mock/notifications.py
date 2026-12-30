@@ -80,7 +80,9 @@ def notify_event(ev, req, card):
         elif ev.detail.get("care_decision") == "reject":
             create(ev, req.requester_id, "care_rejected", ev.detail["reason_text"])
         elif ev.detail.get("care_decision") == "undo":
-            create(ev, req.requester_id, "care_undone", care_undone_body(req.type, ev.detail["reason_text"]))
+            create(ev, req.requester_id, "care_undone",
+                   care_undone_body(req.type, ev.detail["reason_text"],
+                                    actual_time=ev.detail.get("undone_actual_time")))
         elif ev.detail.get("unregistered_pickup"):
             create(ev, store.director_of(req.org_id), "care_requested",
                    unregistered_pickup_notice_body(ev.detail.get("pickup_check")),
@@ -93,7 +95,9 @@ def notify_event(ev, req, card):
         elif ev.detail.get("care_decision") in ("confirm", "complete"):
             create(ev, req.requester_id, "care_confirmed" if ev.to_status == "assigned" else "completed",
                    care_done_body(parent_label(ev.to_status, req.type, req.assignee_id),
-                                  req.care_date or req.created_at.astimezone(KST).date(), ev.created_at))
+                                  req.care_date or req.created_at.astimezone(KST).date(),
+                                  ev.created_at,
+                                  actual_time=ev.detail.get("actual_time")))
         return
     if ev.action == "message_added":
         if req.type == "consultation" and req.status in ("needs_info", "sent_or_booked"):

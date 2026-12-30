@@ -50,21 +50,27 @@ const FIELDS: Record<CareItem["type"], [CareField, string][]> = {
 const fieldNames = (type: CareItem["type"], fields: string[]) => { const names = FIELDS[type].filter(([key]) => fields.includes(key)).map(([, label]) => label); return names.length ? `${names.join(", ")} 칸을` : "칸을"; };
 const today = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
 
-/** 끝난 일 한 줄: 처리한 시각과 결과(서버의 상태 이름) */
-const doneLine = (c: CareItem) => [hm(c.completed_at ?? c.updated_at), term(c.status_label)].filter(Boolean).join(" · ");
+/** 끝난 일 한 줄: 투약 완료는 단추 누른 시각이 아니라 선생님이 적은 실제 시각만 보여 준다 */
+const doneLine = (c: CareItem) => {
+  if (c.status === "completed" && c.type === "medication") {
+    return c.actual_time ? `${c.actual_time} 투약 · ${term(c.status_label)}` : term(c.status_label);
+  }
+  return [hm(c.completed_at ?? c.updated_at), term(c.status_label)].filter(Boolean).join(" · ");
+};
 const rejectLabel = (kind: CareItem["type"]) => kind === "medication" ? "투약하지 않음" : "거절";
-type CareAct = (d: "confirm" | "complete" | "reject" | "undo", why?: string, pickup_check?: PickupCheckMethod) => void;
+type CareExtra = { actual_time?: string; result_line?: string };
+type CareAct = (d: "confirm" | "complete" | "reject" | "undo", why?: string, pickup_check?: PickupCheckMethod, extra?: CareExtra) => void;
 /** 투약·하원 처리. 서버에 저장된 뒤에만 done을 부르고, 실패하면 시트를 열어 둔 채 알린다(문구는 기존 CareSection과 같음) */
 export function useCareAct() {
   const decide = useCareDecision();
   const toast = useToast();
   const [fail, setFail] = useState("");
   const lock = useRef(false); /* 버튼이 잠기기 전에 한 번 더 눌려도 기록은 한 번만 */
-  const act = (c: CareItem, decision: Parameters<CareAct>[0], reason_text: string | undefined, { done, stale, pickup_check }: { done: () => void; stale: () => void; pickup_check?: PickupCheckMethod }) => {
+  const act = (c: CareItem, decision: Parameters<CareAct>[0], reason_text: string | undefined, { done, stale, pickup_check, actual_time, result_line }: { done: () => void; stale: () => void; pickup_check?: PickupCheckMethod; actual_time?: string; result_line?: string }) => {
     if (lock.current) return;
     lock.current = true;
     setFail("");
-    decide.mutate({ id: c.id, decision, version: c.version, type: c.type, reason_text, ...(pickup_check ? { pickup_check } : {}) }, {
+    decide.mutate({ id: c.id, decision, version: c.version, type: c.type, reason_text, ...(pickup_check ? { pickup_check } : {}), ...(actual_time ? { actual_time } : {}), ...(result_line ? { result_line } : {}) }, {
       onSettled: () => { lock.current = false; },
       onSuccess: () => {
         toast({ kind: "ok", title: decision === "confirm" ? "확인했다고 남겼어요" : decision === "reject" ? (c.type === "medication" ? "투약하지 않음으로 남겼어요" : "거절했어요") : decision === "undo" ? "완료를 되돌렸어요" : c.type === "medication" ? "투약 완료를 기록했어요" : "인계를 기록했어요" });
@@ -94,8 +100,8 @@ export default function CareV2() {
   const [sheet, setSheet] = useState<CareItem | null>(null);
   const [saved, setSaved] = useState(false); /* 저장이 끝나면 창이 내려간 뒤에 닫힌다 */
   /* 저장은 됐는데 목록을 다시 못 읽었을 때만 쓰는 방금 상태. 목록을 새로 읽으면(seen보다 뒤) 서버 값이 기준이다 */
-  const [local, setLocal] = useState<Record<string, Pick<CareItem, "status" | "status_label" | "next_action"> & { at: string; seen: number; pickup_checks?: PickupCheckRecord[] }>>({});
-  const fresh = (c: CareItem): CareItem => { const l = local[c.id]; return l && l.seen >= q.dataUpdatedAt ? { ...c, status: l.status, status_label: l.status_label, next_action: l.next_action, completed_at: l.status === "completed" ? l.at : null, updated_at: l.at, ...(l.pickup_checks ? { pickup_checks: l.pickup_checks } : {}) } : c; };
+  const [local, setLocal] = useState<Record<string, Pick<CareItem, "status" | "status_label" | "next_action"> & { at: string; seen: number; pickup_checks?: PickupCheckRecord[]; actual_time?: string | null; result_line?: string | null }>>({});
+  const fresh = (c: CareItem): CareItem => { const l = local[c.id]; return l && l.seen >= q.dataUpdatedAt ? { ...c, status: l.status, status_label: l.status_label, next_action: l.next_action, completed_at: l.status === "completed" ? l.at : null, actual_time: l.status === "completed" ? (l.actual_time ?? null) : null, result_line: l.status === "completed" ? (l.result_line ?? null) : null, updated_at: l.at, ...(l.pickup_checks ? { pickup_checks: l.pickup_checks } : {}) } : c; };
   /* 12/24 오늘 할 일만(care_date). 다른 날 남은 일은 아이 화면에서 본다 */
   const items = (q.data ?? []).filter((c) => careDay(c) === today()).map(fresh);
   /* 홈에서 한 건을 누르면 그 요청을 바로 연다. 주소는 열자마자 지워 뒤로 갔을 때 다시 열리지 않게 한다 */
@@ -112,9 +118,9 @@ export default function CareV2() {
   const toConfirm = open.filter((c) => c.next_action === "confirm").length;
   const toComplete = open.filter((c) => c.next_action === "complete").length;
 
-  const act: (c: CareItem, ...rest: Parameters<CareAct>) => void = (c, decision, reason_text, pickup_check) => {
+  const act: (c: CareItem, ...rest: Parameters<CareAct>) => void = (c, decision, reason_text, pickup_check, extra) => {
     const seen = q.dataUpdatedAt;
-    save(c, decision, reason_text, { pickup_check, stale: () => setSheet(null), done: () => {
+    save(c, decision, reason_text, { pickup_check, actual_time: extra?.actual_time, result_line: extra?.result_line, stale: () => setSheet(null), done: () => {
       const at = new Date().toISOString();
       const now = decision === "complete" ? { status: "completed" as const, status_label: "완료", next_action: null }
         : decision === "reject" ? { status: "rejected" as const, status_label: rejectLabel(c.type), next_action: null }
@@ -125,7 +131,14 @@ export default function CareV2() {
         : decision === "undo" ? (c.pickup_checks ?? []).filter((x) => x.step !== "complete")
         : c.pickup_checks
         : undefined;
-      setLocal((v) => ({ ...v, [c.id]: { ...now, at, seen, pickup_checks: checks } }));
+      const actual = decision === "complete" && c.type === "medication" ? extra?.actual_time?.trim() || null : null;
+      const memo = extra?.result_line?.trim() || "";
+      const previewLine = decision === "complete"
+        ? (c.type === "medication" && actual
+          ? (!memo ? `${actual}에 투약했어요` : memo.includes(actual) ? memo : `${actual} 투약 · ${memo}`)
+          : memo || (c.type === "medication" ? "투약 완료 처리했어요" : "귀가 요청을 완료 처리했어요"))
+        : null;
+      setLocal((v) => ({ ...v, [c.id]: { ...now, at, seen, pickup_checks: checks, actual_time: actual, result_line: previewLine } }));
       setSaved(true);
     } });
   };
@@ -174,7 +187,7 @@ export default function CareV2() {
           </details>
         )}
       </main>
-      {c && <CareSheet c={c} busy={busy || saved} saved={saved} fail={fail} onClose={() => { clear(); setSaved(false); setSheet(null); }} onAct={(d, why, check) => act(c, d, why, check)} />}
+      {c && <CareSheet c={c} busy={busy || saved} saved={saved} fail={fail} onClose={() => { clear(); setSaved(false); setSheet(null); }} onAct={(d, why, check, extra) => act(c, d, why, check, extra)} />}
     </>
   );
 }
@@ -186,9 +199,12 @@ export function CareSheet({ c, busy, saved, fail, onClose, onAct }: { c: CareIte
   const [undo, setUndo] = useState(false);
   const [why, setWhy] = useState("");
   const [picked, setPicked] = useState<PickupCheckMethod | null>(null);
+  const [editTime, setEditTime] = useState(false);
+  const [actualTime, setActualTime] = useState("");
+  const [resultLine, setResultLine] = useState("");
   const sc = useSheetDrag(onClose, (reject || undo) && !!why.trim());
   useSheetBack(true, () => { void sc.close(); }, true);
-  useEffect(() => { setPicked(null); }, [c.id, c.version, c.next_action]);
+  useEffect(() => { setPicked(null); setEditTime(false); setActualTime(""); setResultLine(""); }, [c.id, c.version, c.next_action]);
   useEffect(() => { if (saved) sc.leave(); }, [saved]); // eslint-disable-line react-hooks/exhaustive-deps -- 저장이 끝난 순간 한 번만
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); void sc.close(); } };
@@ -257,7 +273,7 @@ export function CareSheet({ c, busy, saved, fail, onClose, onAct }: { c: CareIte
             {reject ? (
               <RejectBox why={why} setWhy={setWhy} kind={c.type} busy={busy} onCancel={() => setReject(false)} onDone={(why) => onAct("reject", why)} />
             ) : undo ? (
-              <UndoBox why={why} setWhy={setWhy} kind={c.type} busy={busy} onCancel={() => setUndo(false)} onDone={(why) => onAct("undo", why)} />
+              <UndoBox why={why} setWhy={setWhy} kind={c.type} actualTime={c.actual_time} busy={busy} onCancel={() => setUndo(false)} onDone={(why) => onAct("undo", why)} />
             ) : c.status === "completed" || c.status === "rejected" ? (
               <div className="row" style={{ justifyContent: "space-between", gap: 12, minHeight: 44 }}>
                 <p className="fn num f1">{doneLine(c)}{c.status === "completed" && c.result_line && <><br />{c.result_line}</>}</p>
@@ -271,8 +287,21 @@ export function CareSheet({ c, busy, saved, fail, onClose, onAct }: { c: CareIte
               </>
             ) : (
               <>
+                {c.type === "medication" && (editTime ? (
+                  <section aria-label="실제 먹인 시각" style={{ flex: "none", display: "flex", flexDirection: "column", gap: 8 }}>
+                    <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
+                      <label htmlFor="care-actual-time" className="cap" style={{ fontWeight: 700, color: "var(--ink)" }}>실제 먹인 시각</label>
+                      <button type="button" className="cap" style={{ color: "var(--ink2)", fontWeight: 600, textDecoration: "underline", minHeight: 32 }} onClick={() => { setActualTime(""); setResultLine(""); setEditTime(false); }}>시각 없이 기록</button>
+                    </div>
+                    <input id="care-actual-time" type="time" aria-label="실제 먹인 시각" className="field" value={actualTime} onChange={(e) => setActualTime(e.target.value)} />
+                    <input type="text" aria-label="알림장에 남길 한 줄" className="field" maxLength={200} placeholder="알림장에 남길 한 줄 (선택)" value={resultLine} onChange={(e) => setResultLine(e.target.value)} />
+                    <p className="cap">비우면 시각 없이 완료로 남겨요.</p>
+                  </section>
+                ) : (
+                  <button type="button" className="txtbtn" style={{ alignSelf: "flex-start", height: 36, fontSize: 14, padding: 0 }} onClick={() => setEditTime(true)}>+ 실제 먹인 시각 적기</button>
+                ))}
                 <p className="cap">{needsCheck && !picked ? "보내기 전에 직접 확인한 내용을 하나 고르면 인계할 수 있어요." : c.type === "medication" ? "실제로 먹인 뒤에 눌러 주세요." : "아이를 인계한 뒤에 눌러 주세요."} {needsCheck ? "확인 기록이 남고 보호자에게 완료 알림이 가요." : "누르면 보호자에게 완료 알림이 가요."}</p>
-                <div className="row" style={{ gap: 8 }}><button type="button" className="btn gray" style={{ height: 52, flex: 1 }} disabled={busy} onClick={() => setReject(true)}>{rejectLabel(c.type)}</button><button type="button" className={`b1${blockAction ? " off" : ""}`} style={{ flex: 2 }} disabled={blockAction} aria-busy={busy} onClick={() => onAct("complete", undefined, picked ?? undefined)}>{busy ? "기록하는 중" : c.type === "medication" ? "투약 완료 기록" : "인계했어요"}</button></div>
+                <div className="row" style={{ gap: 8 }}><button type="button" className="btn gray" style={{ height: 52, flex: 1 }} disabled={busy} onClick={() => setReject(true)}>{rejectLabel(c.type)}</button><button type="button" className={`b1${blockAction ? " off" : ""}`} style={{ flex: 2 }} disabled={blockAction} aria-busy={busy} onClick={() => onAct("complete", undefined, picked ?? undefined, c.type === "medication" ? { actual_time: actualTime.trim() || undefined, result_line: resultLine.trim() || undefined } : undefined)}>{busy ? "기록하는 중" : c.type === "medication" ? "투약 완료 기록" : "인계했어요"}</button></div>
               </>
             )}
             {fail && <Fail>{fail}</Fail>}
@@ -307,9 +336,9 @@ function RejectBox({ kind, busy, why, setWhy, onCancel, onDone }: { kind: "medic
 }
 
 /** 완료 되돌리기: 이유를 적고(서버 필수, 1000자) 한 번 더 확인한다. #788 배포 후 보호자에게 care_undone 알림이 가고, 보낸 알림장은 그대로다. */
-function UndoBox({ kind, busy, why, setWhy, onCancel, onDone }: Parameters<typeof RejectBox>[0]) {
+function UndoBox({ kind, actualTime, busy, why, setWhy, onCancel, onDone }: Parameters<typeof RejectBox>[0] & { actualTime?: string | null }) {
   const [ask, setAsk] = useState(false);
-  const what = kind === "medication" ? "투약 완료" : "인계 완료";
+  const what = kind === "medication" ? (actualTime ? `${actualTime} 투약 완료` : "투약 완료") : "인계 완료";
   return ask ? (
     <>
       <p className="hl">{what}를 되돌릴까요?</p>

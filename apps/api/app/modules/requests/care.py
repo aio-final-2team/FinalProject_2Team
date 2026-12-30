@@ -84,7 +84,9 @@ def decision(user, request_id, body):
                        **({"pickup_check": body.pickup_check} if body.pickup_check else {}),
                        **audit.completion(req, current, body),
                        **({"reason_text": body.reason_text.strip()} if body.decision in ("reject", "undo") else {}),
-                       **({"result_line": result_line(req["type"], body.result_line)}
+                       **({"actual_time": body.actual_time} if body.decision == "complete" and body.actual_time else {}),
+                       **({"undone_actual_time": current["actual_time"]} if body.decision == "undo" and current.get("actual_time") else {}),
+                       **({"result_line": result_line(req["type"], body.result_line, actual_time=body.actual_time)}
                           if body.decision == "complete" else {}))
             if body.decision == "undo":  # 다시 열린 일이에요
                 connection.execute(text("UPDATE requests SET closed_at=NULL WHERE id=:id AND org_id=:org"),

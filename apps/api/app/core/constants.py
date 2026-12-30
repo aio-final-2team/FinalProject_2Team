@@ -64,15 +64,17 @@ def care_report_body(request_type, urgent):
     return f"{name} 요청에 {'긴급한' if urgent else '원장님이 볼'} 내용이 있어요. {'먼저 ' if urgent else ''}확인해 주세요."
 
 
-def care_done_body(label, day, at):
+def care_done_body(label, day, at, *, actual_time=None):
     """확인·완료 알림의 글이에요. 할 날이 누른 날과 다르면 그 날짜를 앞에 적어, 지난 일을 오늘 한 것으로 읽지 않게 해요."""
-    return label if day == at.astimezone(KST).date() else f"{day.month}월 {day.day}일 요청 · {label}"
+    head = f"{actual_time} {label}" if actual_time else label
+    return head if day == at.astimezone(KST).date() else f"{day.month}월 {day.day}일 요청 · {head}"
 
 
-def care_undone_body(request_type, reason_text):
+def care_undone_body(request_type, reason_text, *, actual_time=None):
     """선생님이 잘못 누른 완료를 되돌렸을 때 요청한 보호자에게 가는 글이에요. 아직 끝나지 않았다는 것을 먼저 적어요."""
     name, before = ("투약", "투약 전") if request_type == "medication" else ("하원", "하원 전")
-    return f"선생님이 {name} 완료를 되돌렸어요. 아직 {before}이에요. 이유: {reason_text}"
+    what = f"{actual_time} {name}" if actual_time and request_type == "medication" else name
+    return f"선생님이 {what} 완료를 되돌렸어요. 아직 {before}이에요. 이유: {reason_text}"
 
 
 def korean_when(at):

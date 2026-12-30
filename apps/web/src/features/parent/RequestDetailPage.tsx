@@ -214,7 +214,9 @@ export function RequestThread({ requestId, embedded, inline, onNew, back, top }:
               <li key={name} className="grid justify-items-center gap-1 text-center">
                 <span className={`size-3.5 rounded-full border-2 ${i < step ? "border-accent bg-accent" : i === step ? (cancelled ? "border-ink2" : "border-accent shadow-[0_0_0_3px_var(--tint)]") : "border-fill2"}`} />
                 <span className={`text-caption ${i === step ? "font-bold text-ink" : "text-ink2"}`}>{name}</span>
-                {i <= step && stepAt[i] && <time className="-mt-0.5 text-caption tabular-nums text-ink2">{hm(stepAt[i]!)}</time>}
+                {i <= step && (r.type === "medication" && r.status === "completed" && i === 3
+                  ? (care?.actual_time && <time className="-mt-0.5 text-caption tabular-nums text-ink2">{care.actual_time}</time>)
+                  : stepAt[i] && <time className="-mt-0.5 text-caption tabular-nums text-ink2">{hm(stepAt[i]!)}</time>)}
                 {cancelled && i === step && <span className="text-caption font-bold text-ink2">{stepAt[3] ? `${hm(stepAt[3])} ` : ""}취소</span>}
               </li>
             ))}
@@ -344,7 +346,7 @@ export function RequestThread({ requestId, embedded, inline, onNew, back, top }:
             )}
 
             {/* 완료를 되돌린 기록: 서버가 보호자에게도 보여 주는 이유(care.undone)를 그대로 */}
-            {isCare && care?.undone && r.status !== "completed" && <BuddyLine>선생님이 완료 표시를 되돌렸어요.{care.undone.reason_text ? <><br />“{care.undone.reason_text}”</> : null}</BuddyLine>}
+            {isCare && care?.undone && r.status !== "completed" && <BuddyLine>선생님이 {r.type === "medication" && care.undone.actual_time ? `${care.undone.actual_time} 투약 ` : ""}완료 표시를 되돌렸어요.{care.undone.reason_text ? <><br />“{care.undone.reason_text}”</> : null}</BuddyLine>}
 
             {/* 투약·귀가 완료: 선생님이 남긴 한 줄(result_line)이 있으면 함께. 완료 '시각'은 실제 시각이 아니라 쓰지 않는다 */}
             {isCare && r.status === "completed" && <BuddyLine>{r.type === "medication" ? "투약을 마쳤어요." : "인계를 마쳤어요."}{care?.result_line ? <><br />{care.result_line}</> : null}</BuddyLine>}

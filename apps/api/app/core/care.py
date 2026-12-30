@@ -37,12 +37,17 @@ def request_intent(req_type, intent):
     return "ask" if req_type in CARE_REQUEST_TYPES else intent
 
 
-def result_line(req_type, text):
+def result_line(req_type, text, *, actual_time=None):
     """완료 때 남기는 처리 결과 한 줄. 비우면 시각 없는 기본 문장을 만들어요.
 
     완료 시각은 선생님이 버튼을 누른 때라 실제 인계·투약 시각이 아니에요. 보호자가 실제 시각으로 읽지 않게 넣지 않아요(지혜님 결정 12/02).
     """
-    return (text or "").strip() or RESULT_DONE[req_type]
+    cleaned = (text or "").strip()
+    if req_type == "medication" and actual_time:
+        if not cleaned:
+            return f"{actual_time}에 투약했어요"
+        return cleaned if actual_time in cleaned else f"{actual_time} 투약 · {cleaned}"
+    return cleaned or RESULT_DONE[req_type]
 
 
 def care_line(req_type, day, status, *, name=None, cancelled=False, result=None, when=None):
@@ -134,7 +139,7 @@ def input_detail(req_type, *, pickup_guardian_id=None, pickup_name=None, pickup_
 
 # 교직원 케어 목록 한 줄에 같이 내려 주는 칸(선생님 화면이 이름·양·고친 표시를 그려요)
 LIST_KEYS = ("version", "unregistered_pickup", "missing_fields", "result_line", "medication_time", "pickup_time",
-             "completed_at", "care_date", "date_unclear", "care_checks", "pickup_name", "pickup_relation", "medication_name",
+             "completed_at", "actual_time", "care_date", "date_unclear", "care_checks", "pickup_name", "pickup_relation", "medication_name",
              "medication_dose", "changed_fields", "last_word", "field_edits", "pickup_checks")
 
 
@@ -143,7 +148,7 @@ def care_view(events, req_type, care_detail):
         "pickup_guardian_id", "pickup_name", "pickup_relation", "pickup_time", *MEDICATION_FIELDS)})
     result = {"pickup_time": None, **fields, "version": 1, "unregistered_pickup": req_type == "pickup" and not fields.get("pickup_guardian_id"),
               "cancelled_by_parent": False, "rejection": None,
-              "confirmed_at": None, "completed_at": None, "result_line": None,
+              "confirmed_at": None, "completed_at": None, "actual_time": None, "result_line": None,
               "care_checks": list(care_detail.get("care_checks") or ()), "changed_fields": [], "undone": None,
               "last_word": None, "field_edits": [], "pickup_checks": [],
               "missing_fields": [key for key in MEDICATION_FIELDS if not (fields.get(key) or "").strip()]
@@ -179,6 +184,7 @@ def care_view(events, req_type, care_detail):
                 ]
         elif detail.get("care_decision") == "complete":
             result["completed_at"] = event["created_at"]
+            result["actual_time"] = detail.get("actual_time")
             result["result_line"] = detail.get("result_line")
             result["undone"] = None
             if result["unregistered_pickup"]:
@@ -189,8 +195,9 @@ def care_view(events, req_type, care_detail):
                 ]
         elif detail.get("care_decision") == "undo":
             # 잘못 누른 완료를 되돌려요. 확인한 상태는 그대로고, 결과 한 줄과 인계 확인 기록도 같이 지워요.
-            result.update(completed_at=None, result_line=None,
-                          undone={"reason_text": detail.get("reason_text"), "at": event["created_at"]})
+            result.update(completed_at=None, actual_time=None, result_line=None,
+                          undone={"reason_text": detail.get("reason_text"), "at": event["created_at"],
+                                  "actual_time": detail.get("undone_actual_time")})
             result["pickup_checks"] = [c for c in result["pickup_checks"] if c["step"] != "complete"]
         elif detail.get("care_decision") == "reject":
             result["rejection"] = {"reason_code": "other", "reason_text": detail["reason_text"]}
@@ -220,6 +227,8 @@ def check_decision(req_type, status, care, body):
         raise ApiError(422, "VALIDATION_FAILED", field="pickup_guardian_id")
     if body.pickup_check is not None and (req_type != "pickup" or not care["unregistered_pickup"]):
         raise ApiError(422, "VALIDATION_FAILED", field="pickup_check")
+    if body.actual_time is not None and req_type != "medication":
+        raise ApiError(422, "VALIDATION_FAILED", field="actual_time")
     target = "assigned" if body.decision == "confirm" else "completed"
     # 같은 입력 판의 같은 단계 재전송은 이력·알림을 늘리지 않아요.
     if status == target and care["confirmed_at"] is not None:

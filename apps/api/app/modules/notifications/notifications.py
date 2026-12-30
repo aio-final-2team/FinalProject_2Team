@@ -147,7 +147,8 @@ def notify_event(connection, event, req, card):
         elif event["detail"].get("care_decision") == "undo":
             # 완료 알림을 받은 보호자가 약을 먹었거나 아이가 인계된 줄 알지 않게 바로 알려요.
             enqueue(connection, event, req, req["requester_id"], "care_undone",
-                    care_undone_body(req["type"], event["detail"]["reason_text"]))
+                    care_undone_body(req["type"], event["detail"]["reason_text"],
+                                     actual_time=event["detail"].get("undone_actual_time")))
         elif event["detail"].get("unregistered_pickup"):
             director = connection.scalar(text(
                 "SELECT id FROM users WHERE org_id=:org AND role='director' AND is_active ORDER BY id LIMIT 1"),
@@ -179,7 +180,9 @@ def notify_event(connection, event, req, card):
             enqueue(connection, event, req, req["requester_id"],
                     "care_confirmed" if to == "assigned" else "completed",
                     care_done_body(parent_label(to, req["type"], req["assignee_id"]),
-                                   req.get("care_date") or req["created_at"].astimezone(KST).date(), event["created_at"]))
+                                   req.get("care_date") or req["created_at"].astimezone(KST).date(),
+                                   event["created_at"],
+                                   actual_time=event["detail"].get("actual_time")))
         return
     if action == "message_added":
         from app.modules.orchestration import store
