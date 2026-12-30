@@ -7,8 +7,7 @@
 import { Fragment, type ReactNode } from "react";
 import { isCancelled } from "@/domain/status";
 import { Link } from "react-router";
-import { TYPE_LABEL, useRequest, type RequestSummary, reqTitle } from "@/api/requests";
-import { RELATION_LABEL } from "@/api/account";
+import { TYPE_LABEL, type RequestSummary, reqTitle } from "@/api/requests";
 import { kstDate, kstDay, useCalendar, useChecking, type CalendarItem } from "@/api/staff";
 import { nameI, noMd } from "@/domain/notes";
 import { term } from "@/domain/wording";
@@ -148,7 +147,7 @@ export function TodayTodo({ className = "", rail = false, note, noted = true }: 
       <BState face="sorry"><h3>확인할 일을 불러오지 못했어요</h3><button type="button" className="btn ghost" onClick={() => reqs.refetch()}>다시 불러오기</button></BState>
     </section>
   </>;
-  /* 12/23 성주 A안: 하원·투약 두 칸은 요청이 없어도 늘 보인다. 없으면 그 칸에서 바로 부탁한다 */
+  /* 홈의 하원·투약 칸은 오늘 요청의 현황만 보여 준다. 새 요청은 묻고 전하기 대화에서 시작한다. */
   const cares = (["pickup", "medication"] as const).map((type) => ({ type, reqs: careOf(type) }));
   const care = (
     <section className={`grp h-care ${className}`} aria-labelledby={id}>
@@ -175,7 +174,7 @@ function TodoRow({ rs }: { rs: RequestSummary[] }) {
   return <ReqLine r={r} to={to} title={many ? `${TYPE_LABEL[r.type] ?? "요청"} ${rs.length}건` : undefined} showWhen={!many} calm />;
 }
 
-/** 오늘 하원·투약 칸: 보호자가 쓴 내용 그대로와 상태. 없으면 '없어요'와 바로 쓰는 버튼(묻고 전하기의 보내기 전 확인 칸이 바로 열린다) */
+/** 오늘 하원·투약 칸: 요청 상태만 보여 주고, 자세한 내용은 요청 대화에서 확인한다. */
 function CareTile({ type, reqs }: { type: "pickup" | "medication"; reqs: RequestSummary[] }) {
   const label = type === "pickup" ? "하원" : "투약";
   return (
@@ -187,27 +186,14 @@ function CareTile({ type, reqs }: { type: "pickup" | "medication"; reqs: Request
           <div className="tile-lines">{reqs.slice(0, 2).map((r) => <CareLine key={r.id} type={type} r={r} />)}</div>
           {reqs.length > 2 && <Link className="tile-more" to="/parent/all/care-history">{label} {reqs.length - 2}건 더 보기</Link>}
         </>
-      ) : (
-        <>
-          <p className="tile-none">오늘 {label} 요청이 없어요</p>
-          <Link className="tile-add" to={`/parent/buddy?type=${type}&form=1`}>{Ic.plus}{type === "pickup" ? "하원 알리기" : "투약 부탁하기"}</Link>
-        </>
-      )}
+      ) : <p className="tile-none">오늘 {label} 요청이 없어요</p>}
     </section>
   );
 }
 function CareLine({ type, r }: { type: "pickup" | "medication"; r: RequestSummary }) {
-  const detail = useRequest(r.id).data;
-  const care = detail?.care;
-  /* 시간은 보호자가 쓴 그대로("점심 먹고" 같은 글도 있다). 시:분:초면 시:분까지만 */
-  const t = (v?: string | null) => (v ? (/^\d{2}:\d{2}/.test(v) ? v.slice(0, 5) : v) : null);
-  const main = type === "pickup" ? care?.pickup_name || rel(care?.pickup_relation) : care?.medication_name;
-  const sub = detail?.rejection ? `선생님 말: ${detail.rejection.reason_text}`
-    : (type === "pickup" ? [t(care?.pickup_time), care?.pickup_name ? rel(care?.pickup_relation) : null] : [t(care?.medication_time), care?.medication_dose]).filter(Boolean).join(" · ");
   return (
     <Link className={`tile-line${statusKind(r) === "me" ? " act" : ""}`} to={`/parent/requests/${r.id}`}>
-      <b>{main || reqTitle(r.title) || `${TYPE_LABEL[r.type]} 요청`}</b>
-      {sub && <span>{sub}</span>}
+      <b>{type === "pickup" ? "하원 요청" : "투약 요청"}</b>
       <StatusChip r={r} />
     </Link>
   );
@@ -236,9 +222,6 @@ export function SchedRow({ e }: { e: CalendarItem }) {
     </Link>
   );
 }
-
-/** 원 이름표가 영어로 보이지 않게: mother·father 같은 값은 보호자 관계 이름으로 */
-const rel = (r?: string) => (r ? (RELATION_LABEL as Record<string, string>)[r] ?? r : r);
 
 export function WebRail() {
   const cal = useCalendar(kstDate(0), kstDate(30));

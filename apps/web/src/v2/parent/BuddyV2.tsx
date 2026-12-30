@@ -1,4 +1,4 @@
-/* 학부모 v2 · 유치온 친구. 캔버스 P5(종류 고르기) · P12(보내기 전에 확인) 형태 그대로.
+/* 학부모 v2 · 유치온 친구. 대화 안에서 보내기 전 내용을 확인한다.
    공용 인계 12/22 '학부모 화면 설계 기준'을 따른다:
    - 아이와 날짜를 입력창 가까이 표시하고, 다자녀는 보내기 전에 아이를 확인한다.
    - 질문은 AI(POST /parent/ask)가 무엇을·언제 것을 찾을지만 정하고, 내용은 기존 API의 기록 그대로 보여 준다(BuddyFound). 기록에 없으면 없다고 말하고 '선생님께 묻기'로 잇는다.
@@ -17,7 +17,7 @@ import { SHOW_OPTIONAL_FEATURES } from "@/config/features";
 import { clockMinutes, findTime, kstMinutes, toHHMM } from "@/v2/live/careClock";
 import { nameI, type DailyNote } from "@/domain/notes";
 import { Ic } from "./ParentV2Layout";
-import { BUDDY, isOpen, md, ro, useChild, useNotesOn } from "./data";
+import { BUDDY, isOpen, md, useChild, useNotesOn } from "./data";
 import { dayName, Found, remainingLine, type Plan, type What } from "./BuddyFound";
 import { guardianChips } from "./guardianChips";
 import { buddyChips, type BuddyChip } from "./buddyChips";
@@ -77,12 +77,12 @@ const OFFER: Record<Kind, string> = {
   inquiry: "선생님께 이렇게 여쭤볼까요?",
   consultation: "상담 요청을 선생님께 보낼까요?",
   complaint: "불편했던 점을 선생님께 전할까요?",
-  medication: "적어 주신 글로 보낼게요. 약 이름, 양, 시간을 칸에도 적어 주시면 선생님이 더 빨리 확인해요.",
+  medication: "약 이름, 양, 먹일 시간을 확인해 주세요. 선생님이 확인한 뒤 먹여요.",
   pickup: "하원 요청으로 정리했어요. 오는 분과 시간을 확인해 주세요.",
   reply: "선생님께 이렇게 답장할까요?",
 };
 
-type Turn = { id: number; me?: string; them?: ReactNode; draft?: { kind: Kind; body: string; date?: string | null; fill?: CareInput; question?: boolean; keep?: CareInput; pick?: boolean } };
+type Turn = { id: number; me?: string; them?: ReactNode; draft?: { kind: Kind; body: string; date?: string | null; fill?: CareInput; question?: boolean; keep?: CareInput } };
 type PendingCare = { childId?: string; kind: Kind; care: CareInput };
 
 export default function BuddyV2() {
@@ -180,9 +180,10 @@ export default function BuddyV2() {
         /* 다쳤다·아프다는 보여 주기보다 선생님께 먼저 전한다. AI가 답하지 못해 급한지 모를 때도 같은 말로 전한다 */
         out.push({ them: "선생님이 바로 확인하실 수 있게 먼저 전해 드릴게요." }, { draft: send });
       } else if (p.source === "rule") {
-        /* AI가 답하지 못했으면 낱말로 찾은 알림장만 보여 주고, 전할 일이면 보호자가 종류를 고르게 확인 카드의 종류 고르기를 펼쳐 둔다 */
+        /* AI가 답하지 못했으면 낱말로 찾은 알림장만 보여 준다. 전할 일은 새 문장으로 다시 말하게 한다. */
         p.look.forEach((l) => out.push({ them: <Found look={l} child={child} name={name} onAsk={() => offer("inquiry", q)} /> }));
-        out.push({ them: "글을 다 알아듣지 못했어요. 선생님께 전할 일이면 종류를 골라 보내 주세요." }, { draft: { kind: noteDate ? "reply" : "inquiry", body: q, pick: !noteDate } });
+        if (noteDate) out.push({ them: OFFER.reply }, { draft: { kind: "reply", body: q } });
+        else out.push({ them: "전할 일을 다 알아듣지 못했어요. 투약이나 하원 부탁이라면 내용을 다시 적어 주세요." });
       } else {
         /* 찾을 것이 여럿이면 모두 비었을 때 한 번만 확인 카드를 띄운다. 전할 일이 있으면 그 카드가 이미 있다 */
         const upcoming = (p.remaining ?? []).filter((l) => l.what === "supplies" && l.need && l.reason === "future");
@@ -223,7 +224,7 @@ export default function BuddyV2() {
         </Them>
 
         {turns.map((t) => t.me ? <p key={t.id} className="bubble me appear">{t.me}</p> : t.draft ? (
-          <Draft key={t.id} kind={t.draft.kind} body={t.draft.body} date={t.draft.date} fill={t.draft.fill} question={t.draft.question} keep={t.draft.keep} onCare={(v) => { pending.current = v; }} pick={t.draft.pick} prev={prev} note={note} childId={child?.id} childName={child?.display_name} others={kids.filter((k) => k.id !== child?.id).map((k) => k.display_name)}
+          <Draft key={t.id} kind={t.draft.kind} body={t.draft.body} date={t.draft.date} fill={t.draft.fill} question={t.draft.question} keep={t.draft.keep} onCare={(v) => { pending.current = v; }} prev={prev} note={note} childId={child?.id} childName={child?.display_name} others={kids.filter((k) => k.id !== child?.id).map((k) => k.display_name)}
             onFix={(b) => { pending.current = null; setTurns((x) => x.filter((v) => v.id !== t.id)); setText(b); input.current?.focus(); }}
             onSent={(rid, said) => { pending.current = null; setTurns((x) => [...x.filter((v) => v.id !== t.id), ...(said ? [{ id: id.current++, me: said }] : [])]); setThread(rid); }} />
         ) : (
@@ -277,10 +278,9 @@ function TimeRead({ raw }: { raw: string }) {
   return <p className="small" style={{ margin: "4px 0 0" }}>{h < 12 ? "오전" : "오후"} {h % 12 || 12}시{mi ? ` ${mi}분으로` : "로"} 보내요</p>;
 }
 /** P12 '보내기 전에 확인해 주세요' */
-function Draft({ kind: first, body: firstBody, date, fill, question, keep, onCare, pick, prev, note, childId, childName, others = [], onFix, onSent }: { kind: Kind; body: string; date?: string | null; fill?: CareInput; question?: boolean; keep?: CareInput; onCare: (v: PendingCare) => void; pick?: boolean; prev?: string | null; note?: DailyNote; childId?: string; childName?: string; others?: string[]; onFix: (body: string) => void; onSent: (requestId: string, said?: string) => void }) {
+function Draft({ kind, body: firstBody, date, fill, question, keep, onCare, prev, note, childId, childName, others = [], onFix, onSent }: { kind: Kind; body: string; date?: string | null; fill?: CareInput; question?: boolean; keep?: CareInput; onCare: (v: PendingCare) => void; prev?: string | null; note?: DailyNote; childId?: string; childName?: string; others?: string[]; onFix: (body: string) => void; onSent: (requestId: string, said?: string) => void }) {
   const create = useCreateRequest();
   const reply = useNoteReply(note?.id);
-  const [kind, setKind] = useState<Kind>(first);
   const [body, setBody] = useState(firstBody);
   /* 글을 고치면 처음 읽은 날을 쓰지 않는다. 서버가 고친 글에서 할 날을 다시 읽는다 */
   const edited = body.trim() !== firstBody.trim();
@@ -296,33 +296,32 @@ function Draft({ kind: first, body: firstBody, date, fill, question, keep, onCar
      귀가 시간은 서버가 받는 16:30 꼴로, 투약 시간은 자유 글이라 쓴 말 그대로("오후 2시") 넣는다 */
   /* 글에 시간 말이 있는데 다 읽지 못했으면("3시에서 4시 사이") 칸을 비워 두고 몇 시인지 묻는다 */
   const said = findTime(body);
-  const unread = first === "pickup" && said !== undefined && !(said && toHHMM(said));
+  const unread = kind === "pickup" && said !== undefined && !(said && toHHMM(said));
   /* 미리 채운 칸은 지금 보낼 말에서 읽는다. 글을 고치면 고친 글에 그대로 없는 값은 빠지고(서버가 고친 글에서 다시 읽는다), 보호자가 칸에 직접 쓴 값은 그대로 둔다 */
   const [typed, setTyped] = useState<CareInput>({});
   const care: CareInput = useMemo(() => {
     /* AI 계획이 글에서 글자 그대로 옮긴 약·양·오는 분(fill). 보내면 선생님이 받는 값과 같다. AI를 못 썼으면 아래 대역만 */
     const c: CareInput = Object.fromEntries(Object.entries(fill ?? {}).filter(([, v]) => v && quoted(v, body))) as CareInput;
-    if (first === "pickup") {
+    if (kind === "pickup") {
       /* 낱말 대역은 AI가 읽지 못했을 때만. "엄마 친구가"를 엄마로 채우면 등록된 분으로 넘어가서, 오는 분으로 바로 쓴 말("엄마가")이 하나일 때만 채운다 */
       const rel = fill ? [] : ["할머니", "할아버지", "엄마", "아빠", "이모", "고모", "삼촌"].filter((w) => new RegExp(`(^|\\s)${w}(가|이|께서)`).test(body));
       if (rel.length === 1) c.pickup_relation = rel[0];
       const t = said ? toHHMM(said) : null;
       if (t) c.pickup_time = t;
     }
-    if (first === "medication" && said && !c.medication_time) c.medication_time = said;
+    if (kind === "medication" && said && !c.medication_time) c.medication_time = said;
     /* 앞 카드 값은 새 글과 섞여도 되는 것만 잇는다. 사람이 바뀌면 앞사람의 이름·관계·등록 번호를, 시간을 다시 말했으면 앞 시간을, 새 약 값이 있으면 앞 약을 모두 뺀다 */
-    const old: CareInput = kind !== first || (first === "medication" && Object.values(c).some(Boolean)) ? {} : { ...keep };
+    const old: CareInput = kind === "medication" && Object.values(c).some(Boolean) ? {} : { ...keep };
     if (c.pickup_name || c.pickup_relation) { delete old.pickup_name; delete old.pickup_relation; delete old.pickup_guardian_id; }
     if (unread) delete old.pickup_time;
     return { ...old, ...c, ...typed };
-  }, [body, fill, first, kind, keep, said, typed, unread]);
+  }, [body, fill, kind, keep, said, typed, unread]);
   useEffect(() => { onCare({ childId, kind, care }); }, [childId, kind, care, onCare]);
   /* 누르거나 쓴 칸은 미리 채운 값과 같아도 보호자가 정한 값으로 남긴다. 오는 분의 이름과 등록 번호는 늘 같이 바뀐다(이름은 비고 번호만 숨어서 가지 않게) */
   const setCare = (v: CareInput) => setTyped((t) => ({ ...t, ...v }));
   /* 상담 방식: 선택 기능(화상)이 켜져 있을 때만 고르고, 보호자가 누른 방식만 보낸다. 글에서 짐작해 미리 고르지 않는다 */
   const [mode, setMode] = useState<"in_person" | "video" | null>(null);
   const pickMode = kind === "consultation" && SHOW_OPTIONAL_FEATURES;
-  const [pickKind, setPickKind] = useState(!!pick);
   const [pastOk, setPastOk] = useState<string | null>(null);
   const people = guardianChips(usePickupGuardians(kind === "pickup" ? childId : undefined).data ?? []);
   const [err, setErr] = useState("");
@@ -369,16 +368,6 @@ function Draft({ kind: first, body: firstBody, date, fill, question, keep, onCar
           /* 글에서 할 날을 하나로 못 읽은 투약·귀가는 서버가 보낸 날 일로 받는다. 보내기 전에 보호자가 알고 고칠 수 있게 알린다 */
           : CARE[kind] && <><dt>날짜</dt><dd>{edited ? "고친 글에서 다시 읽어요" : dayName(kstDate(0))}
             <p className="small" style={{ margin: "4px 0 0" }}>글에 다른 날이 없으면 오늘 일로 전해요. 다른 날이면 보낼 말에 “1월 4일”처럼 날짜를 적어 주세요.</p></dd></>}
-        <dt>종류</dt>
-        <dd>
-          {kind === "reply" ? "알림장 답장" : pickKind ? (
-            <span className="kinds" role="group" aria-label="요청 종류">
-              {KINDS.map((k) => <button key={k} type="button" className={`chip${k === kind ? " on" : ""}`} aria-pressed={k === kind} onClick={() => { setKind(k as RequestType); setPickKind(false); }}>{TYPE_LABEL[k]}</button>)}
-            </span>
-          ) : (
-            <span className="kindline">{TYPE_LABEL[kind]}{ro(TYPE_LABEL[kind] ?? "")} 보내요<button type="button" className="lnk" onClick={() => setPickKind(true)}>바꾸기</button></span>
-          )}
-        </dd>
         {pickMode && <><dt>방식</dt><dd>
           <span className="qchips" role="group" aria-label="상담 방식 고르기">
             {([["in_person", "대면"], ["video", "화상"]] as const).map(([v, t]) => <button key={v} type="button" className={`chip${mode === v ? " on" : ""}`} aria-pressed={mode === v} onClick={() => setMode(v)}>{t}</button>)}

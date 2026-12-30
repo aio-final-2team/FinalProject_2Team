@@ -833,7 +833,7 @@ html.pv2-on [data-theme-toggle]{display:none}
 /* 12/23 성주 A안: 하원·투약 두 칸 항상. 두 칸 높이를 맞추고, 빈 칸은 안내 한 줄 + 아래에 바로 쓰는 버튼 */
 .pv2 .tiles.care{grid-template-columns:1fr 1fr;gap:10px;align-items:stretch}
 .pv2 .tiles.care.stack{grid-template-columns:1fr}
-.pv2 .tiles.care .card.tile{display:flex;flex-direction:column;gap:10px;padding:14px;min-height:148px}
+.pv2 .tiles.care .card.tile{display:flex;flex-direction:column;gap:10px;padding:14px;min-height:112px}
 .pv2 .tiles.care .tile-lines{display:flex;flex-direction:column;gap:8px}
 .pv2 .tiles.care.stack .card.tile{min-height:0}
 .pv2 .tile.empty .tile-none{margin:0;font-size:14px;font-weight:500;line-height:20px;color:var(--ink2)}
