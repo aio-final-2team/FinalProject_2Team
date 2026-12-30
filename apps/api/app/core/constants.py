@@ -88,7 +88,8 @@ def consultation_booking_body(start, end, mode):
 
 def consultation_cancel_body(start, end, mode, reason, rescheduled, to_parent):
     again = "같은 대화에서 시간을 다시 골라 주세요. " if to_parent else "보호자가 시간을 다시 고르는 중이에요. "
-    return f"{consultation_booking_body(start, end, mode)} 예약을 {'다시 잡기로 했어요' if rescheduled else '취소했어요'}. {again if rescheduled else ''}이유: {reason}"
+    change = " 예약을 다시 잡기로 했어요." if rescheduled else "이 취소됐어요."
+    return f"{consultation_booking_body(start, end, mode)}{change} {again if rescheduled else ''}이유: {reason}"
 
 
 REJECTION_REASON_LABELS = {

@@ -220,6 +220,8 @@ def test_reschedule_reopens_card_then_confirms_again_and_cancels_twice(client, p
     assert listed(client, teacher, rid)["status"] == "needs_info"
     assert kinds(consultation_backend, rid, since) == [("consultation_cancelled", str(seed.PARENT))]
     sent = [n for n in notices(consultation_backend, rid) if n["kind"] == "consultation_cancelled"][0]
+    assert sent["title"] == "상담 시간을 다시 정해요"
+    assert "취소됐어요" not in sent["body"]
     assert sent["body"].endswith(f"같은 대화에서 시간을 다시 골라 주세요. 이유: {REASON}")
     version = detail(client, teacher, cid)["card"]["version"]
     assert choose(client, parent, rid, fresh[:1]).status_code == 200
