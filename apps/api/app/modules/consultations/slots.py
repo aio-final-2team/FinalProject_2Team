@@ -39,7 +39,8 @@ REVISION_PROMPT = """보호자가 앞서 알린 상담 희망에 이어 보낸 �
 - change: 바꿀 조건을 읽었고 어느 희망에 적용할지도 정해졌다. wishes에 변경 뒤 남을 희망을 전부 적는다.
 - unclear: 새 날짜·요일·시각 조건을 제시했지만 그 뜻이나 적용 대상을 정할 수 없다. wishes는 쓰지 않는다. 앱은 후보를 비우고 날짜와 시간을 다시 묻는다. 새 조건이 없는 경우는 keep이다.
 change의 각 희망에는 calendar와 time을 모두 쓴다.
-calendar에는 date_from/date_to/weekdays/except_dates, time에는 after/before/part_of_day만 넣는다.
+새 calendar의 형식: {"date_from": "YYYY-MM-DD"|null, "date_to": "YYYY-MM-DD"|null, "weekdays": [월=0~일=6인 정수], "except_dates": ["YYYY-MM-DD"]}.
+새 time의 형식: {"after": "HH:MM"|null, "before": "HH:MM"|null, "part_of_day": "am"|"pm"|null}. 제한이 없는 칸은 생략할 수 있다.
 각 묶음은 새 글에서 읽은 값만 적거나, 바꾸지 않은 앞 묶음을 잇는 {"from": 0} 모양으로 적는다. from 번호는 previous의 첫 희망이 0, others가 차례로 1, 2다. from과 새 값은 한 묶음에 섞지 않는다.
 날짜·요일 묶음과 시각 묶음은 각각 통째로 교체한다. 새로 정한 묶음에 옛 경계를 복사하지 않는다. 새 글이 날짜·요일과 시각을 모두 정했으면 두 묶음 모두 새 값이다. 묶음의 제한을 없앴으면 {}로 둔다.
 특정 희망만 고쳤다면 나머지 희망도 from으로 남긴다. 어느 희망을 고치는지 알 수 없으면 임의로 짝짓지 않는다.
