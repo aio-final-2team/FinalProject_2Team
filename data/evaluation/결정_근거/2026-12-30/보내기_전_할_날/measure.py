@@ -103,7 +103,6 @@ if __name__ == "__main__":
     if sys.argv[1] == "score":
         score(sys.argv[2:])
         sys.exit()
-    import app.api.routes.parent_ask  # noqa: F401  웹 부품을 먼저 불러와 첫 호출이 그 시간만큼 늦지 않게 해요
     from app.core import ai_runs, parent_ask
     ai_runs.record = lambda **_: None
     parent_ask.DEADLINE = 60
