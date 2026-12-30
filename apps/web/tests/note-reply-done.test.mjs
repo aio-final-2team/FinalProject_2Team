@@ -20,7 +20,11 @@ const baseMocks = {
   '@/api/care': `export const careDay = () => '2026-12-30'; export const careToCheck = () => false; export const useCareRequests = () => ({ data: [], isError: false, isPending: false, refetch: async () => {} });`,
   '@/api/feed': `export const usePhotoUrl = () => ({ data: undefined });`,
   '@/api/notes': `export const useNotes = () => ({ data: globalThis.__notes, isError: false, isLoading: false, refetch: async () => {} });`,
-  '@/api/requests': `export const useRequest = (id) => ({ data: globalThis.__reqs?.[id], isError: false, refetch: async () => {} });`,
+  '@/api/requests': `export const useRequest = (id) => {
+    const data = globalThis.__reqs?.[id];
+    return { data, isError: false, isPending: !data, isFetching: !data, isSuccess: !!data,
+      refetch: async () => {}, ...globalThis.__replyQuery };
+  };`,
   '@/api/reviews': `export const findCardsOf = async () => new Map(); export const useCardsOf = () => ({ data: new Map([['r-wait', { id: 'card-1' }]]) });`,
   '@/api/staff': `export const calendarQuery = () => ({ queryKey: ['cal'], queryFn: async () => ({}) });`,
   '@/app/session': `export const useSession = () => ({ user: { classrooms: [{ name: '하늘반' }] } });`,
@@ -148,4 +152,41 @@ test('[TEST] SentOne: 아직 안 끝난 답장(received)은 아직 답하지 않
   );
   assert.match(html, /아직 답하지 않았어요/);
   assert.match(html, /받은함에서 답하기/);
+});
+
+function drawRejected(query, detail) {
+  globalThis.__replyQuery = query;
+  try {
+    return drawSentOne([makeNote([makeReply('r-state', 'rejected', '[TEST] 보호자 원문')])], { 'r-state': detail });
+  } finally { delete globalThis.__replyQuery; }
+}
+const cancelled = { request: { status: 'rejected', resolution: 'cancelled', is_closed: true }, messages: [] };
+const teacherRejected = { request: { status: 'rejected', resolution: 'rejected', is_closed: true }, messages: [] };
+const notYet = { request: { status: 'awaiting_review', resolution: null, is_closed: false }, messages: [] };
+for (const [name, query, detail] of [
+  ['상세 pending', { isPending: true, isFetching: true, isSuccess: false }, undefined],
+  ['상세 실패', { isError: true, isPending: false, isFetching: false, isSuccess: false }, undefined],
+  ['거절되기 전 상세를 다시 읽는 중', { isFetching: true }, notYet],
+  ['거절되기 전 상세를 다시 읽다 실패', { isError: true, isSuccess: false, isFetching: false }, notYet],
+]) {
+  test(`[TEST] SentOne: ${name}에는 취소·거절을 단정하지 않고 원문을 유지해요`, () => {
+    const html = drawRejected(query, detail);
+    assert.match(html, /\[TEST\] 보호자 원문/);
+    assert.doesNotMatch(html, /거절한 글이에요|취소된 글이에요/);
+    if (query.isError) assert.match(html, /보낸 답장을 불러오지 못했어요/);
+  });
+}
+for (const [name, query] of [['다시 읽는 중', { isFetching: true }], ['다시 읽다 실패', { isError: true, isSuccess: false }]]) {
+  test(`[TEST] SentOne: 끝난 글로 읽은 뒤에는 ${name}에도 취소·거절 문구가 사라지지 않아요`, () => {
+    assert.match(drawRejected(query, cancelled), /취소된 글이에요/);
+    assert.match(drawRejected(query, teacherRejected), /거절한 글이에요/);
+  });
+}
+test('[TEST] SentOne: 상세 실패 → 재시도 pending → 취소 상세 성공 → 선생님 거절 상세 성공', () => {
+  assert.match(drawRejected({ isError:true, isSuccess:false, isPending:false, isFetching:false }), /보낸 답장을 불러오지 못했어요/);
+  assert.doesNotMatch(drawRejected({ isPending:true, isFetching:true, isSuccess:false }), /거절한 글이에요|취소된 글이에요/);
+  const success = drawRejected({}, cancelled);
+  assert.match(success, /취소된 글이에요/);
+  assert.doesNotMatch(success, /거절한 글이에요|보낸 답장을 불러오지 못했어요/);
+  assert.match(drawRejected({}, teacherRejected), /거절한 글이에요/);
 });

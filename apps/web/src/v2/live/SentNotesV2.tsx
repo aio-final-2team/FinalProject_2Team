@@ -312,7 +312,10 @@ function ReplyThread({ reply, name }: { reply: NoteReply; name: string }) {
       {done && reply.status !== "rejected" && !answered && (q.isError
         ? <LoadFailLine text="보낸 답장을 불러오지 못했어요" onRetry={() => void q.refetch()} />
         : q.data && <p className="cap">처리를 마쳤어요</p>)}
-      {reply.status === "rejected" && <p className="cap">{isCancelled(q.data?.request) ? "취소된 글이에요" : "거절한 글이에요"}</p>}
+      {/* 취소·거절은 한 번 정해지면 바뀌지 않으니, 상세에서 끝난 글로 읽은 뒤에는 다시 읽는 중에도 그대로 보인다 */}
+      {reply.status === "rejected" && (q.data?.request.status === "rejected"
+        ? <p className="cap">{isCancelled(q.data.request) ? "취소된 글이에요" : "거절한 글이에요"}</p>
+        : q.isError && <LoadFailLine text="보낸 답장을 불러오지 못했어요" onRetry={() => void q.refetch()} />)}
       {noCard && <p className="cap">받은함에 따로 답할 글이 없어요</p>}
       {!done && !noCard && (
         <div className="talk-next">
