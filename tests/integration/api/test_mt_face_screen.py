@@ -114,6 +114,14 @@ try {
  for(const [name,x,y,right,up] of [['오른쪽',.1,0,1,0],['왼쪽',-.1,0,-1,0],['위',0,.1,0,1],['아래',0,-.1,0,-1]]) {
   await page.evaluate(p=>window.testPose=p,[x,y]);
   await page.getByRole('heading',{name:`폰을 ${name}${name.endsWith('쪽')?'으로':'로'} 옮겨요`,exact:true}).waitFor();
+  // 목표 제목은 앞 프레임에도 있을 수 있어요. 모델이 바뀐 자세를 읽은 좌표까지 기다려요.
+  await page.waitForFunction(([right,up])=>{
+   const t=document.querySelector('.face-rings text'),d=document.querySelector('.face-rings circle[r="6"]');
+   if(!t||!d)return false;
+   const sign=v=>Math.sign(Math.round(v))+0;
+   return sign(t.getAttribute('x')-160)===right && sign(167-t.getAttribute('y'))===up
+     && sign(d.getAttribute('cx')-160)===right && sign(160-d.getAttribute('cy'))===up;
+  },[right,up],{timeout:5000});
   const [star,dot]=await page.evaluate(()=>{const t=document.querySelector('.face-rings text'),d=document.querySelector('.face-rings circle[r="6"]');
    return [[t.getAttribute('x')-160,167-t.getAttribute('y')],[d.getAttribute('cx')-160,160-d.getAttribute('cy')]];});
   for(const at of [star,dot]) assert.deepEqual(at.map(v=>Math.sign(Math.round(v))+0),[right,up],name);
