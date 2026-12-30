@@ -1,6 +1,6 @@
 {
   "case_id": "memory_failure",
-  "commit": "58ef61983 (T47 working-tree delta)",
+  "commit": "기준 develop 58ef61983 + 이 브랜치의 시험 파일",
   "injected_failure": "기억 조회 함수가 예외를 던짐",
   "expected": "문서 근거 초안 유지·memory_unavailable 표시 없음",
   "actual": {
@@ -33,9 +33,19 @@
         "status": "done"
       }
     ],
+    "reviews": [
+      {
+        "seq": 1,
+        "kind": "reply_draft",
+        "payload": {
+          "text": "[TEST] 자료에는 물통을 챙기라고 적혀 있어요."
+        },
+        "public_card": true
+      }
+    ],
     "sent": false,
     "memory_reader_called": true
   },
-  "elapsed_seconds": 0.062,
+  "elapsed_seconds": 0.051,
   "passed": true
 }

@@ -7,18 +7,18 @@ from dataclasses import replace
 from pathlib import Path
 from threading import Event
 from types import SimpleNamespace
-from uuid import uuid4
 
 from sqlalchemy import text
 
 from app.core import config
-from app.modules.orchestration.interfaces import Hold, HoldCode, RoleResult
+from app.modules.orchestration import entry
+from app.modules.orchestration.interfaces import CardDraft, RoleResult
 from app.modules.requests import runner
 from tests.integration.db.test_a_reply import model, run, run_all, start
 from tests.integration.db.test_a_sources import upload
 from tests.integration.db.test_request_lock_timeout import cards_of, handoff_reasons
 
-TESTED_BASE = "58ef61983 (T47 working-tree delta)"
+TESTED_BASE = "기준 develop 58ef61983 + 이 브랜치의 시험 파일"
 
 
 def _evidence(case, commit, failure, expected, actual, elapsed, passed):
@@ -50,9 +50,14 @@ def _snapshot(seeded_db, rid):
                            {"id": rid})
         dispatches = conn.execute(text("SELECT seq,work_type,status FROM agent_dispatch WHERE incident_id=:id ORDER BY seq NULLS FIRST"),
                                   {"id": rid}).mappings().all()
+        reviews = conn.execute(text("""SELECT d.seq,r.kind,r.payload,r.card_id FROM agent_reviews r
+            JOIN agent_dispatch d ON d.id=r.dispatch_id WHERE d.incident_id=:id ORDER BY d.seq,r.id"""),
+                               {"id": rid}).mappings().all()
     return {"card_count": len(cards), "cards": [{"status": c["status"], "draft": c["draft"],
                                                    "check_result": c["check_result"]} for c in cards],
-            "dispatches": [dict(row) for row in dispatches], "sent": bool(sent)}
+            "dispatches": [dict(row) for row in dispatches],
+            "reviews": [dict(seq=row["seq"], kind=row["kind"], payload=row["payload"],
+                             public_card=row["card_id"] is not None) for row in reviews], "sent": bool(sent)}
 
 
 def test_a_search_failure_leaves_one_empty_teacher_card(db_client, seeded_db, monkeypatch):
@@ -124,6 +129,10 @@ def test_a_late_writer_response_does_not_create_a_second_card(seeded_db, monkeyp
 
 def test_a_split_failure_only_hands_off_failed_item(seeded_db, monkeypatch):
     monkeypatch.setattr(config, "settings", replace(config.settings, agent_design="a"))
+    upload("겨울방학 준비물은 물통입니다.")
+    with seeded_db.connect() as conn:
+        chunk_id = conn.scalar(text("SELECT id FROM document_chunks WHERE content LIKE '%물통%' ORDER BY id LIMIT 1"))
+    assert chunk_id is not None
     body = "[TEST] 다음 주 상담 부탁드려요. 겨울방학 준비물 알려 주세요."
     rid = _request(seeded_db, kind="consultation", body=body)
     consultation_entered = Event()
@@ -132,9 +141,14 @@ def test_a_split_failure_only_hands_off_failed_item(seeded_db, monkeypatch):
         raise RuntimeError("[TEST] 상담 항목 실패")
     def reply_after_parallel_start(event, item, _sources):
         assert consultation_entered.wait(3), "상담 항목이 나란히 실행되지 않았어요"
-        return RoleResult(item, holds=(Hold(HoldCode.ANSWER_GAP, "[TEST] 자료 근거 없음"),))
+        return RoleResult(item, cards=(CardDraft("reply_draft", "inquiry", {
+            "text": "[TEST] 자료에는 물통을 챙기라고 적혀 있어요.",
+            "evidence": [{"chunk_id": chunk_id, "quote": "물통"}],
+            "no_evidence": False, "conflict": False, "partial": False,
+            "check_result": {"passed": True, "issues": [], "attempt": 1},
+        }),))
     monkeypatch.setattr("app.modules.requests.requests._slot_candidates", failed_slots)
-    monkeypatch.setattr("app.modules.documents.reply_service.draft_answer", reply_after_parallel_start)
+    monkeypatch.setattr(entry, "_extra_reply", reply_after_parallel_start)
     started = time.monotonic()
     pieces = [dict(quote="[TEST] 다음 주 상담 부탁드려요.", work_type="consultation", child_info=None),
               dict(quote="겨울방학 준비물 알려 주세요.", work_type="inquiry", child_info=None,
@@ -144,8 +158,14 @@ def test_a_split_failure_only_hands_off_failed_item(seeded_db, monkeypatch):
     run_all(seeded_db, rid, plan)
     actual = _snapshot(seeded_db, rid)
     dispatch_states = {row["seq"]: row["status"] for row in actual["dispatches"] if row["seq"] is not None}
-    passed = (actual["card_count"] == 1 and not actual["cards"][0]["draft"].get("text")
-              and dispatch_states == {1: "failed", 2: "held"} and consultation_entered.is_set())
-    _evidence("split_one_failure", TESTED_BASE, "상담 항목에서 조회 예외", "실패 항목만 빈 교사 카드; 다른 문의 홀드는 유지",
+    inquiry = [row for row in actual["reviews"] if row["seq"] == 2 and row["kind"] == "reply_draft"]
+    failed_review = [row for row in actual["reviews"] if row["seq"] == 1 and row["kind"] == "needs_info" and row["public_card"]]
+    passed = (actual["card_count"] == 1 and actual["cards"][0]["status"] == "pending"
+              and not actual["cards"][0]["draft"].get("text") and len(failed_review) == 1
+              and dispatch_states == {1: "failed", 2: "done"} and consultation_entered.is_set()
+              and len(inquiry) == 1 and inquiry[0]["payload"].get("text") == "[TEST] 자료에는 물통을 챙기라고 적혀 있어요."
+              and inquiry[0]["payload"].get("evidence_ids") == [chunk_id]
+              and inquiry[0]["public_card"] is False and not actual["sent"])
+    _evidence("split_one_failure", TESTED_BASE, "상담 항목에서 조회 예외", "실패 카드 1장; 문의 초안은 항목 검토에 유지; 미발송",
               actual, time.monotonic() - started, passed)
     assert passed, actual

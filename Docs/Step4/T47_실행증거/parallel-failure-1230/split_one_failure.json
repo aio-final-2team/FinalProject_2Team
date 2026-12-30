@@ -1,8 +1,8 @@
 {
   "case_id": "split_one_failure",
-  "commit": "58ef61983 (T47 working-tree delta)",
+  "commit": "기준 develop 58ef61983 + 이 브랜치의 시험 파일",
   "injected_failure": "상담 항목에서 조회 예외",
-  "expected": "실패 항목만 빈 교사 카드; 다른 문의 홀드는 유지",
+  "expected": "실패 카드 1장; 문의 초안은 항목 검토에 유지; 미발송",
   "actual": {
     "card_count": 1,
     "cards": [
@@ -35,11 +35,30 @@
       {
         "seq": 2,
         "work_type": "inquiry",
-        "status": "held"
+        "status": "done"
+      }
+    ],
+    "reviews": [
+      {
+        "seq": 1,
+        "kind": "needs_info",
+        "payload": {},
+        "public_card": true
+      },
+      {
+        "seq": 2,
+        "kind": "reply_draft",
+        "payload": {
+          "text": "[TEST] 자료에는 물통을 챙기라고 적혀 있어요.",
+          "evidence_ids": [
+            14
+          ]
+        },
+        "public_card": false
       }
     ],
     "sent": false
   },
-  "elapsed_seconds": 0.084,
+  "elapsed_seconds": 0.055,
   "passed": true
 }

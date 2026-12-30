@@ -1,6 +1,6 @@
 {
   "case_id": "search_failure",
-  "commit": "58ef61983 (T47 working-tree delta)",
+  "commit": "기준 develop 58ef61983 + 이 브랜치의 시험 파일",
   "injected_failure": "자료 검색 예외",
   "expected": "카드 1장·빈 초안·미발송",
   "actual": {
@@ -37,8 +37,18 @@
         "status": "held"
       }
     ],
+    "reviews": [
+      {
+        "seq": 1,
+        "kind": "reply_draft",
+        "payload": {
+          "text": ""
+        },
+        "public_card": true
+      }
+    ],
     "sent": false
   },
-  "elapsed_seconds": 0.282,
+  "elapsed_seconds": 0.195,
   "passed": true
 }
