@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, getRefresh, refreshSession, serverUp, setRefresh, setToken, type Refreshed } from "@/api/client";
 import { switchMembership, type AccountInfo, type LoginOut, type Membership } from "@/api/account";
 import type { Role } from "@/domain/types";
@@ -79,7 +79,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     try { localStorage.removeItem(BUS_RUN_KEY); } catch { /* 저장이 막히면 남은 것도 없다 */ }
   };
   const acceptLogin = (r: LoginOut, clearCache = true) => {
-    if (clearCache) forget();
+    const previous = read();
+    if (clearCache || (previous && JSON.stringify(previous.classroom_ids) !== JSON.stringify(r.user?.classroom_ids))) forget();
     setToken(r.access_token);
     if (r.refresh_token !== undefined) setRefresh(r.refresh_token, r.refresh_expires_at);
     const u = (r.user as SessionUser | null) ?? null;
@@ -93,6 +94,19 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     keepAccount(r.account_token && r.account ? { token: r.account_token, info: r.account, memberships: r.memberships ?? [] } : null);
     return u;
   };
+  const membership = useQuery({
+    queryKey: ["session-user", user?.id], enabled: user?.role === "teacher",
+    queryFn: () => api<{ user: SessionUser }>("/api/v1/me"),
+    refetchInterval: 15_000, refetchOnMount: "always", refetchOnWindowFocus: "always",
+  });
+  useEffect(() => {
+    const next = membership.data?.user, current = read();
+    if (!next || !current || next.id !== current.id || next.id !== user?.id) return;
+    if (JSON.stringify([current.classroom_ids, current.classrooms]) === JSON.stringify([next.classroom_ids, next.classrooms])) return;
+    forget();
+    try { sessionStorage.setItem(KEY, JSON.stringify(next)); } catch { /* 이번 화면에는 반영해요 */ }
+    setUser(next);
+  }, [membership.data, user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const signIn = async (login_id: string, password: string) => acceptLogin(await api<LoginOut>("/api/v1/auth/login", { method: "POST", body: JSON.stringify({ login_id, password }) }));
   const switchTo = async (userId: string) => {
     const r = await switchMembership(userId);
