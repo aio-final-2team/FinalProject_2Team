@@ -12,6 +12,7 @@ const { draw } = await fixture(`
   '@tanstack/react-query': `export const useQuery = () => ({ data: globalThis.__inboxProjection }); export const useQueries = () => []; export const useQueryClient = () => ({});`,
   '@/components/Brand': `export const SymbolMark = () => <span>온</span>;`,
   '@/app/session': `export const useSession = () => ({user:{id:'[TEST] teacher'}});`,
+  '@/api/cards': `export const readInbox = async () => globalThis.__inboxProjection;`,
   '@/api/client': `export class ApiError extends Error {} export const api = async () => ({});`,
   '@/api/requests': `export const useAiAnswered = () => ({data:[]}); export const TYPE_LABEL = {inquiry:'문의',consultation:'상담'};`,
   '@/api/reviews': `export const useReviewList = () => ({data:[]}); export const useFollowups = () => ({left:[],byCard:new Map()});`,

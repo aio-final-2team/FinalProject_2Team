@@ -6,7 +6,7 @@ from uuid import uuid4
 
 import pytest
 
-from tests.integration.api.old_inbox_fixture import old_cards
+from tests.integration.api.card_list_fixture import card_list
 
 from app import backend
 from app.mock import notes as mock_notes, seed, store
@@ -143,9 +143,9 @@ def test_consultation_cancelled_notification_opens_that_consultation(day, client
 def test_home_counts_only_reply_drafts_as_reply_drafts(day):
     """홈 'AI 현황'의 답장 초안 수는 답장 초안 카드만 센다(상담 시간·규칙 제안 카드는 답장이 아니다)."""
     page, open_page, _ = day
-    items = [dict(id=str(uuid4()), kind=kind, request_type=type_, child_name="하늘", is_urgent=False)
-             for kind, type_ in (("reply_draft", "inquiry"), ("consult_slots", "consultation"), ("rule_proposal", None))]
-    page.route("http://localhost/api/v1/cards?filter=needs_review*", lambda r: r.fulfill(json=old_cards(items)))
+    items = [dict(id=str(uuid4()), kind=kind, request_type=type_, child_name="하늘", is_urgent=False, inbox_filter="needs_review", teacher_tab="needs_review", home_tab=tab, is_closed=False)
+             for kind, type_, tab in (("reply_draft", "inquiry", "send"), ("consult_slots", "consultation", "ask"), ("rule_proposal", None, None))]
+    page.route("http://localhost/api/v1/cards?queue=teacher_now*", lambda r: r.fulfill(json=card_list(items,summary=dict(teacher_now=3))))
     open_page("teacher", "/teacher/home")
     summary = page.get_by_role("region", name="AI 현황")
     summary.get_by_role("button", name="보내기만").click()
@@ -158,7 +158,7 @@ def test_inbox_badge_is_never_negative(day):
     """알림장 초안을 막 만들어 반 알림장 수만 먼저 새로 읽혀도 받은함 숫자가 '-1'이 되지 않는다."""
     page, open_page, _ = day
     page.set_viewport_size({"width": 390, "height": 844})
-    page.route("http://localhost/api/v1/cards?*", lambda r: r.fulfill(json=old_cards([dict(kind="daily_note",request_type=None)] if "kind=daily_note" in r.request.url else [])))
+    page.route("http://localhost/api/v1/cards?*", lambda r: r.fulfill(json=card_list([dict(kind="daily_note",request_type=None,inbox_filter="needs_review",teacher_tab=None,home_tab=None,is_closed=False)] if "kind=daily_note" in r.request.url else [],summary={})))
     with page.expect_response("**/cards?filter=needs_review&kind=daily_note*"):
         open_page("teacher", "/teacher/home")
     menu = page.get_by_role("navigation", name="주 메뉴")
@@ -171,12 +171,12 @@ def test_inbox_tab_counts_are_never_negative(day):
     page, open_page, _ = day
     review = dict(id=str(uuid4()), version=1, kind="reply_draft", reason="[TEST]", allowed_actions=["create_followup"],
                   target=dict(work_type="consultation", source_kind="request", source_id=str(uuid4()), card_id=None))
-    letter = dict(id=str(uuid4()), kind="reply_draft", request_id=review["target"]["source_id"], request_type="inquiry", title="[TEST] 문의")
+    letter = dict(id=str(uuid4()), kind="reply_draft", request_id=review["target"]["source_id"], request_type="inquiry", title="[TEST] 문의", inbox_filter="in_progress", teacher_tab="needs_review", home_tab="ask", is_closed=False)
 
     def cards(route):
         url = route.request.url
-        moved = "filter=in_progress&page=1&size=100" in url  # 이어 갈 글을 찾는 읽기만 새 자료를 받는다
-        route.fulfill(json=old_cards([letter] if moved else [dict(kind="daily_note",request_type=None)] if "kind=daily_note" in url else []))
+        moved = "queue=teacher_now" in url or "filter=in_progress&page=1&size=100" in url  # 서버가 이어 갈 글을 선생님 차례에 포함한다
+        route.fulfill(json=card_list([letter] if moved else [dict(kind="daily_note",request_type=None,inbox_filter="needs_review",teacher_tab=None,home_tab=None,is_closed=False)] if "kind=daily_note" in url else [],summary=dict(teacher_now=1)))
 
     page.route("http://localhost/api/v1/cards?*", cards)
     page.route("**/staff/reviews?*", lambda r: r.fulfill(json=dict(items=[review], total=1, page=1, size=100)))

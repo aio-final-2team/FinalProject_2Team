@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from tests.integration.api.old_inbox_fixture import old_cards
+from tests.integration.api.card_list_fixture import card_list
 
 from app import backend
 from app.mock import seed, store
@@ -49,9 +49,9 @@ def test_teacher_closes_it_without_an_answer(wrote):
 
 def test_inbox_tells_an_answer_from_a_time_to_confirm(thread):
     page = thread(card())
-    row = dict(version=1, status="pending", status_label="", child_id=str(seed.CHILD), child_name="하늘", request_type="consultation", is_urgent=False)
-    rows = [dict(row, id=CARD, kind="reply_draft", title="[TEST] 이어 쓴 글"), dict(row, id=CARD[:-1] + "9", kind="consult_slots", title="[TEST] 고른 시간")]
-    page.route(re.compile(r"/api/v1/cards\?"), lambda r: r.fulfill(json=old_cards(rows if "filter=needs_review" in r.request.url else [],counts=dict(needs_review=2))))
+    row = dict(version=1, status="pending", status_label="", child_id=str(seed.CHILD), child_name="하늘", request_type="consultation", is_urgent=False, inbox_filter="needs_review", teacher_tab="needs_review", home_tab=None, is_closed=False)
+    rows = [dict(row, id=CARD, kind="reply_draft", home_tab="send", title="[TEST] 이어 쓴 글"), dict(row, id=CARD[:-1] + "9", kind="consult_slots", title="[TEST] 고른 시간")]
+    page.route(re.compile(r"/api/v1/cards\?"), lambda r: r.fulfill(json=card_list(rows if "queue=teacher_now" in r.request.url else [],summary=dict(teacher_now=2),counts=dict(needs_review=2))))
     page.goto("http://localhost/teacher/inbox")
     page.get_by_text("답장 확인", exact=True).wait_for()
     assert page.get_by_text("답장 확인", exact=True).count() == page.get_by_text("시간 확정", exact=True).count() == 1
@@ -72,7 +72,7 @@ def director(web, monkeypatch):
 
 @pytest.mark.parametrize("by,who", [("teacher", "교직원"), ("parent", "학부모")])
 def test_director_history_says_who_cancelled(director, by, who):
-    data = card(kind="consult_slots", status="done")
+    data = card(kind="consult_slots", status="done", is_closed=True)
     data["request"].update(type="consultation", status="rejected")
     data["cancellations"] = [dict(rescheduled=True), dict(rescheduled=False)]
     data["timeline"] = [dict(id=i, action="cancelled", actor_type="user", agent_name=None, created_at=AT.format(i), card_id=None,

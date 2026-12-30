@@ -1,4 +1,3 @@
-import { readInbox } from "./inboxCompat";
 import { formatKST } from "@/domain/datetime";
 import { AGENT } from "@/domain/agentNames";
 import { useLiveStream } from "./stream";
@@ -30,6 +29,8 @@ export type CardItem = {
 };
 export type InboxSummary = { waiting: number; delayed: number; unassigned: number; done_today: number; reports: number; teacher_now: number; teacher_waiting: number; teacher_done: number };
 export type InboxQueue = "reports" | "waiting" | "delayed" | "done_today" | "teacher_now" | "teacher_waiting" | "teacher_done" | "teacher_ask" | "teacher_send";
+export const readInbox = (queue: InboxQueue, page=1, size=100, requestType?: string) =>
+  api<CardList>(`/api/v1/cards?queue=${queue}&size=${size}&page=${page}${requestType ? `&request_type=${requestType}` : ""}`);
 export const useInboxSummary = () => {
   const user = useSession().user;
   return useQuery({ queryKey: ["cards", "summary", user?.org_id, user?.id], enabled: !!user,

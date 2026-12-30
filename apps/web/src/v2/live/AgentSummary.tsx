@@ -1,4 +1,4 @@
-import { readInbox } from "@/api/inboxCompat";
+import { readInbox } from "@/api/cards";
 import { TYPE_LABEL } from "@/domain/status";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";

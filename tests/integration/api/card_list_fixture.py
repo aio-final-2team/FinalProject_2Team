@@ -1,11 +1,11 @@
-"""[TEST] 새 투영 칸 없이도 완전한 옛 CardList 계약을 만드는 화면 fixture."""
+"""[TEST] 화면 장면이 명시한 서버 metadata를 그대로 담는 CardList fixture."""
 from uuid import uuid4
 
-from app.api.schemas.views import CardItem
+from app.api.schemas.views import CardItem, CardList, InboxSummary
 from app.mock import seed
 
 
-def old_cards(items, *, counts=None, page=1, size=100, bucket=None):
+def card_list(items, *, summary, counts=None, page=1, size=100):
     rows=[]
     for item in items:
         request_type=item.get("request_type")
@@ -18,9 +18,9 @@ def old_cards(items, *, counts=None, page=1, size=100, bucket=None):
                  assignee=dict(id=str(seed.TEACHER),display_name="별빛반 선생님",role="teacher"),
                  due_at=None,is_delayed=False,hold_until=None)
         row.update(item)
-        if bucket=="uncertain" and request_type in ("inquiry","complaint","consultation"):
-            row["risk_level"]="uncertain"
-        CardItem.model_validate(row)  # dump하지 않아 새 metadata 기본 null을 응답에 넣지 않는다.
-        assert not {"teacher_tab","home_tab","inbox_filter"}&row.keys()
+        assert {"teacher_tab", "home_tab", "inbox_filter", "is_closed"} <= item.keys()
+        CardItem.model_validate(row)
         rows.append(row)
-    return dict(items=rows,total=len(rows),page=page,size=size,counts=counts or {},type_counts={})
+    response = dict(items=rows,total=len(rows),page=page,size=size,counts=counts or {},type_counts={},summary=InboxSummary.model_validate(summary).model_dump())
+    CardList.model_validate(response)
+    return response

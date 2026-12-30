@@ -5,7 +5,7 @@ import { SymbolMark } from "@/components/Brand";
 import { useAiAnswered, TYPE_LABEL } from "@/api/requests";
 import { Link, Navigate, useParams, useSearchParams } from "react-router";
 import { useQueries, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { readInbox } from "@/api/inboxCompat";
+import { readInbox } from "@/api/cards";
 import type { InboxQueue } from "@/api/cards";
 import type { InboxSummary } from "@/api/cards";
 import { ApiError, api } from "@/api/client";

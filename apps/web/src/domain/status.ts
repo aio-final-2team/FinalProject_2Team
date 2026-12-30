@@ -91,9 +91,7 @@ export const isClosedRequest = (status?: string | null) => status === "completed
 export const isOpenCare = (status?: string | null) => status === "received" || status === "assigned";
 export const isClosedCard = (status?: string | null) => status === "done" || status === "rejected";
 
-/** 새 카드 판단은 명시값을 보존하고, 그 칸이 없던 응답만 원래 보낸 답장 잠금을 쓴다. */
+/** 카드 종료는 서버가 정한 값만 사용한다. */
 export function isCardReplyDone(card: { status: string; is_closed?: boolean | null }) {
-  if (Object.prototype.hasOwnProperty.call(card, "is_closed")) return card.is_closed === true;
-  return isClosedCard(card.status) || card.status === "approved" || card.status === "sent"
-    || card.status === "sent_or_booked" || card.status === "completed";
+  return card.is_closed === true;
 }

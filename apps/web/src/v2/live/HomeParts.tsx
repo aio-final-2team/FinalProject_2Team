@@ -1,4 +1,4 @@
-import { readInbox } from "@/api/inboxCompat";
+import { readInbox } from "@/api/cards";
 import type { InboxQueue } from "@/api/cards";
 import { dayKST } from "@/domain/datetime";
 import { useEffect, useState } from "react";

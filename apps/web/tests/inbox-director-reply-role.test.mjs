@@ -56,7 +56,7 @@ const { CardDetail, ThreadV2 } = await fixture(`
 });
 
 const detail = ({ assigneeId = 'director-1', assigneeRole = 'director', risk = 'normal' } = {}) => ({
-  card: { id: 'card-1', kind: 'reply_draft', status: 'pending', version: 1, summary: '환불 요청',
+  card: { id: 'card-1', kind: 'reply_draft', status: 'pending', is_closed: false, version: 1, summary: '환불 요청',
     draft: { text: '' }, assignee: { id: assigneeId, display_name: assigneeRole === 'director' ? '원장' : '담임', role: assigneeRole },
     check_result: null, check_attempts: 0, my_turn: false },
   request: { id: 'request-1', type: 'complaint', title: '환불 요청', body: '원비를 환불해 주세요.', status: 'awaiting_review',
@@ -93,7 +93,7 @@ test('원장 화면에서 담임 담당 민원에는 답장 입력이 없어요'
 
 test('상담을 잡은 뒤 담임이 빠진 카드는 원장이 담당만 정할 수 있어요', () => {
   const booked = detail();
-  Object.assign(booked.card, { kind: 'consult_slots', status: 'done', assignee: null });
+  Object.assign(booked.card, { kind: 'consult_slots', status: 'done', is_closed: true, assignee: null });
   Object.assign(booked.request, { type: 'consultation', status: 'sent_or_booked' });
   const html = renderCardDetail(booked, { id: 'director-1', role: 'director' });
   assert.match(html, /담당 바꾸기/);
@@ -132,7 +132,7 @@ test('섞인 상담 부탁은 답장 자리를 그대로 두고 그 글에서 �
     assert.match(html, /상담도 받고 싶어요\./);
     assert.match(html, />상담으로 이어 가기</);
     /* 답장을 먼저 보낸 글에도 남아 있다 */
-    const sent = reply(); sent.card.status = 'done'; sent.request.status = 'completed';
+    const sent = reply(); sent.card.status = 'done'; sent.card.is_closed = true; sent.request.status = 'completed';
     const after = renderThread(sent);
     assert.match(after, />상담으로 이어 가기</);
     assert.match(after, /상담 부탁이 남아 있어요/);
@@ -168,13 +168,13 @@ test('이어 간 뒤에는 만든 상담 글로 가고, 글을 못 찾으면 상
 });
 
 test('보낸 글은 결과를 다시 말하지 않고 자료만 남겨요', () => {
-  const sent = reply(); sent.card.status = 'done'; sent.request.status = 'completed'; sent.card.draft.text = '보낸 답장';
+  const sent = reply(); sent.card.status = 'done'; sent.card.is_closed = true; sent.request.status = 'completed'; sent.card.draft.text = '보낸 답장';
   sent.evidence = [{ source_kind: 'document', document_id: 'd', title: '가정통신문', location: '1쪽' }];
   const html = renderThread(sent);
   assert.doesNotMatch(html, /class="onsay"|보호자에게 보낸 글이에요/);
   assert.match(html, /원 자료 1개를 보고 쓴 초안이에요/);
   assert.equal(html.match(/처리가 끝난 글이에요/g).length, 1);
-  const no = reply(); no.card.status = 'rejected';
+  const no = reply(); no.card.status = 'rejected'; no.card.is_closed = true;
   assert.match(renderThread(no), /진행하지 않기로 한 글이에요/);
 });
 
@@ -241,6 +241,6 @@ test('[TEST] 예약 뒤 새 긴급 보고는 기존 예약을 두고 원장이 �
   data.card.kind='director_report'; data.card.after_booking=true;
   data.request.type='consultation'; data.request.status='sent_or_booked';
   assert.match(renderCardDetail(data,{id:'director-1',role:'director'}),/지시 남기기/);
-  data.card.status='done';
+  data.card.status='done'; data.card.is_closed=true;
   assert.doesNotMatch(renderCardDetail(data,{id:'director-1',role:'director'}),/지시 남기기/);
 });

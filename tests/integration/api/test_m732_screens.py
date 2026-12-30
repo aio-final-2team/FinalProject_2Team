@@ -8,7 +8,7 @@ from uuid import uuid4
 
 import pytest
 
-from tests.integration.api.old_inbox_fixture import old_cards
+from tests.integration.api.card_list_fixture import card_list
 
 from app import backend
 from app.mock import seed, store
@@ -102,13 +102,13 @@ def test_uncertain_consultation_is_not_offered_a_reclassify_button(screen):
 def test_first_to_decide_offers_buttons_only_where_the_server_reclassifies(screen):
     def row(kind, title):
         return dict(id=str(uuid4()), kind="consult_slots" if kind == "consultation" else "reply_draft", version=1, status="pending",
-                    status_label="확인 필요", child_name="하늘", request_type=kind, title=title, is_urgent=False)
+                    status_label="확인 필요", child_name="하늘", request_type=kind, title=title, is_urgent=False,
+                    inbox_filter="uncertain", teacher_tab="needs_review", home_tab="ask", is_closed=False, risk_level="uncertain")
     judges = [row("inquiry", "[TEST] 문의 글"), row("consultation", "[TEST] 상담 글")]
 
     def cards(route):
-        f = re.search(r"filter=(\w+)", route.request.url)
-        items = judges if f and f.group(1) == "uncertain" else []
-        return route.fulfill(json=old_cards(items,bucket=f.group(1) if f else None))
+        items = judges if "queue=teacher_now" in route.request.url else []
+        return route.fulfill(json=card_list(items,summary=dict(teacher_now=2)))
 
     page = screen(card(), "/teacher/checks")
     page.route(re.compile(r"/api/v1/cards\?"), cards)
@@ -224,7 +224,7 @@ def test_unassigned_letter_has_no_menu(screen):
 @pytest.mark.parametrize("kind", ["inquiry", "complaint"])
 def test_only_a_sent_complaint_is_closed_by_hand(screen, kind):
     """처리 완료(complete)는 보낸 민원 답장에만 된다(서버 규칙)"""
-    data = card(status="done", draft={"text": "[TEST] 보낸 답"})
+    data = card(status="done", is_closed=True, draft={"text": "[TEST] 보낸 답"})
     data["request"].update(type=kind, status="sent_or_booked", parent_confirmed_at=AT.format(5))
     page = screen(data)
     page.locator(".bbar").wait_for()
