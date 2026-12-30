@@ -93,8 +93,9 @@ def _preference(body, today):
 
 def _unsplit_preference(text, span, body, latest, today):
     """AI가 구절을 뽑지 않은 상담이 여러 글에 걸쳐 있으면, 새 글에 날이 있을 때 그 날을 따르고 없으면 앞 글에 새 글의 때를 더한다."""
+    from app.modules.consultations.slots import continue_preference
     new = _preference(body[latest:span[1]], today) if span[0] < latest < span[1] else {}
-    return new if {"date_from", "weekdays", "invalid_date"} & new.keys() else _preference(text, today) | new
+    return continue_preference(_preference(text, today), new)
 
 
 def _weekday_clash(text, today):
@@ -149,6 +150,8 @@ def _later_message(first, second, messages):
 
 def consultation_items(initial, body, today, latest, proposals, *, messages=(), carried=(), kept=()):
     """AI가 continues=true로 읽은 뒤 글만 가장 최근 상담에 잇는다. 끼어 있는 문의는 원문 구간에서 제외한다."""
+    from app.modules.consultations.slots import continue_preference
+
     fragments = {item: "\n".join(body[a:b] for a, b in fields.get("consultation_spans", [item.evidence_span]))
                  for item, fields in initial.items()
                  if fields.get("handoff", item.work_type) == "consultation" and item.evidence_span
@@ -178,7 +181,7 @@ def consultation_items(initial, body, today, latest, proposals, *, messages=(), 
         if spans := fields.get("consultation_spans"):
             current, text = {}, None
             for a, b in spans:
-                current.update(_preference(body[a:b], today))
+                current = continue_preference(current, _preference(body[a:b], today))
         later = previous and _later_message(grouped[previous].get("consultation_spans", [previous.evidence_span])[-1],
                                             item.evidence_span, messages)
         if later and fields.get("continues") is True and previous not in preferences:
@@ -186,10 +189,10 @@ def consultation_items(initial, body, today, latest, proposals, *, messages=(), 
         elif later and fields.get("continues") is True:
             spans = [*grouped[previous].get("consultation_spans", [previous.evidence_span]), item.evidence_span]
             fields = dict(grouped[previous], consultation_spans=spans)
-            current = preferences.pop(previous) | current
+            current = continue_preference(preferences.pop(previous), current)
             before, earlier = wanted.pop(previous)
             # 두 글이 다 때를 말하면 구절만 잇지 않는다. '아니다'처럼 앞의 때를 고친 말이 빠진다.
-            text = None if before is None or text is None or before and text else before or text
+            text = None if before is None or not text or before and text else text
             part = f"{earlier} {part}"
             item = previous
         grouped[item], preferences[item], wanted[item] = fields, current, (text, part)
@@ -274,7 +277,7 @@ def run_worker(ports, incident, assignments, inputs, model):
                         pref = box.read_wish(preferences[item] if item in preferences else _preference(body, today))
                     args = _slot_args(pref, today, args)
                     if args is None:
-                        box.result = RoleResult(item, needs_info=(slot_question([], beyond=beyond_window(pref, today)),))
+                        box.result = RoleResult(item, needs_info=(slot_question([], beyond=beyond_window(pref, today), unclear=bool((pref or {}).get("invalid_date"))),))
                         break
                 # 작성기의 별도 실행 스레드도 이 호출의 문맥만 복사한다.
                 token = related_questions.set(related if name == "draft_answer" else ())

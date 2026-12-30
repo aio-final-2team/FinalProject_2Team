@@ -68,7 +68,7 @@ def _wish(user, booking_id, now):
         known = slot_audit.last_wish(connection, user.org_id, first["id"], now.date())
         wanted = timetable.wish_text(connection, first)
         closed = closed_spans(connection, user.org_id, unconfirmed=True)
-    wish = timetable.read_preference(wanted, now, closed=closed) if known is None else known
+    wish = timetable.read_preference(wanted, now, closed=closed, written_on=first.get("created_at")) if known is None else known
     return timetable.settle_wish(wish, now.date(), closed) or {}
 
 
@@ -110,7 +110,7 @@ def cancel(user, booking_id, reason, reschedule=False, *, now=None):
             WHERE org_id=:org AND request_id=:request AND kind='consultation_booked' AND status='pending'
         """), {"org": row["org_id"], "request": req["id"]})
         detail = dict(actor_type="user", actor_id=user.id, cancelled_by=by, booking_id=str(booking_id),
-                      reason_text=reason, rescheduled=reschedule)
+                      reason_text=reason, rescheduled=reschedule, **({"wish": preference} if reschedule else {}))
         if not reschedule:
             cards.close_written(connection, req)
             set_status(connection, req, "rejected", action="cancelled", **detail)
