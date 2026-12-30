@@ -128,7 +128,7 @@ def test_login_and_me_keep_contract(client, login_id, role):
                          "refresh_token", "refresh_expires_at"}
     assert body["account_token"] is None and body["account"] is None
     assert body["memberships"] == [{"user_id": body["user"]["id"], "org_id": str(seed.ORG),
-                                    "org_name": "가상 햇살유치원", "role": role}]
+                                    "org_name": "가상 햇살유치원", "org_phone": None, "role": role}]
     assert body["token_type"] == "bearer"
     assert body["user"]["role"] == role
     classrooms = [{"id": str(seed.CLASS_STAR), "name": "만 4세 별빛반"}] if role == "teacher" else []
