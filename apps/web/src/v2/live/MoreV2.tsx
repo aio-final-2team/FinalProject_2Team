@@ -164,7 +164,9 @@ export function CalendarV2() {
   const apply = (event: EventIn) => event.closed ? setClosing(event) : confirm.mutate({ add: event });
   const docs = useDocuments();
   /* 원 전체 일정은 원장님이, 우리 반 자료의 일정은 선생님도 날짜를 고친다. 서버와 화면이 같은 권한으로 막는다 */
-  const canEdit = (e: CalItem) => !!e.event_id && (canClose || (!e.closed && !!docs.data?.find((d) => d.id === e.document_id)?.classroom_ids?.length));
+  /* 반 자료로 확인된 것만 쉬는 날을 못 정하게 한다. 목록은 최근 100개라 없다고 반 자료는 아니다 */
+  const ofClass = (e: CalItem) => !!docs.data?.find((d) => d.id === e.document_id)?.classroom_ids?.length;
+  const canEdit = (e: CalItem) => !!e.event_id && (canClose || (!e.closed && ofClass(e)));
   const comparisons = calendarConflicts(items);
   return (
     <>
@@ -187,7 +189,7 @@ export function CalendarV2() {
                     <div className="row" style={{ gap: 6 }}>
                       <span className="chip">{e.closed ? "쉬는 날" : "확정"}</span>
                       {/* 선생님이 방학·휴원을 보통 일정으로 확인했으면 원장님이 취소하지 않고 바로 바꿔요 */}
-                      {!e.closed && canClose && docs.data?.some((d) => d.id === e.document_id && !d.classroom_ids?.length) && (
+                      {!e.closed && canClose && !ofClass(e) && (
                         <button type="button" className="btn gray sm" disabled={confirm.isPending}
                           onClick={() => apply({ document_id: e.document_id, title: e.title, date: e.date, end_date: e.end_date, closed: true })}>쉬는 날로</button>
                       )}
@@ -195,7 +197,7 @@ export function CalendarV2() {
                     </div>
                   ) : e.closed && !canClose ? <span className="cap">쉬는 날은 원장님이 정해요.</span> : (
                     <div className="row" style={{ gap: 6 }}>
-                      {(canClose && docs.data?.some((d) => d.id === e.document_id && !d.classroom_ids?.length) ? [false, true] : [false]).map((closed) => (
+                      {(canClose && !ofClass(e) ? [false, true] : [false]).map((closed) => (
                         <button key={String(closed)} type="button" className="btn gray sm" disabled={confirm.isPending}
                           onClick={() => apply({ document_id: e.document_id, title: e.title, date: e.date, end_date: e.end_date, closed })}>
                           {closed ? "쉬는 날로 확정" : "확정하기"}
@@ -208,7 +210,7 @@ export function CalendarV2() {
         {closing && <ClosedDayChange closed busy={confirm.isPending} onCancel={() => setClosing(null)} onConfirm={() => confirm.mutate({ add: closing }, { onSuccess: () => setClosing(null) })} />}
         <EventError error={confirm.error} />
         {!canClose && <p className="cap">원 전체 일정을 고치거나 내리는 일과 쉬는 날(휴원·방학)은 원장님이 정해요.</p>}
-        {editing && <EditEvent event={editing} canClose={canClose && !!docs.data?.some((d) => d.id === editing.document_id && !d.classroom_ids?.length)} canRemove={canClose} onClose={() => setEditing(null)} onDone={(m, d) => { setEditing(null); if (d) s.show(d); toast({ kind: "ok", title: m }); }} />}
+        {editing && <EditEvent event={editing} canClose={canClose && !ofClass(editing)} canRemove={canClose} onClose={() => setEditing(null)} onDone={(m, d) => { setEditing(null); if (d) s.show(d); toast({ kind: "ok", title: m }); }} />}
         {adding && <AddEvent date={sel} canClose={canClose} onClose={() => setAdding(false)} onAdded={(d) => { setAdding(false); s.show(d); toast({ kind: "ok", title: "일정을 더했어요" }); }} />}
         {!q.isLoading && !q.isError && items.length === 0 && role === "teacher" && <Link to="/teacher/notices" className="cap" style={{ color: "var(--blue)", fontWeight: 700 }}>가정통신문 올리기 ›</Link>}
       </main>

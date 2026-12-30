@@ -11,7 +11,7 @@ const { draw, closedName } = await fixture(`
   export const draw = (s) => { Object.assign(globalThis, s); return renderToStaticMarkup(<WeekMeals />); };
 `, {
   '@tanstack/react-query': 'export const useQuery = () => ({ data: globalThis.cal });',
-  'react-router': 'export const Link = ({ to, children }) => <a href={to}>{children}</a>;',
+  'react-router': 'export const Link = ({ to, children }) => <a href={to}>{children}</a>; export const useSearchParams = () => [new URLSearchParams(), () => {}];',
   '@/api/documents': `export const DOC_TYPE_LABEL = { menu: '식단표' }; export const useDocuments = () => ({ data: globalThis.docs ?? [] });`,
   '@/api/staff': `export const kstDate = () => '2026-12-25'; export const calendarQuery = () => ({});`,
   '@/api/meals': `export const allergyLine = a => a.answer === 'yes' ? a.item + ' 들어가요 · ' + a.foods.join(', ') : a.item + ' 아직 확인 안 됐어요 · ' + a.foods.join(', '); export const NO_MARK = '알레르기 표시 없음'; export const noMark = m => m.dishes.length > 0 && !m.dishes.some(d => d.numbers.length > 0); export const addDays = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);

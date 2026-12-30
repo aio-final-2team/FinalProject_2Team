@@ -29,11 +29,11 @@ const open = (role, item = {}, pending = false) => {
 };
 test.after(() => { delete globalThis.calendar; });
 
-test('[TEST] 원장님은 확인된 일정을 취소하지 않고 바로 쉬는 날로 바꿔요', () => {
+test('[TEST] 원장님은 확인된 일정을 취소하지 않고 쉬는 날로 바꾸고, 저장은 영향을 확인한 뒤에 해요', () => {
   const button = open('director');
   assert.ok(button);
   button.props.onClick();
-  assert.deepEqual(globalThis.calendar.sent, { add: { ...event, closed: true } });
+  assert.equal(globalThis.calendar.sent, undefined);
   assert.equal(open('director', {}, true).props.disabled, true);
 });
 
