@@ -240,9 +240,10 @@ def inbox_summary(rows, now):
 def inbox_row(row, bucket):
     """기존 받은함 분류를 화면의 탭으로 투영한다. 날짜/권한은 호출자가 읽은 같은 원행을 쓴다."""
     tab = ("needs_review" if bucket in ("needs_review", "uncertain")
-           and not (bucket == "uncertain" and row["kind"] == "director_report")
            else "done" if bucket == "done" else "in_progress")
-    return row | {"inbox_filter": bucket, "teacher_tab": None if row["kind"] == "daily_note" else tab,
+    hidden = (row["kind"] == "daily_note" or bucket == "unassigned"
+              or bucket == "uncertain" and row["kind"] == "director_report")
+    return row | {"inbox_filter": bucket, "teacher_tab": None if hidden else tab,
                   "is_closed": bucket == "done", "finished_at": row["finished_at"] if bucket == "done" else None}
 
 

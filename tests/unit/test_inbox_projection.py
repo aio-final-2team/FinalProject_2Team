@@ -23,7 +23,7 @@ def test_summary_is_the_exact_list_selection_before_pagination():
                 ("uncertain", "needs_review", False, None, "reply_draft"),
                 ("on_hold", "in_progress", True, None, "reply_draft"),
                 ("in_progress", "in_progress", False, None, "consult_slots"),
-                ("unassigned", "in_progress", True, None, "reply_draft"),
+                ("unassigned", None, True, None, "reply_draft"),
                 ("done", "done", True, now, "reply_draft"),
                 ("needs_review", None, False, None, "daily_note"),
                 ("needs_review", "needs_review", False, None, "director_report"),
@@ -32,7 +32,7 @@ def test_summary_is_the_exact_list_selection_before_pagination():
     for queue in ("waiting", "delayed", "done_today", "teacher_now", "teacher_waiting", "teacher_done"):
         assert summary[queue] == len(card_views._select(rows, queue=queue, now=now))
     assert summary == dict(waiting=6, delayed=2, unassigned=1, done_today=1, reports=1,
-                           teacher_now=3, teacher_waiting=3, teacher_done=1)
+                           teacher_now=3, teacher_waiting=2, teacher_done=1)
     assert all(r["inbox_filter"] != "done" for r in card_views._select(rows, queue="delayed", now=now))
 
 
@@ -41,7 +41,7 @@ def test_teacher_tabs_keep_reports_with_director_and_notes_out_of_inbox():
 
     def row(kind):
         return dict(kind=kind, finished_at=None)
-    assert inbox_row(row("director_report"), "uncertain")["teacher_tab"] == "in_progress"
+    assert inbox_row(row("director_report"), "uncertain")["teacher_tab"] is None
     assert inbox_row(row("reply_draft"), "uncertain")["teacher_tab"] == "needs_review"
     assert inbox_row(row("reply_draft"), "on_hold")["teacher_tab"] == "in_progress"
     assert inbox_row(row("daily_note"), "needs_review")["teacher_tab"] is None
@@ -136,3 +136,28 @@ def test_mock_booked_followup_uses_the_db_bucket(monkeypatch):
     assert page["total"] == page["summary"]["teacher_now"] == 1
     assert page["summary"]["teacher_waiting"] == 0
     print("[TEST] booked_followup_parity", dict(db_bucket=bucket, mock_teacher_now=page["total"], mock_teacher_waiting=page["summary"]["teacher_waiting"]))
+
+
+def test_teacher_waiting_preserves_hidden_unassigned_and_uncertain_reports():
+    """[TEST] 기존 대기45에 미배정10·uncertain 보고5를 더하지 않는다."""
+    from app.core.request_rules import inbox_row, inbox_select
+    def row(i,kind,bucket):
+        return inbox_row(dict(id=str(i),kind=kind,finished_at=None),bucket)
+    rows=[row(i,"reply_draft","in_progress") for i in range(45)]
+    rows += [row(45+i,"reply_draft","unassigned") for i in range(10)]
+    rows += [row(55+i,"director_report","uncertain") for i in range(5)]
+    assert len(inbox_select(rows,queue="teacher_waiting")) == 45
+    assert all(r["teacher_tab"] is None for r in rows[45:])
+
+
+def test_hidden_teacher_rows_promote_only_for_authorized_followups():
+    from app.core.request_rules import inbox_home, inbox_row, inbox_select
+    rows=[inbox_row(dict(id=kind,request_id=kind,kind=kind,request_type="inquiry",is_urgent=False,finished_at=None),bucket)
+          for kind,bucket in (("reply_draft","unassigned"),("director_report","uncertain"))]
+    inbox_home(rows,[],{"reply_draft","director_report"})
+    assert not inbox_select(rows,queue="teacher_now") and not inbox_select(rows,queue="teacher_waiting")
+    reviews=[dict(allowed_actions=["create_followup"],target=dict(source_kind="request",source_id=kind,card_id=None))
+             for kind in ("reply_draft","director_report")]
+    inbox_home(rows,reviews,{"reply_draft","director_report"})
+    assert len(inbox_select(rows,queue="teacher_now")) == 2
+    assert all(r["home_tab"]=="ask" for r in rows)
