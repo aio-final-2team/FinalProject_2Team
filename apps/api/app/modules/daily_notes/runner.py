@@ -110,6 +110,8 @@ def _legacy_materials(connection, entry, values):
         FROM requests r
         WHERE r.org_id=:org AND r.classroom_id=:class AND r.type=ANY(CAST(:types AS text[]))
           AND r.created_at>=:start AND r.created_at<:end
+          AND NOT (COALESCE(r.care_detail->>'split_date_unclear','false')='true'
+                   AND COALESCE(r.care_detail->'care_checks' ? 'date',false))
           AND EXISTS (SELECT 1 FROM child_guardians g
                       WHERE (g.child_id,g.org_id,g.user_id)=(r.child_id,r.org_id,r.requester_id))
         ORDER BY r.created_at, r.id

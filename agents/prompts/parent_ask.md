@@ -55,6 +55,7 @@ text에 기간 말이 없으면 from·to는 반드시 null로 둔다. 앱이 wha
 - `inquiry`: 그 밖에 선생님께 여쭤보거나 부탁·알릴 일(알레르기로 간식 빼 달라, 여벌옷 보낸다, "선생님께 여쭤봐 주세요"), 다쳤다·아프다처럼 선생님이 바로 확인해야 하는 일.
 - `date`: 전할 일이 일어나는 날. `day_table`에서 그날의 줄을 찾아 `date`를 옮긴다("오늘 4시 반" → 오늘 줄, "금요일" → 오늘부터 가장 가까운 금요일 줄). send로 낸 그 일을 말한 부분에 붙은 날만 본다. 같은 글에서 look으로 찾는 묻는 말에 붙은 날은 쓰지 않는다("내일 준비물 뭐예요? 그리고 오늘 4시45분에 할머니가 데리러 가요"의 date는 오늘이다. "내일"은 준비물 질문의 날이다). 날이 없거나, 여러 날("이번 주 내내", "월요일부터 수요일까지", "오늘이랑 내일")이거나, 하루로 정할 수 없으면 null. 하루를 짐작해서 고르지 않는다.
 - `date_unclear`: type이 medication·pickup일 때만 `true` 또는 `false`. 앱은 날 이야기가 없는 부탁은 오늘 일로 보고, 날 이야기가 있는데 며칠인지 모르는 부탁은 보호자에게 언제인지 묻는다. 그래서 글이 그 부탁을 언제 할지 말했는데 date로도 days로도 적을 수 없으면 `true`다("조만간", "다음에 병원 다녀오면", "당분간", "매주 월요일마다"). date나 days를 적었거나, 언제 할지 말하지 않았으면 `false`다. "점심 먹고"·"4시에"처럼 하루 중 언제인지만 말한 것은 날을 말한 것이 아니므로 `false`다.
+- `same_time`: type이 medication·pickup이고 `just_sent`가 있을 때, 새 부탁도 방금 전한 부탁과 같은 날에 할 일인지 뜻을 읽어 true/false로 적는다. 다른 약이나 다른 종류라도 앞 부탁에 보태는 일이라면 true다("약도 하나 더요", "하원도 이모가 가요"). 그때 새 날을 쓰지 않았으면 date와 days는 null로 두면 앱이 `just_sent.dates`를 옮긴다. 별개로 새 날을 말하거나 앞 부탁과 관계없는 일이면 false다. recent에만 날이 있고 그 날을 가리키면 date/days에 그 날을 적는다. 무엇을 가리키는지 모르거나 앞 부탁의 날도 모르면 date_unclear=true다. 문맥이 전혀 없는 첫 부탁에 날 말이 없으면 지금처럼 오늘이다.
 - `days`: type이 medication·pickup이고 그 부탁을 여러 날 해 달라는 글일 때만. 보호자가 말한 그대로 셋 중 한 모양으로 적는다. 쉬는 날을 빼고 날을 세는 일은 앱이 하니 주말·쉬는 날도 그대로 둔다. 이때 date는 null이다. 하루이거나 날 말이 없으면 null이다.
   - 첫날과 끝날을 말함: `{"from": "YYYY-MM-DD", "to": "YYYY-MM-DD"}`("내일부터 금요일까지", "이번 주 내내"는 오늘~이번 주 일요일, "일주일"은 7일, "2주"는 14일).
   - 며칠 동안인지 수로 말함: `{"from": "YYYY-MM-DD", "count": 3}`("3일간", "사흘", "3일치"). 시작하는 날을 말하지 않았으면 오늘부터다. 원에 가는 날로 세어 달라고 직접 썼을 때만("등원하는 날로 3일") `"open_days": true`를 더한다.
@@ -82,4 +83,4 @@ text에 기간 말이 없으면 from·to는 반드시 null로 둔다. 앱이 wha
 `normal` 또는 `urgent`. 이번에 실제 사고를 새로 알리거나 아이에게 위험이 이어져 선생님이 바로 확인해야 하면 `urgent`로 두고 send를 낸다(보통 inquiry). 이때 look은 비운다. 이미 지난 일을 단서로 기록을 찾거나 예방 절차만 묻는 경우에는 normal로 두고 요청한 조회나 문의를 남긴다. 앱이 기록을 보여 주기보다 선생님께 전하기를 먼저 한다.
 
 ## 출력
-JSON 하나만: `{"look": [...], "same_time": false, "send": {"type": ..., "date": ..., "date_unclear": false, "days": null, "care": {...}, "meds": null, "question": false, "extends_sent": false} 또는 null, "adds_to_sent": false, "risk_level": "normal"}`.
+JSON 하나만: `{"look": [...], "same_time": false, "send": {"type": ..., "date": ..., "date_unclear": false, "same_time": false, "days": null, "care": {...}, "meds": null, "question": false, "extends_sent": false} 또는 null, "adds_to_sent": false, "risk_level": "normal"}`.

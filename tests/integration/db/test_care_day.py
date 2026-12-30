@@ -65,6 +65,8 @@ def test_ai_read_date_moves_the_request_or_asks_to_check(db_client, seeded_db, a
     care_read.read_care(rid, Reader({"pickup_name": None, "pickup_relation": "할머니", "care_date": value}))
     item = listed(db_client, rid)
     assert item["care_date"] == str(TODAY() + timedelta(days=expected)) and item["care_checks"] == checks
+    assert item["date_unclear"] == bool(checks)
+    assert row(rid)["care_date"] == (None if checks else TODAY() + timedelta(days=expected))
     assert item["pickup_relation"] == "할머니"
 
 
@@ -155,7 +157,8 @@ def test_care_mixed_into_an_inquiry_becomes_its_own_care_request(db_client, seed
         inquiry_item = commands.create_care_split(connection, req["org_id"], {**item, "work_type": "inquiry"})
     assert made and made == again and stale is None and inquiry_item is None
     split = listed(db_client, str(made))
-    assert split["type"] == "medication" and split["status"] == "received" and split["care_date"] == str(TODAY())
+    assert split["type"] == "medication" and split["status"] == "received" and split["date_unclear"]
+    assert row(made)["care_date"] is None  # 아직 글을 읽지 않았어요
     assert "기침약 4ml" in row(made)["body"] and "행사" not in row(made)["body"]
     assert split["missing_fields"]  # 빈 칸은 그대로 두고 확인 필요
 
@@ -174,7 +177,7 @@ def test_care_split_reads_the_day_from_when_the_parent_sent_it(db_client, seeded
             "child_id": req["child_id"], "classroom_id": req["classroom_id"], "input_version": message["id"],
             "evidence_start": 7, "evidence_end": body.index(".") + 1, "trace_id": None})
         split = commands.messages(connection, req["org_id"], made)[-1]
-    assert row(made)["care_date"] == sent_day  # 날짜를 읽기 전에는 보낸 날이에요
+    assert row(made)["care_date"] is None  # 날짜를 읽기 전에는 모름이에요
     assert row(made)["created_at"] == split["created_at"] == message["created_at"]  # AI가 '내일'을 셀 기준
 
 
@@ -246,3 +249,4 @@ def test_added_message_keeps_the_day_unless_it_names_one(db_client, seeded_db, a
     review(seeded_db, event, replace(item, claim=claim))
     saved = listed(db_client, rid)
     assert saved["care_date"] == day(expected) and saved["care_checks"] == checks
+    assert row(rid)["care_date"] == (None if checks else TODAY() + timedelta(days=expected))

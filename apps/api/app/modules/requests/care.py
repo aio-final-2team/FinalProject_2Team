@@ -5,6 +5,7 @@ from sqlalchemy import text
 from app.core import scope
 from app.core.care import LIST_KEYS, sort_minute, care_view, check_decision, check_parent_change, edited_title, request_intent, result_line, updated_detail, with_said_over
 from app.core.constants import UNREGISTERED_PICKUP_CHECK
+from app.core.care_date import care_day
 from app.core.db import transaction
 from app.core.schedule import KST
 from app.core.errors import ApiError
@@ -23,9 +24,7 @@ def history(connection, req):
 
 def view(connection, req):
     # 시드처럼 열을 거치지 않고 넣은 행은 만든 날(한국 시각)이 할 날이에요
-    day = req.get("care_date")
-    if day is None and not req["care_detail"].get("split_date_unclear"):
-        day = req["created_at"].astimezone(KST).date() if req.get("created_at") else None
+    day = care_day(req)
     result = {**care_view(history(connection, req), req["type"], req["care_detail"]), "care_date": day,
               "date_unclear": bool(req["care_detail"].get("split_date_unclear") and "date" in req["care_detail"].get("care_checks", ()))}
     if last := result["last_word"]:
@@ -146,6 +145,7 @@ def update(user, request_id, body):
             req["care_date"] = body.care_date
         commands.update_care(connection, user.org_id, request_id, current["version"],
                              {"care_detail": with_said_over(req["type"], detail, req["care_detail"], current["last_word"]), "title": edited_title(req["type"], detail, req["title"])})
+        req = ports.get_request(connection, user.org_id, request_id)
         set_status(connection, req, "received", action="care_updated", actor_type="user", actor_id=user.id,
                    fields=fields, version=current["version"] + 1)
         if changed_pickup:

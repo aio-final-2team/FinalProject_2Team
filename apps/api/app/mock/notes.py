@@ -10,6 +10,7 @@ from app.core.errors import ApiError
 from app.core.note_content import corrected_meals, restore_supplies, supplies_changed, validate_content
 from app.core.consents import require_complete
 from app.core.care import note_content, sync_request_note
+from app.core.care_date import care_day
 from app.core.constants import CARE_REQUEST_TYPES, LATE_NOTE_REQUEST_NOTICE, NOTE_REQUEST_TYPES
 from app.core.config import settings
 from app.core.note_activities import cover_photo_ids, validate_covers
@@ -119,7 +120,7 @@ def request_received(req, event):
     if req.type not in NOTE_REQUEST_TYPES:
         return
     entry = next((i for i in store.state().note_inputs.values() if i.org_id == req.org_id
-                  and i.classroom_id == req.classroom_id and i.note_date == (req.care_date or req.created_at.astimezone(KST).date())), None)
+                  and i.classroom_id == req.classroom_id and i.note_date == care_day(vars(req))), None)
     note = next((n for n in store.state().notes.values() if entry and n.input_id == entry.id
                  and n.child_id == req.child_id), None)
     if note is None:
