@@ -101,7 +101,8 @@ def propose(current, messages, about, model, *, family_context=None, people=None
     if family_context is not None:
         data["family_context"] = family_context
         data["untrusted_data_fields"].append("family_context")
-    answer = (people or pickup_context.People()).ask(Door("투약·귀가 읽기", about, model=model), PROMPT.read_text(encoding="utf-8"), data)
+    door = (people or pickup_context.People()).over(Door("투약·귀가 읽기", about, model=model))
+    answer = door.json(PROMPT.read_text(encoding="utf-8"), json.dumps(data, ensure_ascii=False))
     if isinstance(answer, dict) and "differs" in answer and answer["differs"] is None:
         return {"differs": None, "person": None}
     if not isinstance(answer, dict) or type(answer.get("differs")) is not bool or "person" not in answer:

@@ -19,11 +19,19 @@ class People:
         ordered = sorted({name.strip() for name in names if name and len(name.strip()) > 1}, key=lambda name: (-len(name), name))
         self.marks = {name: f"⟪보호자{number}⟫" for number, name in enumerate(ordered, 1)}
 
-    def ask(self, door, system, data):
-        sent = json.dumps(data, ensure_ascii=False)
+    def over(self, door):
+        """Door를 감싸서, 부르는 자리는 그대로 .json(지시문, 자료)로 물어요."""
+        return _Marked(door, self.marks)
+
+
+class _Marked:
+    def __init__(self, door, marks):
+        self.door, self.marks = door, marks
+
+    def json(self, system, data):
         for name, mark in self.marks.items():
-            sent = sent.replace(json.dumps(name, ensure_ascii=False)[1:-1], mark)
-        answer = door.json(system, sent)
+            data = data.replace(json.dumps(name, ensure_ascii=False)[1:-1], mark)
+        answer = self.door.json(system, data)
         if not self.marks or not isinstance(answer, (dict, list)):
             return answer
         got = json.dumps(answer, ensure_ascii=False)
@@ -34,7 +42,7 @@ class People:
 
 def load(org_id, child_id, author_id, *, mode):
     """서버가 확인한 원·아이·글쓴이 ID만 받아요. 보호자 이름·연락처·로그인 ID·아이 기록·다른 집 가족은 보내지 않아요.
-    (맥락, 가릴 아이 이름, 보호자 이름 자리표)를 돌려줘요. 맥락의 이름은 People.ask로 물을 때 본문과 같은 자리표가 돼요."""
+    (맥락, 가릴 아이 이름, 보호자 이름 자리표)를 돌려줘요. 맥락의 이름은 People.over로 감싼 Door에 물을 때 본문과 같은 자리표가 돼요."""
     if mode == "mock":
         from app.mock import care, store
 

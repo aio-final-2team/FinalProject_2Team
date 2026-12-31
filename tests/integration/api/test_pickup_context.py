@@ -245,6 +245,23 @@ def test_a_guardian_name_is_asked_by_placeholder_and_comes_back_in_the_quote():
             return {"differs": True, "person": "⟪보호자1⟫ 할머니"}
 
     door = Door()
-    answer = People(["김서연", "박 \"별\" 님", None, ""]).ask(door, "", {"body": "김서연 할머니가 가요", "who": "박 \"별\" 님"})
+    answer = People(["김서연", "박 \"별\" 님", None, ""]).over(door).json("", json.dumps({"body": "김서연 할머니가 가요", "who": "박 \"별\" 님"}, ensure_ascii=False))
     assert "김서연" not in door.seen and "별" not in door.seen
     assert "⟪보호자" in door.seen and answer["person"] in ("김서연 할머니", "박 \"별\" 님 할머니")
+
+
+def test_the_risk_recheck_also_hides_guardian_names():
+    """[TEST] 위험을 다시 묻는 두 번째 물음에도 보호자 이름은 자리표로만 가요."""
+    from app.core import parent_ask
+    from app.core.pickup_context import People
+
+    class Model:
+        seen = []
+
+        def json(self, system, user):
+            self.seen.append((system, user))
+            return {"yes": True} if "위험 재확인" in system else {"look": [], "send": None, "risk_level": "normal"}
+
+    parent_ask.plan("김서연이 데리러 갔을 때 아이가 넘어져서 머리에서 피가 났어요", model=Model(), people=People(["김서연"]))
+    assert any("위험 재확인" in system for system, _ in Model.seen)
+    assert all("김서연" not in user and "⟪보호자1⟫" in user for _, user in Model.seen)

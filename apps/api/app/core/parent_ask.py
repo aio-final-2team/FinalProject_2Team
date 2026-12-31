@@ -18,6 +18,7 @@ from agents.ask import About, Door
 from agents.dates import WEEKDAYS, dated
 from agents.guardrails.sensitive import LABELS, SENSITIVE, mask_sensitive
 from agents.llm import ModelError
+from app.core.pickup_context import People
 from app.core.request_rules import child_harm, review_risk, suspect_lines
 from app.core.schedule import KST
 
@@ -417,14 +418,13 @@ def plan(text, recent=(), opened=None, *, names=(), today=None, model=None, prev
     events는 보호자 달력에 보이는 일정이에요(calendar.named_days). family_context는 서버가 확인한 아이·글쓴이·등록 인계자 맥락이에요."""
     today = today or kst_today()
     end = time.monotonic() + DEADLINE
-    door = Door("묻고 전하기 계획", About(tuple(names)), model=model)
+    door = (people or People()).over(Door("묻고 전하기 계획", About(tuple(names)), model=model))
     system = PROMPT.read_text(encoding="utf-8") + f"\n오늘은 {today.isoformat()}({WEEKDAYS[today.weekday()]})이다."
     shown = care_only(pending)
     try:
-        user = model_input(text, list(recent), opened, today, events, just_sent, chosen, shown, family_context)
-        read = (lambda: people.ask(door, system, user)) if people else (lambda: door.json(system, json.dumps(user, ensure_ascii=False)))
+        user = json.dumps(model_input(text, list(recent), opened, today, events, just_sent, chosen, shown, family_context), ensure_ascii=False)
         before = [mask_sensitive(said) for said in (*list(recent)[-3:], *(row["text"] for row in (just_sent, shown) if row))]
-        proposal = first_answer(lambda: _known(read(), chosen, text, before), deadline=DEADLINE, hedge_after=min(HEDGE_AFTER, DEADLINE))
+        proposal = first_answer(lambda: _known(door.json(system, user), chosen, text, before), deadline=DEADLINE, hedge_after=min(HEDGE_AFTER, DEADLINE))
     except Exception:  # 시간 초과·연결·형식 오류 모두 지금 방식으로 내려가요(ModelError 포함)
         return rule_plan(text)
     if not isinstance(proposal, dict):
