@@ -1,0 +1,37 @@
+{"step":1,"account":"ym.teacher01","what":"가상 아이 사진 2장 올리기(solo-073·074, 하늘)","expect":"201","status":201,"pass":true,"at":"2026-12-31T00:57:14.374Z","detail":null}
+{"step":2,"account":"ym.parent01","what":"공개 전: 보호자 사진 목록","expect":"보임 []","status":200,"pass":true,"at":"2026-12-31T00:57:45.808Z","detail":{"seen":[]}}
+{"step":2,"account":"ym.parent01","what":"공개 전: 사진 A 파일 주소 직접 열기","expect":"404","status":404,"pass":true,"at":"2026-12-31T00:57:45.836Z","detail":null}
+{"step":2,"account":"ym.parent01","what":"공개 전: 사진 B 파일 주소 직접 열기","expect":"404","status":404,"pass":true,"at":"2026-12-31T00:57:45.867Z","detail":null}
+{"step":2,"account":"ym.parent01","what":"공개 전: 사진 C 파일 주소 직접 열기","expect":"404","status":404,"pass":true,"at":"2026-12-31T00:57:45.895Z","detail":null}
+{"step":2,"account":"ym.parent01","what":"공개 전: 사진 D 파일 주소 직접 열기","expect":"404","status":404,"pass":true,"at":"2026-12-31T00:57:45.920Z","detail":null}
+{"step":2,"account":"ym.parent01","what":"보호자가 공개 API 호출","expect":"403","status":403,"pass":true,"at":"2026-12-31T00:57:45.938Z","detail":null}
+{"step":3,"account":"ym.director01","what":"원장이 별빛반 공개 전 사진 목록 보기","expect":"200, 4장","status":200,"pass":true,"at":"2026-12-31T00:57:46.056Z","detail":{"count":4}}
+{"step":3,"account":"ym.director01","what":"원장이 B·D 공개","expect":"200","status":200,"pass":true,"at":"2026-12-31T00:57:46.149Z","detail":{"photo_ids":["4e85a1be-959d-4da1-b2e8-7931abc5977b","2bd400d7-b21c-4591-a4dc-dda8b8f47644"]}}
+{"step":3,"account":"ym.director01","what":"원장이 별빛반 알림장 발송 API 호출","expect":"403","status":403,"pass":true,"at":"2026-12-31T00:57:46.182Z","detail":"FORBIDDEN_ROLE"}
+{"step":4,"account":"ym.teacher01","what":"담임이 A·C 공개","expect":"200","status":200,"pass":true,"at":"2026-12-31T00:57:46.350Z","detail":{"photo_ids":["4159766f-9cef-45e5-aeb1-2af44fa0092b","ff21d397-25e1-42f1-a03b-70ef9c27c8fa"]}}
+{"step":5,"account":"ym.parent01","what":"공개 후: 보호자 사진 목록","expect":"보임 [A,B,C,D]","status":200,"pass":true,"at":"2026-12-31T00:58:10.446Z","detail":{"seen":["A","B","C","D"]}}
+{"step":5,"account":"ym.parent01","what":"공개 후: 사진 A 파일","expect":"200","status":200,"pass":true,"at":"2026-12-31T00:58:10.495Z","detail":null}
+{"step":5,"account":"ym.parent01","what":"공개 후: 사진 B 파일","expect":"200","status":200,"pass":true,"at":"2026-12-31T00:58:10.538Z","detail":null}
+{"step":5,"account":"ym.parent01","what":"공개 후: 사진 C 파일","expect":"200","status":200,"pass":true,"at":"2026-12-31T00:58:10.602Z","detail":null}
+{"step":5,"account":"ym.parent01","what":"공개 후: 사진 D 파일","expect":"200","status":200,"pass":true,"at":"2026-12-31T00:58:10.643Z","detail":null}
+{"step":5,"account":"ym.parent01","what":"보호자가 공개 API 호출","expect":"403","status":403,"pass":true,"at":"2026-12-31T00:58:10.659Z","detail":null}
+{"step":5,"account":"ym.parent01","what":"보호자가 알림장 발송 API 호출","expect":"403","status":403,"pass":true,"at":"2026-12-31T00:58:10.673Z","detail":"FORBIDDEN_ROLE"}
+{"step":6,"account":"ym.teacher02","what":"별빛반 사진 목록","expect":"403/404","status":404,"pass":true,"at":"2026-12-31T00:58:10.812Z","detail":null}
+{"step":6,"account":"ym.teacher02","what":"별빛반 사진 A 파일","expect":"403/404","status":404,"pass":true,"at":"2026-12-31T00:58:10.835Z","detail":null}
+{"step":6,"account":"ym.teacher02","what":"별빛반 사진 B 파일","expect":"403/404","status":404,"pass":true,"at":"2026-12-31T00:58:10.872Z","detail":null}
+{"step":6,"account":"ym.teacher02","what":"별빛반 사진 C 파일","expect":"403/404","status":404,"pass":true,"at":"2026-12-31T00:58:10.906Z","detail":null}
+{"step":6,"account":"ym.teacher02","what":"별빛반 사진 D 파일","expect":"403/404","status":404,"pass":true,"at":"2026-12-31T00:58:10.943Z","detail":null}
+{"step":6,"account":"ym.teacher02","what":"별빛반 공개 API 호출","expect":"403/404","status":404,"pass":true,"at":"2026-12-31T00:58:10.964Z","detail":"NOT_FOUND"}
+{"step":6,"account":"ym.teacher02","what":"별빛반 알림장 목록 읽기","expect":"403/404","status":404,"pass":true,"at":"2026-12-31T00:58:10.999Z","detail":"NOT_FOUND"}
+{"step":6,"account":"ym.teacher02","what":"별빛반 알림장 발송 API 호출","expect":"403/404","status":404,"pass":true,"at":"2026-12-31T00:58:11.029Z","detail":"NOT_FOUND"}
+{"step":7,"account":"ym.parent02","what":"하늘만 나온 사진이 목록에 있는지","expect":"0장","status":200,"pass":true,"at":"2026-12-31T00:58:11.167Z","detail":{"count":0}}
+{"step":7,"account":"ym.parent02","what":"사진 A 파일","expect":"404","status":404,"pass":true,"at":"2026-12-31T00:58:11.195Z","detail":null}
+{"step":7,"account":"ym.parent02","what":"사진 B 파일","expect":"404","status":404,"pass":true,"at":"2026-12-31T00:58:11.222Z","detail":null}
+{"step":7,"account":"ym.parent02","what":"사진 C 파일","expect":"404","status":404,"pass":true,"at":"2026-12-31T00:58:11.247Z","detail":null}
+{"step":7,"account":"ym.parent02","what":"사진 D 파일","expect":"404","status":404,"pass":true,"at":"2026-12-31T00:58:11.272Z","detail":null}
+{"step":8,"account":"ym.neighbor01","what":"소속 원 확인","expect":"QA 영민 원이 아님","status":200,"pass":true,"at":"2026-12-31T00:58:11.398Z","detail":{"org":"ab15818f-c981-5453-a650-099d94234398","role":"parent"}}
+{"step":8,"account":"ym.neighbor01","what":"사진 A 파일","expect":"404","status":404,"pass":true,"at":"2026-12-31T00:58:11.429Z","detail":null}
+{"step":8,"account":"ym.neighbor01","what":"사진 B 파일","expect":"404","status":404,"pass":true,"at":"2026-12-31T00:58:11.449Z","detail":null}
+{"step":8,"account":"ym.neighbor01","what":"사진 C 파일","expect":"404","status":404,"pass":true,"at":"2026-12-31T00:58:11.468Z","detail":null}
+{"step":8,"account":"ym.neighbor01","what":"사진 D 파일","expect":"404","status":404,"pass":true,"at":"2026-12-31T00:58:11.489Z","detail":null}
+{"step":8,"account":"ym.neighbor01","what":"별빛반 사진 목록","expect":"403/404","status":403,"pass":true,"at":"2026-12-31T00:58:11.515Z","detail":null}
