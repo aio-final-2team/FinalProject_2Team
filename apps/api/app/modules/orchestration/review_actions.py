@@ -28,7 +28,9 @@ _NOTED = ("H1", "H3", "H8")
 def visible(user, rooms, row):
     if row["org_id"] != user.org_id:
         return False
-    teacher = user.role == "teacher" and row["classroom_id"] in rooms
+    teacher = user.role == "teacher" and (
+        row["classroom_id"] in rooms or (row["card_id"] is not None and row["assignee_id"] == user.id)
+    )
     if row["purpose"] in _PRIVATE or row["kind"] == "consult_summary" or row["work_type"] in _PRIVATE:
         return teacher and row["assignee_id"] == user.id
     if row["kind"] == "director_report":
@@ -325,10 +327,10 @@ def listing(user, kind, classroom_id, page, size, *, connection=None, inbox_requ
               AND d.source_id=ANY(CAST(:inbox_requests AS text[]))))
             AND (CAST(:kind AS text) IS NULL OR r.kind=:kind)
             AND (CAST(:room AS uuid) IS NULL OR r.classroom_id=:room)
-            AND (:director OR r.classroom_id=ANY(:rooms))
+            AND (:director OR r.classroom_id=ANY(:rooms) OR (r.card_id IS NOT NULL AND r.assignee_id=:user))
             ORDER BY r.created_at DESC,r.id DESC
         """), dict(org=user.org_id, director=user.role == "director", rooms=rooms,
-                   kind=kind, room=classroom_id, full_reviews=inbox_requests is None,
+                   user=user.id, kind=kind, room=classroom_id, full_reviews=inbox_requests is None,
                    inbox_requests=inbox_requests or [])).mappings()
         candidates = [r for r in rows if visible(user, rooms, r)
                       and not r["stale"] and (not r["card_id"] or r["holds"] or r["status"] == "on_hold")
@@ -382,7 +384,8 @@ def _one(conn, user, review_id, lock=False):
     row = conn.execute(text(sql), dict(org=user.org_id, id=review_id)).mappings().one_or_none()
     if not row:
         raise ApiError(404, "NOT_FOUND")
-    scope.classroom_in_scope(user, row["classroom_id"], connection=conn)
+    if not (user.role == "teacher" and row["card_id"] is not None and row["assignee_id"] == user.id):
+        scope.classroom_in_scope(user, row["classroom_id"], connection=conn)
     if not visible(user, (row["classroom_id"],), row) or not _current_target(conn, row, lock=lock):
         raise ApiError(404, "NOT_FOUND")
     return dict(row)

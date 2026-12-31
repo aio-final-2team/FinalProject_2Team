@@ -57,9 +57,26 @@ def _lock_items(conn, card, req, decision):
     for key in ids:
         item = store.get_dispatch(conn, org, key, lock=True)
         if item["status"] == "open" or (req and ports.request_id(item) != req["id"]):
+            if decision == "reassign" and item["status"] == "open":
+                raise ApiError(409, "INVALID_TRANSITION", "AI가 글을 확인하는 중이에요. 잠시 뒤 다시 눌러 주세요.")
             raise ApiError(409, "INVALID_TRANSITION")
         if commands.behind(item, inputs):
+            if decision == "reassign":
+                raise ApiError(409, "CARD_VERSION_CONFLICT", "보호자가 새 글을 남겨 정리하는 중이에요. 잠시 뒤 다시 눌러 주세요.",
+                               current_version=card["version"])
             raise ApiError(409, "CARD_VERSION_CONFLICT", current_version=card["version"])
+    if decision == "reassign":
+        # 같은 글의 다른 질문(형제 배정)을 아직 AI가 읽는 중이면 담당이 갈라지지 않게 막아요.
+        if conn.scalar(text("""
+            SELECT EXISTS (
+                SELECT FROM agent_dispatch d
+                JOIN agent_dispatch o ON (o.org_id,o.incident_id,o.input_version)=(d.org_id,d.incident_id,d.input_version)
+                WHERE d.org_id=:org AND d.id=ANY(:ids) AND o.id<>d.id AND o.seq IS NOT NULL AND o.status='open'
+            )
+        """), dict(org=org, ids=ids)):
+            raise ApiError(409, "INVALID_TRANSITION", "AI가 글을 확인하는 중이에요. 잠시 뒤 다시 눌러 주세요.")
+        # 보내기를 막는 보류는 그대로 두고 담당만 바꿔요. 멈춘 상태는 새 담당에게 그대로 이어져요.
+        return [dict(row) for row in links], []
     # shortcut: 배정 주인이 미해제 사유 조회를 제공하면 이 읽기만 교체한다. escalated에도 보류가 남을 수 있다.
     holds = conn.execute(text("""
         SELECT id,code FROM agent_holds WHERE org_id=:org AND dispatch_id=ANY(:ids) AND released_at IS NULL
@@ -877,7 +894,7 @@ def hand_over_class(connection, user, classroom_id, *, previous=None, arrived=No
 def reassign(user, card_id, body):
     if user.role != "director":
         raise ApiError(403, "FORBIDDEN_ROLE")
-    with locked(user, card_id) as (connection, card, req):
+    with locked(user, card_id, decision="reassign") as (connection, card, req):
         target = (
             connection.execute(
                 text("SELECT id,display_name FROM users WHERE id=:id AND org_id=:org AND role='teacher' AND is_active FOR SHARE"),
@@ -891,11 +908,15 @@ def reassign(user, card_id, body):
         # 답을 보냈거나 상담을 잡은 뒤 담임이 빠져 '배정 전'이 된 글은 마무리할 선생님을 정할 수 있어요.
         left = (card["status"] == "done" and card["assignee_id"] is None and req is not None
                 and req["status"] == "sent_or_booked")
-        if card["kind"] in ("director_report", "rule_proposal") or (card["status"] in ("done", "rejected") and not left):
-            raise ApiError(409, "INVALID_TRANSITION")
+        if card["kind"] == "director_report":
+            raise ApiError(409, "INVALID_TRANSITION", "원장 보고 카드는 담당을 바꿀 수 없어요.")
+        if card["kind"] == "rule_proposal":
+            raise ApiError(409, "INVALID_TRANSITION", "규칙 제안 카드는 담당을 바꿀 수 없어요.")
+        if card["status"] in ("done", "rejected") and not left:
+            raise ApiError(409, "INVALID_TRANSITION", "이미 끝난 글은 담당을 바꿀 수 없어요.")
         previous = card["assignee_id"]
         if card["links"] and previous == target["id"]:
-            raise ApiError(409, "ALREADY_DECIDED")
+            raise ApiError(409, "ALREADY_DECIDED", "이미 그 선생님이 맡고 있어요.")
         if req:
             req["assignee_id"] = target["id"]
             intake.assign(connection, user.org_id, req["id"], target["id"])
@@ -903,7 +924,7 @@ def reassign(user, card_id, body):
             store.hand_over_dispatches(
                 connection, user.org_id, sorted({r["dispatch_id"] for r in card["links"]}), target["id"]
             )
-        # 미해제 agent_holds는 locked에서 이미 차단했다.
+        # 멈춘 상태(agent_holds)는 풀지 않고 새 담당에게 그대로 이어져요.
         reset = _move(connection, card, req, target["id"])
         if left:
             preparation.hand_over(connection, user.org_id, req["id"], target["id"])
