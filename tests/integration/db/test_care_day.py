@@ -249,6 +249,7 @@ def test_added_message_keeps_the_day_unless_it_names_one(db_client, seeded_db, a
     review(seeded_db, event, replace(item, claim=claim))
     saved = listed(db_client, rid)
     assert saved["care_date"] == day(expected) and saved["care_checks"] == checks
+    assert row(rid)["care_date"] == (None if checks else TODAY() + timedelta(days=expected))
 
 
 def test_legacy_note_materials_use_the_care_day_and_supply_a_complete_care_view_row(db_client, seeded_db):
@@ -269,4 +270,3 @@ def test_legacy_note_materials_use_the_care_day_and_supply_a_complete_care_view_
         request = next(r for r in rows if str(r['id']) == rid)
         assert {'created_at', 'care_date', 'status', 'child_id', 'org_id'} <= set(request)
         assert view(conn, request)['care_date'] == tomorrow
-    assert row(rid)["care_date"] == (None if checks else TODAY() + timedelta(days=expected))
