@@ -2,13 +2,14 @@
 # 말투 기억 비교를 돌려요. 사용법: run_t47_tone_live.sh <offline|live|estimate> [추가 옵션]
 # offline·live는 버려도 되는 임시 PG 컨테이너를 띄우고 끝나면 지워요. live 키는 환경변수 OPENAI_API_KEY만 써요.
 set -Eeuo pipefail
+PY="${PYTHON:-python3}"
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 mode=${1:-}
 case "$mode" in
     offline|live|estimate) shift ;;
     *) echo "사용법: $0 <offline|live|estimate>" >&2; exit 2 ;;
 esac
-tool=(/Users/son/yuchion-wt/venv/bin/python tools/step4/t47_tone_memory_compare.py "--$mode")
+tool=("$PY" tools/step4/t47_tone_memory_compare.py "--$mode")
 export PYTHONPATH="apps/api:."
 [[ -d .venv/bin ]] && export PATH="$PWD/.venv/bin:$PATH"
 
@@ -25,7 +26,7 @@ else
     out=${OUT_DIR:-${TMPDIR:-/tmp}/t47_tone_offline}/offline.json
 fi
 
-container="yuchion-t47-tone-pg-$(/Users/son/yuchion-wt/venv/bin/python -c 'import secrets; print(secrets.token_hex(6))')"
+container="yuchion-t47-tone-pg-$("$PY" -c 'import secrets; print(secrets.token_hex(6))')"
 created=0
 cleanup() {
     local result=$?
