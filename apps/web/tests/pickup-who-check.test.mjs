@@ -35,7 +35,7 @@ const sectionSource = readFileSync('src/features/care/CareSection.tsx', 'utf8') 
 const careSectionMod = await fixture(sectionSource, {
   '@/api/care': `export const MISSING_LABEL = {}; export const SAID_LABEL = '보호자가 마지막에 보낸 글';
     export const careDay = (c) => c.care_date ?? '2026-12-30';
-    export const careByDay = (items) => ({ now: items.filter((x) => x.status === 'received' || x.status === 'assigned'), past: [], next: [] });
+    export const careByDay = (items) => ({ now: items.filter((x) => x.status === 'received' || x.status === 'assigned'), past: [], next: [], unknown: [] });
     export const careSaid = () => null; export const careSaidShort = (s) => s; export const careWas = () => '';
     export const useCareRequests = () => ({ data: globalThis.whoDirectorItems ?? [], isLoading: false, isError: false });
     export const useCareDecision = () => ({ isPending: false, mutate: () => {} });`,
