@@ -2,7 +2,7 @@
 
 ## 확인한 설정과 실제 호출 조건
 
-`SITES`의 모든 글 모델은 `LLM_MODEL_<역할>` → `LLM_MODEL_DEFAULT` → `gpt-6-luna` 순으로 이름을 고릅니다([코드](../../../../agents/llm.py#L72)). 아래 배포 값은 커밋된 `compose.yaml`과 `infra/team-server/.env.server.example`만 확인한 값입니다. 제출 서버의 실제 환경변수 값은 **태웅님 확인 필요**입니다.
+`SITES`의 모든 글 모델은 `LLM_MODEL_<역할>` → `LLM_MODEL_DEFAULT` → `gpt-6-luna` 순으로 이름을 고릅니다([코드](../../../../agents/llm.py#L72)). 아래 배포 값은 커밋된 `compose.yaml`과 `infra/team-server/.env.server.example`만 확인한 값입니다. 제출 서버(팀 서버)의 실제 값은 여섯 역할 모두 `gpt-6-luna`입니다. `LLM_MODEL_DEFAULT`·`LLM_MODEL_SUPERVISOR`·`LLM_MODEL_MEMORY`는 값을 직접 넣었고, `LLM_MODEL_GATHER`·`LLM_MODEL_DOCUMENT`·`LLM_MODEL_CHECKER`는 비워 두어 DEFAULT를 씁니다(12/31 태웅님 확인).
 
 | 역할 | `SITES` 자리 | 환경변수 | 코드 기본 모델 | 저장소 배포 설정 값 | A 구조 실제 동작과 근거 |
 | --- | --- | --- | --- | --- | --- |
