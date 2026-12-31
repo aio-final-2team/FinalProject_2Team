@@ -173,8 +173,9 @@ def test_split_without_a_carried_day_requires_a_date_when_parent_picked_one(db_c
         assert detail["care"]["care_date"] is None and detail["care"]["date_unclear"] is True
         mine = db_client.get(BASE + "/requests", headers=login(db_client, "parent01")).json()["items"]
         assert next(r for r in mine if r["id"] == str(pickup["id"]))["care_date"] is None
-        result = decide(db_client, str(pickup["id"]), "confirm", version=1, unregistered_pickup_ack=True)
+        result = decide(db_client, str(pickup["id"]), "confirm", version=1, pickup_check="guardian_call")
         assert result.status_code == 422
+        assert result.json()["error"]["details"]["field"] == "care_date"
     else:
         assert pickup["care_date"] == TODAY()
         assert "date" not in pickup["care_detail"].get("care_checks", [])
@@ -199,4 +200,4 @@ def test_split_date_is_decided_from_its_own_text_not_the_medicine_screen(db_clie
     run_all(seeded_db, pickup["id"], Reader(dict(pickup_name="김영희", pickup_relation="이모", care_date=str(read_day))))
     assert row(pickup["id"])["care_date"] == read_day
     assert listed(db_client, str(pickup["id"]))["date_unclear"] is False
-    assert decide(db_client, str(pickup["id"]), "confirm", unregistered_pickup_ack=True).status_code == 200
+    assert decide(db_client, str(pickup["id"]), "confirm", pickup_check="guardian_call").status_code == 200

@@ -425,7 +425,7 @@ def test_care_progress_keeps_separate_requests(seeded_db, scenario, decision):
     rid, teacher = create(X15), users.get_user(seed.TEACHER)
     linked = run_splits(seeded_db, rid, create)
     for action in (["confirm"] if decision == "confirm" else ["confirm", "complete"]):
-        care.decision(teacher, rid, CareDecisionIn(decision=action, version=1))
+        care.decision(teacher, rid, CareDecisionIn(decision=action, version=1, pickup_check="guardian_call"))
     rows = review_actions.listing(teacher, None, None, 1, 100)["items"]
     assert not [r for r in rows if r["target"]["source_id"] == str(rid)]
     with seeded_db.connect() as conn:
