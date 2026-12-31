@@ -24,7 +24,7 @@ from app.core.memory_context import dialogue_window
 from app.core.request_rules import RECLASSIFY_TYPES
 from app.modules.cards import commands as cards
 from app.modules.daily_notes import ports as notes
-from app.modules.documents import answer, ports, private_reply, tools
+from app.modules.documents import answer, ports, private_reply, search, tools
 from app.modules.documents.ports import calendar, documents, event_lines, forecast, law_article, meals, save_public_source
 from app.modules.orchestration import store
 from app.modules.orchestration.interfaces import CardDraft, Hold, HoldCode, Incident, RoleResult, WorkItem
@@ -445,8 +445,9 @@ def draft_answer(incident: Incident, item: WorkItem, sources: list[dict]) -> Rol
         seen = {c["chunk_id"] for c in candidates}
         try:
             with transaction() as conn:
-                groups = [documents(conn, scope.org_id, scope, job, kind, query)
-                          for query in _queries(masked["body"]) for kind in tools.allowed_doc_types(job)]
+                found = [(query, documents(conn, scope.org_id, scope, job, kind, query, limit=search.POOL))
+                         for query in _queries(masked["body"]) for kind in tools.allowed_doc_types(job)]
+            groups = [search.reorder(scope.org_id, query, rows, 8) for query, rows in found]
         except Exception as error:  # noqa: BLE001 - 덤으로 하는 찾기라, 실패하면 이미 쓴 답으로 끝낸다
             log.warning("자료 다시 찾기 실패 error_type=%s", type(error).__name__)
             return []

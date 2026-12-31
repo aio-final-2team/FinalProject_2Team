@@ -6,8 +6,9 @@ from datetime import datetime
 
 from sqlalchemy import text
 
+from agents import rerank
 from agents.guardrails.sensitive import mask_sensitive
-from app.core.constants import SAVED_ANSWER_MIN_SIMILARITY
+from app.core.constants import SAVED_ANSWER_MIN_FIT, SAVED_ANSWER_MIN_SIMILARITY
 from app.core.db import transaction
 from app.core.memory_rules import mask_child_names
 from app.core.schedule import KST
@@ -79,17 +80,36 @@ def remember_answer(user, card, req, content):
                 """), {"id": saved_id, "org": user.org_id, "doc": source})
 
 
+def _pick_saved_answer(question, rows, names):
+    if not rows:
+        return None, False
+    if rerank.enabled():
+        def clean(value):
+            return mask_sensitive(mask_child_names(value or "", names))
+
+        scores = rerank.fits(
+            question,
+            [dict(earlier_question=clean(row["question"]), approved_answer=clean(row["answer"])) for row in rows],
+            rerank.REUSABLE,
+        )
+        if scores is not None:
+            best = max(range(len(rows)), key=lambda at: scores[at])
+            return rows[best], scores[best] >= SAVED_ANSWER_MIN_FIT
+    return rows[0], rows[0]["similarity"] >= SAVED_ANSWER_MIN_SIMILARITY
+
+
 def find_saved_answer(req):
     if req["type"] != "inquiry" or not embedding.enabled():
         answer_search(req, "disabled")
         return None
     try:
-        vectors = embedding.embed([masked_question(req)])
+        question = masked_question(req)
+        vectors = embedding.embed([question])
         if len(vectors) != 1 or len(vectors[0]) != 1024:
             answer_search(req, "invalid_vector")
             return None
         with transaction() as connection:
-            row = connection.execute(text("""
+            rows = connection.execute(text("""
                 SELECT sa.question,sa.answer,sa.created_at AS approved_at,
                     1-(sa.question_embedding <=> CAST(:vector AS vector)) AS similarity FROM saved_answers sa
                 WHERE sa.org_id=:org AND (sa.classroom_id IS NULL OR sa.classroom_id=CAST(:class AS uuid))
@@ -103,18 +123,21 @@ def find_saved_answer(req):
                       OR (EXISTS (SELECT 1 FROM document_classrooms dc WHERE dc.org_id=:org AND dc.document_id=d.id)
                           AND NOT EXISTS (SELECT 1 FROM document_classrooms dc WHERE dc.org_id=:org
                                           AND dc.document_id=d.id AND dc.classroom_id=CAST(:class AS uuid)))))
-                ORDER BY sa.question_embedding <=> CAST(:vector AS vector),sa.created_at DESC,sa.id LIMIT 1
+                ORDER BY sa.question_embedding <=> CAST(:vector AS vector),sa.created_at DESC,sa.id LIMIT 10
             """), {"org": req["org_id"], "class": req["classroom_id"], "model": embedding.MODEL,
                    "version": embedding.VERSION, "vector": json.dumps(vectors[0]),
-                   "today": datetime.now(KST).date()}).mappings().one_or_none()
-        similarity = row["similarity"] if row else None
-        used = row is not None and similarity >= SAVED_ANSWER_MIN_SIMILARITY
-        answer_search(req, "used" if used else "below_threshold" if row else "no_match", similarity)
-        return {k:v for k,v in row.items() if k != "similarity"} if used else None
+                   "today": datetime.now(KST).date()}).mappings().all()
+            names = (list(connection.scalars(text("SELECT display_name FROM children WHERE org_id=:org"),
+                                             {"org": req["org_id"]}))
+                     if rows and rerank.enabled() else ())
     except Exception:
         answer_search(req, "search_failed")
         log.warning("승인 답 검색 실패. 이번 자료만으로 작성해요.")
         return None
+    row, used = _pick_saved_answer(question, rows, names)
+    similarity = row["similarity"] if row else None
+    answer_search(req, "used" if used else "below_threshold" if row else "no_match", similarity)
+    return {k: v for k, v in row.items() if k != "similarity"} if used else None
 
 
 def set_status(user, answer_id, status):

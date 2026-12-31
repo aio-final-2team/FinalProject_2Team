@@ -4,8 +4,8 @@
 백엔드 값 `classroom_id`(학부모 아이의 반; 원 전체 + 그 반 자료만. 교직원은 비움), `top_k`(기본 5).
 출력: `chunks[] { chunk_id, document_title, location, effective_from, content, score }`.
 
-지금은 **낱말 검색**이에요(11/23 결정). 질문을 낱말로 나눠(조사 떼기) 조각·제목·위치에 몇 개가 나오는지로
-점수(0~1)를 매겨요. 벡터 검색(bge-m3, `document_chunks.embedding`)은 T33에서 같은 함수 뒤에 붙여요.
+낱말 점수(질문을 낱말로 나눠 조각·제목·위치에 몇 개가 나오는지)와 벡터 점수(bge-m3, `document_chunks.embedding`)를 반씩 더해
+후보를 넓게 고르고(`POOL`), 후보마다 "이 글에 답이 있나"를 Jev에 물어 다시 줄 세워요(`reorder`). Jev를 못 쓰면 처음 순서 그대로예요.
 사용 중(`status = active`)이고 적재가 끝난(`ingest_status = succeeded`) 문서만, 적용 기간 안의 판만 찾아요.
 """
 
@@ -17,13 +17,17 @@ from uuid import UUID
 
 from sqlalchemy import text
 
+from agents import rerank
 from agents.graphs.missed_reads import MEANING, missed, missed_reads
+from agents.guardrails.sensitive import mask_sensitive
 from app.core.db import transaction
 from app.core.errors import ApiError
+from app.core.memory_rules import mask_child_names
 from app.core.schedule import KST
 from agents.guardrails.injection import suspicious_chunk, without_commands
 from . import audience, embedding
 
+POOL = 80  # Jev에 물어볼 후보 수. 한 원의 한 종류 자료가 대개 다 들어가요
 DOC_TYPES = ("notice", "schedule", "menu", "policy", "consult_timetable")
 # 낱말 끝에 붙는 조사·어미. 긴 것부터 떼요
 _TAILS = sorted(["은", "는", "이", "가", "을", "를", "에", "에서", "에게", "도", "의", "와", "과", "로", "으로", "까지", "부터",
@@ -67,7 +71,25 @@ def search_documents(user, kindergarten_id: str, doc_type: str, query: str, clas
     with transaction() as connection:
         rows = active_chunks(connection, user.org_id, [doc_type], classroom_id, today,
                              guardian=user.id if user.role == "parent" else None, vector=vector, for_reply=True)
-    return {"chunks": rank(rows, query, today, top_k, allowed_chunk_ids)}
+    return {"chunks": reorder(user.org_id, query, rank(rows, query, today, POOL, allowed_chunk_ids), top_k)}
+
+
+def reorder(org_id, query, ranked, top_k):
+    """후보를 '이 글에 답이 있나'의 확률 순으로 다시 세운다. DB 연결을 놓은 뒤 부른다. 같은 확률이면 처음 순서다."""
+    if len(ranked) < 2 or not rerank.enabled():
+        return ranked[:top_k]
+    with transaction() as connection:
+        names = connection.scalars(text("SELECT display_name FROM children WHERE org_id=:org"), {"org": org_id}).all()
+
+    def clean(value):
+        return mask_sensitive(mask_child_names(value or "", names))
+
+    scores = rerank.fits(clean(query), [dict(document=clean(row["document_title"]), section=clean(row["location"]),
+                                             text=clean(row["content"])[:900]) for row in ranked], rerank.ANSWERS)
+    if scores is None:
+        return ranked[:top_k]
+    order = sorted(range(len(ranked)), key=lambda at: -scores[at])
+    return [dict(ranked[at], score=round(scores[at], 3)) for at in order[:top_k]]
 
 
 def query_vector(query, *, strict=False):

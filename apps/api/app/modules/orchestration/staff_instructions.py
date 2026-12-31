@@ -24,7 +24,7 @@ from app.core.schedule import KST
 from app.modules.accounts.onboarding import _roster_classroom
 from app.modules.consents import consents
 from app.modules.consultations import audit, notes, preparation, slots
-from app.modules.documents import ports, reply_service, tools
+from app.modules.documents import ports, reply_service, search as doc_search, tools
 from app.modules.orchestration import entry, store
 from app.modules.orchestration.interfaces import CardDraft, Incident, RoleResult, WorkItem
 from app.modules.orchestration.scope import build_scope
@@ -82,9 +82,10 @@ class _Sources(tools.RequestToolbox):
 
 def _reply(owners, event, item, question):
     def search(kind, query):
+        trimmed = query[:tools.MAX_QUERY]
         with transaction() as conn:
-            return answer.masked_candidates(ports.documents(conn, event.org_id, event.scope, item.work_type, kind,
-                                                            query[:tools.MAX_QUERY]))
+            rows = ports.documents(conn, event.org_id, event.scope, item.work_type, kind, trimmed, limit=doc_search.POOL)
+        return answer.masked_candidates(doc_search.reorder(event.org_id, trimmed, rows, 8))
 
     req = dict(org_id=event.org_id, child_id=event.scope.child_id)
     about = supervisor.about(req)
