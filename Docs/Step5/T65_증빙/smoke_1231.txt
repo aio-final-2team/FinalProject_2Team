@@ -1,0 +1,9 @@
+# smoke 실행 기록 · 2026-12-31 12:00:09~12:00:18 KST
+# 서버 https://3-34-13-40.sslip.io · 판 f1b8fc7f5(11:45 배포) · DB 0079
+# 명령: SMOKE_LOGIN_ID=ym02.teacher01 SMOKE_NOTE_DATE=2026-12-27 tools/smoke.sh <서버> (비밀번호는 환경변수, 기록하지 않음)
+[TEST] health 통과
+[TEST] 담임 로그인 통과
+[TEST] 반 아이 목록 20명 통과
+[TEST] 초안 생성·상태 succeeded 통과
+[TEST] 알림장 목록 20개 통과 · smoke 성공
+# 종료 코드 0
