@@ -91,7 +91,25 @@ def test_face_check_shows_the_face_large_and_whole_photo_on_tap(live):
     body = page.locator("body").inner_text()
     assert "등록된 얼굴" not in body and "짐작 32%" in body  # 보호자 등록이 0명이어도 맞는 말만
     large.click()
-    page.get_by_role("dialog", name="사진 크게 보기").wait_for()
+    viewer = page.get_by_role("dialog", name="사진 크게 보기")
+    viewer.wait_for()
+    # 두 손가락으로 벌리면 사진이 커지고, 얼굴 상자는 사진 속 같은 자리에 남는다
+    viewer.locator("img").wait_for()
+    page.wait_for_timeout(500)
+    photo, mark = viewer.locator("img"), viewer.locator("img ~ *").first
+
+    def spot():
+        p, f = photo.bounding_box(), mark.bounding_box()
+        return p["width"], (f["x"] + f["width"] / 2 - p["x"]) / p["width"], (f["y"] + f["height"] / 2 - p["y"]) / p["height"]
+
+    before, r = spot(), photo.bounding_box()
+    x, y, hand = r["x"] + r["width"] / 2, r["y"] + r["height"] / 2, page.context.new_cdp_session(page)
+    for kind, gap in [("touchStart", 30), *(("touchMove", 30 + 6 * k) for k in range(1, 9))]:
+        hand.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": [{"x": x - gap, "y": y, "id": 0}, {"x": x + gap, "y": y, "id": 1}]})
+    hand.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+    page.wait_for_timeout(500)
+    after = spot()
+    assert after[0] > before[0] * 2 and max(abs(after[1] - before[1]), abs(after[2] - before[2])) < 0.01, (before, after)
     private(page)
 
 
