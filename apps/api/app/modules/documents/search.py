@@ -76,7 +76,7 @@ def search_documents(user, kindergarten_id: str, doc_type: str, query: str, clas
 
 def reorder(org_id, query, ranked, top_k):
     """후보를 '이 글에 답이 있나'의 확률 순으로 다시 세운다. DB 연결을 놓은 뒤 부른다. 같은 확률이면 처음 순서다."""
-    if len(ranked) < 2 or not rerank.enabled():
+    if not ranked or not rerank.enabled():
         return ranked[:top_k]
     with transaction() as connection:
         names = connection.scalars(text("SELECT display_name FROM children WHERE org_id=:org"), {"org": org_id}).all()

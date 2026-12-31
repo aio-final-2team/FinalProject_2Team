@@ -1,7 +1,9 @@
 """[TEST] Jev 자료 순서 다시 세우기와 승인된 답 고르기 단위 시험."""
 
 import json
+import threading
 from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import date
 from unittest.mock import Mock
 from uuid import uuid4
@@ -43,6 +45,11 @@ def _fake_tx(state, conn=None):
         yield conn if conn is not None else Mock()
     finally:
         state["open"] = False
+
+
+@pytest.fixture(autouse=True)
+def _reset_rerank_cooldown(monkeypatch):
+    monkeypatch.setattr(rerank, "_down_until", 0.0)
 
 
 @pytest.mark.parametrize("value", [None, "", "   "])
@@ -369,3 +376,129 @@ def test_saved_answer_masks_names_and_sensitive_before_jev(monkeypatch):
     sent = json.dumps(captured[0]["state"], ensure_ascii=False)
     for leaked in ("하늘", "노을", "010-1234-5678", "parent@example.invalid"):
         assert leaked not in sent
+
+
+def test_fits_skips_post_for_cooldown_then_retries_and_resets(monkeypatch):
+    now = [100.0]
+    monkeypatch.setattr(rerank, "monotonic", lambda: now[0])
+    monkeypatch.setenv("TYPESAFE_API_KEY", "test-key")
+    monkeypatch.setattr("app.core.db.holding", lambda: False)
+    post = Mock(side_effect=httpx.ReadTimeout("[TEST] timeout"))
+    monkeypatch.setattr(rerank.httpx, "post", post)
+
+    assert rerank.fits("[TEST] 질문", [{"text": "[TEST] 글"}], rerank.ANSWERS) is None
+    assert post.call_count == 1
+    assert rerank._down_until == 130.0
+
+    # 30초 안에는 post를 다시 부르지 않는다.
+    now[0] = 110.0
+    assert rerank.fits("[TEST] 질문", [{"text": "[TEST] 글"}], rerank.ANSWERS) is None
+    assert post.call_count == 1
+
+    # 쉬는 중에도 DB 연결 보유 검사는 먼저 수행한다.
+    monkeypatch.setattr("app.core.db.holding", lambda: True)
+    with pytest.raises(RuntimeError, match="DB 연결"):
+        rerank.fits("[TEST] 질문", [{"text": "[TEST] 글"}], rerank.ANSWERS)
+    assert post.call_count == 1
+
+    # 30초가 지나면 다시 부르고, 성공하면 쿨다운이 풀린다.
+    monkeypatch.setattr("app.core.db.holding", lambda: False)
+    now[0] = 130.0
+    post.side_effect = None
+    post.return_value = _response({"d0": {"noul": 0.75}})
+    assert rerank.fits("[TEST] 질문", [{"text": "[TEST] 글"}], rerank.ANSWERS) == [0.75]
+    assert post.call_count == 2
+    assert rerank._down_until == 0.0
+
+
+def test_more_runs_reorder_in_parallel_and_preserves_order(monkeypatch):
+    org, room, teacher, child = uuid4(), uuid4(), uuid4(), uuid4()
+    scope = Scope(org, room, teacher, date(2026, 12, 31), child_id=child, teacher_id=teacher)
+    event = Incident(org, uuid4(), "request", uuid4(), 1, "inquiry", scope, "[TEST]")
+    item = WorkItem(1, "inquiry")
+    kinds = ("notice", "schedule", "menu", "policy")
+    by_kind = {kind: [_doc((idx + 1) * 10, content=f"[TEST] {kind}", score=0.9)] for idx, kind in enumerate(kinds)}
+    state = {"open": False, "entries": 0}
+
+    monkeypatch.setattr(reply_service, "transaction", lambda: _fake_tx(state))
+    monkeypatch.setattr(reply_service, "request_input", lambda conn, inc: {
+        "id": inc.source_id, "org_id": org, "requester_id": teacher, "child_id": child,
+        "classroom_id": room, "type": "inquiry", "intent": "ask", "urgency": "normal",
+        "risk_level": "normal", "body": "[TEST] 간식 뭐예요?", "created_at": date(2026, 12, 31),
+    })
+    monkeypatch.setattr(reply_service.requests, "get_request", lambda *a, **kw: {
+        "id": event.source_id, "intent": "ask", "risk_level": "normal", "urgency": "normal",
+    })
+    monkeypatch.setattr(reply_service, "current_input", lambda *a: True)
+    monkeypatch.setattr(reply_service.ports, "other_child_names", lambda *a: [])
+    monkeypatch.setattr(reply_service, "read_earlier", lambda *a: None)
+    monkeypatch.setattr(reply_service, "_candidates", lambda *a: [])
+    monkeypatch.setattr(reply_service, "_queries", lambda body: ["[TEST] 간식"])
+    monkeypatch.setattr(reply_service.writing, "gather_on", lambda: False)
+    monkeypatch.setattr(reply_service.answer, "request_who", lambda req: {})
+    monkeypatch.setattr(reply_service.answer, "protected_names", lambda who: ())
+    monkeypatch.setattr(reply_service.answer, "references", lambda *a, **kw: {})
+    monkeypatch.setattr(reply_service.answer, "asked_on", lambda req: scope.today)
+    monkeypatch.setattr(reply_service, "_verify", lambda conn, s, job, ev: [])
+    monkeypatch.setattr(reply_service, "_photo_teacher_note", lambda *a: None)
+    monkeypatch.setattr(reply_service, "documents", lambda conn, o, s, job, kind, query, limit=8: by_kind[kind])
+
+    trace_var = ContextVar("test_more_trace", default=None)
+    barrier = threading.Barrier(4, timeout=2.0)
+    done = {cid: threading.Event() for cid in (10, 20, 30, 40)}
+    finished = []
+    finished_lock = threading.Lock()
+    seen_trace = []
+
+    def fake_reorder(o, query, rows, top_k):
+        assert state["open"] is False
+        assert top_k == 8
+        seen_trace.append(trace_var.get())
+        cid = rows[0]["chunk_id"]
+        barrier.wait()
+        # 40 → 30 → 20 → 10 역순으로 끝나도 결과 순서는 원래대로여야 한다.
+        if cid < 40:
+            assert done[cid + 10].wait(timeout=2.0)
+        with finished_lock:
+            finished.append(cid)
+        done[cid].set()
+        return rows[:top_k]
+
+    monkeypatch.setattr(reply_service.search, "reorder", fake_reorder)
+    extra = []
+
+    def fake_write(body, cands, writer, checker, **kw):
+        token = trace_var.set("trace-ok")
+        try:
+            extra.extend(kw["more"]())
+        finally:
+            trace_var.reset(token)
+        return {"text": "[TEST] 답", "no_evidence": True, "evidence": [], "check_result": {"passed": True, "attempt": 1}}
+
+    monkeypatch.setattr(reply_service.writing, "write_answer", fake_write)
+    reply_service.draft_answer(event, item, [])
+
+    assert finished == [40, 30, 20, 10]
+    assert seen_trace == ["trace-ok"] * 4
+    assert [row["chunk_id"] for row in extra] == [10, 20, 30, 40]
+
+
+def test_reorder_scores_single_candidate_with_jev(monkeypatch):
+    monkeypatch.setenv("TYPESAFE_API_KEY", "test-key")
+    monkeypatch.setattr("app.core.db.holding", lambda: False)
+    state = {"open": False, "entries": 0}
+    conn = Mock()
+    conn.scalars.return_value.all.return_value = []
+    monkeypatch.setattr(search, "transaction", lambda: _fake_tx(state, conn))
+    post = Mock(return_value=_response({"d0": {"noul": 0.1234}}))
+    monkeypatch.setattr(rerank.httpx, "post", post)
+
+    result = search.reorder(uuid4(), "[TEST] 질문", [_doc(1, score=0.95)], 8)
+    assert post.call_count == 1
+    assert len(result) == 1
+    assert result[0]["chunk_id"] == 1
+    assert result[0]["score"] == 0.123
+
+    assert search.reorder(uuid4(), "[TEST] 질문", [], 8) == []
+    assert post.call_count == 1
+    assert state["entries"] == 1

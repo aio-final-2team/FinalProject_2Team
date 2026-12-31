@@ -15,8 +15,8 @@ from agents.ask import _without_connection
 from agents.llm import keep_trace, model_call
 from agents.photos.jev import MODEL
 
-URL = "https://api.typesafe.ai/v1/systemone"
-BATCH, LANES, TIMEOUT = 24, 4, 4.0
+BATCH, LANES, TIMEOUT, COOLDOWN = 24, 4, 4.0, 30.0
+_down_until = 0.0
 ANSWERS = ("A parent or teacher of a Korean kindergarten asks `question`. Does `docs.{key}` contain the information that answers it, "
            "or the rule the kindergarten would follow to answer it? Paraphrases and indirect wording count. The same topic without the "
            "answer is no. When a general rule and a notice for one past date both match, the general rule is yes and the past notice is "
@@ -32,16 +32,21 @@ def enabled():
 
 def fits(question, docs, instructions):
     """docs와 같은 순서의 확률(0~1). 한 묶음이라도 못 받으면 순서를 반만 믿지 않도록 None이에요."""
+    global _down_until
     if not docs or not enabled():
         return None
     _without_connection("자료 순서")
+    if monotonic() < _down_until:
+        return None
     parts = [range(at, min(at + BATCH, len(docs))) for at in range(0, len(docs), BATCH)]
     started = monotonic()
     try:
         with ThreadPoolExecutor(min(LANES, len(parts)), thread_name_prefix="rerank") as pool:
             found = list(pool.map(keep_trace(lambda part: _ask(question, docs, part, instructions)), parts))
+        _down_until = 0.0
         return [value for part in found for value in part]
     except Exception as error:  # noqa: BLE001 - 순서를 다시 못 세워도 찾은 자료로 계속해요
+        _down_until = monotonic() + COOLDOWN
         logging.getLogger(__name__).warning("Jev rerank %s %.3fs", type(error).__name__, monotonic() - started)
         return None
 
