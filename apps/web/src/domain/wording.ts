@@ -11,7 +11,7 @@ export const ro = (w: string) => { const s = w.replace(/\s*\([^)]*\)$/, ""); con
 type PickupWho = { pickup_recheck?: boolean; pickup_name?: string | null; pickup_relation?: string | null };
 /** 등록된 보호자가 아닌 하원 요청에서 선생님께 보이는 말. 이름을 안 적은 것과 모르는 분이 오는 것을 나눠 말한다 */
 export const pickupCheck = ({ pickup_name, pickup_relation, pickup_recheck }: PickupWho) =>
-  pickup_recheck ? "요청에 적힌 분의 현재 등록 연결이 달라요. 보호자와 오신 분을 직접 확인한 방법을 남겨 주세요." :
+  pickup_recheck ? "요청한 뒤에 이 분의 등록이 바뀌었어요. 보호자나 오신 분께 직접 확인하고, 확인한 방법을 골라 주세요." :
   pickup_name?.trim() ? "등록되지 않은 분이 데리러 와요. 보호자께 먼저 확인해 주세요."
     : pickup_relation?.trim() ? "데리러 오는 분의 이름이 적혀 있지 않아요. 보호자께 확인해 주세요."
       : "데리러 오는 분이 적혀 있지 않아요. 보호자께 확인해 주세요.";

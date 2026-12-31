@@ -301,7 +301,7 @@ export function CareSheet({ c, busy, saved, fail, onClose, onAct }: { c: CareIte
                       <label htmlFor="care-actual-time" className="cap" style={{ fontWeight: 700, color: "var(--ink)" }}>실제 먹인 시각</label>
                       <button type="button" className="cap" style={{ color: "var(--ink2)", fontWeight: 600, textDecoration: "underline", minHeight: 32 }} onClick={() => { setActualTime(""); setResultLine(""); setEditTime(false); }}>시각 없이 기록</button>
                     </div>
-                    <p className="cap">{careDay(c)}에 먹인 시각이에요. 다른 날이면 요청 날짜를 먼저 확인해 주세요.</p>
+                    <p className="cap">{`${Number(careDay(c).slice(5, 7))}월 ${Number(careDay(c).slice(8, 10))}일`}에 먹인 시각이에요. 다른 날이면 요청 날짜를 먼저 확인해 주세요.</p>
                     <input id="care-actual-time" type="time" aria-label="실제 먹인 시각" className="field" value={actualTime} onChange={(e) => setActualTime(e.target.value)} />
                     <input type="text" aria-label="알림장에 남길 한 줄" className="field" maxLength={200} placeholder="알림장에 남길 한 줄 (선택)" value={resultLine} onChange={(e) => setResultLine(e.target.value)} />
                     <p className="cap">비우면 시각 없이 완료로 남겨요.</p>

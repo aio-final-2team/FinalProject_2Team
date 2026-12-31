@@ -207,7 +207,7 @@ test('[TEST] 마친 미등록 하원 시트에는 확인과 인계 기록이 모
 
 test('[TEST] 확인한 인계자의 등록이 바뀌면 원래 사람을 보존하고 직접 확인을 다시 골라요',()=>{
  const html=careV2Mod.renderSheet({...baseUnreg,unregistered_pickup:false,pickup_recheck:true,pickup_name:'하늘이 보호자',status:'assigned',next_action:'complete'});
- assert.match(html,/현재 등록 연결이 달라요/);
+ assert.match(html,/이 분의 등록이 바뀌었어요/);
  assert.match(html,/보내기 전에 무엇을 직접 확인했나요/);
  assert.match(html,/<button[^>]+disabled=""[^>]*>인계했어요<\/button>/);
 });

@@ -39,17 +39,17 @@ const base={id:'p',type:'pickup',status:'received',next_action:'confirm',updated
 test('[TEST] 4번: 아직 대조하지 못한 상태(pending)는 담임·원장 화면에서 빨간색이 아니라 보통 안내색으로 보여요',()=>{
  globalThis.pickupCare={...base,pickup_notice:{state:'pending',person:null,submitted_relation:null}};
  const tHtml=teacherList();
- assert.match(tHtml,/아직 대조하지 못했어요/);
- assert.doesNotMatch(tHtml,/var\(--danger\)[^>]*>[^<]*아직 대조하지 못했어요/);
- assert.match(tHtml,/var\(--ink2\)[^>]*>[^<]*아직 대조하지 못했어요/);
+ assert.match(tHtml,/같은지 아직 확인하지 못했어요/);
+ assert.doesNotMatch(tHtml,/var\(--danger\)[^>]*>[^<]*같은지 아직 확인하지 못했어요/);
+ assert.match(tHtml,/var\(--ink2\)[^>]*>[^<]*같은지 아직 확인하지 못했어요/);
 
  const dList=renderToStaticMarkup(createElement(CareSection,{all:true}));
- assert.match(dList,/text-ink2[^>]*>[^<]*아직 대조하지 못했어요/);
- assert.doesNotMatch(dList,/text-danger[^>]*>[^<]*아직 대조하지 못했어요/);
+ assert.match(dList,/text-ink2[^>]*>[^<]*같은지 아직 확인하지 못했어요/);
+ assert.doesNotMatch(dList,/text-danger[^>]*>[^<]*같은지 아직 확인하지 못했어요/);
 
  const dSheet=renderToStaticMarkup(createElement(Original,{id:'p',type:'pickup'}));
- assert.match(dSheet,/text-ink2[^>]*>[^<]*아직 대조하지 못했어요/);
- assert.doesNotMatch(dSheet,/text-danger[^>]*>[^<]*아직 대조하지 못했어요/);
+ assert.match(dSheet,/text-ink2[^>]*>[^<]*같은지 아직 확인하지 못했어요/);
+ assert.doesNotMatch(dSheet,/text-danger[^>]*>[^<]*같은지 아직 확인하지 못했어요/);
 });
 
 test('[TEST] 4번: 실제 차이(different)와 판단 불가(unclear)는 계속 강조색(danger)으로 보여요',()=>{
