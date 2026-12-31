@@ -72,3 +72,12 @@ test('[TEST] 버스 하원과 사람 원문이 다르면 고른 하원 방법을
  assert.match(html,/글에는 “엄마”/);assert.match(html,/고른 하원 방법은 통학버스예요/);
  assert.match(html,/하원 방법과 오는 분/);assert.doesNotMatch(html,/고른 분은 칸에 적힌 분/);
 });
+
+test('[TEST] 고른 분 이름과 관계의 끝 글자에 맞춰 말끝을 붙여요',async()=>{
+ const {pickupNotice}=await fixture(readFileSync('src/features/care/pickupNotice.ts','utf8'));
+ const say=(pickup_name,pickup_relation)=>pickupNotice({pickup_name,pickup_relation,pickup_notice:{state:'different',person:'고모',submitted_relation:null}});
+ assert.match(say('하늘이 보호자','other'),/고른 분은 하늘이 보호자 · 그 밖의 보호자예요\./);
+ assert.match(say('김하늘','삼촌'),/고른 분은 김하늘 · 삼촌이에요\./);
+ assert.match(say(null,null),/고른 분은 칸에 적힌 분이에요\./);
+ assert.match(pickupNotice({pickup_relation:'father',pickup_notice:{state:'different',person:null,submitted_relation:'mother'}}),/등록된 관계는 “아빠”예요\./);
+});
