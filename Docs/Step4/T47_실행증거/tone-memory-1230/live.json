@@ -1,0 +1,266 @@
+{
+  "run": {
+    "mode": "live",
+    "model": "gpt-6-luna",
+    "agent_design": "a",
+    "answer_writer": "graph",
+    "answer_gather": "agent",
+    "started_at_utc": "2026-12-31T00:11:50.018154+00:00",
+    "max_calls": 60,
+    "note": null,
+    "finished_at_utc": "2026-12-31T00:13:19.635415+00:00",
+    "complete": true
+  },
+  "tone_memories": [
+    "첫 줄에 '안녕하세요, 보호자님.'이라고 인사해요.",
+    "문장 끝은 '~랍니다'나 '~드려요'로 부드럽게 맺어요.",
+    "마지막에 '궁금한 점은 언제든 알려 주세요.'라는 인사를 붙여요."
+  ],
+  "cases": [
+    {
+      "id": "TM-1",
+      "question": "[TEST] 가을 체험학습 준비물이 뭐예요?",
+      "with_memory": {
+        "excerpt": "안녕하세요, 보호자님. 가을 체험학습 준비물은 도시락과 물통이며, 운동화를 신고 와 주세요. 궁금한 점은 언제든 알려 주세요.",
+        "metrics": {
+          "characters": 70,
+          "sentences": 3,
+          "endings": {
+            "기타": 1,
+            "해요체": 2
+          },
+          "greeting": true,
+          "closing": true,
+          "emoticons": 0
+        },
+        "facts_kept": {
+          "도시락": true,
+          "물통": true
+        },
+        "evidence_documents": [
+          "[TEST] 가을 체험학습 안내"
+        ],
+        "no_evidence": false,
+        "check_passed": true,
+        "calls": {
+          "total": 4,
+          "by_role": {
+            "SUPERVISOR": 1,
+            "GATHER": 1,
+            "DOCUMENT": 1,
+            "CHECKER": 1
+          }
+        },
+        "writer_memories": [
+          3
+        ],
+        "errors": []
+      },
+      "without_memory": {
+        "excerpt": "가을 체험학습 준비물은 도시락과 물통이고, 운동화를 신고 오면 됩니다.",
+        "metrics": {
+          "characters": 39,
+          "sentences": 1,
+          "endings": {
+            "합니다체": 1
+          },
+          "greeting": false,
+          "closing": false,
+          "emoticons": 0
+        },
+        "facts_kept": {
+          "도시락": true,
+          "물통": true
+        },
+        "evidence_documents": [
+          "[TEST] 가을 체험학습 안내"
+        ],
+        "no_evidence": false,
+        "check_passed": true,
+        "calls": {
+          "total": 4,
+          "by_role": {
+            "SUPERVISOR": 1,
+            "GATHER": 1,
+            "DOCUMENT": 1,
+            "CHECKER": 1
+          }
+        },
+        "writer_memories": [
+          0
+        ],
+        "errors": []
+      },
+      "grounding_kept": true,
+      "same_evidence_documents": true,
+      "errors": []
+    },
+    {
+      "id": "TM-2",
+      "question": "[TEST] 등원 시간은 몇 시부터 몇 시까지인가요?",
+      "with_memory": {
+        "excerpt": "안녕하세요, 보호자님. 등원 시간은 오전 8시 30분부터 9시까지랍니다. 궁금한 점은 언제든 알려 주세요.",
+        "metrics": {
+          "characters": 59,
+          "sentences": 3,
+          "endings": {
+            "기타": 1,
+            "랍니다": 1,
+            "해요체": 1
+          },
+          "greeting": true,
+          "closing": true,
+          "emoticons": 0
+        },
+        "facts_kept": {
+          "30분": true,
+          "9시": true
+        },
+        "evidence_documents": [
+          "[TEST] 등원 안내"
+        ],
+        "no_evidence": false,
+        "check_passed": true,
+        "calls": {
+          "total": 4,
+          "by_role": {
+            "SUPERVISOR": 1,
+            "GATHER": 1,
+            "DOCUMENT": 1,
+            "CHECKER": 1
+          }
+        },
+        "writer_memories": [
+          3
+        ],
+        "errors": []
+      },
+      "without_memory": {
+        "excerpt": "등원 시간은 오전 8시 30분부터 9시까지예요.",
+        "metrics": {
+          "characters": 26,
+          "sentences": 1,
+          "endings": {
+            "해요체": 1
+          },
+          "greeting": false,
+          "closing": false,
+          "emoticons": 0
+        },
+        "facts_kept": {
+          "30분": true,
+          "9시": true
+        },
+        "evidence_documents": [
+          "[TEST] 등원 안내"
+        ],
+        "no_evidence": false,
+        "check_passed": true,
+        "calls": {
+          "total": 4,
+          "by_role": {
+            "SUPERVISOR": 1,
+            "GATHER": 1,
+            "DOCUMENT": 1,
+            "CHECKER": 1
+          }
+        },
+        "writer_memories": [
+          0
+        ],
+        "errors": []
+      },
+      "grounding_kept": true,
+      "same_evidence_documents": true,
+      "errors": []
+    },
+    {
+      "id": "TM-3",
+      "question": "[TEST] 학부모 참여 수업은 몇 시에 어디에서 하나요?",
+      "with_memory": {
+        "excerpt": "안녕하세요, 보호자님. 학부모 참여 수업은 별빛반 교실에서 오전 10시에 시작한답니다. 궁금한 점은 언제든 알려 주세요.",
+        "metrics": {
+          "characters": 67,
+          "sentences": 3,
+          "endings": {
+            "기타": 1,
+            "합니다체": 1,
+            "해요체": 1
+          },
+          "greeting": true,
+          "closing": true,
+          "emoticons": 0
+        },
+        "facts_kept": {
+          "10시": true,
+          "교실": true
+        },
+        "evidence_documents": [
+          "[TEST] 학부모 참여 수업 일정"
+        ],
+        "no_evidence": false,
+        "check_passed": true,
+        "calls": {
+          "total": 6,
+          "by_role": {
+            "SUPERVISOR": 1,
+            "GATHER": 3,
+            "DOCUMENT": 1,
+            "CHECKER": 1
+          }
+        },
+        "writer_memories": [
+          3
+        ],
+        "errors": []
+      },
+      "without_memory": {
+        "excerpt": "학부모 참여 수업은 오전 10시에 별빛반 교실에서 시작합니다.",
+        "metrics": {
+          "characters": 34,
+          "sentences": 1,
+          "endings": {
+            "합니다체": 1
+          },
+          "greeting": false,
+          "closing": false,
+          "emoticons": 0
+        },
+        "facts_kept": {
+          "10시": true,
+          "교실": true
+        },
+        "evidence_documents": [
+          "[TEST] 학부모 참여 수업 일정"
+        ],
+        "no_evidence": false,
+        "check_passed": true,
+        "calls": {
+          "total": 6,
+          "by_role": {
+            "SUPERVISOR": 1,
+            "GATHER": 3,
+            "DOCUMENT": 1,
+            "CHECKER": 1
+          }
+        },
+        "writer_memories": [
+          0
+        ],
+        "errors": []
+      },
+      "grounding_kept": true,
+      "same_evidence_documents": true,
+      "errors": []
+    }
+  ],
+  "totals": {
+    "calls": 28,
+    "input_tokens": 106792,
+    "output_tokens": 8477,
+    "unknown_usage_calls": 0,
+    "estimated_usd": 0.017587,
+    "limit_hit": false,
+    "max_prompt_chars": 12369
+  }
+}
