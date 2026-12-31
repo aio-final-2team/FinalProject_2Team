@@ -5,9 +5,8 @@ from sqlalchemy import text
 from app.api.labels import PARENT_LABELS, parent_label
 from app.core.care import unregistered_pickup_key
 from app.core.constants import (CARE_REQUEST_TYPES, CARE_MESSAGE_NOTICE, CARE_UPDATED_NOTICE, DIRECTOR_NOTE_NOTICE,
-                                UNREGISTERED_PICKUP_CHECK,
                                 care_done_body, care_report_body, care_undone_body, consultation_booking_body, notification_title,
-                                rejection_body)
+                                rejection_body, unregistered_pickup_notice_body)
 from app.core.schedule import IMMEDIATE_KINDS, KST, deliver_after
 from app.modules.notifications import audit
 
@@ -166,12 +165,14 @@ def notify_event(connection, event, req, card):
         elif event["detail"].get("care_decision") == "undo":
             # 완료 알림을 받은 보호자가 약을 먹었거나 아이가 인계된 줄 알지 않게 바로 알려요.
             enqueue(connection, event, req, req["requester_id"], "care_undone",
-                    care_undone_body(req["type"], event["detail"]["reason_text"]))
+                    care_undone_body(req["type"], event["detail"]["reason_text"],
+                                     actual_time=event["detail"].get("undone_actual_time"), actual_at=event["detail"].get("undone_actual_at"), at=event["created_at"]))
         elif event["detail"].get("unregistered_pickup"):
             director = connection.scalar(text(
                 "SELECT id FROM users WHERE org_id=:org AND role='director' AND is_active ORDER BY id LIMIT 1"),
                 {"org": req["org_id"]})
-            enqueue(connection, event, req, director, "care_requested", UNREGISTERED_PICKUP_CHECK,
+            enqueue(connection, event, req, director, "care_requested",
+                    unregistered_pickup_notice_body(event["detail"].get("pickup_check")),
                     dedupe_key=unregistered_pickup_key(req["id"], event["detail"].get("pickup_snapshot", {})))
         elif action == "escalated" and card and card["kind"] == "director_report":
             director = connection.scalar(text(
@@ -197,7 +198,8 @@ def notify_event(connection, event, req, card):
             enqueue(connection, event, req, req["requester_id"],
                     "care_confirmed" if to == "assigned" else "completed",
                     care_done_body(parent_label(to, req["type"], req["assignee_id"]),
-                                   req.get("care_date") or req["created_at"].astimezone(KST).date(), event["created_at"]))
+                                   req.get("care_date") or req["created_at"].astimezone(KST).date(), event["created_at"],
+                                   actual_time=event["detail"].get("actual_time"), actual_at=event["detail"].get("actual_at")))
         return
     if action == "message_added":
         from app.modules.orchestration import store

@@ -39,6 +39,7 @@ class OpenCardCare(BaseModel):
     pickup_name: str | None = Field(default=None, max_length=100)
     pickup_relation: str | None = Field(default=None, max_length=100)
     pickup_time: str | None = Field(default=None, max_length=100)
+    pickup_method: Literal["person", "bus"] | None = None
 
 
 class OpenCard(BaseModel):
@@ -81,6 +82,7 @@ class SendCare(BaseModel):
     pickup_name: str | None = None
     pickup_relation: str | None = None
     pickup_time: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    pickup_method: Literal["person", "bus"] | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class SendMed(BaseModel):

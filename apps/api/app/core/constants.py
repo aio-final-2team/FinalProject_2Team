@@ -1,6 +1,7 @@
 """모의·DB 백엔드가 함께 쓰는 알림 문구와 요청 유형이에요."""
 
 from app.core.schedule import KST
+from datetime import datetime
 
 CONSULTATION_WINDOW_DAYS = 14  # 오늘부터 상담을 잡을 수 있는 마지막 날까지예요.
 
@@ -64,15 +65,23 @@ def care_report_body(request_type, urgent):
     return f"{name} 요청에 {'긴급한' if urgent else '원장님이 볼'} 내용이 있어요. {'먼저 ' if urgent else ''}확인해 주세요."
 
 
-def care_done_body(label, day, at):
+def care_done_body(label, day, at, *, actual_time=None, actual_at=None):
     """확인·완료 알림의 글이에요. 할 날이 누른 날과 다르면 그 날짜를 앞에 적어, 지난 일을 오늘 한 것으로 읽지 않게 해요."""
-    return label if day == at.astimezone(KST).date() else f"{day.month}월 {day.day}일 요청 · {label}"
+    if actual_at and actual_time:
+        dose_day = datetime.fromisoformat(actual_at).astimezone(KST).date()
+        prefix = f"{dose_day.month}월 {dose_day.day}일 " if dose_day != at.astimezone(KST).date() else ""
+        return f"{prefix}{actual_time} {label}"
+    head = f"{actual_time} {label}" if actual_time else label
+    return head if day == at.astimezone(KST).date() else f"{day.month}월 {day.day}일 요청 · {head}"
 
 
-def care_undone_body(request_type, reason_text):
+def care_undone_body(request_type, reason_text, *, actual_time=None, actual_at=None, at=None):
     """선생님이 잘못 누른 완료를 되돌렸을 때 요청한 보호자에게 가는 글이에요. 아직 끝나지 않았다는 것을 먼저 적어요."""
     name, before = ("투약", "투약 전") if request_type == "medication" else ("하원", "하원 전")
-    return f"선생님이 {name} 완료를 되돌렸어요. 아직 {before}이에요. 이유: {reason_text}"
+    date = datetime.fromisoformat(actual_at).astimezone(KST).date() if actual_at else None
+    prefix = f"{date.month}월 {date.day}일 " if date and at and date != at.astimezone(KST).date() else ""
+    what = f"{prefix}{actual_time} {name}" if actual_time and request_type == "medication" else name
+    return f"선생님이 {what} 완료를 되돌렸어요. 아직 {before}이에요. 이유: {reason_text}"
 
 
 def korean_when(at):
@@ -122,6 +131,18 @@ NOTE_REQUEST_TYPES = CARE_REQUEST_TYPES
 LATE_NOTE_REQUEST_NOTICE = "초안 뒤에 보호자 요청이 왔어요. 아이 알림장을 확인해 주세요."
 MEDICATION_FIELDS = ("medication_name", "medication_dose", "medication_time")
 UNREGISTERED_PICKUP_CHECK = "미등록 인계자 확인"
+PICKUP_CHECK_LABELS = {
+    "guardian_call": "보호자 전화 확인",
+    "guardian_direct": "보호자 직접 확인",
+    "id_checked": "오신 분 신분 확인",
+    "both": "보호자·신분 모두 확인",
+}
+
+
+def unregistered_pickup_notice_body(method=None):
+    """미등록 인계자 원장 알림 본문. 확인 방법이 있으면 고정 문구 뒤에 짧게 붙여요."""
+    label = PICKUP_CHECK_LABELS.get(method)
+    return f"{UNREGISTERED_PICKUP_CHECK} · {label}" if label else UNREGISTERED_PICKUP_CHECK
 CARE_MESSAGE_NOTICE = "보호자가 내용을 추가했어요. 다시 확인해 주세요."
 CARE_UPDATED_NOTICE = "보호자가 입력을 수정했어요. 다시 확인해 주세요."
 REJECTION_RULE_THRESHOLD = 3

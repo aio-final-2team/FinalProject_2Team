@@ -4,19 +4,49 @@ from uuid import UUID
 
 from app.core.schedule import KST
 from app.core.care_date import care_day
-from app.core.care import LIST_KEYS, sort_minute, care_view, check_decision, check_parent_change, edited_title, request_intent, result_line, updated_detail, with_said_over
+from app.core.care import LIST_KEYS, sort_minute, care_view, medication_actual_at, check_decision, check_parent_change, edited_title, request_intent, result_line, updated_detail, with_said_over
 from app.core.constants import CARE_REQUEST_TYPES, UNREGISTERED_PICKUP_CHECK
 from app.core.errors import ApiError
+from app.core.pickup_notice import READ, SENT_RELATION, decorate, registered_detail
 from app.mock import seed, store
 
 
+def _outbound_bus(org_id, child_id):
+    if not child_id:
+        return None
+    state = store.state()
+    stop_id = state.bus_stop_children.get((child_id, "outbound"))
+    if stop_id is None:
+        return None
+    for route in state.bus_routes.values():
+        if route["org_id"] != org_id:
+            continue
+        stop = next((s for s in route["stops"] if s["id"] == stop_id), None)
+        if stop is not None:
+            return {"route_name": route["name"], "stop_name": stop["name"]}
+    return None
+
+
 def view(req):
-    result = {**care_view([e.__dict__ for e in store.events_of(req.id)], req.type, req.care_detail),
+    users = store.state().users
+    events = [{**e.__dict__, "actor_name": users[e.actor_id].display_name if e.actor_id in users else None}
+              for e in store.events_of(req.id)]
+    needs_bus = req.type == "pickup" and (
+        req.care_detail.get("pickup_method") == "bus"
+        or any((e["detail"].get("pickup_snapshot") or {}).get("pickup_method") == "bus" for e in events)
+    )
+    outbound_bus = _outbound_bus(req.org_id, req.child_id) if needs_bus else None
+    result = {**care_view(events, req.type, req.care_detail, outbound_bus=outbound_bus),
               "care_date": care_day(vars(req)),
               "date_unclear": bool(req.care_detail.get("split_date_unclear") and "date" in req.care_detail.get("care_checks", ()))}
+    if req.type == "pickup" and req.status in ("received", "assigned") and result.get("pickup_method") != "bus" and result.get("pickup_guardian_id"):
+        person = next((u for u in users.values() if str(u.id) == str(result["pickup_guardian_id"])), None)
+        child = store.state().children.get(req.child_id)
+        result["pickup_recheck"] = not (person and person.is_active and person.role == "parent" and person.org_id == req.org_id
+                                          and child and person.id in child.guardian_ids)
     if last := result["last_word"]:
         last["body"] = next(m.body for m in store.state().messages if m.id == last["message_id"])
-    return result
+    return decorate(req.type, req.care_detail, result, created_at=req.created_at, active=req.status in ("received", "assigned"))
 
 
 def relation_of(child_id, guardian_id):
@@ -33,11 +63,14 @@ def guardians(user, child_id):
             store.deny(user)
     else:
         store.classroom_in_scope(user, child.classroom_id)
+    bus = _outbound_bus(user.org_id, child_id)
     return {"items": sorted([{"id": u.id, "display_name": u.display_name,
                               "relation": relation_of(child_id, u.id)}
                              for u in store.state().users.values() if u.id in child.guardian_ids
                              and u.org_id == child.org_id and u.is_active and u.role == "parent"],
-                            key=lambda u: (u["display_name"], str(u["id"])))}
+                            key=lambda u: (u["display_name"], str(u["id"]))),
+            "outbound_bus_assigned": bus is not None,
+            "outbound_bus_stop_name": bus["stop_name"] if bus else None}
 
 
 def validate_guardian(user, child_id, guardian_id):
@@ -53,24 +86,37 @@ def decision(user, request_id, body):
         req = store.request_in_scope(user, request_id)
         current = view(req)
         target = check_decision(req.type, req.status, current, body)
+        actual_at = medication_actual_at(current, body.actual_time, body.actual_date) if target and req.type == "medication" and body.decision == "complete" else None
         snapshot = {}
+        snapshot_changed = False
         if target and req.type == "pickup" and body.decision == "confirm":
-            snapshot = {k: current.get(k) for k in ("pickup_guardian_id", "pickup_name", "pickup_relation")}
+            before_identity = {k: current.get(k) for k in ("pickup_guardian_id", "pickup_name", "pickup_relation")}
+            snapshot = dict(before_identity)
             if body.pickup_guardian_id is not None:
                 snapshot = validate_guardian(user, req.child_id, body.pickup_guardian_id)
+            if current.get("pickup_method") is not None:
+                snapshot["pickup_method"] = current["pickup_method"]
+            snapshot_changed = any(snapshot.get(k) != v for k, v in before_identity.items())
         if target:
+            if snapshot_changed:
+                req.care_detail.pop(READ, None)
             req.assignee_id = user.id
             action = {"confirm": "checked", "complete": "completed", "reject": "dismissed", "undo": "checked"}[body.decision]
             store.set_request_status(req, target, action=action,
                                      actor_type="user", actor_id=user.id, care_decision=body.decision,
                                      version=current["version"], pickup_snapshot=snapshot,
+                                     **({"pickup_check": body.pickup_check} if body.pickup_check else {}),
+                                     **({"bus_check": True} if body.bus_check else {}),
                                      **({"reason_text": body.reason_text.strip()} if body.decision in ("reject", "undo") else {}),
-                                     **({"result_line": result_line(req.type, body.result_line)}
+                                     **({"actual_time": body.actual_time, "actual_at": actual_at} if actual_at else {}),
+                                     **({"undone_actual_time": current["actual_time"], "undone_actual_at": current.get("actual_at")} if body.decision == "undo" and current.get("actual_time") else {}),
+                                     **({"result_line": result_line(req.type, body.result_line, actual_time=body.actual_time, actual_at=actual_at)}
                                         if body.decision == "complete" else {}))
             if body.decision == "confirm" and current["unregistered_pickup"]:
                 store.add_event(req, "checked", actor_type="user", actor_id=user.id,
                                 unregistered_pickup=True, label=UNREGISTERED_PICKUP_CHECK, version=current["version"],
-                                pickup_snapshot=snapshot)
+                                pickup_snapshot=snapshot,
+                                **({"pickup_check": body.pickup_check} if body.pickup_check else {}))
             if body.decision == "undo":
                 req.closed_at = None
             if body.decision in ("confirm", "reject", "complete", "undo"):
@@ -104,9 +150,17 @@ def update(user, request_id, body):
                 raise ApiError(422, "VALIDATION_FAILED", field="care_date")
         detail, fields = updated_detail(req.type, req.care_detail, body)
         if req.type == "pickup" and detail.get("pickup_guardian_id"):
-            detail.update(validate_guardian(user, req.child_id, UUID(detail["pickup_guardian_id"])))
+            if "pickup_guardian_id" in fields:
+                detail.pop(SENT_RELATION, None)
+            detail = registered_detail(detail, validate_guardian(user, req.child_id, UUID(detail["pickup_guardian_id"])), relation_sent="pickup_relation" in fields)
+        if "pickup_guardian_id" in fields and not detail.get("pickup_guardian_id"):
+            detail.pop(SENT_RELATION, None)
+        if req.type == "pickup" and (set(fields) - {"pickup_time"}):
+            detail.pop(READ, None)
+        if getattr(body, "pickup_method", None) == "bus":
+            detail.pop(SENT_RELATION, None)
         identity = {k: v for k, v in detail.items() if k != "pickup_time"}
-        changed_pickup = req.type == "pickup" and not detail.get("pickup_guardian_id") and any(
+        changed_pickup = req.type == "pickup" and detail.get("pickup_method") != "bus" and not detail.get("pickup_guardian_id") and any(
             v != req.care_detail.get(k) for k, v in identity.items())
         req.care_detail = with_said_over(req.type, detail, req.care_detail, current["last_word"])
         req.care_date = body.care_date or req.care_date
