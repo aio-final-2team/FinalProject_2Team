@@ -4,6 +4,8 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tansta
 import { api } from "@/api/client";
 import { useClassPhotos } from "@/api/classPhotos";
 import { SAID_LABEL, careSaid, careSaidShort, useCareRequests, type CareItem } from "@/api/care";
+import { needsBusCheck, busCheckShort, pickupCheckShort } from "@/domain/wording";
+import { pickupCheckSummary } from "@/features/care/pickupCheck";
 import { usePhotoUrl } from "@/api/feed";
 import { Back, Chev } from "./Icons";
 import { CARE_TYPE, CareSheet, careWasLine, careWhat, careWhen, useCareAct } from "./CareV2";
@@ -164,14 +166,18 @@ export default function ChildV2() {
           <h1 className="dp" style={{ fontSize: 28, lineHeight: "36px" }}>{nm}</h1>
         </div>
 
-        {open.map((c) => (
-          <section key={c.id} className="card" style={{ background: "var(--blue-fill)", color: "#fff", gap: 10 }}>
-            <p style={{ fontWeight: 700, fontSize: 14 }}>{careSaid(c) ? `${CARE_TYPE[c.type]} · ${SAID_LABEL}` : `${careWhen(c)} ${CARE_TYPE[c.type]}`}</p>
-            <p className="dp" style={{ fontSize: 20, lineHeight: "28px", wordBreak: "keep-all", overflowWrap: "anywhere" }}>{careSaid(c) ? careSaidShort(careSaid(c)!.body) : careWhat(c)}</p>
-            {careSaid(c) && <p className="num" style={{ fontSize: 14 }}>{careWasLine(c)}</p>}
-            <button type="button" className="btn" style={{ background: "#fff", color: "var(--on-white)", height: 48 }} onClick={() => setSheet(c)}>{c.next_action === "confirm" ? "내용 확인하기" : c.type === "medication" ? "투약 완료 기록" : "인계 기록"}</button>
-          </section>
-        ))}
+        {open.map((c) => {
+          const unreg = needsBusCheck(c) ? `${busCheckShort(c)} · 확인 필요` : pickupCheckSummary(c, pickupCheckShort(c));
+          return (
+            <section key={c.id} className="card" style={{ background: "var(--blue-fill)", color: "#fff", gap: 10 }}>
+              <p style={{ fontWeight: 700, fontSize: 14 }}>{careSaid(c) ? `${CARE_TYPE[c.type]} · ${SAID_LABEL}` : `${careWhen(c)} ${CARE_TYPE[c.type]}`}</p>
+              <p className="dp" style={{ fontSize: 20, lineHeight: "28px", wordBreak: "keep-all", overflowWrap: "anywhere" }}>{careSaid(c) ? careSaidShort(careSaid(c)!.body) : careWhat(c)}</p>
+              {careSaid(c) && <p className="num" style={{ fontSize: 14 }}>{careWasLine(c)}</p>}
+              {unreg && <p style={{ fontSize: 13, fontWeight: 700, opacity: 0.95 }}>{unreg}</p>}
+              <button type="button" className="btn" style={{ background: "#fff", color: "var(--on-white)", height: 48 }} onClick={() => setSheet(c)}>{c.next_action === "confirm" ? "내용 확인하기" : c.type === "medication" ? "투약 완료 기록" : "인계 기록"}</button>
+            </section>
+          );
+        })}
 
         <CareNotes key={id} notes={kid?.care_notes ?? []} />
 
@@ -214,7 +220,7 @@ export default function ChildV2() {
         </Link>
       </main>
 
-      {sheet && <CareSheet c={sheet} busy={busy} fail={fail} onClose={() => { clear(); setSheet(null); }} onAct={(d, why) => act(sheet, d, why, { stale: () => setSheet(null), done: () => { if (d !== "confirm") setDone((v) => ({ ...v, [sheet.id]: d })); setSheet(null); } })} />}
+      {sheet && <CareSheet c={sheet} busy={busy} fail={fail} onClose={() => { clear(); setSheet(null); }} onAct={(d, why, check, extra) => act(sheet, d, why, { pickup_check: check, bus_check: extra?.bus_check, actual_time: extra?.actual_time, actual_date: extra?.actual_date, result_line: extra?.result_line, stale: () => setSheet(null), done: () => { if (d !== "confirm") setDone((v) => ({ ...v, [sheet.id]: d })); setSheet(null); } })} />}
       {writing && <RecordSheet preset={[id]} onClose={() => setWriting(false)} />}
       {view !== null && <PhotoViewer photos={photos} start={view} onClose={() => setView(null)} name={name} returnTo={`child:${id}`} />}
     </>
