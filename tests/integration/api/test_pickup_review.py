@@ -253,12 +253,8 @@ def test_parent_ask_omits_registered_names_unless_editing_pickup_card(client, pa
     )
     assert res.status_code == 200 and res.json()["source"] == "ai"
     general = seen[-1]
-    assert general["family_context"]["author"] == {
-        "name": "가상작성자",
-        "relation_to_child": "father",
-        "relation_known": True,
-    }
-    assert all("name" not in person for person in general["family_context"]["registered_people"])
+    assert general["family_context"]["author"]["relation_to_child"] == "father"
+    assert "가상작성자" not in json.dumps(general, ensure_ascii=False)
     assert {p["relation_to_child"] for p in general["family_context"]["registered_people"]} == {"father", "grandparent"}
     assert "비밀가족이름" not in json.dumps(general, ensure_ascii=False)
 
@@ -270,10 +266,10 @@ def test_parent_ask_omits_registered_names_unless_editing_pickup_card(client, pa
     )
     assert res.status_code == 200 and res.json()["source"] == "ai"
     med = seen[-1]
-    assert all("name" not in person for person in med["family_context"]["registered_people"])
+    assert "가상작성자" not in json.dumps(med, ensure_ascii=False)
     assert "비밀가족이름" not in json.dumps(med, ensure_ascii=False)
 
-    # 3) 하원 확인 카드 수정 중 (chosen_type="pickup") -> 이름 포함 허용
+    # 3) 하원 확인 카드 수정 중 (chosen_type="pickup")에도 이름은 자리표로만
     res = client.post(
         BASE + "/parent/ask",
         headers=parent,
@@ -281,10 +277,8 @@ def test_parent_ask_omits_registered_names_unless_editing_pickup_card(client, pa
     )
     assert res.status_code == 200 and res.json()["source"] == "ai"
     pick = seen[-1]
-    assert {p["name"]: p["relation_to_child"] for p in pick["family_context"]["registered_people"]} == {
-        "가상작성자": "father",
-        "비밀가족이름": "grandparent",
-    }
+    assert {p["relation_to_child"] for p in pick["family_context"]["registered_people"]} == {"father", "grandparent"}
+    assert not any(name in json.dumps(pick, ensure_ascii=False) for name in ("가상작성자", "비밀가족이름"))
 
 
 def test_connection_failures_stop_at_cap_and_reset_on_new_person(client, parent, teacher, care_backend, _clock):

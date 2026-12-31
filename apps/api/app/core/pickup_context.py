@@ -1,4 +1,6 @@
-"""하원 글을 읽는 두 자리의 최소 맥락. 관계는 해당 아이의 등록에서만 읽고, 이름은 기존 Door가 가려요."""
+"""하원 글을 읽는 두 자리의 최소 맥락. 관계는 해당 아이의 등록에서만 읽어요. 아이 이름은 Door가, 보호자 이름은 여기서 가려요."""
+
+import json
 
 from sqlalchemy import text
 from agents.ask import About
@@ -10,8 +12,29 @@ def _relation(value):
     return {"relation_to_child": value if known else None, "relation_known": known}
 
 
-def load(org_id, child_id, author_id, *, mode, include_registered_names=True):
-    """서버가 확인한 원·아이·글쓴이 ID만 받아요. 연락처·로그인 ID·아이 기록·다른 집 가족은 보내지 않아요."""
+class People:
+    """이 아이 보호자의 이름을 번호 붙은 자리표로 바꿔 묻고, 답에 옮겨 적힌 자리표를 이름으로 되돌려요."""
+
+    def __init__(self, names=()):
+        ordered = sorted({name.strip() for name in names if name and len(name.strip()) > 1}, key=lambda name: (-len(name), name))
+        self.marks = {name: f"⟪보호자{number}⟫" for number, name in enumerate(ordered, 1)}
+
+    def ask(self, door, system, data):
+        sent = json.dumps(data, ensure_ascii=False)
+        for name, mark in self.marks.items():
+            sent = sent.replace(json.dumps(name, ensure_ascii=False)[1:-1], mark)
+        answer = door.json(system, sent)
+        if not self.marks or not isinstance(answer, (dict, list)):
+            return answer
+        got = json.dumps(answer, ensure_ascii=False)
+        for name, mark in self.marks.items():
+            got = got.replace(mark, json.dumps(name, ensure_ascii=False)[1:-1])
+        return json.loads(got)
+
+
+def load(org_id, child_id, author_id, *, mode):
+    """서버가 확인한 원·아이·글쓴이 ID만 받아요. 보호자 이름·연락처·로그인 ID·아이 기록·다른 집 가족은 보내지 않아요.
+    (맥락, 가릴 아이 이름, 보호자 이름 자리표)를 돌려줘요. 맥락의 이름은 People.ask로 물을 때 본문과 같은 자리표가 돼요."""
     if mode == "mock":
         from app.mock import care, store
 
@@ -46,10 +69,10 @@ def load(org_id, child_id, author_id, *, mode, include_registered_names=True):
                 WHERE g.org_id=:org AND g.child_id=:child AND u.role='parent' AND u.is_active
             """), {"org": org_id, "child": child_id}).mappings()]
     author_relation = next((p["relation"] for p in people if p["id"] == author_id), None)
-    ordered = sorted(people, key=lambda p: (p["name"] if include_registered_names else (p["relation"] or ""), str(p["id"])))
     data = {
         "child": {"name": child_name, "name_is_unique": names.count(child_name) == 1},
         "author": {"name": author_name, **_relation(author_relation)},
-        "registered_people": [({**({"name": p["name"]} if include_registered_names else {}), **_relation(p["relation"])}) for p in ordered],
+        "registered_people": [{"name": p["name"], **_relation(p["relation"])}
+                              for p in sorted(people, key=lambda p: (p["relation"] or "", str(p["id"])))],
     }
-    return data, About(tuple(names))
+    return data, About(tuple(names)), People([author_name, *(p["name"] for p in people)])

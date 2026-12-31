@@ -48,14 +48,11 @@ def parent_question(body: ParentAskIn, user: CurrentUser = Depends(require_roles
         plan = parent_ask.rule_plan(body.text)
         return dict(plan, cards_changed=False) if body.open_cards else plan
     from app.core.config import settings
-    family_context, about = pickup_context.load(
-        user.org_id, body.child_id, user.id, mode=settings.data_backend,
-        include_registered_names=body.chosen_type == "pickup",
-    )
+    family_context, about, people = pickup_context.load(user.org_id, body.child_id, user.id, mode=settings.data_backend)
     events, closed = days_around(user, parent_ask.kst_today())
     with ai_run("request", "supervisor", org_id=user.org_id, child_id=body.child_id, target_type="parent_ask"):
         result = parent_ask.plan(body.text, body.recent, body.opened_note_date, names=about.names,
-                                 family_context=family_context,
+                                 family_context=family_context, people=people,
                                  previous=[(s.from_, s.to) for s in body.previous_look], events=events, closed=closed,
                                  just_sent=body.just_sent and body.just_sent.model_dump(), chosen=body.chosen_type,
                                  multiple=True, pending=_pending(body.open_cards))

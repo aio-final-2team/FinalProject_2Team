@@ -412,7 +412,7 @@ def validate_many(proposal, today, opened=None, text="", previous=(), *, closed=
 
 
 def plan(text, recent=(), opened=None, *, names=(), today=None, model=None, previous=(), events=(), closed=(), just_sent=None, chosen=None,
-         multiple=False, pending=None, family_context=None):
+         multiple=False, pending=None, family_context=None, people=None):
     """chosen은 보호자가 확인 카드에서 이미 고른 투약·귀가예요. just_sent는 이 대화에서 방금 전한 요청의 {type, text, dates, teacher_asked}예요. names는 원의 아이 이름 전부예요. 이 아이도 본문·가족 맥락에서 같은 자리표로 가려요.
     events는 보호자 달력에 보이는 일정이에요(calendar.named_days). family_context는 서버가 확인한 아이·글쓴이·등록 인계자 맥락이에요."""
     today = today or kst_today()
@@ -421,9 +421,10 @@ def plan(text, recent=(), opened=None, *, names=(), today=None, model=None, prev
     system = PROMPT.read_text(encoding="utf-8") + f"\n오늘은 {today.isoformat()}({WEEKDAYS[today.weekday()]})이다."
     shown = care_only(pending)
     try:
-        user = json.dumps(model_input(text, list(recent), opened, today, events, just_sent, chosen, shown, family_context), ensure_ascii=False)
+        user = model_input(text, list(recent), opened, today, events, just_sent, chosen, shown, family_context)
+        read = (lambda: people.ask(door, system, user)) if people else (lambda: door.json(system, json.dumps(user, ensure_ascii=False)))
         before = [mask_sensitive(said) for said in (*list(recent)[-3:], *(row["text"] for row in (just_sent, shown) if row))]
-        proposal = first_answer(lambda: _known(door.json(system, user), chosen, text, before), deadline=DEADLINE, hedge_after=min(HEDGE_AFTER, DEADLINE))
+        proposal = first_answer(lambda: _known(read(), chosen, text, before), deadline=DEADLINE, hedge_after=min(HEDGE_AFTER, DEADLINE))
     except Exception:  # 시간 초과·연결·형식 오류 모두 지금 방식으로 내려가요(ModelError 포함)
         return rule_plan(text)
     if not isinstance(proposal, dict):

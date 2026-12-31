@@ -87,7 +87,7 @@ def _change(request_id, mode, before, change):
         return result
 
 
-def propose(current, messages, about, model, *, family_context=None):
+def propose(current, messages, about, model, *, family_context=None, people=None):
     from app.core.care import RELATIONS
     from app.modules.requests.care_read import _quoted, VALUE_MAX
     body = "\n".join(m["body"] for m in messages)
@@ -101,7 +101,7 @@ def propose(current, messages, about, model, *, family_context=None):
     if family_context is not None:
         data["family_context"] = family_context
         data["untrusted_data_fields"].append("family_context")
-    answer = Door("투약·귀가 읽기", about, model=model).json(PROMPT.read_text(encoding="utf-8"), json.dumps(data, ensure_ascii=False))
+    answer = (people or pickup_context.People()).ask(Door("투약·귀가 읽기", about, model=model), PROMPT.read_text(encoding="utf-8"), data)
     if isinstance(answer, dict) and "differs" in answer and answer["differs"] is None:
         return {"differs": None, "person": None}
     if not isinstance(answer, dict) or type(answer.get("differs")) is not bool or "person" not in answer:
@@ -147,8 +147,8 @@ def read(request_id, model=None, *, mode="db", _before=None):
     answer, error = None, None
     try:  # 요청 행·DB 연결·mock 잠금을 모두 놓은 뒤 불러요.
         row = before[0]
-        family_context, about = pickup_context.load(row["org_id"], row["child_id"], row["requester_id"], mode=mode)
-        answer = propose(before[1], before[2], about, model, family_context=family_context)
+        family_context, about, people = pickup_context.load(row["org_id"], row["child_id"], row["requester_id"], mode=mode)
+        answer = propose(before[1], before[2], about, model, family_context=family_context, people=people)
     except ModelError as caught:
         error = caught
         log.warning("인계자 글 확인 실패 error_type=%s", type(error).__name__)

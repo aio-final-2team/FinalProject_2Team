@@ -83,16 +83,16 @@ def test_both_readers_receive_the_target_author_relation_and_only_this_childs_re
     data = context_at(stage, client, parent, care_backend, monkeypatch)
     ctx = data["family_context"]
     assert set(ctx) == {"child", "author", "registered_people"}
-    assert ctx["author"] == {"name": "가상작성자", "relation_to_child": "father", "relation_known": True}
-    assert {p["name"]: p["relation_to_child"] for p in ctx["registered_people"]} == {
-        "가상작성자": "father",
-        "가상등록자": "grandparent",
-    }
+    author = ctx["author"]["name"]
+    assert re.fullmatch("⟪보호자[0-9]+⟫", author) and ctx["author"] == {"name": author, "relation_to_child": "father", "relation_known": True}
+    people = {p["name"]: p["relation_to_child"] for p in ctx["registered_people"]}
+    assert people[author] == "father" and sorted(people.values()) == ["father", "grandparent"]
     target = ctx["child"]["name"]
     raw = data["body" if stage == "notice" else "text"]
     tokens = set(re.findall("⟪아이[0-9]+⟫", raw))
     assert len(tokens) == 2 and target in tokens
     packed = json.dumps(data, ensure_ascii=False)
+    assert "가상작성자" not in packed and "가상등록자" not in packed  # 보호자 이름도 자리표로만 나가요
     assert "별가람" not in packed and "봄다솜" not in packed and "010-1234-5678" not in packed
     assert str(seed.CHILD) not in packed and str(seed.PARENT) not in packed
     assert "family_context" in data["untrusted_data_fields"]
@@ -144,7 +144,9 @@ def test_context_stays_with_the_same_request_version_and_new_reads_use_the_chang
     if change != "cancel":
         assert after.seen["family_context"] == before.seen["family_context"]
         if change == "care":
-            assert after.seen["selected_person"]["name"] == "가상등록자"
+            picked = after.seen["selected_person"]["name"]  # 새로 고른 분의 자리표가 등록 목록의 할머니와 같아요
+            assert picked != before.seen["selected_person"]["name"]
+            assert {p["name"]: p["relation_to_child"] for p in after.seen["family_context"]["registered_people"]}[picked] == "grandparent"
         if change == "day":
             assert after.seen["care_date"] == day
         if change == "messages":
@@ -231,3 +233,18 @@ def test_a_duplicate_child_name_is_explicit_in_the_context_without_sending_the_r
     data = context_at(stage, client, parent, care_backend, monkeypatch)
     assert data["family_context"]["child"]["name_is_unique"] is False
     assert set(data["family_context"]) == {"child", "author", "registered_people"}
+
+
+def test_a_guardian_name_is_asked_by_placeholder_and_comes_back_in_the_quote():
+    """[TEST] AI에는 자리표만 가고, 선생님에게 보일 인용은 보호자가 쓴 이름 그대로예요."""
+    from app.core.pickup_context import People
+
+    class Door:
+        def json(self, system, user):
+            self.seen = user
+            return {"differs": True, "person": "⟪보호자1⟫ 할머니"}
+
+    door = Door()
+    answer = People(["김서연", "박 \"별\" 님", None, ""]).ask(door, "", {"body": "김서연 할머니가 가요", "who": "박 \"별\" 님"})
+    assert "김서연" not in door.seen and "별" not in door.seen
+    assert "⟪보호자" in door.seen and answer["person"] in ("김서연 할머니", "박 \"별\" 님 할머니")
