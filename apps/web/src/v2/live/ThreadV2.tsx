@@ -629,7 +629,7 @@ export default function ThreadV2() {
                         className="chip"
                         aria-pressed={!out}
                         onClick={() => toggleEvidence(e.chunk_id)}
-                        style={{ cursor: "pointer", gap: 4, maxWidth: "100%", opacity: out ? 0.5 : 1, textDecoration: out ? "line-through" : "none" }}
+                        style={{ cursor: "pointer", gap: 4, maxWidth: "100%", opacity: out ? 0.72 : 1, textDecoration: out ? "line-through" : "none" }}
                       >
                         <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{label}</span>
                         <span aria-hidden="true">{out ? "+" : "×"}</span>
