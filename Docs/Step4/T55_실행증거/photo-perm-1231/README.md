@@ -8,7 +8,7 @@
 | --- | --- |
 | 서버 | 팀 QA 서버 `https://3-34-13-40.sslip.io`, commit `9e5d0d9d0`, 배포 2026-12-31 09:48 KST, DB `0079` (`GET /api/v1/qa/info`) |
 | 원 | QA 영민 원 (`org_id d3733c9a-…`), 만 4세 별빛반 (`2d0b2a06-…`). 계정마다 로그인 뒤 원 id를 확인함 |
-| 시각 | 2026-12-31 09:54~10:05 KST |
+| 시각 | 2026-12-31 09:54~10:02 KST |
 | 사진 | 4장, 모두 별빛반 하늘(가상 아이) 한 명만 나옴. A·B: `[TEST]` 글자 그림. C·D: AI로 만든 가상 아이 사진 `data/fixtures/virtual_photos/scenes/solo-073.jpg`·`solo-074.jpg`(실제 원아 아님). C·D는 사진 AI가 얼굴을 하늘로 자동 판정(69%·52%) |
 | 방법 | 같은 브라우저에서 계정별로 로그인해 API를 부르고(HTTP 상태 기록), 화면 4장을 찍음. 알림장은 실제로 보내지 않고 권한 거절만 확인 |
 | 원본 기록 | [api-checks.jsonl](api-checks.jsonl) — 37개 확인, 실패 0 |
@@ -37,6 +37,11 @@
 | 분명한 권한 밖 문의, A 경로(제출 서버) | 거절 안내가 즉시 감 | 원장 확인(H7 보류)이 남음 | `apps/api/app/modules/orchestration/entry.py:294-330` · `test_a_mock_out_of_scope_inquiry_sends_notice_and_waits_for_review` |
 | 다른 아이 이야기에 우리 아이 안전·건강이 섞인 문의 | 바로 거절하지 않음 | 담임이 초안을 보고 승인해야 보냄 | `apps/api/app/core/request_rules.py:111-130` · `test_out_of_scope_child_topics_and_own_child_still_go_to_teacher` |
 | 일반 문의 답·알림장·사진 공개 | 승인 전에는 아무것도 가지 않음 | 담임(사진은 원장도)이 승인·공개 | `apps/api/app/modules/daily_notes/notes.py:599`, `apps/api/app/api/routes/class_photos.py:110-114` · `test_scope_and_roles_on_all_note_operations`, `test_class_photo_permissions_cover_every_read_and_write` |
+
+## 시험 뒤 정리
+
+- 시험이 끝난 뒤(10:04 KST) `[TEST]` 그림 사진 A·B 두 장은 담임 계정으로 지웠어요(204). 앨범 맨 앞과 대표 사진을 그림이 차지해서 지운 것이고, 위 권한 결과와는 관계없어요. 가상 아이 사진 C·D는 공개된 채 남아 있어요.
+- 그래서 지금은 A·B 파일 주소가 열리지 않아요. 시험 당시 결과는 [api-checks.jsonl](api-checks.jsonl)과 화면 사진에 남아 있어요.
 
 ## 한계
 
