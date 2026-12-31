@@ -433,11 +433,11 @@ SSE 두 개(6번·14번)는 실시간 진행 화면(NFR-10)에서 쓴다. 투약
 | DB 입구 지연 로딩 뒤 인증·조회 | `bash tools/test_db.sh -k 'users or auth or read_resources or staff_teachers or signup_accounts'` | DB 10개·HTTP 215개 통과. 소속·로그인·아이·선생님 조회와 계정 가입을 확인해요 |
 | 최종 mock 전체·정적 검사 | `bash tools/check.sh -rs` | 1,619개 통과·1,343개 건너뜀, ruff 통과. 전용 PG가 필요한 사례는 앞선 DB 실행에서 확인해요 |
 
-전체 DB의 최초 실행 결과와 보완 뒤 관련 재검증 결과를 나눠 기록했어요. 시험 DB는 `tools/test_db.sh`가 만든 일회용 PG이며 중앙 DB(5432)는 쓰지 않아요. 로그와 문서·환경 전달 대조 증거는 작업 보고서 `/root/tmp/codex_out/10282.md`에서 확인해요.
+전체 DB의 최초 실행 결과와 보완 뒤 관련 재검증 결과를 나눠 기록했어요. 시험 DB는 `tools/test_db.sh`가 만든 일회용 PG이며 중앙 DB(5432)는 쓰지 않아요.
 
 ### 2.4 알림장 사진 최종 검증 (2026-12-01)
 
-앱·시험 코드 기준은 `taewoong-note-photos`의 `6310511`이고, 이 바퀴에서 QA 정보 시험의 마이그레이션 기대값 한 줄을 0033으로 맞췄어요. 문서·환경 예시·Compose·OpenAPI도 이 바퀴에서 맞췄어요. 정확한 최종 커밋과 로그는 `/root/tmp/codex_out/10294.md`에 적어요. 실제 OpenAI·외부 연동은 부르지 않고 mock·가짜 클라이언트와 임시 PostgreSQL 16을 썼어요.
+앱·시험 코드 기준은 `taewoong-note-photos`의 `6310511`이고, 이 바퀴에서 QA 정보 시험의 마이그레이션 기대값 한 줄을 0033으로 맞췄어요. 문서·환경 예시·Compose·OpenAPI도 이 바퀴에서 맞췄어요. 실제 OpenAI·외부 연동은 부르지 않고 mock·가짜 클라이언트와 임시 PostgreSQL 16을 썼어요.
 
 | 범위 | 레포 루트 명령 | 이번 결과 |
 | --- | --- | --- |
