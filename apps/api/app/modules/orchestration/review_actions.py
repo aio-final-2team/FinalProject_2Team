@@ -44,16 +44,23 @@ def _corrected_again(conn, row):
     뒤 정정이 물린 값(고르지 않은 쪽)이 이 정정의 맞는 값과 같은 자료·같은 날이면 같은 행사다. 같은 날의 다른 행사는 이름으로 가른다.
     """
     return conn.scalar(text("""
-        SELECT EXISTS (SELECT FROM event_checks c JOIN event_checks n
-            ON n.org_id=c.org_id AND n.id<>c.id AND n.choice IN ('new','old') AND n.resolved_at>c.resolved_at
-            CROSS JOIN LATERAL (SELECT c.conflicts->0->>'what' AS mine,n.conflicts->0->>'what' AS next) name
+        SELECT EXISTS (SELECT FROM event_checks c
             WHERE c.org_id=:org AND c.resolved_at IS NOT NULL AND c.id::text IN (
                 SELECT detail->>'shared_check' FROM events WHERE org_id=:org AND action='checked'
                   AND detail->>'dispatch_id'=:dispatch AND detail ? 'shared_check')
-              AND (strpos(name.mine,name.next)>0 OR strpos(name.next,name.mine)>0)
-              AND EXISTS (SELECT FROM jsonb_array_elements(c.facts) told, jsonb_array_elements(n.facts) dropped
-                WHERE told->>'side'=c.choice AND dropped->>'side'<>n.choice AND told->'days'<>'[]'::jsonb
-                  AND (told->'document_id',told->'days')=(dropped->'document_id',dropped->'days')))
+              AND (coalesce((c.conflicts->0->>'cancelled')::boolean,false)
+                   OR EXISTS (SELECT FROM event_checks n
+                      CROSS JOIN LATERAL (SELECT c.conflicts->0->>'what' AS mine,n.conflicts->0->>'what' AS next) name
+                      WHERE n.org_id=c.org_id AND n.id<>c.id AND n.choice IN ('new','old') AND n.resolved_at>c.resolved_at
+                        AND NOT coalesce((n.conflicts->0->>'removed')::boolean,false)
+                        AND CASE
+                          WHEN c.conflicts->0 ? 'occasion' AND n.conflicts->0 ? 'occasion'
+                            THEN c.conflicts->0->>'occasion'=n.conflicts->0->>'occasion'
+                          ELSE (strpos(name.mine,name.next)>0 OR strpos(name.next,name.mine)>0)
+                            AND EXISTS (SELECT FROM jsonb_array_elements(c.facts) told, jsonb_array_elements(n.facts) dropped
+                              WHERE told->>'side'=c.choice AND dropped->>'side'<>n.choice AND told->'days'<>'[]'::jsonb
+                                AND (told->'document_id',told->'days')=(dropped->'document_id',dropped->'days'))
+                        END)))
     """), dict(org=row["org_id"], dispatch=str(row["dispatch_id"])))
 
 
