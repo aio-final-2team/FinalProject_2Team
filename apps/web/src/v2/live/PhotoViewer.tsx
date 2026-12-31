@@ -3,6 +3,7 @@ import { Link, useLocation } from "react-router";
 import { usePhotoUrl } from "@/api/feed";
 import { useSheetBack } from "@/components/useSheetBack";
 import { usePhotoZoom } from "../usePhotoZoom";
+import { SAVED, SAVE_FAILED, useSavePhoto } from "../useSavePhoto";
 
 /**
  * 사진 크게 보기(v2). 검은 바탕에서 넘겨 본다. 얼굴 상자가 있으면(반 사진 TeacherPhoto.faces, box = 원본 픽셀 x1,y1,x2,y2)
@@ -68,6 +69,7 @@ export default function PhotoViewer({ photos, start, onClose, name, caption, dat
   const { stage, photo, big, scale, reset, toggle, style, hands } = usePhotoZoom<HTMLDivElement>(go);
   const p = photos[i];
   const file = usePhotoUrl(p?.file_url ?? "");
+  const { save, saving, saved, failed: unsaved } = useSavePhoto(p?.id);
   useEffect(reset, [reset, i]);
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); if (e.key === "ArrowRight") go(1); if (e.key === "ArrowLeft") go(-1); };
@@ -83,10 +85,12 @@ export default function PhotoViewer({ photos, start, onClose, name, caption, dat
         <span className="num" style={{ fontWeight: 700 }}>{i + 1} / {photos.length}</span>
         <div className="row" style={{ gap: 10 }}>
           <button type="button" aria-pressed={big} onClick={toggle} style={{ color: "#fff", fontSize: 14, fontWeight: 700, minHeight: 44 }}>{big ? "축소" : "확대"}</button>
-          {file.data && <a href={file.data} download={`사진-${date ?? "오늘"}-${i + 1}`} style={{ display: "inline-flex", alignItems: "center", color: "#fff", fontSize: 14, fontWeight: 700, minHeight: 44 }}>사진 저장</a>}
+          <button type="button" disabled={!file.data || saving} onClick={() => void save(file.data!, `사진-${date ?? "오늘"}-${i + 1}`)} style={{ color: "#fff", fontSize: 14, fontWeight: 700, minHeight: 44, opacity: file.data && !saving ? 1 : 0.5 }}>사진 저장</button>
           {remove && <button type="button" aria-label="이 사진 지우기" onClick={() => { setFailed(false); setAsk(true); }} style={{ color: "#fff", fontSize: 14, fontWeight: 700, minHeight: 44 }}>지우기</button>}
         </div>
       </div>
+      {saved && <p role="status" style={{ padding: "0 16px 8px", textAlign: "center", fontSize: 14, fontWeight: 700 }}>{SAVED}</p>}
+      {unsaved && <p role="alert" style={{ padding: "0 16px 8px", textAlign: "center", fontSize: 14, fontWeight: 700, color: "#FFB4A9" }}>{SAVE_FAILED}</p>}
       {ask && p && (
         <div role="alertdialog" aria-label="사진 지우기 확인" style={{ margin: "0 16px 8px", padding: 12, borderRadius: 12, background: "rgba(255,255,255,.14)", display: "grid", gap: 8 }}>
           <p style={{ fontSize: 14, lineHeight: 1.5 }}>이 사진을 지울까요? 보낸 가정에서도 내려가요.</p>

@@ -1101,7 +1101,8 @@ html.pv2-on [data-theme-toggle]{display:none}
 .pv2 .pz-nav.l{left:8px}.pv2 .pz-nav.r{right:8px}
 .pv2 .pz-cap{margin:0;padding:10px 16px calc(18px + env(safe-area-inset-bottom));font-size:14px;line-height:1.5;text-align:center}
 .pv2 .pz-foot{position:relative;z-index:1;padding:10px 16px calc(16px + env(safe-area-inset-bottom))}
-.pv2 .pz-err{margin:0;padding:6px 16px;text-align:center;font-size:14px;font-weight:700;color:#FFB4A9}
+.pv2 :is(.pz-ok,.pz-err){margin:0;padding:6px 16px;text-align:center;font-size:14px;font-weight:700}
+.pv2 .pz-err{color:#FFB4A9}
 .pv2 .gcell{display:block;padding:0;border:0;background:none;border-radius:14px;cursor:pointer;transition:transform var(--dur-press) var(--ease-out)}
 .pv2 .gcell:active{transform:scale(.97)}
 
