@@ -57,6 +57,13 @@ def run_api_maintenance():
             maintenance()
     except Exception as error:
         log.error("API 주기 점검 실패 error_type=%s", type(error).__name__)
+    # 점검 잠금의 연결까지 놓은 뒤 읽어요. 다른 점검의 실패도 이 재시도를 막지 않아요.
+    run_pickup_maintenance()
+
+
+def run_pickup_maintenance(*, mode="db"):
+    from app.modules.requests import pickup_notice
+    return isolated_step("pickup_notice", lambda: pickup_notice.sweep(mode=mode))
 
 
 def check_broker():

@@ -2,6 +2,8 @@ import { useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { dayKST } from "@/domain/datetime";
 import type { RequestIntent } from "@/domain/status";
+import type { PickupCheckRecord } from "@/features/care/pickupCheck";
+import type { PickupNotice } from "./care";
 import type { Relation } from "./account";
 import { ApiError, api, uuid } from "./client";
 import { useLiveStream } from "./stream";
@@ -10,13 +12,14 @@ import { useLiveStream } from "./stream";
 export type { RequestType } from "@/domain/status";
 import type { RequestType } from "@/domain/status";
 /** 투약·귀가 구조화 입력 (문서 3.27). 빠진 칸은 막지 않고 선생님이 다시 물어본다 */
-export type CareInput = { medication_name?: string; medication_dose?: string; medication_time?: string; pickup_name?: string; pickup_relation?: string; pickup_guardian_id?: string; pickup_time?: string };
+export type PickupMethod = "person" | "bus";
+export type CareInput = { medication_name?: string; medication_dose?: string; medication_time?: string; pickup_method?: PickupMethod; pickup_name?: string; pickup_relation?: string; pickup_guardian_id?: string; pickup_time?: string };
 
 /** 등록된 인계자 목록 (API 34): 그 아이에 연결된 보호자 계정과 아이와의 관계. 연락처는 오지 않는다 */
 export type PickupGuardian = { id: string; display_name: string; relation?: Relation };
 export const usePickupGuardians = (childId?: string) =>
   useQuery({ queryKey: ["pickup-guardians", childId], enabled: !!childId, queryFn: () => api<{ items: PickupGuardian[] }>(`/api/v1/children/${childId}/pickup-guardians`).then((r) => r.items) });
-export type CareView = Omit<CareInput, "pickup_time"> & { pickup_time?: string | null; version: number; unregistered_pickup: boolean; missing_fields: string[]; confirmed_at: string | null; completed_at: string | null; result_line?: string | null; care_date?: string | null; date_unclear?: boolean; undone?: { reason_text: string; at: string } | null };
+export type CareView = Omit<CareInput, "pickup_time" | "pickup_method"> & { pickup_method?: PickupMethod | null; bus_assigned?: boolean | null; bus_unconfirmed?: boolean; bus_route_name?: string | null; bus_stop_name?: string | null; pickup_time?: string | null; pickup_notice?: PickupNotice | null; version: number; unregistered_pickup: boolean; pickup_recheck?: boolean; missing_fields: string[]; confirmed_at: string | null; completed_at: string | null; actual_time?: string | null; actual_at?: string | null; result_line?: string | null; care_date?: string | null; date_unclear?: boolean; pickup_checks?: Omit<PickupCheckRecord, "by">[]; undone?: { reason_text: string; at: string; actual_time?: string | null; actual_at?: string | null } | null };
 export type RequestSummary = {
   assignee_role?: "teacher" | "director" | null;
   id: string;

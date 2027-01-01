@@ -3,10 +3,11 @@
 from sqlalchemy import text
 
 from app.core import scope
-from app.core.care import LIST_KEYS, sort_minute, care_view, check_decision, check_parent_change, edited_title, request_intent, result_line, updated_detail, with_said_over
+from app.core.care import LIST_KEYS, sort_minute, care_view, medication_actual_at, check_decision, check_parent_change, edited_title, request_intent, result_line, updated_detail, with_said_over
 from app.core.constants import UNREGISTERED_PICKUP_CHECK
 from app.core.care_date import care_day
 from app.core.db import transaction
+from app.core.pickup_notice import READ, SENT_RELATION, decorate, registered_detail
 from app.core.schedule import KST
 from app.core.errors import ApiError
 from app.core.log_policy import visible_events
@@ -17,22 +18,49 @@ from app.modules.requests.events import record, set_status
 
 def history(connection, req):
     return connection.execute(text(f"""
-        SELECT action,to_status,detail,created_at FROM events
-        WHERE request_id=:id AND org_id=:org AND card_id IS NULL AND {visible_events()} ORDER BY id
+        SELECT e.action,e.to_status,e.detail,e.created_at,u.display_name AS actor_name
+        FROM events e
+        LEFT JOIN users u ON (u.id,u.org_id)=(e.actor_id,e.org_id)
+        WHERE e.request_id=:id AND e.org_id=:org AND e.card_id IS NULL AND {visible_events("e")} ORDER BY e.id
     """), {"id": req["id"], "org": req["org_id"]}).mappings().all()
+
+
+def _outbound_bus(connection, org_id, child_id):
+    if not child_id:
+        return None
+    row = connection.execute(text("""
+        SELECT r.name AS route_name,s.name AS stop_name
+        FROM bus_stop_children a
+        JOIN bus_stops s ON (s.id,s.org_id)=(a.stop_id,a.org_id)
+        JOIN bus_routes r ON (r.id,r.org_id)=(s.route_id,s.org_id)
+        WHERE a.org_id=:org AND a.child_id=:child AND a.direction='outbound'
+        ORDER BY s.stop_order LIMIT 1
+    """), {"org": org_id, "child": child_id}).mappings().one_or_none()
+    return dict(row) if row else None
 
 
 def view(connection, req):
     # 시드처럼 열을 거치지 않고 넣은 행은 만든 날(한국 시각)이 할 날이에요
     day = care_day(req)
-    result = {**care_view(history(connection, req), req["type"], req["care_detail"]), "care_date": day,
+    events = history(connection, req)
+    needs_bus = req["type"] == "pickup" and (
+        req["care_detail"].get("pickup_method") == "bus"
+        or any((e["detail"].get("pickup_snapshot") or {}).get("pickup_method") == "bus" for e in events)
+    )
+    outbound_bus = _outbound_bus(connection, req["org_id"], req["child_id"]) if needs_bus else None
+    result = {**care_view(events, req["type"], req["care_detail"], outbound_bus=outbound_bus), "care_date": day,
               "date_unclear": bool(req["care_detail"].get("split_date_unclear") and "date" in req["care_detail"].get("care_checks", ()))}
+    if req["type"] == "pickup" and req["status"] in ("received", "assigned") and result.get("pickup_method") != "bus" and result.get("pickup_guardian_id"):
+        result["pickup_recheck"] = not connection.scalar(text("""SELECT EXISTS (
+            SELECT 1 FROM child_guardians g JOIN users u ON (u.id,u.org_id)=(g.user_id,g.org_id)
+            WHERE g.org_id=:org AND g.child_id=:child AND g.user_id=:guardian AND u.role='parent' AND u.is_active)
+        """), {"org": req["org_id"], "child": req["child_id"], "guardian": result["pickup_guardian_id"]})
     if last := result["last_word"]:
         last["body"] = connection.scalar(text("SELECT body FROM request_messages WHERE id=:id AND request_id=:rid AND org_id=:org"),
                                          {"id": last["message_id"], "rid": req["id"], "org": req["org_id"]})
         if not last["body"]:
             result["last_word"] = None
-    return result
+    return decorate(req["type"], req["care_detail"], result, created_at=req["created_at"], active=req["status"] in ("received", "assigned"))
 
 
 def _guardians(connection, org_id, child_id):
@@ -46,7 +74,12 @@ def _guardians(connection, org_id, child_id):
 def guardians(user, child_id):
     with transaction() as connection:
         scope.child_in_scope(user, child_id, connection=connection)
-        return {"items": _guardians(connection, user.org_id, child_id)}
+        bus = _outbound_bus(connection, user.org_id, child_id)
+        return {
+            "items": _guardians(connection, user.org_id, child_id),
+            "outbound_bus_assigned": bus is not None,
+            "outbound_bus_stop_name": bus["stop_name"] if bus else None,
+        }
 
 
 def validate_guardian(connection, user, child_id, guardian_id):
@@ -65,12 +98,22 @@ def decision(user, request_id, body):
         req = ports.get_request(connection, user.org_id, request_id, lock=True)
         current = view(connection, req)
         target = check_decision(req["type"], req["status"], current, body)
+        actual_at = medication_actual_at(current, body.actual_time, body.actual_date) if target and req["type"] == "medication" and body.decision == "complete" else None
         snapshot = {}
+        snapshot_changed = False
         if target and req["type"] == "pickup" and body.decision == "confirm":
-            snapshot = {k: current.get(k) for k in ("pickup_guardian_id", "pickup_name", "pickup_relation")}
+            before_identity = {k: current.get(k) for k in ("pickup_guardian_id", "pickup_name", "pickup_relation")}
+            snapshot = dict(before_identity)
             if body.pickup_guardian_id is not None:
                 snapshot = validate_guardian(connection, user, req["child_id"], body.pickup_guardian_id)
+            if current.get("pickup_method") is not None:
+                snapshot["pickup_method"] = current["pickup_method"]
+            snapshot_changed = any(snapshot.get(k) != v for k, v in before_identity.items())
         if target:
+            if snapshot_changed and READ in (req["care_detail"] or {}):
+                connection.execute(text("UPDATE requests SET care_detail=care_detail-:key WHERE id=:id AND org_id=:org"),
+                                   {"id": req["id"], "org": req["org_id"], "key": READ})
+                req["care_detail"] = {k: v for k, v in req["care_detail"].items() if k != READ}
             previous = req["assignee_id"]
             commands.assign(connection, user.org_id, request_id, user.id)
             req["assignee_id"] = user.id
@@ -78,9 +121,13 @@ def decision(user, request_id, body):
             event = set_status(connection, req, target, action=action,
                        actor_type="user", actor_id=user.id, care_decision=body.decision,
                        version=current["version"], pickup_snapshot=snapshot,
-                       **audit.completion(req, current, body),
+                       **({"pickup_check": body.pickup_check} if body.pickup_check else {}),
+                       **({"bus_check": True} if body.bus_check else {}),
+                       **audit.completion(req, current, body, actual_at=actual_at),
                        **({"reason_text": body.reason_text.strip()} if body.decision in ("reject", "undo") else {}),
-                       **({"result_line": result_line(req["type"], body.result_line)}
+                       **({"actual_time": body.actual_time, "actual_at": actual_at} if actual_at else {}),
+                       **({"undone_actual_time": current["actual_time"], "undone_actual_at": current.get("actual_at")} if body.decision == "undo" and current.get("actual_time") else {}),
+                       **({"result_line": result_line(req["type"], body.result_line, actual_time=body.actual_time, actual_at=actual_at)}
                           if body.decision == "complete" else {}))
             if body.decision == "undo":  # 다시 열린 일이에요
                 connection.execute(text("UPDATE requests SET closed_at=NULL WHERE id=:id AND org_id=:org"),
@@ -88,7 +135,8 @@ def decision(user, request_id, body):
             if body.decision == "confirm" and current["unregistered_pickup"]:
                 record(connection, req, "checked", actor_type="user", actor_id=user.id,
                        unregistered_pickup=True, label=UNREGISTERED_PICKUP_CHECK, version=current["version"],
-                       pickup_snapshot=snapshot)
+                       pickup_snapshot=snapshot,
+                       **({"pickup_check": body.pickup_check} if body.pickup_check else {}))
             if body.decision in ("confirm", "reject", "complete", "undo"):
                 from app.modules.daily_notes.notes import care_changed
                 care_changed(connection, req, "undone" if body.decision == "undo" else target)
@@ -131,9 +179,17 @@ def update(user, request_id, body):
         check_parent_change(req["type"], req["status"], current, body.version)
         detail, fields = updated_detail(req["type"], req["care_detail"], body)
         if req["type"] == "pickup" and detail.get("pickup_guardian_id"):
-            detail.update(validate_guardian(connection, user, req["child_id"], detail["pickup_guardian_id"]))
+            if "pickup_guardian_id" in fields:
+                detail.pop(SENT_RELATION, None)
+            detail = registered_detail(detail, validate_guardian(connection, user, req["child_id"], detail["pickup_guardian_id"]), relation_sent="pickup_relation" in fields)
+        if "pickup_guardian_id" in fields and not detail.get("pickup_guardian_id"):
+            detail.pop(SENT_RELATION, None)
+        if req["type"] == "pickup" and (set(fields) - {"pickup_time"}):
+            detail.pop(READ, None)
+        if getattr(body, "pickup_method", None) == "bus":
+            detail.pop(SENT_RELATION, None)
         identity = {k: v for k, v in detail.items() if k != "pickup_time"}
-        changed_pickup = req["type"] == "pickup" and not detail.get("pickup_guardian_id") and any(
+        changed_pickup = req["type"] == "pickup" and detail.get("pickup_method") != "bus" and not detail.get("pickup_guardian_id") and any(
             v != req["care_detail"].get(k) for k, v in identity.items())
         moved = body.care_date is not None and body.care_date != current["care_date"]
         if moved:

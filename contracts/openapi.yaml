@@ -10914,12 +10914,44 @@ components:
             format: uuid
           - type: 'null'
           title: Pickup Guardian Id
+        bus_check:
+          type: boolean
+          title: Bus Check
+          description: 교직원이 하원 방법과 버스 탑승·정류장을 직접 확인했어요
+          default: false
+        pickup_check:
+          anyOf:
+          - type: string
+            enum:
+            - guardian_call
+            - guardian_direct
+            - id_checked
+            - both
+          - type: 'null'
+          title: Pickup Check
+          description: 미등록 인계자 하원에서 교직원이 직접 확인한 방법. guardian_call=보호자 전화 확인, guardian_direct=보호자
+            직접 확인, id_checked=오신 분 신분 확인, both=보호자·신분 모두 확인
         reason_text:
           anyOf:
           - type: string
             maxLength: 1000
           - type: 'null'
           title: Reason Text
+        actual_date:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Actual Date
+          description: 실제 시각을 적을 때 교직원이 화면에서 확인한 투약 날짜
+        actual_time:
+          anyOf:
+          - type: string
+            pattern: ^([01]\d|2[0-3]):[0-5]\d$
+            description: 희망 귀가 시각(HH:MM, 24시간)
+          - type: 'null'
+          title: Actual Time
+          description: 실제로 약을 먹인 시각(HH:MM, 24시간). 투약 완료할 때만 선택으로 보내요
         result_line:
           anyOf:
           - type: string
@@ -11005,6 +11037,14 @@ components:
             format: uuid
           - type: 'null'
           title: Pickup Guardian Id
+        pickup_method:
+          anyOf:
+          - type: string
+            enum:
+            - person
+            - bus
+          - type: 'null'
+          title: Pickup Method
         pickup_name:
           anyOf:
           - type: string
@@ -11022,10 +11062,38 @@ components:
             description: 희망 귀가 시각(HH:MM, 24시간)
           - type: 'null'
           title: Pickup Time
+        pickup_recheck:
+          type: boolean
+          title: Pickup Recheck
+          description: 요청에 적힌 분의 등록 연결이 바뀌어 직접 확인이 필요해요
+          default: false
         unregistered_pickup:
           type: boolean
           title: Unregistered Pickup
           default: false
+        bus_unconfirmed:
+          type: boolean
+          title: Bus Unconfirmed
+          description: AI가 읽었거나 사람 칸과 섞인 버스 하원. 보호자에게 하원 방법 확인이 필요해요
+          default: false
+        bus_assigned:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Bus Assigned
+          description: 통학버스 하원일 때 하원 버스 배정 여부
+        bus_route_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Bus Route Name
+          description: 배정된 하원 통학버스 노선 이름
+        bus_stop_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Bus Stop Name
+          description: 배정된 하원 통학버스 정류장 이름
         medication_name:
           anyOf:
           - type: string
@@ -11058,6 +11126,21 @@ components:
             format: date-time
           - type: 'null'
           title: Completed At
+        actual_time:
+          anyOf:
+          - type: string
+            pattern: ^([01]\d|2[0-3]):[0-5]\d$
+            description: 희망 귀가 시각(HH:MM, 24시간)
+          - type: 'null'
+          title: Actual Time
+          description: 선생님이 직접 적은 실제 투약 시각(HH:MM). 적지 않았으면 null
+        actual_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Actual At
+          description: 요청의 할 날에 속한 실제 투약 일시(KST)
         result_line:
           anyOf:
           - type: string
@@ -11076,6 +11159,10 @@ components:
           title: Date Unclear
           description: 분리된 부탁의 날짜를 확인해야 해요. true면 확인·완료 전에 보호자가 날짜를 정해야 해요
           default: false
+        pickup_notice:
+          anyOf:
+          - $ref: '#/components/schemas/PickupNotice'
+          - type: 'null'
         care_checks:
           items:
             type: string
@@ -11085,11 +11172,20 @@ components:
             - other_child
             - medications
             - one_of_meds
+            - pickup_method
+            - pickup_person
           type: array
           title: Care Checks
           description: 선생님이 확인할 것. date=날짜를 못 정했거나 여러 날이라 보낸 날에 뒀어요, sibling=형제 요청
             글에서 함께 적혀 이 아이 칸에도 만들었어요, other_child=다른 집 아이 이름이 같이 적혔어요, medications=글에
-            약이 둘 이상이라 약 칸을 믿지 말고 글을 봐야 해요, one_of_meds=글에 적힌 다른 약은 따로 요청이 있어요
+            약이 둘 이상이라 약 칸을 믿지 말고 글을 봐야 해요, one_of_meds=글에 적힌 다른 약은 따로 요청이 있어요, pickup_person=글과
+            고른 분을 확인해 주세요
+        pickup_checks:
+          items:
+            $ref: '#/components/schemas/CarePickupCheck'
+          type: array
+          title: Pickup Checks
+          description: 미등록 인계자 하원에서 직접 확인한 기록(현재 판 기준). 학부모 응답에는 교직원 신원을 넣지 않아요
         undone:
           anyOf:
           - $ref: '#/components/schemas/CareUndone'
@@ -11099,6 +11195,34 @@ components:
       required:
       - version
       title: CareOut
+    CarePickupCheck:
+      properties:
+        step:
+          type: string
+          enum:
+          - confirm
+          - complete
+          title: Step
+        method:
+          anyOf:
+          - type: string
+            enum:
+            - guardian_call
+            - guardian_direct
+            - id_checked
+            - both
+          - type: 'null'
+          title: Method
+          description: 직접 확인한 방법. 예전 화면에서 확인해 남지 않았으면 null
+        at:
+          type: string
+          format: date-time
+          title: At
+      type: object
+      required:
+      - step
+      - at
+      title: CarePickupCheck
     CareRequestItem:
       properties:
         is_closed:
@@ -11244,9 +11368,28 @@ components:
           - type: 'null'
           title: Completed At
           description: 완료 처리 시각(선생님이 완료를 누른 시각). 실제 인계 시각과 다를 수 있어요
+        actual_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Actual At
+        actual_time:
+          anyOf:
+          - type: string
+            pattern: ^([01]\d|2[0-3]):[0-5]\d$
+            description: 희망 귀가 시각(HH:MM, 24시간)
+          - type: 'null'
+          title: Actual Time
+          description: 선생님이 직접 적은 실제 투약 시각(HH:MM). 적지 않았으면 null
         version:
           type: integer
           title: Version
+        pickup_recheck:
+          type: boolean
+          title: Pickup Recheck
+          description: 요청에 적힌 분의 등록 연결이 바뀌어 직접 확인이 필요해요
+          default: false
         unregistered_pickup:
           type: boolean
           title: Unregistered Pickup
@@ -11274,6 +11417,10 @@ components:
           title: Date Unclear
           description: 분리된 부탁의 할 날을 아직 몰라요. care_date는 목록 분류 날짜이며, 확인·완료할 수 없어요
           default: false
+        pickup_notice:
+          anyOf:
+          - $ref: '#/components/schemas/PickupNotice'
+          - type: 'null'
         care_checks:
           items:
             type: string
@@ -11283,11 +11430,44 @@ components:
             - other_child
             - medications
             - one_of_meds
+            - pickup_method
+            - pickup_person
           type: array
           title: Care Checks
           description: 선생님이 확인할 것. date=날짜를 못 정했거나 여러 날이라 보낸 날에 뒀어요, sibling=형제 요청
             글에서 함께 적혀 이 아이 칸에도 만들었어요, other_child=다른 집 아이 이름이 같이 적혔어요, medications=글에
-            약이 둘 이상이라 약 칸을 믿지 말고 글을 봐야 해요, one_of_meds=글에 적힌 다른 약은 따로 요청이 있어요
+            약이 둘 이상이라 약 칸을 믿지 말고 글을 봐야 해요, one_of_meds=글에 적힌 다른 약은 따로 요청이 있어요, pickup_person=글과
+            고른 분을 확인해 주세요
+        pickup_method:
+          anyOf:
+          - type: string
+            enum:
+            - person
+            - bus
+          - type: 'null'
+          title: Pickup Method
+        bus_unconfirmed:
+          type: boolean
+          title: Bus Unconfirmed
+          default: false
+        bus_assigned:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Bus Assigned
+          description: 통학버스 하원일 때 하원 버스 배정 여부
+        bus_route_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Bus Route Name
+          description: 배정된 하원 통학버스 노선 이름
+        bus_stop_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Bus Stop Name
+          description: 배정된 하원 통학버스 정류장 이름
         pickup_name:
           anyOf:
           - type: string
@@ -11325,6 +11505,12 @@ components:
           - $ref: '#/components/schemas/CareLastWord'
           - type: 'null'
           description: 보호자가 접수 뒤 이어 쓴 마지막 글. 이어 쓴 글이 없으면 null
+        pickup_checks:
+          items:
+            $ref: '#/components/schemas/StaffPickupCheck'
+          type: array
+          title: Pickup Checks
+          description: 미등록 인계자 하원에서 교직원이 직접 확인한 기록(확인·인계 순서, 현재 판 기준)
       type: object
       required:
       - id
@@ -11400,6 +11586,19 @@ components:
           type: string
           format: date-time
           title: At
+        actual_time:
+          anyOf:
+          - type: string
+            pattern: ^([01]\d|2[0-3]):[0-5]\d$
+            description: 희망 귀가 시각(HH:MM, 24시간)
+          - type: 'null'
+          title: Actual Time
+        actual_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Actual At
       type: object
       required:
       - reason_text
@@ -11418,6 +11617,14 @@ components:
             format: uuid
           - type: 'null'
           title: Pickup Guardian Id
+        pickup_method:
+          anyOf:
+          - type: string
+            enum:
+            - person
+            - bus
+          - type: 'null'
+          title: Pickup Method
         pickup_name:
           anyOf:
           - type: string
@@ -16814,6 +17021,14 @@ components:
             maxLength: 100
           - type: 'null'
           title: Pickup Time
+        pickup_method:
+          anyOf:
+          - type: string
+            enum:
+            - person
+            - bus
+          - type: 'null'
+          title: Pickup Method
       additionalProperties: false
       type: object
       title: OpenCardCare
@@ -17382,10 +17597,47 @@ components:
             $ref: '#/components/schemas/PickupGuardian'
           type: array
           title: Items
+        outbound_bus_assigned:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Outbound Bus Assigned
+          description: 아이의 하원 통학버스 배정 여부
+        outbound_bus_stop_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Outbound Bus Stop Name
+          description: 배정된 하원 통학버스 정류장 이름
       type: object
       required:
       - items
       title: PickupGuardiansOut
+    PickupNotice:
+      properties:
+        state:
+          type: string
+          enum:
+          - pending
+          - different
+          - unclear
+          title: State
+        person:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Person
+          description: AI가 읽은 실제 오는 분의 원문 인용. 없는 말을 쓰지 않아요
+        submitted_relation:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Submitted Relation
+          description: 등록 관계로 정규화하기 전에 보낸 관계가 다르면 그 값
+      type: object
+      required:
+      - state
+      title: PickupNotice
     PositionIn:
       properties:
         latitude:
@@ -18171,6 +18423,15 @@ components:
           - type: 'null'
           title: Pickup Guardian Id
           description: 귀가 요청의 등록된 인계자. 미등록이면 생략해요
+        pickup_method:
+          anyOf:
+          - type: string
+            enum:
+            - person
+            - bus
+          - type: 'null'
+          title: Pickup Method
+          description: 귀가 방법. person=직접 하원(기본), bus=통학버스 하원
         pickup_name:
           anyOf:
           - type: string
@@ -19256,6 +19517,14 @@ components:
           - type: string
           - type: 'null'
           title: Pickup Time
+        pickup_method:
+          anyOf:
+          - type: string
+            enum:
+            - person
+            - bus
+          - type: 'null'
+          title: Pickup Method
       type: object
       title: SendCare
       description: 글에 글자 그대로 있던 투약·귀가 값. 확인 카드에 미리 채우고, 보내면 선생님이 받는 값이 돼요
@@ -19644,6 +19913,40 @@ components:
       - classroom_id
       - user_id
       title: StaffOut
+    StaffPickupCheck:
+      properties:
+        step:
+          type: string
+          enum:
+          - confirm
+          - complete
+          title: Step
+        method:
+          anyOf:
+          - type: string
+            enum:
+            - guardian_call
+            - guardian_direct
+            - id_checked
+            - both
+          - type: 'null'
+          title: Method
+          description: 직접 확인한 방법. 예전 화면에서 확인해 남지 않았으면 null
+        at:
+          type: string
+          format: date-time
+          title: At
+        by:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: By
+          description: 직접 확인하거나 인계한 교직원 이름
+      type: object
+      required:
+      - step
+      - at
+      title: StaffPickupCheck
     StaffRecent:
       properties:
         question:

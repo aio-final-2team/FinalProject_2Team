@@ -250,3 +250,23 @@ def test_added_message_keeps_the_day_unless_it_names_one(db_client, seeded_db, a
     saved = listed(db_client, rid)
     assert saved["care_date"] == day(expected) and saved["care_checks"] == checks
     assert row(rid)["care_date"] == (None if checks else TODAY() + timedelta(days=expected))
+
+
+def test_legacy_note_materials_use_the_care_day_and_supply_a_complete_care_view_row(db_client, seeded_db):
+    """[TEST] 다음 날 부탁을 오늘 알림장에 섞지 않고, 상세를 만들 열도 빠뜨리지 않아요."""
+    from app.modules.daily_notes.runner import _legacy_materials
+    from app.modules.requests.care import view
+    from tests.integration.db.test_care_read import submit as send
+    from app.core.schedule import KST
+    from datetime import datetime, timedelta
+    today = datetime.now(KST).date()
+    tomorrow = today + timedelta(days=1)
+    rid = send(db_client, 'medication', '[TEST] 내일 점심 시럽', care_date=str(tomorrow), medication_name='시럽')
+    with seeded_db.connect() as conn:
+        args = {'org': seed.ORG, 'class': seed.CLASS_STAR, 'date': today}
+        rows = _legacy_materials(conn, {'note_date': today}, args)
+        assert rid not in {str(r['id']) for r in rows}
+        rows = _legacy_materials(conn, {'note_date': tomorrow}, {**args, 'date': tomorrow})
+        request = next(r for r in rows if str(r['id']) == rid)
+        assert {'created_at', 'care_date', 'status', 'child_id', 'org_id'} <= set(request)
+        assert view(conn, request)['care_date'] == tomorrow
