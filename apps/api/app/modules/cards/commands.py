@@ -11,11 +11,11 @@ from app.core.errors import ApiError
 from app.core.schedule import due_at
 from app.modules.cards import ports
 from app.modules.cards.ports import get_card, open_cards
-from app.modules.cards.reviews import close_ask, link, public_kind, reserve, review_payload, reviews, save_review
+from app.modules.cards.reviews import close_ask, link, public_kind, reject_dispatches, reserve, review_payload, reviews, save_review
 from app.modules.orchestration.interfaces import CardDraft
 from app.modules.requests.events import record
 
-__all__ = ["get_card", "open_cards", "reviews", "save_review", "close_ask", "save_card", "update_card",
+__all__ = ["get_card", "open_cards", "reviews", "save_review", "close_ask", "reject_dispatches", "save_card", "update_card",
            "replace_evidence", "save_approval"]
 
 
@@ -129,23 +129,29 @@ def _recheck_reply(conn, item, row, draft):
             or not (payload.get("check_result") or {}).get("passed")):
         return
     org, cid = item["org_id"], row["card_id"]
-    # 같은 검토판의 재점검 요청자만 H3 해제자로 기록한다. 단순 재전달은 제외한다.
-    gap = conn.execute(text("""
-        SELECT h.id,e.actor_id FROM agent_holds h JOIN events e ON e.org_id=h.org_id
-        WHERE h.org_id=:org AND h.dispatch_id=:key AND h.code='H3' AND h.released_at IS NULL
+    # 같은 검토판의 재점검 요청자만 H3·H2 해제자로 기록한다. 단순 재전달은 제외한다.
+    holds = conn.execute(text("""
+        SELECT h.id,h.code,e.actor_id FROM agent_holds h JOIN events e ON e.org_id=h.org_id
+        WHERE h.org_id=:org AND h.dispatch_id=:key AND h.code IN ('H3','H2') AND h.released_at IS NULL
           AND e.action='checked' AND e.actor_type='user' AND e.detail->>'review_action'='recheck'
           AND e.detail->>'review_id'=:review AND e.detail->>'draft_version'=:version
-        ORDER BY e.id DESC LIMIT 1
-    """), dict(org=org, key=item["id"], review=str(row["id"]), version=str(row["version"]))).first()
-    if not gap:
+        ORDER BY h.code,e.id DESC
+    """), dict(org=org, key=item["id"], review=str(row["id"]), version=str(row["version"]))).mappings().all()
+    if not holds:
         return
+    by_code = {}
+    for hold in holds:
+        by_code.setdefault(hold["code"], hold)
     card = get_card(conn, org, cid)
-    if card["draft"].get("text"):
-        return
-    changes = {k: payload.pop(k) for k in ("evidence", "check_result", "check_attempts") if k in payload}
-    update_card(conn, org, cid, card["version"], dict(changes, draft=payload))
-    if get_card(conn, org, cid)["version"] == card["version"] + 1:
-        store.release_hold(conn, org, gap.id, gap.actor_id, reason="reply_rechecked")
+    updated = False
+    if not card["draft"].get("text"):
+        changes = {k: payload.pop(k) for k in ("evidence", "check_result", "check_attempts") if k in payload}
+        update_card(conn, org, cid, card["version"], dict(changes, draft=payload))
+        updated = get_card(conn, org, cid)["version"] == card["version"] + 1
+    if updated and "H3" in by_code:
+        store.release_hold(conn, org, by_code["H3"]["id"], by_code["H3"]["actor_id"], reason="reply_rechecked")
+    if "H2" in by_code and (updated or card["draft"].get("text")):
+        store.release_hold(conn, org, by_code["H2"]["id"], by_code["H2"]["actor_id"], reason="reply_rechecked")
 
 
 def save_card(conn: Connection, org_id: UUID, dispatch_id: UUID, draft: CardDraft) -> UUID:
@@ -163,11 +169,26 @@ def save_card(conn: Connection, org_id: UUID, dispatch_id: UUID, draft: CardDraf
 
 
 def _drafted_version(conn, card):
-    """원장이 말만 남겨 오른 판은 빼고 세요. 초안은 아무도 손대지 않아서 AI가 다시 점검해 채울 수 있어요."""
+    """원장이 말만 남겼거나 담당을 바꿨거나 위험을 다시 나눈 판은 빼고 세요. 초안은 아무도 손대지 않아서 AI가 다시 점검해 채울 수 있어요."""
     notes = set(conn.scalars(text("SELECT card_version FROM approvals WHERE org_id=:org_id AND card_id=:id AND decision='instruct'"), card))
+    last_drafted_id = conn.scalar(text("""
+        SELECT coalesce(max(id), 0) FROM events
+        WHERE org_id=:org_id AND card_id=:id AND action='drafted' AND actor_type='agent'
+    """), card)
+    non_edits = conn.scalar(text("""
+        SELECT count(*) FROM events
+        WHERE org_id=:org_id AND card_id=:id AND id>:since AND action IN ('reassigned', 'risk_reclassified')
+    """), dict(card, since=last_drafted_id))
     version = card["version"]
-    while version - 1 in notes:
-        version -= 1
+    remaining = non_edits
+    while True:
+        if version - 1 in notes:
+            version -= 1
+        elif remaining > 0 and version > 1:
+            version -= 1
+            remaining -= 1
+        else:
+            break
     return version
 
 

@@ -425,6 +425,8 @@ html.v2-on button[aria-label$="모드로 바꾸기"]{display:none}
 .v2.v2-in .toast{bottom:24px}
 .v2 input[type=time].field{font:inherit;color:var(--ink);border:0;outline:none}
 .v2 summary::-webkit-details-marker{display:none}
+.v2 .ev-pick>summary .chev{transition:transform var(--t2) var(--ease)}
+.v2 .ev-pick[open]>summary .chev{transform:rotate(90deg)}
 
 /* 12/18 애플식 글자·여백 정리: 크기는 한 단계 낮추고, 큰 글자는 자간을 좁히고, 줄 사이·카드 안쪽은 넉넉하게.
    iOS 기준(큰 제목 26~28, 섹션 17, 본문 15~16, 보조 13, 캡션 12). PC에서 확대(zoom)는 뺐다 */

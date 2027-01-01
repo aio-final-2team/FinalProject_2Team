@@ -114,12 +114,45 @@ def decide(user, card_id, body, background_tasks=None):
         if decision == "complete" and req.parent_confirmed_at is None and not body.reason_text:
             raise ApiError(409, "REASON_REQUIRED")
         content = body.edited_content if decision == "edit_approve" else card.draft
-        if decision == "edit_approve" and card.draft.get("note_evidence"):
-            content = {**content, "note_evidence": card.draft["note_evidence"]}
+        keep_evidence = None
+        if decision == "edit_approve":
+            if "evidence_chunk_ids" in content:
+                keep_evidence = content["evidence_chunk_ids"]
+                if not isinstance(keep_evidence, list) or not all(type(x) is int for x in keep_evidence):
+                    raise ApiError(422, "VALIDATION_FAILED", "근거 목록 형식이 맞지 않아요.")
+                existing = {e.chunk_id for e in store.state().evidence if e.card_id == card.id}
+                if set(keep_evidence) - existing:
+                    raise ApiError(422, "VALIDATION_FAILED", "이 카드의 근거 문서만 고를 수 있어요.")
+                content = {k: v for k, v in content.items() if k != "evidence_chunk_ids"}
+            if card.draft.get("note_evidence"):
+                content = {**content, "note_evidence": card.draft["note_evidence"]}
+            if (card.draft.get("partial") and "partial" not in content and isinstance(content.get("text"), str)
+                    and content["text"].strip() == str(card.draft.get("text") or "").strip()):
+                content = {**content, "partial": True}
         if decision in ("approve", "edit_approve") and not content.get("text", "").strip():
             raise ApiError(409, "INVALID_TRANSITION")
         if decision == "approve" and (card.check_result or {}).get("passed") is False:
             raise ApiError(409, "INVALID_TRANSITION")  # 검사 불합격 초안은 고친 글(edit_approve)만 나가요
+        if keep_evidence is not None:
+            keep_set = set(keep_evidence)
+            state = store.state()
+            orig_text = str(card.draft.get("text") or "")
+
+            def _preserve(ev):
+                if ev.card_id != card.id or ev.chunk_id in keep_set:
+                    return True
+                chunk = state.chunks.get(ev.chunk_id)
+                doc = state.documents.get(chunk.document_id) if chunk else None
+                if doc is None:
+                    return False
+                if doc.visibility not in ("parents", "all"):
+                    return True
+                if doc.doc_type == "law" and doc.source == "public_api":
+                    first = doc.title.split(" ", 1)[0]
+                    return not (first and first in orig_text)
+                return False
+
+            state.evidence = [e for e in state.evidence if _preserve(e)]
         record(card, user, decision, body.reason_code, body.reason_text, body.edited_content)
         if decision in ("reject", "dismiss"):
             from app.mock.memories import remember_rejection
@@ -404,8 +437,12 @@ def reassign(user, card_id, body):
             store.deny(user)
         req = store.state().requests.get(card.request_id)
         left = card.status == "done" and card.assignee_id is None and req and req.status == "sent_or_booked"
-        if card.kind in ("director_report", "rule_proposal") or (card.status in ("done", "rejected") and not left):
-            raise ApiError(409, "INVALID_TRANSITION")
+        if card.kind == "director_report":
+            raise ApiError(409, "INVALID_TRANSITION", "원장 보고 카드는 담당을 바꿀 수 없어요.")
+        if card.kind == "rule_proposal":
+            raise ApiError(409, "INVALID_TRANSITION", "규칙 제안 카드는 담당을 바꿀 수 없어요.")
+        if card.status in ("done", "rejected") and not left:
+            raise ApiError(409, "INVALID_TRANSITION", "이미 끝난 글은 담당을 바꿀 수 없어요.")
         previous = card.assignee_id
         if req:
             req.assignee_id = target.id

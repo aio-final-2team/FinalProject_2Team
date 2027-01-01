@@ -21,7 +21,7 @@ export function Reassign({ c }: { c: Card }) {
   const [pick, setPick] = useState<string>();
   const [reason, setReason] = useState("");
 
-  const current = all.find((x) => x.id === c.id)?.assignee;
+  const current = c.assignee ?? all.find((x) => x.id === c.id)?.assignee;
   const list = useTeachers(open);
   /* 지금 담당과 나는 빼고, 이름 옆에 지금 맡은 반을 붙인다 */
   const teachers = useMemo(
@@ -29,7 +29,7 @@ export function Reassign({ c }: { c: Card }) {
     [list.data, user?.id, current?.id],
   );
 
-  const locked = c.kind === "director_report" ? "원장 보고 카드는 바꿀 수 없어요" : c.status === "completed" || c.status === "rejected" ? "끝난 카드는 바꿀 수 없어요" : undefined;
+  const locked = c.kind === "director_report" ? "원장 보고 카드는 바꿀 수 없어요" : c.kind === "rule_proposal" ? "규칙 제안 카드는 바꿀 수 없어요" : c.status === "completed" || c.status === "rejected" || (c.closed && !!c.assignee) ? "끝난 카드는 바꿀 수 없어요" : undefined;
 
   const send = () =>
     reassign.mutate({ assigneeId: pick!, reason: reason.trim() }, {
@@ -42,7 +42,7 @@ export function Reassign({ c }: { c: Card }) {
       onError: (e) => {
         setOpen(false);
         const s = e instanceof ApiError ? e.status : 0;
-        toast({ kind: "error", title: s === 403 ? "원장님만 담당을 바꿀 수 있어요" : s === 409 ? "이미 끝났거나 바꿀 수 없는 카드예요" : s === 404 ? "선생님을 찾지 못했어요" : "담당을 바꾸지 못했어요", sub: s ? undefined : "연결을 확인하고 다시 눌러 주세요" });
+        toast({ kind: "error", title: s === 403 ? "원장님만 담당을 바꿀 수 있어요" : s === 404 ? "선생님을 찾지 못했어요" : "담당을 바꾸지 못했어요", sub: s === 409 ? (e instanceof ApiError && e.message ? e.message : "이미 끝났거나 바꿀 수 없는 카드예요") : s ? undefined : "연결을 확인하고 다시 눌러 주세요" });
       },
     });
 
