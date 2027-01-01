@@ -5,9 +5,8 @@ from dataclasses import replace
 from app.api.labels import parent_label
 from app.core.care import unregistered_pickup_key
 from app.core.constants import (CARE_REQUEST_TYPES, CARE_MESSAGE_NOTICE, CARE_UPDATED_NOTICE, DIRECTOR_NOTE_NOTICE,
-                                UNREGISTERED_PICKUP_CHECK,
                                 NOTIFICATION_TITLES as TITLES, care_done_body, care_undone_body, consultation_booking_body, notification_title,
-                                rejection_body)
+                                rejection_body, unregistered_pickup_notice_body)
 from app.core.schedule import KST, deliver_after
 from app.core.errors import ApiError
 from app.mock import store, notification_settings
@@ -81,9 +80,12 @@ def notify_event(ev, req, card):
         elif ev.detail.get("care_decision") == "reject":
             create(ev, req.requester_id, "care_rejected", ev.detail["reason_text"])
         elif ev.detail.get("care_decision") == "undo":
-            create(ev, req.requester_id, "care_undone", care_undone_body(req.type, ev.detail["reason_text"]))
+            create(ev, req.requester_id, "care_undone",
+                   care_undone_body(req.type, ev.detail["reason_text"],
+                                    actual_time=ev.detail.get("undone_actual_time"), actual_at=ev.detail.get("undone_actual_at"), at=ev.created_at))
         elif ev.detail.get("unregistered_pickup"):
-            create(ev, store.director_of(req.org_id), "care_requested", UNREGISTERED_PICKUP_CHECK,
+            create(ev, store.director_of(req.org_id), "care_requested",
+                   unregistered_pickup_notice_body(ev.detail.get("pickup_check")),
                    dedupe_key=unregistered_pickup_key(req.id, ev.detail.get("pickup_snapshot", {})))
         elif ev.detail.get("care_message") or ev.action == "care_updated":
             create(ev, req.assignee_id or store.director_of(req.org_id), "care_requested",
@@ -93,7 +95,8 @@ def notify_event(ev, req, card):
         elif ev.detail.get("care_decision") in ("confirm", "complete"):
             create(ev, req.requester_id, "care_confirmed" if ev.to_status == "assigned" else "completed",
                    care_done_body(parent_label(ev.to_status, req.type, req.assignee_id),
-                                  req.care_date or req.created_at.astimezone(KST).date(), ev.created_at))
+                                  req.care_date or req.created_at.astimezone(KST).date(), ev.created_at,
+                                  actual_time=ev.detail.get("actual_time"), actual_at=ev.detail.get("actual_at")))
         return
     if ev.action == "message_added":
         if req.type == "consultation" and req.status in ("needs_info", "sent_or_booked"):

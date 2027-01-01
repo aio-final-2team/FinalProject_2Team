@@ -127,10 +127,15 @@ def test_the_server_path_starts_reading_after_words_and_after_an_edit(db_client,
     monkeypatch.setattr(jobs, "dispatch", lambda job, key, _: runner.run_request(key))
     monkeypatch.setenv("LLM_MODEL_SUPERVISOR", "[TEST]")
     reader = Reader({"differs": True})
-    monkeypatch.setattr("agents.ask.OpenAIModel", lambda *_, **__: reader)
+    person = Reader({"differs": False, "person": None})
+    class Routed:
+        def json(self, system, user):
+            target = person if "selected_person" in json.loads(user) else reader
+            return target.json(system, user)
+    monkeypatch.setattr("agents.ask.OpenAIModel", lambda *_, **__: Routed())
     rid = submit(db_client, "pickup", "[TEST] 아빠 · 16:00", pickup_name="[TEST] 아빠", pickup_time="16:00").json()["request"]["id"]
-    assert reader.calls == 0
+    assert reader.calls == 0 and person.calls == 1  # 접수 때도 고른 인계자를 대조해요
     say(db_client, rid)
-    assert reader.calls == 1 and listed(db_client, rid)["last_word"]["differs"] is True
+    assert reader.calls == 1 and person.calls == 2 and listed(db_client, rid)["last_word"]["differs"] is True
     edit(db_client, rid, pickup_name="[TEST] 엄마")
-    assert reader.calls == 2 and listed(db_client, rid)["last_word"]["edited_after"] == ["pickup_name"]
+    assert reader.calls == 2 and person.calls == 3 and listed(db_client, rid)["last_word"]["edited_after"] == ["pickup_name"]

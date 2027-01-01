@@ -5,6 +5,7 @@ from app.modules.memories.prompt_policy import dialogue as compact_dialogue
 import logging
 import json
 import re
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from functools import wraps
 
@@ -17,14 +18,14 @@ from agents.graphs.search_audit import selected
 from agents.graphs.role_tools import stopped
 from agents.ask import SITES, About, Door
 from agents.guardrails.sensitive import mask_nested
-from agents.llm import ModelError, OpenAIModel
+from agents.llm import ModelError, OpenAIModel, keep_trace
 from app.core import users
 from app.core.db import transaction
 from app.core.memory_context import dialogue_window
 from app.core.request_rules import RECLASSIFY_TYPES
 from app.modules.cards import commands as cards
 from app.modules.daily_notes import ports as notes
-from app.modules.documents import answer, ports, private_reply, tools
+from app.modules.documents import answer, ports, private_reply, search, tools
 from app.modules.documents.ports import calendar, documents, event_lines, forecast, law_article, meals, save_public_source
 from app.modules.orchestration import store
 from app.modules.orchestration.interfaces import CardDraft, Hold, HoldCode, Incident, RoleResult, WorkItem
@@ -445,8 +446,13 @@ def draft_answer(incident: Incident, item: WorkItem, sources: list[dict]) -> Rol
         seen = {c["chunk_id"] for c in candidates}
         try:
             with transaction() as conn:
-                groups = [documents(conn, scope.org_id, scope, job, kind, query)
-                          for query in _queries(masked["body"]) for kind in tools.allowed_doc_types(job)]
+                found = [(query, documents(conn, scope.org_id, scope, job, kind, query, limit=search.POOL))
+                         for query in _queries(masked["body"]) for kind in tools.allowed_doc_types(job)]
+            if found:
+                with ThreadPoolExecutor(min(4, len(found)), thread_name_prefix="more-reorder") as pool:
+                    groups = list(pool.map(keep_trace(lambda pair: search.reorder(scope.org_id, pair[0], pair[1], 8)), found))
+            else:
+                groups = []
         except Exception as error:  # noqa: BLE001 - 덤으로 하는 찾기라, 실패하면 이미 쓴 답으로 끝낸다
             log.warning("자료 다시 찾기 실패 error_type=%s", type(error).__name__)
             return []

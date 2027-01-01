@@ -115,6 +115,13 @@ def settle(connection, org, check):
           AND e.id=(SELECT s.id FROM org_events s WHERE (s.org_id,s.document_id,s.date,s.title)=(e.org_id,e.document_id,e.date,e.title)
                     AND s.status IN ('pending','confirmed') ORDER BY s.status,s.id LIMIT 1)
     """), dict(args, ids=list(won)))
+    if check["choice"] in ("new", "old") and won:
+        occasions = sorted({str(by_id[key]["occasion"]) for key in won if by_id[key].get("occasion")})
+        if occasions:
+            from app.modules.consultations import ports as checks
+
+            patch = {"occasions": occasions, **({"occasion": occasions[0]} if len(occasions) == 1 else {})}
+            checks.patch_document_check(connection, org, check["id"], patch)
     return [by_id[key] for key in lost]
 
 
@@ -200,11 +207,13 @@ def confirm(user, body):
             connection.execute(text("DELETE FROM org_events WHERE id=:id AND org_id=:org"), {"id": old["id"], "org": user.org_id})
         if row:
             _settle_alike(connection, user, row, event_id, values["occasion"])
+        from app.modules.documents import correction_jobs
         if old and old["status"] == "confirmed" and any(old[k] != body[k] for k in ("date", "end_date", "closed")):
-            from app.modules.documents import correction_jobs
             correction_jobs.changed(connection, user, old, body, event_id)
+        saved = one(" AND e.id=:id", id=event_id)
+        correction_jobs.reconfirmed(connection, user, body, saved["occasion"])
         sync_reminders(connection, user.org_id)
-        return confirmed_item(dict(one(" AND e.id=:id", id=event_id)))
+        return confirmed_item(dict(saved))
 
 
 def _settle_alike(connection, user, row, event_id, occasion):
@@ -249,6 +258,9 @@ def remove(user, event_id, before=None):
               AND evidence->>'series'=CAST(:series AS text)))
         """), {"id": event_id, "org": user.org_id, "doc": now["document_id"], "open": now["status"] != "confirmed",
                "series": now["evidence"].get("series")})
+        if now["status"] == "confirmed":
+            from app.modules.documents import correction_jobs
+            correction_jobs.removed(connection, user, now)
         sync_reminders(connection, user.org_id)
 
 

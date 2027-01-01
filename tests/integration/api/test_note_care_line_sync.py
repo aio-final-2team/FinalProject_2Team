@@ -26,6 +26,9 @@ def create(client, parent, kind="medication", **extra):
 def decide(client, actor, rid, decision="confirm", **extra):
     detail = client.get(f"{BASE}/requests/{rid}", headers=actor).json()
     version = (detail.get("care") or {}).get("version", 1)
+    care = detail.get("care") or {}
+    if decision in ("confirm", "complete") and (care.get("unregistered_pickup") or care.get("pickup_recheck")):
+        extra.setdefault("pickup_check", "guardian_call" if decision == "confirm" else "id_checked")
     return client.post(f"{BASE}/requests/{rid}/care-decisions", headers=actor,
                        json={"decision": decision, "version": version, **extra})
 

@@ -42,11 +42,12 @@ def _chunks(conn, org_id, scope, types, **options):
 
 
 def documents(conn: Connection, org_id: UUID, scope: Scope, work_type: WorkType,
-              doc_type: str, query: str) -> list[dict]:
+              doc_type: str, query: str, limit: int = 8) -> list[dict]:
+    """limit을 search.POOL로 넓혀 부른 쪽은 연결을 놓은 뒤 search.reorder로 다시 줄 세운다."""
     doc_type, query = tools._doc_args({"doc_type": doc_type, "query": query}, tools.allowed_doc_types(work_type))
     rows = _chunks(conn, org_id, scope, [doc_type], vector=search.query_vector(query, strict=True),
                    for_reply=work_type in RECLASSIFY_TYPES)
-    return search.rank(rows, query, scope.today, 8)
+    return search.rank(rows, query, scope.today, limit)
 
 
 def event_lines(conn: Connection, org_id: UUID, scope: Scope, work_type: WorkType, query: str) -> list[dict]:

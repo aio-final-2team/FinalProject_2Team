@@ -320,7 +320,7 @@ def test_the_person_the_parent_names_later_is_the_one_shown_and_confirmed(db_cli
     run_note(rid)
 
     def decide(version, decision="confirm"):
-        return db_client.post(f"{BASE}/requests/{rid}/care-decisions", headers=teacher, json={"decision": decision, "version": version})
+        return db_client.post(f"{BASE}/requests/{rid}/care-decisions", headers=teacher, json={"decision": decision, "version": version, "pickup_check": "guardian_call"})
     if confirmed:
         assert decide(1).status_code == 200
     assert db_client.post(f"{BASE}/requests/{rid}/messages", headers=parent, json={"body": "[TEST] 이모 김영희가 가요"}).status_code == 201

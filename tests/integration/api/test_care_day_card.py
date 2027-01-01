@@ -3,7 +3,9 @@
 from tests.integration.api.parent_confirm import send_button
 
 import json
+import re
 from datetime import timedelta
+from pathlib import Path
 
 import pytest
 
@@ -138,6 +140,8 @@ def test_director_sees_who_ended_a_request(tour, client, parent):
     assert "보호자가 취소했어요" in page.locator(f"#care-request-{made}").inner_text()
 
 
+# 공휴일에 돌리면 화면은 방학보다 공휴일 이름을 먼저 보여 줘요
+WHY = dict(re.findall(r'"(\d\d-\d\d)": "([^"]+)"', (Path(__file__).resolve().parents[3] / "apps/web/src/domain/closedDay.ts").read_text(encoding="utf-8"))).get(day(0)[5:], "겨울방학")
 CLOSED = {"items": [dict(date=day(0), end_date=day(1), title="겨울방학", closed=True, kind="period")], "closed_days": [day(0), day(1)], "checking": []}
 
 
@@ -246,7 +250,7 @@ def test_everything_to_ask_comes_at_once(form):
     page.route("**/api/v1/calendar?*", lambda r: r.fulfill(json=CLOSED))
     planner.plans["픽업"] = ask("pickup", date=day(4), care={"pickup_relation": "엄마"})
     box = open_form("pickup", "[TEST] 엄마 픽업 부탁드려용")
-    box.get_by_text("원이 쉬는 날이에요(겨울방학)").wait_for()
+    box.get_by_text(f"원이 쉬는 날이에요({WHY})").wait_for()
     tap(box, "오는 분 고르기", "라온 보호자 · 아빠")
     press(box)
     told = box.get_by_role("alert")
@@ -277,7 +281,7 @@ def test_a_closed_day_is_told_before_it_is_sent(form):
     planner.plans["콧물약"] = ask("medication")  # 휴원 안내를 검사하므로 재읽기는 성공·동일 값으로 둔다.
     page.route("**/api/v1/calendar?*", lambda r: r.fulfill(json=CLOSED))
     box = open_form("medication", "[TEST] 콧물약 5ml 먹여 주세요")
-    box.get_by_text("원이 쉬는 날이에요(겨울방학). 등원하는 날이 맞는지 봐 주세요.").wait_for()
+    box.get_by_text(f"원이 쉬는 날이에요({WHY}). 등원하는 날이 맞는지 봐 주세요.").wait_for()
     box.get_by_role("button", name="다른 날").click()
     box.get_by_label("달력에서 날짜 고르기").fill(day(4))
     box.get_by_text("원이 쉬는 날이에요").wait_for(state="detached")

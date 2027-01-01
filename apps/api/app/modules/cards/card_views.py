@@ -273,14 +273,18 @@ def detail(user, card_id):
             dict(row)
             for row in connection.execute(
                 text("""
-            SELECT d.title AS document_title,ch.location,coalesce(d.effective_from,d.created_at::date) AS effective_from,
+            SELECT e.chunk_id,
+                   (d.visibility IN ('parents','all')
+                    AND (d.doc_type<>'law' OR d.source<>'public_api'
+                         OR (split_part(d.title,' ',1)<>'' AND strpos(:draft_text,split_part(d.title,' ',1))>0))) AS parent_visible,
+                   d.title AS document_title,ch.location,coalesce(d.effective_from,d.created_at::date) AS effective_from,
                    coalesce(e.quote,'') AS quote,(d.status='active'
                      AND (d.effective_to IS NULL OR d.effective_to>=CURRENT_DATE)) AS is_current
             FROM card_evidence e JOIN document_chunks ch ON (ch.id,ch.org_id)=(e.chunk_id,e.org_id)
             JOIN documents d ON (d.id,d.org_id)=(ch.document_id,ch.org_id)
             WHERE e.card_id=:id AND e.org_id=:org ORDER BY e.rank,ch.id
         """),
-                {"id": card_id, "org": user.org_id},
+                {"id": card_id, "org": user.org_id, "draft_text": str((card["draft"] or {}).get("text") or "")},
             ).mappings()
         ]
         warnings = []

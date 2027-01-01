@@ -52,6 +52,7 @@ SITES = {  # 이름: (파일, 함수). 모델에 보낼 글을 만드는 함수�
     "자료 맞춰 보기": ("agents/doc_compare.py", "compare"),
     "사진 활동 글": (API + "core/note_activities.py", "openai_suggest"),
     "사진 흐림": ("agents/photos/jev.py", "_ask"),
+    "자료 순서": ("agents/rerank.py", "_ask"),
     "상담 받아쓰기": ("agents/consultations.py", "transcribe"),
     "상담 요약": ("agents/consultations.py", "summarize"),
     "상담 변화 찾기": ("agents/consultations.py", "changes"),
@@ -79,6 +80,7 @@ UNUSED = {("agents/graphs/role_worker.py", "run_worker")}
 # 같은 모델 자리를 다른 입력 모양으로 부르는 함수도 빠짐없이 조사한다. 새 모델 자리는 아니다.
 REUSED_SITES = {(API + "modules/documents/reply_service.py", "correction_text.call"): {"답 쓰기", "답 검사"},
                 (API + "modules/requests/last_word.py", "differs"): {"투약·귀가 읽기"},
+                (API + "modules/requests/pickup_notice.py", "propose"): {"투약·귀가 읽기"},
                 (API + "core/staff_ask.py", "ConversationModel.json"): {"자료 찾기", "답 쓰기", "답 검사"}}
 # 받은 글을 그대로 넘기거나 가려서 넘기기만 하는 껍데기예요. 글을 새로 만들지 않아요.
 WRAPPERS = {
@@ -87,7 +89,7 @@ WRAPPERS = {
     ("agents/ask.py", "_Images.json"),
     ("agents/graphs/daily_note.py", "_ChildModel.ask"),
     ("agents/graphs/role_tools.py", "SourceClassifier.json"),
-    (API + "core/request_rules.py", "review_risk"),
+    (API + "core/request_rules.py", "review_risk"), (API + "core/pickup_context.py", "_Marked.json"),
     (API + "core/memory_context.py", "bounded_classifier.classify.ObservedModel.json"),
     (API + "core/staff_ask.py", "MaskedModel.json"),
     (API + "modules/daily_notes/review.py", "NameQuestion.ask"),
@@ -272,7 +274,78 @@ def 보호자_앞날_준비물(app):
 
 @route(분류=Rule(("반·나이",)), 투약·귀가_읽기=Rule())
 def 투약_요청(app):
+    """[TEST] 투약·귀가 요청"""
     handle("medication", f"[TEST] 노을이 말고 하늘이 시럽 먹여 주세요. {PHONE}")
+
+
+@route(투약·귀가_읽기=Rule(("아이 이름", "반·나이", "건강 이야기", "물어본 글")))
+def 하원_원문_대조(app):
+    """접수 API에서 실제 배경 읽기까지 지나, 이름·연락처·기억의 바깥 경계를 확인해요."""
+    app.answers["투약·귀가 읽기"] = dict(differs=False, person=None)
+    response = app.client.post(f"{BASE}/requests", headers=auth(seed.PARENT), json=dict(
+        client_request_id=str(uuid4()), type="pickup", child_id=str(seed.CHILD),
+        body=f"[TEST] 하늘이는 아빠가 데리러 가요. 노을이와 바다에게 인사해요. {PHONE}",
+        pickup_guardian_id=str(seed.PARENT), care_date=datetime.now(KST).date().isoformat()))
+    assert response.status_code == 202, response.text
+    calls = [data for site, _, data in app.edge.calls if site == "투약·귀가 읽기"]
+    assert len(calls) == 1
+    data = json.loads(calls[0])
+    assert data["selected_method"] == "person" and data["family_context"]["child"]["name"]
+
+
+def _pickup_for_availability(app, key):
+    return app.client.post(f"{BASE}/requests", headers=auth(seed.PARENT), json=dict(
+        client_request_id=key, type="pickup", child_id=str(seed.CHILD),
+        body="[TEST] 오늘 아빠가 데리러 가요", pickup_guardian_id=str(seed.PARENT),
+        care_date=datetime.now(KST).date().isoformat()))
+
+
+def _confirm_pickup(app, request_id):
+    return app.client.post(f"{BASE}/requests/{request_id}/care-decisions", headers=auth(seed.TEACHER),
+                           json=dict(decision="confirm", version=1, pickup_guardian_id=str(seed.PARENT)))
+
+
+def test_pickup_notice_model_failure_does_not_block_intake_or_teacher_confirmation(app):
+    from agents.llm import ModelError
+    def failed(data):
+        raise ModelError("[TEST] 바깥 AI 연결 실패")
+    app.answers["투약·귀가 읽기"] = failed
+    response = _pickup_for_availability(app, str(uuid4()))
+    assert response.status_code == 202, response.text
+    request_id = response.json()["request"]["id"]
+    confirmed = _confirm_pickup(app, request_id)
+    assert confirmed.status_code == 200, confirmed.text
+    assert confirmed.json()["request"]["status"] == "assigned"
+    assert len([call for call in app.edge.calls if call[0] == "투약·귀가 읽기"]) == 1
+
+
+def test_teacher_can_confirm_while_pickup_notice_model_is_still_waiting(app):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+    entered, release = Event(), Event()
+    def slow(data):
+        entered.set()
+        if not release.wait(timeout=10):
+            raise TimeoutError("[TEST] 지연 시험 해제 대기")
+        return dict(differs=False, person=None)
+    app.answers["투약·귀가 읽기"] = slow
+    key = str(uuid4())
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        intake = pool.submit(_pickup_for_availability, app, key)
+        try:
+            assert entered.wait(timeout=5), "접수 뒤 하원 대조가 시작돼야 해요"
+            with transaction() as conn:
+                request_id = conn.scalar(text("SELECT id FROM requests WHERE requester_id=:parent AND client_request_id=:key"),
+                                         dict(parent=seed.PARENT, key=key))
+            assert request_id is not None
+            confirm = pool.submit(_confirm_pickup, app, request_id)
+            result = confirm.result(timeout=3)
+            assert result.status_code == 200, result.text
+            assert not release.is_set(), "AI가 끝나기 전에도 사람의 확인은 저장돼야 해요"
+        finally:
+            release.set()
+        assert intake.result(timeout=5).status_code == 202
+    assert len([call for call in app.edge.calls if call[0] == "투약·귀가 읽기"]) == 1
 
 
 def instruct(app, **fields):
@@ -433,6 +506,26 @@ def 사진_활동(app):
                                                   cover_photo_id=str(pid), confirmed=False)])
     body = note_activities.ActivitySuggestIn(note_date=DAY, photo_ids=[pid], teacher_text=f"노을이와 바다의 놀이 {PHONE}")
     assert notes.suggest_activities(staff, seed.CLASS_STAR, body).activities
+
+
+@route(자료_순서=Rule(("아이 이름",)))
+def 자료_순서(app):
+    from agents import rerank
+    from app.modules.documents import search
+
+    upload(f"{EVENT} 하늘이 노을이 바다 안내예요. {PHONE}")
+
+    def post(_url, *, headers, json, timeout):
+        sent = SimpleNamespace(dump=globals()["json"].dumps)
+        app.edge.take("", sent.dump(json, ensure_ascii=False))
+        answers = {key: dict(noul=0.5) for key in json["state"]["docs"]}
+        return SimpleNamespace(raise_for_status=lambda: None, json=lambda: dict(answers=answers))
+
+    app.patch.setenv("TYPESAFE_API_KEY", "test")
+    app.patch.setattr(rerank.httpx, "post", post)
+    found = search.search_documents(users.get_user(seed.PARENT), str(ORG), "notice", BODY,
+                                    classroom_id=seed.CLASS_STAR, top_k=5)["chunks"]
+    assert len(found) == 2
 
 
 @route(사진_흐림=Rule(("아이 이름", "물어본 글")))
@@ -704,9 +797,9 @@ def test_every_call_place_is_in_the_table():
     # 껍데기는 안에서 여러 번 불러도 되지만, 글을 만드는 함수 하나에는 호출이 하나예요.
     assert {place: n for place, n in places.items() if n > 1 and place not in WRAPPERS} == {}
     # 새 꾸러미로 부르는 자리도 놓치지 않아요. 아래 넷은 AI가 아니에요(카카오 로그인·사업자 확인·오류 종류·휴대폰 알림).
-    assert imports == {"agents/llm.py", "agents/consultations.py", "agents/photos/jev.py", API + "core/note_activities.py",
+    assert imports == {"agents/llm.py", "agents/consultations.py", "agents/photos/jev.py", "agents/rerank.py", API + "core/note_activities.py",
                        API + "core/kakao.py", API + "core/business_verifier.py", API + "modules/documents/reply_service.py",
                        API + "modules/notifications/push.py"}
     assert {site for _, rules in ROUTES.values() for site in rules} == set(SITES)
     # 글을 보내는 자리는 모두 입구의 표(agents/ask.py)에도 있어요. 사진과 소리는 글 입구를 지나지 않아요.
-    assert set(ask_door.SITES) == set(SITES) - {"사진 활동 글", "사진 흐림", "상담 받아쓰기"}
+    assert set(ask_door.SITES) == set(SITES) - {"사진 활동 글", "사진 흐림", "상담 받아쓰기", "자료 순서"}

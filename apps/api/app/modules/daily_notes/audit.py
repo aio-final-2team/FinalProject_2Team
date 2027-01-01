@@ -142,13 +142,13 @@ def sent(conn, note, actor, now, snapshot, supplies):
            **care_counts(note, snapshot))
 
 
-def completion(req, current, body):
+def completion(req, current, body, *, actual_at=None):
     if body.decision != "complete":
         return {}
     kind = req["type"]
-    care = dict(current, completed_at=True, result_line=result_line(kind, body.result_line))
+    care = dict(current, completed_at=True, result_line=result_line(kind, body.result_line, actual_time=body.actual_time, actual_at=actual_at))
     lines = care_lines([dict(request_id=str(req["id"]), type=kind, text=req["body"], care=care)])
-    source = [req["body"], body.result_line, *req["care_detail"].values()]
+    source = [req["body"], body.result_line, body.actual_time, *req["care_detail"].values()]
     known = Counter(t for v in source if isinstance(v, str) for t in clock_times(v))
     displayed = Counter(t for line in lines for t in clock_times(line["value"]))
     return dict(missing_requested_time=not care.get(f"{kind}_time"), empty_result=not (body.result_line or "").strip(),
