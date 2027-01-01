@@ -2,13 +2,13 @@ name: Screen tests (temporary)
 
 on:
   push:
-    branches: [taewoong-screens-tmp]
+    branches: [taewoong-merge-11619-screens]
 
 permissions:
   contents: read
 
 concurrency:
-  group: screens-b66b03343
+  group: screens-e64ec7683
   cancel-in-progress: true
 
 jobs:
@@ -23,7 +23,7 @@ jobs:
         part: [0, 1, 2, 3, 4, 5]
         include:
           - side: all
-            ref: b66b0334302c2b962e6a9a7b4d16ea29af6b8cb5
+            ref: e64ec7683b2bb7240dc1a446346567b2bbc03194
     services:
       postgres:
         image: pgvector/pgvector:pg16
