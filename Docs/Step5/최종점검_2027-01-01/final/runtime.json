@@ -1,0 +1,80 @@
+{
+  "info": {
+    "commit": "e7493df8cc8da3d038ddcf6b158b7f251ea3a289",
+    "deployed_at": "2027-01-01T20:01:27+09:00",
+    "migration": "0079",
+    "optional_features": true,
+    "switches": {
+      "daily_note_writer": "graph",
+      "answer_writer": "graph",
+      "request_agent": "app.modules.requests.graph_agent:run_request",
+      "embedding": true,
+      "llm_models": {
+        "default": "gpt-6-luna",
+        "supervisor": "gpt-6-luna",
+        "document": "",
+        "memory": "gpt-6-luna",
+        "checker": "",
+        "code": ""
+      }
+    }
+  },
+  "migration": "0079",
+  "max_connections": "300",
+  "openapi_operations": 179,
+  "business_operations": 174,
+  "public_paths": 153,
+  "server_head": "e7493df8cc8da3d038ddcf6b158b7f251ea3a289",
+  "containers": [
+    {
+      "name": "/yuchion-server-api-1",
+      "image": "sha256:554315ec0305dbb273856233106f9f02a69dd660345643d4fb24f376a485b0ac",
+      "status": "running",
+      "health": "healthy"
+    },
+    {
+      "name": "/yuchion-server-api2-1",
+      "image": "sha256:554315ec0305dbb273856233106f9f02a69dd660345643d4fb24f376a485b0ac",
+      "status": "running",
+      "health": "healthy"
+    },
+    {
+      "name": "/yuchion-server-web-1",
+      "image": "sha256:0e2ec2ebb65b8f1f7df2d62ef723badf2231925dd83ff7c6421486d2d3fe0e80",
+      "status": "running",
+      "health": "healthy"
+    },
+    {
+      "name": "/yuchion-server-worker-1",
+      "image": "sha256:554315ec0305dbb273856233106f9f02a69dd660345643d4fb24f376a485b0ac",
+      "status": "running",
+      "health": "healthy"
+    },
+    {
+      "name": "/yuchion-server-worker-media-1",
+      "image": "sha256:554315ec0305dbb273856233106f9f02a69dd660345643d4fb24f376a485b0ac",
+      "status": "running",
+      "health": "healthy"
+    },
+    {
+      "name": "/yuchion-server-beat-1",
+      "image": "sha256:554315ec0305dbb273856233106f9f02a69dd660345643d4fb24f376a485b0ac",
+      "status": "running",
+      "health": null
+    },
+    {
+      "name": "/yuchion-server-db-1",
+      "image": "sha256:484e838076e04939d27d3e176e91c86eea96236126023be8d3059761122e579f",
+      "status": "running",
+      "health": "healthy"
+    },
+    {
+      "name": "/yuchion-server-redis-1",
+      "image": "sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe",
+      "status": "running",
+      "health": "healthy"
+    }
+  ],
+  "node_keep_on": "\"2-3 08:30-18:30\"",
+  "at": "2027-01-01T11:04:23.128527+00:00"
+}

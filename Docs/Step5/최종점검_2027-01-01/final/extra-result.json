@@ -1,0 +1,210 @@
+[
+  {
+    "tc": "배포직후",
+    "case": "login-parent-c4-04",
+    "status": "PASS",
+    "at": "2027-01-01T10:42:15.498300+00:00",
+    "role": "parent",
+    "url": "https://3-34-13-40.sslip.io/parent/home"
+  },
+  {
+    "tc": "배포직후",
+    "case": "login-teacher01",
+    "status": "PASS",
+    "at": "2027-01-01T10:42:17.529015+00:00",
+    "role": "teacher",
+    "url": "https://3-34-13-40.sslip.io/teacher/home"
+  },
+  {
+    "tc": "배포직후",
+    "case": "login-director01",
+    "status": "PASS",
+    "at": "2027-01-01T10:42:20.158275+00:00",
+    "role": "director",
+    "url": "https://3-34-13-40.sslip.io/director/overview"
+  },
+  {
+    "tc": "AC-06/RQ-16",
+    "case": "원 일정 생성·날짜 이동·보호자 표시·내리기",
+    "status": "PASS",
+    "at": "2027-01-01T10:42:22.236132+00:00",
+    "denials": [
+      {
+        "actor": "teacher01",
+        "closed_post": 403,
+        "delete": 403
+      },
+      {
+        "actor": "parent-c4-04",
+        "closed_post": 403,
+        "delete": 403
+      }
+    ],
+    "old": "1c5532eb-f8f8-47d2-966d-827e256598e2",
+    "new": "1c5532eb-f8f8-47d2-966d-827e256598e2",
+    "limits": "반 자료 날짜 변경·엇갈림 전 경우는 별도 자동 시험; 이 사례는 원 전체 일정"
+  },
+  {
+    "tc": "O2-08",
+    "case": "약 보존",
+    "status": "PASS",
+    "at": "2027-01-01T10:42:24.316568+00:00",
+    "response": {
+      "source": "ai",
+      "look": [],
+      "remaining": [],
+      "send": null,
+      "risk_level": "normal",
+      "sends": [
+        {
+          "type": "medication",
+          "date": "2027-01-04",
+          "care": {
+            "medication_name": "[TEST] 시럽",
+            "medication_dose": "3ml",
+            "medication_time": "점심 식후",
+            "pickup_name": null,
+            "pickup_relation": null
+          },
+          "question": false,
+          "body": "[TEST] 열린 카드"
+        }
+      ],
+      "cards_changed": false
+    }
+  },
+  {
+    "tc": "O2-08",
+    "case": "시간 변경",
+    "status": "PASS",
+    "at": "2027-01-01T10:42:31.233243+00:00",
+    "response": {
+      "source": "ai",
+      "look": [],
+      "remaining": [],
+      "send": {
+        "type": "pickup",
+        "date": "2027-01-01",
+        "care": {
+          "medication_name": null,
+          "medication_dose": null,
+          "medication_time": null,
+          "pickup_name": "시험 아빠",
+          "pickup_relation": "아빠",
+          "pickup_time": "17:00"
+        },
+        "question": false
+      },
+      "risk_level": "normal",
+      "sends": [
+        {
+          "type": "pickup",
+          "date": "2027-01-01",
+          "care": {
+            "medication_name": null,
+            "medication_dose": null,
+            "medication_time": null,
+            "pickup_name": "시험 아빠",
+            "pickup_relation": "아빠",
+            "pickup_time": "17:00"
+          },
+          "question": false,
+          "body": "[TEST] 열린 카드\n[TEST] 오늘은 17시에 데리러 갈게요"
+        }
+      ],
+      "cards_changed": true
+    }
+  },
+  {
+    "tc": "O2-08",
+    "case": "사람 변경",
+    "status": "PASS",
+    "at": "2027-01-01T10:42:35.109253+00:00",
+    "response": {
+      "source": "ai",
+      "look": [],
+      "remaining": [],
+      "send": {
+        "type": "pickup",
+        "date": "2027-01-01",
+        "care": {
+          "medication_name": null,
+          "medication_dose": null,
+          "medication_time": null,
+          "pickup_name": null,
+          "pickup_relation": "고모",
+          "pickup_time": "16:45",
+          "pickup_method": "person"
+        },
+        "question": false
+      },
+      "risk_level": "normal",
+      "sends": [
+        {
+          "type": "pickup",
+          "date": "2027-01-01",
+          "care": {
+            "medication_name": null,
+            "medication_dose": null,
+            "medication_time": null,
+            "pickup_name": null,
+            "pickup_relation": "고모",
+            "pickup_time": "16:45",
+            "pickup_method": "person"
+          },
+          "question": false,
+          "body": "[TEST] 열린 카드\n[TEST] 오늘은 고모가 대신 데리러 가요"
+        }
+      ],
+      "cards_changed": true
+    }
+  },
+  {
+    "tc": "O2-08",
+    "case": "약 교체",
+    "status": "PASS",
+    "at": "2027-01-01T10:42:38.814641+00:00",
+    "response": {
+      "source": "ai",
+      "look": [],
+      "remaining": [],
+      "send": {
+        "type": "medication",
+        "date": "2027-01-04",
+        "care": {
+          "medication_name": "가루약",
+          "medication_dose": "1포",
+          "medication_time": "아침 식후",
+          "pickup_name": null,
+          "pickup_relation": null
+        },
+        "question": false
+      },
+      "risk_level": "normal",
+      "sends": [
+        {
+          "type": "medication",
+          "date": "2027-01-04",
+          "care": {
+            "medication_name": "가루약",
+            "medication_dose": "1포",
+            "medication_time": "아침 식후",
+            "pickup_name": null,
+            "pickup_relation": null
+          },
+          "question": false,
+          "body": "[TEST] 열린 카드\n[TEST] 그 약 대신 가루약 1포를 아침 식후에 먹여 주세요"
+        }
+      ],
+      "cards_changed": true
+    }
+  },
+  {
+    "tc": "runner",
+    "case": "중단",
+    "status": "ERROR",
+    "at": "2027-01-01T10:46:41.375874+00:00",
+    "error": "('timeout', '2f4de9d1-f221-44b4-ae98-d65c342cf090', 'awaiting_review')",
+    "traceback": "Traceback (most recent call last):\n  File \"/root/tmp/yc_r46/MERGE/final/docs0101/click/extra.py\", line 61, in <module>\n    d,cs=until(rid,lambda d,cs:any(c['card'].get('draft') and c['card'].get('check_result') is not None for c in cs))\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/root/tmp/yc_r46/MERGE/final/docs0101/click/extra.py\", line 24, in until\n    raise AssertionError(('timeout',rid,d['request']['status']))\nAssertionError: ('timeout', '2f4de9d1-f221-44b4-ae98-d65c342cf090', 'awaiting_review')\n"
+  }
+]

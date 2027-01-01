@@ -1,0 +1,212 @@
+[
+  {
+    "file": "agents/prompts/README.md",
+    "declared_version": "첫 줄 판 선언 없음",
+    "sha256": "f26999d2ff75540ee12fc53b746b89bbacf7687017084f62a04404eb5bbdc803"
+  },
+  {
+    "file": "agents/prompts/answer_scope.md",
+    "declared_version": "v5",
+    "sha256": "96a4fbadbc11ab99365075d5dc01cdfdabb1bedb24ecd9ed73780a3b0c7bacee"
+  },
+  {
+    "file": "agents/prompts/audience_lines.md",
+    "declared_version": "v1",
+    "sha256": "d4ddbbdc8e688a1819f99b8fc7c906ae19f35391cda4ce047010b08265f18cbf"
+  },
+  {
+    "file": "agents/prompts/care_notes.md",
+    "declared_version": "v1.0",
+    "sha256": "07049f5dbc62c3c104fd9eaa8ff73a1e2c7c5805d09b672bc2f994d047aaaa01"
+  },
+  {
+    "file": "agents/prompts/care_read.md",
+    "declared_version": "v0.6",
+    "sha256": "afe653768a2e0935b9e7a562e2cc28e67e93500ef958a2e3356258fa90015821"
+  },
+  {
+    "file": "agents/prompts/checker.md",
+    "declared_version": "t14-v0.10",
+    "sha256": "f538801b81a73fb4a2671dd9902e1fc8ad94f07320a081436f1a08b68627a4de"
+  },
+  {
+    "file": "agents/prompts/common.md",
+    "declared_version": "t14-v0.2",
+    "sha256": "9572b28fa6981221c5b5d857cf58b7b40361114292475a0bc004f4e11c00014b"
+  },
+  {
+    "file": "agents/prompts/consult_changes.md",
+    "declared_version": "v1",
+    "sha256": "96a3baebf7718854e4891f0b8295fcd15b4505798af50c58ab2f3446dd5f16cb"
+  },
+  {
+    "file": "agents/prompts/consultations.md",
+    "declared_version": "t56-v2",
+    "sha256": "63cd273356aa2a6051633f21019a264c72d675e9c0592cca6852842696b4f81e"
+  },
+  {
+    "file": "agents/prompts/correction.md",
+    "declared_version": "v1",
+    "sha256": "40a003463b469ed42b642762560743c3c676267234ed04dc39de74e698815cb4"
+  },
+  {
+    "file": "agents/prompts/day_close.md",
+    "declared_version": "첫 줄 판 선언 없음",
+    "sha256": "369fe36cfa7a099ad19ed23ada04981c4a4017c789131665bed39b727cf6085f"
+  },
+  {
+    "file": "agents/prompts/day_lines.md",
+    "declared_version": "v3",
+    "sha256": "dc188107ac9004d277ecd1ffeb16ef9fbf21cbf156fb3ae9a2be46a75a23004e"
+  },
+  {
+    "file": "agents/prompts/doc_compare.md",
+    "declared_version": "v1",
+    "sha256": "c21ff5d3d88a92039a01956cc9fc545fd9c42b133745157c963812a54d251e16"
+  },
+  {
+    "file": "agents/prompts/documents.md",
+    "declared_version": "첫 줄 판 선언 없음",
+    "sha256": "83b9e2a7bd9d34033b01fba5b64f7b7505851f2620b862b48334bee1a1466fc7"
+  },
+  {
+    "file": "agents/prompts/event_book.md",
+    "declared_version": "v9",
+    "sha256": "0659e6fb22ab62131131c0f4e49a3fe593cbe73a2eda3180dab73c5086be0179"
+  },
+  {
+    "file": "agents/prompts/event_confirm.md",
+    "declared_version": "v1",
+    "sha256": "bd253c8b305f99723f1b97702e90267380623262ee19d6b9c1d6d9159b3e1e64"
+  },
+  {
+    "file": "agents/prompts/event_match.md",
+    "declared_version": "v2",
+    "sha256": "291d2ab6b5bea5acc8039635e13360af553d6357727c641b33604d702eff568a"
+  },
+  {
+    "file": "agents/prompts/event_pair.md",
+    "declared_version": "v4",
+    "sha256": "b6447c625675614d923bf3eaa49c8ca77d4bdf24124d3e4c72beaa2a7efff85e"
+  },
+  {
+    "file": "agents/prompts/event_weekly.md",
+    "declared_version": "v1",
+    "sha256": "7efbd6d6e7de69cdd76ee8ee2d917ebc3293065a6d6d35be94b211cdd40e4e00"
+  },
+  {
+    "file": "agents/prompts/gather.md",
+    "declared_version": "v0.5",
+    "sha256": "3f502ed2b3aeeaad436ab77c18954cad3c0cb83db1249b91786e48362686a700"
+  },
+  {
+    "file": "agents/prompts/last_word.md",
+    "declared_version": "v1.0",
+    "sha256": "4f0d7a7b0e8aa8b1ce1b464b0ecf4397ff1a0156bf34fa3d646c8a8b956e8404"
+  },
+  {
+    "file": "agents/prompts/masked_names.md",
+    "declared_version": "v1",
+    "sha256": "9d2b47f2122084db35ac971ed1bfcc8c86cd637092c637c5e32d6dd6d9987fab"
+  },
+  {
+    "file": "agents/prompts/memory.md",
+    "declared_version": "t14-v0.14",
+    "sha256": "578b97fc4c82f0f1e0e71f2f054c0db11bfc37785dedcf9d3afc2c0af258da51"
+  },
+  {
+    "file": "agents/prompts/memory_check.md",
+    "declared_version": "v4",
+    "sha256": "2420399cd9ba49ea3c563c39f90d540d1c4dffedc6f7e5b471ad8a890c69fd01"
+  },
+  {
+    "file": "agents/prompts/menu_allergy.md",
+    "declared_version": "v6",
+    "sha256": "d818e13c6e95529a715255834ef333cc9519b284b04110ca3eae788f63d79f83"
+  },
+  {
+    "file": "agents/prompts/menu_book.md",
+    "declared_version": "v4",
+    "sha256": "74d288052d2e3c0d43c4155235ec665b8dd1e881c0ecf3dcdca4e50a5833889b"
+  },
+  {
+    "file": "agents/prompts/menu_names.md",
+    "declared_version": "v2",
+    "sha256": "1b4d6af04b543e6cc82d574dd880300c433241da14a7ac137e75598cebd4ea64"
+  },
+  {
+    "file": "agents/prompts/menu_question.md",
+    "declared_version": "v1",
+    "sha256": "a44ed50164544ac5ba16b2772636bebec58dbbf2cfc913665ae9f4eba6ab3990"
+  },
+  {
+    "file": "agents/prompts/missed_summary.md",
+    "declared_version": "missed-v1.0",
+    "sha256": "4b25b387b1620f09679edd0343c2e32d0397c6d19abed55b05c0c4959d136be0"
+  },
+  {
+    "file": "agents/prompts/note_activities.md",
+    "declared_version": "1.3 --",
+    "sha256": "c9355d069ac2148afd872d82375c812789f486546516451480f679317da3e436"
+  },
+  {
+    "file": "agents/prompts/note_gather.md",
+    "declared_version": "0.2 --",
+    "sha256": "ba81f37a4fadce5c5a8ee8ad17dab136b4a10cd111c1e107c1630876879b979b"
+  },
+  {
+    "file": "agents/prompts/note_recheck.md",
+    "declared_version": "v1",
+    "sha256": "bfd9e594a0c4842b6d7949b4c99734f356522d273195f591fb5a79577339c492"
+  },
+  {
+    "file": "agents/prompts/online_judge.md",
+    "declared_version": "online-judge-v1 --",
+    "sha256": "afd8ba26dec2be0cc352227e22dce774fde425847b48e92ac4b8561161ce09da"
+  },
+  {
+    "file": "agents/prompts/open_lines.md",
+    "declared_version": "v1",
+    "sha256": "c94124ba608a669757b4c269771f53c5c3bbe43512a61ef6fda7e5357fd34dee"
+  },
+  {
+    "file": "agents/prompts/page_line.md",
+    "declared_version": "v1",
+    "sha256": "3ba2384f09cf7b2fd319f7eaf45a1a43d3d5132094d64e72eeb659a3640d83a7"
+  },
+  {
+    "file": "agents/prompts/page_read.md",
+    "declared_version": "v2",
+    "sha256": "c068f52c2dbd4938868f76f4e423b163c06f90d0d97ca7810eb62617ea701cf2"
+  },
+  {
+    "file": "agents/prompts/parent_ask.md",
+    "declared_version": "v1.17",
+    "sha256": "e84115f6df9234017432e51329e5efab8122df65ad35ce5ba7ad951ad3c7c8b2"
+  },
+  {
+    "file": "agents/prompts/pickup_notice.md",
+    "declared_version": "첫 줄 판 선언 없음",
+    "sha256": "138f9f2554791693a3613fbb6063288a95bfa253b978c35ea2cf66e86d7ae4cf"
+  },
+  {
+    "file": "agents/prompts/situation.md",
+    "declared_version": "t14-v0.3",
+    "sha256": "556f291698e448dc409255f3196fa34622db9840095d39db7d1f7109e0bd04a5"
+  },
+  {
+    "file": "agents/prompts/supervisor.md",
+    "declared_version": "t14-v0.14",
+    "sha256": "b65e3ec4438363a99a6933b4a50ab3e4266f491a67807ff1669c77b237262471"
+  },
+  {
+    "file": "agents/prompts/supplies.md",
+    "declared_version": "v2",
+    "sha256": "21e43a77fc157feb490af1ab5dccf0249f4a1ff22c73bcc0d557c00b6ffd3807"
+  },
+  {
+    "file": "agents/prompts/supplies_parent.md",
+    "declared_version": "v1.1",
+    "sha256": "6ab461099048a3dafbafaccde87be5f00114bba3760da92df7304d807192d082"
+  }
+]

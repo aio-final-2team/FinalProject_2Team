@@ -1,0 +1,58 @@
+{
+  "mismatch": {
+    "request_id": "82d35bde-cfed-4631-9866-2bc1d2d8dc52",
+    "notice": {
+      "state": "different",
+      "person": "엄마",
+      "submitted_relation": null
+    },
+    "teacher_warning": "글에는 “엄마”, 고른 분은 라온 보호자 · 아빠예요. 누가 오시는지 보호자에게 물어봐 주세요."
+  },
+  "unregistered": {
+    "request_id": "091c1f9c-ee4c-44e7-9416-46dc3201c311",
+    "without_check_status": 422,
+    "checks": [
+      {
+        "step": "confirm",
+        "method": "guardian_call",
+        "at": "2027-01-01T19:39:29.353160+09:00"
+      },
+      {
+        "step": "complete",
+        "method": "id_checked",
+        "at": "2027-01-01T19:39:32.290015+09:00"
+      }
+    ]
+  },
+  "medication": {
+    "request_id": "8e59a533-da67-4543-9164-a33c1ad2ecad",
+    "future_status": 422,
+    "actual_time": "12:10",
+    "actual_at": "2027-01-01T12:10:00+09:00",
+    "result_line": "12:10 투약 · [TEST] 11646 먹인 시각 기록 확인"
+  },
+  "bus": {
+    "request_id": "2fdc8442-e4b5-4fb0-917c-d9977f68c481",
+    "pickup_method": "bus",
+    "parent_confirmation": true,
+    "unassigned_teacher_locked": true
+  },
+  "cleanup": [
+    {
+      "id": "82d35bde-cfed-4631-9866-2bc1d2d8dc52",
+      "status": "rejected"
+    },
+    {
+      "id": "091c1f9c-ee4c-44e7-9416-46dc3201c311",
+      "status": "completed"
+    },
+    {
+      "id": "8e59a533-da67-4543-9164-a33c1ad2ecad",
+      "status": "completed"
+    },
+    {
+      "id": "2fdc8442-e4b5-4fb0-917c-d9977f68c481",
+      "status": "rejected"
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "shards": 6,
+  "counts": {
+    "pass": 725,
+    "skipped": 6
+  },
+  "skips": [
+    {
+      "name": "tests.integration.api.test_parent_flows::test_wide_requests_two_panes_pick_reload_and_direct_address[mock-db-390]",
+      "reason": "두 칸은 웹 폭에서만"
+    },
+    {
+      "name": "tests.integration.api.test_parent_flows::test_wide_requests_two_panes_pick_reload_and_direct_address[db-mock-390]",
+      "reason": "두 칸은 웹 폭에서만"
+    },
+    {
+      "name": "tests.integration.api.test_parent_flows::test_wide_requests_two_panes_pick_reload_and_direct_address[db-db-390]",
+      "reason": "두 칸은 웹 폭에서만"
+    },
+    {
+      "name": "tests.integration.api.test_parent_flows::test_wide_requests_two_panes_pick_reload_and_direct_address[mock-mock-390]",
+      "reason": "두 칸은 웹 폭에서만"
+    },
+    {
+      "name": "tests.integration.api.test_parent_tour::test_notification_without_request_still_leads_somewhere[1280]",
+      "reason": "이 자료에는 댓글 알림이 없어요"
+    },
+    {
+      "name": "tests.integration.api.test_parent_tour::test_notification_without_request_still_leads_somewhere[390]",
+      "reason": "이 자료에는 댓글 알림이 없어요"
+    }
+  ],
+  "source": "33aa8a33a = c6009b1cc feature/test tree"
+}

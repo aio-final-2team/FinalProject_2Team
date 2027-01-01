@@ -1,0 +1,542 @@
+{
+  "markdown_files": 851,
+  "active_broken": [],
+  "historical_missing": [
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/기억-12/README.md",
+      "target": "check.log"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/기억-12/README.md",
+      "target": "check.log"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/기억-12/README.md",
+      "target": "../../plan2/fix_plan.md"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/기억-13/README.md",
+      "target": "check.log"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/기억-13/README.md",
+      "target": "check.log"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/기억-13/README.md",
+      "target": "../../plan2/fix_plan.md"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/문의·민원-10/README.md",
+      "target": "run.log"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/문의·민원-10/README.md",
+      "target": "focused.log"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/비용_추정/openai_pricing.md",
+      "target": "/llms.txt"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/비용_추정/openai_prompt_caching.md",
+      "target": "/llms.txt"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/서버·배포-10/README.md",
+      "target": "measure.log"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/서버·배포-10/README.md",
+      "target": "measure.log"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/서버·배포-9/README.md",
+      "target": "check.log"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/서버·배포-9/README.md",
+      "target": "check.log"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/시험·측정-27/provenance/infra__DEPLOY.md",
+      "target": "../apps/api/app/modules/accounts/README.md"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/시험·측정-27/provenance/infra__DEPLOY.md",
+      "target": "../Docs/Step2/API_설계_문서.md#356-제안-휴대폰-확인과-계정-만들기--api-113115"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/시험·측정-27/provenance/infra__DEPLOY.md",
+      "target": "jitsi/README.md"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/시험·측정-27/provenance/infra__DEPLOY.md",
+      "target": "../agents/photos/README.md"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/시험·측정-27/provenance/infra__DEPLOY.md",
+      "target": "../Docs/Step2/API_설계_문서.md#351-제안-교사-사진-정리와-내-아이-사진--api-9398"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/시험·측정-27/provenance/infra__DEPLOY.md",
+      "target": "../Docs/Step2/API_설계_문서.md#365-알림장-활동-글-제안--api-136"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/시험·측정-27/provenance/infra__DEPLOY.md",
+      "target": "backup/README.md"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/시험·측정-29/provenance/Docs__Step2__T14_감독AI_주제분류_평가문항.md",
+      "target": "./T14_감독AI_주제분류_평가문항.json"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/시험·측정-43/provenance/Docs__Step4__T55_AI_보안_가드레일_장표.md",
+      "target": "../Step3/T55_AI_보안_가드레일_설계서.md"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/시험·측정-43/provenance/Docs__Step4__T55_AI_보안_가드레일_장표.md",
+      "target": "T55_실행증거/MCP_pytest.log"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/시험·측정-43/provenance/Docs__Step4__T55_AI_보안_가드레일_장표.md",
+      "target": "T55_실행증거/SEC_unit_pytest.log"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/시험·측정-43/provenance/Docs__Step4__T55_AI_보안_가드레일_장표.md",
+      "target": "T55_실행증거/SEC_unit_pytest.log"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/시험·측정-43/provenance/Docs__Step4__T55_AI_보안_가드레일_장표.md",
+      "target": "T55_실행증거/SEC_unit_pytest.log"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/시험·측정-43/provenance/Docs__Step4__T55_AI_보안_가드레일_장표.md",
+      "target": "T55_실행증거/SEC_unit_pytest.log"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/시험·측정-43/provenance/Docs__Step4__T55_AI_보안_가드레일_장표.md",
+      "target": "T55_실행증거/SEC_unit_pytest.log"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/시험·측정-43/provenance/Docs__Step4__T55_AI_보안_가드레일_장표.md",
+      "target": "T55_실행증거/SEC_unit_pytest.log"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/시험·측정-43/provenance/Docs__Step4__T55_AI_보안_가드레일_장표.md",
+      "target": "T55_실행증거/SEC_db_pytest.log"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/시험·측정-43/provenance/Docs__Step4__T55_AI_보안_가드레일_장표.md",
+      "target": "T55_실행증거/SEC_db_pytest.log"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/시험·측정-43/provenance/Docs__Step4__T55_AI_보안_가드레일_장표.md",
+      "target": "T55_실행증거/SEC_unit_pytest.log"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/시험·측정-43/provenance/Docs__Step4__T55_AI_보안_가드레일_장표.md",
+      "target": "T55_실행증거/MCP_pytest.log"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/시험·측정-43/provenance/Docs__Step4__T55_AI_보안_가드레일_장표.md",
+      "target": "T55_실행증거/MCP_pytest.log"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/시험·측정-43/provenance/Docs__Step4__T55_AI_보안_가드레일_장표.md",
+      "target": "T55_실행증거/MCP_pytest.log"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/시험·측정-43/provenance/Docs__Step4__T55_AI_보안_가드레일_장표.md",
+      "target": "T55_실행증거/MCP_pytest.log"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/시험·측정-43/provenance/Docs__Step4__T55_AI_보안_가드레일_장표.md",
+      "target": "T55_실행증거/SEC_unit_pytest.log"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/시험·측정-43/provenance/Docs__Step4__T55_AI_보안_가드레일_장표.md",
+      "target": "T55_실행증거/MCP_pytest.log"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/시험·측정-43/provenance/Docs__Step4__T55_AI_보안_가드레일_장표.md",
+      "target": "T55_실행증거/MCP_pytest.log"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/시험·측정-43/provenance/Docs__Step4__T55_AI_보안_가드레일_장표.md",
+      "target": "T55_실행증거/MCP_pytest.log"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/시험·측정-43/provenance/Docs__Step4__T55_AI_보안_가드레일_장표.md",
+      "target": "T55_실행증거/SEC_db_pytest.log"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/시험·측정-43/provenance/Docs__Step4__T55_AI_보안_가드레일_장표.md",
+      "target": "T55_실행증거/SEC_unit_pytest.log"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/시험·측정-43/provenance/Docs__Step4__T55_AI_보안_가드레일_장표.md",
+      "target": "T55_실행증거/MCP_pytest.log"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/시험·측정-43/provenance/Docs__Step4__T55_실행증거__README.md",
+      "target": "SEC_unit_pytest.log"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/시험·측정-43/provenance/Docs__Step4__T55_실행증거__README.md",
+      "target": "SEC_unit_pytest.log"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/시험·측정-43/provenance/Docs__Step4__T55_실행증거__README.md",
+      "target": "SEC_unit_pytest.log"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/시험·측정-43/provenance/Docs__Step4__T55_실행증거__README.md",
+      "target": "SEC_unit_pytest.log"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/시험·측정-43/provenance/Docs__Step4__T55_실행증거__README.md",
+      "target": "SEC_unit_pytest.log"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/시험·측정-43/provenance/Docs__Step4__T55_실행증거__README.md",
+      "target": "SEC_unit_pytest.log"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/시험·측정-43/provenance/Docs__Step4__T55_실행증거__README.md",
+      "target": "SEC_db_pytest.log"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/시험·측정-43/provenance/Docs__Step4__T55_실행증거__README.md",
+      "target": "SEC_db_pytest.log"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/시험·측정-43/provenance/Docs__Step4__T55_실행증거__README.md",
+      "target": "SEC_unit_pytest.log"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/시험·측정-43/provenance/Docs__Step4__T55_실행증거__README.md",
+      "target": "MCP_pytest.log"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/시험·측정-43/provenance/Docs__Step4__T55_실행증거__README.md",
+      "target": "SEC_db_pytest.log"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/시험·측정-43/provenance/Docs__Step4__T55_실행증거__README.md",
+      "target": "MCP_pytest.log"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/알림장-12/provenance/Docs__Step1__기획서.md",
+      "target": "assets/유치온_기획서_1116_그림1.png"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/알림장-12/provenance/Docs__Step1__기획서.md",
+      "target": "../Step3/T17_숫자_출처_검증표.md"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/알림장-12/provenance/Docs__Step1__기획서.md",
+      "target": "assets/유치온_기획서_1116_그림2.png"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/알림장-12/provenance/Docs__Step2__알림장_데이터_저장.md",
+      "target": "./db_schema_draft.sql"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/알림장-12/provenance/Docs__Step2__알림장_데이터_저장.md",
+      "target": "./DB_스키마_설계서.md"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/알림장-12/provenance/Docs__Step2__알림장_데이터_저장.md",
+      "target": "./API_설계_문서.md"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/알림장-12/provenance/Docs__Step2__알림장_데이터_저장.md",
+      "target": "../../data/fixtures/kg-demo-01/daily_notes/guardian_requests.json"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/알림장-12/provenance/data__fixtures__public_meals__PUBLIC-MEALS-2026-06-TO-12.md",
+      "target": "public-meals-2026-06-to-12.json"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/알림장-12/provenance/data__fixtures__public_meals__PUBLIC-MEALS-2026-06-TO-12.md",
+      "target": "images/01-seocho-2026-06-01.webp"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/알림장-12/provenance/data__fixtures__public_meals__PUBLIC-MEALS-2026-06-TO-12.md",
+      "target": "images/02-shinchon-2026-06-04.webp"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/알림장-12/provenance/data__fixtures__public_meals__PUBLIC-MEALS-2026-06-TO-12.md",
+      "target": "images/03-mangpo-2026-06-10.webp"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/알림장-12/provenance/data__fixtures__public_meals__PUBLIC-MEALS-2026-06-TO-12.md",
+      "target": "images/04-mangpo-2026-06-15.webp"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/알림장-12/provenance/data__fixtures__public_meals__PUBLIC-MEALS-2026-06-TO-12.md",
+      "target": "images/05-mangpo-2026-06-24.webp"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/알림장-12/provenance/data__fixtures__public_meals__PUBLIC-MEALS-2026-06-TO-12.md",
+      "target": "images/06-seocho-2026-06-27.webp"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/알림장-12/provenance/data__fixtures__public_meals__PUBLIC-MEALS-2026-06-TO-12.md",
+      "target": "images/07-mangpo-2026-07-02.webp"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/알림장-12/provenance/data__fixtures__public_meals__PUBLIC-MEALS-2026-06-TO-12.md",
+      "target": "images/08-shinchon-2026-07-07.webp"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/알림장-12/provenance/data__fixtures__public_meals__PUBLIC-MEALS-2026-06-TO-12.md",
+      "target": "images/09-shinchon-2026-07-09.webp"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/알림장-12/provenance/data__fixtures__public_meals__PUBLIC-MEALS-2026-06-TO-12.md",
+      "target": "images/10-mangpo-2026-07-15.webp"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/알림장-12/provenance/data__fixtures__public_meals__PUBLIC-MEALS-2026-06-TO-12.md",
+      "target": "images/11-shinchon-2026-07-15.webp"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/알림장-12/provenance/data__fixtures__public_meals__PUBLIC-MEALS-2026-06-TO-12.md",
+      "target": "images/12-mangpo-2026-07-20.webp"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/알림장-12/provenance/data__fixtures__public_meals__PUBLIC-MEALS-2026-06-TO-12.md",
+      "target": "images/13-shinchon-2026-08-04.webp"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/알림장-12/provenance/data__fixtures__public_meals__PUBLIC-MEALS-2026-06-TO-12.md",
+      "target": "images/14-shinchon-2026-08-06.webp"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/알림장-12/provenance/data__fixtures__public_meals__PUBLIC-MEALS-2026-06-TO-12.md",
+      "target": "images/15-shinchon-2026-08-20.webp"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/알림장-12/provenance/data__fixtures__public_meals__PUBLIC-MEALS-2026-06-TO-12.md",
+      "target": "images/16-mangpo-2026-08-24.webp"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/알림장-12/provenance/data__fixtures__public_meals__PUBLIC-MEALS-2026-06-TO-12.md",
+      "target": "images/17-mangpo-2026-08-27.webp"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/알림장-12/provenance/data__fixtures__public_meals__PUBLIC-MEALS-2026-06-TO-12.md",
+      "target": "images/18-shinchon-2026-08-27.webp"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/알림장-12/provenance/data__fixtures__public_meals__PUBLIC-MEALS-2026-06-TO-12.md",
+      "target": "images/19-mangpo-2026-09-01.webp"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/알림장-12/provenance/data__fixtures__public_meals__PUBLIC-MEALS-2026-06-TO-12.md",
+      "target": "images/20-mangpo-2026-09-02.webp"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/알림장-12/provenance/data__fixtures__public_meals__PUBLIC-MEALS-2026-06-TO-12.md",
+      "target": "images/21-mangpo-2026-09-04.webp"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/알림장-12/provenance/data__fixtures__public_meals__PUBLIC-MEALS-2026-06-TO-12.md",
+      "target": "images/22-mangpo-2026-09-09.webp"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/알림장-12/provenance/data__fixtures__public_meals__PUBLIC-MEALS-2026-06-TO-12.md",
+      "target": "images/23-mangpo-2026-09-17.webp"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/알림장-12/provenance/data__fixtures__public_meals__PUBLIC-MEALS-2026-06-TO-12.md",
+      "target": "images/24-mangpo-2026-09-23.webp"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/알림장-12/provenance/data__fixtures__public_meals__PUBLIC-MEALS-2026-06-TO-12.md",
+      "target": "images/25-mangpo-2026-10-02.webp"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/알림장-12/provenance/data__fixtures__public_meals__PUBLIC-MEALS-2026-06-TO-12.md",
+      "target": "images/26-shinchon-2026-10-06.webp"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/알림장-12/provenance/data__fixtures__public_meals__PUBLIC-MEALS-2026-06-TO-12.md",
+      "target": "images/27-mangpo-2026-10-15.webp"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/알림장-12/provenance/data__fixtures__public_meals__PUBLIC-MEALS-2026-06-TO-12.md",
+      "target": "images/28-shinchon-2026-10-20.webp"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/알림장-12/provenance/data__fixtures__public_meals__PUBLIC-MEALS-2026-06-TO-12.md",
+      "target": "images/29-shinchon-2026-10-27.webp"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/알림장-12/provenance/data__fixtures__public_meals__PUBLIC-MEALS-2026-06-TO-12.md",
+      "target": "images/30-mangpo-2026-10-28.webp"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/알림장-12/provenance/data__fixtures__public_meals__PUBLIC-MEALS-2026-06-TO-12.md",
+      "target": "images/31-arista-2026-11-02.webp"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/알림장-12/provenance/data__fixtures__public_meals__PUBLIC-MEALS-2026-06-TO-12.md",
+      "target": "images/32-arista-2026-11-03.webp"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/알림장-12/provenance/data__fixtures__public_meals__PUBLIC-MEALS-2026-06-TO-12.md",
+      "target": "images/33-shinchon-2026-11-03.webp"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/알림장-12/provenance/data__fixtures__public_meals__PUBLIC-MEALS-2026-06-TO-12.md",
+      "target": "images/34-shinchon-2026-11-04.webp"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/알림장-12/provenance/data__fixtures__public_meals__PUBLIC-MEALS-2026-06-TO-12.md",
+      "target": "images/35-arista-2026-11-05.webp"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/알림장-12/provenance/data__fixtures__public_meals__PUBLIC-MEALS-2026-06-TO-12.md",
+      "target": "images/36-arista-2026-11-11.webp"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/알림장-12/provenance/data__fixtures__public_meals__PUBLIC-MEALS-2026-06-TO-12.md",
+      "target": "images/37-mangpo-2026-11-12.webp"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/알림장-12/provenance/data__fixtures__public_meals__PUBLIC-MEALS-2026-06-TO-12.md",
+      "target": "images/38-mangpo-2026-11-18.webp"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/알림장-12/provenance/data__fixtures__public_meals__PUBLIC-MEALS-2026-06-TO-12.md",
+      "target": "images/39-shinchon-2026-11-20.webp"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/알림장-12/provenance/data__fixtures__public_meals__PUBLIC-MEALS-2026-06-TO-12.md",
+      "target": "images/40-mangpo-2026-11-24.webp"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/알림장-12/provenance/data__fixtures__public_meals__PUBLIC-MEALS-2026-06-TO-12.md",
+      "target": "images/41-yongin-2026-12-01.webp"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/알림장-12/provenance/data__fixtures__public_meals__PUBLIC-MEALS-2026-06-TO-12.md",
+      "target": "images/42-yongin-2026-12-02.webp"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/알림장-12/provenance/data__fixtures__public_meals__PUBLIC-MEALS-2026-06-TO-12.md",
+      "target": "images/43-yongin-2026-12-03.webp"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/알림장-12/provenance/data__fixtures__public_meals__PUBLIC-MEALS-2026-06-TO-12.md",
+      "target": "images/44-yongin-2026-12-09.webp"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/알림장-12/provenance/data__fixtures__public_meals__PUBLIC-MEALS-2026-06-TO-12.md",
+      "target": "images/45-yongin-2026-12-10.webp"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/알림장-12/provenance/data__fixtures__public_meals__PUBLIC-MEALS-2026-06-TO-12.md",
+      "target": "images/46-yongin-2026-12-14.webp"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/알림장-12/provenance/data__fixtures__public_meals__PUBLIC-MEALS-2026-06-TO-12.md",
+      "target": "images/47-yongin-2026-12-19.webp"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/알림장-12/provenance/data__fixtures__public_meals__PUBLIC-MEALS-2026-06-TO-12.md",
+      "target": "images/48-yongin-2026-12-22.webp"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/알림장-12/provenance/data__fixtures__public_meals__PUBLIC-MEALS-2026-06-TO-12.md",
+      "target": "images/49-yongin-2026-12-23.webp"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/알림장-12/provenance/data__fixtures__public_meals__PUBLIC-MEALS-2026-06-TO-12.md",
+      "target": "images/50-yongin-2026-12-30.webp"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/화면-4/important-defaults.md",
+      "target": "../community/tkdodos-blog.md#1-practical-react-query"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/화면-4/important-defaults.md",
+      "target": "../community/tkdodos-blog.md#10-react-query-as-a-state-manager"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/화면-4/useQuery.md",
+      "target": "../guides/query-keys.md"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/화면-4/useQuery.md",
+      "target": "../guides/default-query-function.md"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/화면-4/useQuery.md",
+      "target": "../guides/query-functions.md#queryfunctioncontext"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/화면-4/useQuery.md",
+      "target": "../guides/dependent-queries.md"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/화면-4/useQuery.md",
+      "target": "../guides/network-mode.md"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/화면-4/useQuery.md",
+      "target": "../guides/network-mode"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/화면-5/important-defaults.md",
+      "target": "../community/tkdodos-blog.md#1-practical-react-query"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/화면-5/important-defaults.md",
+      "target": "../community/tkdodos-blog.md#10-react-query-as-a-state-manager"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/화면-5/useQuery.md",
+      "target": "../guides/query-keys.md"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/화면-5/useQuery.md",
+      "target": "../guides/default-query-function.md"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/화면-5/useQuery.md",
+      "target": "../guides/query-functions.md#queryfunctioncontext"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/화면-5/useQuery.md",
+      "target": "../guides/dependent-queries.md"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/화면-5/useQuery.md",
+      "target": "../guides/network-mode.md"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-17/화면-5/useQuery.md",
+      "target": "../guides/network-mode"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-29/행사_점검_마무리/PR.md",
+      "target": "Docs/QA/assets/화면/2026-12-29_L2b/correction-before-390.png"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-29/행사_점검_마무리/PR.md",
+      "target": "Docs/QA/assets/화면/2026-12-29_L2b/correction-after-390.png"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-29/행사_점검_마무리/PR.md",
+      "target": "Docs/Step4/결정_근거_원_장부.md"
+    },
+    {
+      "file": "data/evaluation/결정_근거/2026-12-29/행사_점검_마무리/PR.md",
+      "target": "data/evaluation/결정_근거/2026-12-29/행사_점검_마무리/README.md"
+    }
+  ]
+}

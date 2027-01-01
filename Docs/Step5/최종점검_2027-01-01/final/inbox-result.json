@@ -1,0 +1,16 @@
+{
+  "reassign": {
+    "card_id": "d07e7535-82f6-4049-b25c-d084a199bd61",
+    "assignee": "120c057b-0092-52f5-a554-b786e3180dd4",
+    "hold": "H3 · 자료에서 근거를 찾지 못했어요",
+    "unmodified_approve": 409
+  },
+  "evidence": "2개 펼치기 → 1개 제외 → 새로고침 뒤 유지, 교직원 근거 2개 보존, 원상 복원",
+  "calendar": {
+    "event_id": "bceccdfd-15da-4040-bb6b-ce3427c4409d",
+    "closed_review_ids": [
+      "9bc10275-420d-49f0-a709-df9e60e9f671"
+    ],
+    "remove_status": 204
+  }
+}
