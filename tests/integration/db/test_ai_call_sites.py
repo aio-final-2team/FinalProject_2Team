@@ -52,6 +52,7 @@ SITES = {  # 이름: (파일, 함수). 모델에 보낼 글을 만드는 함수�
     "자료 맞춰 보기": ("agents/doc_compare.py", "compare"),
     "사진 활동 글": (API + "core/note_activities.py", "openai_suggest"),
     "사진 흐림": ("agents/photos/jev.py", "_ask"),
+    "자료 순서": ("agents/rerank.py", "_ask"),
     "상담 받아쓰기": ("agents/consultations.py", "transcribe"),
     "상담 요약": ("agents/consultations.py", "summarize"),
     "상담 변화 찾기": ("agents/consultations.py", "changes"),
@@ -507,6 +508,26 @@ def 사진_활동(app):
     assert notes.suggest_activities(staff, seed.CLASS_STAR, body).activities
 
 
+@route(자료_순서=Rule(("아이 이름",)))
+def 자료_순서(app):
+    from agents import rerank
+    from app.modules.documents import search
+
+    upload(f"{EVENT} 하늘이 노을이 바다 안내예요. {PHONE}")
+
+    def post(_url, *, headers, json, timeout):
+        sent = SimpleNamespace(dump=globals()["json"].dumps)
+        app.edge.take("", sent.dump(json, ensure_ascii=False))
+        answers = {key: dict(noul=0.5) for key in json["state"]["docs"]}
+        return SimpleNamespace(raise_for_status=lambda: None, json=lambda: dict(answers=answers))
+
+    app.patch.setenv("TYPESAFE_API_KEY", "test")
+    app.patch.setattr(rerank.httpx, "post", post)
+    found = search.search_documents(users.get_user(seed.PARENT), str(ORG), "notice", BODY,
+                                    classroom_id=seed.CLASS_STAR, top_k=5)["chunks"]
+    assert len(found) == 2
+
+
 @route(사진_흐림=Rule(("아이 이름", "물어본 글")))
 def 사진_흐림(app):
     from agents.photos import jev
@@ -776,9 +797,9 @@ def test_every_call_place_is_in_the_table():
     # 껍데기는 안에서 여러 번 불러도 되지만, 글을 만드는 함수 하나에는 호출이 하나예요.
     assert {place: n for place, n in places.items() if n > 1 and place not in WRAPPERS} == {}
     # 새 꾸러미로 부르는 자리도 놓치지 않아요. 아래 넷은 AI가 아니에요(카카오 로그인·사업자 확인·오류 종류·휴대폰 알림).
-    assert imports == {"agents/llm.py", "agents/consultations.py", "agents/photos/jev.py", API + "core/note_activities.py",
+    assert imports == {"agents/llm.py", "agents/consultations.py", "agents/photos/jev.py", "agents/rerank.py", API + "core/note_activities.py",
                        API + "core/kakao.py", API + "core/business_verifier.py", API + "modules/documents/reply_service.py",
                        API + "modules/notifications/push.py"}
     assert {site for _, rules in ROUTES.values() for site in rules} == set(SITES)
     # 글을 보내는 자리는 모두 입구의 표(agents/ask.py)에도 있어요. 사진과 소리는 글 입구를 지나지 않아요.
-    assert set(ask_door.SITES) == set(SITES) - {"사진 활동 글", "사진 흐림", "상담 받아쓰기"}
+    assert set(ask_door.SITES) == set(SITES) - {"사진 활동 글", "사진 흐림", "상담 받아쓰기", "자료 순서"}

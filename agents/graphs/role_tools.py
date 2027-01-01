@@ -347,6 +347,13 @@ class Toolbox:
             if args.get("key") not in law_topics():
                 raise ValueError("법령 키 확인 필요")
             return p.reply.law_article(s, args["key"])
+        if name == "documents":
+            from app.modules.documents import search
+
+            doc_type, query = _doc_args(args, DOC_TYPES)
+            with p.transaction() as conn:
+                rows = p.reply.documents(conn, org, s, job, doc_type, query, limit=search.POOL)
+            return search.reorder(org, query, rows, 8)
         # AI를 기다리는 동안 DB를 붙잡지 않게 먼저 읽고, 아래 트랜잭션에서는 그 사이 바뀐 것이 없는지 보고 쓴다.
         prepared = None
         claimed = replace(item, claim=data.get("claims", {}).get(item))
@@ -378,8 +385,6 @@ class Toolbox:
                 if question := slot_question(self.candidates, beyond=beyond_window(self.wish, s.today), unclear=bool((self.wish or {}).get("invalid_date"))):
                     return RoleResult(item, needs_info=(question,))
                 return self.candidates
-            if name == "documents":
-                return p.reply.documents(*scope, job, *_doc_args(args, DOC_TYPES))
             if name in SPAN_TOOLS:
                 (first, last), *rest = spans(name, args, s.today)
                 if rest:
