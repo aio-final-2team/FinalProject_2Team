@@ -91,7 +91,7 @@ docker compose up
 | 단계별 제출물 | [1단계](Docs/Step1/README.md) · [2단계](Docs/Step2/README.md) · [3단계](Docs/Step3/README.md) · [4단계](Docs/Step4/README.md) · [5단계](Docs/Step5/README.md) |
 
 <a id="2차-검토-문서"></a>
-**시연 코드 기준 커밋**: develop `5d71264cd`. 팀 서버에 지금 배포된 앱 코드예요(12/30 06:42 배포, DB 마이그레이션 `0077`). 그 뒤에는 문서와 시험만 바꿔요. 값은 이 줄에만 두고 API·DB 설계서와 Step1 README는 이 줄을 가리켜요. 다시 배포하면 이 줄만 고쳐요.
+**시연 코드 기준 커밋**: develop `c6009b1cc`(2027-01-01, #989~#993 반영), DB 마이그레이션 `0079`예요. 뒤에 합치는 문서 커밋과 기능 코드 기준을 구별해요. 안드로이드 새 앱은 맥 빌드 환경에 연결할 수 없어 아직 만들지 못했어요. 지금 내려받을 수 있는 앱은 [qa-1231 `f1b8fc7f5`](https://github.com/aio-final-2team/FinalProject_2Team/releases/download/qa-1231/yuchion-qa-1231-f1b8fc7f5.apk)이며, #992 사진첩 저장은 새 앱을 만든 뒤 확인해야 해요. [제출 기준판과 남은 확인](Docs/Step5/기준판_2027-01-01.md)에 현재 상태를 적었어요.
 
 ## 폴더
 
