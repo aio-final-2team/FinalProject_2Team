@@ -1,0 +1,10 @@
+[
+  {
+    "id": "299a0cbf-bb93-465c-8152-6f4482ba3e14",
+    "status": "sent_or_booked"
+  },
+  {
+    "id": "d7a74f27-6d26-4dfd-a3a2-f2444a4b4823",
+    "status": "rejected"
+  }
+]

@@ -1,0 +1,32 @@
+{
+  "upgrade_private_data_preserved": true,
+  "upgrade_login_route": "/parent/home",
+  "old_version_code": 1,
+  "new_version_code": 2,
+  "photo_saves": {
+    "parent": 2,
+    "teacher": 2
+  },
+  "gallery_committed_rows": 4,
+  "parent_original_and_saved_sha256": "d1e24f00147832eab9053be759657ab608e092af2cbcdbf0e5859fac7c302ecb",
+  "download": {
+    "url": "https://github.com/aio-final-2team/FinalProject_2Team/releases/download/qa-1231/yuchion-qa-1231-c6009b1cc.apk",
+    "download_method": "public browser_download_url",
+    "http_status": 200,
+    "bytes": 18252258,
+    "sha256": "b00289809b49937868fd77d0540d5e418519abf23246fe37329bad7cab25e35b",
+    "previous_assets_preserved": [
+      "android-control-for-claude.md",
+      "phone-qa-for-claude.md",
+      "yuchion-qa-1231-f1b8fc7f5.apk"
+    ],
+    "asset_id": "RA_kwDOVoz_I846mkwu"
+  },
+  "visual_inspections": [
+    "APP/shots_photo/parent2.png",
+    "APP/shots_photo/teacher2.png",
+    "MERGE/final/shots-upgrade11645/new.png"
+  ],
+  "emulator_pid": 56490,
+  "emulator_exited": true
+}

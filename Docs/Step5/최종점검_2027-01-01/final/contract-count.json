@@ -1,0 +1,19 @@
+{
+  "documented": 173,
+  "schema": 176,
+  "undocumented": [
+    [
+      "delete",
+      "/api/v1/documents/{document_id}"
+    ],
+    [
+      "get",
+      "/health"
+    ],
+    [
+      "put",
+      "/api/v1/children/{child_id}/allergies"
+    ]
+  ],
+  "missing": []
+}

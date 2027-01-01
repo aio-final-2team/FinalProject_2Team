@@ -1,4 +1,4 @@
-"""[TEST] 선택 API 27개는 닫고 필수 피드·예약·내 정보·보낸 알림장 대표 사진은 유지해요."""
+"""[TEST] 선택 API 29개는 닫고 필수 피드·예약·내 정보·보낸 알림장 대표 사진은 유지해요."""
 
 from dataclasses import replace
 from uuid import UUID, uuid4

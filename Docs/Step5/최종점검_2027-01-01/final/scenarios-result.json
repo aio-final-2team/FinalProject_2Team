@@ -1,0 +1,41 @@
+[
+  {
+    "tc": "RQ-05/QA1230-05",
+    "case": "실행 오류",
+    "status": "ERROR",
+    "at": "2027-01-01T10:48:03.663130+00:00",
+    "error": "Locator.click: Timeout 18000ms exceeded.\nCall log:\n  - waiting for get_by_role(\"button\", name=\"뒤로\", exact=True).first\n",
+    "trace": "Traceback (most recent call last):\n  File \"/root/tmp/yc_r46/MERGE/final/docs0101/click/scenarios.py\", line 38, in attempt\n    try:fn()\n        ^^^^\n  File \"/root/tmp/yc_r46/MERGE/final/docs0101/click/scenarios.py\", line 48, in rq05\n    p.get_by_role('button',name='뒤로',exact=True).first.click()\n  File \"/root/.venvs/community-fgi-live/lib/python3.12/site-packages/playwright/sync_api/_generated.py\", line 17672, in click\n    self._sync(\n  File \"/root/.venvs/community-fgi-live/lib/python3.12/site-packages/playwright/_impl/_sync_base.py\", line 115, in _sync\n    return task.result()\n           ^^^^^^^^^^^^^\n  File \"/root/.venvs/community-fgi-live/lib/python3.12/site-packages/playwright/_impl/_locator.py\", line 163, in click\n    return await self._frame._click(self._selector, strict=True, **params)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/root/.venvs/community-fgi-live/lib/python3.12/site-packages/playwright/_impl/_frame.py\", line 591, in _click\n    await self._channel.send(\"click\", self._timeout, locals_to_params(locals()))\n  File \"/root/.venvs/community-fgi-live/lib/python3.12/site-packages/playwright/_impl/_connection.py\", line 69, in send\n    return await self._connection.wrap_api_call(\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/root/.venvs/community-fgi-live/lib/python3.12/site-packages/playwright/_impl/_connection.py\", line 563, in wrap_api_call\n    raise rewrite_error(error, f\"{parsed_st['apiName']}: {error}\") from None\nplaywright._impl._errors.TimeoutError: Locator.click: Timeout 18000ms exceeded.\nCall log:\n  - waiting for get_by_role(\"button\", name=\"뒤로\", exact=True).first\n\n"
+  },
+  {
+    "tc": "RQ-08",
+    "case": "복합 문의·하원 분리와 독립 종료",
+    "status": "PASS",
+    "at": "2027-01-01T10:48:54.379925+00:00",
+    "request_id": "49520f31-00ca-4de7-8797-90181d65624a",
+    "pickup_id": "2e019797-4a4a-494e-9679-4110699bfede",
+    "pickup_time": "16:45",
+    "inquiry_after": "rejected",
+    "pickup_after": "received"
+  },
+  {
+    "tc": "RQ-07/배포직후",
+    "case": "긴급 원장 인계·자동 미발송",
+    "status": "PASS",
+    "at": "2027-01-01T10:49:11.718065+00:00",
+    "request_id": "d7a74f27-6d26-4dfd-a3a2-f2444a4b4823",
+    "card_id": "f9cbdc3b-8158-48de-999c-5681fe9a7cae",
+    "risk": "urgent",
+    "reason": "머리를 부딪힌 뒤 지금 토하고 어지럽다고 함"
+  },
+  {
+    "tc": "RQ-13",
+    "case": "담당 변경 뒤 새·옛 담당 접근",
+    "status": "PARTIAL",
+    "at": "2027-01-01T10:49:15.372444+00:00",
+    "card_id": "d07e7535-82f6-4049-b25c-d084a199bd61",
+    "new_teacher": 200,
+    "old_teacher": 200,
+    "limit": "원래 반 담임의 읽기 권한은 반 소속으로 유지될 수 있어요. 행 전체 PASS로 올리지 않아요."
+  }
+]

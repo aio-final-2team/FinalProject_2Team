@@ -1,0 +1,267 @@
+[
+  {
+    "file": "Docs/Step5/개인정보처리방침_초안.md",
+    "line": 84,
+    "kind": "personal-email"
+  },
+  {
+    "file": "data/evaluation/photos/2026-12-14_햇님반_두_반/sun_dir_shots.json",
+    "line": 1,
+    "kind": "provider-key"
+  },
+  {
+    "file": "data/evaluation/결정_근거/2026-12-23/서버_기종/README.md",
+    "line": 74,
+    "kind": "personal-email"
+  },
+  {
+    "file": "tests/fixtures/page_images/FONT-LICENSE.txt",
+    "line": 116,
+    "kind": "personal-email"
+  },
+  {
+    "file": "tests/integration/api/test_feed.py",
+    "line": 1516,
+    "kind": "personal-email"
+  },
+  {
+    "file": "tests/integration/api/test_memory_learning.py",
+    "line": 38,
+    "kind": "personal-email"
+  },
+  {
+    "file": "tests/integration/api/test_note_activities.py",
+    "line": 426,
+    "kind": "personal-email"
+  },
+  {
+    "file": "tests/integration/api/test_note_activities.py",
+    "line": 457,
+    "kind": "personal-email"
+  },
+  {
+    "file": "tests/integration/api/test_staff_ask.py",
+    "line": 82,
+    "kind": "personal-email"
+  },
+  {
+    "file": "tests/integration/api/test_staff_ask.py",
+    "line": 97,
+    "kind": "personal-email"
+  },
+  {
+    "file": "tests/integration/db/test_a_dispatch_store.py",
+    "line": 23,
+    "kind": "personal-email"
+  },
+  {
+    "file": "tests/integration/db/test_fx_m5a_dispatch_failed.py",
+    "line": 66,
+    "kind": "personal-email"
+  },
+  {
+    "file": "tests/integration/db/test_fx_m5a_dispatch_failed.py",
+    "line": 83,
+    "kind": "personal-email"
+  },
+  {
+    "file": "tests/integration/db/test_fx_m5a_dispatch_failed.py",
+    "line": 165,
+    "kind": "personal-email"
+  },
+  {
+    "file": "tests/integration/db/test_fx_m5a_late_reply.py",
+    "line": 161,
+    "kind": "personal-email"
+  },
+  {
+    "file": "tests/integration/db/test_fx_m5a_late_reply.py",
+    "line": 174,
+    "kind": "personal-email"
+  },
+  {
+    "file": "tests/integration/db/test_fx_pii_inquiry_inputs.py",
+    "line": 30,
+    "kind": "personal-email"
+  },
+  {
+    "file": "tests/integration/db/test_fx_pii_inquiry_inputs.py",
+    "line": 66,
+    "kind": "personal-email"
+  },
+  {
+    "file": "tests/integration/db/test_pr2fix_d.py",
+    "line": 160,
+    "kind": "personal-email"
+  },
+  {
+    "file": "tests/unit/test_a_dispatch.py",
+    "line": 189,
+    "kind": "personal-email"
+  },
+  {
+    "file": "tests/unit/test_consultation_analysis.py",
+    "line": 23,
+    "kind": "personal-email"
+  },
+  {
+    "file": "tests/unit/test_consultation_analysis.py",
+    "line": 31,
+    "kind": "personal-email"
+  },
+  {
+    "file": "tests/unit/test_consultation_analysis.py",
+    "line": 46,
+    "kind": "personal-email"
+  },
+  {
+    "file": "tests/unit/test_daily_note_graph.py",
+    "line": 750,
+    "kind": "personal-email"
+  },
+  {
+    "file": "tests/unit/test_daily_note_graph.py",
+    "line": 761,
+    "kind": "personal-email"
+  },
+  {
+    "file": "tests/unit/test_fx_h7_guard.py",
+    "line": 38,
+    "kind": "personal-email"
+  },
+  {
+    "file": "tests/unit/test_fx_pii_note_names.py",
+    "line": 31,
+    "kind": "personal-email"
+  },
+  {
+    "file": "tests/unit/test_gpu_worker.py",
+    "line": 74,
+    "kind": "personal-email"
+  },
+  {
+    "file": "tests/unit/test_mt_base_telemetry.py",
+    "line": 22,
+    "kind": "personal-email"
+  },
+  {
+    "file": "tests/unit/test_mt_base_telemetry.py",
+    "line": 26,
+    "kind": "personal-email"
+  },
+  {
+    "file": "tests/unit/test_mt_mem_dialogue.py",
+    "line": 17,
+    "kind": "personal-email"
+  },
+  {
+    "file": "tests/unit/test_mt_mem_dialogue.py",
+    "line": 25,
+    "kind": "personal-email"
+  },
+  {
+    "file": "tests/unit/test_mt_mem_dialogue.py",
+    "line": 35,
+    "kind": "personal-email"
+  },
+  {
+    "file": "tests/unit/test_mt_mem_dialogue.py",
+    "line": 68,
+    "kind": "personal-email"
+  },
+  {
+    "file": "tests/unit/test_rerank.py",
+    "line": 163,
+    "kind": "personal-email"
+  },
+  {
+    "file": "tests/unit/test_rerank.py",
+    "line": 170,
+    "kind": "personal-email"
+  },
+  {
+    "file": "tests/unit/test_rerank.py",
+    "line": 364,
+    "kind": "personal-email"
+  },
+  {
+    "file": "tests/unit/test_rerank.py",
+    "line": 377,
+    "kind": "personal-email"
+  },
+  {
+    "file": "tests/unit/test_scale_out.py",
+    "line": 20,
+    "kind": "personal-email"
+  },
+  {
+    "file": "tests/unit/test_scale_out.py",
+    "line": 187,
+    "kind": "personal-email"
+  },
+  {
+    "file": "tests/unit/test_scale_out.py",
+    "line": 210,
+    "kind": "personal-email"
+  },
+  {
+    "file": "tests/unit/test_staff_ask_conversation.py",
+    "line": 17,
+    "kind": "personal-email"
+  },
+  {
+    "file": "tests/unit/test_staff_ask_conversation.py",
+    "line": 19,
+    "kind": "personal-email"
+  },
+  {
+    "file": "tests/unit/test_staff_ask_conversation.py",
+    "line": 51,
+    "kind": "personal-email"
+  },
+  {
+    "file": "tests/unit/test_staff_ask_conversation.py",
+    "line": 148,
+    "kind": "personal-email"
+  },
+  {
+    "file": "tests/unit/test_staff_ask_conversation.py",
+    "line": 151,
+    "kind": "personal-email"
+  },
+  {
+    "file": "tests/unit/test_t55_guardrails.py",
+    "line": 90,
+    "kind": "personal-email"
+  },
+  {
+    "file": "tests/unit/test_t55_guardrails.py",
+    "line": 100,
+    "kind": "personal-email"
+  },
+  {
+    "file": "tests/unit/test_t55_guardrails.py",
+    "line": 146,
+    "kind": "personal-email"
+  },
+  {
+    "file": "tests/unit/test_t55_impl2.py",
+    "line": 26,
+    "kind": "personal-email"
+  },
+  {
+    "file": "tests/unit/test_t55_impl2.py",
+    "line": 33,
+    "kind": "personal-email"
+  },
+  {
+    "file": "tests/unit/test_t55_impl2.py",
+    "line": 37,
+    "kind": "personal-email"
+  },
+  {
+    "file": "tests/unit/test_t55_impl2.py",
+    "line": 38,
+    "kind": "personal-email"
+  }
+]

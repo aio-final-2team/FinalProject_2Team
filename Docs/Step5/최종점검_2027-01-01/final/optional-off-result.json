@@ -1,0 +1,98 @@
+[
+  {
+    "case": "server-flag",
+    "passed": true,
+    "actual": false
+  },
+  {
+    "case": "login-director01",
+    "passed": true,
+    "http": 200
+  },
+  {
+    "case": "login-teacher01",
+    "passed": true,
+    "http": 200
+  },
+  {
+    "case": "login-parent-c4-04",
+    "passed": true,
+    "http": 200
+  },
+  {
+    "case": "optional-deny-/feed/neighborhood",
+    "passed": true,
+    "http": 404
+  },
+  {
+    "case": "optional-deny-/class-photos",
+    "passed": true,
+    "http": 404
+  },
+  {
+    "case": "optional-deny-/bus/routes",
+    "passed": true,
+    "http": 404
+  },
+  {
+    "case": "optional-deny-/children/d73aa876-a1e4-5970-8b6f-47c35947f07b/growth-videos",
+    "passed": true,
+    "http": 404
+  },
+  {
+    "case": "optional-deny-/children/d73aa876-a1e4-5970-8b6f-47c35947f07b/bus",
+    "passed": true,
+    "http": 404
+  },
+  {
+    "case": "optional-deny-/classrooms/2bcace1b-f029-5e2a-a541-ae1d186ddb90/meetups",
+    "passed": true,
+    "http": 404
+  },
+  {
+    "case": "essential-/requests?size=1",
+    "passed": true,
+    "http": 200
+  },
+  {
+    "case": "essential-/cards?size=1",
+    "passed": true,
+    "http": 200
+  },
+  {
+    "case": "essential-/care-requests",
+    "passed": true,
+    "http": 200
+  },
+  {
+    "case": "essential-/calendar?from=2027-01-01&to=2027-01-31",
+    "passed": true,
+    "http": 200
+  },
+  {
+    "case": "essential-/documents?size=1",
+    "passed": true,
+    "http": 200
+  },
+  {
+    "case": "sent-cover-file",
+    "passed": true,
+    "http": 200,
+    "sha256": "0f93c9f718f8b887fa81fffdf7afc6677d52802e3336ea8c6b8ba73a2a7b9a89"
+  },
+  {
+    "case": "hidden-menu-teacher01",
+    "passed": false,
+    "count": 1
+  },
+  {
+    "case": "hidden-menu-parent-c4-04",
+    "passed": true,
+    "count": 0
+  },
+  {
+    "case": "hidden-menu-director01",
+    "passed": true,
+    "count": 0
+  }
+]

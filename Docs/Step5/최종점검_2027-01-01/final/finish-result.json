@@ -1,0 +1,40 @@
+[
+  {
+    "tc": "QA1230-05",
+    "status": "PARTIAL",
+    "preservation_checks": 2,
+    "request_id": "299a0cbf-bb93-465c-8152-6f4482ba3e14",
+    "confirmation_shown": false,
+    "environment": "headless 웹 헤더 이탈·재진입·새로고침; 받은함은 data-nodraft 자동 저장으로 확인창 생략. 실물 폰 뒤로 미실시"
+  },
+  {
+    "tc": "RQ-05",
+    "status": "PASS",
+    "request_id": "299a0cbf-bb93-465c-8152-6f4482ba3e14",
+    "card_id": "8f1e10d5-b2d3-409f-b780-1d3c8600119d",
+    "evidence": [
+      {
+        "document_title": "급식·간식 시간·원산지·생일 케이크·알레르기 대체식 신청",
+        "location": "급식·간식 시간과 식재료 원산지 확인",
+        "effective_from": "2026-09-01",
+        "quote": "오전 간식은 10:00, 점심은 11:50, 오후 간식은 15:00입니다.",
+        "is_current": true,
+        "source_kind": "document",
+        "chunk_id": 4000000000108,
+        "parent_visible": true
+      }
+    ],
+    "draft": {
+      "text": "오후 간식은 15:00에 먹어요.",
+      "partial": false,
+      "conflict": false,
+      "no_evidence": false
+    },
+    "check": {
+      "issues": [],
+      "passed": true,
+      "attempt": 1
+    },
+    "parent_status": "sent_or_booked"
+  }
+]

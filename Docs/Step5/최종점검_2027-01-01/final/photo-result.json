@@ -1,0 +1,18 @@
+{
+  "teacher01": {
+    "dimensions": {
+      "width": 1000,
+      "height": 700
+    },
+    "zoom": true,
+    "download_bytes": 13370
+  },
+  "parent-c4-04": {
+    "dimensions": {
+      "width": 1248,
+      "height": 832
+    },
+    "zoom": true,
+    "download_bytes": 172431
+  }
+}

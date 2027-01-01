@@ -16,7 +16,11 @@
 
 전체 그림: [유스케이스](Docs/시스템_설명/유스케이스.md)
 
-<!-- 화면 사진 자리: 새 화면이 들어오면 보호자 홈·담임 홈·원장 현황 세 장을 넣어요 -->
+| 보호자 홈 | 담임 홈 | 원장 현황 |
+|---|---|---|
+| <img src="Docs/Step5/최종점검_2027-01-01/screens/parent.png" width="260" alt="보호자 홈: 오늘 하원과 투약" /> | <img src="Docs/Step5/최종점검_2027-01-01/screens/teacher.png" width="260" alt="담임 홈: 긴급 요청과 확인할 일" /> | <img src="Docs/Step5/최종점검_2027-01-01/screens/director.png" width="260" alt="원장 현황: 식단과 자료 확인할 일" /> |
+
+2027-01-01 팀 서버의 시험용 원 `ih`에서 직접 연 화면이에요. 기능 코드는 `c6009b1cc`, 데이터는 가상 시험 자료이며 화면의 건수는 캡처 당시 값이에요.
 
 ## 어떻게 움직이나요
 
@@ -91,7 +95,7 @@ docker compose up
 | 단계별 제출물 | [1단계](Docs/Step1/README.md) · [2단계](Docs/Step2/README.md) · [3단계](Docs/Step3/README.md) · [4단계](Docs/Step4/README.md) · [5단계](Docs/Step5/README.md) |
 
 <a id="2차-검토-문서"></a>
-**시연 코드 기준 커밋**: develop `c6009b1cc`(2027-01-01, #989~#993 반영), DB 마이그레이션 `0079`예요. 뒤에 합치는 문서 커밋과 기능 코드 기준을 구별해요. 안드로이드 새 앱은 맥 빌드 환경에 연결할 수 없어 아직 만들지 못했어요. 지금 내려받을 수 있는 앱은 [qa-1231 `f1b8fc7f5`](https://github.com/aio-final-2team/FinalProject_2Team/releases/download/qa-1231/yuchion-qa-1231-f1b8fc7f5.apk)이며, #992 사진첩 저장은 새 앱을 만든 뒤 확인해야 해요. [제출 기준판과 남은 확인](Docs/Step5/기준판_2027-01-01.md)에 현재 상태를 적었어요.
+**시연 코드 기준 커밋**: develop `c6009b1cc`(2027-01-01, #989~#993 반영), DB 마이그레이션 `0079`예요. 뒤에 합치는 문서 커밋과 기능 코드 기준을 구별해요. 안드로이드는 [새 앱 `c6009b1cc`](https://github.com/aio-final-2team/FinalProject_2Team/releases/download/qa-1231/yuchion-qa-1231-c6009b1cc.apk)(versionCode 2)으로 설치해요. 앞 앱에서 덮어 설치·로그인 유지, 가상 폰 보호자·담임 사진 저장 4/4를 확인했어요. 실물 폰 확인은 미실시예요. [제출 기준판](Docs/Step5/기준판_2027-01-01.md)과 [최종 점검](Docs/Step5/최종점검_2027-01-01/README.md)에 판·결과·남은 문제를 적었어요.
 
 ## 폴더
 

@@ -1,0 +1,15 @@
+{
+  "tracked_files": 5325,
+  "text_files": 4303,
+  "candidate_claims": 189,
+  "broken_local_links": 21,
+  "privacy_locations": 53,
+  "states": {
+    "그대로 둠": 5300,
+    "맞음": 4,
+    "고침": 21
+  },
+  "changed_tracked_files": 21,
+  "active_link_missing": 0,
+  "historical_link_candidates": 134
+}
