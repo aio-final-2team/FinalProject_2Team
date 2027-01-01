@@ -35,9 +35,11 @@ X15 = [
     ("inquiry", "이번 재원 신청 마감이 언제인지, 종이로도 낼 수 있는지 궁금합니다."),
     ("consultation", "진급 문제로 오늘 오후에 담임 면담도 신청할게요."),
 ]
+TODAY = datetime.now(KST).date()
+SUNDAY = TODAY + timedelta(days=7 - TODAY.isoweekday() % 7)  # 해가 바뀌면 요일이 달라져 날짜를 박아 두지 않아요
 M23 = [
     ("complaint", "물결판화 작품은 가져왔는데 설명을 못 들어서 답답해요. 어디서 말려야 하나요?"),
-    ("consultation", "이 문제로 담임 면담도 신청합니다. 제가 쉬는 12월 13일 일요일에만 가능한데 만날 수 있을까요?"),
+    ("consultation", f"이 문제로 담임 면담도 신청합니다. 제가 쉬는 {SUNDAY.month}월 {SUNDAY.day}일 일요일에만 가능한데 만날 수 있을까요?"),
 ]
 
 
