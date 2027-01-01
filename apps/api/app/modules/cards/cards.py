@@ -57,9 +57,26 @@ def _lock_items(conn, card, req, decision):
     for key in ids:
         item = store.get_dispatch(conn, org, key, lock=True)
         if item["status"] == "open" or (req and ports.request_id(item) != req["id"]):
+            if decision == "reassign" and item["status"] == "open":
+                raise ApiError(409, "INVALID_TRANSITION", "AI가 글을 확인하는 중이에요. 잠시 뒤 다시 눌러 주세요.")
             raise ApiError(409, "INVALID_TRANSITION")
         if commands.behind(item, inputs):
+            if decision == "reassign":
+                raise ApiError(409, "CARD_VERSION_CONFLICT", "보호자가 새 글을 남겨 정리하는 중이에요. 잠시 뒤 다시 눌러 주세요.",
+                               current_version=card["version"])
             raise ApiError(409, "CARD_VERSION_CONFLICT", current_version=card["version"])
+    if decision == "reassign":
+        # 같은 글의 다른 질문(형제 배정)을 아직 AI가 읽는 중이면 담당이 갈라지지 않게 막아요.
+        if conn.scalar(text("""
+            SELECT EXISTS (
+                SELECT FROM agent_dispatch d
+                JOIN agent_dispatch o ON (o.org_id,o.incident_id,o.input_version)=(d.org_id,d.incident_id,d.input_version)
+                WHERE d.org_id=:org AND d.id=ANY(:ids) AND o.id<>d.id AND o.seq IS NOT NULL AND o.status='open'
+            )
+        """), dict(org=org, ids=ids)):
+            raise ApiError(409, "INVALID_TRANSITION", "AI가 글을 확인하는 중이에요. 잠시 뒤 다시 눌러 주세요.")
+        # 보내기를 막는 보류는 그대로 두고 담당만 바꿔요. 멈춘 상태는 새 담당에게 그대로 이어져요.
+        return [dict(row) for row in links], []
     # shortcut: 배정 주인이 미해제 사유 조회를 제공하면 이 읽기만 교체한다. escalated에도 보류가 남을 수 있다.
     holds = conn.execute(text("""
         SELECT id,code FROM agent_holds WHERE org_id=:org AND dispatch_id=ANY(:ids) AND released_at IS NULL
@@ -376,10 +393,25 @@ def decide(user, card_id, body, background_tasks=None):
         if choice == "complete" and not booked and req["parent_confirmed_at"] is None and not body.reason_text:
             raise ApiError(409, "REASON_REQUIRED")
         content = body.edited_content if choice == "edit_approve" else card["draft"]
+        keep_evidence = None
         original_card = deepcopy(card)
         if choice == "edit_approve":  # 수정 승인 뒤에도 알림장·관찰 기록·투약·귀가 근거를 유지해요
+            if "evidence_chunk_ids" in content:
+                keep_evidence = content["evidence_chunk_ids"]
+                if not isinstance(keep_evidence, list) or not all(type(x) is int for x in keep_evidence):
+                    raise ApiError(422, "VALIDATION_FAILED", "근거 목록 형식이 맞지 않아요.")
+                existing = set(connection.scalars(text(
+                    "SELECT chunk_id FROM card_evidence WHERE org_id=:org AND card_id=:card"
+                ), dict(org=user.org_id, card=card["id"])).all())
+                if set(keep_evidence) - existing:
+                    raise ApiError(422, "VALIDATION_FAILED", "이 카드의 근거 문서만 고를 수 있어요.")
+                content = {k: v for k, v in content.items() if k != "evidence_chunk_ids"}
             content = {**content, **{key: card["draft"][key] for key in ("note_evidence", "record_evidence", "care_evidence", "photo_evidence")
                                      if card["draft"].get(key)}}
+            # 본문은 그대로 두고 근거 칩만 뺀 partial 문의는 마무리 단계를 유지해요.
+            if (card["draft"].get("partial") and "partial" not in content and isinstance(content.get("text"), str)
+                    and content["text"].strip() == str(card["draft"].get("text") or "").strip()):
+                content = {**content, "partial": True}
         if choice in ("approve", "edit_approve") and (
             not isinstance(content.get("text"), str) or not content["text"].strip()
         ):
@@ -396,6 +428,25 @@ def decide(user, card_id, body, background_tasks=None):
                 raise ApiError(409, "INVALID_TRANSITION")
             for hold in card["risk_holds"]:
                 store.release_hold(connection, user.org_id, hold, user.id)
+        if keep_evidence is not None:
+            # 보호자에게 보였던 공개 근거만 정리하고 교직원 전용(staff) 등 내부 근거 기록은 보존해요.
+            orig_text = str((original_card["draft"] or {}).get("text") or "")
+            delete_public = """
+                DELETE FROM card_evidence e
+                USING document_chunks ch, documents d
+                WHERE e.org_id=:org AND e.card_id=:card
+                  AND (ch.id,ch.org_id)=(e.chunk_id,e.org_id)
+                  AND (d.id,d.org_id)=(ch.document_id,ch.org_id)
+                  AND d.visibility IN ('parents','all')
+                  AND (d.doc_type<>'law' OR d.source<>'public_api'
+                       OR (split_part(d.title,' ',1)<>'' AND strpos(:orig_text,split_part(d.title,' ',1))>0))
+            """
+            if keep_evidence:
+                connection.execute(text(delete_public + " AND NOT (e.chunk_id=ANY(:keep))"),
+                                   dict(org=user.org_id, card=card["id"], orig_text=orig_text, keep=keep_evidence))
+            else:
+                connection.execute(text(delete_public),
+                                   dict(org=user.org_id, card=card["id"], orig_text=orig_text))
         approval(connection, card, user, choice, body.reason_code,
                  body.reason_text or ("답장 없이 마무리" if booked and choice == "complete" else None), body.edited_content)
         from app.modules.memories.records import reuse_approval
@@ -877,7 +928,7 @@ def hand_over_class(connection, user, classroom_id, *, previous=None, arrived=No
 def reassign(user, card_id, body):
     if user.role != "director":
         raise ApiError(403, "FORBIDDEN_ROLE")
-    with locked(user, card_id) as (connection, card, req):
+    with locked(user, card_id, decision="reassign") as (connection, card, req):
         target = (
             connection.execute(
                 text("SELECT id,display_name FROM users WHERE id=:id AND org_id=:org AND role='teacher' AND is_active FOR SHARE"),
@@ -891,11 +942,15 @@ def reassign(user, card_id, body):
         # 답을 보냈거나 상담을 잡은 뒤 담임이 빠져 '배정 전'이 된 글은 마무리할 선생님을 정할 수 있어요.
         left = (card["status"] == "done" and card["assignee_id"] is None and req is not None
                 and req["status"] == "sent_or_booked")
-        if card["kind"] in ("director_report", "rule_proposal") or (card["status"] in ("done", "rejected") and not left):
-            raise ApiError(409, "INVALID_TRANSITION")
+        if card["kind"] == "director_report":
+            raise ApiError(409, "INVALID_TRANSITION", "원장 보고 카드는 담당을 바꿀 수 없어요.")
+        if card["kind"] == "rule_proposal":
+            raise ApiError(409, "INVALID_TRANSITION", "규칙 제안 카드는 담당을 바꿀 수 없어요.")
+        if card["status"] in ("done", "rejected") and not left:
+            raise ApiError(409, "INVALID_TRANSITION", "이미 끝난 글은 담당을 바꿀 수 없어요.")
         previous = card["assignee_id"]
         if card["links"] and previous == target["id"]:
-            raise ApiError(409, "ALREADY_DECIDED")
+            raise ApiError(409, "ALREADY_DECIDED", "이미 그 선생님이 맡고 있어요.")
         if req:
             req["assignee_id"] = target["id"]
             intake.assign(connection, user.org_id, req["id"], target["id"])
@@ -903,7 +958,7 @@ def reassign(user, card_id, body):
             store.hand_over_dispatches(
                 connection, user.org_id, sorted({r["dispatch_id"] for r in card["links"]}), target["id"]
             )
-        # 미해제 agent_holds는 locked에서 이미 차단했다.
+        # 멈춘 상태(agent_holds)는 풀지 않고 새 담당에게 그대로 이어져요.
         reset = _move(connection, card, req, target["id"])
         if left:
             preparation.hand_over(connection, user.org_id, req["id"], target["id"])

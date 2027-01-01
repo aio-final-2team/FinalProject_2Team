@@ -249,12 +249,20 @@ def evidence(card, parent=False):
         doc = store.state().documents[chunk.document_id]
         if parent and doc.visibility not in ("parents", "all"):
             continue
-        result.append({"document_title": public_title(doc.doc_type, doc.effective_from) if parent else doc.title,
-                       "location": chunk.location,
-                       "effective_from": doc.effective_from, "quote": link.quote,
-                       # 시행 전 문서도 지금 판이에요. 옛 판·충돌 대기·기간 만료만 거짓(API 설계 문서 3.3 evidence)
-                       "is_current": doc.status == "active"
-                                     and (doc.effective_to is None or doc.effective_to >= store.now().date())})
+        item = {"document_title": public_title(doc.doc_type, doc.effective_from) if parent else doc.title,
+                "location": chunk.location,
+                "effective_from": doc.effective_from, "quote": link.quote,
+                # 시행 전 문서도 지금 판이에요. 옛 판·충돌 대기·기간 만료만 거짓(API 설계 문서 3.3 evidence)
+                "is_current": doc.status == "active"
+                              and (doc.effective_to is None or doc.effective_to >= store.now().date())}
+        if not parent:
+            draft_text = str((card.draft or {}).get("text") or "")
+            law_ok = doc.doc_type != "law" or doc.source != "public_api" or (
+                bool(doc.title.split(" ", 1)[0]) and doc.title.split(" ", 1)[0] in draft_text
+            )
+            item["chunk_id"] = link.chunk_id
+            item["parent_visible"] = doc.visibility in ("parents", "all") and law_ok
+        result.append(item)
     return result
 
 

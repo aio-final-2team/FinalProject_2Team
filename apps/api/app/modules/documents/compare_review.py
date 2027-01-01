@@ -18,7 +18,7 @@ ROWS = """
 
 
 def _live(conn, org, rows):
-    """두 쪽 자료가 다 쓰이고 있는 엇갈림만 남긴다. 바뀌거나 내려간 자료의 줄은 뺀다."""
+    """두 쪽 자료가 다 쓰이고 있는 엇갈림만 남긴다. 바뀌거나 내려간 자료의 줄과 달력 수정·취소 정정은 뺀다."""
     rows = [dict(row) for row in rows]
     ids = {f["document_id"] for row in rows for f in row["facts"]}
     documents = {str(d["id"]): d for d in conn.execute(text(
@@ -26,9 +26,12 @@ def _live(conn, org, rows):
         org=org, today=compare_jobs.today(), ids=list(ids))).mappings()} if ids else {}
     kept = []
     for row in rows:
+        about = row["conflicts"][0]
+        if about.get("removed") or about.get("calendar_edit"):
+            continue
         facts = [f for f in row["facts"] if f["document_id"] in documents]
-        if {f["side"] for f in facts} == {"new", "old"}:
-            kept.append(dict(row, facts=facts, **row["conflicts"][0],
+        if {f["side"] for f in facts} == {"new", "old"} and len({f["document_id"] for f in facts}) >= 2:
+            kept.append(dict(row, facts=facts, **about,
                              documents=[documents[key] for key in dict.fromkeys(f["document_id"] for f in facts)]))
     return kept
 
@@ -70,12 +73,12 @@ def _item(conn, user, row, doc):
     mine = next(f for f in row["facts"] if f["document_id"] == str(doc))
     other = next(f for f in row["facts"] if f["side"] != side)
     return dict(id=row["id"], label=row["what"], kind="date" if mine["days"] else "text",
-                value=mine["value"], location=mine["location"], other_document_id=other["document_id"],
-                other_document_title=titles[other["document_id"]], other_location=other["location"],
+                value=mine["value"], location=mine.get("location") or "", other_document_id=other["document_id"],
+                other_document_title=titles[other["document_id"]], other_location=other.get("location") or "",
                 other_value=other["value"], side=side, closed=row["closed"], choice=row["choice"],
                 can_choose=row["choice"] is None and may_choose(conn, user, row),
                 lines=[dict(side=f["side"], document_id=f["document_id"], document_title=titles[f["document_id"]],
-                            location=f["location"], quote=f["quote"], value=f["value"]) for f in row["facts"]])
+                            location=f.get("location") or "", quote=f["quote"], value=f["value"]) for f in row["facts"]])
 
 
 STATES = {"open": "waiting", "failed": "failed", "done": "done"}

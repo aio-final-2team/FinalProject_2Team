@@ -74,6 +74,17 @@ def close_ask(conn: Connection, req: dict, dispatch_id: UUID, why: str) -> None:
                       dispatch_id=str(dispatch_id), ask_closed=why)
 
 
+def reject_dispatches(conn: Connection, org_id: UUID, dispatch_ids: list[UUID]) -> None:
+    """배정 ID 목록의 미처리 검토를 반려 상태로 닫는다."""
+    if not dispatch_ids:
+        return
+    conn.execute(text("""
+        UPDATE agent_reviews SET status='rejected',version=version+1,updated_at=clock_timestamp()
+        WHERE org_id=:org AND dispatch_id=ANY(CAST(:ids AS uuid[]))
+          AND status IN ('pending','in_review','unassigned','on_hold')
+    """), dict(org=org_id, ids=list(dispatch_ids)))
+
+
 def _references(conn, item, draft, child):
     if draft.kind not in WRITE_KINDS[item["work_type"]] and draft.kind != "director_report":
         raise ApiError(409, "INVALID_TRANSITION")
