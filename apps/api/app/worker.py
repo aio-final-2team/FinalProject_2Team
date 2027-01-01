@@ -178,6 +178,8 @@ def sweep():
         isolated_step("expired_logs", purge_expired)
         isolated_step("quality_scoring", online_judge.sweep)
         isolated_step("care_candidates", expire_care_candidates)
+        from app.modules.requests import pickup_notice
+        isolated_step("pickup_notice", pickup_notice.sweep)
         return count or 0
     return 0
 

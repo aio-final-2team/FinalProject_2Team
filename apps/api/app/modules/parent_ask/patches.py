@@ -55,12 +55,29 @@ def _patched(card, patch, text, today, closed):
         if len(meds) > 1:
             card["meds"] = meds
     elif kind == "pickup" and patch.get("care"):
-        old = card.get("care") or {}
-        values = _said(text, patch["care"], old, (*PERSON, "pickup_time"))
-        said += values.values()
-        if replace and any(values.get(field) for field in PERSON):
+        old = dict(card.get("care") or {})
+        raw_care = patch["care"]
+        method = raw_care.get("pickup_method") if isinstance(raw_care, dict) else None
+        if method == "bus":
             old = {field: value for field, value in old.items() if field not in PERSON}
             card.pop("registered_person_chosen", None)
+            values = _said(text, raw_care, old, ("pickup_time",))
+            values["pickup_method"] = "bus"
+            said += [v for k, v in values.items() if k != "pickup_method"]
+            if isinstance(patch.get("note"), str) and patch["note"].strip() and patch["note"] in text:
+                said.append(patch["note"].strip())
+            elif not said:
+                said.append(text.strip())
+        else:
+            values = _said(text, raw_care, old, (*PERSON, "pickup_time"))
+            said += values.values()
+            if method == "person" or any(values.get(field) for field in PERSON):
+                old.pop("pickup_method", None)
+                if method == "person":
+                    values["pickup_method"] = "person"
+            if replace and any(values.get(field) for field in PERSON):
+                old = {field: value for field, value in old.items() if field not in PERSON}
+                card.pop("registered_person_chosen", None)
         if "pickup_time" in values:
             values["pickup_time"] = to_hhmm(values["pickup_time"]) or values["pickup_time"]
         card["care"] = {**old, **values}

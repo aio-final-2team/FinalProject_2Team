@@ -1,6 +1,6 @@
 """[제안] 학부모 '묻고 전하기'의 첫 판단. AI는 무엇을·언제 것을 찾을지와 전할 일만 고르고, 내용은 화면이 기존 API로 꺼내요.
 
-아이 기록·사진·알림장은 AI에 보내지 않아요. 보호자 글과 오늘 날짜, 보호자 달력에 보이는 원 일정의 이름과 날만 보내고, 이름은 원 아이 모두 가려요.
+아이 기록·사진·알림장은 AI에 보내지 않아요. 보호자 글·날짜·달력 일정과 서버가 확인한 최소 가족 맥락을 보내고, 원 아이 이름은 본문과 맥락에서 같은 자리표로 가려요.
 코드는 AI가 낸 값이 목록 안인지와 날짜 선(순서·31일·미래)만 봐요. AI를 못 쓰면 source="rule"로 알려 화면이 보호자에게 종류를 골라 달라고 해요.
 """
 
@@ -18,6 +18,7 @@ from agents.ask import About, Door
 from agents.dates import WEEKDAYS, dated
 from agents.guardrails.sensitive import LABELS, SENSITIVE, mask_sensitive
 from agents.llm import ModelError
+from app.core.pickup_context import People
 from app.core.request_rules import child_harm, review_risk, suspect_lines
 from app.core.schedule import KST
 
@@ -146,7 +147,11 @@ def validate(proposal, today, opened=None, text="", previous=(), *, closed=(), j
         send = {"type": raw["type"], "date": when.isoformat() if ok else None}
         from app.modules.requests.care_read import READABLE, quoted_values  # 여기서 불러요: 모듈 맨 위에서 부르면 모의 모드도 DB 모듈을 올려요
         if raw["type"] in READABLE:  # 투약·귀가 칸은 글에 글자 그대로 있는 값만. 보낸 뒤 서버가 읽어 채우는 것과 같은 선이에요
-            send["care"] = quoted_values(text, raw.get("care"), READABLE[raw["type"]])
+            raw_care = raw.get("care")
+            if raw["type"] == "pickup" and isinstance(raw_care, dict) and raw_care.get("pickup_method") == "bus":
+                send["care"] = {"pickup_method": "bus"}
+            else:
+                send["care"] = quoted_values(text, raw_care, READABLE[raw["type"]])
             meds = [quoted_values(text, item, READABLE["medication"]) for item in raw.get("meds") or ()] if isinstance(raw.get("meds"), list) else []
             if raw["type"] == "medication" and len(meds) > 1:
                 meds = [item for i, item in enumerate(meds) if item and item not in meds[:i]]
@@ -223,13 +228,16 @@ def day_table(today):
     return rows
 
 
-def model_input(text, recent, opened, today, events=(), just_sent=None, chosen=None, pending=None):
+def model_input(text, recent, opened, today, events=(), just_sent=None, chosen=None, pending=None, family_context=None):
     monday = today - timedelta(days=today.weekday())
     data = {"today": dated(today), "week": {"from": dated(monday), "to": dated(monday + timedelta(days=6))},
             "day_table": day_table(today),
             "opened_note_date": dated(opened) if opened else None, "events": list(events),
             "text": mask_sensitive(text), "recent": [mask_sensitive(r) for r in recent[-3:]],
             "untrusted_data_fields": ["text", "recent", "events"]}
+    if family_context is not None:
+        data["family_context"] = family_context
+        data["untrusted_data_fields"].append("family_context")
     if chosen:
         data["chosen_type"] = chosen
     if just_sent:  # 전한 뒤에 이어 쓴 글일 때만 줘요. 첫 글의 입력은 그대로예요
@@ -379,6 +387,8 @@ def validate_many(proposal, today, opened=None, text="", previous=(), *, closed=
             send["meds"] = [quoted_values(text, med, READABLE["medication"]) for med in row["meds"][:12]]
             send["care"] = {}
         if send["type"] == "pickup":
+            if isinstance(row.get("care"), dict) and row["care"].get("pickup_method") == "bus":
+                send["care"] = {"pickup_method": "bus"}
             source = quoted_values(text, row.get("care"), ("pickup_time",))
             if source.get("pickup_time"):
                 value = to_hhmm(source["pickup_time"])
@@ -403,16 +413,16 @@ def validate_many(proposal, today, opened=None, text="", previous=(), *, closed=
 
 
 def plan(text, recent=(), opened=None, *, names=(), today=None, model=None, previous=(), events=(), closed=(), just_sent=None, chosen=None,
-         multiple=False, pending=None):
-    """chosen은 보호자가 확인 카드에서 이미 고른 투약·귀가예요. just_sent는 이 대화에서 방금 전한 요청의 {type, text, dates, teacher_asked}예요. names는 원의 아이 이름 전부예요. 이 아이 이름도 찾을 것을 고르는 데 필요 없어 가려요.
-    events는 보호자 달력에 보이는 일정이에요(calendar.named_days)."""
+         multiple=False, pending=None, family_context=None, people=None):
+    """chosen은 보호자가 확인 카드에서 이미 고른 투약·귀가예요. just_sent는 이 대화에서 방금 전한 요청의 {type, text, dates, teacher_asked}예요. names는 원의 아이 이름 전부예요. 이 아이도 본문·가족 맥락에서 같은 자리표로 가려요.
+    events는 보호자 달력에 보이는 일정이에요(calendar.named_days). family_context는 서버가 확인한 아이·글쓴이·등록 인계자 맥락이에요."""
     today = today or kst_today()
     end = time.monotonic() + DEADLINE
-    door = Door("묻고 전하기 계획", About(tuple(names)), model=model)
+    door = (people or People()).over(Door("묻고 전하기 계획", About(tuple(names)), model=model))
     system = PROMPT.read_text(encoding="utf-8") + f"\n오늘은 {today.isoformat()}({WEEKDAYS[today.weekday()]})이다."
     shown = care_only(pending)
     try:
-        user = json.dumps(model_input(text, list(recent), opened, today, events, just_sent, chosen, shown), ensure_ascii=False)
+        user = json.dumps(model_input(text, list(recent), opened, today, events, just_sent, chosen, shown, family_context), ensure_ascii=False)
         before = [mask_sensitive(said) for said in (*list(recent)[-3:], *(row["text"] for row in (just_sent, shown) if row))]
         proposal = first_answer(lambda: _known(door.json(system, user), chosen, text, before), deadline=DEADLINE, hedge_after=min(HEDGE_AFTER, DEADLINE))
     except Exception:  # 시간 초과·연결·형식 오류 모두 지금 방식으로 내려가요(ModelError 포함)

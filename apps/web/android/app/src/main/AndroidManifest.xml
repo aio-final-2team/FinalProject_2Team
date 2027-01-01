@@ -67,4 +67,6 @@
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
     <!-- 앱이 꺼져 있어도 폰에 뜨는 알림. 안드로이드 13부터 허용이 필요하고, 로그인해서 홈에 들어온 뒤 앱이 한 번 묻는다 -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- 크게 보던 사진을 사진첩에 저장한다. 안드로이드 9까지만 필요하고, 저장을 누를 때 앱이 허용을 물어요 -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
 </manifest>

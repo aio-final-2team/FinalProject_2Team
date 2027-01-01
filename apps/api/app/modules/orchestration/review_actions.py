@@ -28,7 +28,9 @@ _NOTED = ("H1", "H3", "H8")
 def visible(user, rooms, row):
     if row["org_id"] != user.org_id:
         return False
-    teacher = user.role == "teacher" and row["classroom_id"] in rooms
+    teacher = user.role == "teacher" and (
+        row["classroom_id"] in rooms or (row["card_id"] is not None and row["assignee_id"] == user.id)
+    )
     if row["purpose"] in _PRIVATE or row["kind"] == "consult_summary" or row["work_type"] in _PRIVATE:
         return teacher and row["assignee_id"] == user.id
     if row["kind"] == "director_report":
@@ -42,16 +44,23 @@ def _corrected_again(conn, row):
     뒤 정정이 물린 값(고르지 않은 쪽)이 이 정정의 맞는 값과 같은 자료·같은 날이면 같은 행사다. 같은 날의 다른 행사는 이름으로 가른다.
     """
     return conn.scalar(text("""
-        SELECT EXISTS (SELECT FROM event_checks c JOIN event_checks n
-            ON n.org_id=c.org_id AND n.id<>c.id AND n.choice IN ('new','old') AND n.resolved_at>c.resolved_at
-            CROSS JOIN LATERAL (SELECT c.conflicts->0->>'what' AS mine,n.conflicts->0->>'what' AS next) name
+        SELECT EXISTS (SELECT FROM event_checks c
             WHERE c.org_id=:org AND c.resolved_at IS NOT NULL AND c.id::text IN (
                 SELECT detail->>'shared_check' FROM events WHERE org_id=:org AND action='checked'
                   AND detail->>'dispatch_id'=:dispatch AND detail ? 'shared_check')
-              AND (strpos(name.mine,name.next)>0 OR strpos(name.next,name.mine)>0)
-              AND EXISTS (SELECT FROM jsonb_array_elements(c.facts) told, jsonb_array_elements(n.facts) dropped
-                WHERE told->>'side'=c.choice AND dropped->>'side'<>n.choice AND told->'days'<>'[]'::jsonb
-                  AND (told->'document_id',told->'days')=(dropped->'document_id',dropped->'days')))
+              AND (coalesce((c.conflicts->0->>'cancelled')::boolean,false)
+                   OR EXISTS (SELECT FROM event_checks n
+                      CROSS JOIN LATERAL (SELECT c.conflicts->0->>'what' AS mine,n.conflicts->0->>'what' AS next) name
+                      WHERE n.org_id=c.org_id AND n.id<>c.id AND n.choice IN ('new','old') AND n.resolved_at>c.resolved_at
+                        AND NOT coalesce((n.conflicts->0->>'removed')::boolean,false)
+                        AND CASE
+                          WHEN c.conflicts->0 ? 'occasion' AND n.conflicts->0 ? 'occasion'
+                            THEN c.conflicts->0->>'occasion'=n.conflicts->0->>'occasion'
+                          ELSE (strpos(name.mine,name.next)>0 OR strpos(name.next,name.mine)>0)
+                            AND EXISTS (SELECT FROM jsonb_array_elements(c.facts) told, jsonb_array_elements(n.facts) dropped
+                              WHERE told->>'side'=c.choice AND dropped->>'side'<>n.choice AND told->'days'<>'[]'::jsonb
+                                AND (told->'document_id',told->'days')=(dropped->'document_id',dropped->'days'))
+                        END)))
     """), dict(org=row["org_id"], dispatch=str(row["dispatch_id"])))
 
 
@@ -325,10 +334,10 @@ def listing(user, kind, classroom_id, page, size, *, connection=None, inbox_requ
               AND d.source_id=ANY(CAST(:inbox_requests AS text[]))))
             AND (CAST(:kind AS text) IS NULL OR r.kind=:kind)
             AND (CAST(:room AS uuid) IS NULL OR r.classroom_id=:room)
-            AND (:director OR r.classroom_id=ANY(:rooms))
+            AND (:director OR r.classroom_id=ANY(:rooms) OR (r.card_id IS NOT NULL AND r.assignee_id=:user))
             ORDER BY r.created_at DESC,r.id DESC
         """), dict(org=user.org_id, director=user.role == "director", rooms=rooms,
-                   kind=kind, room=classroom_id, full_reviews=inbox_requests is None,
+                   user=user.id, kind=kind, room=classroom_id, full_reviews=inbox_requests is None,
                    inbox_requests=inbox_requests or [])).mappings()
         candidates = [r for r in rows if visible(user, rooms, r)
                       and not r["stale"] and (not r["card_id"] or r["holds"] or r["status"] == "on_hold")
@@ -382,7 +391,8 @@ def _one(conn, user, review_id, lock=False):
     row = conn.execute(text(sql), dict(org=user.org_id, id=review_id)).mappings().one_or_none()
     if not row:
         raise ApiError(404, "NOT_FOUND")
-    scope.classroom_in_scope(user, row["classroom_id"], connection=conn)
+    if not (user.role == "teacher" and row["card_id"] is not None and row["assignee_id"] == user.id):
+        scope.classroom_in_scope(user, row["classroom_id"], connection=conn)
     if not visible(user, (row["classroom_id"],), row) or not _current_target(conn, row, lock=lock):
         raise ApiError(404, "NOT_FOUND")
     return dict(row)
