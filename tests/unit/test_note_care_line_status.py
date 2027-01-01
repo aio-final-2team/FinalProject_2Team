@@ -254,7 +254,7 @@ def test_audit_completion_and_care_counts_accept_updated_lines():
     ]
     for kind, care, result_line in cases:
         req = {"id": uuid4(), "type": kind, "body": "[TEST] 원문", "care_detail": care}
-        body = SimpleNamespace(decision="complete", result_line=result_line)
+        body = SimpleNamespace(decision="complete", result_line=result_line, actual_time=None)
         done = audit.completion(req, care, body)
         assert done["unexpected_time_count"] == 0
 

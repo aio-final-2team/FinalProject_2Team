@@ -1,4 +1,4 @@
-<!-- prompt: care_read · version: v0.5 · 2026-12-30 · 근거: 12/30 재기("내일"을 모레 날짜로 한 번 옮김), 12/30 QA("감기시럽 3ml, 가루약 1포"에서 첫 약만 칸에 들어감), 12/30("오늘부터 사흘"이 내일 하루로 들어감), 12/30("개학날 하원"이 보낸 날 일로 들어감), 12/03 화면 QA(글로 온 투약·귀가 요청에 '빠진 정보' 경고가 글과 반대로 뜸), 12/24 QA('내일 할머니가'가 오늘 일로 뜸·두 아이 부탁이 한 아이만 들어감) -->
+<!-- prompt: care_read · version: v0.6 · 2027-01-01 · 근거: 1/1 재기(통학버스로 하원한다는 글에서 하원 방법을 적지 않음), 12/30 재기("내일"을 모레 날짜로 한 번 옮김), 12/30 QA("감기시럽 3ml, 가루약 1포"에서 첫 약만 칸에 들어감), 12/30("오늘부터 사흘"이 내일 하루로 들어감), 12/30("개학날 하원"이 보낸 날 일로 들어감), 12/03 화면 QA(글로 온 투약·귀가 요청에 '빠진 정보' 경고가 글과 반대로 뜸), 12/24 QA('내일 할머니가'가 오늘 일로 뜸·두 아이 부탁이 한 아이만 들어감) -->
 # 투약·귀가 요청 글 읽기
 
 보호자가 투약이나 귀가 요청을 글로만 적어 보냈다. 화면 양식의 칸(약 이름·용량·먹일 시간, 데리러 오는 분·관계)은 비어 있다.
@@ -36,4 +36,4 @@
 - `for_children`: 이 부탁(약 먹이기·데려가기)을 받을 아이 이름을 `children`에서 골라 목록으로 적는다. 글에 이름 없이 부탁만 있으면 첫 이름만 적는다. 이름이 나와도 그 아이에 대한 부탁이 아니면("새봄이는 원래대로 버스 타요") 넣지 않는다.
 - `other_child`: 가려진 "○○" 아이에게도 같은 부탁을 했으면 true, 아니면 false다.
 
-JSON 하나로 답한다. `empty_fields`에 있는 칸, `care_date`를 적을 때는 그 앞에 `care_day`, 투약이면 `many_medications`, `for_children`·`other_child`(`children`이 있을 때)만 키로 쓴다. 예: `{"medication_name": "시럽", "medication_dose": "2.5ml", "medication_time": "점심 먹고", "many_medications": false, "care_day": null, "care_date": "none"}`
+JSON 하나로 답한다. `empty_fields`에 있는 칸, `empty_fields`에 `pickup_name`이나 `pickup_relation`이 있으면 `pickup_method`, `care_date`를 적을 때는 그 앞에 `care_day`, 투약이면 `many_medications`, `for_children`·`other_child`(`children`이 있을 때)만 키로 쓴다. 예: `{"medication_name": "시럽", "medication_dose": "2.5ml", "medication_time": "점심 먹고", "many_medications": false, "care_day": null, "care_date": "none"}`
