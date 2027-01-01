@@ -70,7 +70,7 @@ def test_question_becomes_one_scoped_request_without_an_extra_review(db_client, 
 def test_pickup_completion_does_not_close_the_question_or_its_reply(db_client, seeded_db, monkeypatch):
     rid, question, (linked,), _, _ = setup_split(db_client, seeded_db, monkeypatch)
     for choice in ("confirm", "complete"):
-        result = care_decide(db_client, rid, choice)
+        result = care_decide(db_client, rid, choice, pickup_check="guardian_call")
         assert result.status_code == 200, result.text
     run_all(seeded_db, linked, SimpleNamespace(json=lambda *_: dict(intent="ask", risk_level="normal", child_info=None)))
     with seeded_db.connect() as conn:

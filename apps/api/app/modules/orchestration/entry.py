@@ -333,6 +333,20 @@ def _scope_notice(conn, req, result, notices, dispatch_id=None):
 
 def _advance(conn, req, claim, result, notices=None):
     org, key = req["org_id"], claim.dispatch_id
+    if (claim.attempt > 1 and (result.cards or result.needs_info)
+            and not any(h.code == HoldCode.TOOL_FAILURE for h in result.holds)
+            and store.get_dispatch(conn, org, key)["status"] != "failed"):
+        h2 = conn.execute(text("""
+            SELECT h.id,e.actor_id FROM agent_holds h
+            JOIN agent_reviews r ON (r.org_id,r.dispatch_id)=(h.org_id,h.dispatch_id)
+            JOIN events e ON e.org_id=h.org_id
+            WHERE h.org_id=:org AND h.dispatch_id=:key AND h.code='H2' AND h.released_at IS NULL
+              AND e.action='checked' AND e.actor_type='user' AND e.detail->>'review_action'='recheck'
+              AND e.detail->>'review_id'=r.id::text AND e.detail->>'draft_version'=r.version::text
+            ORDER BY e.id DESC LIMIT 1
+        """), dict(org=org, key=key)).first()
+        if h2:
+            store.release_hold(conn, org, h2.id, h2.actor_id, reason="reply_rechecked")
     fee_report = _assigned_flags(conn, req, key).get("fee_report") is True
     director = _active_director_id(conn, org) if fee_report else None
     if director:

@@ -20,6 +20,7 @@ from agents.llm import ModelError
 from app.core.care import care_view
 from app.core.constants import CARE_REQUEST_TYPES, MEDICATION_FIELDS
 from app.core.db import transaction
+from app.core.pickup_notice import IDENTITY as PICKUP_IDENTITY, READ as PICKUP_READ, enabled as pickup_notice_enabled
 from app.core.schedule import KST
 from app.modules.orchestration import store
 from app.modules.requests.supervisor import about
@@ -43,7 +44,7 @@ def empty_fields(req_type, detail):
         return []
     # 접수 때 화면이 날을 고르지 않은 요청만(care_date_source=None) 읽어요. 이 칸이 생기기 전 요청은 만든 날 그대로예요.
     date = [DATE_FIELD] if "care_date_source" in detail and not detail["care_date_source"] else []
-    if req_type == "pickup" and detail.get("pickup_guardian_id"):
+    if req_type == "pickup" and (detail.get("pickup_guardian_id") or detail.get("pickup_method") == "bus"):
         return date
     return [key for key in READABLE[req_type] if not (detail.get(key) or "").strip()] + date
 
@@ -128,6 +129,11 @@ def propose(req_type, body, fields, model, *, sent=None, children=(), events=(),
     values = quoted_values(body, proposal, [key for key in fields if key != DATE_FIELD])
     if not isinstance(proposal, dict):
         return values
+    if req_type == "pickup" and (set(fields) & set(READABLE["pickup"])) and proposal.get("pickup_method") == "bus":
+        if any((filled or {}).get(k) for k in ("pickup_guardian_id", "pickup_name", "pickup_relation")):
+            values["pickup_method_conflict"] = True
+        else:
+            values = {"pickup_method": "bus"}
     if "filled" in data and proposal.get(MANY) is True:
         values = {MANY: True}
     if "today" in data:
@@ -174,15 +180,22 @@ def requester_days(req, fields, sent):
     return named_days(CurrentUser(id=req["requester_id"], org_id=req["org_id"], role="parent"), sent)
 
 
-def apply_read(connection, row, values):
+def _without_pickup_check(detail):
+    return {k: v for k, v in detail.items() if k != PICKUP_READ}
+
+
+def apply_read(connection, row, values, *, created_siblings=None):
     """읽은 값을 저장해요. 글자 칸은 care_detail, 할 날은 care_date, 확인할 것은 care_checks.
     같이 부탁한 형제는 그 아이 칸에도 '확인 필요'로 만들고, 다른 집 아이는 만들지 않고 이 요청에 표시만 해요."""
     from app.modules.requests import commands
 
     values = dict(values)
     many = values.pop(MANY, False)
+    method_conflict = values.pop("pickup_method_conflict", False)
     day, others, other_child = values.pop(DATE_FIELD, None), values.pop("for_children", []), values.pop("other_child", False)
     checks = set(row["care_detail"].get("care_checks") or ())
+    if method_conflict:
+        checks.add("pickup_method")
     unclear = day == "check"
     if unclear:
         checks.add("date")
@@ -193,7 +206,8 @@ def apply_read(connection, row, values):
         checks.add("other_child")
     if many:
         checks.add("medications")
-    detail = {**row["care_detail"], **values, READ_MARK: sorted({*row["care_detail"].get(READ_MARK, ()), *values}),
+    extra_bus = {"pickup_guardian_id": None, "pickup_name": None, "pickup_relation": None} if values.get("pickup_method") == "bus" else {}
+    detail = {**row["care_detail"], **extra_bus, **values, READ_MARK: sorted({*row["care_detail"].get(READ_MARK, ()), *values}),
               **({"care_checks": sorted(checks)} if checks or "care_checks" in row["care_detail"] else {})}
     if unclear:
         detail["split_date_unclear"] = True
@@ -208,6 +222,8 @@ def apply_read(connection, row, values):
     if day and detail.get("split_date_unclear"):
         detail["split_date_unclear"] = False
     moved = (unclear or day is not None) and day != row.get("care_date")
+    if row["type"] == "pickup" and (moved or any(k in values for k in PICKUP_IDENTITY)):
+        detail.pop(PICKUP_READ, None)
     if moved:
         commands.set_care_date(connection, row["org_id"], row["id"], day)
         row = {**row, "care_date": day}
@@ -218,7 +234,9 @@ def apply_read(connection, row, values):
                 for day in days:
                     # 다른 약의 요청은 그 약의 칸을 옮겨요. 같은 약의 다른 날은 방금 읽은 칸 그대로예요
                     same = day["care_detail"].get("med_index") == detail.get("med_index")
-                    copy_to_sibling(connection, day, detail if same else day["care_detail"], sibling["id"], quiet=day is not row)
+                    copy = copy_to_sibling(connection, day, detail if same else day["care_detail"], sibling["id"], quiet=day is not row)
+                    if created_siblings is not None and row["type"] == "pickup":
+                        created_siblings.append(copy["id"])
     return detail, moved
 
 
@@ -231,7 +249,9 @@ def copy_to_sibling(connection, row, detail, child_id, *, quiet=False):
 
     parent = users.get_user(row["requester_id"], connection)
     key = "sibling:" + sha256(f"{row['id']}:{child_id}".encode()).hexdigest()
-    fields = {k: detail.get(k) for k in (*READABLE[row["type"]], "pickup_time") if detail.get(k)}
+    fields = {k: detail.get(k) for k in (*READABLE[row["type"]], "pickup_time", "pickup_method") if detail.get(k)}
+    if row["type"] == "pickup" and detail.get("pickup_method"):
+        fields["pickup_method"] = detail["pickup_method"]
     if row["type"] == "medication":
         fields.pop("pickup_time", None)
     elif detail.get("pickup_guardian_id") and str(detail["pickup_guardian_id"]) in {
@@ -281,18 +301,19 @@ def read_care(request_id, model=None):
     except ModelError as error:
         log.warning("투약·귀가 글 읽기 실패 error_type=%s", type(error).__name__)
         return False  # 이력을 남기지 않아 주기 점검이 다시 읽어요
+    created_siblings = []
     with transaction() as connection:
         row = connection.execute(text("SELECT * FROM requests WHERE id=:id FOR NO KEY UPDATE"),
                                  {"id": request_id}).mappings().one_or_none()
         # 그새 지워졌거나(QA 초기화·탈퇴) 처리가 끝났으면 건드리지 않아요. 보호자가 고쳤으면 사람이 넣은 값이 먼저라 할 날만 살려요.
         if row is None or row["status"] not in ("received", "assigned"):
             return False
-        if row["care_detail"] != req["care_detail"]:
+        if _without_pickup_check(row["care_detail"]) != _without_pickup_check(req["care_detail"]):
             values = {} if READ_MARK in row["care_detail"] else only_date(values, row["care_detail"])
             if not values:
                 return False
         # 못 채웠어도 읽었다는 표시(ai_read_fields)는 남겨요. 같은 글을 되풀이해 읽지 않아요.
-        detail, moved = apply_read(connection, dict(row), values)
+        detail, moved = apply_read(connection, dict(row), values, created_siblings=created_siblings)
         connection.execute(text("""
             UPDATE requests SET care_detail=CAST(:care AS jsonb),missing_fields=CAST(:missing AS jsonb) WHERE id=:id
         """), {"id": request_id, "care": json.dumps(detail),
@@ -301,7 +322,10 @@ def read_care(request_id, model=None):
             from app.modules.daily_notes.notes import care_changed
             updated = connection.execute(text("SELECT * FROM requests WHERE id=:id"), {"id": request_id}).mappings().one()
             care_changed(connection, updated, "received")
-    return moved or bool(values.keys() & set(READABLE[req["type"]]))
+    if created_siblings and pickup_notice_enabled():
+        from app.modules.requests import pickup_notice
+        pickup_notice._run_background(created_siblings, mode="db")
+    return moved or bool(values.keys() & set((*READABLE[req["type"]], "pickup_method")))
 
 
 def sweep_unread_care(limit=5):

@@ -134,6 +134,16 @@ def reopen_dispatch(conn: Connection, org_id: UUID, dispatch_id: UUID) -> bool:
     return row is not None
 
 
+def close_unclaimed(conn: Connection, org_id: UUID, dispatch_ids: list[UUID]) -> None:
+    """선점되지 않은 열린 배정만 닫는다. 선점 중인 워커는 lease를 유지해 스스로 정리하게 둔다."""
+    if not dispatch_ids:
+        return
+    conn.execute(text("""
+        UPDATE agent_dispatch SET status='done',updated_at=clock_timestamp()
+        WHERE org_id=:org AND id=ANY(CAST(:ids AS uuid[])) AND status='open' AND lease_until IS NULL
+    """), dict(org=org_id, ids=list(dispatch_ids)))
+
+
 def _claimed(conn, org_id, claim):
     row = get_dispatch(conn, org_id, claim.dispatch_id, lock=True)
     if (row["status"] != "open" or row["attempt"] != claim.attempt or row["lease_until"] is None

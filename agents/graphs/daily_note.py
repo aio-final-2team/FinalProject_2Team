@@ -496,7 +496,10 @@ def care_lines(requests, *, existing=()) -> list[dict]:
                 time_label = f"{period} {display_hour}시" + (f" {minute}분" if minute else "")
             identity = f"{name}({relation})" if name and relation else name or relation
             complete = bool(identity)
-            if identity:
+            if care.get("pickup_method") == "bus":
+                complete = True
+                value = f"통학버스 {time_label} 하원 요청이 있었어요" if time_label else "통학버스 하원 요청이 있었어요"
+            elif identity:
                 value = f"{identity} {time_label} 인계 요청이 있었어요" if time_label else f"{identity} 인계 요청이 있었어요"
             else:
                 value = "하원 요청을 선생님이 확인했어요." if confirmed else "하원 요청을 받았어요. 선생님이 내용을 확인하고 있어요."

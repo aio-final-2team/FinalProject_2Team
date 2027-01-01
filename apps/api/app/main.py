@@ -17,11 +17,13 @@ LEAVING = Path("/tmp/leaving")
 SEARCH_MODEL_WAIT = 45  # 배포는 새 API가 /health에 답할 때까지 약 110초를 기다려요(compose.yaml)
 
 
-async def periodic_maintenance():
-    from app.core.jobs import API_MAINTENANCE_INTERVAL, run_api_maintenance
+async def periodic_maintenance(mode="db"):
+    from functools import partial
+    from app.core.jobs import API_MAINTENANCE_INTERVAL, run_api_maintenance, run_pickup_maintenance
+    run = partial(run_pickup_maintenance, mode="mock") if mode == "mock" else run_api_maintenance
     while True:
         await anyio.sleep(API_MAINTENANCE_INTERVAL)
-        await anyio.to_thread.run_sync(run_api_maintenance)
+        await anyio.to_thread.run_sync(run)
 
 
 async def read_search_model():
@@ -36,7 +38,13 @@ async def read_search_model():
 async def lifespan(app):
     LEAVING.unlink(missing_ok=True)
     if settings.data_backend == "mock":
-        yield
+        async with anyio.create_task_group() as periodic:
+            if os.getenv("LLM_MODEL_SUPERVISOR"):
+                periodic.start_soon(periodic_maintenance, "mock")
+            try:
+                yield
+            finally:
+                periodic.cancel_scope.cancel()
         return
     await read_search_model()
     from functools import partial

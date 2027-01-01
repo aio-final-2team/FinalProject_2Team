@@ -72,10 +72,10 @@ def test_resolution_is_scoped_to_request_and_handles_removed_rows():
 
 
 def test_pickup_time_inputs_are_not_extra_times(monkeypatch):
-    from types import SimpleNamespace
+    from app.api.schemas.requests import CareDecisionIn
     from app.modules.daily_notes import audit
 
-    body = SimpleNamespace(decision="complete", result_line="오후 4시 5분 " + PRIVATE)
+    body = CareDecisionIn(decision="complete", version=1, result_line="오후 4시 5분 " + PRIVATE)
     request = dict(type="pickup", id=uuid4(), body=PRIVATE, care_detail={"pickup_time": "16:00"})
     done = audit.completion(request, request["care_detail"], body)
     assert done == dict(missing_requested_time=False, empty_result=False, unexpected_time_count=0)

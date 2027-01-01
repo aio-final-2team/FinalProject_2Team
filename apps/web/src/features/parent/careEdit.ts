@@ -1,6 +1,6 @@
 import type { CareInput, CareView } from "@/api/requests";
 
-export type CareKey = "medication_name" | "medication_time" | "medication_dose" | "pickup_name" | "pickup_relation" | "pickup_time" | "care_date";
+export type CareKey = "medication_name" | "medication_time" | "medication_dose" | "pickup_method" | "pickup_name" | "pickup_relation" | "pickup_time" | "care_date";
 type Patch = { [K in keyof CareInput | "care_date"]?: string | null };
 
 /**
@@ -10,9 +10,11 @@ type Patch = { [K in keyof CareInput | "care_date"]?: string | null };
  *   null을 보내면 서버가 이름·관계를 비우므로 관계만 고칠 때도 지금 이름을 같이 보낸다.
  * - 시간·투약 칸과 할 날은 그 칸만 보낸다.
  */
-export function carePatch(care: Pick<CareView, "pickup_guardian_id" | "pickup_name">, key: CareKey, value: string, newName?: string | null): Patch {
+export function carePatch(care: Pick<CareView, "pickup_guardian_id" | "pickup_name" | "pickup_method">, key: CareKey, value: string, newName?: string | null): Patch {
+  if (key === "pickup_method") return value === "bus" ? { pickup_method: "bus" } : { pickup_method: "person" };
   if (key !== "pickup_name" && key !== "pickup_relation") return { [key]: value };
   const who: Patch = key === "pickup_relation" ? { pickup_name: newName ?? care.pickup_name ?? null, pickup_relation: value } : { pickup_name: value };
+  if (care.pickup_method === "bus") return { pickup_method: "person", ...who };
   return care.pickup_guardian_id ? { pickup_guardian_id: null, ...who } : who;
 }
 

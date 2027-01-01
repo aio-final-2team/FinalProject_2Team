@@ -12,7 +12,7 @@ from app.core.qa_orgs import QA_ORGS, qa_id
 from app.mock import seed
 from db.seeds.care_notes import seed_care_notes
 from db.seeds.demo import seed_busy_blocks
-from db.seeds.documents import seed_vectors
+from db.seeds.documents import seed_events, seed_vectors
 from db.seeds.org_directory import seed_birth_dates
 
 
@@ -54,6 +54,7 @@ def fill_existing(connection, org=None, *, qa_password=None):
     elif qa_password:
         seed_guardians(connection, convert, org["login_prefix"], qa_password)
     seed_care_notes(connection, convert)
+    seed_events(connection, convert, missing_only=True)
     from db.seeds.history import seed_replies  # history가 이 파일을 불러서 여기서 불러요.
     seed_replies(connection, convert)
     seed_vectors(connection, org_id)

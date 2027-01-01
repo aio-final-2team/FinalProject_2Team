@@ -223,7 +223,7 @@ function CareLine({ type, r }: { type: "pickup" | "medication"; r: RequestSummar
   const care = detail?.care;
   /* 시간은 보호자가 쓴 그대로("점심 먹고" 같은 글도 있다). 시:분:초면 시:분까지만 */
   const t = (v?: string | null) => (v ? (/^\d{2}:\d{2}/.test(v) ? v.slice(0, 5) : v) : null);
-  const main = type === "pickup" ? care?.pickup_name || rel(care?.pickup_relation) : care?.medication_name;
+  const main = type === "pickup" ? (care?.pickup_method === "bus" ? "통학버스" : care?.pickup_name || rel(care?.pickup_relation)) : care?.medication_name;
   const sub = detail?.rejection ? `선생님 말: ${detail.rejection.reason_text}`
     : (type === "pickup" ? [t(care?.pickup_time), care?.pickup_name ? rel(care?.pickup_relation) : null] : [t(care?.medication_time), care?.medication_dose]).filter(Boolean).join(" · ");
   return (
