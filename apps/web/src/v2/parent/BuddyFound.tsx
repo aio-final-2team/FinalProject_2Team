@@ -269,6 +269,7 @@ function CalFound({ look, onAsk, onEmpty }: Props) {
       {items.slice(0, SHOWN).map((it, k) => (
         <Link key={k} className="src" to={`/parent/schedule?date=${it.date}`}><b>{notices ? it.document_title : `${md(it.date)}${it.end_date && it.end_date !== it.date ? `~${md(it.end_date)}` : ""}`}</b>{notices ? `${md(it.date)} ${it.title}` : it.title}</Link>
       ))}
+      {items.length > SHOWN && <Link className="chip" style={{ alignSelf: "flex-start" }} to="/parent/schedule">원 일정 모두 보기</Link>}
     </Shell>
   );
 }
