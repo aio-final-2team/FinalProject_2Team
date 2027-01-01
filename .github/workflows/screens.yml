@@ -8,7 +8,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: screens-a413f63a1
+  group: screens-1f86f45a5
   cancel-in-progress: true
 
 jobs:
@@ -23,7 +23,7 @@ jobs:
         part: [0, 1, 2, 3, 4, 5]
         include:
           - side: all
-            ref: a413f63a142c169f251ce3e04057278ac2efd1e6
+            ref: 1f86f45a563dcd47b35c21b0b0862127611812c0
     services:
       postgres:
         image: pgvector/pgvector:pg16
